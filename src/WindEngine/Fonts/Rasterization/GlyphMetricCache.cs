@@ -21,8 +21,8 @@ namespace WindEngine.Fonts.Rasterization
         {
             lock (syncRoot)
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
-                ObjectDisposedException.ThrowIf(face.IsDisposed, face);
+                BclCompat.ThrowIfDisposed(disposed, this);
+                BclCompat.ThrowIfDisposed(face.IsDisposed, face);
                 // Select strikes at logical size, independently of the raster zoom.
                 verticalBitmap &= face.HasVerticalBitmapStrikeMetrics;
                 float strike = verticalBitmap || face.HasBitmapStrikeMetrics ? bitmapPixels ?? pixels / FontCache.Resolution : 0;

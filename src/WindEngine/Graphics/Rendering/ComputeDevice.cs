@@ -56,9 +56,9 @@ public abstract class ComputeDevice
     public ComputePipeline CreatePipeline(WindFxDocument document, string passName, string techniqueName = "Default")
     {
         CheckThread();
-        ArgumentNullException.ThrowIfNull(document);
-        ArgumentException.ThrowIfNullOrEmpty(passName);
-        ArgumentException.ThrowIfNullOrEmpty(techniqueName);
+        BclCompat.ThrowIfNull(document);
+        BclCompat.ThrowIfNullOrEmpty(passName);
+        BclCompat.ThrowIfNullOrEmpty(techniqueName);
         var technique = document.Techniques.FirstOrDefault(value => value.Name.Equals(techniqueName, StringComparison.OrdinalIgnoreCase));
         var pass = technique?.Passes.FirstOrDefault(value => value.Name.Equals(passName, StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException($"WindFX has no pass '{techniqueName}/{passName}'.", nameof(passName));
@@ -80,7 +80,7 @@ public abstract class ComputeDevice
     public ComputeBuffer CreateBuffer(ComputeBufferKind kind, int sizeInBytes, int stride = 0)
     {
         CheckThread();
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sizeInBytes);
+        BclCompat.ThrowIfNegativeOrZero(sizeInBytes);
         switch (kind)
         {
             case ComputeBufferKind.Constant when stride == 0 && sizeInBytes % 16 == 0:
@@ -100,8 +100,8 @@ public abstract class ComputeDevice
     public DeviceImage CreateStorageImage(int width, int height)
     {
         CheckThread();
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        BclCompat.ThrowIfNegativeOrZero(width);
+        BclCompat.ThrowIfNegativeOrZero(height);
         if (!SupportsStorageImagesCore)
             throw new NotSupportedException("The compute device does not support RGBA8 storage images.");
         return CreateStorageImageCore(width, height);
@@ -129,7 +129,7 @@ public abstract class ComputeDevice
     {
         CheckThread();
         ValidateResource(pipeline);
-        ArgumentNullException.ThrowIfNull(bindings);
+        BclCompat.ThrowIfNull(bindings);
         if (bindings.Length != pipeline.Parameters.Length)
             throw new ArgumentException("Supply one binding for each reflected compute parameter.", nameof(bindings));
 
@@ -191,7 +191,7 @@ public abstract class ComputeDevice
         {
             if (binding.Image == null || !ReferenceEquals(binding.Image.GraphicsDriver, Driver))
                 throw new ArgumentException($"'{parameter.Name}' requires a storage image from this device.");
-            ObjectDisposedException.ThrowIf(binding.Image.IsDisposed, binding.Image);
+            BclCompat.ThrowIfDisposed(binding.Image.IsDisposed, binding.Image);
             ValidateStorageImage(binding.Image);
             return;
         }
@@ -207,15 +207,15 @@ public abstract class ComputeDevice
 
     private void ValidateResource(ComputeResource resource)
     {
-        ArgumentNullException.ThrowIfNull(resource);
-        ObjectDisposedException.ThrowIf(resource.IsDisposed, resource);
+        BclCompat.ThrowIfNull(resource);
+        BclCompat.ThrowIfDisposed(resource.IsDisposed, resource);
         if (!ReferenceEquals(resource.Device, this))
             throw new ArgumentException("The compute resource belongs to a different device.", nameof(resource));
     }
 
     internal void CheckThread()
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         if (!IsRenderThread)
             throw new InvalidOperationException("Compute operations must run on the render thread.");
     }

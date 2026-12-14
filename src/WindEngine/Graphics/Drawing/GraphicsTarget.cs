@@ -26,7 +26,7 @@ namespace WindEngine.Graphics.Drawing
 
         public RenderDevice Bind()
         {
-            ObjectDisposedException.ThrowIf(!Active || Context.IsDisposed, this);
+            BclCompat.ThrowIfDisposed(!Active || Context.IsDisposed, this);
             RenderDevice device = Device;
             device.BindTargets(Handle);
             return device;

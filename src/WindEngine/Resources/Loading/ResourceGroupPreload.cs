@@ -49,9 +49,9 @@ public sealed class ResourceGroupPreload : IDisposable
     // Zero attempts one entry without waiting for a worker. Upload itself may exceed the budget.
     public bool Advance(TimeSpan budget)
     {
-        ObjectDisposedException.ThrowIf(manager == null, this);
+        BclCompat.ThrowIfDisposed(manager == null, this);
         manager.CheckThread();
-        ArgumentOutOfRangeException.ThrowIfLessThan(budget, TimeSpan.Zero);
+        BclCompat.ThrowIfLessThan(budget, TimeSpan.Zero);
         try { return AdvanceCore(budget); }
         catch (Exception error)
         {
@@ -71,7 +71,7 @@ public sealed class ResourceGroupPreload : IDisposable
         while (acquired < order.Length)
         {
             var entry = order[acquired];
-            var remaining = budget - System.Diagnostics.Stopwatch.GetElapsedTime(start);
+            var remaining = budget - BclCompat.GetElapsedTime(start);
             if (background && inspected <= acquired && scheduler.Busy() is { } busy)
             {
                 if (!ResourcePreloadScheduler.Ready(busy, remaining)) return false;
@@ -85,7 +85,7 @@ public sealed class ResourceGroupPreload : IDisposable
             acquired++;
             inspected = Math.Max(inspected, acquired);
             Schedule();
-            if (System.Diagnostics.Stopwatch.GetElapsedTime(start) >= budget) break;
+            if (BclCompat.GetElapsedTime(start) >= budget) break;
         }
         return acquired == order.Length;
     }

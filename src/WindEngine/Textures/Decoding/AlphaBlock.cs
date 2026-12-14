@@ -12,8 +12,8 @@ internal static class AlphaBlock
     {
         for (int i = 0; i < 8; i++)
         {
-            pixels[2 * i].Alpha = (byte)((block[i] & 15) * 17);
-            pixels[2 * i + 1].Alpha = (byte)((block[i] >> 4) * 17);
+            pixels[2 * i].Alpha = (byte)((BclCompat.ReadAt(block,i) & 15) * 17);
+            pixels[2 * i + 1].Alpha = (byte)((BclCompat.ReadAt(block,i) >> 4) * 17);
         }
     }
 
@@ -21,7 +21,7 @@ internal static class AlphaBlock
     internal static void DecodeInterpolated(ReadOnlySpan<byte> source, Span<Rgba8> block, bool rounded)
     {
         Span<byte> palette = stackalloc byte[8];
-        BuildPalette(source[0], source[1], rounded, palette);
+        BuildPalette(BclCompat.ReadAt(source,0), BclCompat.ReadAt(source,1), rounded, palette);
         ulong indices = BinaryPrimitives.ReadUInt64LittleEndian(source) >> 16;
         for (int i = 0; i < 16; i++, indices >>= 3)
             block[i].Alpha = palette[(int)(indices & 7)];

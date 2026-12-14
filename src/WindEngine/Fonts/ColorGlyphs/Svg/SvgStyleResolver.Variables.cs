@@ -196,7 +196,7 @@ internal sealed partial class SvgStyleResolver
     private static bool IsCustomPropertyName(ReadOnlySpan<char> name)
     {
         if (name.Length <= 2 || !name.StartsWith("--", StringComparison.Ordinal)) return false;
-        foreach (char c in name[2..])
+        foreach (char c in BclCompat.ReadOnlyItems(name[2..]))
             if (!VariableNameCharacter(c)) return false;
         return true;
     }

@@ -53,7 +53,7 @@ internal abstract class BufferedAudioDevice : IAudioDevice
     protected void MixInto(float[] destination, int frames)
     {
         Music.MixInto(destination, frames);
-        foreach (IPcmSource source in direct.Snapshot)
+        foreach (IPcmSource source in BclCompat.ReadOnlyItems(direct.Snapshot))
             source.MixInto(destination, frames);
     }
 }

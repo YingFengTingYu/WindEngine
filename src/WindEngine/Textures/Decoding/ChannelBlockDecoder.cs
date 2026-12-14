@@ -24,7 +24,7 @@ internal static class ChannelBlockDecoder
 
     private static ulong BcPalette(ReadOnlySpan<byte> packed, Span<byte> palette)
     {
-        AlphaBlock.BuildPalette(packed[0], packed[1], rounded: false, palette);
+        AlphaBlock.BuildPalette(BclCompat.ReadAt(packed,0), BclCompat.ReadAt(packed,1), rounded: false, palette);
         return BinaryPrimitives.ReadUInt64LittleEndian(packed) >> 16;
     }
 
@@ -45,13 +45,13 @@ internal static class ChannelBlockDecoder
     // alpha, a zero multiplier means a modifier scale of one, not zero.
     private static ulong EacPalette(ReadOnlySpan<byte> packed, Span<byte> palette)
     {
-        int table = (packed[1] & 15) * 8;
-        int multiplier = packed[1] >> 4;
+        int table = (BclCompat.ReadAt(packed,1) & 15) * 8;
+        int multiplier = BclCompat.ReadAt(packed,1) >> 4;
         int step = multiplier == 0 ? 1 : multiplier * 8;
-        int baseline = packed[0] * 8 + 4;
+        int baseline = BclCompat.ReadAt(packed,0) * 8 + 4;
         for (int i = 0; i < 8; i++)
         {
-            int sample = Math.Clamp(baseline + EtcTables.EacModifiers[table + i] * step, 0, 2047);
+            int sample = Math.Clamp(baseline + BclCompat.ReadAt(EtcTables.EacModifiers,table + i) * step, 0, 2047);
             palette[i] = (byte)((sample * 255 + 1023) / 2047);
         }
 

@@ -15,12 +15,12 @@ internal static partial class Etc1sTranscoder
         uint colorBits = BinaryPrimitives.ReadUInt32BigEndian(color[4..]);
         uint alphaBits = BinaryPrimitives.ReadUInt32BigEndian(alpha[4..]);
         int rgbMask = SelectorMask(colorBits), aMask = SelectorMask(alphaBits);
-        int numRgb = System.Numerics.BitOperations.PopCount((uint)rgbMask);
-        int numAlpha = System.Numerics.BitOperations.PopCount((uint)aMask);
+        int numRgb = BclCompat.PopCount((uint)rgbMask);
+        int numAlpha = BclCompat.PopCount((uint)aMask);
         bool solid = numRgb == 1 && numAlpha == 1;
         bool binary = numRgb <= 2 && numAlpha <= 2;
-        int constantAlpha = numAlpha != 1 ? -1 : Math.Clamp(Expand5(alpha[1] >> 3) +
-            Modifier(alpha[3] >> 5, ReadSelector(alphaBits, 0)), 0, 255);
+        int constantAlpha = numAlpha != 1 ? -1 : Math.Clamp(Expand5(BclCompat.ReadAt(alpha,1) >> 3) +
+            Modifier(BclCompat.ReadAt(alpha,3) >> 5, ReadSelector(alphaBits, 0)), 0, 255);
         // A single-plane RGB block omits alpha, so use it only for fully opaque blocks.
         bool dualPlane = constantAlpha != 255 || binary;
         FitRange range = !binary && dualPlane ? FitRange.Astc48 : FitRange.Byte;

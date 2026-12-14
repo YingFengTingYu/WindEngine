@@ -114,7 +114,7 @@ namespace WindEngine.Fonts.Atlas
             GlyphMetrics glyph;
             lock (SyncRoot)
             {
-                ObjectDisposedException.ThrowIf(disposed || entry.Key.Face.IsDisposed, this);
+                BclCompat.ThrowIfDisposed(disposed || entry.Key.Face.IsDisposed, this);
                 glyph = entry.Metrics;
                 key = new(entry.Key, radius, smoothing, blackOutline, inset, glyph.HasColor && intrinsicColor,
                     glyph.Paint?.UsesForeground == true && intrinsicColor ? new Color(foreground.Red, foreground.Green, foreground.Blue) : default);
@@ -148,7 +148,7 @@ namespace WindEngine.Fonts.Atlas
                 Span<byte> output = pixels.AsSpan(0, width * height * 4);
                 lock (SyncRoot)
                 {
-                    ObjectDisposedException.ThrowIf(disposed || glyph.Face.IsDisposed, this);
+                    BclCompat.ThrowIfDisposed(disposed || glyph.Face.IsDisposed, this);
                     GlyphRasterizer.RasterizeGlyph(glyph, radius, smoothing, blackOutline, output, insetPadding, intrinsicColor, foreground);
                 }
 
@@ -161,7 +161,7 @@ namespace WindEngine.Fonts.Atlas
                 Rect? area = null;
                 lock (SyncRoot)
                 {
-                    ObjectDisposedException.ThrowIf(this.disposed || glyph.Face.IsDisposed, this);
+                    BclCompat.ThrowIfDisposed(this.disposed || glyph.Face.IsDisposed, this);
                     foreach (GlyphAtlas candidate in this.atlases)
                     {
                         if (candidate.LifetimeOwner != glyph.Face.LifetimeOwner)
@@ -204,7 +204,7 @@ namespace WindEngine.Fonts.Atlas
                 renderContext.GraphicsDriver.SetImageData(atlas.Image, destination, pixels);
                 lock (SyncRoot)
                 {
-                    ObjectDisposedException.ThrowIf(this.disposed || glyph.Face.IsDisposed, this);
+                    BclCompat.ThrowIfDisposed(this.disposed || glyph.Face.IsDisposed, this);
                     if (!this.glyphs.TryGetValue(key, out cached))
                     {
                         cached = new AtlasGlyph(atlas.Image, destination, glyph.X - padding, glyph.Y - padding, atlas.Use);

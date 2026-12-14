@@ -104,7 +104,7 @@ internal ref struct TiffGlyphFaxDecoder
         if ((uint)byteIndex >= (uint)source.Length)
             throw new InvalidDataException("Truncated TIFF fax block.");
         int shift = leastSignificantBitFirst ? bitIndex : 7 - bitIndex;
-        int bit = (source[byteIndex] >> shift) & 1;
+        int bit = (BclCompat.ReadAt(source,byteIndex) >> shift) & 1;
         if (++bitIndex == 8)
         {
             byteIndex++;
@@ -221,7 +221,7 @@ internal ref struct TiffGlyphFaxDecoder
     }
 
     private static bool IsBlack(ReadOnlySpan<byte> line, int x) =>
-        (line[x / 8] & (0x80 >> (x % 8))) != 0;
+        (BclCompat.ReadAt(line,x / 8) & (0x80 >> (x % 8))) != 0;
 
     private static void PaintBlack(Span<byte> line, int start, int end)
     {

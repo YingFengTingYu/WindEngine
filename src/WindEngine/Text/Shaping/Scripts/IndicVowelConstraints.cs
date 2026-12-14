@@ -13,7 +13,7 @@ internal struct IndicVowelConstraints
     {
         StringBuilder result = null;
         int copied = 0, offset = 0;
-        foreach (int scalar in scalars)
+        foreach (int scalar in BclCompat.ReadOnlyItems(scalars))
         {
             if (scalar is >= 0x0900 and <= 0x0dff or >= 0x11000 and <= 0x116ff)
             {

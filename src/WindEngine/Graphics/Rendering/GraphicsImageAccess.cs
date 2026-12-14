@@ -12,17 +12,17 @@ public abstract class GraphicsImageAccess
 
     protected void ValidateSize(int width, int height)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        BclCompat.ThrowIfDisposed(IsDisposed, this);
+        BclCompat.ThrowIfNegativeOrZero(width);
+        BclCompat.ThrowIfNegativeOrZero(height);
         _ = checked(width * height);
     }
 
     protected DeviceImage RequireDevice(Image image)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        ArgumentNullException.ThrowIfNull(image);
-        ObjectDisposedException.ThrowIf(image.IsDisposed, image);
+        BclCompat.ThrowIfDisposed(IsDisposed, this);
+        BclCompat.ThrowIfNull(image);
+        BclCompat.ThrowIfDisposed(image.IsDisposed, image);
         if (image.GetRenderSource() is not DeviceImage device || !ReferenceEquals(device.GraphicsDriver, this))
             throw new ArgumentException("Expected an image owned by this device.", nameof(image));
         if (device.HasLock) throw new InvalidOperationException("Unlock the image before using the texture.");
@@ -40,7 +40,7 @@ public abstract class GraphicsImageAccess
         var device = RequireDevice(image);
         var source = image.PixelSource;
         var region = image.TextureRegion;
-        var pixels = GC.AllocateUninitializedArray<int>(checked(region.Width * region.Height));
+        var pixels = BclCompat.AllocateUninitializedArray<int>(checked(region.Width * region.Height));
         if (source != null) source.Read(region, pixels);
         else ReadDeviceImage(device, region, pixels);
         var copy = CreateImage(region.Width, region.Height);
@@ -50,7 +50,7 @@ public abstract class GraphicsImageAccess
 
     public void GetImageData(Image image, int[] data)
     {
-        ArgumentNullException.ThrowIfNull(data);
+        BclCompat.ThrowIfNull(data);
         var device = RequireDevice(image);
         if (image.PixelSource is { } source) source.Read(image.TextureRegion, data);
         else if (data.Length != 0) ReadDeviceImage(device, image.TextureRegion, data);
@@ -60,7 +60,7 @@ public abstract class GraphicsImageAccess
 
     public void SetImageData(Image image, Rect? destination, Array data)
     {
-        ArgumentNullException.ThrowIfNull(data);
+        BclCompat.ThrowIfNull(data);
         var device = RequireDevice(image);
         if (device.ActualSampleCount > 1)
             throw new NotSupportedException("Multisampled targets can only be updated by drawing.");
@@ -86,7 +86,7 @@ public abstract class GraphicsImageAccess
     protected static byte[] ToRgba(Array data, Rect rect)
     {
         if (data is byte[] bytes) return ImagePixels.GetRgbaBytes(bytes, rect.Width, rect.Height);
-        var result = GC.AllocateUninitializedArray<byte>(checked(rect.Width * rect.Height * 4));
+        var result = BclCompat.AllocateUninitializedArray<byte>(checked(rect.Width * rect.Height * 4));
         ImagePixels.CopyUpload(data, new Rect(0, 0, rect.Width, rect.Height), rect.Width, result);
         return result;
     }

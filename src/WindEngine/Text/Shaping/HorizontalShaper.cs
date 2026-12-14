@@ -17,7 +17,7 @@ internal sealed class HorizontalShaper(ShapingRun context)
     {
         lock (context.Cache.SyncRoot)
         {
-            ObjectDisposedException.ThrowIf(!context.IsValid, this);
+            BclCompat.ThrowIfDisposed(!context.IsValid, this);
             cache &= ranges.Empty && text.Length <= 4096;
             var key = (text, lineSpacing, rightToLeft, advanceReduction);
             if (cache && layouts.TryGetValue(key, out var existing)) return existing;

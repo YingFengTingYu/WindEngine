@@ -114,7 +114,7 @@ internal sealed partial class PathOutline
             return;
         }
         if (turn == 0) return;
-        float side = -MathF.CopySign(radius, turn);
+        float side = -BclCompat.CopySign(radius, turn);
         var a = Normal(incoming) * side;
         var b = Normal(outgoing) * side;
         if (join == "miter" && 1 + cosine > 0)
@@ -132,9 +132,9 @@ internal sealed partial class PathOutline
     // Consistent winding makes overlapping segment, join and cap polygons a union.
     private void AddConvex(ReadOnlySpan<V2> polygon)
     {
-        bool reverse = Cross(polygon[1] - polygon[0], polygon[^1] - polygon[0]) < 0;
-        current = polygon[0];
-        for (int i = 1; i < polygon.Length; i++) Line(polygon[reverse ? polygon.Length - i : i]);
+        bool reverse = Cross(BclCompat.ReadAt(polygon,1) - BclCompat.ReadAt(polygon,0), BclCompat.ReadAt(polygon,^1) - BclCompat.ReadAt(polygon,0)) < 0;
+        current = BclCompat.ReadAt(polygon,0);
+        for (int i = 1; i < polygon.Length; i++) Line(BclCompat.ReadAt(polygon,reverse ? polygon.Length - i : i));
         Close(true);
     }
 }

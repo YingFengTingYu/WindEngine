@@ -6,7 +6,7 @@ namespace WindEngine.Textures.Basis.Uastc;
 // A caller that can transcode in place may lend its destination for decompression.
 internal sealed class UastcMipReader(ReadOnlySpan<byte> container) : IDisposable
 {
-    private readonly ZstdSharp.Decompressor decoder =
+    private readonly AssetZstdDecoder decoder =
         BasisContainer.Supercompression(container) == 2 ? new() : null;
     private byte[] scratch;
 
@@ -22,7 +22,7 @@ internal sealed class UastcMipReader(ReadOnlySpan<byte> container) : IDisposable
         }
         if (workspace.Length != size)
         {
-            if (scratch == null || scratch.Length < size) scratch = GC.AllocateUninitializedArray<byte>(size);
+            if (scratch == null || scratch.Length < size) scratch = BclCompat.AllocateUninitializedArray<byte>(size);
             workspace = scratch.AsSpan(0, size);
         }
         if (decoder.Unwrap(input, workspace) != size) throw new InvalidDataException("Invalid compressed UASTC mip.");

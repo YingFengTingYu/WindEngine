@@ -4,6 +4,7 @@
         <OutputType>Exe</OutputType>
         <AssemblyName>WindEngine.FontSmoke</AssemblyName>
         <InvariantGlobalization>true</InvariantGlobalization>
+        <PublishAot Condition="'$(FontSmokeNativeAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">true</PublishAot>
         <WasmMainJSPath Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">main.mjs</WasmMainJSPath>
     </PropertyGroup>
     <ItemGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">

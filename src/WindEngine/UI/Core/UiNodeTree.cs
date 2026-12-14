@@ -65,7 +65,7 @@ internal sealed class UiNodeTree : IReadOnlyList<UiNode>
 
     internal void Attach(UiNode child)
     {
-        ArgumentNullException.ThrowIfNull(child);
+        BclCompat.ThrowIfNull(child);
         if (child.RegisteredRoot != null) throw new InvalidOperationException("Detach a registered root before parenting its tree.");
         if (child.ContainsNode(owner)) throw new InvalidOperationException("A node cannot contain itself.");
         if (child.Parent != null)

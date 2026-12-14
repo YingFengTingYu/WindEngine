@@ -51,7 +51,7 @@ namespace WindEngine.Graphics.Imaging
 
         public DeviceImageLockInfo Lock(Rect lockRect)
         {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            BclCompat.ThrowIfDisposed(IsDisposed, this);
             if (ActualSampleCount > 1)
                 throw new NotSupportedException("Use GetImageData to read a multisampled scene target.");
 
@@ -83,7 +83,7 @@ namespace WindEngine.Graphics.Imaging
 
         public void Unlock()
         {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            BclCompat.ThrowIfDisposed(IsDisposed, this);
             if (LockCount == 0) throw new InvalidOperationException("The image is not locked.");
             if (--LockCount > 0) return;
             var pixels = staging;

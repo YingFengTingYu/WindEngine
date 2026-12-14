@@ -8,7 +8,7 @@ internal static partial class SvgSelectors
     private static SelectorTest ReadPseudoClass(ReadOnlySpan<char> input, ref int at, int depth, string name,
         ref (int Ids, int Classes, int Types) weight)
     {
-        if (at == input.Length || input[at] != '(')
+        if (at == input.Length || BclCompat.ReadAt(input,at) != '(')
         {
             return name switch
             {
@@ -77,7 +77,7 @@ internal static partial class SvgSelectors
         char quote = '\0';
         for (; at < input.Length; at++)
         {
-            char c = input[at];
+            char c = BclCompat.ReadAt(input,at);
             if (c == '\\') { at++; continue; }
             if (quote != '\0')
             {
@@ -114,7 +114,7 @@ internal static partial class SvgSelectors
         Selector[] filter = null;
         for (int i = 1; i + 2 < expression.Length; i++)
         {
-            if (!CssSpace(expression[i - 1]) || !CssSpace(expression[i + 2]) ||
+            if (!CssSpace(BclCompat.ReadAt(expression,i - 1)) || !CssSpace(BclCompat.ReadAt(expression,i + 2)) ||
                 !expression.Slice(i, 2).Equals("of", StringComparison.OrdinalIgnoreCase)) continue;
             if (ofType || (filter = Selector.ParseList(expression[(i + 2)..].ToString(), depth + 1)) == null) return null;
             expression = expression[..i].TrimEnd();
@@ -143,9 +143,9 @@ internal static partial class SvgSelectors
         else if (!int.TryParse(coefficient, signed, culture, out step)) return false;
         var tail = expression[(n + 1)..].TrimStart();
         if (tail.IsEmpty) return true;
-        if (tail[0] is not ('+' or '-')) return false;
+        if (BclCompat.ReadAt(tail,0) is not ('+' or '-')) return false;
         if (!long.TryParse(tail[1..].TrimStart(), NumberStyles.None, culture, out long absolute)) return false;
-        long signedOffset = tail[0] == '-' ? -absolute : absolute;
+        long signedOffset = BclCompat.ReadAt(tail,0) == '-' ? -absolute : absolute;
         if (signedOffset is < int.MinValue or > int.MaxValue) return false;
         offset = (int)signedOffset;
         return true;

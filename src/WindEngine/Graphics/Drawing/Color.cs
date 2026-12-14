@@ -67,17 +67,17 @@ namespace WindEngine.Graphics.Drawing
 
         public Color(ReadOnlySpan<byte> elements)
         {
-            this.Red = elements[0];
-            this.Green = elements[1];
-            this.Blue = elements[2];
+            this.Red = BclCompat.ReadAt(elements,0);
+            this.Green = BclCompat.ReadAt(elements,1);
+            this.Blue = BclCompat.ReadAt(elements,2);
             this.Alpha = 0xFF;
         }
 
         public Color(ReadOnlySpan<int> elements)
         {
-            this.Red = elements[0];
-            this.Green = elements[1];
-            this.Blue = elements[2];
+            this.Red = BclCompat.ReadAt(elements,0);
+            this.Green = BclCompat.ReadAt(elements,1);
+            this.Blue = BclCompat.ReadAt(elements,2);
             this.Alpha = 0xFF;
         }
 

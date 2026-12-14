@@ -19,7 +19,7 @@ public readonly struct MeshVertex3D(Vec3 position, Vec3 normal, Vec2 texCoord, V
     {
         if (vertices.IsEmpty || indices.IsEmpty || indices.Length % 3 != 0)
             throw new ArgumentException("A static mesh requires vertices and an indexed triangle list.");
-        foreach (uint index in indices)
+        foreach (uint index in BclCompat.ReadOnlyItems(indices))
             if (index >= (uint)vertices.Length)
                 throw new ArgumentOutOfRangeException(nameof(indices), "Triangle index exceeds vertex count.");
     }
@@ -38,7 +38,7 @@ public interface IStaticMeshDevice
     int MaxInstancesPerDraw => 1;
     void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
     {
-        foreach (ref readonly var world in worlds) DrawMesh(mesh, world * viewProjection, texture, tint, alphaCutoff);
+        foreach (ref readonly var world in BclCompat.ReadOnlyItems(worlds)) DrawMesh(mesh, world * viewProjection, texture, tint, alphaCutoff);
     }
     void ClearDepth(float depth = 1f);
     void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f);
@@ -58,7 +58,7 @@ public static class StaticMeshDevices
 {
     public static IStaticMeshDevice Get(IGraphicsDriver driver)
     {
-        ArgumentNullException.ThrowIfNull(driver);
+        BclCompat.ThrowIfNull(driver);
         return driver as IStaticMeshDevice ?? throw new NotSupportedException($"{driver.GetType().Name} does not support static meshes.");
     }
 }

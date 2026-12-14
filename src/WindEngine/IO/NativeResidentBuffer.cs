@@ -22,7 +22,7 @@ namespace WindEngine.IO
             {
                 lock (SyncRoot)
                 {
-                    ObjectDisposedException.ThrowIf(disposed, this);
+                    BclCompat.ThrowIfDisposed(disposed, this);
                     return memoryView ??= new GenerationMemory(this, Generation);
                 }
             }
@@ -47,27 +47,27 @@ namespace WindEngine.IO
 
         public NativeResidentBuffer(int length)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(length);
+            BclCompat.ThrowIfNegative(length);
             Length = length;
             this.handle = new BufferHandle(length);
         }
 
         public override Span<byte> GetSpan()
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
             return new Span<byte>((void*)this.handle.DangerousGetHandle(), Length);
         }
 
         internal void EnsureGeneration(int generation)
         {
-            ObjectDisposedException.ThrowIf(this.disposed || Generation != generation, this);
+            BclCompat.ThrowIfDisposed(this.disposed || Generation != generation, this);
         }
 
         internal byte* GetPointer(int offset)
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            ArgumentOutOfRangeException.ThrowIfNegative(offset);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, Length);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
+            BclCompat.ThrowIfNegative(offset);
+            BclCompat.ThrowIfGreaterThan(offset, Length);
             return (byte*)this.handle.DangerousGetHandle() + offset;
         }
 
@@ -76,7 +76,7 @@ namespace WindEngine.IO
         {
             lock (SyncRoot)
             {
-                ObjectDisposedException.ThrowIf(this.disposed, this);
+                BclCompat.ThrowIfDisposed(this.disposed, this);
                 generation++;
                 this.memoryView = null;
             }
@@ -178,7 +178,7 @@ namespace WindEngine.IO
             public BufferHandle(int length) : base(IntPtr.Zero, true)
             {
                 this.length = length;
-                SetHandle((IntPtr)NativeMemory.Alloc((nuint)Math.Max(1, length)));
+                SetHandle((IntPtr)BclCompat.Alloc((nuint)Math.Max(1, length)));
                 if (length > 0)
                 {
                     GC.AddMemoryPressure(length);
@@ -189,7 +189,7 @@ namespace WindEngine.IO
 
             protected override bool ReleaseHandle()
             {
-                NativeMemory.Free((void*)this.handle);
+                BclCompat.Free((void*)this.handle);
                 if (this.length > 0)
                 {
                     GC.RemoveMemoryPressure(this.length);

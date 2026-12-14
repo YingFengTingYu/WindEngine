@@ -42,7 +42,7 @@ internal static class BasisPvrtc1
         int paddedColumns = Math.Max(columns, 2), paddedRows = Math.Max(rows, 2);
         if (input.Length != checked(count * stride) || dest.Length != checked(paddedColumns * paddedRows * 8))
             throw new InvalidDataException("Invalid Basis PVRTC1 block layout.");
-        if (endpoints == null || endpoints.Length < count) endpoints = GC.AllocateUninitializedArray<uint>(count);
+        if (endpoints == null || endpoints.Length < count) endpoints = BclCompat.AllocateUninitializedArray<uint>(count);
         Span<int> luma = stackalloc int[16];
 
         // First pass: determine the endpoint bounding box for each 4x4 source block.
@@ -94,8 +94,8 @@ internal static class BasisPvrtc1
     }
 
     private static int Interpolate(ReadOnlySpan<int> grid, int index, int wx, int wy) =>
-        (grid[index] * (4 - wx) + grid[index + 1] * wx) * (4 - wy) +
-        (grid[index + 3] * (4 - wx) + grid[index + 4] * wx) * wy;
+        (BclCompat.ReadAt(grid,index) * (4 - wx) + BclCompat.ReadAt(grid,index + 1) * wx) * (4 - wy) +
+        (BclCompat.ReadAt(grid,index + 3) * (4 - wx) + BclCompat.ReadAt(grid,index + 4) * wx) * wy;
 
     private static void ReadBlock(ReadOnlySpan<byte> block, bool uastc, bool alphaSlice, bool rgba, Span<int> luma,
         out Color low, out Color high)
@@ -123,9 +123,9 @@ internal static class BasisPvrtc1
         int floor = 0;
         for (int i = 0; i < 256; i++)
         {
-            while (floor < levels.Length - 1 && levels[floor + 1] <= i) floor++;
+            while (floor < levels.Length - 1 && BclCompat.ReadAt(levels,floor + 1) <= i) floor++;
             table[i] = (byte)floor;
-            table[256 + i] = (byte)(levels[floor] == i ? floor : floor + 1);
+            table[256 + i] = (byte)(BclCompat.ReadAt(levels,floor) == i ? floor : floor + 1);
         }
         return table;
     }
@@ -144,10 +144,10 @@ internal static class BasisPvrtc1
         {
             int r = (int)((packed >> 10) & 31), g = (int)((packed >> 5) & 31), b = (int)(packed & 31);
             if (!rgba) return (r + g + (high ? b : b | (b >> 4))) * 255 / 31;
-            return Levels5[r] + Levels5[g] + (high ? Levels5[b] : Levels4[b >> 1]) + 255;
+            return BclCompat.ReadAt(Levels5,r) + BclCompat.ReadAt(Levels5,g) + (high ? BclCompat.ReadAt(Levels5,b) : BclCompat.ReadAt(Levels4,b >> 1)) + 255;
         }
-        return Levels4[(int)((packed >> 8) & 15)] + Levels4[(int)((packed >> 4) & 15)] +
-            (high ? Levels4[(int)(packed & 15)] : Levels3[(int)(packed & 15) >> 1]) + LevelsA[(int)((packed >> 12) & 7)];
+        return BclCompat.ReadAt(Levels4,(int)((packed >> 8) & 15)) + BclCompat.ReadAt(Levels4,(int)((packed >> 4) & 15)) +
+            (high ? BclCompat.ReadAt(Levels4,(int)(packed & 15)) : BclCompat.ReadAt(Levels3,(int)(packed & 15) >> 1)) + BclCompat.ReadAt(LevelsA,(int)((packed >> 12) & 7));
     }
 
     private static int Swizzle(int columns, int rows, int x, int y)

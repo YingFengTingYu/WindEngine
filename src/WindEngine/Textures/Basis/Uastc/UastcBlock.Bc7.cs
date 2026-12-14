@@ -81,7 +81,7 @@ namespace WindEngine.Textures.Basis.Uastc
                 {
                     result.Selectors[i] = selectorTranslation.IsEmpty
                         ? block.Weights[i]
-                        : selectorTranslation[block.Weights[i]];
+                        : BclCompat.ReadAt(selectorTranslation,block.Weights[i]);
                 }
 
                 SetBasisBc7SinglePartition(ref result);
@@ -120,14 +120,14 @@ namespace WindEngine.Textures.Basis.Uastc
                     result.PBits[subset * 2 + 1] = mode1HighPBit;
                 }
 
-                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors);
-                BasisBc7Partition2Mode0Pattern.CopyTo(result.PartitionPattern);
+                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors.AsSpan());
+                BasisBc7Partition2Mode0Pattern.CopyTo(result.PartitionPattern.AsSpan());
                 return true;
 
             case 2:
                 result.Mode = 1;
-                result.Partition = BasisBc7CommonPartition2Ids[block.CommonPattern];
-                bool mode2Invert = BasisBc7CommonPartition2Invert[block.CommonPattern] != 0;
+                result.Partition = BclCompat.ReadAt(BasisBc7CommonPartition2Ids,block.CommonPattern);
+                bool mode2Invert = BclCompat.ReadAt(BasisBc7CommonPartition2Invert,block.CommonPattern) != 0;
                 Span<float> mode2SubsetLow = stackalloc float[4];
                 Span<float> mode2SubsetHigh = stackalloc float[4];
                 for (int subset = 0; subset < 2; subset++)
@@ -158,18 +158,18 @@ namespace WindEngine.Textures.Basis.Uastc
                     result.PBits[bc7Subset * 2] = sharedPBit;
                 }
 
-                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors);
+                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors.AsSpan());
                 SetBasisBc7PartitionFromUastc(block, ref result, mode2Invert, default);
                 return true;
 
             case 3:
                 result.Mode = 2;
-                result.Partition = BasisBc7CommonPartition3Ids[block.CommonPattern];
+                result.Partition = BclCompat.ReadAt(BasisBc7CommonPartition3Ids,block.CommonPattern);
                 ReadOnlySpan<byte> permutation = GetBasisBc7PartitionPermutation(
-                    BasisBc7CommonPartition3Permutations[block.CommonPattern]);
+                    BclCompat.ReadAt(BasisBc7CommonPartition3Permutations,block.CommonPattern));
                 for (int subset = 0; subset < 3; subset++)
                 {
-                    int bc7Subset = permutation[subset];
+                    int bc7Subset = BclCompat.ReadAt(permutation,subset);
                     for (int component = 0; component < 3; component++)
                     {
                         int lowValue = EndpointUnquantizationTable[
@@ -183,14 +183,14 @@ namespace WindEngine.Textures.Basis.Uastc
                     }
                 }
 
-                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors);
+                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors.AsSpan());
                 SetBasisBc7PartitionFromUastc(block, ref result, false, permutation);
                 return true;
 
             case 4:
                 result.Mode = 3;
-                result.Partition = BasisBc7CommonPartition2Ids[block.CommonPattern];
-                bool mode4Invert = BasisBc7CommonPartition2Invert[block.CommonPattern] != 0;
+                result.Partition = BclCompat.ReadAt(BasisBc7CommonPartition2Ids,block.CommonPattern);
+                bool mode4Invert = BclCompat.ReadAt(BasisBc7CommonPartition2Invert,block.CommonPattern) != 0;
                 Span<float> mode4SubsetLow = stackalloc float[4];
                 Span<float> mode4SubsetHigh = stackalloc float[4];
                 for (int subset = 0; subset < 2; subset++)
@@ -227,7 +227,7 @@ namespace WindEngine.Textures.Basis.Uastc
                     result.PBits[bc7Subset * 2 + 1] = maximumPBit;
                 }
 
-                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors);
+                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors.AsSpan());
                 SetBasisBc7PartitionFromUastc(block, ref result, mode4Invert, default);
                 return true;
 
@@ -296,8 +296,8 @@ namespace WindEngine.Textures.Basis.Uastc
 
             case 7:
                 result.Mode = 2;
-                result.Partition = BasisBc7Mode7Partition3Ids[block.CommonPattern];
-                int conversion = BasisBc7Mode7PartitionConversion[block.CommonPattern];
+                result.Partition = BclCompat.ReadAt(BasisBc7Mode7Partition3Ids,block.CommonPattern);
+                int conversion = BclCompat.ReadAt(BasisBc7Mode7PartitionConversion,block.CommonPattern);
                 for (int bc7Subset = 0; bc7Subset < 3; bc7Subset++)
                 {
                     int astcSubset = ConvertBasisBc7Partition3To2(bc7Subset, conversion);
@@ -314,8 +314,8 @@ namespace WindEngine.Textures.Basis.Uastc
                     }
                 }
 
-                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors);
-                GetBasisBc7Mode7PartitionPattern(block.CommonPattern).CopyTo(result.PartitionPattern);
+                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors.AsSpan());
+                GetBasisBc7Mode7PartitionPattern(block.CommonPattern).CopyTo(result.PartitionPattern.AsSpan());
                 return true;
 
             case SolidColorMode:
@@ -326,8 +326,8 @@ namespace WindEngine.Textures.Basis.Uastc
             case 9:
             case 16:
                 result.Mode = 7;
-                result.Partition = BasisBc7CommonPartition2Ids[block.CommonPattern];
-                bool mode9Invert = BasisBc7CommonPartition2Invert[block.CommonPattern] != 0;
+                result.Partition = BclCompat.ReadAt(BasisBc7CommonPartition2Ids,block.CommonPattern);
+                bool mode9Invert = BclCompat.ReadAt(BasisBc7CommonPartition2Invert,block.CommonPattern) != 0;
                 Span<float> mode9SubsetLow = stackalloc float[4];
                 Span<float> mode9SubsetHigh = stackalloc float[4];
                 for (int astcSubset = 0; astcSubset < 2; astcSubset++)
@@ -355,7 +355,7 @@ namespace WindEngine.Textures.Basis.Uastc
                     result.PBits[bc7Subset * 2 + 1] = maximumPBit;
                 }
 
-                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors);
+                block.Weights[..BasisBlockPixelCount].CopyTo(result.Selectors.AsSpan());
                 SetBasisBc7PartitionFromUastc(block, ref result, mode9Invert, default);
                 return true;
             }
@@ -427,11 +427,11 @@ namespace WindEngine.Textures.Basis.Uastc
                 for (int component = 0; component < 4; component++)
                 {
                     int lowValue = Math.Clamp(
-                        checked((int)((low[component] * scale - pBit) / 2.0f + 0.5f)) * 2 + pBit,
+                        checked((int)((BclCompat.ReadAt(low,component) * scale - pBit) / 2.0f + 0.5f)) * 2 + pBit,
                         pBit,
                         maximum - 1 + pBit);
                     int highValue = Math.Clamp(
-                        checked((int)((high[component] * scale - pBit) / 2.0f + 0.5f)) * 2 + pBit,
+                        checked((int)((BclCompat.ReadAt(high,component) * scale - pBit) / 2.0f + 0.5f)) * 2 + pBit,
                         pBit,
                         maximum - 1 + pBit);
                     candidateLow[component] = checked((byte)(lowValue >> 1));
@@ -443,8 +443,8 @@ namespace WindEngine.Textures.Basis.Uastc
                 float error = 0;
                 for (int component = 0; component < componentCount; component++)
                 {
-                    float lowDelta = expandedLow[component] / 255.0f - low[component];
-                    float highDelta = expandedHigh[component] / 255.0f - high[component];
+                    float lowDelta = expandedLow[component] / 255.0f - BclCompat.ReadAt(low,component);
+                    float highDelta = expandedHigh[component] / 255.0f - BclCompat.ReadAt(high,component);
                     error += lowDelta * lowDelta + highDelta * highDelta;
                 }
 
@@ -486,11 +486,11 @@ namespace WindEngine.Textures.Basis.Uastc
                 for (int component = 0; component < 4; component++)
                 {
                     int lowValue = Math.Clamp(
-                        checked((int)((low[component] * scale - pBit) / 2.0f + 0.5f)) * 2 + pBit,
+                        checked((int)((BclCompat.ReadAt(low,component) * scale - pBit) / 2.0f + 0.5f)) * 2 + pBit,
                         pBit,
                         maximum - 1 + pBit);
                     int highValue = Math.Clamp(
-                        checked((int)((high[component] * scale - pBit) / 2.0f + 0.5f)) * 2 + pBit,
+                        checked((int)((BclCompat.ReadAt(high,component) * scale - pBit) / 2.0f + 0.5f)) * 2 + pBit,
                         pBit,
                         maximum - 1 + pBit);
                     candidateLow[component] = checked((byte)(lowValue >> 1));
@@ -503,8 +503,8 @@ namespace WindEngine.Textures.Basis.Uastc
                 float highError = 0;
                 for (int component = 0; component < componentCount; component++)
                 {
-                    float lowDelta = expandedLow[component] - low[component] * 255.0f;
-                    float highDelta = expandedHigh[component] - high[component] * 255.0f;
+                    float lowDelta = expandedLow[component] - BclCompat.ReadAt(low,component) * 255.0f;
+                    float highDelta = expandedHigh[component] - BclCompat.ReadAt(high,component) * 255.0f;
                     lowError += lowDelta * lowDelta;
                     highError += highDelta * highDelta;
                 }
@@ -669,10 +669,10 @@ namespace WindEngine.Textures.Basis.Uastc
             ReadOnlySpan<byte> sourcePattern = GetPartitionPattern(block.Mode, block.CommonPattern);
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                int subset = sourcePattern[i];
+                int subset = BclCompat.ReadAt(sourcePattern,i);
                 if (!permutation.IsEmpty)
                 {
-                    subset = permutation[subset];
+                    subset = BclCompat.ReadAt(permutation,subset);
                 }
                 else if (invert)
                 {
@@ -704,7 +704,7 @@ namespace WindEngine.Textures.Basis.Uastc
         private static void PackBasisBc7(in Bc7Result source, Span<byte> destination)
         {
             Bc7Result result = source;
-            int subsetCount = BasisBc7SubsetCounts[result.Mode];
+            int subsetCount = BclCompat.ReadAt(BasisBc7SubsetCounts,result.Mode);
             Span<int> anchors = stackalloc int[3] { -1, -1, -1 };
             for (int subset = 0; subset < subsetCount; subset++)
             {
@@ -712,9 +712,9 @@ namespace WindEngine.Textures.Basis.Uastc
                     ? 0
                     : subsetCount == 3
                         ? subset == 1
-                            ? BasisBc7ThirdSubsetAnchor1[result.Partition]
-                            : BasisBc7ThirdSubsetAnchor2[result.Partition]
-                        : BasisBc7SecondSubsetAnchor[result.Partition];
+                            ? BclCompat.ReadAt(BasisBc7ThirdSubsetAnchor1,result.Partition)
+                            : BclCompat.ReadAt(BasisBc7ThirdSubsetAnchor2,result.Partition)
+                        : BclCompat.ReadAt(BasisBc7SecondSubsetAnchor,result.Partition);
                 anchors[subset] = anchor;
                 int colorIndexBits = GetBasisBc7ColorIndexSize(result.Mode, result.IndexSelector);
                 int colorIndexCount = 1 << colorIndexBits;
@@ -741,7 +741,7 @@ namespace WindEngine.Textures.Basis.Uastc
                         (result.Low[subset], result.High[subset]) = (result.High[subset], result.Low[subset]);
                     }
 
-                    if (BasisBc7ModeHasSharedPBits[result.Mode] == 0)
+                    if (BclCompat.ReadAt(BasisBc7ModeHasSharedPBits,result.Mode) == 0)
                     {
                         (result.PBits[subset * 2], result.PBits[subset * 2 + 1]) =
                             (result.PBits[subset * 2 + 1], result.PBits[subset * 2]);
@@ -781,7 +781,7 @@ namespace WindEngine.Textures.Basis.Uastc
                 SetBasisBc7Bits(destination, ref bitOffset, result.IndexSelector, 1);
             }
 
-            int partitionBits = BasisBc7PartitionBits[result.Mode];
+            int partitionBits = BclCompat.ReadAt(BasisBc7PartitionBits,result.Mode);
             if (partitionBits != 0)
             {
                 SetBasisBc7Bits(destination, ref bitOffset, result.Partition, partitionBits);
@@ -791,8 +791,8 @@ namespace WindEngine.Textures.Basis.Uastc
             for (int component = 0; component < componentCount; component++)
             {
                 int precision = component == 3
-                    ? BasisBc7AlphaPrecision[result.Mode]
-                    : BasisBc7ColorPrecision[result.Mode];
+                    ? BclCompat.ReadAt(BasisBc7AlphaPrecision,result.Mode)
+                    : BclCompat.ReadAt(BasisBc7ColorPrecision,result.Mode);
                 for (int subset = 0; subset < subsetCount; subset++)
                 {
                     SetBasisBc7Bits(destination, ref bitOffset, result.Low[subset][component], precision);
@@ -800,12 +800,12 @@ namespace WindEngine.Textures.Basis.Uastc
                 }
             }
 
-            if (BasisBc7ModeHasPBits[result.Mode] != 0)
+            if (BclCompat.ReadAt(BasisBc7ModeHasPBits,result.Mode) != 0)
             {
                 for (int subset = 0; subset < subsetCount; subset++)
                 {
                     SetBasisBc7Bits(destination, ref bitOffset, result.PBits[subset * 2], 1);
-                    if (BasisBc7ModeHasSharedPBits[result.Mode] == 0)
+                    if (BclCompat.ReadAt(BasisBc7ModeHasSharedPBits,result.Mode) == 0)
                     {
                         SetBasisBc7Bits(destination, ref bitOffset, result.PBits[subset * 2 + 1], 1);
                     }
@@ -863,9 +863,9 @@ namespace WindEngine.Textures.Basis.Uastc
 
         private static bool BasisBc7HasSeparateAlphaSelectors(int mode) => mode is 4 or 5;
         private static int GetBasisBc7ColorIndexSize(int mode, int indexSelector) =>
-            BasisBc7ColorIndexBits[mode] + indexSelector;
+            BclCompat.ReadAt(BasisBc7ColorIndexBits,mode) + indexSelector;
         private static int GetBasisBc7AlphaIndexSize(int mode, int indexSelector) =>
-            BasisBc7AlphaIndexBits[mode] - indexSelector;
+            BclCompat.ReadAt(BasisBc7AlphaIndexBits,mode) - indexSelector;
 
         private static ReadOnlySpan<byte> GetBasisBc7PartitionPermutation(int index) =>
             index switch
@@ -882,23 +882,87 @@ namespace WindEngine.Textures.Basis.Uastc
         private static ReadOnlySpan<byte> GetBasisBc7Mode7PartitionPattern(int commonPattern) =>
             BasisBc7Mode7Partition3Patterns.AsSpan(commonPattern * 16, 16);
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct Bc7Color3
+        {
+            private Bc7Color element0, element1, element2;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<Bc7Color> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 3);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<Bc7Color> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 3);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref Bc7Color this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<Bc7Color> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(3)]
         private struct Bc7Color3
         {
             private Bc7Color element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<Bc7Color> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<Bc7Color> AsReadOnlySpan() => this;
         }
+#endif
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct Bc7Byte16
+        {
+            private byte element0, element1, element2, element3, element4, element5, element6, element7;
+            private byte element8, element9, element10, element11, element12, element13, element14, element15;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 16);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<byte> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 16);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref byte this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(16)]
         private struct Bc7Byte16
         {
             private byte element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<byte> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<byte> AsReadOnlySpan() => this;
         }
+#endif
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct Bc7Byte6
+        {
+            private byte element0, element1, element2, element3, element4, element5;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 6);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<byte> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 6);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref byte this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(6)]
         private struct Bc7Byte6
         {
             private byte element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<byte> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<byte> AsReadOnlySpan() => this;
         }
+#endif
 
         private struct Bc7Result
         {

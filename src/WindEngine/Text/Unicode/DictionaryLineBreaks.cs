@@ -23,7 +23,7 @@ internal sealed class DictionaryLineBreaks(EngineResources resources = null)
         private sealed class WordComparer : IEqualityComparer<ReadOnlyMemory<char>>
         {
             public bool Equals(ReadOnlyMemory<char> x, ReadOnlyMemory<char> y) => x.Span.SequenceEqual(y.Span);
-            public int GetHashCode(ReadOnlyMemory<char> word) => string.GetHashCode(word.Span);
+            public int GetHashCode(ReadOnlyMemory<char> word) => BclCompat.HashChars(word.Span);
         }
 
         internal readonly HashSet<ReadOnlyMemory<char>> Words = new(new WordComparer());

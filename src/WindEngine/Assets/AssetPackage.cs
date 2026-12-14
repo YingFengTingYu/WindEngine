@@ -88,7 +88,7 @@ public sealed class AssetPackage : IResourcePackage
 
     internal AssetBlob Describe(ResourceDescriptor descriptor, out AssetTextureInfo texture)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         if (descriptor.Id.Package != Name || !records.TryGetValue(descriptor.Id.Name, out var record) ||
             descriptor.Path != record.Id || descriptor.Type != record.Type || descriptor.FormatVersion != record.Version ||
             descriptor.Group != record.Group) throw new ArgumentException("Unknown asset.");
@@ -108,7 +108,7 @@ public sealed class AssetPackage : IResourcePackage
 
     private Stream OpenBlob(AssetBlob blob)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         var stream = storage.OpenRead(blob.BundleHash + ".bundle");
         try
         {

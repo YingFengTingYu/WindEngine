@@ -60,8 +60,8 @@ public sealed class UiVirtualListNode : UiScrollViewNode
 
     public void SetItems(int count, Action<UiButtonNode, int> bindRow)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(count);
-        ArgumentNullException.ThrowIfNull(bindRow);
+        BclCompat.ThrowIfNegative(count);
+        BclCompat.ThrowIfNull(bindRow);
         bind = bindRow;
         Count = count;
         bool resetSelection = selected >= count;

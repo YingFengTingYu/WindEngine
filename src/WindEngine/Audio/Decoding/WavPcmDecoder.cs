@@ -183,7 +183,7 @@ namespace WindEngine.Audio.Decoding
                 int position = blockOffset;
                 for (int channel = 0; channel < channels; channel++)
                 {
-                    predictor[channel] = data[position++];
+                    predictor[channel] = BclCompat.ReadAt(data,position++);
                     if (predictor[channel] < 0 || predictor[channel] >= coefficients1.Length)
                     {
                         predictor[channel] = 0;
@@ -218,7 +218,7 @@ namespace WindEngine.Audio.Decoding
                 int targetNibbles = (samplesPerBlock - 2) * channels;
                 while (position < blockEnd && decodedNibbles < targetNibbles)
                 {
-                    byte packed = data[position++];
+                    byte packed = BclCompat.ReadAt(data,position++);
                     DecodeMsAdpcmNibble(source, framesWritten, channels, coefficients1, coefficients2, predictor, delta, sample1, sample2, packed >> 4, decodedNibbles++);
                     if (decodedNibbles >= targetNibbles)
                     {
@@ -262,7 +262,7 @@ namespace WindEngine.Audio.Decoding
             prediction = Math.Clamp(prediction, short.MinValue, short.MaxValue);
             sample2[channel] = sample1[channel];
             sample1[channel] = prediction;
-            delta[channel] = Math.Max(16, AdaptationTable[nibble] * delta[channel] >> 8);
+            delta[channel] = Math.Max(16, BclCompat.ReadAt(AdaptationTable,nibble) * delta[channel] >> 8);
             source[frame * channels + channel] = (short)prediction;
         }
 
@@ -270,12 +270,12 @@ namespace WindEngine.Audio.Decoding
         {
             if (format == 3 && bitsPerSample == 32)
             {
-                return BinaryPrimitives.ReadSingleLittleEndian(data.Slice(offset, 4));
+                return BclCompat.ReadSingleLittleEndian(data.Slice(offset, 4));
             }
 
             return bitsPerSample switch
             {
-                8 => (data[offset] - 128) / 128f,
+                8 => (BclCompat.ReadAt(data,offset) - 128) / 128f,
                 16 => BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, 2)) / 32768f,
                 24 => ReadInt24(data, offset) / 8388608f,
                 32 => BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4)) / 2147483648f,
@@ -285,7 +285,7 @@ namespace WindEngine.Audio.Decoding
 
         private static int ReadInt24(ReadOnlySpan<byte> data, int offset)
         {
-            int value = data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16);
+            int value = BclCompat.ReadAt(data,offset) | (BclCompat.ReadAt(data,offset + 1) << 8) | (BclCompat.ReadAt(data,offset + 2) << 16);
             if ((value & 0x800000) != 0)
             {
                 value |= unchecked((int)0xFF000000);

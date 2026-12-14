@@ -84,7 +84,7 @@ public sealed class VideoPlayer : IDisposable
     private void CheckUsable()
     {
         owner.VerifyAccess();
-        ObjectDisposedException.ThrowIf(State == VideoPlaybackState.Disposed, this);
+        BclCompat.ThrowIfDisposed(State == VideoPlaybackState.Disposed, this);
         if (Error != null) throw new InvalidOperationException("Video playback failed.", Error);
     }
 

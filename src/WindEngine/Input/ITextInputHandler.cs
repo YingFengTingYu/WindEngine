@@ -109,7 +109,7 @@ namespace WindEngine.Input
         public static int GetSingleLineLength(ReadOnlySpan<char> text)
         {
             for (int i = 0; i < text.Length; i++)
-                if (TextLineBreaker.IsHardBreak(text[i])) return i;
+                if (TextLineBreaker.IsHardBreak(BclCompat.ReadAt(text,i))) return i;
             return text.Length;
         }
 

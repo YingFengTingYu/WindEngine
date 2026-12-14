@@ -158,13 +158,13 @@ internal sealed partial class SvgMasks
     {
         if (tokens.Length == 1)
         {
-            if (tokens[0] == "repeat-x") return new(MaskTiling.Repeat, MaskTiling.NoRepeat);
-            if (tokens[0] == "repeat-y") return new(MaskTiling.NoRepeat, MaskTiling.Repeat);
-            var repeat = ParseMaskTiling(tokens[0]);
+            if (BclCompat.ReadAt(tokens,0) == "repeat-x") return new(MaskTiling.Repeat, MaskTiling.NoRepeat);
+            if (BclCompat.ReadAt(tokens,0) == "repeat-y") return new(MaskTiling.NoRepeat, MaskTiling.Repeat);
+            var repeat = ParseMaskTiling(BclCompat.ReadAt(tokens,0));
             return new(repeat, repeat);
         }
         if (tokens.Length != 2) throw new Unsupported();
-        return new(ParseMaskTiling(tokens[0]), ParseMaskTiling(tokens[1]));
+        return new(ParseMaskTiling(BclCompat.ReadAt(tokens,0)), ParseMaskTiling(BclCompat.ReadAt(tokens,1)));
     }
 
     private static MaskTiling ParseMaskTiling(string value) => value switch
@@ -181,9 +181,9 @@ internal sealed partial class SvgMasks
     private static MaskSize ParseMaskSize(ReadOnlySpan<string> tokens)
     {
         if (tokens.Length is < 1 or > 2) throw new Unsupported();
-        if (tokens.Length == 1 && tokens[0] == "contain") return new(null, null, MaskFit.Contain);
-        if (tokens.Length == 1 && tokens[0] == "cover") return new(null, null, MaskFit.Cover);
-        return new(ParseDimension(tokens[0]), tokens.Length == 2 ? ParseDimension(tokens[1]) : null);
+        if (tokens.Length == 1 && BclCompat.ReadAt(tokens,0) == "contain") return new(null, null, MaskFit.Contain);
+        if (tokens.Length == 1 && BclCompat.ReadAt(tokens,0) == "cover") return new(null, null, MaskFit.Cover);
+        return new(ParseDimension(BclCompat.ReadAt(tokens,0)), tokens.Length == 2 ? ParseDimension(BclCompat.ReadAt(tokens,1)) : null);
 
         static MaskLength? ParseDimension(string value)
         {
@@ -205,11 +205,11 @@ internal sealed partial class SvgMasks
     {
         if (tokens.Length is < 1 or > 4) throw new Unsupported();
         if (tokens.Length == 1)
-            return MaskKeywordAxis(tokens[0]) == MaskAxis.Vertical
-                ? new(new(.5f, 0), MaskEdge(tokens[0], MaskAxis.Vertical))
-                : new(MaskEdge(tokens[0], MaskAxis.Horizontal), new(.5f, 0));
+            return MaskKeywordAxis(BclCompat.ReadAt(tokens,0)) == MaskAxis.Vertical
+                ? new(new(.5f, 0), MaskEdge(BclCompat.ReadAt(tokens,0), MaskAxis.Vertical))
+                : new(MaskEdge(BclCompat.ReadAt(tokens,0), MaskAxis.Horizontal), new(.5f, 0));
 
-        string first = tokens[0], second = tokens[1];
+        string first = BclCompat.ReadAt(tokens,0), second = BclCompat.ReadAt(tokens,1);
         if (tokens.Length == 2)
         {
             if (MaskKeywordAxis(first) != MaskAxis.Neither && MaskKeywordAxis(second) != MaskAxis.Neither &&
@@ -219,9 +219,9 @@ internal sealed partial class SvgMasks
         }
 
         int split = MaskKeywordAxis(second) == MaskAxis.Neither ? 2 : 1;
-        second = tokens[split];
-        var firstOffset = split == 2 ? ParseMaskLength(tokens[1]) : default;
-        var secondOffset = split + 1 < tokens.Length ? ParseMaskLength(tokens[split + 1]) : default;
+        second = BclCompat.ReadAt(tokens,split);
+        var firstOffset = split == 2 ? ParseMaskLength(BclCompat.ReadAt(tokens,1)) : default;
+        var secondOffset = split + 1 < tokens.Length ? ParseMaskLength(BclCompat.ReadAt(tokens,split + 1)) : default;
         if (tokens.Length - split > 2 || MaskKeywordAxis(first) == MaskAxis.Neither || MaskKeywordAxis(second) == MaskAxis.Neither ||
             split == 2 && first == "center" || split + 1 < tokens.Length && second == "center") throw new Unsupported();
         if (MaskKeywordAxis(first) == MaskAxis.Vertical || MaskKeywordAxis(second) == MaskAxis.Horizontal)

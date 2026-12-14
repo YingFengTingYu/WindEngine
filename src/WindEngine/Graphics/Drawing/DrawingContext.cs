@@ -29,7 +29,7 @@ namespace WindEngine.Graphics.Drawing
         /// <summary>Temporarily copies this surface's state and render targets. Dispose the scope after drawing.</summary>
         public GraphicsScope Borrow()
         {
-            ObjectDisposedException.ThrowIf(!Target.Active || Context.IsDisposed, this);
+            BclCompat.ThrowIfDisposed(!Target.Active || Context.IsDisposed, this);
             return Context.GraphicsPool.Borrow(Targets, this);
         }
 
@@ -39,7 +39,7 @@ namespace WindEngine.Graphics.Drawing
         /// <summary>Resets drawing parameters, including the font and clip, while keeping the surface's targets.</summary>
         public void Reset()
         {
-            ObjectDisposedException.ThrowIf(!Target.Active || Context.IsDisposed, this);
+            BclCompat.ThrowIfDisposed(!Target.Active || Context.IsDisposed, this);
             State.Unwind(RenderDevice);
             State.Reset(Target.Bounds);
         }

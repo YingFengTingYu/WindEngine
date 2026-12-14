@@ -16,7 +16,7 @@ namespace WindEngine.App
 
         public FrameScheduler(FrameScheduleOptions options)
         {
-            ArgumentNullException.ThrowIfNull(options);
+            BclCompat.ThrowIfNull(options);
             int updatesPerSecond = options.UpdatesPerSecond;
             int maxUpdatesPerFrame = options.MaxUpdatesPerFrame;
             if (updatesPerSecond < 1 || updatesPerSecond > 1000)
@@ -46,7 +46,7 @@ namespace WindEngine.App
                 throw new ArgumentOutOfRangeException(nameof(elapsed));
             }
 
-            ArgumentNullException.ThrowIfNull(update);
+            BclCompat.ThrowIfNull(update);
             if (advancing) throw new InvalidOperationException("Frame scheduling cannot reenter an update.");
             advancing = true;
             try { AdvanceCore(elapsed, update); }

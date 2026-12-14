@@ -17,7 +17,16 @@ public sealed class UserDataRegistry : IRegistry
         this.storage = storage;
         this.previous = previous;
         byte[] bytes = storage.Read(FileName);
-        try { values = bytes == null ? new() : JsonNode.Parse(bytes) as JsonObject ?? new(); }
+        try
+        {
+#if NETSTANDARD2_1
+            // The portable JSON package uses a different Span assembly identity on classic Mono.
+            using var input = bytes == null ? null : new MemoryStream(bytes, writable: false);
+            values = input == null ? new() : JsonNode.Parse(input) as JsonObject ?? new();
+#else
+            values = bytes == null ? new() : JsonNode.Parse(bytes) as JsonObject ?? new();
+#endif
+        }
         catch (JsonException) { values = new(); }
     }
 

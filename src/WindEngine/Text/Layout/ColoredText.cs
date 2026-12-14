@@ -13,7 +13,7 @@ internal readonly record struct TextColorChange(int Start, Color Color)
         while (lo + 1 < hi)
         {
             int mid = lo + (hi - lo) / 2;
-            if (changes[mid].Start <= offset) lo = mid;
+            if (BclCompat.ReadAt(changes,mid).Start <= offset) lo = mid;
             else hi = mid;
         }
         return lo;

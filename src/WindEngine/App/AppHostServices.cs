@@ -26,12 +26,12 @@ namespace WindEngine.App
         /// <summary>Runs a game factory on a fresh loop. Reclaims services even when the derived constructor throws.</summary>
         public static Application Create(Func<AppHostServices, Application> factory, AppHostServices host)
         {
-            ArgumentNullException.ThrowIfNull(host);
+            BclCompat.ThrowIfNull(host);
             var loop = host.Loop ?? new AppLoop();
             loop.VerifyAvailable();
             try
             {
-                ArgumentNullException.ThrowIfNull(factory);
+                BclCompat.ThrowIfNull(factory);
                 var application = factory(host.Loop == null ? host with { Loop = loop } : host);
                 if (application == null || application != loop.Application)
                     throw new InvalidOperationException("The factory must construct an application using the supplied loop.");

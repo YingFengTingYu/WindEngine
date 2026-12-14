@@ -12,8 +12,8 @@ namespace WindEngine.Audio.Decoding
         private readonly Dictionary<string, IMusicDecoder> decoders = new(StringComparer.OrdinalIgnoreCase);
         public void Register(IMusicDecoder decoder)
         {
-            ArgumentNullException.ThrowIfNull(decoder);
-            ArgumentException.ThrowIfNullOrWhiteSpace(Normalize(decoder.Format));
+            BclCompat.ThrowIfNull(decoder);
+            BclCompat.ThrowIfNullOrWhiteSpace(Normalize(decoder.Format));
             this.decoders.Add(Normalize(decoder.Format), decoder);
         }
 

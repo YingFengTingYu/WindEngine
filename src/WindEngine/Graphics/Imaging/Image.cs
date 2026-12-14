@@ -34,8 +34,8 @@ namespace WindEngine.Graphics.Imaging
 
         internal Image(Image parent, int s, int t, int width, int height)
         {
-            ArgumentNullException.ThrowIfNull(parent);
-            ObjectDisposedException.ThrowIf(parent.IsDisposed, parent);
+            BclCompat.ThrowIfNull(parent);
+            BclCompat.ThrowIfDisposed(parent.IsDisposed, parent);
             if (s < 0 || t < 0 || width <= 0 || height <= 0 ||
                 width > parent.PixelWidth - s || height > parent.PixelHeight - t)
                 throw new ArgumentOutOfRangeException(nameof(width), "The region must fit inside its parent.");
@@ -66,7 +66,7 @@ namespace WindEngine.Graphics.Imaging
         public Image GetRenderSource()
         {
             if (parentImage == null) return this;
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            BclCompat.ThrowIfDisposed(IsDisposed, this);
             var root = parentImage;
             while (root.parentImage != null) root = root.parentImage;
             return root;
@@ -153,8 +153,8 @@ namespace WindEngine.Graphics.Imaging
 
         private protected void Reset(int width, int height)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+            BclCompat.ThrowIfNegativeOrZero(width);
+            BclCompat.ThrowIfNegativeOrZero(height);
             generation++;
             NumRows = NumCols = 1;
             AnimInfo = null;
@@ -167,7 +167,7 @@ namespace WindEngine.Graphics.Imaging
         /// <summary>Changes logical units only. Texture transfers always use physical pixels.</summary>
         public void SetInvScale(float invScale)
         {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            BclCompat.ThrowIfDisposed(IsDisposed, this);
             ApplyScale(invScale);
         }
 

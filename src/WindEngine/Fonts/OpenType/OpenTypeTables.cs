@@ -9,7 +9,7 @@ internal readonly struct FontTable(ReadOnlyMemory<byte> bytes)
     public bool Empty => bytes.IsEmpty;
     public int Length => bytes.Length;
     public ReadOnlyMemory<byte> Bytes => bytes;
-    public int U8(int at) => bytes.Span[at];
+    public int U8(int at) => BclCompat.ReadAt(bytes.Span,at);
     public int U16(int at) => BinaryPrimitives.ReadUInt16BigEndian(bytes.Span[at..]);
     public int I16(int at) => BinaryPrimitives.ReadInt16BigEndian(bytes.Span[at..]);
     public int U32(int at) => checked((int)BinaryPrimitives.ReadUInt32BigEndian(bytes.Span[at..]));
@@ -78,7 +78,7 @@ internal sealed partial class OpenTypeTables
     internal IEnumerable<KeyValuePair<uint, FontTable>> Records => tables;
     public FontTable this[string tag] => tables.GetValueOrDefault(Tag(tag));
     internal static uint Tag(string tag) => Tag(tag.AsSpan());
-    internal static uint Tag(ReadOnlySpan<char> tag) => ((uint)tag[0] << 24) | ((uint)tag[1] << 16) | ((uint)tag[2] << 8) | tag[3];
+    internal static uint Tag(ReadOnlySpan<char> tag) => ((uint)BclCompat.ReadAt(tag,0) << 24) | ((uint)BclCompat.ReadAt(tag,1) << 16) | ((uint)BclCompat.ReadAt(tag,2) << 8) | BclCompat.ReadAt(tag,3);
 
     private static (string Use, string Indic, string Legacy) IndicTags(string script) => script switch
     {

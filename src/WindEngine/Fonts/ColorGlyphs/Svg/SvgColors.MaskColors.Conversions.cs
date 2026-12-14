@@ -82,7 +82,7 @@ internal static partial class SvgColors
 
     private static V3 SignedPower(V3 color, float exponent)
     {
-        float Channel(float value) => MathF.CopySign(MathF.Pow(MathF.Abs(value), exponent), value);
+        float Channel(float value) => BclCompat.CopySign(MathF.Pow(MathF.Abs(value), exponent), value);
         return new(Channel(color.X), Channel(color.Y), Channel(color.Z));
     }
 
@@ -92,7 +92,7 @@ internal static partial class SvgColors
         float slope = encode ? 16 : 1f / 16;
         float gamma = encode ? 1 / 1.8f : 1.8f;
         float Channel(float value) => MathF.Abs(value) <= threshold
-            ? value * slope : MathF.CopySign(MathF.Pow(MathF.Abs(value), gamma), value);
+            ? value * slope : BclCompat.CopySign(MathF.Pow(MathF.Abs(value), gamma), value);
         return new(Channel(color.X), Channel(color.Y), Channel(color.Z));
     }
 }

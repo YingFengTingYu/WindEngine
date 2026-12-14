@@ -14,7 +14,7 @@ public sealed class FixedSizeUserData : GameUserData
     public FixedSizeUserData(string path, int fileSize)
     {
         if (fileSize < 1024 || (fileSize & 1) != 0) throw new ArgumentOutOfRangeException(nameof(fileSize));
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        BclCompat.ThrowIfNullOrWhiteSpace(path);
         this.path = path;
         size = fileSize;
     }
@@ -75,7 +75,7 @@ public sealed class FixedSizeUserData : GameUserData
                 file.SetLength(size);
                 WriteSlot(file, 0, 1, []);
             }
-            try { File.Move(temp, path); }
+            try { BclCompat.MoveFile(temp, path); }
             catch (IOException) when (File.Exists(path)) { }
         }
         finally { File.Delete(temp); }
@@ -84,7 +84,7 @@ public sealed class FixedSizeUserData : GameUserData
     private static ulong Checksum(long generation, ReadOnlySpan<byte> data)
     {
         ulong value = 14695981039346656037UL ^ (ulong)generation;
-        foreach (byte b in data) value = unchecked((value ^ b) * 1099511628211UL);
+        foreach (byte b in BclCompat.ReadOnlyItems(data)) value = unchecked((value ^ b) * 1099511628211UL);
         return value;
     }
 

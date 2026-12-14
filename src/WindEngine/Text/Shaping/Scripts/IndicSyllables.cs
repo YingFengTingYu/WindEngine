@@ -53,7 +53,7 @@ internal static class IndicSyllables
         if (tamilNumber && inherited == "gran") return inherited;
         bool placeholder = IndicSyllableCommonCategory(scalar) is IndicSyllablePart.Circle or IndicSyllablePart.Placeholder;
         if (!tamilNumber && !placeholder && scalar is not (0x0020 or 0x002d or 0x2010)) return null;
-        foreach (int part in grapheme[1..])
+        foreach (int part in BclCompat.ReadOnlyItems(grapheme[1..]))
         {
             string script = UnicodeTextData.OpenTypeScript(part);
             if (script == "gran" || !tamilNumber && (script is "sund" or "tibt" or "cakm" or "lana" ||

@@ -44,7 +44,7 @@ namespace WindEngine.Graphics.Drawing
         /// <summary>Draw a prepared layout from its top-left origin using the current color.</summary>
         public void DrawText(TextLayout layout, float x, float y)
         {
-            ArgumentNullException.ThrowIfNull(layout);
+            BclCompat.ThrowIfNull(layout);
             DrawRetainedLayout(layout, x, y, g.EffectiveColorMult, baselineOrigin: false);
         }
 
@@ -77,7 +77,7 @@ namespace WindEngine.Graphics.Drawing
 
         public void DrawText(VerticalTextLayout layout, float x, float y)
         {
-            ArgumentNullException.ThrowIfNull(layout);
+            BclCompat.ThrowIfNull(layout);
             layout.Font.DrawVertical(g, layout, x, y, g.EffectiveColorMult);
         }
 
@@ -114,14 +114,18 @@ namespace WindEngine.Graphics.Drawing
                 previous = tint;
             }
             if (changes is not { Count: > 0 }) DrawRun(run, x, baseline, first, layer);
+#if NETSTANDARD2_1
+            else DrawColored(run, x, baseline, changes.ToArray(), layer);
+#else
             else DrawColored(run, x, baseline, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(changes), layer);
+#endif
         }
 
         internal void DrawColored(PreparedTextRun run, float x, float baseline, ReadOnlySpan<TextColorChange> colors, int layer = -1)
         {
             if (run is GlyphRun glyphs)
             {
-                DrawGlyphs(glyphs, x, baseline, colors[0].Color, layer, glyphs.Scale, colors);
+                DrawGlyphs(glyphs, x, baseline, BclCompat.ReadAt(colors,0).Color, layer, glyphs.Scale, colors);
                 return;
             }
             if (layer > 0) return;
@@ -131,10 +135,10 @@ namespace WindEngine.Graphics.Drawing
             {
                 for (int i = 0; i < colors.Length; i++)
                 {
-                    int end = i + 1 < colors.Length ? colors[i + 1].Start : run.Text.Length;
+                    int end = i + 1 < colors.Length ? BclCompat.ReadAt(colors,i + 1).Start : run.Text.Length;
                     g.ClippingRectangle = TextColorChange.Clip(clip, x + g.TransX, 1, rtl,
-                        run.HitMap, 0, run.Text.Length, colors[i].Start, end);
-                    if (!g.ClippingRectangle.IsEmpty()) DrawRun(run, x, baseline, colors[i].Color);
+                        run.HitMap, 0, run.Text.Length, BclCompat.ReadAt(colors,i).Start, end);
+                    if (!g.ClippingRectangle.IsEmpty()) DrawRun(run, x, baseline, BclCompat.ReadAt(colors,i).Color);
                 }
             }
             finally { g.ClippingRectangle = clip; }

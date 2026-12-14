@@ -138,24 +138,24 @@ namespace WindEngine
         public float ReadFloat32LE()
         {
             this.InnerStream.ReadExactly(buffer, 0, 4);
-            return BinaryPrimitives.ReadSingleLittleEndian(buffer);
+            return BclCompat.ReadSingleLittleEndian(buffer);
         }
 
         public void WriteFloat32LE(float value)
         {
-            BinaryPrimitives.WriteSingleLittleEndian(buffer, value);
+            BclCompat.WriteSingleLittleEndian(buffer, value);
             this.InnerStream.Write(buffer, 0, 4);
         }
 
         public double ReadFloat64LE()
         {
             this.InnerStream.ReadExactly(buffer, 0, 8);
-            return BinaryPrimitives.ReadDoubleLittleEndian(buffer);
+            return BclCompat.ReadDoubleLittleEndian(buffer);
         }
 
         public void WriteFloat64LE(double value)
         {
-            BinaryPrimitives.WriteDoubleLittleEndian(buffer, value);
+            BclCompat.WriteDoubleLittleEndian(buffer, value);
             this.InnerStream.Write(buffer, 0, 8);
         }
 
@@ -266,7 +266,7 @@ namespace WindEngine
 
         public void WriteBytes(ref readonly byte data, int length)
         {
-            this.InnerStream.Write(MemoryMarshal.CreateReadOnlySpan(in data, length));
+            this.InnerStream.Write(BclCompat.AsReadOnlySpan(in data, length));
         }
     }
 }

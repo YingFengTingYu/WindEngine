@@ -34,7 +34,7 @@ internal static partial class UastcBlock
             }
 
             Rgba8Block colorStorage = new();
-            Span<Rgba8> colors = colorStorage;
+            Span<Rgba8> colors = colorStorage.AsSpan();
             DecodeBasisPixels(source, colors);
             Span<byte> selectors = stackalloc byte[16];
             if (block.Bc1Hint1) GetBasisBc1HintSelectors(block, selectors);
@@ -64,7 +64,7 @@ internal static partial class UastcBlock
 
         // Basis Universal uses R and A, not R and G, for two-channel output.
         Rgba8Block pixelStorage = new();
-        Span<Rgba8> pixels = pixelStorage;
+        Span<Rgba8> pixels = pixelStorage.AsSpan();
         DecodeBasisPixels(source, pixels);
         if (bc)
         {
@@ -96,8 +96,8 @@ internal static partial class UastcBlock
         int min = 255, max = 0;
         for (int i = 0; i < BasisBlockPixelCount; i++)
         {
-            min = Math.Min(min, pixels[i].Red);
-            max = Math.Max(max, pixels[i].Red);
+            min = Math.Min(min, BclCompat.ReadAt(pixels,i).Red);
+            max = Math.Max(max, BclCompat.ReadAt(pixels,i).Red);
         }
         if (min == max)
         {
@@ -112,7 +112,7 @@ internal static partial class UastcBlock
             ReadOnlySpan<byte> remap = [2, 1, 0, 4, 5, 6];
             ulong selectors = 0;
             for (int i = 0; i < BasisBlockPixelCount; i++)
-                selectors |= (ulong)remap[pixels[i].Red - center + 3] << Eac11SelectorOffset(i);
+                selectors |= (ulong)BclCompat.ReadAt(remap,BclCompat.ReadAt(pixels,i).Red - center + 3) << Eac11SelectorOffset(i);
             BinaryPrimitives.WriteUInt64BigEndian(destination, ((ulong)center << 56) | (0x1dUL << 48) | selectors);
             return;
         }
@@ -121,17 +121,17 @@ internal static partial class UastcBlock
         int bestError = int.MaxValue;
         ulong bestBlock = 0;
         Span<int> palette = stackalloc int[8];
-        foreach (int table in tables)
+        foreach (int table in BclCompat.ReadOnlyItems(tables))
         {
-            int low = EtcTables.EacModifiers[table * 8 + 3], high = EtcTables.EacModifiers[table * 8 + 7];
+            int low = BclCompat.ReadAt(EtcTables.EacModifiers,table * 8 + 3), high = BclCompat.ReadAt(EtcTables.EacModifiers,table * 8 + 7);
             int center = min + (int)MathF.Round(range * (-(float)low / (high - low)), MidpointRounding.AwayFromZero);
             int multiplier = Math.Clamp((int)MathF.Round((float)range / (high - low), MidpointRounding.AwayFromZero), 1, 15);
-            for (int s = 0; s < 8; s++) palette[s] = center + EtcTables.EacModifiers[table * 8 + s] * multiplier;
+            for (int s = 0; s < 8; s++) palette[s] = center + BclCompat.ReadAt(EtcTables.EacModifiers,table * 8 + s) * multiplier;
             ulong selectors = 0;
             int totalError = 0;
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                int red = pixels[i].Red;
+                int red = BclCompat.ReadAt(pixels,i).Red;
                 int best = int.MaxValue;
                 for (int s = 0; s < 8; s++)
                 {

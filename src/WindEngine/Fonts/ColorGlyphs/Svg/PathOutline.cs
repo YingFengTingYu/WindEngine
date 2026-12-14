@@ -15,7 +15,7 @@ internal sealed class PathNumbers(string text)
     internal char Command(char prior)
     {
         Skip();
-        if (at < text.Length && char.IsAsciiLetter(text[at])) return text[at++];
+        if (at < text.Length && BclCompat.IsAsciiLetter(text[at])) return text[at++];
         return prior == '\0' ? throw new Unsupported() : prior;
     }
     internal bool Flag()
@@ -29,17 +29,17 @@ internal sealed class PathNumbers(string text)
         Skip();
         int start = at;
         if (at < text.Length && text[at] is '-' or '+') at++;
-        while (at < text.Length && char.IsAsciiDigit(text[at])) at++;
+        while (at < text.Length && BclCompat.IsAsciiDigit(text[at])) at++;
         if (at < text.Length && text[at] == '.')
         {
             at++;
-            while (at < text.Length && char.IsAsciiDigit(text[at])) at++;
+            while (at < text.Length && BclCompat.IsAsciiDigit(text[at])) at++;
         }
         if (at < text.Length && text[at] is 'e' or 'E')
         {
             at++;
             if (at < text.Length && text[at] is '-' or '+') at++;
-            while (at < text.Length && char.IsAsciiDigit(text[at])) at++;
+            while (at < text.Length && BclCompat.IsAsciiDigit(text[at])) at++;
         }
         if (!float.TryParse(text.AsSpan(start, at - start), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
             !float.IsFinite(value)) throw new Unsupported();
@@ -103,7 +103,7 @@ internal sealed partial class PathOutline(float tolerance, bool keepContours = f
         double phi = degrees * (Math.PI / 180), cos = Math.Cos(phi), sin = Math.Sin(phi);
         double x = (current.X - end.X) / 2, y = (current.Y - end.Y) / 2;
         double a = x * cos + y * sin, b = -x * sin + y * cos;
-        double r = Math.Abs(rx), s = Math.Abs(ry), ratio = double.Hypot(a / r, b / s);
+        double r = Math.Abs(rx), s = Math.Abs(ry), ratio = BclCompat.Hypot(a / r, b / s);
         if (ratio > 1) { r *= ratio; s *= ratio; }
         double u = a / r, v = b / s, square = u * u + v * v;
         if (square == 0) { Line(end); return; }
@@ -112,8 +112,8 @@ internal sealed partial class PathOutline(float tolerance, bool keepContours = f
         double ox = (current.X + end.X) / 2 + cx * cos - cy * sin, oy = (current.Y + end.Y) / 2 + cx * sin + cy * cos;
         double begin = Math.Atan2((b - cy) / s, (a - cx) / r), finish = Math.Atan2((-b - cy) / s, (-a - cx) / r);
         double angle = finish - begin;
-        if (sweep && angle < 0) angle += Math.Tau;
-        if (!sweep && angle > 0) angle -= Math.Tau;
+        if (sweep && angle < 0) angle += BclCompat.Tau;
+        if (!sweep && angle > 0) angle -= BclCompat.Tau;
         double step = 2 * Math.Acos(Math.Clamp(1 - tolerance / Math.Max(r, s), -1, 1));
         double segments = Math.Ceiling(Math.Abs(angle) / step);
         if (!double.IsFinite(segments) || segments > 65536 - points) throw new Unsupported();

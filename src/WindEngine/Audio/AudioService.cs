@@ -22,8 +22,8 @@ public sealed class AudioService : IDisposable
 
     public AudioService(IAudioDevice device, MusicDecoderRegistry decoders = null, int voiceLimit = DefaultVoiceLimit)
     {
-        ArgumentNullException.ThrowIfNull(device);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(voiceLimit);
+        BclCompat.ThrowIfNull(device);
+        BclCompat.ThrowIfNegativeOrZero(voiceLimit);
         if (device.MixFormat.ChannelCount != 2)
             throw new ArgumentException("The mixer requires stereo output.", nameof(device));
         Device = device;
@@ -133,7 +133,7 @@ public sealed class AudioService : IDisposable
         });
     }
 
-    private void CheckAlive() => ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+    private void CheckAlive() => BclCompat.ThrowIfDisposed(Volatile.Read(ref disposed) != 0, this);
 
     public void Dispose()
     {

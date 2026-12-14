@@ -14,7 +14,7 @@ namespace WindEngine.Audio.Mixing
 
         public void Add(IPcmSource source)
         {
-            ArgumentNullException.ThrowIfNull(source);
+            BclCompat.ThrowIfNull(source);
             lock (this.sync)
             {
                 this.mutableSources.Add(source);

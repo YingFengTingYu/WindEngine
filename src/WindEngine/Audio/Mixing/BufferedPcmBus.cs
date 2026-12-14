@@ -62,10 +62,10 @@ namespace WindEngine.Audio.Mixing
 
         public void RegisterSource(IPcmSource source)
         {
-            ArgumentNullException.ThrowIfNull(source);
+            BclCompat.ThrowIfNull(source);
             lock (this.sourceSync)
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                BclCompat.ThrowIfDisposed(disposed, this);
                 this.sources.Add(source);
             }
 
@@ -134,7 +134,7 @@ namespace WindEngine.Audio.Mixing
         {
             lock (sourceSync)
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                BclCompat.ThrowIfDisposed(disposed, this);
                 targetQueuedFrames = blockFrames;
                 if (synchronous) return;
                 WakeRenderer();
@@ -268,7 +268,7 @@ namespace WindEngine.Audio.Mixing
                     }
 
                     int sampleCount = this.format.GetSampleCount(frameCount);
-                    Array.Clear(this.renderBuffer, 0, sampleCount);
+                    BclCompat.Clear(this.renderBuffer, 0, sampleCount);
                     bool hasActiveSource = false;
                     for (int i = 0; i < this.sources.Count; i++)
                     {

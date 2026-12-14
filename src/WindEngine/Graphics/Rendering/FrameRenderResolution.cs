@@ -28,16 +28,16 @@ namespace WindEngine.Graphics.Rendering
         /// <summary>Fits the drawable inside a pixel limit while preserving its aspect ratio and never enlarging it.</summary>
         public static FrameRenderResolution FitWithin(int maxWidth, int maxHeight)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxWidth);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHeight);
+            BclCompat.ThrowIfNegativeOrZero(maxWidth);
+            BclCompat.ThrowIfNegativeOrZero(maxHeight);
             return new(0, maxWidth, maxHeight);
         }
 
         /// <summary>Returns the frame size in pixels for a given drawable size.</summary>
         public (int Width, int Height) GetSize(int drawableWidth, int drawableHeight)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(drawableWidth);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(drawableHeight);
+            BclCompat.ThrowIfNegativeOrZero(drawableWidth);
+            BclCompat.ThrowIfNegativeOrZero(drawableHeight);
             double factor = this.scale == 0 ? 1 : this.scale;
             if (this.maxWidth != 0)
                 factor = Math.Min(1, Math.Min((double)this.maxWidth / drawableWidth, (double)this.maxHeight / drawableHeight));

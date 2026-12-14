@@ -74,7 +74,7 @@ jobs:
         run: dotnet run --project tests/RenderEffectBlend -c Release --no-build -- Direct3D11 --warp --textures
       - name: Publish and run invariant NativeAOT font tests
         run: |
-          dotnet publish tests/FontSmoke -c Release -r win-x64 -p:PublishAot=true -o "$env:RUNNER_TEMP/font-aot"
+          dotnet publish tests/FontSmoke -c Release -r win-x64 -p:FontSmokeNativeAot=true -o "$env:RUNNER_TEMP/font-aot"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Set-Location "$env:RUNNER_TEMP/font-aot"
           & ./WindEngine.FontSmoke.exe

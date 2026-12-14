@@ -228,13 +228,13 @@ namespace WindEngine.Graphics.OpenGL
             if (AssetInternalFormat(encoding) == 0) return false;
             if (!TextureFormatInfo.IsPvrtc1(encoding)) return true;
             var first = mips[0];
-            return System.Numerics.BitOperations.IsPow2(first.Width) && System.Numerics.BitOperations.IsPow2(first.Height)
-                && (!OperatingSystem.IsIOS() || first.Width == first.Height);
+            return BclCompat.IsPow2(first.Width) && BclCompat.IsPow2(first.Height)
+                && (!BclCompat.IsIOS() || first.Width == first.Height);
         }
 
         public DeviceImage CreateAssetTexture(string encoding,IReadOnlyList<AssetMip> mips,ReadOnlyMemory<byte> data)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => CreateAssetTexture(encoding,mips,data));
             SubmitPendingDraws();
             var first = mips[0];
@@ -245,7 +245,7 @@ namespace WindEngine.Graphics.OpenGL
                 BindTexture2D(texture.TextureId);
                 bool limitLevels = !isOpenGLES || RenderEffectApiVersion >= 300;
                 bool useMips = mips.Count > 1 && (limitLevels || mips[^1] is { Width:1,Height:1 } &&
-                    System.Numerics.BitOperations.IsPow2(first.Width) && System.Numerics.BitOperations.IsPow2(first.Height));
+                    BclCompat.IsPow2(first.Width) && BclCompat.IsPow2(first.Height));
                 texture.MinFilter = useMips ? 0x2703 : (int)GLEnum.Linear;
                 gl.TexParameter(GLEnum.Texture2D,GLEnum.TextureMinFilter,texture.MinFilter);
                 gl.TexParameter(GLEnum.Texture2D,GLEnum.TextureMagFilter,(int)GLEnum.Linear);
@@ -256,7 +256,7 @@ namespace WindEngine.Graphics.OpenGL
                 for (int i = 0; i < mips.Count; i++)
                 {
                     var m = mips[i];
-                    fixed (byte* ptr = data.Span.Slice(checked((int)m.Offset),m.Length))
+                    fixed (byte* ptr = &BclCompat.PinReadOnly(data.Span.Slice(checked((int)m.Offset),m.Length)))
                     {
                         if (encoding is "rgba8888" or "rgba4444" or "rgba5551" or "rgb565")
                             gl.TexImage2D(GLEnum.Texture2D,i,internalFormat,(uint)m.Width,(uint)m.Height,0,
@@ -514,7 +514,7 @@ namespace WindEngine.Graphics.OpenGL
             }
             else
             {
-                fixed (byte* ptr = data)
+                fixed (byte* ptr = &BclCompat.PinReadOnly(data))
                     this.gl.TexSubImage2D(GLEnum.Texture2D, 0, x, y, (uint)width, (uint)height, uploadFormat.Format, uploadFormat.Type, ptr);
             }
 
@@ -538,7 +538,7 @@ namespace WindEngine.Graphics.OpenGL
             SubmitPendingDraws();
             BindTexture2D(texture.TextureId);
             this.gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
-            fixed (byte* ptr = data)
+            fixed (byte* ptr = &BclCompat.PinReadOnly(data))
             {
                 this.gl.CompressedTexSubImage2D(GLEnum.Texture2D, 0, x, y, (uint)width, (uint)height, uploadFormat.InternalFormat, (uint)byteCount, ptr);
             }
@@ -588,10 +588,10 @@ namespace WindEngine.Graphics.OpenGL
             byte[] rgba = new byte[byteCount];
             for (int offset = 0; offset < byteCount; offset += 4)
             {
-                rgba[offset] = data[offset + 2];
-                rgba[offset + 1] = data[offset + 1];
-                rgba[offset + 2] = data[offset];
-                rgba[offset + 3] = data[offset + 3];
+                rgba[offset] = BclCompat.ReadAt(data,offset + 2);
+                rgba[offset + 1] = BclCompat.ReadAt(data,offset + 1);
+                rgba[offset + 2] = BclCompat.ReadAt(data,offset);
+                rgba[offset + 3] = BclCompat.ReadAt(data,offset + 3);
             }
 
             return rgba;
@@ -859,7 +859,7 @@ namespace WindEngine.Graphics.OpenGL
             VertexColor defaultColor = ToVertexColor(overrideColor ?? Color.White, this.currentAdditive);
             for (int i = 0; i < count; i++)
             {
-                TriVertex vertex = sourceVertices[indexed ? i : triangleIndices[i]];
+                TriVertex vertex = sourceVertices[indexed ? i : BclCompat.ReadAt(triangleIndices,i)];
                 VertexColor color = vertex.Color != 0 ? ToPackedVertexColor(vertex.Color, this.currentAdditive) : defaultColor;
                 AddTexturedVertex(vertex.X, vertex.Y, vertex.U, flipY ? 1.0f - vertex.V : vertex.V, color);
             }
@@ -1188,7 +1188,11 @@ namespace WindEngine.Graphics.OpenGL
             }
 
             float* matrix = stackalloc float[16];
+#if NETSTANDARD2_1
+            ReadOnlySpan<float> values = constants.AsReadOnlySpan();
+#else
             ReadOnlySpan<float> values = constants;
+#endif
             foreach (RenderEffectUniform uniform in uniforms)
             {
                 if (!uniform.Cache.Update(values.Slice(uniform.Offset, uniform.ComponentCount)))
@@ -1242,7 +1246,12 @@ namespace WindEngine.Graphics.OpenGL
 
         private static bool MatchesBackend(string backends, string expected)
         {
+#if NETSTANDARD2_1
+            return Array.Exists(backends.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries), backend =>
+                string.Equals(backend.Trim(), expected, StringComparison.OrdinalIgnoreCase));
+#else
             return Array.Exists(backends.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), backend => string.Equals(backend, expected, StringComparison.OrdinalIgnoreCase));
+#endif
         }
 
         private void AddTexturedVertex(float x, float y, float u, float v, VertexColor color, Transform2D? localTransform = null, Vector2 center = default)
@@ -1853,7 +1862,7 @@ namespace WindEngine.Graphics.OpenGL
             int count = Math.Min(pixelCount, data.Length);
             for (int i = 0, dst = 0; i < count; i++, dst += 4)
             {
-                uint value = unchecked((uint)data[i]);
+                uint value = unchecked((uint)BclCompat.ReadAt(data,i));
                 rgba[dst] = (byte)((value >> 16) & 0xFF);
                 rgba[dst + 1] = (byte)((value >> 8) & 0xFF);
                 rgba[dst + 2] = (byte)(value & 0xFF);
@@ -1870,7 +1879,7 @@ namespace WindEngine.Graphics.OpenGL
             int count = Math.Min(pixelCount, rgba.Length / 4);
             for (int i = 0, src = 0; i < count; i++, src += 4)
             {
-                data[i] = (rgba[src + 3] << 24) | (rgba[src] << 16) | (rgba[src + 1] << 8) | rgba[src + 2];
+                data[i] = (BclCompat.ReadAt(rgba,src + 3) << 24) | (BclCompat.ReadAt(rgba,src) << 16) | (BclCompat.ReadAt(rgba,src + 1) << 8) | BclCompat.ReadAt(rgba,src + 2);
             }
 
             return data;

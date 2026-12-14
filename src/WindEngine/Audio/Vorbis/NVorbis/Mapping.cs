@@ -104,7 +104,7 @@ namespace NVorbis
                 floorData[i] = _channelFloor[i].Unpack(packet, blockSize, i);
                 noExecuteChannel[i] = !floorData[i].ExecuteChannel;
                 // pre-clear the residue buffers
-                Array.Clear(buffer[i], 0, halfBlockSize);
+                BclCompat.Clear(buffer[i], 0, halfBlockSize);
             }
 
             // make sure we handle no-energy channels correctly given the couplings..
@@ -189,7 +189,7 @@ namespace NVorbis
                 else
                 {
                     // since we aren't doing the IMDCT, we have to explicitly clear the back half of the block
-                    Array.Clear(buffer[c], halfBlockSize, halfBlockSize);
+                    BclCompat.Clear(buffer[c], halfBlockSize, halfBlockSize);
                 }
             }
         }

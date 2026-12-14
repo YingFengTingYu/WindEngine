@@ -28,8 +28,8 @@ public sealed class SystemInteraction(
     /// <summary>Reads from the current stream position without closing it. Returns false if canceled.</summary>
     public Task<bool> SaveFileAsync(string suggestedName, Stream source)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(suggestedName);
-        ArgumentNullException.ThrowIfNull(source);
+        BclCompat.ThrowIfNullOrWhiteSpace(suggestedName);
+        BclCompat.ThrowIfNull(source);
         if (suggestedName is "." or ".." || suggestedName.IndexOfAny(['/', '\\', ':', '\0', '\r', '\n']) >= 0)
             throw new ArgumentException("Use a file name without a directory.", nameof(suggestedName));
         return RunFileDialog(() => saveFile(suggestedName, source));
@@ -38,7 +38,7 @@ public sealed class SystemInteraction(
     /// <summary>Requests an external HTTP(S) link. False means the system could not open it.</summary>
     public Task<bool> OpenUrlAsync(Uri url)
     {
-        ArgumentNullException.ThrowIfNull(url);
+        BclCompat.ThrowIfNull(url);
         if (!url.IsAbsoluteUri || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
             throw new ArgumentException("Use an absolute HTTP or HTTPS URL.", nameof(url));
         return openUrl(url);
@@ -47,8 +47,8 @@ public sealed class SystemInteraction(
     /// <summary>Displays an exception without terminating the application.</summary>
     public Task ShowExceptionAsync(string title, Exception exception)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(title);
-        ArgumentNullException.ThrowIfNull(exception);
+        BclCompat.ThrowIfNullOrWhiteSpace(title);
+        BclCompat.ThrowIfNull(exception);
         return showException(title, exception);
     }
 

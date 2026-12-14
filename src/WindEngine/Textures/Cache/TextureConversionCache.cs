@@ -25,7 +25,7 @@ internal class TextureConversionCache(string directory, bool verifyReads = true,
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         // Codec fixes can change derived pixels and GPU blocks for the same source blob.
         hash.AppendData("WindEngine/texture-decoder-v1"u8);
-        hash.AppendData(Convert.FromHexString(blob));
+        hash.AppendData(BclCompat.FromHexString(blob));
         hash.AppendData(Encoding.UTF8.GetBytes(string.Join('\0', info.Encoding, info.Alpha, info.ColorSpace, output)));
         Span<byte> fields = stackalloc byte[24];
         BinaryPrimitives.WriteInt32LittleEndian(fields, levels);
@@ -55,7 +55,7 @@ internal class TextureConversionCache(string directory, bool verifyReads = true,
             if (!verifyReads) return true;
             Span<byte> stored = stackalloc byte[32], actual = stackalloc byte[32];
             stream.ReadExactly(stored);
-            SHA256.HashData(bytes, actual);
+            BclCompat.HashData(bytes, actual);
             return stored.SequenceEqual(actual);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
@@ -72,7 +72,7 @@ internal class TextureConversionCache(string directory, bool verifyReads = true,
             {
                 stream.Write(bytes);
                 Span<byte> checksum = stackalloc byte[32];
-                SHA256.HashData(bytes, checksum);
+                BclCompat.HashData(bytes, checksum);
                 stream.Write(checksum);
             }
             Publish(temp, Path.Combine(directory, key + ".tex"));
@@ -101,10 +101,10 @@ internal class TextureConversionCache(string directory, bool verifyReads = true,
         {
             try
             {
-                File.Move(temp, destination, overwrite: true);
+                BclCompat.MoveFile(temp, destination, overwrite: true);
                 return;
             }
-            catch (Exception error) when (OperatingSystem.IsWindows() && attempt < 3 &&
+            catch (Exception error) when (BclCompat.IsWindows() && attempt < 3 &&
                 error.HResult is unchecked((int)0x80070005) or unchecked((int)0x80070020))
             {
                 Thread.Sleep(1 << attempt);

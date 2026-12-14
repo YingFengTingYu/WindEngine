@@ -181,8 +181,8 @@ internal static class EtcDecoder
         }
 
         var paint = new PaintColors();
-        BuildHModePaintColors(color0, color1, distance, paint);
-        DecodeTOrHModeTexels(low, transparentPunchthrough, paint, destination);
+        BuildHModePaintColors(color0, color1, distance, paint.AsSpan());
+        DecodeTOrHModeTexels(low, transparentPunchthrough, paint.AsReadOnlySpan(), destination);
     }
 
     private static void DecodeTMode(uint high, uint low, bool transparentPunchthrough, Span<Rgba8> destination)
@@ -197,8 +197,8 @@ internal static class EtcDecoder
             Expand4To8((int)GetBitsHigh(high, 4, 38)));
         var distance = (int)GetBitsHigh(high, 3, 34);
         var paint = new PaintColors();
-        BuildTModePaintColors(color0, color1, distance, paint);
-        DecodeTOrHModeTexels(low, transparentPunchthrough, paint, destination);
+        BuildTModePaintColors(color0, color1, distance, paint.AsSpan());
+        DecodeTOrHModeTexels(low, transparentPunchthrough, paint.AsReadOnlySpan(), destination);
     }
 
     private static void DecodeTOrHModeTexels(
@@ -219,7 +219,7 @@ internal static class EtcDecoder
                     continue;
                 }
 
-                destination[texel] = paint[index];
+                destination[texel] = BclCompat.ReadAt(paint,index);
             }
         }
     }
@@ -245,9 +245,9 @@ internal static class EtcDecoder
     internal static void DecodeEtc2AlphaBlock(ReadOnlySpan<byte> source, Span<Rgba8> destination)
     {
         ulong selectors = BinaryPrimitives.ReadUInt64BigEndian(source);
-        var baseCodeword = source[0];
-        var table = source[1] & 0xf;
-        var multiplier = source[1] >> 4;
+        var baseCodeword = BclCompat.ReadAt(source,0);
+        var table = BclCompat.ReadAt(source,1) & 0xf;
+        var multiplier = BclCompat.ReadAt(source,1) >> 4;
         for (var y = 0; y < BlockSize; y++)
         {
             for (var x = 0; x < BlockSize; x++)
@@ -375,9 +375,9 @@ internal static class EtcDecoder
     private static int GetEtcModifier(int table, int index, bool transparentPunchthrough) =>
         transparentPunchthrough && (index == 1 || index == 2)
             ? 0
-            : EtcTables.Modifiers[(table * 4) + index];
+            : BclCompat.ReadAt(EtcTables.Modifiers,(table * 4) + index);
 
-    private static int GetEacModifier(int table, int index) => EtcTables.EacModifiers[(table * 8) + index];
+    private static int GetEacModifier(int table, int index) => BclCompat.ReadAt(EtcTables.EacModifiers,(table * 8) + index);
 
     private static bool IsDifferentialMode(uint high) => GetBitsHigh(high, 1, 33) != 0;
 
@@ -407,12 +407,84 @@ internal static class EtcDecoder
         return value >= byte.MaxValue ? byte.MaxValue : (byte)value;
     }
 
-    [InlineArray(2)]
-    private struct SubblockColors { private Rgba8 first; }
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct SubblockColors
+    {
+        private Rgba8 element0, element1;
 
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<Rgba8> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 2);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly global::System.ReadOnlySpan<Rgba8> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 2);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref Rgba8 this[int index] => ref AsSpan()[index];
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<Rgba8> this[global::System.Range range] => AsSpan()[range];
+    }
+#else
     [InlineArray(2)]
-    private struct SubblockTables { private int first; }
+    private struct SubblockColors
+    {
+        private Rgba8 first;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<Rgba8> AsSpan() => this;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<Rgba8> AsReadOnlySpan() => this;
+    }
+#endif
 
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct SubblockTables
+    {
+        private int element0, element1;
+
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 2);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly global::System.ReadOnlySpan<int> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 2);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref int this[int index] => ref AsSpan()[index];
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> this[global::System.Range range] => AsSpan()[range];
+    }
+#else
+    [InlineArray(2)]
+    private struct SubblockTables
+    {
+        private int first;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<int> AsSpan() => this;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<int> AsReadOnlySpan() => this;
+    }
+#endif
+
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct PaintColors
+    {
+        private Rgba8 element0, element1, element2, element3;
+
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<Rgba8> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 4);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly global::System.ReadOnlySpan<Rgba8> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 4);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref Rgba8 this[int index] => ref AsSpan()[index];
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<Rgba8> this[global::System.Range range] => AsSpan()[range];
+    }
+#else
     [InlineArray(4)]
-    private struct PaintColors { private Rgba8 first; }
+    private struct PaintColors
+    {
+        private Rgba8 first;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<Rgba8> AsSpan() => this;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<Rgba8> AsReadOnlySpan() => this;
+    }
+#endif
 }

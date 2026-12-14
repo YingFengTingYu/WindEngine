@@ -15,7 +15,7 @@ namespace WindEngine.Fonts.Drawing
             Transform2D? matrix, int radius, bool smoothing, bool blackOutline, float inset, bool usePalette = false, Vector2? scale = null,
             ReadOnlySpan<TextColorChange> colors = default, TextHitMap colorMap = null, ResolvedFontLayer style = null, bool rtl = false)
         {
-            foreach (GlyphPosition position in positions)
+            foreach (GlyphPosition position in BclCompat.ReadOnlyItems(positions))
             {
                 GlyphMetrics metrics = position.Entry.Metrics;
                 if (metrics.Width == 0 || metrics.Height == 0)
@@ -30,10 +30,10 @@ namespace WindEngine.Fonts.Drawing
                 {
                     for (int i = TextColorChange.Find(colors, position.Source); i < colors.Length; i++)
                     {
-                        int end = i + 1 < colors.Length ? colors[i + 1].Start : int.MaxValue;
+                        int end = i + 1 < colors.Length ? BclCompat.ReadAt(colors,i + 1).Start : int.MaxValue;
                         var partClip = TextColorChange.Clip(clip, originX, sx, rtl, colorMap,
-                            position.Source, position.SourceEnd, colors[i].Start, end);
-                        Color partColor = FontPainter.GetLayerColor(style, colors[i].Color);
+                            position.Source, position.SourceEnd, BclCompat.ReadAt(colors,i).Start, end);
+                        Color partColor = FontPainter.GetLayerColor(style, BclCompat.ReadAt(colors,i).Color);
                         if (inset > 0) partColor = new(255, 255, 255, partColor.Alpha);
                         if (partColor.Alpha != 0 && !partClip.IsEmpty()) Paint(partColor, partClip);
                         if (end >= position.SourceEnd) break;
@@ -68,8 +68,8 @@ namespace WindEngine.Fonts.Drawing
             float xZoom = Math.Abs(scale?.X ?? 1), yZoom = Math.Abs(scale?.Y ?? 1);
             if (matrix is { } m)
             {
-                xZoom *= float.Hypot(m.M00, m.M10);
-                yZoom *= float.Hypot(m.M01, m.M11);
+                xZoom *= BclCompat.Hypot(m.M00, m.M10);
+                yZoom *= BclCompat.Hypot(m.M01, m.M11);
             }
             float zoom = metrics.Bitmap.Exists ? 1 : Math.Clamp(MathF.Ceiling(Math.Max(xZoom, yZoom)), 1, 16);
             int pad = 2 * (radius + GlyphRasterizer.GetInsetPadding(inset));

@@ -21,9 +21,9 @@ internal static class PolygonTessellator
             Span<TriangleVertices> triangle = stackalloc TriangleVertices[1];
             for (int i = 1; i < count - 1; i++)
             {
-                triangle[0][0] = new(polygon[0].X, polygon[0].Y);
-                triangle[0][1] = new(polygon[i].X, polygon[i].Y);
-                triangle[0][2] = new(polygon[i + 1].X, polygon[i + 1].Y);
+                triangle[0][0] = new(BclCompat.ReadAt(polygon,0).X, BclCompat.ReadAt(polygon,0).Y);
+                triangle[0][1] = new(BclCompat.ReadAt(polygon,i).X, BclCompat.ReadAt(polygon,i).Y);
+                triangle[0][2] = new(BclCompat.ReadAt(polygon,i + 1).X, BclCompat.ReadAt(polygon,i + 1).Y);
                 emit(state, triangle);
             }
             return;
@@ -46,15 +46,15 @@ internal static class PolygonTessellator
     private static void TessellateBands<T>(ReadOnlySpan<Point> points, Span<Edge> edges, T state,
         EmitTriangles<T> emit)
     {
-        double top = points[0].Y;
-        foreach (var p in points) top = Math.Min(top, p.Y);
+        double top = BclCompat.ReadAt(points,0).Y;
+        foreach (var p in BclCompat.ReadOnlyItems(points)) top = Math.Min(top, p.Y);
         Span<TriangleVertices> pair = stackalloc TriangleVertices[2];
         while (true)
         {
             double bottom = double.PositiveInfinity;
             int count = 0;
-            Point previous = points[^1];
-            foreach (Point point in points)
+            Point previous = BclCompat.ReadAt(points,^1);
+            foreach (Point point in BclCompat.ReadOnlyItems(points))
             {
                 if (point.Y > top) bottom = Math.Min(bottom, point.Y);
                 Point a = previous, b = point;

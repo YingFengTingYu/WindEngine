@@ -24,7 +24,7 @@ internal readonly record struct TextComposition(string Preview, int Start, int R
             start = TextInputState.NormalizeUtf16Index(text, Math.Min(range.Start, range.End));
             end = TextInputState.NormalizeUtf16Index(text, Math.Max(range.Start, range.End));
         }
-        string preview = string.Concat(text.AsSpan(0, start), preedit.AsSpan(), text.AsSpan(end));
+        string preview = BclCompat.Concat(text.AsSpan(0, start), preedit.AsSpan(), text.AsSpan(end));
         int first = start + policy.MapOffset(input.Text, input.SelectionStart, preedit.Length);
         int last = start + policy.MapOffset(input.Text, input.SelectionStart + input.SelectionLength, preedit.Length);
         // The preedit can form a grapheme with text outside its replacement range.

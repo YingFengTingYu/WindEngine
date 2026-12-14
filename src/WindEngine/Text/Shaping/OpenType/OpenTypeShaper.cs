@@ -250,7 +250,7 @@ internal sealed partial class OpenTypeShaper
         if (settings != null)
             foreach (var (tag, value) in settings.Entries)
                 if (value > 0) Request(tag);
-        foreach (var range in ranges.Entries)
+        foreach (var range in BclCompat.ReadOnlyItems(ranges.Entries))
             if (range.Value > 0 && ranges.Includes(range.Tag)) Request(range.Tag);
     }
 

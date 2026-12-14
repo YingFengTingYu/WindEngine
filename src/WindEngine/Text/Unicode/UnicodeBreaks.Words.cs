@@ -106,7 +106,7 @@ internal static partial class UnicodeBreaks
 
     private static WordClass NextWordClass(ReadOnlySpan<WordElement> elements)
     {
-        foreach (var element in elements)
+        foreach (var element in BclCompat.ReadOnlyItems(elements))
             if (!WordIgnored(element.Class)) return element.Class;
         return Other;
     }

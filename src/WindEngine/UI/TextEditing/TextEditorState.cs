@@ -118,7 +118,7 @@ internal sealed class TextEditorState
 
     private bool Replace(int start, int end, string accepted, bool skipUnchanged = false)
     {
-        string next = string.Concat(Text.AsSpan(0, start), accepted.AsSpan(), Text.AsSpan(end));
+        string next = BclCompat.Concat(Text.AsSpan(0, start), accepted.AsSpan(), Text.AsSpan(end));
         if (skipUnchanged && next == Text) return false;
         if (!Secure) history.Record(Snapshot);
         SetDocument(next);

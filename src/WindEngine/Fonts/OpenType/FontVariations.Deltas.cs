@@ -180,7 +180,7 @@ internal sealed partial class FontVariations
             int row = 4 + items.U16(6 + 2 * c) * coordinates.Length * 6;
             float factor = 1;
             for (int a = 0; a < coordinates.Length; a++, row += 6)
-                factor *= Factor(coordinates[a], F2(regions, row), F2(regions, row + 2), F2(regions, row + 4));
+                factor *= Factor(BclCompat.ReadAt(coordinates,a), F2(regions, row), F2(regions, row + 2), F2(regions, row + 4));
             sum += factor * delta;
         }
         return sum;

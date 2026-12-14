@@ -30,7 +30,7 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height,
         if (destination.IsEmpty) return;
         var pixels = destination[..Math.Min(destination.Length, checked(region.Width * region.Height))];
         readSource(region, MemoryMarshal.AsBytes(pixels));
-        if (!BitConverter.IsLittleEndian) BinaryPrimitives.ReverseEndianness(pixels, pixels);
+        if (!BitConverter.IsLittleEndian) BclCompat.ReverseEndianness(pixels, pixels);
     }
 
     void IImagePixelSource.Write(Rect region, Array data)
@@ -40,7 +40,7 @@ internal sealed class AssetImage(DeviceImage owner, int width, int height,
         int width = old.PixelWidth, height = old.PixelHeight;
         if (region.Width != width || region.Height != height)
         {
-            var page = GC.AllocateUninitializedArray<byte>(checked(width * height * 4));
+            var page = BclCompat.AllocateUninitializedArray<byte>(checked(width * height * 4));
             readSource(new Rect(0, 0, width, height), page);
             ImagePixels.CopyUpload(data, region, width, page);
             data = page;

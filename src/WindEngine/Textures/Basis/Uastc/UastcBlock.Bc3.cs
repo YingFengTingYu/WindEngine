@@ -33,7 +33,7 @@ namespace WindEngine.Textures.Basis.Uastc
             }
 
             Rgba8Block pixelsStorage = new();
-            Span<Rgba8> pixels = pixelsStorage;
+            Span<Rgba8> pixels = pixelsStorage.AsSpan();
             DecodeBasisPixels(source, pixels);
             EncodeBasisBc4(pixels, destination[..8]);
 
@@ -66,8 +66,8 @@ namespace WindEngine.Textures.Basis.Uastc
             int maximum = byte.MinValue;
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                minimum = Math.Min(minimum, pixels[i].Alpha);
-                maximum = Math.Max(maximum, pixels[i].Alpha);
+                minimum = Math.Min(minimum, BclCompat.ReadAt(pixels,i).Alpha);
+                maximum = Math.Max(maximum, BclCompat.ReadAt(pixels,i).Alpha);
             }
 
             destination[0] = checked((byte)maximum);
@@ -94,14 +94,14 @@ namespace WindEngine.Textures.Basis.Uastc
             ulong packedSelectors = 0;
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                int value = pixels[i].Alpha * 14 + bias;
+                int value = BclCompat.ReadAt(pixels,i).Alpha * 14 + bias;
                 int tableIndex = 0;
                 for (int threshold = 0; threshold < thresholds.Length; threshold++)
                 {
                     tableIndex += value >= thresholds[threshold] ? 1 : 0;
                 }
 
-                packedSelectors |= (ulong)translation[tableIndex] << (i * 3);
+                packedSelectors |= (ulong)BclCompat.ReadAt(translation,tableIndex) << (i * 3);
             }
 
             for (int i = 0; i < 6; i++)
@@ -163,7 +163,7 @@ namespace WindEngine.Textures.Basis.Uastc
             uint selectors = 0;
             for (int i = 15; i >= 0; i--)
             {
-                int selector = translation[block.Weights[i << planeShift]];
+                int selector = BclCompat.ReadAt(translation,block.Weights[i << planeShift]);
                 if (invert)
                 {
                     selector ^= 1;
@@ -181,8 +181,8 @@ namespace WindEngine.Textures.Basis.Uastc
             int planeShift = block.Planes - 1;
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                int rawSelector = translation[block.Weights[i << planeShift]];
-                selectors[i] = BasisBc1PackedToLinearSelector[rawSelector];
+                int rawSelector = BclCompat.ReadAt(translation,block.Weights[i << planeShift]);
+                selectors[i] = BclCompat.ReadAt(BasisBc1PackedToLinearSelector,rawSelector);
             }
         }
 
@@ -239,12 +239,12 @@ namespace WindEngine.Textures.Basis.Uastc
             }
             else
             {
-                Rgba8 first = pixels[0];
+                Rgba8 first = BclCompat.ReadAt(pixels,0);
                 int equalCount = 1;
                 while (equalCount < BasisBlockPixelCount &&
-                    pixels[equalCount].Red == first.Red &&
-                    pixels[equalCount].Green == first.Green &&
-                    pixels[equalCount].Blue == first.Blue)
+                    BclCompat.ReadAt(pixels,equalCount).Red == first.Red &&
+                    BclCompat.ReadAt(pixels,equalCount).Green == first.Green &&
+                    BclCompat.ReadAt(pixels,equalCount).Blue == first.Blue)
                 {
                     equalCount++;
                 }
@@ -266,7 +266,7 @@ namespace WindEngine.Textures.Basis.Uastc
                 int maximumBlue = first.Blue;
                 for (int i = 1; i < BasisBlockPixelCount; i++)
                 {
-                    Rgba8 color = pixels[i];
+                    Rgba8 color = BclCompat.ReadAt(pixels,i);
                     totalRed += color.Red;
                     totalGreen += color.Green;
                     totalBlue += color.Blue;
@@ -285,9 +285,9 @@ namespace WindEngine.Textures.Basis.Uastc
                 integerCovariance.Clear();
                 for (int i = 0; i < BasisBlockPixelCount; i++)
                 {
-                    int red = pixels[i].Red - averageRed;
-                    int green = pixels[i].Green - averageGreen;
-                    int blue = pixels[i].Blue - averageBlue;
+                    int red = BclCompat.ReadAt(pixels,i).Red - averageRed;
+                    int green = BclCompat.ReadAt(pixels,i).Green - averageGreen;
+                    int blue = BclCompat.ReadAt(pixels,i).Blue - averageBlue;
                     integerCovariance[0] += red * red;
                     integerCovariance[1] += red * green;
                     integerCovariance[2] += red * blue;
@@ -333,7 +333,7 @@ namespace WindEngine.Textures.Basis.Uastc
                 int highIndex = 0;
                 for (int i = 0; i < BasisBlockPixelCount; i++)
                 {
-                    Rgba8 color = pixels[i];
+                    Rgba8 color = BclCompat.ReadAt(pixels,i);
                     int dot = color.Red * scaledAxisRed + color.Green * scaledAxisGreen + color.Blue * scaledAxisBlue;
                     if (dot < lowDot)
                     {
@@ -348,12 +348,12 @@ namespace WindEngine.Textures.Basis.Uastc
                     }
                 }
 
-                lowRed = QuantizeBasis5(pixels[lowIndex].Red);
-                lowGreen = QuantizeBasis6(pixels[lowIndex].Green);
-                lowBlue = QuantizeBasis5(pixels[lowIndex].Blue);
-                highRed = QuantizeBasis5(pixels[highIndex].Red);
-                highGreen = QuantizeBasis6(pixels[highIndex].Green);
-                highBlue = QuantizeBasis5(pixels[highIndex].Blue);
+                lowRed = QuantizeBasis5(BclCompat.ReadAt(pixels,lowIndex).Red);
+                lowGreen = QuantizeBasis6(BclCompat.ReadAt(pixels,lowIndex).Green);
+                lowBlue = QuantizeBasis5(BclCompat.ReadAt(pixels,lowIndex).Blue);
+                highRed = QuantizeBasis5(BclCompat.ReadAt(pixels,highIndex).Red);
+                highGreen = QuantizeBasis6(BclCompat.ReadAt(pixels,highIndex).Green);
+                highBlue = QuantizeBasis5(BclCompat.ReadAt(pixels,highIndex).Blue);
                 FindBasisBc1Selectors(pixels, lowRed, lowGreen, lowBlue, highRed, highGreen, highBlue, selectors);
             }
 
@@ -366,9 +366,9 @@ namespace WindEngine.Textures.Basis.Uastc
                     int blue = 0;
                     for (int i = 0; i < BasisBlockPixelCount; i++)
                     {
-                        red += pixels[i].Red;
-                        green += pixels[i].Green;
-                        blue += pixels[i].Blue;
+                        red += BclCompat.ReadAt(pixels,i).Red;
+                        green += BclCompat.ReadAt(pixels,i).Green;
+                        blue += BclCompat.ReadAt(pixels,i).Blue;
                     }
 
                     averageRed = (red + 8) >> 4;
@@ -423,7 +423,7 @@ namespace WindEngine.Textures.Basis.Uastc
             uint packedSelectors = 0;
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                packedSelectors |= checked((uint)BasisBc1LinearToPackedSelector[selectors[i]] << (i * 2));
+                packedSelectors |= checked((uint)BclCompat.ReadAt(BasisBc1LinearToPackedSelector,selectors[i]) << (i * 2));
             }
 
             BinaryPrimitives.WriteUInt16LittleEndian(destination, low565);
@@ -479,12 +479,12 @@ namespace WindEngine.Textures.Basis.Uastc
             ReadOnlySpan<byte> selectorOrder = [3, 2, 1, 0];
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                Rgba8 color = pixels[i];
+                Rgba8 color = BclCompat.ReadAt(pixels,i);
                 int dot = color.Red * axisRed + color.Green * axisGreen + color.Blue * axisBlue;
                 int index = (dot <= threshold0 ? 1 : 0) +
                     (dot < threshold1 ? 1 : 0) +
                     (dot < threshold2 ? 1 : 0);
-                selectors[i] = selectorOrder[index];
+                selectors[i] = BclCompat.ReadAt(selectorOrder,index);
             }
         }
 
@@ -504,14 +504,14 @@ namespace WindEngine.Textures.Basis.Uastc
             uint weightAccumulator = 0;
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                uint selector = selectors[i];
-                totalRed += colors[i].Red;
-                totalGreen += colors[i].Green;
-                totalBlue += colors[i].Blue;
-                weightedRed += selector * colors[i].Red;
-                weightedGreen += selector * colors[i].Green;
-                weightedBlue += selector * colors[i].Blue;
-                weightAccumulator += weightValues[checked((int)selector)];
+                uint selector = BclCompat.ReadAt(selectors,i);
+                totalRed += BclCompat.ReadAt(colors,i).Red;
+                totalGreen += BclCompat.ReadAt(colors,i).Green;
+                totalBlue += BclCompat.ReadAt(colors,i).Blue;
+                weightedRed += selector * BclCompat.ReadAt(colors,i).Red;
+                weightedGreen += selector * BclCompat.ReadAt(colors,i).Green;
+                weightedBlue += selector * BclCompat.ReadAt(colors,i).Blue;
+                weightAccumulator += BclCompat.ReadAt(weightValues,checked((int)selector));
             }
 
             float q00Red = weightedRed;
@@ -558,7 +558,7 @@ namespace WindEngine.Textures.Basis.Uastc
                 int maximum = 0;
                 for (int i = 0; i < BasisBlockPixelCount; i++)
                 {
-                    int value = GetBasisColorComponent(colors[i], component);
+                    int value = GetBasisColorComponent(BclCompat.ReadAt(colors,i), component);
                     minimum = Math.Min(minimum, value);
                     maximum = Math.Max(maximum, value);
                 }

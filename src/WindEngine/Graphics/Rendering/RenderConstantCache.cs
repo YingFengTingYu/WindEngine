@@ -18,7 +18,7 @@ namespace WindEngine.Graphics.Rendering
         public bool Update<T>(in T value)
             where T : unmanaged
         {
-            return UpdateBytes(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in value)));
+            return UpdateBytes(MemoryMarshal.AsBytes(BclCompat.AsReadOnlySpan(in value, 1)));
         }
 
         public bool Update(ReadOnlySpan<float> values)

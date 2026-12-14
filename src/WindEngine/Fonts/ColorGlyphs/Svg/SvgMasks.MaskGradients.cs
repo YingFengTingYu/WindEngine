@@ -100,16 +100,16 @@ internal sealed partial class SvgMasks
         V2 direction = V2.UnitY;
         if (prelude.Length == 1)
         {
-            var (sin, cos) = MathF.SinCos((ReadMaskAngle(prelude[0]) % 1) * MathF.Tau);
+            var (sin, cos) = BclCompat.SinCos((ReadMaskAngle(BclCompat.ReadAt(prelude,0)) % 1) * BclCompat.TauF);
             direction = new(sin, -cos);
         }
         else if (prelude.Length != 0)
         {
-            if (prelude.Length > 3 || prelude[0] != "to") throw new Unsupported();
-            direction = GradientSide(prelude[1]);
+            if (prelude.Length > 3 || BclCompat.ReadAt(prelude,0) != "to") throw new Unsupported();
+            direction = GradientSide(BclCompat.ReadAt(prelude,1));
             if (prelude.Length == 3)
             {
-                var other = GradientSide(prelude[2]);
+                var other = GradientSide(BclCompat.ReadAt(prelude,2));
                 if (V2.Dot(direction, other) != 0) throw new Unsupported();
                 // A corner-to-corner gradient line is perpendicular to the other diagonal.
                 direction = V2.Normalize((direction + other) * new V2(size.Y, size.X));
@@ -136,7 +136,7 @@ internal sealed partial class SvgMasks
         RadialExtent? extent = null;
         bool? circle = null;
         var dimensions = new List<string>(2);
-        foreach (string token in prelude)
+        foreach (string token in BclCompat.ReadOnlyItems(prelude))
         {
             if (token is "circle" or "ellipse")
             {
@@ -197,13 +197,13 @@ internal sealed partial class SvgMasks
         float from = 0;
         if (prelude.Length != 0)
         {
-            if (prelude.Length != 2 || prelude[0] != "from") throw new Unsupported();
-            from = ReadMaskAngle(prelude[1]) % 1;
+            if (prelude.Length != 2 || BclCompat.ReadAt(prelude,0) != "from") throw new Unsupported();
+            from = ReadMaskAngle(BclCompat.ReadAt(prelude,1)) % 1;
         }
         return new(point =>
         {
             var delta = point - center;
-            float angle = MathF.Atan2(delta.X, -delta.Y) / MathF.Tau - from;
+            float angle = MathF.Atan2(delta.X, -delta.Y) / BclCompat.TauF - from;
             return angle - MathF.Floor(angle);
         }, 1);
     }
@@ -229,7 +229,7 @@ internal sealed partial class SvgMasks
             ? ParseMaskMeasurement(token, MaskNumericUnit.Angle, allowPercentage: true)
             : ParseMaskLength(token);
         var definitions = new List<MaskStopDefinition>();
-        foreach (var term in terms)
+        foreach (var term in BclCompat.ReadOnlyItems(terms))
         {
             if (term.Length == 1 && IsMaskLengthToken(term[0]))
             {
@@ -258,7 +258,7 @@ internal sealed partial class SvgMasks
             float current = Math.Max(positions[previous], position ?? length);
             if (!float.IsFinite(current)) throw new Unsupported();
             for (int j = previous + 1; j < i; j++)
-                positions[j] = float.Lerp(positions[previous], current, (j - previous) / (float)(i - previous));
+                positions[j] = BclCompat.Lerp(positions[previous], current, (j - previous) / (float)(i - previous));
             positions[i] = current;
             previous = i;
         }
@@ -278,7 +278,7 @@ internal sealed partial class SvgMasks
             if (hint.HasValue && position > stops[^1].Position)
             {
                 float midpoint = (hint.Value - stops[^1].Position) / (position - stops[^1].Position);
-                exponent = midpoint >= 1 ? float.PositiveInfinity : -1 / MathF.Log2(midpoint);
+                exponent = midpoint >= 1 ? float.PositiveInfinity : -1 / BclCompat.Log2(midpoint);
             }
             stops.Add(new(position, new MaskGradientColor(definition.Color, interpolation.Space), exponent));
             hint = null;

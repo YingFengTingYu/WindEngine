@@ -36,7 +36,7 @@ public sealed class LitMesh3D : IStaticMesh
     /// <summary>Replaces positions, normals, UVs and colors while keeping the indices and vertex count.</summary>
     public void UpdateVertices(ReadOnlySpan<MeshVertex3D> vertices)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         if (vertices.Length != source.Length) throw new ArgumentException("Dynamic mesh vertex count changed.", nameof(vertices));
         vertices.CopyTo(source);
         prepared = false;
@@ -44,7 +44,7 @@ public sealed class LitMesh3D : IStaticMesh
 
     public void Draw(in Matrix4x4 world, in Matrix4x4 viewProjection, in MeshMaterial3D material, in MeshLighting3D lighting)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         float threshold = material.DrawThreshold;
         if (!(material.Tint.W is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(material));
         if (!prepared || world != lastWorld || lighting != lastLighting)

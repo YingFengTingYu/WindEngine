@@ -29,7 +29,7 @@ namespace WindEngine.Graphics.Geometry
         {
             for (int axis = 0; axis < 3; axis++)
             {
-                if (Math.Abs((double)Center[axis] - other.Center[axis]) > (double)Extent[axis] + other.Extent[axis]) return false;
+                if (Math.Abs((double)BclCompat.Component(Center, axis) - BclCompat.Component(other.Center, axis)) > (double)BclCompat.Component(Extent, axis) + BclCompat.Component(other.Extent, axis)) return false;
             }
             return true;
         }
@@ -39,7 +39,7 @@ namespace WindEngine.Graphics.Geometry
             double squared = 0;
             for (int axis = 0; axis < 3; axis++)
             {
-                double outside = Math.Max(0, Math.Abs((double)sphere.Center[axis] - Center[axis]) - Extent[axis]);
+                double outside = Math.Max(0, Math.Abs((double)BclCompat.Component(sphere.Center, axis) - BclCompat.Component(Center, axis)) - BclCompat.Component(Extent, axis));
                 squared += outside * outside;
             }
             return squared <= (double)sphere.Radius * sphere.Radius;
@@ -53,13 +53,13 @@ namespace WindEngine.Graphics.Geometry
             if (!(exit >= 0) || !SpatialBounds.IsFinite(ray.Origin) || !SpatialBounds.IsFinite(ray.Direction)) return false;
             for (int axis = 0; axis < 3; axis++)
             {
-                double offset = (double)Center[axis] - ray.Origin[axis], direction = ray.Direction[axis];
+                double offset = (double)BclCompat.Component(Center, axis) - BclCompat.Component(ray.Origin, axis), direction = BclCompat.Component(ray.Direction, axis);
                 if (direction == 0)
                 {
-                    if (Math.Abs(offset) > Extent[axis]) return false;
+                    if (Math.Abs(offset) > BclCompat.Component(Extent, axis)) return false;
                     continue;
                 }
-                double a = (offset - Extent[axis]) / direction, b = (offset + Extent[axis]) / direction;
+                double a = (offset - BclCompat.Component(Extent, axis)) / direction, b = (offset + BclCompat.Component(Extent, axis)) / direction;
                 enter = Math.Max(enter, Math.Min(a, b));
                 exit = Math.Min(exit, Math.Max(a, b));
                 if (enter > exit) return false;

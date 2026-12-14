@@ -8,10 +8,61 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine.Graphics.Rendering
 {
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    internal struct ColorTargetIds
+    {
+        private int element0, element1, element2, element3, element4, element5, element6, element7;
+
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 8);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly global::System.ReadOnlySpan<int> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 8);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref int this[int index] => ref AsSpan()[index];
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> this[global::System.Range range] => AsSpan()[range];
+    }
+#else
     [InlineArray(8)]
-    internal struct ColorTargetIds { private int first; }
+    internal struct ColorTargetIds
+    {
+        private int first;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<int> AsSpan() => this;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<int> AsReadOnlySpan() => this;
+    }
+#endif
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    internal struct ShaderTextureIds
+    {
+        private int element0, element1, element2, element3, element4, element5, element6, element7;
+        private int element8, element9, element10, element11, element12, element13, element14, element15;
+        private int element16, element17, element18, element19, element20, element21, element22, element23;
+        private int element24, element25, element26, element27, element28, element29, element30, element31;
+
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 32);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly global::System.ReadOnlySpan<int> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 32);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref int this[int index] => ref AsSpan()[index];
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> this[global::System.Range range] => AsSpan()[range];
+    }
+#else
     [InlineArray(32)]
-    internal struct ShaderTextureIds { private int first; }
+    internal struct ShaderTextureIds
+    {
+        private int first;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<int> AsSpan() => this;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<int> AsReadOnlySpan() => this;
+    }
+#endif
 
     public abstract class RenderDevice
     {
@@ -44,7 +95,7 @@ namespace WindEngine.Graphics.Rendering
         protected void ValidateSample(Image image)
         {
             if (image == null) return;
-            ObjectDisposedException.ThrowIf(image.IsDisposed, image);
+            BclCompat.ThrowIfDisposed(image.IsDisposed, image);
             if (image.GetRenderSource() is not DeviceImage source || !ReferenceEquals(source.GraphicsDriver.RenderDevice, this))
                 throw new ArgumentException("Expected a texture from this device.", nameof(image));
             if (source.HasLock || CurrentTargets.ContainsTarget(source))
@@ -72,8 +123,8 @@ namespace WindEngine.Graphics.Rendering
 
         public RenderEffect GetEffect(RenderEffectDefinition definition)
         {
-            ArgumentNullException.ThrowIfNull(definition);
-            ObjectDisposedException.ThrowIf(definition.IsDisposed, definition);
+            BclCompat.ThrowIfNull(definition);
+            BclCompat.ThrowIfDisposed(definition.IsDisposed, definition);
             if (definition.WindFx == null)
             {
                 throw new InvalidOperationException("The render effect definition has not been loaded.");
@@ -214,7 +265,7 @@ namespace WindEngine.Graphics.Rendering
                 return true;
             }
 
-            string[] backends = backend.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            string[] backends = backend.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries).Select(static value => value.Trim()).Where(static value => value.Length != 0).ToArray();
             foreach (string candidate in backends)
             {
                 if (candidate == "*" || string.Equals(candidate, RenderEffectBackend, StringComparison.OrdinalIgnoreCase))
@@ -415,7 +466,7 @@ namespace WindEngine.Graphics.Rendering
 
                 if (combined == 0)
                 {
-                    triangle.CopyTo(batch[count++]);
+                    triangle.CopyTo(batch[count++].AsSpan());
                     continue;
                 }
 

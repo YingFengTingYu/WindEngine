@@ -37,7 +37,7 @@ namespace WindEngine.Audio.Decoding
 
         protected override void SeekForPlay(int offset)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             position = 0;
         }
 
@@ -63,8 +63,8 @@ namespace WindEngine.Audio.Decoding
 
             for (int frame = 0; frame < frameCount; frame++)
             {
-                destination[frame * 2] += samples[position * 2] * gain;
-                destination[frame * 2 + 1] += samples[position * 2 + 1] * gain;
+                destination[frame * 2] += BclCompat.ReadAt(samples,position * 2) * gain;
+                destination[frame * 2 + 1] += BclCompat.ReadAt(samples,position * 2 + 1) * gain;
                 position++;
                 if (position == buffer.FrameCount)
                 {

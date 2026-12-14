@@ -31,9 +31,13 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         LooseAssetStorage.ValidateName(name);
         lock (gate)
         {
-            ObjectDisposedException.ThrowIf(closed, this);
+            BclCompat.ThrowIfDisposed(closed, this);
             if (!entries.TryGetValue(name, out var entry)) throw new FileNotFoundException("Content entry not found.", name);
+#if NETSTANDARD2_1
+            var view = new AssetReadStream(source, entry.Offset, entry.Length, Release);
+#else
             var view = new AssetReadStream(source.SafeFileHandle, entry.Offset, entry.Length, Release);
+#endif
             references++;
             return view;
         }
@@ -58,7 +62,7 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     /// Supplied hashes describe the expected bytes. The last valid directory survives failed writes.</summary>
     public static void Publish(string path, IReadOnlyDictionary<string, string> hashes, IAssetStorage incoming)
     {
-        ArgumentNullException.ThrowIfNull(incoming);
+        BclCompat.ThrowIfNull(incoming);
         using var output = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
         Dictionary<string, ContentEntry> previous;
         if (output.Length == 0)
@@ -95,7 +99,7 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         Span<byte> footer = stackalloc byte[FooterSize];
         BinaryPrimitives.WriteInt64LittleEndian(footer, output.Position);
         BinaryPrimitives.WriteInt64LittleEndian(footer[8..], index.Length);
-        SHA256.HashData(index, footer[16..48]);
+        BclCompat.HashData(index, footer[16..48]);
         EndMarker.CopyTo(footer[48..]);
         output.Write(index);
         output.Flush(flushToDisk: true);
@@ -146,7 +150,7 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         stream.Position = offset;
         stream.ReadExactly(bytes);
         Span<byte> digest = stackalloc byte[32];
-        SHA256.HashData(bytes, digest);
+        BclCompat.HashData(bytes, digest);
         if (!digest.SequenceEqual(footer[16..48])) return null;
         var entries = AssetMetadata.ReadDirectory(bytes);
         foreach ((string name, ContentEntry entry) in entries)

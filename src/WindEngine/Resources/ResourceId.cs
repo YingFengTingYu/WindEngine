@@ -23,13 +23,13 @@ namespace WindEngine.Resources
 
         public static ResourceId Resolve(string package, string address)
         {
-            ArgumentNullException.ThrowIfNull(address);
+            BclCompat.ThrowIfNull(address);
             return address.Contains(':') ? Parse(address) : new ResourceId(package, address);
         }
 
         public static ResourceId Parse(string value)
         {
-            ArgumentNullException.ThrowIfNull(value);
+            BclCompat.ThrowIfNull(value);
             int separator = value.IndexOf(':');
             if (separator < 1)
             {
@@ -48,7 +48,7 @@ namespace WindEngine.Resources
 
         public ResourceScope(params string[] packages)
         {
-            ArgumentNullException.ThrowIfNull(packages);
+            BclCompat.ThrowIfNull(packages);
             if (packages.Length == 0)
             {
                 throw new ArgumentException("A scope needs at least one package.");

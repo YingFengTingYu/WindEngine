@@ -41,7 +41,7 @@ internal sealed partial class OpenTypeTables
             if (condition.U16(0) != 1) return false;
             int axis = condition.U16(2);
             if (axis >= Coordinates.Length) return false;
-            float coordinate = MathF.Floor(Coordinates.Span[axis] * 16384 + .5f);
+            float coordinate = MathF.Floor(BclCompat.ReadAt(Coordinates.Span,axis) * 16384 + .5f);
             if (coordinate < condition.I16(4) || coordinate > condition.I16(6)) return false;
         }
         return true;

@@ -160,7 +160,7 @@ public partial class UiTextInputNode
     private static int Outside(float position, float start, float end) => position < start ? -1 : position >= end ? 1 : 0;
 
     private static float Inside(float position, float start, float end) =>
-        Math.Clamp(position, start, Math.Max(start, MathF.BitDecrement(end)));
+        Math.Clamp(position, start, Math.Max(start, BclCompat.BitDecrement(end)));
 
     private UiPoint ClampDragHit(UiPoint point)
     {
@@ -171,7 +171,7 @@ public partial class UiTextInputNode
     private TextCaret DragToAdjacentRow(UiRect inner, float x, int direction)
     {
         var layout = PrepareLayout();
-        float edge = direction < 0 ? layout.ScrollY : MathF.BitDecrement(layout.ScrollY + inner.Height);
+        float edge = direction < 0 ? layout.ScrollY : BclCompat.BitDecrement(layout.ScrollY + inner.Height);
         int row = Math.Clamp(layout.Block.GetLineAtY(edge) + direction, 0, layout.Block.Lines.Count - 1);
         var line = layout.GetLine(row);
         var hit = line.Map.HitTestCaret(Inside(x, inner.Left, inner.Right) - line.Left, IsWordDrag);

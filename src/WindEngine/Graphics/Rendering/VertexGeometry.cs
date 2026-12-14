@@ -25,7 +25,7 @@ namespace WindEngine.Graphics.Rendering
             uint[] converted = ArrayPool<uint>.Shared.Rent(indices.Length);
             try
             {
-                for (int i = 0; i < indices.Length; i++) converted[i] = indices[i];
+                for (int i = 0; i < indices.Length; i++) converted[i] = BclCompat.ReadAt(indices,i);
                 return Upload(device, vertexCount, streams, attributes, converted.AsSpan(0, indices.Length), topology);
             }
             finally { ArrayPool<uint>.Shared.Return(converted); }
@@ -38,8 +38,8 @@ namespace WindEngine.Graphics.Rendering
         public static void Update(IDynamicMeshDevice device, IStaticMesh mesh, int vertexCount, ReadOnlySpan<VertexStream> streams,
             ReadOnlySpan<VertexAttribute> attributes)
         {
-            ArgumentNullException.ThrowIfNull(device);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(vertexCount);
+            BclCompat.ThrowIfNull(device);
+            BclCompat.ThrowIfNegativeOrZero(vertexCount);
             var rented = ArrayPool<MeshVertex3D>.Shared.Rent(vertexCount);
             try
             {
@@ -53,8 +53,8 @@ namespace WindEngine.Graphics.Rendering
         private static IStaticMesh UploadCore(IStaticMeshDevice device, int vertexCount, ReadOnlySpan<VertexStream> streams,
             ReadOnlySpan<VertexAttribute> attributes, ReadOnlySpan<uint> indices, MeshTopology3D topology, bool dynamic)
         {
-            ArgumentNullException.ThrowIfNull(device);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(vertexCount);
+            BclCompat.ThrowIfNull(device);
+            BclCompat.ThrowIfNegativeOrZero(vertexCount);
             if (indices.Length < 3) throw new ArgumentException("At least three indices are required.", nameof(indices));
             if (topology is not (MeshTopology3D.TriangleList or MeshTopology3D.TriangleStrip or MeshTopology3D.TriangleFan))
                 throw new ArgumentOutOfRangeException(nameof(topology));
@@ -71,9 +71,9 @@ namespace WindEngine.Graphics.Rendering
                     for (int i = 0; i < indices.Length - 2; i++)
                     {
                         bool swap = topology == MeshTopology3D.TriangleStrip && (i & 1) != 0;
-                        triangles[3*i] = topology == MeshTopology3D.TriangleFan ? indices[0] : indices[swap ? i + 1 : i];
-                        triangles[3*i+1] = indices[swap ? i : i + 1];
-                        triangles[3*i+2] = indices[i + 2];
+                        triangles[3*i] = topology == MeshTopology3D.TriangleFan ? BclCompat.ReadAt(indices,0) : BclCompat.ReadAt(indices,swap ? i + 1 : i);
+                        triangles[3*i+1] = BclCompat.ReadAt(indices,swap ? i : i + 1);
+                        triangles[3*i+2] = BclCompat.ReadAt(indices,i + 2);
                     }
                     indices = triangles.AsSpan(0, length);
                 }
@@ -90,7 +90,7 @@ namespace WindEngine.Graphics.Rendering
         {
             int vertexCount = vertices.Length;
             int used = 0;
-            foreach (var attribute in attributes)
+            foreach (var attribute in BclCompat.ReadOnlyItems(attributes))
             {
                 int bytes = (attribute.Usage, attribute.Format) switch
                 {
@@ -106,7 +106,7 @@ namespace WindEngine.Graphics.Rendering
                 if ((used & bit) != 0 || (uint)attribute.Stream >= (uint)streams.Length)
                     throw new ArgumentException("Duplicate attribute or missing stream.");
                 used |= bit;
-                var stream = streams[attribute.Stream];
+                var stream = BclCompat.ReadAt(streams,attribute.Stream);
                 if (attribute.Offset < 0 || (long)attribute.Offset + bytes > stream.Stride ||
                     (vertexCount - 1L) * stream.Stride + attribute.Offset + bytes > stream.Data.Length)
                     throw new ArgumentException("Vertex declaration extends beyond its stream.");
@@ -117,9 +117,9 @@ namespace WindEngine.Graphics.Rendering
                 Vec3 position = default, normal = Vec3.UnitZ;
                 Vec2 uv = default;
                 Vector4 color = Vector4.One;
-                foreach (var attribute in attributes)
+                foreach (var attribute in BclCompat.ReadOnlyItems(attributes))
                 {
-                    var stream = streams[attribute.Stream];
+                    var stream = BclCompat.ReadAt(streams,attribute.Stream);
                     var data = stream.Data.Span[(i * stream.Stride + attribute.Offset)..];
                     switch (attribute.Usage)
                     {
@@ -131,7 +131,7 @@ namespace WindEngine.Graphics.Rendering
                             uv = attribute.Format == VertexFormat3D.Half2 ? new(HalfValue(data), HalfValue(data[2..])) : new(Read(data), Read(data[4..]));
                             break;
                         case MeshAttribute.Color:
-                            color = attribute.Format == VertexFormat3D.Rgba8Normalized ? new Vector4(data[0], data[1], data[2], data[3]) / 255f :
+                            color = attribute.Format == VertexFormat3D.Rgba8Normalized ? new Vector4(BclCompat.ReadAt(data,0), BclCompat.ReadAt(data,1), BclCompat.ReadAt(data,2), BclCompat.ReadAt(data,3)) / 255f :
                                 attribute.Format == VertexFormat3D.Half4 ? new Vector4(ReadVector(data, attribute.Format), HalfValue(data[6..])) : new Vector4(Read3(data), Read(data[12..]));
                             break;
                     }
@@ -139,9 +139,9 @@ namespace WindEngine.Graphics.Rendering
                 vertices[i] = new MeshVertex3D(position, normal, uv, color);
             }
         }
-        private static float HalfValue(ReadOnlySpan<byte> bytes) => (float)BinaryPrimitives.ReadHalfLittleEndian(bytes);
+        private static float HalfValue(ReadOnlySpan<byte> bytes) => BclCompat.ReadHalfAsSingle(bytes);
         private static Vec3 ReadVector(ReadOnlySpan<byte> data, VertexFormat3D format) => format == VertexFormat3D.Half4 ? new(HalfValue(data), HalfValue(data[2..]), HalfValue(data[4..])) : Read3(data);
-        private static float Read(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadSingleLittleEndian(bytes);
+        private static float Read(ReadOnlySpan<byte> bytes) => BclCompat.ReadSingleLittleEndian(bytes);
         private static Vec3 Read3(ReadOnlySpan<byte> bytes) => new(Read(bytes), Read(bytes[4..]), Read(bytes[8..]));
     }
 }

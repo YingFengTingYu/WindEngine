@@ -185,8 +185,8 @@ public sealed class SoundInstance : IDisposable
                 int destinationIndex = frame * 2;
                 int sourceIndex = sourceFrame * channelCount;
                 int nextIndex = nextFrame * channelCount;
-                float leftSample = samples[sourceIndex] + (samples[nextIndex] - samples[sourceIndex]) * fraction;
-                float rightSample = rightChannel == 0 ? leftSample : samples[sourceIndex + rightChannel] + (samples[nextIndex + rightChannel] - samples[sourceIndex + rightChannel]) * fraction;
+                float leftSample = BclCompat.ReadAt(samples,sourceIndex) + (BclCompat.ReadAt(samples,nextIndex) - BclCompat.ReadAt(samples,sourceIndex)) * fraction;
+                float rightSample = rightChannel == 0 ? leftSample : BclCompat.ReadAt(samples,sourceIndex + rightChannel) + (BclCompat.ReadAt(samples,nextIndex + rightChannel) - BclCompat.ReadAt(samples,sourceIndex + rightChannel)) * fraction;
                 destination[destinationIndex] += leftSample * leftScale;
                 destination[destinationIndex + 1] += rightSample * rightScale;
             }
@@ -220,8 +220,8 @@ public sealed class SoundInstance : IDisposable
                 int sourceEnd = sourceIndex + chunkFrames * channelCount;
                 while (sourceIndex < sourceEnd)
                 {
-                    destination[destinationIndex] += samples[sourceIndex] * leftScale;
-                    destination[destinationIndex + 1] += samples[sourceIndex + rightChannel] * rightScale;
+                    destination[destinationIndex] += BclCompat.ReadAt(samples,sourceIndex) * leftScale;
+                    destination[destinationIndex + 1] += BclCompat.ReadAt(samples,sourceIndex + rightChannel) * rightScale;
                     sourceIndex += channelCount;
                     destinationIndex += 2;
                 }

@@ -11,7 +11,7 @@ internal static partial class SvgSelectors
         SkipCssSpaces(input, ref at);
         bool anyNamespace = input[at..].StartsWith("*|");
         if (anyNamespace) at += 2;
-        else if (at < input.Length && input[at] == '|') at++;
+        else if (at < input.Length && BclCompat.ReadAt(input,at) == '|') at++;
         string name = Identifier(input, ref at);
         if (name == null) return null;
         SkipCssSpaces(input, ref at);
@@ -20,9 +20,9 @@ internal static partial class SvgSelectors
         string expected = null;
         var match = AttributeMatch.Exists;
         bool ignoreCase = false;
-        if (input[at] != ']')
+        if (BclCompat.ReadAt(input,at) != ']')
         {
-            match = input[at++] switch
+            match = BclCompat.ReadAt(input,at++) switch
             {
                 '=' => AttributeMatch.Equals,
                 '~' => AttributeMatch.Word,
@@ -33,14 +33,14 @@ internal static partial class SvgSelectors
                 _ => AttributeMatch.Exists
             };
             if (match == AttributeMatch.Exists || at == input.Length) return null;
-            if (match != AttributeMatch.Equals && input[at++] != '=') return null;
+            if (match != AttributeMatch.Equals && BclCompat.ReadAt(input,at++) != '=') return null;
             SkipCssSpaces(input, ref at);
             if (at == input.Length) return null;
-            expected = input[at] is '\'' or '"' ? CssString(input, ref at) : Identifier(input, ref at);
+            expected = BclCompat.ReadAt(input,at) is '\'' or '"' ? CssString(input, ref at) : Identifier(input, ref at);
             if (expected == null) return null;
             SkipCssSpaces(input, ref at);
             if (at == input.Length) return null;
-            if (input[at] != ']')
+            if (BclCompat.ReadAt(input,at) != ']')
             {
                 var flag = Identifier(input, ref at);
                 ignoreCase = flag is "i" or "I";
@@ -48,7 +48,7 @@ internal static partial class SvgSelectors
                 SkipCssSpaces(input, ref at);
             }
         }
-        if (at == input.Length || input[at++] != ']') return null;
+        if (at == input.Length || BclCompat.ReadAt(input,at++) != ']') return null;
         if (match == AttributeMatch.Contains && ignoreCase) expected = LowerAscii(expected);
 
         return (element, context) =>
@@ -75,7 +75,7 @@ internal static partial class SvgSelectors
         {
             AttributeMatch.Equals => CssEquals(text, expected, ignoreCase),
             AttributeMatch.Word => HasCssToken(value, expected, ignoreCase),
-            AttributeMatch.Language => (text.Length == length || text[length] == '-') && CssEquals(text[..length], expected, ignoreCase),
+            AttributeMatch.Language => (text.Length == length || BclCompat.ReadAt(text,length) == '-') && CssEquals(text[..length], expected, ignoreCase),
             AttributeMatch.Prefix => length > 0 && CssEquals(text[..length], expected, ignoreCase),
             AttributeMatch.Suffix => length > 0 && CssEquals(text[^length..], expected, ignoreCase),
             AttributeMatch.Contains => length > 0 && (ignoreCase ? LowerAscii(value) : value).Contains(expected, StringComparison.Ordinal),
@@ -97,7 +97,7 @@ internal static partial class SvgSelectors
         if (!ignoreCase) return a.SequenceEqual(b);
         if (a.Length != b.Length) return false;
         for (int i = 0; i < a.Length; i++)
-            if (AsciiLower(a[i]) != AsciiLower(b[i])) return false;
+            if (AsciiLower(BclCompat.ReadAt(a,i)) != AsciiLower(BclCompat.ReadAt(b,i))) return false;
         return true;
     }
 

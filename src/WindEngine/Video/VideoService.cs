@@ -34,8 +34,8 @@ public sealed class VideoService
     public VideoPlayer Open(ResourceRef<VideoClip> resource, IVideoBackend backend = null)
     {
         VerifyAccess();
-        ObjectDisposedException.ThrowIf(loop.IsStopping, this);
-        ArgumentNullException.ThrowIfNull(resource);
+        BclCompat.ThrowIfDisposed(loop.IsStopping, this);
+        BclCompat.ThrowIfNull(resource);
         backend ??= Backend;
         if (backend == null) throw new NotSupportedException("Register a video backend before opening a video.");
         var lease = resource.Load();
@@ -43,7 +43,7 @@ public sealed class VideoService
         try
         {
             playback = backend.Open(lease.Value, graphics, audio) ?? throw new InvalidOperationException("Missing video playback.");
-            ObjectDisposedException.ThrowIf(loop.IsStopping, this);
+            BclCompat.ThrowIfDisposed(loop.IsStopping, this);
             var player = new VideoPlayer(this, lease, playback);
             players = [.. players, player];
             return player;

@@ -38,7 +38,7 @@ namespace WindEngine.Graphics.Rendering
         ValueTask GetImageDataAsync(Image image, int[] data)
         {
             GetImageData(image, data);
-            return ValueTask.CompletedTask;
+            return BclCompat.CompletedValueTask;
         }
         void SetImageData(Image image, int[] data);
         void SetImageData(Image image, Rect? destination, Array data);

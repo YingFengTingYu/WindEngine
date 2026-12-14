@@ -21,7 +21,7 @@ internal sealed class VerticalComposer(ShapingRun run)
     {
         lock (context.Cache.SyncRoot)
         {
-            ObjectDisposedException.ThrowIf(!context.IsValid, this);
+            BclCompat.ThrowIfDisposed(!context.IsValid, this);
             if (text.Length == 0 || maxColumns <= 0) return new([], 0, 0, [], context.ColumnWidth);
             dictionaryBreaks ??= DictionaryLineBreaks.Standalone;
             var key = new VerticalLayoutKey(text, maxHeight, columnSpacing, maxColumns, order, trimming, reduction, dictionaryBreaks);
@@ -86,7 +86,7 @@ internal sealed class VerticalComposer(ShapingRun run)
                 VerticalUnits WithEllipsis(VerticalGlyphBuilder run, int end, out string value, out int unitEnd)
                 {
                     int length = end - range.Start;
-                    value = string.Concat(text.AsSpan(range.Start, length), "…");
+                    value = BclCompat.Concat(text.AsSpan(range.Start, length), "…");
                     int[] boundaries = [.. UnicodeBreaks.Starts(value), value.Length];
                     unitEnd = boundaries.Length - 1;
                     return new(run, value, boundaries, reduction, features.Window(range.Start, length));
@@ -148,7 +148,7 @@ internal sealed class VerticalComposer(ShapingRun run)
     {
         lock (context.Cache.SyncRoot)
         {
-            ObjectDisposedException.ThrowIf(!context.IsValid, this);
+            BclCompat.ThrowIfDisposed(!context.IsValid, this);
             var glyphs = new List<GlyphPosition>();
             foreach (var column in body.Lines)
             {
@@ -156,7 +156,7 @@ internal sealed class VerticalComposer(ShapingRun run)
                 if (column.Start < column.End || column.Ellipsized)
                 {
                     int length = column.End - column.Start;
-                    string display = column.Ellipsized ? string.Concat(text.AsSpan(column.Start, length), "…")
+                    string display = column.Ellipsized ? BclCompat.Concat(text.AsSpan(column.Start, length), "…")
                         : TextLineBreaker.DisplaySlice(text, column.Start, column.End, column.HyphenAt);
                     int[] elements = [.. UnicodeBreaks.Starts(display), display.Length];
                     var units = new VerticalUnits(builder, display, elements, reduction, features.Window(column.Start, length));

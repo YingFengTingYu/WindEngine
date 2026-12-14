@@ -57,7 +57,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
                 if (vertices.Length <= ushort.MaxValue + 1)
                 {
                     var shortIndices = new ushort[indices.Length];
-                    for (int i = 0; i < indices.Length; i++) shortIndices[i] = (ushort)indices[i];
+                    for (int i = 0; i < indices.Length; i++) shortIndices[i] = (ushort)BclCompat.ReadAt(indices,i);
                     mesh.IndexBuffer = UploadMeshBuffer<ushort>(GLEnum.ElementArrayBuffer, shortIndices);
                     mesh.IndexType = DrawElementsType.UnsignedShort;
                 }
@@ -103,7 +103,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Driver != this)
             throw new ArgumentException("Mesh belongs to a different OpenGL device.", nameof(mesh));
-        ObjectDisposedException.ThrowIf(geometry.VertexBuffer == 0, mesh);
+        BclCompat.ThrowIfDisposed(geometry.VertexBuffer == 0, mesh);
         if (geometry.DynamicVertexCount == 0) throw new ArgumentException("Mesh is immutable.", nameof(mesh));
         if (vertices.Length != geometry.DynamicVertexCount) throw new ArgumentException("Dynamic mesh vertex count changed.", nameof(vertices));
         if (geometry.ExpansionIndices != null)
@@ -112,13 +112,13 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
             vertices = geometry.ExpandedVertices;
         }
         BindArrayBuffer(geometry.VertexBuffer);
-        fixed (MeshVertex3D* data = vertices)
+        fixed (MeshVertex3D* data = &BclCompat.PinReadOnly(vertices))
             gl.BufferData(GLEnum.ArrayBuffer, checked((nuint)vertices.Length * (nuint)sizeof(MeshVertex3D)), data, GLEnum.DynamicDraw);
     }
 
     private static void ExpandMeshVertices<T>(ReadOnlySpan<T> source, ReadOnlySpan<uint> indices, Span<T> destination)
     {
-        for (int i = 0; i < indices.Length; i++) destination[i] = source[(int)indices[i]];
+        for (int i = 0; i < indices.Length; i++) destination[i] = BclCompat.ReadAt(source,(int)BclCompat.ReadAt(indices,i));
     }
 
     private uint UploadMeshBuffer<T>(GLEnum target, ReadOnlySpan<T> source, GLEnum usage = GLEnum.StaticDraw) where T : unmanaged
@@ -128,7 +128,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         {
             if (target == GLEnum.ArrayBuffer) BindArrayBuffer(buffer);
             else BindElementArrayBuffer(buffer);
-            fixed (T* data = source)
+            fixed (T* data = &BclCompat.PinReadOnly(source))
                 gl.BufferData(target, checked((nuint)source.Length * (nuint)sizeof(T)), data, usage);
             GLEnum error = gl.GetError();
             if (buffer == 0 || error != GLEnum.NoError)
@@ -163,7 +163,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         while (!worlds.IsEmpty)
         {
             int count = Math.Min(MaxInstancesPerDraw, worlds.Length);
-            if (count == 1) DrawMesh(mesh, worlds[0] * viewProjection, texture, tint, alphaCutoff);
+            if (count == 1) DrawMesh(mesh, BclCompat.ReadAt(worlds,0) * viewProjection, texture, tint, alphaCutoff);
             else DrawMeshCore(mesh, default, viewProjection, texture, tint, alphaCutoff, worlds[..count]);
             worlds = worlds[count..];
         }
@@ -181,12 +181,12 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Driver != this)
             throw new ArgumentException("Mesh belongs to a different OpenGL device.", nameof(mesh));
-        ObjectDisposedException.ThrowIf(geometry.VertexBuffer == 0, geometry);
+        BclCompat.ThrowIfDisposed(geometry.VertexBuffer == 0, geometry);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
         if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
 
         texture ??= whitePixel;
-        ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
+        BclCompat.ThrowIfDisposed(texture.IsDisposed, texture);
         OpenGLTexture source = GetTexture(texture);
         if (source.Owner != this) throw new ArgumentException("Texture belongs to another OpenGL device.", nameof(texture));
         if (!IsScreenTarget && GetTexture(currentContext.Image) == source)
@@ -236,7 +236,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
             gl.UniformMatrix4(program.Matrix, 1, false, (float*)matrix);
         var matrices = instances.IsEmpty ? palette : instances;
         if (!matrices.IsEmpty)
-            fixed (Matrix4x4* bones = matrices)
+            fixed (Matrix4x4* bones = &BclCompat.PinReadOnly(matrices))
                 gl.UniformMatrix4(program.Bones, (uint)matrices.Length, false, (float*)bones);
         gl.Uniform4(program.Tint, tint.X, tint.Y, tint.Z, tint.W);
         gl.Uniform1(program.Cutoff, alphaCutoff);
@@ -246,7 +246,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         gl.Uniform4(program.UvRegion, region.OffsetX, offsetY, region.ScaleX, scaleY);
         bool hardwareRepeat = region.ScaleX == 1 && region.ScaleY == 1 &&
             (!isOpenGLES || RenderEffectApiVersion >= 300 ||
-            (BitOperations.IsPow2(source.Width) && BitOperations.IsPow2(source.Height)));
+            (BclCompat.IsPow2(source.Width) && BclCompat.IsPow2(source.Height)));
         gl.Uniform2(program.RegionPixels, hardwareRepeat ? 0 : region.ScaleX * source.Width, region.ScaleY * source.Height);
         BindTexture2D(source.TextureId);
         if (hardwareRepeat) SetMeshWrap((int)GLEnum.Repeat);
@@ -427,7 +427,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
 
     private void CheckMeshThread()
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         if (!host.IsRenderThread) throw new InvalidOperationException("Use the graphics thread for static meshes.");
     }
 

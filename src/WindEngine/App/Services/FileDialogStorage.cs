@@ -10,7 +10,7 @@ public static class FileDialogStorage
         {
             using (FileStream output = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
                 await source.CopyToAsync(output).ConfigureAwait(false);
-            File.Move(temporary, path, overwrite);
+            BclCompat.MoveFile(temporary, path, overwrite);
         }
         finally
         {

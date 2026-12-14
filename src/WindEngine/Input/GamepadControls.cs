@@ -20,7 +20,7 @@ public readonly record struct StickDeadZone(GamepadDeadZone Mode, float Radius)
         float radius = Radius;
         float Scale(float magnitude) => Math.Clamp((magnitude - radius) / (1 - radius), 0, 1);
         if (Mode == GamepadDeadZone.IndependentAxes)
-            return new(MathF.CopySign(Scale(Math.Abs(stick.X)), stick.X), MathF.CopySign(Scale(Math.Abs(stick.Y)), stick.Y));
+            return new(BclCompat.CopySign(Scale(Math.Abs(stick.X)), stick.X), BclCompat.CopySign(Scale(Math.Abs(stick.Y)), stick.Y));
         if (Mode != GamepadDeadZone.Circular) throw new ArgumentOutOfRangeException(nameof(Mode));
         float length = MathF.Sqrt(stick.X * stick.X + stick.Y * stick.Y);
         if (length <= radius) return default;

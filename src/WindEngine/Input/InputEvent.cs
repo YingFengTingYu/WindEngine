@@ -35,7 +35,7 @@ namespace WindEngine.Input
         /// <summary>Applies the inverse scene transform after the viewport, in logical units.</summary>
         public InputEvent Project(Viewport viewport, System.Numerics.Matrix3x2 logicalTransform)
         {
-            ArgumentNullException.ThrowIfNull(viewport);
+            BclCompat.ThrowIfNull(viewport);
             if (Kind is not (InputEventKind.Mouse or InputEventKind.Touch)) return this;
             var point = Kind == InputEventKind.Mouse ? MouseState.Position : TouchState.Position;
             var previous = Kind == InputEventKind.Touch && TouchState.HasPreviousPosition ? TouchState.PreviousPosition : point;

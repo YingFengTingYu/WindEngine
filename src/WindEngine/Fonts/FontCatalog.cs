@@ -47,7 +47,7 @@ namespace WindEngine.Fonts
         public TrueTypeFont Create(float size, IReadOnlyDictionary<string, bool> features, IReadOnlyDictionary<string, int> featureValues,
             int stroke = 0, string culture = null)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             if (!float.IsFinite(size) || size <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(size));
@@ -69,7 +69,7 @@ namespace WindEngine.Fonts
 
         public TrueTypeFont Create(ResourceRef<FontAsset> resource, FontFaceRequest request, float size, int stroke = 0, string culture = null)
         {
-            ArgumentNullException.ThrowIfNull(request);
+            BclCompat.ThrowIfNull(request);
             request.Validate();
             ValidateReference(resource);
             var lease = resource.Load();
@@ -83,7 +83,7 @@ namespace WindEngine.Fonts
 
         public TrueTypeFont Create(ResourceRef<FontStyle> resource, FontFaceRequest request, float defaultSize = 16, string culture = null)
         {
-            ArgumentNullException.ThrowIfNull(request);
+            BclCompat.ThrowIfNull(request);
             request.Validate();
             ValidateReference(resource);
             ResourceLease<FontStyle> lease = resource.Load();
@@ -96,8 +96,8 @@ namespace WindEngine.Fonts
         private void ValidateReference<T>(ResourceRef<T> resource)
             where T : class
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            ArgumentNullException.ThrowIfNull(resource);
+            BclCompat.ThrowIfDisposed(disposed, this);
+            BclCompat.ThrowIfNull(resource);
             if (!ReferenceEquals(resource.Manager, resources))
             {
                 throw new ArgumentException("The font belongs to another application.", nameof(resource));
@@ -137,8 +137,8 @@ namespace WindEngine.Fonts
 
         public void SetCulture(string culture)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            ArgumentNullException.ThrowIfNull(culture);
+            BclCompat.ThrowIfDisposed(disposed, this);
+            BclCompat.ThrowIfNull(culture);
             if (culture == Culture)
             {
                 return;
@@ -165,7 +165,7 @@ namespace WindEngine.Fonts
         public long AtlasBudgetBytes
         {
             get => atlasBudget;
-            set { ArgumentOutOfRangeException.ThrowIfNegative(value); atlasBudget = value; }
+            set { BclCompat.ThrowIfNegative(value); atlasBudget = value; }
         }
         public long AtlasBytes
         {

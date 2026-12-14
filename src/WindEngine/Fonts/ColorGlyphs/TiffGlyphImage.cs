@@ -43,7 +43,7 @@ internal sealed class TiffGlyphImage
     {
         if ((uint)i >= f.Count) throw new InvalidDataException("Missing TIFF field value.");
         int at = f.Offset + i * f.Size;
-        return f.Size switch { 1 => bytes.Span[at], 2 => U16(at), _ => U32(at) };
+        return f.Size switch { 1 => BclCompat.ReadAt(bytes.Span,at), 2 => U16(at), _ => U32(at) };
     }
     private int Tag(int tag, int fallback) => fields.TryGetValue(tag, out var f) ? checked((int)Value(f, 0)) : fallback;
 
@@ -174,8 +174,8 @@ internal sealed class TiffGlyphImage
                         int sample = planar ? column : column * channels + c;
                         int value = bits switch {
                             16 => little ? BinaryPrimitives.ReadUInt16LittleEndian(line[(2 * sample)..]) : BinaryPrimitives.ReadUInt16BigEndian(line[(2 * sample)..]),
-                            8 => line[sample],
-                            _ => (line[sample * bits / 8] >> (8 - bits - sample * bits % 8)) & maximum
+                            8 => BclCompat.ReadAt(line,sample),
+                            _ => (BclCompat.ReadAt(line,sample * bits / 8) >> (8 - bits - sample * bits % 8)) & maximum
                         };
                         samples[c] = previous[c] = predictor == 2 ? (value + previous[c]) & maximum : value;
                     }
@@ -206,7 +206,7 @@ internal sealed class TiffGlyphImage
         byte[] output = new byte[length];
         if (compression is 8 or 32946)
         {
-            fixed (byte* input = source.Span, destination = output)
+            fixed (byte* input = &BclCompat.PinReadOnly(source.Span), destination = output)
                 if (StbImage.stbi_zlib_decode_buffer((sbyte*)destination, length, (sbyte*)input, source.Length) != length)
                     throw new InvalidDataException("Invalid TIFF Deflate block.");
         }
@@ -217,11 +217,11 @@ internal sealed class TiffGlyphImage
             int read = 0, write = 0;
             while (write < output.Length)
             {
-                int control = (sbyte)input[read++];
+                int control = (sbyte)BclCompat.ReadAt(input,read++);
                 if (control == -128) continue;
                 int count = control < 0 ? 1 - control : control + 1;
                 var target = output.AsSpan(write, count);
-                if (control < 0) target.Fill(input[read++]);
+                if (control < 0) target.Fill(BclCompat.ReadAt(input,read++));
                 else { input.Slice(read, count).CopyTo(target); read += count; }
                 write += count;
             }
@@ -237,7 +237,7 @@ internal sealed class TiffGlyphImage
         while (written < target.Length)
         {
             int code = 0;
-            for (int i = 0; i < width; i++, bit++) code = (code << 1) | ((data[bit / 8] >> (7 - bit % 8)) & 1);
+            for (int i = 0; i < width; i++, bit++) code = (code << 1) | ((BclCompat.ReadAt(data,bit / 8) >> (7 - bit % 8)) & 1);
             if (code == 256) { width = 9; next = 258; previous = -1; continue; }
             if (code == 257 || code > next || previous < 0 && code >= 256) throw new InvalidDataException("Invalid TIFF LZW code.");
             int entry = code, count = 0;

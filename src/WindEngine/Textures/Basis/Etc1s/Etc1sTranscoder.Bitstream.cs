@@ -32,8 +32,8 @@ internal static partial class Etc1sTranscoder
             int selectorCount,
             ReadOnlySpan<byte> selectorData)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(endpointCount);
-            ArgumentOutOfRangeException.ThrowIfNegative(selectorCount);
+            BclCompat.ThrowIfNegative(endpointCount);
+            BclCompat.ThrowIfNegative(selectorCount);
 
             var endpointDecoder = new BasisBitwiseDecoder(endpointData);
             var color5DeltaModel0 = endpointDecoder.ReadHuffmanTable();
@@ -203,8 +203,8 @@ internal static partial class Etc1sTranscoder
 
         public SliceReader OpenSlice(ReadOnlySpan<byte> imageData, int blockCountX, int blockCountY)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockCountX);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockCountY);
+            BclCompat.ThrowIfNegativeOrZero(blockCountX);
+            BclCompat.ThrowIfNegativeOrZero(blockCountY);
             if (_endpoints.Count == 0 || _selectors.Count == 0)
             {
                 throw new InvalidOperationException("Basis ETC1S palettes must be decoded before slice data.");
@@ -398,7 +398,7 @@ internal static partial class Etc1sTranscoder
                 for (int y = 0; y < 4; y++)
                     for (int x = 0; x < 4; x++)
                     {
-                        int value = (rows[y] >> (2*x)) & 3;
+                        int value = (BclCompat.ReadAt(rows,y) >> (2*x)) & 3;
                         uint selector = (uint)(value < 2 ? 3 - value : value - 2);
                         int shift = x * 4 + y;
                         bits |= ((selector & 1) << shift) | ((selector >> 1) << (16 + shift));
@@ -435,7 +435,7 @@ internal static partial class Etc1sTranscoder
             while (_bitBufferSize < bitCount)
             {
                 if (_byteOffset == _source.Length) throw new InvalidDataException("Truncated Basis bitstream.");
-                var next = _source[_byteOffset++];
+                var next = BclCompat.ReadAt(_source,_byteOffset++);
                 _bitBuffer |= (uint)(next << _bitBufferSize);
                 _bitBufferSize += 8;
             }
@@ -478,7 +478,7 @@ internal static partial class Etc1sTranscoder
 
         public int DecodeVlc(int chunkBits)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(chunkBits);
+            BclCompat.ThrowIfNegativeOrZero(chunkBits);
             var chunkSize = 1 << chunkBits;
             var chunkMask = chunkSize - 1;
             var value = 0;
@@ -533,7 +533,7 @@ internal static partial class Etc1sTranscoder
 
             for (var i = 0; i < codeLengthCodeCount; i++)
             {
-                codeLengthCodeSizes[BasisHuffmanDecodingTable.SortedCodeLengthCodes[i]] = checked((byte)GetBits(3));
+                codeLengthCodeSizes[BclCompat.ReadAt(BasisHuffmanDecodingTable.SortedCodeLengthCodes,i)] = checked((byte)GetBits(3));
             }
 
             var codeLengthTable = new BasisHuffmanDecodingTable();
@@ -644,12 +644,12 @@ internal static partial class Etc1sTranscoder
             Span<int> symbolsUsingCodeSize = stackalloc int[MaxSupportedInternalCodeSize + 1];
             for (var i = 0; i < codeSizes.Length; i++)
             {
-                if (codeSizes[i] > MaxSupportedInternalCodeSize)
+                if (BclCompat.ReadAt(codeSizes,i) > MaxSupportedInternalCodeSize)
                 {
                     throw new InvalidDataException("Basis Huffman code size exceeds the supported maximum.");
                 }
 
-                symbolsUsingCodeSize[codeSizes[i]]++;
+                symbolsUsingCodeSize[BclCompat.ReadAt(codeSizes,i)]++;
             }
 
             Span<int> nextCode = stackalloc int[MaxSupportedInternalCodeSize + 1];
@@ -672,7 +672,7 @@ internal static partial class Etc1sTranscoder
 
             for (var symbol = 0; symbol < codeSizes.Length; symbol++)
             {
-                var codeSize = codeSizes[symbol];
+                var codeSize = BclCompat.ReadAt(codeSizes,symbol);
                 if (codeSize == 0)
                 {
                     continue;
@@ -722,7 +722,7 @@ internal static partial class Etc1sTranscoder
 
         public BasisApproximateMoveToFront(int count)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+            BclCompat.ThrowIfNegativeOrZero(count);
             _values = new int[count];
             _rover = count / 2;
         }

@@ -102,7 +102,7 @@ internal sealed class UiMarkdownDocument
                     ReadBlocks(quote, indent, quotes + 1, marker);
                     break;
                 case ListBlock list:
-                    int.TryParse(list.OrderedStart, CultureInfo.InvariantCulture, out int ordinal);
+                    int.TryParse(list.OrderedStart, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ordinal);
                     foreach (ListItemBlock item in list)
                     {
                         string bullet = list.IsOrdered ? (ordinal++).ToString(CultureInfo.InvariantCulture) + "." : "•";
@@ -160,7 +160,7 @@ internal sealed class UiMarkdownDocument
                 case LinkInline reference when reference.IsImage:
                     var alt = new List<Span>();
                     ReadInline(reference, alt, face, -1, alternative: true);
-                    spans.Add(new(string.Concat(alt.Select(s => s.Text)), face, link, reference.Url ?? ""));
+                    spans.Add(new(BclCompat.Concat(alt.Select(s => s.Text)), face, link, reference.Url ?? ""));
                     break;
                 case LinkInline reference:
                     if (alternative)

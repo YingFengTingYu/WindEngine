@@ -18,7 +18,7 @@ namespace WindEngine.Graphics.Drawing
 
         private DrawingContext Rent(RenderTargetBinding target, DrawingContext source, bool temporary, RenderTargetBinding previous)
         {
-            ObjectDisposedException.ThrowIf(context.IsDisposed, context);
+            BclCompat.ThrowIfDisposed(context.IsDisposed, context);
             DrawingContext graphics = available.TryPop(out DrawingContext spare) ? spare : new DrawingContext(context);
             try
             {

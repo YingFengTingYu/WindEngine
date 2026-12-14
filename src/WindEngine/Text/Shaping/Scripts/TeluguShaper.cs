@@ -333,11 +333,15 @@ internal static class TeluguShaper
 
     private static void MoveTeluguGlyph(List<ShapedGlyph> glyphs, int from, int to)
     {
+#if NETSTANDARD2_1
+        BclCompat.MoveListItem(glyphs, from, to);
+#else
         var span = CollectionsMarshal.AsSpan(glyphs);
         var glyph = span[from];
         if (from < to) span[(from + 1)..(to + 1)].CopyTo(span[from..]);
         else span[to..from].CopyTo(span[(to + 1)..]);
         span[to] = glyph;
+#endif
     }
 
     private static void ReorderTeluguFinal(List<ShapedGlyph> glyphs, int start, int end)

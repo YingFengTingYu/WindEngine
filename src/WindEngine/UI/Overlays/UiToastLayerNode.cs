@@ -33,9 +33,9 @@ namespace WindEngine.UI.Overlays
 
         public void Show(string message, UiNoticeKind kind = UiNoticeKind.Information, TimeSpan? duration = null)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(message);
+            BclCompat.ThrowIfNullOrWhiteSpace(message);
             double seconds = duration?.TotalSeconds ?? 3d;
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seconds, nameof(duration));
+            BclCompat.ThrowIfNegativeOrZero(seconds, nameof(duration));
             if (notices.Count == VisibleLimit)
             {
                 RemoveAt(0);

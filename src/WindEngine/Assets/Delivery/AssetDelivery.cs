@@ -47,7 +47,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         LooseAssetStorage.ValidateName(catalogName);
         if (!catalogName.EndsWith(".catalog", StringComparison.Ordinal)) throw new ArgumentException("Expected a catalog file.");
         bool network = policy != AssetNetworkPolicy.Offline;
-        if (!Enum.IsDefined(policy) || network && (client == null || remoteDirectory == null || !remoteDirectory.IsAbsoluteUri ||
+        if (!BclCompat.IsEnumDefined(policy) || network && (client == null || remoteDirectory == null || !remoteDirectory.IsAbsoluteUri ||
             !remoteDirectory.AbsolutePath.EndsWith('/') || string.IsNullOrEmpty(cacheDirectory)))
             throw new ArgumentException("Online asset delivery requires a client, remote directory and cache.");
         cancellation.ThrowIfCancellationRequested();
@@ -94,7 +94,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
                 await File.WriteAllBytesAsync(temp, catalog, cancellation).ConfigureAwait(false);
                 // Record only previously published hashes as deletion candidates.
                 if (File.Exists(path)) File.Copy(path, Path.Combine(cacheDirectory, "wind-catalog-" + Guid.NewGuid().ToString("N") + ".retired"));
-                File.Move(temp, path, true);
+                BclCompat.MoveFile(temp, path, true);
             }
             finally { File.Delete(temp); }
         }
@@ -104,7 +104,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
 
     public Stream OpenRead(string fileName)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         LooseAssetStorage.ValidateName(fileName);
         if (fileName == name) return new MemoryStream(catalogBytes, writable:false);
         string path = cache == null ? null : Path.Combine(cache, fileName);
@@ -115,7 +115,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
 
     public Task PrepareAsync(IEnumerable<string> requested, CancellationToken cancellation = default)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         var closure = AssetBundleGraph.Closure(this, requested, package => package.graph,
             (package, name) => package.imports?.GetValueOrDefault(name));
         var physical = closure.DistinctBy(item => (item.Package, item.Bundle.Hash)).ToArray();
@@ -136,7 +136,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
             pending.Add((item.Package, item.Bundle, installed));
         }
         if (pending.Count == 0) return Task.CompletedTask;
-        return Parallel.ForEachAsync(pending, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellation },
+        return BclCompat.ForEachAsync(pending, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellation },
             (item, token) => item.Package.EnsureAsync(item.Bundle, item.Installed, token));
     }
 
@@ -193,7 +193,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
                         throw new InvalidDataException("Downloaded bundle checksum failed.");
                     output.Flush(true);
                 }
-                File.Move(temp, path, true);
+                BclCompat.MoveFile(temp, path, true);
             }
             finally { File.Delete(temp); }
         }

@@ -221,7 +221,7 @@ public sealed class InputDispatcher : IDisposable
                 var previous = Keyboard;
                 Keyboard = keyboard;
                 var keys = ui.Services.KeyDown;
-                Array.Clear(keys);
+                BclCompat.Clear(keys);
                 foreach (var key in keyboard.PressedKeys)
                     if ((uint)key < keys.Length) keys[(int)key] = true;
                 foreach (var key in previous.PressedKeys)
@@ -390,7 +390,7 @@ public sealed class InputDispatcher : IDisposable
             activeTouches.Clear();
             Keyboard = InputKeyboardState.Empty;
             ClearMouse(baseline);
-            Array.Clear(ui.Services.KeyDown);
+            BclCompat.Clear(ui.Services.KeyDown);
             DisposalBatch cleanup = new();
             Controller.Reset(cleanup);
             if (discard)

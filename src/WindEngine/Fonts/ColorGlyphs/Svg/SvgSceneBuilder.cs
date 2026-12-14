@@ -248,7 +248,7 @@ internal sealed partial class SvgSceneBuilder
         if (value.StartsWith('#'))
         {
             string hex = value[1..];
-            if (hex.Length is 3 or 4) hex = string.Concat(hex.Select(c => new string(c, 2)));
+            if (hex.Length is 3 or 4) hex = BclCompat.Concat(hex.Select(c => new string(c, 2)));
             if (hex.Length == 6) hex += "ff";
             if (hex.Length != 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint color)) throw new Unsupported();
             return new(new V4(color >> 24, color >> 16 & 255, color >> 8 & 255, color & 255) / 255);

@@ -57,7 +57,7 @@ internal sealed class SvgGlyphPaint(Node root, bool usesForeground) : IFontGlyph
                 sum += root.Sample(p, color);
             }
             int at = 4 * ((y + padding) * (glyph.Width + 2 * padding) + x + padding);
-            for (int c = 0; c < 4; c++) output[at + c] = (byte)Math.Clamp((int)MathF.Round(sum[c] * (255f / 16)), 0, 255);
+            for (int c = 0; c < 4; c++) output[at + c] = (byte)Math.Clamp((int)MathF.Round(BclCompat.Component(sum, c) * (255f / 16)), 0, 255);
         }
     }
 }

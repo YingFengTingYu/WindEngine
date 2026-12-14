@@ -21,13 +21,13 @@ namespace WindEngine.Fonts.Sources
         {
             lock (SyncRoot)
             {
-                ObjectDisposedException.ThrowIf(this.disposed, this);
+                BclCompat.ThrowIfDisposed(this.disposed, this);
                 Span<byte> hash = stackalloc byte[32];
-                SHA256.HashData(bytes, hash);
+                BclCompat.HashData(bytes, hash);
                 FontContentKey key = new(bytes.Length, BinaryPrimitives.ReadUInt64LittleEndian(hash), BinaryPrimitives.ReadUInt64LittleEndian(hash[8..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[16..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[24..]));
-                string anchors = phantoms == null ? null : Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(phantoms.AsSpan())));
+                string anchors = phantoms == null ? null : BclCompat.ToHexString(BclCompat.HashData(MemoryMarshal.AsBytes(phantoms.AsSpan())));
                 FontSourceKey sourceKey = new(key, null, faceIndex,
-                    location == null ? null : Convert.ToHexString(MemoryMarshal.AsBytes(location.AsSpan())), anchors, cff2Outlines);
+                    location == null ? null : BclCompat.ToHexString(MemoryMarshal.AsBytes(location.AsSpan())), anchors, cff2Outlines);
                 if (!this.faces.TryGetValue(sourceKey, out FontFace face))
                 {
                     face = new FontFace(bytes, faceIndex, location, paletteIndex, phantoms, cff2Outlines);
@@ -48,13 +48,13 @@ namespace WindEngine.Fonts.Sources
 
             lock (SyncRoot)
             {
-                ObjectDisposedException.ThrowIf(this.disposed, this);
+                BclCompat.ThrowIfDisposed(this.disposed, this);
                 lock (owner.SyncRoot)
                 {
                     owner.EnsureGeneration(generation);
                     ReadOnlySpan<byte> bytes = memory.Span;
                     Span<byte> hash = stackalloc byte[32];
-                    SHA256.HashData(bytes, hash);
+                    BclCompat.HashData(bytes, hash);
                     FontContentKey content = new(length, BinaryPrimitives.ReadUInt64LittleEndian(hash), BinaryPrimitives.ReadUInt64LittleEndian(hash[8..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[16..]), BinaryPrimitives.ReadUInt64LittleEndian(hash[24..]));
                     FontSourceKey key = new(content, owner, faceIndex, Generation: generation);
                     if (!this.faces.TryGetValue(key, out FontFace face))

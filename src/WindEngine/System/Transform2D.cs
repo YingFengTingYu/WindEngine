@@ -86,7 +86,7 @@ namespace WindEngine
         public void RotateRad(float rot)
         {
             Transform2D matrix = Identity;
-            (float sinRot, float cosRot) = MathF.SinCos(rot);
+            (float sinRot, float cosRot) = BclCompat.SinCos(rot);
             sinRot = -sinRot;
             matrix.M00 = cosRot;
             matrix.M01 = -sinRot;
@@ -147,7 +147,7 @@ namespace WindEngine
         public static Transform2D CreateRotationZ(float radians)
         {
             Transform2D matrix = Identity;
-            (float sinRot, float cosRot) = MathF.SinCos(radians);
+            (float sinRot, float cosRot) = BclCompat.SinCos(radians);
             sinRot = -sinRot;
             matrix.M00 = cosRot;
             matrix.M01 = -sinRot;

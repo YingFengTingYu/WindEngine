@@ -1,3 +1,7 @@
+#if NETSTANDARD2_1
+using UInt128 = WindEngine.Compatibility.TextureBlockBits;
+using WindEngine.Compatibility;
+#endif
 // Decode-only subset adapted from TextureCompressor e877929d16fed467222f91c121f895badf6c3d0e.
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
@@ -30,7 +34,7 @@ internal static class BptcDecoder
         var epG = new Bc6ChannelEndpoints();
         var epB = new Bc6ChannelEndpoints();
 
-        ReadBc6HEndpoints(mode, ref bit, epR, epG, epB);
+        ReadBc6HEndpoints(mode, ref bit, epR.AsSpan(), epG.AsSpan(), epB.AsSpan());
 
         if (signed)
         {
@@ -166,10 +170,10 @@ internal static class BptcDecoder
             {
                 var p0 = bit.Read(modePBits);
                 var p1 = modeInfo.SharedPBits == 0 ? bit.Read(modePBits) : p0;
-                ApplyBc7PBit(epR, subset, p0, p1);
-                ApplyBc7PBit(epG, subset, p0, p1);
-                ApplyBc7PBit(epB, subset, p0, p1);
-                ApplyBc7PBit(epA, subset, p0, p1);
+                ApplyBc7PBit(epR.AsSpan(), subset, p0, p1);
+                ApplyBc7PBit(epG.AsSpan(), subset, p0, p1);
+                ApplyBc7PBit(epB.AsSpan(), subset, p0, p1);
+                ApplyBc7PBit(epA.AsSpan(), subset, p0, p1);
             }
         }
 
@@ -601,7 +605,11 @@ internal static class BptcDecoder
         return (ushort)(halfMagnitude | (sign && halfMagnitude != 0 ? 0x8000 : 0));
     }
 
+#if NETSTANDARD2_1
+    private static float HalfBitsToSingle(ushort bits) => TextureHalf.ToSingle(bits);
+#else
     private static float HalfBitsToSingle(ushort bits) => (float)BitConverter.UInt16BitsToHalf(bits);
+#endif
 
     private static int SignExtend(int value, int bits)
     {
@@ -651,7 +659,11 @@ internal static class BptcDecoder
 
     private struct BptcBitReader(ReadOnlySpan<byte> data)
     {
+#if NETSTANDARD2_1
+        private readonly UInt128 _bits = TextureBlockBits.ReadLittleEndian(data);
+#else
         private readonly UInt128 _bits = BinaryPrimitives.ReadUInt128LittleEndian(data);
+#endif
         private int _position;
 
         public void Field(scoped ref int value, int count, int shift = 0) => value |= Read(count) << shift;
@@ -803,9 +815,57 @@ internal static class BptcDecoder
         new(2, 6, 0, 0, 5, 5, 1, 0, 2, 0),
     ];
 
-    [InlineArray(4)]
-    private struct Bc6ChannelEndpoints { private int first; }
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct Bc6ChannelEndpoints
+    {
+        private int element0, element1, element2, element3;
 
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 4);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly global::System.ReadOnlySpan<int> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 4);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref int this[int index] => ref AsSpan()[index];
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> this[global::System.Range range] => AsSpan()[range];
+    }
+#else
+    [InlineArray(4)]
+    private struct Bc6ChannelEndpoints
+    {
+        private int first;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<int> AsSpan() => this;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<int> AsReadOnlySpan() => this;
+    }
+#endif
+
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct Bc7ChannelEndpoints
+    {
+        private int element0, element1, element2, element3, element4, element5;
+
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 6);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly global::System.ReadOnlySpan<int> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 6);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref int this[int index] => ref AsSpan()[index];
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<int> this[global::System.Range range] => AsSpan()[range];
+    }
+#else
     [InlineArray(6)]
-    private struct Bc7ChannelEndpoints { private int first; }
+    private struct Bc7ChannelEndpoints
+    {
+        private int first;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<int> AsSpan() => this;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<int> AsReadOnlySpan() => this;
+    }
+#endif
 }

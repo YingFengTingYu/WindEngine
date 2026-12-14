@@ -42,7 +42,7 @@ internal sealed partial class OpenTypeShaper
 
     private static bool LigatureMatches(FontTable sub, ReadOnlySpan<int> input)
     {
-        int index = sub.Offset(2).Coverage(input[0]);
+        int index = sub.Offset(2).Coverage(BclCompat.ReadAt(input,0));
         if (index < 0) return false;
         var set = sub.Offset(6 + 2 * index);
         for (int i = 0; i < set.U16(0); i++)
@@ -50,7 +50,7 @@ internal sealed partial class OpenTypeShaper
             var ligature = set.Offset(2 + 2 * i);
             if (ligature.U16(2) != input.Length) continue;
             int component = 1;
-            while (component < input.Length && ligature.U16(2 + 2 * component) == input[component]) component++;
+            while (component < input.Length && ligature.U16(2 + 2 * component) == BclCompat.ReadAt(input,component)) component++;
             if (component == input.Length) return true;
         }
         return false;
@@ -67,17 +67,17 @@ internal sealed partial class OpenTypeShaper
                 chained && zeroContext && (backtrack != 0 || sub.U16(at + 2 + 2 * input.Length) != 0)) return false;
             at += chained ? 2 : 4;
             for (int i = 0; i < input.Length; i++)
-                if (sub.Offset(at + 2 * i).Coverage(input[i]) < 0) return false;
+                if (sub.Offset(at + 2 * i).Coverage(BclCompat.ReadAt(input,i)) < 0) return false;
             return true;
         }
         if (format is not (1 or 2)) return false;
-        int index = sub.Offset(2).Coverage(input[0]), header = 4;
+        int index = sub.Offset(2).Coverage(BclCompat.ReadAt(input,0)), header = 4;
         if (index < 0) return false;
         FontTable classes = default;
         if (format == 2)
         {
             classes = sub.Offset(chained ? 6 : 4);
-            index = classes.Class(input[0]);
+            index = classes.Class(BclCompat.ReadAt(input,0));
             header = chained ? 10 : 6;
         }
         if (index >= sub.U16(header)) return false;
@@ -93,7 +93,7 @@ internal sealed partial class OpenTypeShaper
             at += chained ? 2 : 4;
             int glyph = 1;
             for (; glyph < input.Length; glyph++, at += 2)
-                if (rule.U16(at) != (format == 2 ? classes.Class(input[glyph]) : input[glyph])) break;
+                if (rule.U16(at) != (format == 2 ? classes.Class(BclCompat.ReadAt(input,glyph)) : BclCompat.ReadAt(input,glyph))) break;
             if (glyph == input.Length) return true;
         }
         return false;

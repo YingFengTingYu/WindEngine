@@ -6,7 +6,7 @@ This package is a native Haiku Application Kit host. It uses a `BApplication` an
 
 - A Haiku desktop with a system OpenGL Kit that exposes desktop OpenGL **3.3 or newer**; the launcher returns an error when the advertised context is older. VSync cannot be controlled through `BGLView`.
 - A compatible Haiku-port **.NET 8 or .NET 10 CoreCLR** runtime on the target machine, with working `hostfxr` embedding. A Linux/FreeBSD .NET runtime is not a substitute. This is a community runtime prerequisite, not a claim of official Microsoft Haiku support or Native AOT support.
-- To build the launcher, use the Haiku SDK and C++17 compiler on Haiku or a Haiku cross-toolchain. For a cross-toolchain, set `CXX`, `CPPFLAGS`, and `LDFLAGS` for its sysroot. The only deployment artifact from this build is an **executable**. Its native dependencies are Haiku's existing C/C++ runtime, Application/Media/OpenGL kits and system Tracker library, and the separately installed .NET runtime.
+- To build the launcher, use the Haiku SDK and C++17 compiler on Haiku or a Haiku cross-toolchain. For a cross-toolchain, set `CXX`, `CPPFLAGS`, and `LDFLAGS` for its sysroot. The only deployment artifact from this build is an **executable**. Its native dependencies are Haiku's existing C/C++ runtime, Application/Media/OpenGL kits and system Tracker and Device libraries, and the separately installed .NET runtime.
 
 ```sh
 dotnet publish samples/Hello/platforms/Hello.Haiku -c Release -f net10.0 -o /path/to/hello-publish
@@ -23,7 +23,7 @@ The launcher accepts a runtime configuration, assembly path, assembly-qualified 
 
 ## Capabilities
 
-Windowed mode, resize/minimize/focus, borderless fullscreen, mouse buttons and wheel, keyboard and committed UTF-8 text, standard cursors, plain-text system clipboard, profile/cache directories and stereo PCM playback. Haiku Tracker provides asynchronous single-file Open and Save As dialogs, the system browser handles HTTP(S) links, and a native alert displays errors. The Haiku notification server can display one-shot notifications scheduled while the game is running; there is no post-exit scheduling or activation payload routing. No GLES/Vulkan, native preedit/IME candidate placement, microphone, gamepad, touch, custom cursor or accessibility bridge in this revision. Ordinary Haiku dead-key or IME output reaches the game only when the OS supplies a committed text event.
+Windowed mode, resize/minimize/focus, borderless fullscreen, mouse buttons and wheel, keyboard and committed UTF-8 text, standard cursors, plain-text system clipboard, profile/cache directories and stereo PCM playback. Haiku Tracker provides asynchronous single-file Open and Save As dialogs, the system browser handles HTTP(S) links, and a native alert displays errors. The Haiku notification server can display one-shot notifications scheduled while the game is running; there is no post-exit scheduling or activation payload routing. No GLES/Vulkan, native preedit/IME candidate placement, microphone, touch, custom cursor or accessibility bridge in this revision. Gamepads use the system `BJoystick` API, with hotplug enumeration and a generic directional/face-button mapping. Set `HaikuHostOptions.MapGamepad` to describe model-specific raw button/axis indices; no rumble is advertised. Ordinary Haiku dead-key or IME output reaches the game only when the OS supplies a committed text event.
 
 ## Validation on Linux
 

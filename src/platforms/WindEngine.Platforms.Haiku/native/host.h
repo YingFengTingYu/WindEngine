@@ -11,6 +11,8 @@ typedef struct wind_event {
     uint8_t utf8[64];
 } wind_event;
 
+typedef struct wind_joystick wind_joystick;
+
 typedef struct wind_haiku_v1 {
     uint32_t version, size;
     int32_t (*open)(const char*, int32_t, int32_t);
@@ -33,6 +35,7 @@ typedef struct wind_haiku_v1 {
     int32_t (*read_file_panel)(int32_t, char*, int32_t);
     int32_t (*desktop_action)(int32_t, const char*, const char*);
     int32_t (*notify)(const char*, const char*, const char*, const char*);
+    int32_t (*read_joysticks)(wind_joystick*, int32_t);
 } wind_haiku_v1;
 #ifdef __cplusplus
 }

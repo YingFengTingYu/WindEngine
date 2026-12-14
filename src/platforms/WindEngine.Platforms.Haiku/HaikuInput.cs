@@ -3,8 +3,12 @@ using WindEngine.Input;
 
 namespace WindEngine.Platforms.Haiku;
 
-internal sealed unsafe class HaikuInput(HaikuNative native) : IInputSource, ITextInputHandler, IClipboardHandler
+internal sealed unsafe class HaikuInput(HaikuNative native, Func<HaikuGamepadDevice, HaikuGamepadMapping> mapGamepad) : IInputSource, ITextInputHandler, IClipboardHandler
 {
+    private readonly HaikuGamepads gamepads = new(native, mapGamepad);
+    public InputGamePadFrame GetGamePads() => gamepads.Poll();
+    public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => gamepads.GetCapabilities(state);
+
     private readonly HashSet<KeyCode> keys = [];
     private readonly Queue<InputEvent> events = new();
     private InputMouseState mouse;

@@ -21,6 +21,7 @@ public sealed record HaikuHostOptions
     public bool StartFullScreen { get; init; }
     public bool EnableAudio { get; init; } = true;
     public FramePacingOptions FramePacing { get; init; } = new(VerticalSync: false);
+    public Func<HaikuGamepadDevice, HaikuGamepadMapping> MapGamepad { get; init; }
     public MusicDecoderRegistry MusicDecoders { get; init; }
 }
 
@@ -84,7 +85,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         using var gl = OpenGLApi.GetApi(native.GetProcAddress);
         using var driver = new OpenGLGraphicsDriver(this, gl);
         using var audio = options.EnableAudio ? HaikuAudio.TryOpen(native) : null;
-        var input = new HaikuInput(native);
+        var input = new HaikuInput(native, options.MapGamepad);
         using var desktop = new HaikuDesktop(native, loop.Lifetime, options.ApplicationId);
         string data = options.StorageDirectory ?? Path.Combine(native.GetDirectory(0), options.ApplicationId);
         string cache = options.CacheRoot ?? Path.Combine(native.GetDirectory(1), options.ApplicationId);

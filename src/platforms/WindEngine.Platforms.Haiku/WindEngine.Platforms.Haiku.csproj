@@ -7,8 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
     <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
-    <None Remove="README.md;native/host.cpp;native/host.h;native/Makefile" />
+    <None Remove="README.md;native/host.cpp;native/host.h;native/joystick.h;native/Makefile" />
     <None Include="README.md" Pack="true" PackagePath="README.md" />
-    <None Include="native/host.cpp;native/host.h;native/Makefile" Pack="true" PackagePath="build/haiku/" />
+    <None Include="native/host.cpp;native/host.h;native/joystick.h;native/Makefile" Pack="true" PackagePath="build/haiku/" />
   </ItemGroup>
 </Project>

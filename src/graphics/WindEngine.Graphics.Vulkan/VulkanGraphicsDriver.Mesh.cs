@@ -62,7 +62,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Owner != this)
             throw new ArgumentException("Mesh belongs to a different graphics device.", nameof(mesh));
-        ObjectDisposedException.ThrowIf(geometry.Indices.Buffer == 0, mesh);
+        BclCompat.ThrowIfDisposed(geometry.Indices.Buffer == 0, mesh);
         if (geometry.DynamicVertices == null) throw new ArgumentException("Mesh was created as static.", nameof(mesh));
         if (geometry.DynamicVertices.Length != vertices.Length)
             throw new ArgumentException("Updated vertex count must match the original mesh.", nameof(vertices));
@@ -104,7 +104,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
 
     private void CheckMeshThread()
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         if (!host.IsRenderThread) throw new InvalidOperationException("Vulkan mesh operations run on the render thread.");
     }
 
@@ -142,11 +142,11 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Owner != this)
             throw new ArgumentException("Mesh belongs to a different graphics device.", nameof(mesh));
-        ObjectDisposedException.ThrowIf(geometry.Indices.Buffer == 0, mesh);
+        BclCompat.ThrowIfDisposed(geometry.Indices.Buffer == 0, mesh);
         MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
         if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
         texture ??= whitePixel;
-        ObjectDisposedException.ThrowIf(texture.IsDisposed, texture);
+        BclCompat.ThrowIfDisposed(texture.IsDisposed, texture);
         VulkanTexture source = GetTexture(texture);
         if (source.Owner != this) throw new ArgumentException("Texture belongs to a different graphics device.", nameof(texture));
         if (ReferenceEquals(source, GetCurrentRenderTargetTexture()))

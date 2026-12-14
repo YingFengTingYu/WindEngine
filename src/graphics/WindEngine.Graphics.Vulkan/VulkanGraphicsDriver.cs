@@ -253,7 +253,7 @@ namespace WindEngine.Graphics.Vulkan
 
         public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => CreateAssetTexture(encoding,mips,data));
             var format = AssetFormat(encoding);
             var first = mips[0];
@@ -509,12 +509,12 @@ namespace WindEngine.Graphics.Vulkan
                 var format = texture.UploadFormat.Format;
                 bool reverse = format is VkFormat.B4G4R4A4UnormPack16 or VkFormat.B5G6R5UnormPack16;
                 bool rgb565 = format is VkFormat.R5G6B5UnormPack16 or VkFormat.B5G6R5UnormPack16;
-                var words = GC.AllocateUninitializedArray<ushort>(byteCount / 4);
+                var words = BclCompat.AllocateUninitializedArray<ushort>(byteCount / 4);
                 for (int i = 0; i < words.Length; i++)
                 {
-                    int offset = i * 4, r = rgba[offset + (reverse ? 2 : 0)], g = rgba[offset + 1], b = rgba[offset + (reverse ? 0 : 2)];
+                    int offset = i * 4, r = BclCompat.ReadAt(rgba, offset + (reverse ? 2 : 0)), g = BclCompat.ReadAt(rgba, offset + 1), b = BclCompat.ReadAt(rgba, offset + (reverse ? 0 : 2));
                     words[i] = rgb565 ? (ushort)((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3))
-                        : (ushort)((r >> 4) << 12 | (g >> 4) << 8 | (b & 0xF0) | (rgba[offset + 3] >> 4));
+                        : (ushort)((r >> 4) << 12 | (g >> 4) << 8 | (b & 0xF0) | (BclCompat.ReadAt(rgba, offset + 3) >> 4));
                 }
                 UploadTextureBytes(texture, x, y, width, height, System.Runtime.InteropServices.MemoryMarshal.AsBytes(words.AsSpan()), width * 2, texture.UploadFormat);
             }
@@ -1246,8 +1246,9 @@ namespace WindEngine.Graphics.Vulkan
             VkPhysicalDeviceAstcHdrFeatures astcHdr = new() { SType = (VkStructureType)1000066000 };
             if (features2ExtensionEnabled && HasExtension("VK_EXT_texture_compression_astc_hdr"))
             {
-                var query = (delegate* unmanaged<nint, VkPhysicalDeviceFeatures2*, void>)
-                    vk.GetInstanceProcAddress(instance, "vkGetPhysicalDeviceFeatures2KHR");
+                var query = VulkanNative.BindPfnVkGetPhysicalDeviceFeatures2KHR(
+                    vk.GetInstanceProcAddress(instance, "vkGetPhysicalDeviceFeatures2KHR"));
+                if (query == null) throw new EntryPointNotFoundException("vkGetPhysicalDeviceFeatures2KHR");
                 VkPhysicalDeviceFeatures2 features = new() { SType = (VkStructureType)1000059000, PNext = &astcHdr };
                 query(physicalDevice, &features);
                 astcHdrEnabled = astcHdr.TextureCompressionAstcHdr != 0;
@@ -3231,7 +3232,7 @@ namespace WindEngine.Graphics.Vulkan
             int count = Math.Min(pixelCount, data.Length);
             for (int i = 0, destination = 0; i < count; i++, destination += 4)
             {
-                uint value = unchecked((uint)data[i]);
+                uint value = unchecked((uint)BclCompat.ReadAt(data, i));
                 rgba[destination] = (byte)(value >> 16);
                 rgba[destination + 1] = (byte)(value >> 8);
                 rgba[destination + 2] = (byte)value;
@@ -3248,7 +3249,7 @@ namespace WindEngine.Graphics.Vulkan
             int count = Math.Min(pixelCount, rgba.Length / 4);
             for (int i = 0, source = 0; i < count; i++, source += 4)
             {
-                data[i] = rgba[source + 3] << 24 | rgba[source] << 16 | rgba[source + 1] << 8 | rgba[source + 2];
+                data[i] = BclCompat.ReadAt(rgba, source + 3) << 24 | BclCompat.ReadAt(rgba, source) << 16 | BclCompat.ReadAt(rgba, source + 1) << 8 | BclCompat.ReadAt(rgba, source + 2);
             }
 
             return data;
@@ -3271,10 +3272,10 @@ namespace WindEngine.Graphics.Vulkan
                 for (int i = 0; i < pixelCount; i++)
                 {
                     int offset = i * 4;
-                    rgba[offset] = data[offset + 2];
-                    rgba[offset + 1] = data[offset + 1];
-                    rgba[offset + 2] = data[offset];
-                    rgba[offset + 3] = data[offset + 3];
+                    rgba[offset] = BclCompat.ReadAt(data, offset + 2);
+                    rgba[offset + 1] = BclCompat.ReadAt(data, offset + 1);
+                    rgba[offset + 2] = BclCompat.ReadAt(data, offset);
+                    rgba[offset + 3] = BclCompat.ReadAt(data, offset + 3);
                 }
 
                 return rgba;
@@ -3282,7 +3283,7 @@ namespace WindEngine.Graphics.Vulkan
 
             for (int i = 0; i < pixelCount; i++)
             {
-                ushort value = (ushort)(data[i * 2] | data[i * 2 + 1] << 8);
+                ushort value = (ushort)(BclCompat.ReadAt(data, i * 2) | BclCompat.ReadAt(data, i * 2 + 1) << 8);
                 int destination = i * 4;
                 if (format.Format is VkFormat.R5G6B5UnormPack16 or VkFormat.B5G6R5UnormPack16)
                 {

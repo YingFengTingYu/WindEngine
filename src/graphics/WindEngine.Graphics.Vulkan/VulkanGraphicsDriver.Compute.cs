@@ -358,7 +358,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
                     VkPipelineStageFlags.Host, VkAccessFlags.HostRead);
                 driver.SubmitAndWait();
                 driver.CopyFromMappedBuffer(readback, destination.Span);
-                return ValueTask.CompletedTask;
+                return BclCompat.CompletedValueTask;
             }
             finally
             {

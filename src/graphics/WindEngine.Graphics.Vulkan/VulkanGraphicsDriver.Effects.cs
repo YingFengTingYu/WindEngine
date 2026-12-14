@@ -54,14 +54,14 @@ public unsafe sealed partial class VulkanGraphicsDriver
         Dictionary<uint, uint> bindings = [], groups = [], variables = [];
         for (int i = 5; i < words.Length;)
         {
-            int length = (int)(words[i] >> 16), opcode = (int)(words[i] & 65535);
+            int length = (int)(BclCompat.ReadAt(words, i) >> 16), opcode = (int)(BclCompat.ReadAt(words, i) & 65535);
             if (length == 0 || length > words.Length - i) throw new InvalidDataException("Malformed SPIR-V instruction.");
             if (opcode == 71 && length >= 4)
             {
-                if (words[i + 2] == 33) bindings[words[i + 1]] = words[i + 3];
-                if (words[i + 2] == 34) groups[words[i + 1]] = words[i + 3];
+                if (BclCompat.ReadAt(words, i + 2) == 33) bindings[BclCompat.ReadAt(words, i + 1)] = BclCompat.ReadAt(words, i + 3);
+                if (BclCompat.ReadAt(words, i + 2) == 34) groups[BclCompat.ReadAt(words, i + 1)] = BclCompat.ReadAt(words, i + 3);
             }
-            if (opcode == 59 && length >= 4) variables[words[i + 2]] = words[i + 3];
+            if (opcode == 59 && length >= 4) variables[BclCompat.ReadAt(words, i + 2)] = BclCompat.ReadAt(words, i + 3);
             i += length;
         }
         foreach (var (id, slot) in bindings)

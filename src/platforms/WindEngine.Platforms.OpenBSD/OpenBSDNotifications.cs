@@ -9,8 +9,9 @@ internal sealed class OpenBSDNotifications : IDisposable
     private const string Gio = "libgio-2.0.so", GLib = "libglib-2.0.so", GObject = "libgobject-2.0.so";
     private readonly object gate = new();
     private readonly string title;
-    private readonly Signal callback;
-    private readonly Dictionary<uint,string> payloads = new();
+    private static readonly nint Callback = OpenBSDCallbacks.Root(new Signal(Dispatch));
+    private static readonly nint FreeCallback = OpenBSDCallbacks.Root(new Destroy(FreeHandle));
+    private readonly Dictionary<(string Owner, uint Id), string> payloads = new();
     private nint bus, context;
     private uint subscription;
     private bool disposed;
@@ -19,7 +20,6 @@ internal sealed class OpenBSDNotifications : IDisposable
     internal OpenBSDNotifications(string title)
     {
         this.title = title ?? "WindEngine";
-        callback = Invoke;
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS")) &&
             OpenBSDInterop.TryLoad(Gio, out nint library))
         {
@@ -39,10 +39,33 @@ internal sealed class OpenBSDNotifications : IDisposable
         g_main_context_push_thread_default(context);
         try
         {
-            subscription = g_dbus_connection_signal_subscribe(bus, Service, Service, "ActionInvoked", Path, 0, 0, callback, 0, 0);
+            var state = GCHandle.Alloc(this);
+            try
+            {
+                subscription = g_dbus_connection_signal_subscribe(bus, Service, Service, "ActionInvoked", Path, 0, 0,
+                    Callback, GCHandle.ToIntPtr(state), FreeCallback);
+            }
+            finally { if (subscription == 0) state.Free(); }
         }
         finally { g_main_context_pop_thread_default(context); }
         return true;
+    }
+
+    private string ResolveServer()
+    {
+        const string dbus = "org.freedesktop.DBus";
+        nint args = g_variant_parse(0, "('org.freedesktop.Notifications',)", 0, 0, 0);
+        nint reply = g_dbus_connection_call_sync(bus, dbus, "/org/freedesktop/DBus", dbus, "GetNameOwner",
+            args, 0, 1, 1500, 0, 0);
+        if (reply == 0) return null;
+        try
+        {
+            if (!TypeIs(reply, "(s)")) return null;
+            nint name = g_variant_get_child_value(reply, 0);
+            try { return Marshal.PtrToStringUTF8(g_variant_get_string(name, 0)); }
+            finally { g_variant_unref(name); }
+        }
+        finally { g_variant_unref(reply); }
     }
 
     private bool Show(LocalNotification item)
@@ -53,12 +76,14 @@ internal sealed class OpenBSDNotifications : IDisposable
             {
                 if (disposed || !Connect()) return false;
                 bool requestAction = item != null && subscription != 0 && item.Payload.Length > 0;
+                string owner = item == null ? Service : ResolveServer();
+                if (owner == null) return false;
                 string actions = requestAction ? "['default', 'Open']" : "@as []";
                 nint args = item == null ? 0 : g_variant_parse(0,
                     $"({Quote(title)}, uint32 0, '', {Quote(item.Title)}, {Quote(item.Body)}, {actions}, @a{{sv}} {{}}, int32 -1)",
                     0, 0, 0);
                 if (item != null && args == 0) return false;
-                nint reply = g_dbus_connection_call_sync(bus, Service, Path, Service, item == null ? "GetServerInformation" : "Notify",
+                nint reply = g_dbus_connection_call_sync(bus, owner, Path, Service, item == null ? "GetServerInformation" : "Notify",
                     args, 0, 1, 1500, 0, 0);
                 if (reply == 0) return false;
                 try
@@ -67,7 +92,7 @@ internal sealed class OpenBSDNotifications : IDisposable
                     if (id != 0)
                     {
                         if (payloads.Count >= 32) payloads.Remove(payloads.Keys.First());
-                        payloads[id] = item.Payload;
+                        payloads[(owner, id)] = item.Payload;
                     }
                     return true;
                 }
@@ -85,17 +110,21 @@ internal sealed class OpenBSDNotifications : IDisposable
         finally { Monitor.Exit(gate); }
     }
 
-    private void Invoke(nint bus, nint sender, nint path, nint iface, nint signal, nint args, nint user)
+    private static void FreeHandle(nint state) => GCHandle.FromIntPtr(state).Free();
+
+    private static void Dispatch(nint bus, nint sender, nint path, nint iface, nint signal, nint args, nint user)
     {
         try
         {
-            if (!TypeIs(args, "(us)")) return;
+            if (GCHandle.FromIntPtr(user).Target is not OpenBSDNotifications target || target.disposed || !TypeIs(args, "(us)")) return;
+            string owner = Marshal.PtrToStringUTF8(sender);
+            if (owner == null) return;
             uint id = Id(args);
             nint action = g_variant_get_child_value(args, 1);
             try
             {
                 if (Marshal.PtrToStringUTF8(g_variant_get_string(action, 0)) != "default") return;
-                if (payloads.Remove(id, out var payload)) Api.ReceiveActivation(payload);
+                if (target.payloads.Remove((owner, id), out var payload)) target.Api.ReceiveActivation(payload);
             }
             finally { g_variant_unref(action); }
         }
@@ -127,9 +156,10 @@ internal sealed class OpenBSDNotifications : IDisposable
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Signal(nint bus, nint sender, nint path, nint iface, nint name, nint args, nint user);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(nint user);
     [DllImport(Gio)] private static extern nint g_bus_get_sync(int kind, nint cancellation, nint error);
     [DllImport(Gio)] private static extern uint g_dbus_connection_signal_subscribe(nint bus, string sender, string iface, string signal,
-        string path, nint arg0, uint flags, Signal callback, nint user, nint destroy);
+        string path, nint arg0, uint flags, nint callback, nint user, nint destroy);
     [DllImport(Gio)] private static extern void g_dbus_connection_signal_unsubscribe(nint bus, uint token);
     [DllImport(Gio)] private static extern nint g_dbus_connection_call_sync(nint bus, string service, string path, string iface, string method,
         nint args, nint result, uint flags, int timeout, nint cancellation, nint error);

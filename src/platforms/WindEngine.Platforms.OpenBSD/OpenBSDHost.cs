@@ -168,6 +168,7 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
         bool wasActive = false, wasPresenting = false;
         while (!close && !app.ExitRequested)
         {
+            input.Text.UpdateInputMethod();
             ReadEvents(clipboard, touch);
             input.Text.FlushComposition();
             clipboard.Update();

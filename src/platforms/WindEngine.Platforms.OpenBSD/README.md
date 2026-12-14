@@ -41,3 +41,8 @@ Existing GTK3/GIO desktop installations can provide native Open/Save As/error
 dialogs and URL launching, plus D-Bus notifications with click payloads while
 the app runs. None is a package prerequisite. No post-exit scheduling,
 accessibility, GLES, Vulkan or native Wayland path is advertised.
+
+Focused text editors retry XIM after an input method starts or reconnects.
+Use `--audio` or `--capture` to diagnose sndio without X11. Playback probe checks
+engine PCM consumption, not audible hardware output. Zero-valued capture
+does not prove a working physical input; no OS recording policy is modified.

@@ -5,6 +5,8 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/Xrandr.h>
 #include <sndio.h>
+#include <stdint.h>
+#include <usbhid.h>
 #define SIZE(native, managed) printf("%s=%zu\n", #managed, sizeof(native))
 #define FIELD(native, field, managed, name) printf("%s.%s=%zu\n", #managed, #name, offsetof(native, field))
 int main(void) {
@@ -32,5 +34,9 @@ int main(void) {
     SIZE(XSizeHints, SizeHints);
     FIELD(XSizeHints, x, SizeHints, X);
     FIELD(XSizeHints, y, SizeHints, Y);
+    SIZE(hid_item_t, HidItem);
+    FIELD(hid_item_t, usage, HidItem, Usage);
+    FIELD(hid_item_t, pos, HidItem, Position);
+    FIELD(hid_item_t, next, HidItem, Next);
     return 0;
 }

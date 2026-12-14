@@ -1,5 +1,5 @@
 using WindEngine.Input;
-using System.Runtime.CompilerServices;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -14,6 +14,9 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
     private readonly X11Clipboard clipboard;
     private nint im, ic;
     private readonly nint display;
+    private readonly nuint window;
+    private readonly bool xLocale;
+    private long retry;
     private bool focused, disposed;
     public bool Enabled { get; private set; }
     public int VirtualKeyboardHeight => 0;
@@ -26,12 +29,34 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
     {
         this.clipboard = clipboard;
         this.display = display;
+        this.window = window;
         // Xlib consults libc's locale, which is distinct from .NET's CultureInfo. Only
         // load the environment's character locale when the application left it as C/POSIX.
         string current = Marshal.PtrToStringAnsi(Native.setlocale(2, null)); // OpenBSD LC_CTYPE
         if (current is "C" or "POSIX") Native.setlocale(2, "");
-        if (Native.XSupportsLocale() == 0) return;
+        xLocale = Native.XSupportsLocale() != 0;
+        if (!xLocale) return;
         Native.XSetLocaleModifiers("");
+        OpenMethod();
+    }
+
+    internal void UpdateInputMethod()
+    {
+        if (!xLocale || disposed || ic != 0 || !Enabled || !focused) return;
+        long now = Stopwatch.GetTimestamp();
+        if (now < retry) return;
+        retry = now + Stopwatch.Frequency * 2;
+        CloseHandles();
+        OpenMethod();
+        if (ic == 0) return;
+        Session++;
+        spotSent = false;
+        UpdateSpot();
+        Native.XSetICFocus(ic);
+    }
+
+    private void OpenMethod()
+    {
         im = Native.XOpenIM(display, 0, 0, 0);
         if (im == 0) return;
         try

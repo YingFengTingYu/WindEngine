@@ -16,10 +16,10 @@ internal sealed unsafe partial class WaylandWindow
     internal string PortalParent => Volatile.Read(ref foreignParent);
 
     private static readonly nint* IconManagerListener = Listener(
-        (nint)(delegate* unmanaged<nint,nint,int,void>)&IconSize,
-        (nint)(delegate* unmanaged<nint,nint,void>)&IconDone);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_3(IconSize)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(IconDone)));
     private static readonly nint* ExportedListener =
-        Listener((nint)(delegate* unmanaged<nint,nint,nint,void>)&ForeignHandle);
+        Listener(FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(ForeignHandle)));
 
     private void CreateAppearanceExtensions()
     {
@@ -44,16 +44,14 @@ internal sealed unsafe partial class WaylandWindow
         if (iconManager != 0) Destroy(ref iconManager);
     }
 
-    [UnmanagedCallersOnly] private static void IconDone(nint handle, nint proxy) { }
+    private static void IconDone(nint handle, nint proxy) { }
 
-    [UnmanagedCallersOnly]
     private static void IconSize(nint handle, nint proxy, int size)
     {
         var window = Owner(handle);
         if (size is > 0 and <= 512 && window.iconSizes.Count < 16) window.iconSizes.Add(size);
     }
 
-    [UnmanagedCallersOnly]
     private static void ForeignHandle(nint handle, nint proxy, nint name)
     {
         if (Marshal.PtrToStringUTF8(name) is { Length: > 0 and <= 4096 } value)
@@ -109,9 +107,9 @@ internal sealed unsafe partial class WaylandWindow
 
     private static uint Argb(ReadOnlySpan<byte> rgba, int i)
     {
-        int a = rgba[i + 3];
-        return ((uint)a << 24) | ((uint)((rgba[i] * a + 127) / 255) << 16)
-            | ((uint)((rgba[i + 1] * a + 127) / 255) << 8) | (uint)((rgba[i + 2] * a + 127) / 255);
+        int a = BclCompat.ReadAt(rgba, i + 3);
+        return ((uint)a << 24) | ((uint)((BclCompat.ReadAt(rgba, i) * a + 127) / 255) << 16)
+            | ((uint)((BclCompat.ReadAt(rgba, i + 1) * a + 127) / 255) << 8) | (uint)((BclCompat.ReadAt(rgba, i + 2) * a + 127) / 255);
     }
 
     private bool TryCustomCursor(CursorRequest request)
@@ -178,8 +176,7 @@ internal sealed unsafe partial class WaylandWindow
         {
             var bytes = MemoryMarshal.AsBytes(image);
             // Unlike Linux memfd, FreeBSD shm_open does not grow on write.
-            RandomAccess.SetLength(handle, bytes.Length);
-            RandomAccess.Write(handle, bytes, 0);
+            FreeBSDInterop.WritePixels(handle, bytes);
             return handle;
         }
         catch
@@ -189,6 +186,6 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [LibraryImport("libc.so.7")]
-    private static partial int shm_open(nint name, int flags, ushort mode);
+    [DllImport("libc.so.7", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern int shm_open(nint name, int flags, ushort mode);
 }

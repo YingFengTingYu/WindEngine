@@ -98,13 +98,16 @@ internal abstract class WaylandGraphicsSession : IDisposable
             nint proc = getInstanceProcAddress("vkCreateWaylandSurfaceKHR");
             if (proc == 0) throw new PlatformNotSupportedException("Vulkan does not expose VK_KHR_wayland_surface.");
             CreateInfo info = new() { Type = 1000006000, Display = display, Surface = surface };
-            var create = (delegate* unmanaged[Cdecl]<nint, CreateInfo*, nint, ulong*, int>)proc;
+            var create = Marshal.GetDelegateForFunctionPointer<CreateVulkanSurface>(proc);
             ulong nativeHandle = 0;
             int result = create(instance, &info, 0, &nativeHandle);
             if (result != 0 || nativeHandle == 0)
                 throw new InvalidOperationException($"vkCreateWaylandSurfaceKHR failed (VkResult {result}).");
             return nativeHandle;
         }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int CreateVulkanSurface(nint instance, CreateInfo* info, nint allocator, ulong* surface);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct CreateInfo

@@ -1,6 +1,8 @@
 using System.Text;
 using WindEngine.App.Services;
 
+using WindEngine.Compatibility;
+
 namespace WindEngine.Platforms.Haiku;
 
 internal sealed class HaikuDesktop : IDisposable
@@ -50,7 +52,7 @@ internal sealed class HaikuDesktop : IDisposable
             await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 await source.CopyToAsync(output, lifetime).ConfigureAwait(false);
             lifetime.ThrowIfCancellationRequested();
-            File.Move(temporary, path, overwrite: true);
+            BclCompat.MoveFile(temporary, path, overwrite: true);
             return true;
         }
         finally { File.Delete(temporary); }

@@ -14,7 +14,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
     private static class Protocol
     {
         // libwayland retains these descriptors for the lifetime of each proxy.
-        private static readonly nint Library = NativeLibrary.Load(Client, typeof(WaylandWindow).Assembly, null);
+        private static readonly nint Library = FreeBSDInterop.Load(Client);
         internal static readonly nint Registry = Export("wl_registry");
         internal static readonly nint Compositor = Export("wl_compositor");
         internal static readonly nint Surface = Export("wl_surface");
@@ -71,10 +71,10 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         internal static readonly nint Exported = Interface("zxdg_exported_v2",
             [("destroy", "")], [("handle", "s")]);
 
-        private static nint Export(string name) => NativeLibrary.GetExport(Library, name + "_interface");
+        private static nint Export(string name) => FreeBSDInterop.GetExport(Library, name + "_interface");
         private static nint Interface(string name, (string, string)[] requests, (string, string)[] events)
         {
-            var descriptor = (WlInterface*)NativeMemory.AllocZeroed((nuint)sizeof(WlInterface));
+            var descriptor = (WlInterface*)FreeBSDInterop.Allocate(1, (nuint)sizeof(WlInterface), clear: true);
             *descriptor = new(Marshal.StringToCoTaskMemUTF8(name), 1, requests.Length, Messages(requests), events.Length, Messages(events));
             if (name == "zwp_text_input_v3")
             {
@@ -86,13 +86,13 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         }
         private static nint Messages((string Name, string Signature)[] messages)
         {
-            var list = (WlMessage*)NativeMemory.AllocZeroed((nuint)messages.Length, (nuint)sizeof(WlMessage));
+            var list = (WlMessage*)FreeBSDInterop.Allocate((nuint)messages.Length, (nuint)sizeof(WlMessage), clear: true);
             for (int i = 0; i < messages.Length; i++)
             {
                 var (name, signature) = messages[i];
                 // Constructors pass the exact interface explicitly; incoming v1 events have only scalar/array args.
                 list[i] = new(Marshal.StringToCoTaskMemUTF8(name), Marshal.StringToCoTaskMemUTF8(signature),
-                    (nint)NativeMemory.AllocZeroed((nuint)Math.Max(1, signature.Replace("?", "").Length), (nuint)sizeof(nint)));
+                    (nint)FreeBSDInterop.Allocate((nuint)Math.Max(1, signature.Replace("?", "").Length), (nuint)sizeof(nint), clear: true));
             }
             return (nint)list;
         }
@@ -103,13 +103,13 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct WlArray { public nuint Size, Capacity; public uint* Data; }
     [StructLayout(LayoutKind.Sequential)] private struct PollFd { public int Fd; public short Events, Returned; }
 
-    private static readonly nint* RegistryListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, nint, uint, void>)&Global,
-                                                            (nint)(delegate* unmanaged<nint, nint, uint, void>)&GlobalRemoved);
-    private static readonly nint* SyncListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, void>)&Synced);
-    private static readonly nint* ShellListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, void>)&Ping);
-    private static readonly nint* SurfaceListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, void>)&SurfaceConfigure);
-    private static readonly nint* ToplevelListener = Listener((nint)(delegate* unmanaged<nint, nint, int, int, WlArray*, void>)&ToplevelConfigure,
-                                                            (nint)(delegate* unmanaged<nint, nint, void>)&Close);
+    private static readonly nint* RegistryListener = Listener(FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback5_4(Global)),
+                                                            FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(GlobalRemoved)));
+    private static readonly nint* SyncListener = Listener(FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(Synced)));
+    private static readonly nint* ShellListener = Listener(FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(Ping)));
+    private static readonly nint* SurfaceListener = Listener(FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(SurfaceConfigure)));
+    private static readonly nint* ToplevelListener = Listener(FreeBSDCallbacks.Root(new Callback5_5(ToplevelConfigure)),
+                                                            FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(Close)));
     private nint display, registry, sync, compositor, shell, surface, xdgSurface, toplevel;
     private GCHandle self;
     private uint compositorName, shellName, compositorVersion;
@@ -127,8 +127,8 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
 
     public WaylandWindow(FreeBSDWindowOptions options, WaylandInput input = null)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Height);
+        BclCompat.ThrowIfNegativeOrZero(options.Width);
+        BclCompat.ThrowIfNegativeOrZero(options.Height);
         nativeInput = input;
         Width = options.Width;
         Height = options.Height;
@@ -182,7 +182,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
     // the main queue safe when a graphics driver has its own Wayland queues.
     public void Pump(int timeoutMs)
     {
-        ObjectDisposedException.ThrowIf(display == 0, this);
+        BclCompat.ThrowIfDisposed(display == 0, this);
         if (DispatchPending() > 0) timeoutMs = 0;
         while (wl_display_prepare_read(display) != 0)
         {
@@ -194,7 +194,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             bool needsWrite = !Flush();
             var fd = new PollFd { Fd = wl_display_get_fd(display), Events = (short)(Readable | (needsWrite ? Writable : 0)) };
             int result = poll(&fd, 1, timeoutMs);
-            if (result < 0 && Marshal.GetLastPInvokeError() != Interrupted) Check(result);
+            if (result < 0 && FreeBSDInterop.LastError() != Interrupted) Check(result);
             if (result > 0 && (fd.Returned & (Readable | Broken)) != 0)
             {
                 prepared = false;
@@ -222,7 +222,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
     private bool Flush()
     {
         int flushed = wl_display_flush(display);
-        if (flushed < 0 && Marshal.GetLastPInvokeError() == WouldBlock) return false;
+        if (flushed < 0 && FreeBSDInterop.LastError() == WouldBlock) return false;
         Check(flushed);
         return true;
     }
@@ -289,19 +289,18 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
     }
     private static nint* Listener(params nint[] methods)
     {
-        var table = (nint*)NativeMemory.Alloc((nuint)methods.Length, (nuint)sizeof(nint));
+        var table = (nint*)FreeBSDInterop.Allocate((nuint)methods.Length, (nuint)sizeof(nint), clear: false);
         methods.CopyTo(new Span<nint>(table, methods.Length));
         return table;
     }
     private void Check(int result)
     {
         if (result >= 0) return;
-        int errno = Marshal.GetLastPInvokeError();
+        int errno = FreeBSDInterop.LastError();
         throw new IOException($"Wayland connection failed (Wayland error {wl_display_get_error(display)}, errno {errno}).");
     }
     private static WaylandWindow Owner(nint handle) => (WaylandWindow)GCHandle.FromIntPtr(handle).Target;
 
-    [UnmanagedCallersOnly]
     private static void Global(nint handle, nint proxy, uint name, nint iface, uint version)
     {
         var window = Owner(handle);
@@ -332,7 +331,6 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         else if (interfaceName == "wl_seat" && window.nativeInput != null && version != 0)
             window.seatGlobals[name] = version;
     }
-    [UnmanagedCallersOnly]
     private static void GlobalRemoved(nint handle, nint proxy, uint name)
     {
         var window = Owner(handle);
@@ -351,7 +349,6 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             window.ResetTouch();
         }
     }
-    [UnmanagedCallersOnly]
     private static void Synced(nint handle, nint proxy, uint serial)
     {
         var window = Owner(handle);
@@ -359,13 +356,11 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         window.sync = 0;
         window.synced = true;
     }
-    [UnmanagedCallersOnly]
     private static void Ping(nint handle, nint proxy, uint serial)
     {
         nint arg = (nint)serial;
         _ = MarshalRequest(proxy, 3, &arg);
     }
-    [UnmanagedCallersOnly]
     private static void ToplevelConfigure(nint handle, nint proxy, int width, int height, WlArray* states)
     {
         var window = Owner(handle);
@@ -379,7 +374,6 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             window.pendingActivated |= states->Data[i] == 4;
         }
     }
-    [UnmanagedCallersOnly]
     private static void SurfaceConfigure(nint handle, nint proxy, uint serial)
     {
         var window = Owner(handle);
@@ -391,7 +385,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         window.Activated = window.pendingActivated;
         window.Configured = true;
     }
-    [UnmanagedCallersOnly] private static void Close(nint handle, nint proxy) => Owner(handle).CloseRequested = true;
+    private static void Close(nint handle, nint proxy) => Owner(handle).CloseRequested = true;
 
     [DllImport(Client, SetLastError = true)] private static extern nint wl_display_connect(nint name);
     [DllImport(Client)] private static extern void wl_display_disconnect(nint display);
@@ -407,4 +401,8 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
     [DllImport(Client)] private static extern int wl_proxy_add_listener(nint proxy, nint* listener, nint data);
     [DllImport(Client)] private static extern nint wl_proxy_marshal_array_flags(nint proxy, uint opcode, nint iface, uint version, uint flags, nint* args);
     [DllImport("libc.so.7", SetLastError = true)] private static extern int poll(PollFd* fds, uint count, int timeout);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void Callback5_5(nint arg0, nint arg1, int arg2, int arg3, WlArray* arg4);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void Callback5_8(nint arg0, nint arg1, uint arg2, nint arg3, WlArray* arg4);
 }

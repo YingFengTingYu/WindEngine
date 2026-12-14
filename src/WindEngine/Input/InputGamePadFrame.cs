@@ -39,6 +39,11 @@ namespace WindEngine.Input
             this[0] = primary;
         }
 
+        // Portable platform DLLs can also be selected with modern Core, where
+        // the compiler supplies the indexer without a callable setter.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal void SetSlot(int index, InputGamePadState state) => this[index] = state;
+
         internal readonly int Find(int deviceId)
         {
             for (int i = 0; i < Capacity; i++)

@@ -126,12 +126,12 @@ internal sealed unsafe partial class X11Touch
         public int Flags;
     }
 
-    [LibraryImport(Xlib, StringMarshalling = StringMarshalling.Utf8)]
-    private static partial int XQueryExtension(nint display, string name, out int opcode, out int firstEvent, out int firstError);
-    [LibraryImport(Xlib)] private static partial int XGetEventData(nint display, GenericCookie* cookie);
-    [LibraryImport(Xlib)] private static partial void XFreeEventData(nint display, GenericCookie* cookie);
-    [LibraryImport(Xi)] private static partial int XIQueryVersion(nint display, ref int major, ref int minor);
-    [LibraryImport(Xi)] private static partial int XISelectEvents(nint display, nuint window, EventMask* mask, int count);
-    [LibraryImport(Xi)] private static partial DeviceInfo* XIQueryDevice(nint display, int device, out int count);
-    [LibraryImport(Xi)] private static partial void XIFreeDeviceInfo(DeviceInfo* devices);
+    [DllImport(Xlib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern int XQueryExtension(nint display, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, out int opcode, out int firstEvent, out int firstError);
+    [DllImport(Xlib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern int XGetEventData(nint display, GenericCookie* cookie);
+    [DllImport(Xlib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern void XFreeEventData(nint display, GenericCookie* cookie);
+    [DllImport(Xi, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern int XIQueryVersion(nint display, ref int major, ref int minor);
+    [DllImport(Xi, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern int XISelectEvents(nint display, nuint window, EventMask* mask, int count);
+    [DllImport(Xi, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern DeviceInfo* XIQueryDevice(nint display, int device, out int count);
+    [DllImport(Xi, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern void XIFreeDeviceInfo(DeviceInfo* devices);
 }

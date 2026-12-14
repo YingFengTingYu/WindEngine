@@ -9,6 +9,8 @@ using WindEngine.Graphics.OpenGL.Bindings;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Input;
 
+using WindEngine.Compatibility;
+
 namespace WindEngine.Platforms.Haiku;
 
 public sealed record HaikuHostOptions
@@ -54,11 +56,11 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
 
     public void Run(Func<AppHostServices, Application> createApp)
     {
-        ArgumentNullException.ThrowIfNull(createApp);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Height);
+        BclCompat.ThrowIfNull(createApp);
+        BclCompat.ThrowIfNegativeOrZero(options.Width);
+        BclCompat.ThrowIfNegativeOrZero(options.Height);
         if (options.ApplicationId is null or "" or "." or ".." ||
-            options.ApplicationId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
+            options.ApplicationId.Any(c => !BclCompat.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
             throw new ArgumentException("ApplicationId must be a simple name.", nameof(options));
         var pacing = options.FramePacing ?? new(VerticalSync: false);
         pacing.Validate();
@@ -170,7 +172,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
                         driver.OnDrawableSizeChanged();
                         app.Resize(width, height, options.Width, options.Height);
                     }
-                    if (app.TickAfterPump(Stopwatch.GetElapsedTime(lastFrame, now)) && !app.IsDisposed)
+                    if (app.TickAfterPump(BclCompat.GetElapsedTime(lastFrame, now)) && !app.IsDisposed)
                     {
                         driver.Present();
                         if (VerticalSync) native.SwapSynced();
@@ -187,7 +189,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
             {
                 long remaining = presenting ? nextFrame - Stopwatch.GetTimestamp() : Stopwatch.Frequency;
                 long wait = Math.Min(remaining, Stopwatch.Frequency / 200);
-                if (wait > 0) wake.WaitOne(Stopwatch.GetElapsedTime(0, wait));
+                if (wait > 0) wake.WaitOne(BclCompat.GetElapsedTime(0, wait));
             }
         }
     }
@@ -236,8 +238,8 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
     private AppLoop OwnerLoop => loop ?? throw new InvalidOperationException("HaikuHost is not running.");
     public void SetPreferredWindowSize(int width, int height)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        BclCompat.ThrowIfNegativeOrZero(width);
+        BclCompat.ThrowIfNegativeOrZero(height);
         if (CanToggleFullScreen) native.Resize(width, height);
     }
     public void SetFullScreen(bool fullScreen) { if (CanToggleFullScreen) native.FullScreen(fullScreen ? 1 : 0); }

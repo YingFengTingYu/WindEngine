@@ -68,9 +68,9 @@ internal abstract class WaylandGraphicsSession : IDisposable
         private readonly VulkanGraphicsDriver driver;
         internal VulkanSession(FreeBSDHost host, WaylandWindow window)
         {
-            loader = NativeLibrary.Load("libvulkan.so.1");
+            loader = FreeBSDInterop.Load("libvulkan.so.1");
             try { driver = new VulkanGraphicsDriver(host, loader, new VulkanSurface(window.Display, window.Surface)); }
-            catch { NativeLibrary.Free(loader); throw; }
+            catch { FreeBSDInterop.Free(loader); throw; }
         }
 
         internal override IGraphicsDriver Driver => driver;
@@ -82,7 +82,7 @@ internal abstract class WaylandGraphicsSession : IDisposable
             if (library == 0) return;
             loader = 0;
             try { driver.Dispose(); }
-            finally { NativeLibrary.Free(library); }
+            finally { FreeBSDInterop.Free(library); }
         }
     }
 
@@ -98,13 +98,16 @@ internal abstract class WaylandGraphicsSession : IDisposable
             nint proc = getInstanceProcAddress("vkCreateWaylandSurfaceKHR");
             if (proc == 0) throw new PlatformNotSupportedException("Vulkan does not expose VK_KHR_wayland_surface.");
             CreateInfo info = new() { Type = 1000006000, Display = display, Surface = surface };
-            var create = (delegate* unmanaged[Cdecl]<nint, CreateInfo*, nint, ulong*, int>)proc;
+            var create = Marshal.GetDelegateForFunctionPointer<CreateSurfaceProc>(proc);
             ulong nativeHandle = 0;
             int result = create(instance, &info, 0, &nativeHandle);
             if (result != 0 || nativeHandle == 0)
                 throw new InvalidOperationException($"vkCreateWaylandSurfaceKHR failed (VkResult {result}).");
             return nativeHandle;
         }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int CreateSurfaceProc(nint instance, CreateInfo* info, nint allocator, ulong* surface);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct CreateInfo

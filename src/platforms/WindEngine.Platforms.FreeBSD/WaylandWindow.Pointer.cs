@@ -42,20 +42,20 @@ internal sealed unsafe partial class WaylandWindow
     }
 
     private static readonly nint* SeatListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&SeatCapabilities,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&SeatLabel);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(SeatCapabilities)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(SeatLabel)));
 
     private static readonly nint* PointerListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, int, int, void>)&PointerEnter,
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, void>)&PointerLeave,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, int, void>)&PointerMotion,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, uint, uint, void>)&PointerButton,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, int, void>)&PointerAxis,
-        (nint)(delegate* unmanaged<nint, nint, void>)&PointerFrame,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&PointerAxisSource,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, void>)&PointerAxisStop,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, void>)&PointerAxisDiscrete,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, void>)&PointerAxisValue120);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback6_2(PointerEnter)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_3(PointerLeave)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback5_1(PointerMotion)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback6_3(PointerButton)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback5_2(PointerAxis)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(PointerFrame)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(PointerAxisSource)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_4(PointerAxisStop)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_5(PointerAxisDiscrete)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_5(PointerAxisValue120)));
 
     private void RefreshSeat()
     {
@@ -141,7 +141,6 @@ internal sealed unsafe partial class WaylandWindow
         vertical = horizontal = default;
     }
 
-    [UnmanagedCallersOnly]
     private static void SeatCapabilities(nint handle, nint proxy, uint capabilities)
     {
         WaylandWindow window = Owner(handle);
@@ -150,9 +149,8 @@ internal sealed unsafe partial class WaylandWindow
         if ((capabilities & SeatKeyboard) == 0) window.ResetKeyboard();
         if ((capabilities & SeatTouch) == 0) window.ResetTouch();
     }
-    [UnmanagedCallersOnly] private static void SeatLabel(nint handle, nint proxy, nint name) { }
+    private static void SeatLabel(nint handle, nint proxy, nint name) { }
 
-    [UnmanagedCallersOnly]
     private static void PointerEnter(nint handle, nint proxy, uint serial, nint target, int x, int y)
     {
         WaylandWindow window = Owner(handle);
@@ -166,14 +164,12 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [UnmanagedCallersOnly]
     private static void PointerLeave(nint handle, nint proxy, uint serial, nint target)
     {
         WaylandWindow window = Owner(handle);
         if (target == window.surface) window.ResetPointer();
     }
 
-    [UnmanagedCallersOnly]
     private static void PointerMotion(nint handle, nint proxy, uint time, int x, int y)
     {
         WaylandWindow window = Owner(handle);
@@ -186,7 +182,6 @@ internal sealed unsafe partial class WaylandWindow
         nativeInput.PointerPosition(x * CoordinateScale, y * CoordinateScale);
     }
 
-    [UnmanagedCallersOnly]
     private static void PointerButton(nint handle, nint proxy, uint serial, uint time, uint code, uint state)
     {
         WaylandWindow window = Owner(handle);
@@ -197,7 +192,6 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [UnmanagedCallersOnly]
     private static void PointerAxis(nint handle, nint proxy, uint time, uint axis, int value)
     {
         WaylandWindow window = Owner(handle);
@@ -207,11 +201,10 @@ internal sealed unsafe partial class WaylandWindow
         if (wl_proxy_get_version(proxy) < 5) window.FlushPointerWheel();
     }
 
-    [UnmanagedCallersOnly] private static void PointerFrame(nint handle, nint proxy) => Owner(handle).FlushPointerWheel();
-    [UnmanagedCallersOnly] private static void PointerAxisSource(nint handle, nint proxy, uint source) { }
-    [UnmanagedCallersOnly] private static void PointerAxisStop(nint handle, nint proxy, uint time, uint axis) { }
+    private static void PointerFrame(nint handle, nint proxy) => Owner(handle).FlushPointerWheel();
+    private static void PointerAxisSource(nint handle, nint proxy, uint source) { }
+    private static void PointerAxisStop(nint handle, nint proxy, uint time, uint axis) { }
 
-    [UnmanagedCallersOnly]
     private static void PointerAxisDiscrete(nint handle, nint proxy, uint axis, int steps)
     {
         WaylandWindow window = Owner(handle);
@@ -220,7 +213,6 @@ internal sealed unsafe partial class WaylandWindow
         else if (axis == 1) window.horizontal.Discrete(steps);
     }
 
-    [UnmanagedCallersOnly]
     private static void PointerAxisValue120(nint handle, nint proxy, uint axis, int value)
     {
         WaylandWindow window = Owner(handle);

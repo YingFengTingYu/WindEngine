@@ -41,40 +41,40 @@ internal static unsafe partial class X11
         public nint Data0, Data1, Data2, Data3, Data4;
     }
 
-    [LibraryImport(Lib)] internal static partial int XInitThreads();
-    [LibraryImport(Lib)] internal static partial nint XOpenDisplay(nint name);
-    [LibraryImport(Lib)] internal static partial int XCloseDisplay(nint display);
-    [LibraryImport(Lib)] internal static partial int XDefaultScreen(nint display);
-    [LibraryImport(Lib)] internal static partial nuint XRootWindow(nint display, int screen);
-    [LibraryImport(Lib)] internal static partial nint XDefaultVisual(nint display, int screen);
-    [LibraryImport(Lib)] internal static partial nuint XVisualIDFromVisual(nint visual);
-    [LibraryImport(Lib)] internal static partial int XTranslateCoordinates(nint display, nuint source, nuint destination,
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XInitThreads();
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint XOpenDisplay(nint name);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XCloseDisplay(nint display);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XDefaultScreen(nint display);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nuint XRootWindow(nint display, int screen);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint XDefaultVisual(nint display, int screen);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nuint XVisualIDFromVisual(nint visual);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XTranslateCoordinates(nint display, nuint source, nuint destination,
         int x, int y, out int resultX, out int resultY, out nuint child);
-    [LibraryImport(Lib)] internal static partial int XDisplayWidth(nint display, int screen);
-    [LibraryImport(Lib)] internal static partial int XDisplayHeight(nint display, int screen);
-    [LibraryImport(Lib)] internal static partial nuint XCreateSimpleWindow(nint display, nuint parent, int x, int y, uint width, uint height, uint borderWidth, nuint border, nuint background);
-    [LibraryImport(Lib)] internal static partial int XSelectInput(nint display, nuint window, nint mask);
-    [LibraryImport(Lib)] internal static partial int XMapWindow(nint display, nuint window);
-    [LibraryImport(Lib)] internal static partial int XDestroyWindow(nint display, nuint window);
-    [LibraryImport(Lib)] internal static partial int XResizeWindow(nint display, nuint window, uint width, uint height);
-    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial int XStoreName(nint display, nuint window, string title);
-    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] internal static partial nuint XInternAtom(nint display, string name, int onlyIfExists);
-    [LibraryImport(Lib)] internal static partial int XSetWMProtocols(nint display, nuint window, in nuint atom, int count);
-    [LibraryImport(Lib)] internal static partial int XPending(nint display);
-    [LibraryImport(Lib)] internal static partial int XNextEvent(nint display, void* ev);
-    [LibraryImport(Lib)] internal static partial int XPeekEvent(nint display, void* ev);
-    [LibraryImport(Lib)] internal static partial int XFlush(nint display);
-    [LibraryImport(Lib)] internal static partial int XSendEvent(nint display, nuint window, int propagate, nint mask, void* ev);
-    [LibraryImport(Lib)] internal static partial int XRefreshKeyboardMapping(void* ev);
-    [LibraryImport(Lib)] internal static partial nuint XLookupKeysym(PointerEvent* ev, int index);
-    [LibraryImport(Lib)] internal static partial nuint XkbKeycodeToKeysym(nint display, byte keycode, int group, int level);
-    [LibraryImport(Lib)] internal static partial int XkbLookupKeySym(nint display, byte keycode, uint modifiers, out uint consumed, out nuint symbol);
-    [LibraryImport(Lib)] internal static partial int XkbSetDetectableAutoRepeat(nint display, int detectable, out int supported);
-    [LibraryImport(Lib)] internal static partial int XChangeProperty(nint display, nuint window, nuint property,
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XDisplayWidth(nint display, int screen);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XDisplayHeight(nint display, int screen);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nuint XCreateSimpleWindow(nint display, nuint parent, int x, int y, uint width, uint height, uint borderWidth, nuint border, nuint background);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XSelectInput(nint display, nuint window, nint mask);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XMapWindow(nint display, nuint window);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XDestroyWindow(nint display, nuint window);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XResizeWindow(nint display, nuint window, uint width, uint height);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XStoreName(nint display, nuint window, [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nuint XInternAtom(nint display, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int onlyIfExists);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XSetWMProtocols(nint display, nuint window, in nuint atom, int count);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XPending(nint display);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XNextEvent(nint display, void* ev);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XPeekEvent(nint display, void* ev);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XFlush(nint display);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XSendEvent(nint display, nuint window, int propagate, nint mask, void* ev);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XRefreshKeyboardMapping(void* ev);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nuint XLookupKeysym(PointerEvent* ev, int index);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nuint XkbKeycodeToKeysym(nint display, byte keycode, int group, int level);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XkbLookupKeySym(nint display, byte keycode, uint modifiers, out uint consumed, out nuint symbol);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XkbSetDetectableAutoRepeat(nint display, int detectable, out int supported);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XChangeProperty(nint display, nuint window, nuint property,
         nuint type, int format, int mode, void* data, int count);
-    [LibraryImport(Lib)] internal static partial int XDeleteProperty(nint display, nuint window, nuint property);
-    [LibraryImport(Lib)] internal static partial int XGetWindowProperty(nint display, nuint window, nuint property,
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XDeleteProperty(nint display, nuint window, nuint property);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XGetWindowProperty(nint display, nuint window, nuint property,
         nint offset, nint length, int delete, nuint requestedType, out nuint actualType, out int format,
         out nuint count, out nuint after, out nint value);
-    [LibraryImport(Lib)] internal static partial int XFree(nint data);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int XFree(nint data);
 }

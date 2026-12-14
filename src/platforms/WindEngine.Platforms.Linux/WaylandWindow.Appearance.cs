@@ -16,10 +16,10 @@ internal sealed unsafe partial class WaylandWindow
     internal string PortalParent => Volatile.Read(ref foreignParent);
 
     private static readonly nint* IconManagerListener = Listener(
-        (nint)(delegate* unmanaged<nint,nint,int,void>)&IconSize,
-        (nint)(delegate* unmanaged<nint,nint,void>)&IconDone);
+        IconSizeAddress,
+        IconDoneAddress);
     private static readonly nint* ExportedListener =
-        Listener((nint)(delegate* unmanaged<nint,nint,nint,void>)&ForeignHandle);
+        Listener(ForeignHandleAddress);
 
     private void CreateAppearanceExtensions()
     {
@@ -44,16 +44,38 @@ internal sealed unsafe partial class WaylandWindow
         if (iconManager != 0) Destroy(ref iconManager);
     }
 
-    [UnmanagedCallersOnly] private static void IconDone(nint handle, nint proxy) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void IconDoneCallback(nint handle, nint proxy);
+    private static nint IconDoneAddress => IconDoneThunk.Address;
+    private static class IconDoneThunk
+    {
+        private static readonly IconDoneCallback Handler = IconDone;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void IconDone(nint handle, nint proxy) { }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void IconSizeCallback(nint handle, nint proxy, int size);
+    private static nint IconSizeAddress => IconSizeThunk.Address;
+    private static class IconSizeThunk
+    {
+        private static readonly IconSizeCallback Handler = IconSize;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void IconSize(nint handle, nint proxy, int size)
     {
         var window = Owner(handle);
         if (size is > 0 and <= 512 && window.iconSizes.Count < 16) window.iconSizes.Add(size);
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ForeignHandleCallback(nint handle, nint proxy, nint name);
+    private static nint ForeignHandleAddress => ForeignHandleThunk.Address;
+    private static class ForeignHandleThunk
+    {
+        private static readonly ForeignHandleCallback Handler = ForeignHandle;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void ForeignHandle(nint handle, nint proxy, nint name)
     {
         if (Marshal.PtrToStringUTF8(name) is { Length: > 0 and <= 4096 } value)
@@ -112,9 +134,9 @@ internal sealed unsafe partial class WaylandWindow
 
     private static uint Argb(ReadOnlySpan<byte> rgba, int i)
     {
-        int a = rgba[i + 3];
-        return ((uint)a << 24) | ((uint)((rgba[i] * a + 127) / 255) << 16)
-            | ((uint)((rgba[i + 1] * a + 127) / 255) << 8) | (uint)((rgba[i + 2] * a + 127) / 255);
+        int a = BclCompat.ReadAt(rgba, i + 3);
+        return ((uint)a << 24) | ((uint)((BclCompat.ReadAt(rgba, i) * a + 127) / 255) << 16)
+            | ((uint)((BclCompat.ReadAt(rgba, i + 1) * a + 127) / 255) << 8) | (uint)((BclCompat.ReadAt(rgba, i + 2) * a + 127) / 255);
     }
 
     private bool TryCustomCursor(CursorRequest request)
@@ -172,6 +194,6 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial int memfd_create(string name, uint flags);
+    [DllImport("libc", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    private static extern int memfd_create(string name, uint flags);
 }

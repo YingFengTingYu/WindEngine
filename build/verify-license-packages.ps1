@@ -6,6 +6,7 @@ if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 }
 $multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
+$portablePlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'portable-platform-packages.txt')
 $manifest = Get-Content (Join-Path $repoRoot 'licenses/packages.json') -Raw | ConvertFrom-Json -AsHashtable
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $packages = @(Get-ChildItem (Join-Path $repoRoot "artifacts/packages/*.$Version.nupkg") -Exclude "ManagedILInterpreter.$Version.nupkg")
@@ -53,9 +54,17 @@ foreach ($package in $packages) {
                 }
             }
         }
+        if ($name -in $portablePlatformPackages) {
+            foreach ($framework in 'netstandard2.1', 'net10.0') {
+                if (!$archive.GetEntry("lib/$framework/$name.dll")) {
+                    throw "$name is missing its $framework assembly."
+                }
+            }
+        }
         foreach ($entry in $archive.Entries) {
             if ($entry.FullName -match '^lib/net(?!10\.)' -and
-                !($name -in $multiTargetPackages -and $entry.FullName -cmatch '^lib/(?:net8\.0|netstandard2\.1)/')) {
+                !($name -in $multiTargetPackages -and $entry.FullName -cmatch '^lib/(?:net8\.0|netstandard2\.1)/') -and
+                !($name -in $portablePlatformPackages -and $entry.FullName -cmatch '^lib/netstandard2\.1/')) {
                 throw "Unexpected library target in $name : $($entry.FullName)"
             }
             if ($entry.FullName -match '^tools/.+/licenses/') {

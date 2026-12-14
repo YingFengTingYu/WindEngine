@@ -37,7 +37,7 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
         try
         {
             self = GCHandle.Alloc(this);
-            Callback callback = new(GCHandle.ToIntPtr(self), &OnImDestroyed);
+            Callback callback = new(GCHandle.ToIntPtr(self), ImDestroyedCallback);
             fixed (byte* name = "destroyCallback\0"u8)
                 if (Native.XSetIMValues(im, name, &callback, 0) != 0) { CloseHandles(); return; }
 
@@ -151,9 +151,9 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
         if (ic == 0)
         {
             int size = Native.XLookupString(key, buffer, 128, out nuint symbol, 0);
-            if (symbol is >= 0x01000100 and <= 0x0110ffff && Rune.TryCreate((int)(symbol & 0xffffff), out Rune rune))
-                return IsPrintable(rune.ToString());
-            return size > 0 ? IsPrintable(Encoding.Latin1.GetString(new ReadOnlySpan<byte>(buffer, size))) : null;
+            if (symbol is >= 0x01000100 and <= 0x0110ffff && FreeBSDText.IsScalar((int)(symbol & 0xffffff)))
+                return IsPrintable(char.ConvertFromUtf32((int)(symbol & 0xffffff)));
+            return size > 0 ? IsPrintable(FreeBSDInterop.Latin1.GetString(new ReadOnlySpan<byte>(buffer, size))) : null;
         }
 
         int written = Native.Xutf8LookupString(ic, key, buffer, 128, out _, out int status);
@@ -206,7 +206,8 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
         if (self.IsAllocated) self.Free();
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static readonly nint ImDestroyedCallback = FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(OnImDestroyed));
+
     private static void OnImDestroyed(nint method, nint user, nint args)
     {
         if (GCHandle.FromIntPtr(user).Target is X11TextInput handler)
@@ -221,10 +222,10 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
     [StructLayout(LayoutKind.Sequential)]
     private struct Styles { public ushort Count; public nuint* Values; }
     [StructLayout(LayoutKind.Sequential)]
-    private readonly struct Callback(nint user, delegate* unmanaged[Cdecl]<nint, nint, nint, void> function)
+    private readonly struct Callback(nint user, nint function)
     {
         public readonly nint User = user;
-        public readonly delegate* unmanaged[Cdecl]<nint, nint, nint, void> Function = function;
+        public readonly nint Function = function;
     }
 
     private static class Native

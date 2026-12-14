@@ -83,15 +83,13 @@ if (args is ["--managed"] or ["--abi", _])
     }
     finally { Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", previousBus); }
 
-    if (OperatingSystem.IsFreeBSD())
+    if (FreeBSDInterop.IsFreeBSD)
     {
         uint[] pixels = [0xff000000, 0xff010203, 0xff123456, 0xffffffff];
         using var shared = WaylandWindow.CreatePixelStorage(pixels);
-        Check(!shared.IsInvalid && RandomAccess.GetLength(shared) == pixels.Length * sizeof(uint),
-            "FreeBSD anonymous Wayland buffer grew before writing");
-        uint[] actual = new uint[pixels.Length];
-        Check(RandomAccess.Read(shared, MemoryMarshal.AsBytes(actual.AsSpan()), 0) == pixels.Length * sizeof(uint)
-            && pixels.SequenceEqual(actual), "FreeBSD anonymous Wayland buffer round trip");
+        Check(!shared.IsInvalid && NativeChecks.ReadAndCheckPixels(shared, pixels),
+            "FreeBSD anonymous Wayland buffer round trip");
+        NativeChecks.VerifyLoaderAndCallback();
         Console.WriteLine("PASS: FreeBSD Wayland shared pixel buffer");
     }
 
@@ -128,5 +126,44 @@ sealed class FrameSmoke(AppHostServices services) : Application(services)
     {
         graphics.Clear(new Color(23, 85, 174));
         if (++Draws >= 4) RequestExit();
+    }
+}
+
+static unsafe class NativeChecks
+{
+    [DllImport("libc.so.7", CallingConvention = CallingConvention.Cdecl)]
+    private static extern nint pread(Microsoft.Win32.SafeHandles.SafeFileHandle fd, void* bytes, nuint length, long offset);
+    [DllImport("libc.so.7", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void qsort(void* data, nuint count, nuint elementSize, nint compare);
+
+    internal static bool ReadAndCheckPixels(Microsoft.Win32.SafeHandles.SafeFileHandle handle, uint[] pixels)
+    {
+        uint[] actual = new uint[pixels.Length + 1];
+        fixed (uint* start = actual)
+        {
+            nint count = pread(handle, start, (nuint)(actual.Length * sizeof(uint)), 0);
+            return count == pixels.Length * sizeof(uint) && pixels.SequenceEqual(actual.Take(pixels.Length));
+        }
+    }
+
+    private static readonly nint comparator = FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_2(Compare));
+    private static int Compare(nint left, nint right) => (*(int*)left).CompareTo(*(int*)right);
+
+    internal static void VerifyLoaderAndCallback()
+    {
+        nint library = FreeBSDInterop.Load("libc.so.7");
+        try
+        {
+            if (FreeBSDInterop.GetExport(library, "getpid") == 0 ||
+                FreeBSDInterop.TryGetExport(library, "windengine_no_such_symbol", out _))
+                throw new InvalidOperationException("FreeBSD system dynamic loader");
+        }
+        finally { FreeBSDInterop.Free(library); }
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        int* order = stackalloc int[4] { 71, 2, -5, 10 };
+        qsort(order, 4, sizeof(int), comparator);
+        if (order[0] != -5 || order[1] != 2 || order[2] != 10 || order[3] != 71)
+            throw new InvalidOperationException("FreeBSD reverse callback lifetime or ABI");
+        Console.WriteLine("PASS: Native FreeBSD rtld symbol lookup and rooted C callback");
     }
 }

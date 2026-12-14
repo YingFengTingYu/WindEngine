@@ -19,8 +19,19 @@ internal static class VulkanLoaderExports
         else
         {
             try { address = UnixSymbol(loader, name); }
-            catch (DllNotFoundException) { address = LinuxLibDlSymbol(loader, name); }
-            catch (EntryPointNotFoundException) { address = LinuxLibDlSymbol(loader, name); }
+            catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException)
+            {
+                try { address = LinuxLibDlSymbol(loader, name); }
+                catch (Exception fallback) when (fallback is DllNotFoundException or EntryPointNotFoundException)
+                { address = 0; }
+            }
+            if (address == 0)
+            {
+                // FreeBSD libc exposes a weak dlsym stub. The rtld implementation
+                // is found in the main process's global symbol scope under Mono.
+                try { address = ProcessSymbol(loader, name); }
+                catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { }
+            }
         }
         return address != 0 ? address : throw new EntryPointNotFoundException(name);
 #else
@@ -38,6 +49,9 @@ internal static class VulkanLoaderExports
     // On older glibc, dlsym is in libdl instead of libc.
     [DllImport("libdl.so.2", EntryPoint = "dlsym", CallingConvention = CallingConvention.Cdecl)]
     private static extern nint LinuxLibDlSymbol(nint library, string name);
+
+    [DllImport("__Internal", EntryPoint = "dlsym", CallingConvention = CallingConvention.Cdecl)]
+    private static extern nint ProcessSymbol(nint library, string name);
 
     [DllImport("libSystem.B.dylib", EntryPoint = "dlsym", CallingConvention = CallingConvention.Cdecl)]
     private static extern nint DarwinSymbol(nint library, string name);

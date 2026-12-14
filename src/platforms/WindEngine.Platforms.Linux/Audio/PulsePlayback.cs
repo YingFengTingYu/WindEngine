@@ -77,7 +77,7 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
             }
             long now = Stopwatch.GetTimestamp();
             deadline = Math.Max(now - blockTicks, deadline) + blockTicks;
-            if (deadline > now) stop.Wait(Stopwatch.GetElapsedTime(now, deadline));
+            if (deadline > now) stop.Wait(BclCompat.GetElapsedTime(now, deadline));
         }
     }
 
@@ -118,7 +118,7 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
                     Native.pa_stream_get_state(stream) != StreamReady) return;
                 routing?.Update(context, stream, GCHandle.ToIntPtr(routingHandle));
                 nuint available = Native.pa_stream_writable_size(stream);
-                if (available == nuint.MaxValue) return;
+                if (available == unchecked((nuint)(-1))) return;
                 // Bound each pass even when a server asks for a large initial buffer.
                 for (int writes = 0; writes < 8 && available >= BytesPerFrame && !stop.IsSet; writes++)
                 {
@@ -161,19 +161,19 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
 
         internal void Subscribe(nint context, nint state)
         {
-            Native.pa_context_set_subscribe_callback(context, &OnServerChange, state);
+            Native.pa_context_set_subscribe_callback(context, OnServerChangeAddress, state);
             nint operation = Native.pa_context_subscribe(context, ServerMask, 0, 0);
             if (operation != 0) Native.pa_operation_unref(operation);
         }
 
         internal void Update(nint context, nint stream, nint state)
         {
-            long now = Environment.TickCount64;
+            long now = LinuxRuntime.TickCount64;
             if (needsQuery && !querying && now >= retryQueryAt)
             {
                 querying = true;
                 needsQuery = false;
-                nint operation = Native.pa_context_get_server_info(context, &OnServerInfo, state);
+                nint operation = Native.pa_context_get_server_info(context, OnServerInfoAddress, state);
                 if (operation == 0)
                 {
                     querying = false;
@@ -191,7 +191,7 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
 
             movingTo = defaultSink;
             nint move = Native.pa_context_move_sink_input_by_name(context, Native.pa_stream_get_index(stream),
-                movingTo, &OnMoved, state);
+                movingTo, OnMovedAddress, state);
             if (move == 0) FinishMove(false);
             else Native.pa_operation_unref(move);
         }
@@ -201,7 +201,7 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
             if (!success && movingTo == defaultSink)
             {
                 needsMove = true;
-                retryMoveAt = Environment.TickCount64 + RetryDelayMs;
+                retryMoveAt = LinuxRuntime.TickCount64 + RetryDelayMs;
             }
             movingTo = null;
         }
@@ -209,7 +209,10 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
         private static DefaultSinkRouting From(nint state) =>
             (DefaultSinkRouting)GCHandle.FromIntPtr(state).Target;
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void OnServerChangeCallback(nint context, int change, uint index, nint state);
+        private static readonly OnServerChangeCallback OnServerChangeHandler = OnServerChange;
+        private static readonly nint OnServerChangeAddress = Marshal.GetFunctionPointerForDelegate(OnServerChangeHandler);
         private static void OnServerChange(nint context, int change, uint index, nint state)
         {
             if ((change & FacilityMask) == ServerEvent)
@@ -220,7 +223,10 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
             }
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void OnServerInfoCallback(nint context, ServerInfoPrefix* info, nint state);
+        private static readonly OnServerInfoCallback OnServerInfoHandler = OnServerInfo;
+        private static readonly nint OnServerInfoAddress = Marshal.GetFunctionPointerForDelegate(OnServerInfoHandler);
         private static void OnServerInfo(nint context, ServerInfoPrefix* info, nint state)
         {
             var routing = From(state);
@@ -228,7 +234,7 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
             if (info == null)
             {
                 routing.needsQuery = true;
-                routing.retryQueryAt = Environment.TickCount64 + RetryDelayMs;
+                routing.retryQueryAt = LinuxRuntime.TickCount64 + RetryDelayMs;
                 return;
             }
             string sink = Marshal.PtrToStringUTF8(info->DefaultSinkName);
@@ -238,14 +244,17 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
             routing.retryMoveAt = 0;
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void OnMovedCallback(nint context, int success, nint state);
+        private static readonly OnMovedCallback OnMovedHandler = OnMoved;
+        private static readonly nint OnMovedAddress = Marshal.GetFunctionPointerForDelegate(OnMovedHandler);
         private static void OnMoved(nint context, int success, nint state) => From(state).FinishMove(success != 0);
     }
 
     private bool WaitUntilReady(nint mainloop, nint context, nint stream)
     {
         long start = Stopwatch.GetTimestamp();
-        while (!stop.IsSet && Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(3))
+        while (!stop.IsSet && BclCompat.GetElapsedTime(start) < TimeSpan.FromSeconds(3))
         {
             if (Native.pa_mainloop_iterate(mainloop, 0, out _) < 0) return false;
             int state = Native.pa_context_get_state(context);
@@ -307,12 +316,12 @@ internal sealed unsafe class PulsePlayback : BufferedAudioDevice, IDisposable
         [DllImport(Library)] internal static extern void pa_context_unref(nint context);
 
         [DllImport(Library)] internal static extern void pa_context_set_subscribe_callback(nint context,
-            delegate* unmanaged[Cdecl]<nint, int, uint, nint, void> callback, nint state);
+            nint callback, nint state);
         [DllImport(Library)] internal static extern nint pa_context_subscribe(nint context, int mask, nint callback, nint state);
         [DllImport(Library)] internal static extern nint pa_context_get_server_info(nint context,
-            delegate* unmanaged[Cdecl]<nint, ServerInfoPrefix*, nint, void> callback, nint state);
+            nint callback, nint state);
         [DllImport(Library)] internal static extern nint pa_context_move_sink_input_by_name(nint context, uint stream,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string sink, delegate* unmanaged[Cdecl]<nint, int, nint, void> callback, nint state);
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string sink, nint callback, nint state);
         [DllImport(Library)] internal static extern void pa_operation_unref(nint operation);
 
         [DllImport(Library)] internal static extern uint pa_stream_get_index(nint stream);

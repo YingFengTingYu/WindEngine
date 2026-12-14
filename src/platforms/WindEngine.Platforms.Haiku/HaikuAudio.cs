@@ -37,7 +37,7 @@ internal sealed unsafe class HaikuAudio : BufferedAudioDevice, IDisposable
             var pcm = new short[Frames * 2];
             while (!closing)
             {
-                Array.Clear(mixed);
+                Array.Clear(mixed, 0, mixed.Length);
                 MixInto(mixed, Frames);
                 limiter.ConvertToPcm16(mixed, pcm, Frames);
                 fixed (short* samples = pcm)

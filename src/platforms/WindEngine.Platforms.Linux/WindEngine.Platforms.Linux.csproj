@@ -1,13 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
         <PackageId>WindEngine.Platforms.Linux</PackageId>
         <Description>Independent Linux desktop host using system X11 or Wayland with EGL or Vulkan.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
     </PropertyGroup>
     <ItemGroup>
-        <None Update="README.md;SDL2-PARITY.md" Pack="true" PackagePath="/" />
+        <None Remove="README.md;SDL2-PARITY.md" />
+        <None Include="README.md" Pack="true" PackagePath="README.md" />
+        <None Include="SDL2-PARITY.md" Pack="true" PackagePath="SDL2-PARITY.md" />
         <InternalsVisibleTo Include="LinuxWindowSmoke" />
+        <InternalsVisibleTo Include="LinuxPortableSmoke" />
+        <Using Include="WindEngine.Compatibility" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj" />

@@ -37,16 +37,16 @@ internal sealed unsafe partial class WaylandWindow
     }
 
     private static readonly nint* OutputListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, int, int, int, int, int, nint, nint, int, void>)&OutputGeometry,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, int, int, void>)&OutputMode,
-        (nint)(delegate* unmanaged<nint, nint, void>)&OutputDone,
-        (nint)(delegate* unmanaged<nint, nint, int, void>)&OutputScale,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&IgnoreOutputLabel,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&IgnoreOutputLabel);
+        OutputGeometryAddress,
+        OutputModeAddress,
+        OutputDoneAddress,
+        OutputScaleAddress,
+        IgnoreOutputLabelAddress,
+        IgnoreOutputLabelAddress);
     // wl_surface is currently bound at <= v4. The only events at this version are enter/leave.
     private static readonly nint* WlSurfaceListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&SurfaceEnterOutput,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&SurfaceLeaveOutput);
+        SurfaceEnterOutputAddress,
+        SurfaceLeaveOutputAddress);
 
     private void RefreshOutputs()
     {
@@ -102,7 +102,7 @@ internal sealed unsafe partial class WaylandWindow
     }
 
     private static readonly nint* FractionalListener =
-        Listener((nint)(delegate* unmanaged<nint,nint,uint,void>)&PreferredScale);
+        Listener(PreferredScaleAddress);
 
     private void CreateFractionalScale()
     {
@@ -114,7 +114,14 @@ internal sealed unsafe partial class WaylandWindow
         Listen(fractionalScale, FractionalListener);
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PreferredScaleCallback(nint handle, nint proxy, uint units);
+    private static nint PreferredScaleAddress => PreferredScaleThunk.Address;
+    private static class PreferredScaleThunk
+    {
+        private static readonly PreferredScaleCallback Handler = PreferredScale;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void PreferredScale(nint handle, nint proxy, uint units)
     {
         if (units == 0 || units > 8 * ScaleUnits) return;
@@ -157,21 +164,43 @@ internal sealed unsafe partial class WaylandWindow
         visibleOutputs.Clear();
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SurfaceEnterOutputCallback(nint handle, nint proxy, nint output);
+    private static nint SurfaceEnterOutputAddress => SurfaceEnterOutputThunk.Address;
+    private static class SurfaceEnterOutputThunk
+    {
+        private static readonly SurfaceEnterOutputCallback Handler = SurfaceEnterOutput;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void SurfaceEnterOutput(nint handle, nint proxy, nint output)
     {
         var owner = Owner(handle);
         if (owner.outputs.ContainsKey(output) && owner.visibleOutputs.Add(output)) owner.ChooseOutput();
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SurfaceLeaveOutputCallback(nint handle, nint proxy, nint output);
+    private static nint SurfaceLeaveOutputAddress => SurfaceLeaveOutputThunk.Address;
+    private static class SurfaceLeaveOutputThunk
+    {
+        private static readonly SurfaceLeaveOutputCallback Handler = SurfaceLeaveOutput;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void SurfaceLeaveOutput(nint handle, nint proxy, nint output)
     {
         var owner = Owner(handle);
         if (owner.visibleOutputs.Remove(output)) owner.ChooseOutput();
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OutputGeometryCallback(nint handle, nint proxy, int x, int y, int physicalWidth, int physicalHeight,
+        int subpixel, nint make, nint model, int transform);
+    private static nint OutputGeometryAddress => OutputGeometryThunk.Address;
+    private static class OutputGeometryThunk
+    {
+        private static readonly OutputGeometryCallback Handler = OutputGeometry;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void OutputGeometry(nint handle, nint proxy, int x, int y, int physicalWidth, int physicalHeight,
         int subpixel, nint make, nint model, int transform)
     {
@@ -180,7 +209,14 @@ internal sealed unsafe partial class WaylandWindow
         output.PendingTransform = transform;
         if (wl_proxy_get_version(proxy) < 2) { output.Commit(); owner.ChooseOutput(); }
     }
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OutputModeCallback(nint handle, nint proxy, uint flags, int width, int height, int refresh);
+    private static nint OutputModeAddress => OutputModeThunk.Address;
+    private static class OutputModeThunk
+    {
+        private static readonly OutputModeCallback Handler = OutputMode;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void OutputMode(nint handle, nint proxy, uint flags, int width, int height, int refresh)
     {
         var owner = Owner(handle);
@@ -188,14 +224,36 @@ internal sealed unsafe partial class WaylandWindow
         (output.PendingWidth, output.PendingHeight) = (width, height);
         if (wl_proxy_get_version(proxy) < 2) { output.Commit(); owner.ChooseOutput(); }
     }
-    [UnmanagedCallersOnly] private static void IgnoreOutputLabel(nint handle, nint proxy, nint label) { }
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void IgnoreOutputLabelCallback(nint handle, nint proxy, nint label);
+    private static nint IgnoreOutputLabelAddress => IgnoreOutputLabelThunk.Address;
+    private static class IgnoreOutputLabelThunk
+    {
+        private static readonly IgnoreOutputLabelCallback Handler = IgnoreOutputLabel;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void IgnoreOutputLabel(nint handle, nint proxy, nint label) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OutputScaleCallback(nint handle, nint proxy, int scale);
+    private static nint OutputScaleAddress => OutputScaleThunk.Address;
+    private static class OutputScaleThunk
+    {
+        private static readonly OutputScaleCallback Handler = OutputScale;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void OutputScale(nint handle, nint proxy, int scale)
     {
         if (Owner(handle).outputs.TryGetValue(proxy, out var output))
             output.PendingScale = Math.Clamp(scale, 1, 8);
     }
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OutputDoneCallback(nint handle, nint proxy);
+    private static nint OutputDoneAddress => OutputDoneThunk.Address;
+    private static class OutputDoneThunk
+    {
+        private static readonly OutputDoneCallback Handler = OutputDone;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void OutputDone(nint handle, nint proxy)
     {
         var owner = Owner(handle);

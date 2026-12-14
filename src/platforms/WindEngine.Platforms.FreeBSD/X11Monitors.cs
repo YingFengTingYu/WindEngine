@@ -60,11 +60,11 @@ internal sealed unsafe class X11Monitors(nint display, nuint root, nuint window,
     private bool CanQuery()
     {
         if (supportsMonitors is { } value) return value;
-        if (!NativeLibrary.TryLoad(Native.Library, out nint handle))
+        if (!FreeBSDInterop.TryLoad(Native.Library, out nint handle))
             return (supportsMonitors = false).Value;
-        bool canRead = NativeLibrary.TryGetExport(handle, "XRRGetMonitors", out _) &&
-            NativeLibrary.TryGetExport(handle, "XRRFreeMonitors", out _);
-        NativeLibrary.Free(handle);
+        bool canRead = FreeBSDInterop.TryGetExport(handle, "XRRGetMonitors", out _) &&
+            FreeBSDInterop.TryGetExport(handle, "XRRFreeMonitors", out _);
+        FreeBSDInterop.Free(handle);
         if (!canRead) return (supportsMonitors = false).Value;
         try
         {

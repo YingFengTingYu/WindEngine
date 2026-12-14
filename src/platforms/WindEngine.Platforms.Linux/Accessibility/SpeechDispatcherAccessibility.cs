@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using WindEngine;
 using System;
 using System.Collections.Generic;
@@ -15,7 +16,7 @@ internal static class SpeechDispatcherAccessibility
 {
     private static readonly Lazy<Task<IReadOnlyList<AccessibilityVoice>>> catalog = new(() => Task.Run(Probe));
     private static int failed;
-    internal static bool IsSupported => OperatingSystem.IsLinux() && Volatile.Read(ref failed) == 0 &&
+    internal static bool IsSupported => RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && Volatile.Read(ref failed) == 0 &&
         catalog.Value.IsCompletedSuccessfully && catalog.Value.Result.Count > 0;
 
     internal static Task<IReadOnlyList<AccessibilityVoice>> GetVoicesAsync() => catalog.Value;
@@ -25,7 +26,7 @@ internal static class SpeechDispatcherAccessibility
 
     private static IReadOnlyList<AccessibilityVoice> Probe()
     {
-        if (!OperatingSystem.IsLinux()) { return Array.Empty<AccessibilityVoice>(); }
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) { return Array.Empty<AccessibilityVoice>(); }
         try
         {
             using SpeechDispatcherVoice voice = new(Connect());
@@ -59,7 +60,8 @@ internal static class SpeechDispatcherAccessibility
         try
         {
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(2));
-            socket.ConnectAsync(new UnixDomainSocketEndPoint(path), timeout.Token).AsTask().GetAwaiter().GetResult();
+            using (timeout.Token.Register(socket.Dispose))
+                socket.ConnectAsync(new UnixDomainSocketEndPoint(path)).GetAwaiter().GetResult();
             socket.SendTimeout = 2000;
             return new NetworkStream(socket, true);
         }
@@ -105,7 +107,7 @@ internal sealed class SpeechDispatcherVoice : IAccessibilitySpeechVoice
             Command("SET SELF NOTIFICATION CANCEL on");
             Voices = Command("LIST SYNTHESIS_VOICES").Lines.Select(line => line.Split('\t'))
                 .Where(parts => parts.Length >= 2 && parts[0].Length > 0 && !parts[0].Any(char.IsControl))
-                .Select(parts => new AccessibilityVoice(parts[0], parts[0], parts[1])).DistinctBy(voice => voice.Id).ToArray();
+                .Select(parts => new AccessibilityVoice(parts[0], parts[0], parts[1])).GroupBy(voice => voice.Id).Select(group => group.First()).ToArray();
         }
         catch { Dispose(); throw; }
     }
@@ -116,7 +118,7 @@ internal sealed class SpeechDispatcherVoice : IAccessibilitySpeechVoice
         Command("SET SELF VOLUME " + (Math.Clamp(value.Volume, 0, 100) * 2 - 100).ToString(CultureInfo.InvariantCulture));
         Command("SET SELF RATE " + (Math.Clamp(value.Rate, -10, 10) * 10).ToString(CultureInfo.InvariantCulture));
         string language = value.Language.Split('-')[0];
-        if (language.Length > 0 && language.All(char.IsAsciiLetter)) { Command("SET SELF LANGUAGE " + language); }
+        if (language.Length > 0 && language.All(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z')) { Command("SET SELF LANGUAGE " + language); }
         if (Voices.Any(voice => voice.Id == value.VoiceId)) { Command("SET SELF SYNTHESIS_VOICE " + value.VoiceId); }
         settings = value;
     }
@@ -178,10 +180,10 @@ internal sealed class SpeechDispatcherVoice : IAccessibilitySpeechVoice
     {
         lock (gate)
         {
-            long deadline = Environment.TickCount64 + 2000;
+            long deadline = LinuxRuntime.TickCount64 + 2000;
             while (replies.Count == 0 && !closed && failure == null)
             {
-                int remaining = (int)Math.Max(0, deadline - Environment.TickCount64);
+                int remaining = (int)Math.Max(0, deadline - LinuxRuntime.TickCount64);
                 if (remaining == 0) { throw new TimeoutException("Speech dispatcher did not respond."); }
                 Monitor.Wait(gate, remaining);
             }

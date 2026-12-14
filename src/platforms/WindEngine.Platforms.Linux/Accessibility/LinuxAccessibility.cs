@@ -48,7 +48,7 @@ internal sealed unsafe class LinuxAccessibility : IDisposable
 
     internal static LinuxAccessibility? TryCreate(Application app, string title)
     {
-        if (!OperatingSystem.IsLinux()) return null;
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return null;
         nint connection = 0, context = 0, interfaces = 0;
         bool transferred = false;
         try
@@ -120,7 +120,7 @@ internal sealed unsafe class LinuxAccessibility : IDisposable
 
     private void Register(int id, string[] names)
     {
-        VTable table = new() { Method = &Method, GetProperty = &Property, SetProperty = &SetProperty };
+        VTable table = new() { Method = MethodAddress, GetProperty = PropertyAddress, SetProperty = SetPropertyAddress };
         string path = PathOf(id);
         nint data = GCHandle.ToIntPtr(handle);
         uint[] registered = new uint[names.Length];
@@ -199,7 +199,11 @@ internal sealed unsafe class LinuxAccessibility : IDisposable
         return names.ToArray();
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void MethodCallback(nint connection, nint sender, nint path, nint iface, nint method,
+        nint parameters, nint invocation, nint data);
+    private static readonly MethodCallback MethodHandler = Method;
+    private static readonly nint MethodAddress = Marshal.GetFunctionPointerForDelegate(MethodHandler);
     private static void Method(nint connection, nint sender, nint path, nint iface, nint method,
         nint parameters, nint invocation, nint data)
     {
@@ -214,7 +218,10 @@ internal sealed unsafe class LinuxAccessibility : IDisposable
         catch (Exception) { g_dbus_method_invocation_return_dbus_error(invocation, "org.freedesktop.DBus.Error.Failed", "Accessibility request failed"); }
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate nint PropertyCallback(nint connection, nint sender, nint path, nint iface, nint property, nint error, nint data);
+    private static readonly PropertyCallback PropertyHandler = Property;
+    private static readonly nint PropertyAddress = Marshal.GetFunctionPointerForDelegate(PropertyHandler);
     private static nint Property(nint connection, nint sender, nint path, nint iface, nint property, nint error, nint data)
     {
         try
@@ -226,7 +233,10 @@ internal sealed unsafe class LinuxAccessibility : IDisposable
         catch (Exception) { return 0; }
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int SetPropertyCallback(nint connection, nint sender, nint path, nint iface, nint property, nint value, nint error, nint data);
+    private static readonly SetPropertyCallback SetPropertyHandler = SetProperty;
+    private static readonly nint SetPropertyAddress = Marshal.GetFunctionPointerForDelegate(SetPropertyHandler);
     private static int SetProperty(nint connection, nint sender, nint path, nint iface, nint property, nint value, nint error, nint data)
     {
         try
@@ -310,16 +320,16 @@ internal sealed unsafe class LinuxAccessibility : IDisposable
         }
         if (iface == Text && node.Caret >= 0)
         {
-            Rune[] text = (node.Info.Value ?? "").EnumerateRunes().ToArray();
+            int[] text = LinuxText.EnumerateScalars(node.Info.Value ?? "").ToArray();
             int start = Child(args, 0, g_variant_get_int32);
             if (method == "GetCharacterAtOffset")
-                return Tuple(((uint)start < (uint)text.Length ? text[start].Value : -1).ToString(CultureInfo.InvariantCulture));
+                return Tuple(((uint)start < (uint)text.Length ? text[start] : -1).ToString(CultureInfo.InvariantCulture));
             if (method == "GetText")
             {
                 int end = Child(args, 1, g_variant_get_int32);
                 start = Math.Clamp(start, 0, text.Length);
                 end = end == -1 ? text.Length : Math.Clamp(end, start, text.Length);
-                return Tuple(Quote(string.Concat(text[start..end].Select(static character => character.ToString()))));
+                return Tuple(Quote(string.Concat(text[start..end].Select(char.ConvertFromUtf32))));
             }
         }
         return iface == EditableText && method == "SetTextContents"
@@ -354,7 +364,7 @@ internal sealed unsafe class LinuxAccessibility : IDisposable
         if (iface == Action && property == "NActions") return "1";
         if (iface == Text && node is { Caret: >= 0 }) return property switch
         {
-            "CharacterCount" => (node.Info.Value ?? "").EnumerateRunes().Count().ToString(CultureInfo.InvariantCulture),
+            "CharacterCount" => LinuxText.CountScalars(node.Info.Value ?? "").ToString(CultureInfo.InvariantCulture),
             "CaretOffset" => TextCaret(node).ToString(CultureInfo.InvariantCulture),
             _ => null
         };
@@ -447,7 +457,7 @@ internal sealed unsafe class LinuxAccessibility : IDisposable
     private static int TextCaret(AccessibilityNode node)
     {
         string value = node.Info.Value ?? "";
-        return value[..Math.Min(node.Caret, value.Length)].EnumerateRunes().Count();
+        return LinuxText.CountScalars(value.AsSpan(0, Math.Min(node.Caret, value.Length)));
     }
 
     private static string Number(double value) => $"double {(double.IsFinite(value) ? value : 0).ToString("R", CultureInfo.InvariantCulture)}";

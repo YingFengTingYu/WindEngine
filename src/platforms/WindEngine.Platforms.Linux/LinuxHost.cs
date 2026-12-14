@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using WindEngine.Platforms.Linux.Notifications;
 using WindEngine.App;
 using WindEngine.App.Storage;
@@ -64,10 +65,10 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
 
     public void Run(Func<AppHostServices, Application> createApp)
     {
-        ArgumentNullException.ThrowIfNull(createApp);
-        if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("The native Linux host requires Linux.");
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Height);
+        BclCompat.ThrowIfNull(createApp);
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) throw new PlatformNotSupportedException("The native Linux host requires Linux.");
+        BclCompat.ThrowIfNegativeOrZero(options.Width);
+        BclCompat.ThrowIfNegativeOrZero(options.Height);
         FramePacing.Validate();
         if (options.Backend is not (GraphicsBackend.Auto or GraphicsBackend.OpenGLES or GraphicsBackend.OpenGL or GraphicsBackend.Vulkan))
             throw new PlatformNotSupportedException($"DrawingContext backend {options.Backend} is not available from the native Linux host.");
@@ -213,7 +214,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
                     graphics.SizeChanged();
                     app.Resize(w, h, options.Width, options.Height);
                 }
-                if (app.TickAfterPump(Stopwatch.GetElapsedTime(lastFrame, now))) graphics.Present();
+                if (app.TickAfterPump(BclCompat.GetElapsedTime(lastFrame, now))) graphics.Present();
                 if (app.IsDisposed) break;
                 lastFrame = now;
                 long finished = Stopwatch.GetTimestamp();
@@ -232,7 +233,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
             if (presenting && interval == 0) continue;
             long remaining = presenting ? nextFrame - Stopwatch.GetTimestamp() : inactiveTicks;
             long waitTicks = Math.Min(remaining, eventPollTicks);
-            if (waitTicks > 0) wake.WaitOne(Stopwatch.GetElapsedTime(0, waitTicks));
+            if (waitTicks > 0) wake.WaitOne(BclCompat.GetElapsedTime(0, waitTicks));
         }
     }
 
@@ -245,8 +246,8 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         string cache = options.CacheRoot;
         if (string.IsNullOrWhiteSpace(data))
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(options.ApplicationId);
-            if (options.ApplicationId is "." or ".." || options.ApplicationId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
+            BclCompat.ThrowIfNullOrWhiteSpace(options.ApplicationId);
+            if (options.ApplicationId is "." or ".." || options.ApplicationId.Any(c => !BclCompat.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
                 throw new ArgumentException("ApplicationId must be a simple name.", nameof(options));
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string Xdg(string variable, string fallback)
@@ -272,7 +273,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         try
         {
             File.Copy(source, temp);
-            File.Move(temp, destination, overwrite: false);
+            File.Move(temp, destination);
         }
         catch (IOException) when (File.Exists(destination) || !File.Exists(source)) { }
         finally { File.Delete(temp); }
@@ -368,8 +369,8 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
     public void SetPreferredWindowSize(int width, int height)
     {
         VerifyOwner();
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        BclCompat.ThrowIfNegativeOrZero(width);
+        BclCompat.ThrowIfNegativeOrZero(height);
         // Wayland does not have an XResizeWindow equivalent; leave geometry to the compositor.
         if (wayland != null) return;
         X11.XResizeWindow(display, window, (uint)width, (uint)height);

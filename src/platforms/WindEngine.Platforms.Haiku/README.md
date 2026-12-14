@@ -21,6 +21,26 @@ To draw the sample's test rectangle and multilingual text and exit after 240 fra
 
 The launcher accepts a runtime configuration, assembly path, assembly-qualified entry type and entry method. Implement the entry method as `[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])] public static int Run(nint services)` and call `new HaikuHost(services, options).Run(createApp)`. The native application looper stays responsive; the managed worker owns the engine and GL context. The size/version-checked C ABI passes only scalars, fixed-width buffers and function pointers.
 
+### Experimental classic Mono launch
+
+The package also exposes `netstandard2.1` assets. Running those assets on Haiku with classic Mono requires a compatible **Haiku build** of Mono, including its separately installed `libmonosgen-2.0.so.1` and class libraries. The [HaikuPorts Mono 6.14.1 proposal](https://github.com/haikuports/haikuports/pull/14779) is not merged; do not assume the runtime is available from the default package repositories. The launcher still has no new native link-time dependencies and does not bundle Mono. The `.NET 10` / hostfxr mode continues to work independently.
+
+```sh
+dotnet build samples/Hello/platforms/Hello.Haiku -c Release -f netstandard2.1
+python3 tools/stage-classic-mono.py /path/to/hello-mono
+# Copy only the two Haiku DLLs from the portable build; keep the staged Mono dependency assets.
+portable=samples/Hello/platforms/Hello.Haiku/bin/Release/netstandard2.1
+cp "$portable/Hello.Haiku.dll" "$portable/WindEngine.Platforms.Haiku.dll" /path/to/hello-mono/
+make -C src/platforms/WindEngine.Platforms.Haiku/native TARGET=/path/to/hello-mono/windengine-haiku
+# On Haiku, with a matching Mono runtime already installed:
+cd /path/to/hello-mono
+./windengine-haiku --mono /absolute/path/to/libmonosgen-2.0.so.1 "$PWD/Hello.Haiku.dll"
+```
+
+In Mono mode, the launcher runs a managed `Main(string[] args)` on the engine worker and supplies `--haiku-host-services` and the process-local ABI table address. See the sample for parsing and passing the address to `HaikuHost`. The portable sample defaults to the 240-frame rendering smoke test; `WINDENGINE_HAIKU_DESKTOP_SMOKE=1` still selects the desktop interaction test. Do not invoke its entry assembly directly with `mono`: it needs the native Haiku launcher and service table.
+
+The 240-frame portable Hello smoke passed with classic Mono 6.12 and Mesa software OpenGL in a Linux fixture that provided the native ABI. This did not validate Haiku's Application/Media/OpenGL Kits or the unmerged Haiku runtime. The Haiku-native results below describe the CoreCLR path.
+
 ## Capabilities
 
 Windowed mode, resize/minimize/focus, borderless fullscreen, mouse buttons and wheel, keyboard and native IME preedit/committed UTF-8 text, standard and custom bitmap cursors, plain-text system clipboard, profile/cache directories and stereo PCM playback. Haiku Tracker provides asynchronous single-file Open and Save As dialogs, the system browser handles HTTP(S) links, and a native alert displays errors. The Haiku notification server can display one-shot notifications scheduled while the game is running; there is no post-exit scheduling or activation payload routing. No GLES/Vulkan, touch or accessibility bridge in this revision. Default microphone capture uses the Media Kit when a system input node exists. Capture opens only when the game requests it, with bounded mono PCM16 buffering. Gamepads use the system `BJoystick` API, with hotplug enumeration and a generic directional/face-button mapping. Set `HaikuHostOptions.MapGamepad` to describe model-specific raw button/axis indices; no rumble is advertised. IME candidate positioning uses the game caret translated to screen coordinates; it does not expose glyph-by-glyph geometry to the native add-on.

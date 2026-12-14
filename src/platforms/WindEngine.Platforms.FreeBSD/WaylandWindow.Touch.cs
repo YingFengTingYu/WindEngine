@@ -6,13 +6,13 @@ internal sealed unsafe partial class WaylandWindow
 {
     private nint touch;
     private static readonly nint* TouchListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, nint, int, int, int, void>)&TouchDown,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, int, void>)&TouchUp,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, int, int, void>)&TouchMotion,
-        (nint)(delegate* unmanaged<nint, nint, void>)&TouchFrame,
-        (nint)(delegate* unmanaged<nint, nint, void>)&TouchCancel,
-        (nint)(delegate* unmanaged<nint, nint, int, int, int, void>)&TouchShape,
-        (nint)(delegate* unmanaged<nint, nint, int, int, void>)&TouchOrientation);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback8_1(TouchDown)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback5_2(TouchUp)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback6_1(TouchMotion)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(TouchFrame)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(TouchCancel)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback5_3(TouchShape)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_2(TouchOrientation)));
 
     private void ResetTouch() => nativeInput?.CancelTouches();
 
@@ -25,7 +25,6 @@ internal sealed unsafe partial class WaylandWindow
         touch = 0;
     }
 
-    [UnmanagedCallersOnly]
     private static void TouchDown(nint handle, nint proxy, uint serial, uint time, nint target, int id, int x, int y)
     {
         WaylandWindow window = Owner(handle);
@@ -33,19 +32,17 @@ internal sealed unsafe partial class WaylandWindow
             window.nativeInput.TouchDown(id, x * window.CoordinateScale, y * window.CoordinateScale);
     }
 
-    [UnmanagedCallersOnly]
     private static void TouchUp(nint handle, nint proxy, uint serial, uint time, int id) =>
         Owner(handle).nativeInput.TouchUp(id);
 
-    [UnmanagedCallersOnly]
     private static void TouchMotion(nint handle, nint proxy, uint time, int id, int x, int y)
     {
         var window = Owner(handle);
         window.nativeInput.TouchMove(id, x * window.CoordinateScale, y * window.CoordinateScale);
     }
 
-    [UnmanagedCallersOnly] private static void TouchFrame(nint handle, nint proxy) { }
-    [UnmanagedCallersOnly] private static void TouchCancel(nint handle, nint proxy) => Owner(handle).ResetTouch();
-    [UnmanagedCallersOnly] private static void TouchShape(nint handle, nint proxy, int id, int major, int minor) { }
-    [UnmanagedCallersOnly] private static void TouchOrientation(nint handle, nint proxy, int id, int angle) { }
+    private static void TouchFrame(nint handle, nint proxy) { }
+    private static void TouchCancel(nint handle, nint proxy) => Owner(handle).ResetTouch();
+    private static void TouchShape(nint handle, nint proxy, int id, int major, int minor) { }
+    private static void TouchOrientation(nint handle, nint proxy, int id, int angle) { }
 }

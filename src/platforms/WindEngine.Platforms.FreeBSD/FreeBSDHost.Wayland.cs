@@ -77,7 +77,7 @@ public sealed partial class FreeBSDHost
                     app.Resize(width, height, options.Width, options.Height);
                 }
                 bool draw = active || app.RunWhenInactive;
-                if (draw) draw = app.TickAfterPump(Stopwatch.GetElapsedTime(lastFrame, now));
+                if (draw) draw = app.TickAfterPump(BclCompat.GetElapsedTime(lastFrame, now));
                 if (app.IsDisposed) break;
                 graphics.Present(draw);
                 firstFrame = false;
@@ -91,7 +91,7 @@ public sealed partial class FreeBSDHost
             if (presenting && interval == 0) continue;
             long remaining = presenting ? nextFrame - Stopwatch.GetTimestamp() : inactiveTicks;
             long waitTicks = Math.Min(remaining, eventPollTicks);
-            if (waitTicks > 0) wake.WaitOne(Stopwatch.GetElapsedTime(0, waitTicks));
+            if (waitTicks > 0) wake.WaitOne(BclCompat.GetElapsedTime(0, waitTicks));
         }
     }
 }

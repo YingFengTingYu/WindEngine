@@ -17,6 +17,13 @@ internal sealed unsafe partial class X11TextInput
     private TextInputRectangle caret;
     private NativePoint sentSpot;
 
+    private static bool HasStyle(Styles* styles, nuint preferred)
+    {
+        for (int i = 0; i < styles->Count; i++)
+            if (styles->Values[i] == preferred) return true;
+        return false;
+    }
+
     private bool OpenContext(nuint window)
     {
         Styles* styles = null;
@@ -26,9 +33,11 @@ internal sealed unsafe partial class X11TextInput
         {
             // An IM supports only the styles it advertises. Callback and position are
             // alternatives: the former paints in WindEngine, the latter in the IM.
-            foreach (nuint preferred in (ReadOnlySpan<nuint>)[0x402, 0x802, 0x404, 0x804, 0x408, 0x808, 0x810, 0x410])
+            ReadOnlySpan<nuint> preferredStyles = [0x402, 0x802, 0x404, 0x804, 0x408, 0x808, 0x810, 0x410];
+            for (int i = 0; i < preferredStyles.Length; i++)
             {
-                if (!new ReadOnlySpan<nuint>(styles->Values, styles->Count).Contains(preferred)) continue;
+                nuint preferred = BclCompat.ReadAt(preferredStyles, i);
+                if (!HasStyle(styles, preferred)) continue;
                 bool callbacks = (preferred & PreeditCallbacks) != 0;
                 bool position = (preferred & PreeditPosition) != 0;
                 ic = callbacks ? MakeCallbacks(window, preferred) :
@@ -58,10 +67,10 @@ internal sealed unsafe partial class X11TextInput
     private nint MakeCallbacks(nuint window, nuint style)
     {
         nint handle = GCHandle.ToIntPtr(self);
-        var start = new PreeditCallback(handle, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, int>)&OnPreeditStart);
-        var done = new PreeditCallback(handle, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnPreeditDone);
-        var draw = new PreeditCallback(handle, (nint)(delegate* unmanaged[Cdecl]<nint, nint, PreeditDraw*, void>)&OnPreeditDraw);
-        var move = new PreeditCallback(handle, (nint)(delegate* unmanaged[Cdecl]<nint, nint, CaretMove*, void>)&OnPreeditCaret);
+        var start = new PreeditCallback(handle, OnPreeditStartCallback);
+        var done = new PreeditCallback(handle, OnPreeditDoneCallback);
+        var draw = new PreeditCallback(handle, OnPreeditDrawCallback);
+        var move = new PreeditCallback(handle, OnPreeditCaretCallback);
         fixed (byte* s = "preeditStartCallback\0"u8, e = "preeditDoneCallback\0"u8,
                      d = "preeditDrawCallback\0"u8, c = "preeditCaretCallback\0"u8)
         {
@@ -140,12 +149,7 @@ internal sealed unsafe partial class X11TextInput
         return offset;
     }
 
-    private static int CountScalars(ReadOnlySpan<char> value)
-    {
-        int count = 0;
-        foreach (Rune ignored in value.EnumerateRunes()) count++;
-        return count;
-    }
+    private static int CountScalars(ReadOnlySpan<char> value) => FreeBSDText.CountScalars(value);
 
     private void ApplyDraw(PreeditDraw draw)
     {
@@ -153,7 +157,7 @@ internal sealed unsafe partial class X11TextInput
         int start = ScalarOffset(preedit, draw.First);
         int end = ScalarOffset(preedit, (int)Math.Min((long)draw.First + draw.Length, int.MaxValue));
         string change = Decode(draw.Text);
-        preedit = string.Concat(preedit.AsSpan(0, start), change, preedit.AsSpan(end));
+        preedit = BclCompat.Concat(preedit.AsSpan(0, start), change, preedit.AsSpan(end));
         int maximum = ScalarOffset(preedit, MaxPreeditCharacters);
         if (preedit.Length > maximum) preedit = preedit[..maximum];
         preeditCaret = Math.Clamp(draw.Caret, 0, CountScalars(preedit));
@@ -178,10 +182,11 @@ internal sealed unsafe partial class X11TextInput
         }
         ReadOnlySpan<uint> chars = text->Wide != 0 ? new(data, size) : converted[..size];
         var builder = new StringBuilder(size);
-        foreach (uint cp in chars)
+        for (int i = 0; i < chars.Length; i++)
         {
+            uint cp = BclCompat.ReadAt(chars, i);
             if (cp == 0) break;
-            if (cp <= 0x10ffff && Rune.TryCreate((int)cp, out Rune value)) builder.Append(value.ToString());
+            if (cp <= 0x10ffff && FreeBSDText.IsScalar((int)cp)) builder.Append(char.ConvertFromUtf32((int)cp));
         }
         return builder.ToString();
     }
@@ -204,23 +209,19 @@ internal sealed unsafe partial class X11TextInput
 
     // Callbacks collect a snapshot only. Notifying the engine from inside Xlib
     // could call XSetICValues back into the IM before this callback has returned.
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnPreeditStart(nint _, nint user, nint data)
     {
         Target(user)?.ClearPreedit();
         return MaxPreeditCharacters;
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnPreeditDone(nint _, nint user, nint data) => Target(user)?.ClearPreedit();
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnPreeditDraw(nint _, nint user, PreeditDraw* draw)
     {
         if (draw != null) Target(user)?.ApplyDraw(*draw);
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnPreeditCaret(nint _, nint user, CaretMove* move)
     {
         if (move != null) Target(user)?.MoveCaret(move);
@@ -254,4 +255,13 @@ internal sealed unsafe partial class X11TextInput
         [DllImport(Lib)] internal static extern void XFreeStringList(nint strings);
         [DllImport(Lib)] internal static extern void XFreeFontSet(nint display, nint fontSet);
     }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void Callback3_5(nint arg0, nint arg1, PreeditDraw* arg2);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void Callback3_6(nint arg0, nint arg1, CaretMove* arg2);
+
+    private static readonly nint OnPreeditStartCallback = FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_4(OnPreeditStart));
+    private static readonly nint OnPreeditDoneCallback = FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(OnPreeditDone));
+    private static readonly nint OnPreeditDrawCallback = FreeBSDCallbacks.Root(new Callback3_5(OnPreeditDraw));
+    private static readonly nint OnPreeditCaretCallback = FreeBSDCallbacks.Root(new Callback3_6(OnPreeditCaret));
 }

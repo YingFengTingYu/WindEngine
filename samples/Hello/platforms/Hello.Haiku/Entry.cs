@@ -1,22 +1,46 @@
+#if NETSTANDARD2_1
+using System.Globalization;
+#else
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#endif
 using WindEngine;
 using WindEngine.App;
 using WindEngine.Fonts;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Platforms.Haiku;
+#if !NETSTANDARD2_1
 using WindEngine.Samples;
+#endif
 
 namespace Hello.Haiku;
 
 public static class Entry
 {
+#if NETSTANDARD2_1
+    public static int Main(string[] args)
+    {
+        if (args.Length != 2 || args[0] != "--haiku-host-services" ||
+            !ulong.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out ulong address) ||
+            address == 0 || (IntPtr.Size == 4 && address > uint.MaxValue))
+        {
+            Console.Error.WriteLine("Launch this sample with windengine-haiku --mono.");
+            return 2;
+        }
+        return Run(unchecked((nint)(nuint)address));
+    }
+
+    private static int Run(nint services)
+#else
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     public static int Run(nint services)
+#endif
     {
         try
         {
+#if !NETSTANDARD2_1
             bool smoke = Environment.GetEnvironmentVariable("WINDENGINE_HAIKU_SMOKE") == "1";
+#endif
             var host = new HaikuHost(services, new()
             {
                 Title = "WindEngine · Haiku", ApplicationId = "windengine-hello", Width = 960, Height = 540
@@ -27,7 +51,11 @@ public static class Entry
                 host.Run(app => desktop = new DesktopSmokeApp(app));
                 return desktop?.Passed == true ? 0 : 1;
             }
+#if NETSTANDARD2_1
+            host.Run(app => new SmokeApp(app));
+#else
             host.Run(app => smoke ? new SmokeApp(app) : new HelloApp(app));
+#endif
             return 0;
         }
         catch (Exception error)

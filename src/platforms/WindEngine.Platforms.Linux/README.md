@@ -348,3 +348,32 @@ physical sound card using the optional ALSA file-PCM smoke test:
 ```sh
 python3 tests/LinuxWindowSmoke/check-alsa.py dotnet   tests/LinuxWindowSmoke/bin/Debug/net10.0/LinuxWindowSmoke.dll
 ```
+
+
+## Classic Mono
+
+The Linux backend provides both `net10.0` and `netstandard2.1`. On classic
+Mono, build with the .NET SDK, select the portable assets, and stage the
+Mono-compatible managed dependencies. The host still uses the installed
+system X11 or Wayland and the installed EGL/GL/Vulkan libraries; it does not
+add a native shim or require SDL.
+
+From the repository root, with a local X11 session:
+
+```sh
+dotnet build tests/LinuxPortableSmoke -c Release -f netstandard2.1
+app=tests/LinuxPortableSmoke/bin/Release/netstandard2.1
+python3 tools/stage-classic-mono.py "$app" --platform Linux
+mono "$app/LinuxPortableSmoke.dll" .NETStandard,Version=v2.1 X11 OpenGLES
+```
+
+Substitute `Wayland` for `X11` on a native Wayland session, or use `OpenGL`
+or `Vulkan` when the system exposes that graphics API. The smoke renders,
+reads back the expected pixel, presents and exits without user input.
+
+Validated on classic Mono 6.12 x64: X11 and a Wayland protocol fixture
+presented and read back the expected pixels with OpenGL, GLES and Vulkan.
+On X11, a local portable build of MoleWorldReloaded reached the manor and
+saved successfully with all three graphics APIs. Graphics testing used Mesa
+software rendering, not a physical GPU. The game compatibility patch is
+independent of this platform package.

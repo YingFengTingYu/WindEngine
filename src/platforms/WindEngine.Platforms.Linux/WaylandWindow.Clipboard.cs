@@ -30,23 +30,23 @@ internal sealed unsafe partial class WaylandWindow
     private bool HasClipboardFocus => keyboardFocused || pointerFocused;
 
     private static readonly nint* DataDeviceListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&NewDataOffer,
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, int, int, nint, void>)&DataDragEnter,
-        (nint)(delegate* unmanaged<nint, nint, void>)&DataDragLeave,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, int, void>)&DataDragMotion,
-        (nint)(delegate* unmanaged<nint, nint, void>)&DataDrop,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&Selection);
+        NewDataOfferAddress,
+        DataDragEnterAddress,
+        DataDragLeaveAddress,
+        DataDragMotionAddress,
+        DataDropAddress,
+        SelectionAddress);
     private static readonly nint* OfferListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&OfferMime,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&IgnoreDataAction,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&IgnoreDataAction);
+        OfferMimeAddress,
+        IgnoreDataActionAddress,
+        IgnoreDataActionAddress);
     private static readonly nint* DataSourceListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&SourceTarget,
-        (nint)(delegate* unmanaged<nint, nint, nint, int, void>)&SourceSend,
-        (nint)(delegate* unmanaged<nint, nint, void>)&SourceCanceled,
-        (nint)(delegate* unmanaged<nint, nint, void>)&IgnoreDataEvent,
-        (nint)(delegate* unmanaged<nint, nint, void>)&IgnoreDataEvent,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&IgnoreDataAction);
+        SourceTargetAddress,
+        SourceSendAddress,
+        SourceCanceledAddress,
+        IgnoreDataEventAddress,
+        IgnoreDataEventAddress,
+        IgnoreDataActionAddress);
 
     private void RefreshDataDevice()
     {
@@ -164,7 +164,14 @@ internal sealed unsafe partial class WaylandWindow
         if (offer != 0 && offers.Remove(offer)) _ = MarshalRequest(offer, 2, flags: DestroyFlag);
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void NewDataOfferCallback(nint handle, nint proxy, nint offer);
+    private static nint NewDataOfferAddress => NewDataOfferThunk.Address;
+    private static class NewDataOfferThunk
+    {
+        private static readonly NewDataOfferCallback Handler = NewDataOffer;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void NewDataOffer(nint handle, nint proxy, nint offer)
     {
         var owner = Owner(handle);
@@ -182,7 +189,14 @@ internal sealed unsafe partial class WaylandWindow
         return 0;
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OfferMimeCallback(nint handle, nint offer, nint type);
+    private static nint OfferMimeAddress => OfferMimeThunk.Address;
+    private static class OfferMimeThunk
+    {
+        private static readonly OfferMimeCallback Handler = OfferMime;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void OfferMime(nint handle, nint offer, nint type)
     {
         var owner = Owner(handle);
@@ -191,7 +205,14 @@ internal sealed unsafe partial class WaylandWindow
             owner.offers[offer] = mime;
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SelectionCallback(nint handle, nint proxy, nint offer);
+    private static nint SelectionAddress => SelectionThunk.Address;
+    private static class SelectionThunk
+    {
+        private static readonly SelectionCallback Handler = Selection;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void Selection(nint handle, nint proxy, nint offer)
     {
         var owner = Owner(handle);
@@ -201,7 +222,14 @@ internal sealed unsafe partial class WaylandWindow
         Interlocked.Increment(ref owner.selectionGeneration);
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void DataDragEnterCallback(nint handle, nint proxy, uint serial, nint target, int x, int y, nint offer);
+    private static nint DataDragEnterAddress => DataDragEnterThunk.Address;
+    private static class DataDragEnterThunk
+    {
+        private static readonly DataDragEnterCallback Handler = DataDragEnter;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void DataDragEnter(nint handle, nint proxy, uint serial, nint target, int x, int y, nint offer)
     {
         var owner = Owner(handle);
@@ -209,7 +237,14 @@ internal sealed unsafe partial class WaylandWindow
         owner.dragOffer = offer; // DnD is not a clipboard selection.
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void DataDragLeaveCallback(nint handle, nint proxy);
+    private static nint DataDragLeaveAddress => DataDragLeaveThunk.Address;
+    private static class DataDragLeaveThunk
+    {
+        private static readonly DataDragLeaveCallback Handler = DataDragLeave;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void DataDragLeave(nint handle, nint proxy)
     {
         var owner = Owner(handle);
@@ -217,20 +252,74 @@ internal sealed unsafe partial class WaylandWindow
         owner.dragOffer = 0;
     }
 
-    [UnmanagedCallersOnly] private static void DataDragMotion(nint handle, nint proxy, uint time, int x, int y) { }
-    [UnmanagedCallersOnly] private static void DataDrop(nint handle, nint proxy) { }
-    [UnmanagedCallersOnly] private static void IgnoreDataAction(nint handle, nint proxy, uint action) { }
-    [UnmanagedCallersOnly] private static void IgnoreDataEvent(nint handle, nint proxy) { }
-    [UnmanagedCallersOnly] private static void SourceTarget(nint handle, nint proxy, nint mime) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void DataDragMotionCallback(nint handle, nint proxy, uint time, int x, int y);
+    private static nint DataDragMotionAddress => DataDragMotionThunk.Address;
+    private static class DataDragMotionThunk
+    {
+        private static readonly DataDragMotionCallback Handler = DataDragMotion;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void DataDragMotion(nint handle, nint proxy, uint time, int x, int y) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void DataDropCallback(nint handle, nint proxy);
+    private static nint DataDropAddress => DataDropThunk.Address;
+    private static class DataDropThunk
+    {
+        private static readonly DataDropCallback Handler = DataDrop;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void DataDrop(nint handle, nint proxy) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void IgnoreDataActionCallback(nint handle, nint proxy, uint action);
+    private static nint IgnoreDataActionAddress => IgnoreDataActionThunk.Address;
+    private static class IgnoreDataActionThunk
+    {
+        private static readonly IgnoreDataActionCallback Handler = IgnoreDataAction;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void IgnoreDataAction(nint handle, nint proxy, uint action) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void IgnoreDataEventCallback(nint handle, nint proxy);
+    private static nint IgnoreDataEventAddress => IgnoreDataEventThunk.Address;
+    private static class IgnoreDataEventThunk
+    {
+        private static readonly IgnoreDataEventCallback Handler = IgnoreDataEvent;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void IgnoreDataEvent(nint handle, nint proxy) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SourceTargetCallback(nint handle, nint proxy, nint mime);
+    private static nint SourceTargetAddress => SourceTargetThunk.Address;
+    private static class SourceTargetThunk
+    {
+        private static readonly SourceTargetCallback Handler = SourceTarget;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void SourceTarget(nint handle, nint proxy, nint mime) { }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SourceCanceledCallback(nint handle, nint source);
+    private static nint SourceCanceledAddress => SourceCanceledThunk.Address;
+    private static class SourceCanceledThunk
+    {
+        private static readonly SourceCanceledCallback Handler = SourceCanceled;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void SourceCanceled(nint handle, nint source)
     {
         var owner = Owner(handle);
         if (owner.dataSource == source) owner.ClearSource();
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SourceSendCallback(nint handle, nint source, nint mime, int fd);
+    private static nint SourceSendAddress => SourceSendThunk.Address;
+    private static class SourceSendThunk
+    {
+        private static readonly SourceSendCallback Handler = SourceSend;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void SourceSend(nint handle, nint source, nint mime, int fd)
     {
         var owner = Owner(handle);
@@ -267,7 +356,7 @@ internal sealed unsafe partial class WaylandWindow
                 if (read == 0) return StrictUtf8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
                 if (read < 0)
                 {
-                    if (Marshal.GetLastPInvokeError() is Interrupted or WouldBlock) continue;
+                    if (Marshal.GetLastWin32Error() is Interrupted or WouldBlock) continue;
                     return null;
                 }
                 if (bytes.Length + (int)read > ClipboardLimit) return null;
@@ -293,7 +382,7 @@ internal sealed unsafe partial class WaylandWindow
                     nint write = write_pipe(fd, buffer + sent, (nuint)(bytes.Length - sent));
                     if (write < 0)
                     {
-                        if (Marshal.GetLastPInvokeError() is Interrupted or WouldBlock) continue;
+                        if (Marshal.GetLastWin32Error() is Interrupted or WouldBlock) continue;
                         break;
                     }
                     if (write == 0) break;
@@ -310,7 +399,7 @@ internal sealed unsafe partial class WaylandWindow
         {
             var slot = new PollFd { Fd = fd, Events = events };
             int ready = poll(&slot, 1, left);
-            if (ready < 0 && Marshal.GetLastPInvokeError() == Interrupted) continue;
+            if (ready < 0 && Marshal.GetLastWin32Error() == Interrupted) continue;
             // Read EOF even if only POLLHUP was reported. A disconnected reader is not writable.
             return ready > 0 && (events == Readable ? (slot.Returned & (Readable | 16)) != 0 :
                 (slot.Returned & (Writable | Broken)) == Writable);

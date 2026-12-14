@@ -83,12 +83,12 @@ internal sealed unsafe class X11Clipboard : IDisposable
     internal void Update()
     {
         if (read is { } request &&
-            (Stopwatch.GetElapsedTime(request.LastProgress) >= TimeSpan.FromSeconds(1) ||
-             Stopwatch.GetElapsedTime(request.Started) >= TimeSpan.FromSeconds(5)))
+            (BclCompat.GetElapsedTime(request.LastProgress) >= TimeSpan.FromSeconds(1) ||
+             BclCompat.GetElapsedTime(request.Started) >= TimeSpan.FromSeconds(5)))
             Complete(null);
         if (outgoing.Count != 0)
             foreach (var entry in outgoing.ToArray())
-                if (Stopwatch.GetElapsedTime(entry.Value.LastProgress) >= TimeSpan.FromSeconds(3))
+                if (BclCompat.GetElapsedTime(entry.Value.LastProgress) >= TimeSpan.FromSeconds(3))
                     DropOutgoing(entry.Key);
     }
 
@@ -168,7 +168,7 @@ internal sealed unsafe class X11Clipboard : IDisposable
             if (type != request.Target || format != 8 || count > MaximumBytes ||
                 (count > 0 && data == 0)) { Complete(null); return; }
             var bytes = new ReadOnlySpan<byte>((void*)data, (int)count);
-            Encoding encoding = type == utf8 ? Encoding.UTF8 : Encoding.Latin1;
+            Encoding encoding = type == utf8 ? Encoding.UTF8 : LinuxRuntime.Latin1;
             if (request.Stream is not { } stream)
                 Complete(encoding.GetString(bytes));
             else if (bytes.Length == 0)
@@ -217,7 +217,7 @@ internal sealed unsafe class X11Clipboard : IDisposable
             }
             else if (request.Target == utf8 || request.Target == String)
             {
-                byte[] bytes = (request.Target == utf8 ? Encoding.UTF8 : Encoding.Latin1).GetBytes(owned);
+                byte[] bytes = (request.Target == utf8 ? Encoding.UTF8 : LinuxRuntime.Latin1).GetBytes(owned);
                 var key = (request.Requestor, destination);
                 if (bytes.Length <= maxDirectBytes && !outgoing.ContainsKey(key))
                 {
@@ -286,7 +286,7 @@ internal sealed unsafe class X11Clipboard : IDisposable
         handoffWaiting = true;
         long started = Stopwatch.GetTimestamp();
         nint* ev = stackalloc nint[24];
-        while (handoffWaiting && Stopwatch.GetElapsedTime(started) < TimeSpan.FromMilliseconds(1200))
+        while (handoffWaiting && BclCompat.GetElapsedTime(started) < TimeSpan.FromMilliseconds(1200))
         {
             if (X11.XPending(display) == 0) { Thread.Sleep(3); continue; }
             X11.XNextEvent(display, ev);
@@ -355,7 +355,7 @@ internal sealed unsafe class X11Clipboard : IDisposable
             Native.XSync(display, 0);
             watched = display;
             failed = false;
-            previous = Native.XSetErrorHandler((nint)(delegate* unmanaged[Cdecl]<nint, nint, int>)&OnError);
+            previous = Native.XSetErrorHandler(OnErrorAddress);
         }
 
         internal bool Sync()
@@ -372,11 +372,14 @@ internal sealed unsafe class X11Clipboard : IDisposable
             Monitor.Exit(Gate);
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int OnErrorCallback(nint source, nint error);
+        private static readonly OnErrorCallback OnErrorHandler = OnError;
+        private static readonly nint OnErrorAddress = Marshal.GetFunctionPointerForDelegate(OnErrorHandler);
         private static int OnError(nint source, nint error)
         {
             if (source == watched) { failed = true; return 0; }
-            return previous == 0 ? 0 : ((delegate* unmanaged[Cdecl]<nint, nint, int>)previous)(source, error);
+            return previous == 0 ? 0 : Marshal.GetDelegateForFunctionPointer<OnErrorCallback>(previous)(source, error);
         }
     }
 

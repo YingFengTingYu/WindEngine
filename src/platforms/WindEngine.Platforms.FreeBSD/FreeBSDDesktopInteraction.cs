@@ -41,13 +41,13 @@ internal static partial class FreeBSDDesktopInteraction
     }
 
     private const string Gtk = "libgtk-3.so.0";
-    [LibraryImport(Gtk)] private static partial int gtk_init_check(nint argc, nint argv);
-    [LibraryImport(Gtk, StringMarshalling = StringMarshalling.Utf8)]
-    private static partial nint gtk_message_dialog_new(nint parent, int flags, int type, int buttons, string format, string text);
-    [LibraryImport(Gtk, StringMarshalling = StringMarshalling.Utf8)]
-    private static partial void gtk_window_set_title(nint window, string title);
-    [LibraryImport(Gtk)] private static partial int gtk_dialog_run(nint dialog);
-    [LibraryImport(Gtk)] private static partial void gtk_widget_destroy(nint widget);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern int gtk_init_check(nint argc, nint argv);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern nint gtk_message_dialog_new(nint parent, int flags, int type, int buttons, [MarshalAs(UnmanagedType.LPUTF8Str)] string format, [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern void gtk_window_set_title(nint window, [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern int gtk_dialog_run(nint dialog);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern void gtk_widget_destroy(nint widget);
 
     private static bool LaunchUrl(string url)
     {
@@ -65,8 +65,8 @@ internal static partial class FreeBSDDesktopInteraction
         }
     }
 
-    [LibraryImport("libgio-2.0.so.0", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial int g_app_info_launch_default_for_uri(string uri, nint context, out nint error);
-    [LibraryImport("libglib-2.0.so.0")]
-    private static partial void g_error_free(nint error);
+    [DllImport("libgio-2.0.so.0", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern int g_app_info_launch_default_for_uri([MarshalAs(UnmanagedType.LPUTF8Str)] string uri, nint context, out nint error);
+    [DllImport("libglib-2.0.so.0", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern void g_error_free(nint error);
 }

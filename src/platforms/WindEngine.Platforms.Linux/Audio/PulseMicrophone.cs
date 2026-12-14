@@ -36,7 +36,7 @@ internal sealed class PulseMicrophone : IMicrophoneCapture
 
     public int Read(Span<short> destination)
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        BclCompat.ThrowIfDisposed(Volatile.Read(ref disposed) != 0, this);
         if (Volatile.Read(ref failure) is { } error) throw new IOException("Linux microphone input stopped.", error);
         return samples.Read(destination);
     }
@@ -130,7 +130,7 @@ internal sealed class PulseMicrophone : IMicrophoneCapture
     private bool AwaitReady(nint loop, nint context, nint stream)
     {
         long start = Stopwatch.GetTimestamp();
-        while (!stop.IsSet && Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(3))
+        while (!stop.IsSet && BclCompat.GetElapsedTime(start) < TimeSpan.FromSeconds(3))
         {
             if (Native.pa_mainloop_iterate(loop, 0, out _) < 0) return false;
             int cs = Native.pa_context_get_state(context);

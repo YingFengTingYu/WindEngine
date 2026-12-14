@@ -13,6 +13,8 @@ Set-Content (Join-Path $consumer 'Directory.Build.props') '<Project />' -Encodin
 Set-Content (Join-Path $consumer 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
 # Verify that NuGet selects the matching assemblies and deploys both asset catalogs.
 $multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
+$portablePlatformPackages = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'portable-platform-packages.txt') |
+    Where-Object { Test-Path -LiteralPath (Join-Path $feed "$_.$Version.nupkg") })
 $core = Join-Path $repoRoot 'artifacts/nuget-core-consumer'
 New-Item -ItemType Directory -Path $core -Force | Out-Null
 Set-Content (Join-Path $core 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
@@ -21,6 +23,9 @@ Set-Content (Join-Path $core 'Core.csproj') @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFrameworks>netstandard2.1;net8.0;net10.0</TargetFrameworks></PropertyGroup>
   <ItemGroup><PackageReference Include="$($multiTargetPackages -join ';')" Version="$Version" /></ItemGroup>
+  <ItemGroup Condition="'$($portablePlatformPackages.Count)' != '0'">
+    <PackageReference Include="$($portablePlatformPackages -join ';')" Version="$Version" />
+  </ItemGroup>
 </Project>
 "@ -Encoding utf8NoBOM
 Set-Content (Join-Path $core 'Drawing.cs') @'
@@ -46,9 +51,13 @@ dotnet build (Join-Path $core 'Core.csproj') -p:NuGetAudit=false -v:q
 if ($LASTEXITCODE -ne 0) { throw 'Core package build failed.' }
 $targets = (Get-Content (Join-Path $core 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable).targets
 foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
-    foreach ($package in $multiTargetPackages) {
+    foreach ($package in (@($multiTargetPackages) + $portablePlatformPackages)) {
         $library = $targets[$framework]["$package/$Version"]
-        $assembly = "lib/$framework/$package.dll"
+        $assetFramework = $framework
+        if ($framework -eq 'net8.0' -and $package -in $portablePlatformPackages) {
+            $assetFramework = 'netstandard2.1'
+        }
+        $assembly = "lib/$assetFramework/$package.dll"
         if (!$library -or !$library.compile.Contains($assembly) -or !$library.runtime.Contains($assembly)) {
             throw "$package did not resolve $assembly for compilation and execution."
         }

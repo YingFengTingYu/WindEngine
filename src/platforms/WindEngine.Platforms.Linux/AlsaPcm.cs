@@ -38,7 +38,7 @@ internal sealed unsafe class AlsaPcm : IDisposable
 
     internal int Write(ReadOnlySpan<short> interleaved, int frames)
     {
-        fixed (short* data = interleaved)
+        fixed (short* data = &BclCompat.PinReadOnly(interleaved))
             return Check(Native.snd_pcm_writei(handle, data, (nuint)frames));
     }
 
@@ -58,7 +58,7 @@ internal sealed unsafe class AlsaPcm : IDisposable
 
     public void Dispose()
     {
-        nint device = Interlocked.Exchange(ref handle, 0);
+        nint device = Interlocked.Exchange(ref handle, IntPtr.Zero);
         if (device != 0)
         {
             try { Native.snd_pcm_drop(device); }

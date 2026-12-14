@@ -65,8 +65,11 @@ internal sealed class EvdevMapping
         digitalR = rightKey;
         List<int> used = [];
         ReadOnlySpan<int> selectedAxes = [0, 1, rightX, rightY, triggerL, triggerR, HatX, HatY];
-        foreach (int axis in selectedAxes)
+        for (int i = 0; i < selectedAxes.Length; i++)
+        {
+            int axis = BclCompat.ReadAt(selectedAxes, i);
             if (Bit(axes, axis) && !used.Contains(axis)) used.Add(axis);
+        }
         usedAxes = [.. used];
         HasHatX = Bit(axes, HatX);
         HasHatY = Bit(axes, HatY);
@@ -95,7 +98,7 @@ internal sealed class EvdevMapping
     private bool HasHatY { get; }
 
     internal static bool Bit(ReadOnlySpan<byte> bits, int index) =>
-        (uint)(index >> 3) < (uint)bits.Length && (bits[index >> 3] & (1 << (index & 7))) != 0;
+        (uint)(index >> 3) < (uint)bits.Length && (BclCompat.ReadAt(bits, index >> 3) & (1 << (index & 7))) != 0;
 
     internal static EvdevMapping Create(string name, ushort bus, ushort vendor, ushort product, ushort version,
         ReadOnlySpan<byte> keys, ReadOnlySpan<byte> axes)
@@ -185,13 +188,13 @@ internal sealed class EvdevMapping
     internal InputGamePadState Read(int id, ReadOnlySpan<byte> keys, ReadOnlySpan<EvdevAxis> axes)
     {
         var buttons = ReadButtons(keys);
-        if (HasHatX && axes[HatX].Value < 0) buttons |= InputGamePadButtons.DPadLeft;
-        if (HasHatX && axes[HatX].Value > 0) buttons |= InputGamePadButtons.DPadRight;
-        if (HasHatY && axes[HatY].Value < 0) buttons |= InputGamePadButtons.DPadUp;
-        if (HasHatY && axes[HatY].Value > 0) buttons |= InputGamePadButtons.DPadDown;
-        var state = new InputGamePadState(id, buttons, new(axes[0].Stick, -axes[1].Stick),
+        if (HasHatX && BclCompat.ReadAt(axes, HatX).Value < 0) buttons |= InputGamePadButtons.DPadLeft;
+        if (HasHatX && BclCompat.ReadAt(axes, HatX).Value > 0) buttons |= InputGamePadButtons.DPadRight;
+        if (HasHatY && BclCompat.ReadAt(axes, HatY).Value < 0) buttons |= InputGamePadButtons.DPadUp;
+        if (HasHatY && BclCompat.ReadAt(axes, HatY).Value > 0) buttons |= InputGamePadButtons.DPadDown;
+        var state = new InputGamePadState(id, buttons, new(BclCompat.ReadAt(axes, 0).Stick, -BclCompat.ReadAt(axes, 1).Stick),
             Trigger(axes, triggerL, Bit(keys, digitalL)), Trigger(axes, triggerR, Bit(keys, digitalR)),
-            new(axes[rightX].Stick, -axes[rightY].Stick)) { Type = type };
+            new(BclCompat.ReadAt(axes, rightX).Stick, -BclCompat.ReadAt(axes, rightY).Stick)) { Type = type };
         return MapJoyCon(state, keys);
     }
 
@@ -205,5 +208,5 @@ internal sealed class EvdevMapping
     };
 
     private static float Trigger(ReadOnlySpan<EvdevAxis> axes, int axis, bool digital) =>
-        axis >= 0 && axes[axis].Present ? axes[axis].Trigger : digital ? 1 : 0;
+        axis >= 0 && BclCompat.ReadAt(axes, axis).Present ? BclCompat.ReadAt(axes, axis).Trigger : digital ? 1 : 0;
 }

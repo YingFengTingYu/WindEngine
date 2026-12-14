@@ -58,7 +58,7 @@ internal static partial class LinuxPortalFiles
             {
                 var handle = GCHandle.Alloc(state);
                 subscription = g_dbus_connection_signal_subscribe(bus, Service, RequestInterface, "Response",
-                    0, 0, 0, &OnResponse, GCHandle.ToIntPtr(handle), &FreeState);
+                    0, 0, 0, OnResponseAddress, GCHandle.ToIntPtr(handle), FreeStateAddress);
                 if (subscription == 0) { handle.Free(); throw Unavailable(); }
             }
             finally { g_main_context_pop_thread_default(context); }
@@ -81,7 +81,7 @@ internal static partial class LinuxPortalFiles
             finally { g_variant_unref(request); }
 
             long started = Stopwatch.GetTimestamp();
-            while (Stopwatch.GetElapsedTime(started) < TimeSpan.FromMinutes(5))
+            while (BclCompat.GetElapsedTime(started) < TimeSpan.FromMinutes(5))
             {
                 cancellation.ThrowIfCancellationRequested();
                 for (int i = 0; i < 32 && g_main_context_iteration(context, 0) != 0; i++) { }
@@ -118,10 +118,16 @@ internal static partial class LinuxPortalFiles
         }
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void FreeStateCallback(nint value);
+    private static readonly FreeStateCallback FreeStateHandler = FreeState;
+    private static readonly nint FreeStateAddress = Marshal.GetFunctionPointerForDelegate(FreeStateHandler);
     private static void FreeState(nint value) => GCHandle.FromIntPtr(value).Free();
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OnResponseCallback(nint bus, nint sender, nint path, nint iface, nint name, nint args, nint user);
+    private static readonly OnResponseCallback OnResponseHandler = OnResponse;
+    private static readonly nint OnResponseAddress = Marshal.GetFunctionPointerForDelegate(OnResponseHandler);
     private static void OnResponse(nint bus, nint sender, nint path, nint iface, nint name, nint args, nint user)
     {
         try
@@ -162,12 +168,12 @@ internal static partial class LinuxPortalFiles
         .Replace("'", "\\'").Replace("\r", "\\r").Replace("\n", "\\n") + "'";
     private static PlatformNotSupportedException Unavailable() => new("The system desktop file chooser is unavailable.");
 
-    [LibraryImport(Gio, StringMarshalling = StringMarshalling.Utf8)]
-    private static unsafe partial uint g_dbus_connection_signal_subscribe(nint bus, string sender, string iface, string member,
-        nint path, nint arg0, uint flags, delegate* unmanaged[Cdecl]<nint,nint,nint,nint,nint,nint,nint,void> callback,
-        nint data, delegate* unmanaged[Cdecl]<nint,void> destroy);
-    [LibraryImport(Gio)] private static partial void g_dbus_connection_signal_unsubscribe(nint bus, uint subscription);
-    [LibraryImport(GLib, StringMarshalling = StringMarshalling.Utf8)]
-    private static partial nint g_variant_lookup_value(nint dictionary, string key, nint type);
-    [LibraryImport(GLib)] private static partial nuint g_variant_n_children(nint value);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    private static unsafe extern uint g_dbus_connection_signal_subscribe(nint bus, string sender, string iface, string member,
+        nint path, nint arg0, uint flags, nint callback,
+        nint data, nint destroy);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl)] private static extern void g_dbus_connection_signal_unsubscribe(nint bus, uint subscription);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    private static extern nint g_variant_lookup_value(nint dictionary, string key, nint type);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl)] private static extern nuint g_variant_n_children(nint value);
 }

@@ -37,16 +37,16 @@ internal sealed unsafe partial class WaylandWindow
     }
 
     private static readonly nint* OutputListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, int, int, int, int, int, nint, nint, int, void>)&OutputGeometry,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, int, int, void>)&OutputMode,
-        (nint)(delegate* unmanaged<nint, nint, void>)&OutputDone,
-        (nint)(delegate* unmanaged<nint, nint, int, void>)&OutputScale,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&IgnoreOutputLabel,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&IgnoreOutputLabel);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback10_1(OutputGeometry)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback6_1(OutputMode)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(OutputDone)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_3(OutputScale)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(IgnoreOutputLabel)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(IgnoreOutputLabel)));
     // wl_surface is currently bound at <= v4. The only events at this version are enter/leave.
     private static readonly nint* WlSurfaceListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&SurfaceEnterOutput,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&SurfaceLeaveOutput);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(SurfaceEnterOutput)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(SurfaceLeaveOutput)));
 
     private void RefreshOutputs()
     {
@@ -102,7 +102,7 @@ internal sealed unsafe partial class WaylandWindow
     }
 
     private static readonly nint* FractionalListener =
-        Listener((nint)(delegate* unmanaged<nint,nint,uint,void>)&PreferredScale);
+        Listener(FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(PreferredScale)));
 
     private void CreateFractionalScale()
     {
@@ -114,7 +114,6 @@ internal sealed unsafe partial class WaylandWindow
         Listen(fractionalScale, FractionalListener);
     }
 
-    [UnmanagedCallersOnly]
     private static void PreferredScale(nint handle, nint proxy, uint units)
     {
         if (units == 0 || units > 8 * ScaleUnits) return;
@@ -157,21 +156,18 @@ internal sealed unsafe partial class WaylandWindow
         visibleOutputs.Clear();
     }
 
-    [UnmanagedCallersOnly]
     private static void SurfaceEnterOutput(nint handle, nint proxy, nint output)
     {
         var owner = Owner(handle);
         if (owner.outputs.ContainsKey(output) && owner.visibleOutputs.Add(output)) owner.ChooseOutput();
     }
 
-    [UnmanagedCallersOnly]
     private static void SurfaceLeaveOutput(nint handle, nint proxy, nint output)
     {
         var owner = Owner(handle);
         if (owner.visibleOutputs.Remove(output)) owner.ChooseOutput();
     }
 
-    [UnmanagedCallersOnly]
     private static void OutputGeometry(nint handle, nint proxy, int x, int y, int physicalWidth, int physicalHeight,
         int subpixel, nint make, nint model, int transform)
     {
@@ -180,7 +176,6 @@ internal sealed unsafe partial class WaylandWindow
         output.PendingTransform = transform;
         if (wl_proxy_get_version(proxy) < 2) { output.Commit(); owner.ChooseOutput(); }
     }
-    [UnmanagedCallersOnly]
     private static void OutputMode(nint handle, nint proxy, uint flags, int width, int height, int refresh)
     {
         var owner = Owner(handle);
@@ -188,14 +183,12 @@ internal sealed unsafe partial class WaylandWindow
         (output.PendingWidth, output.PendingHeight) = (width, height);
         if (wl_proxy_get_version(proxy) < 2) { output.Commit(); owner.ChooseOutput(); }
     }
-    [UnmanagedCallersOnly] private static void IgnoreOutputLabel(nint handle, nint proxy, nint label) { }
-    [UnmanagedCallersOnly]
+    private static void IgnoreOutputLabel(nint handle, nint proxy, nint label) { }
     private static void OutputScale(nint handle, nint proxy, int scale)
     {
         if (Owner(handle).outputs.TryGetValue(proxy, out var output))
             output.PendingScale = Math.Clamp(scale, 1, 8);
     }
-    [UnmanagedCallersOnly]
     private static void OutputDone(nint handle, nint proxy)
     {
         var owner = Owner(handle);

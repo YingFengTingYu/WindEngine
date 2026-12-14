@@ -51,7 +51,7 @@ internal sealed partial class WaylandEglWindow : IDisposable
         }
     }
 
-    [LibraryImport(Lib)] private static partial nint wl_egl_window_create(nint surface, int width, int height);
-    [LibraryImport(Lib)] private static partial void wl_egl_window_destroy(nint window);
-    [LibraryImport(Lib)] private static partial void wl_egl_window_resize(nint window, int width, int height, int dx, int dy);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] private static extern nint wl_egl_window_create(nint surface, int width, int height);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] private static extern void wl_egl_window_destroy(nint window);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] private static extern void wl_egl_window_resize(nint window, int width, int height, int dx, int dy);
 }

@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;netstandard2.1</TargetFrameworks>
     <Description>Native Haiku desktop platform for WindEngine, using the Haiku Application and OpenGL kits.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
     <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
-    <None Remove="README.md;native/host.cpp;native/host.h;native/joystick.h;native/microphone.cpp;native/microphone.h;native/Makefile" />
+    <None Remove="README.md;native/host.cpp;native/host.h;native/mono-host.h;native/joystick.h;native/microphone.cpp;native/microphone.h;native/Makefile" />
     <None Include="README.md" Pack="true" PackagePath="README.md" />
-    <None Include="native/host.cpp;native/host.h;native/joystick.h;native/microphone.cpp;native/microphone.h;native/Makefile" Pack="true" PackagePath="build/haiku/" />
+    <None Include="native/host.cpp;native/host.h;native/mono-host.h;native/joystick.h;native/microphone.cpp;native/microphone.h;native/Makefile" Pack="true" PackagePath="build/haiku/" />
   </ItemGroup>
 </Project>

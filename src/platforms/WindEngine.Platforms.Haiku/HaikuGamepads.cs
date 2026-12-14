@@ -78,7 +78,7 @@ internal sealed unsafe class HaikuGamepads(HaikuNative native, Func<HaikuGamepad
                 device = new(mapping, Describe(info, mapping));
                 devices.Add(s->Id, device);
             }
-            result[i] = ToState(s, device.Mapping);
+            result.SetSlot(i, ToState(s, device.Mapping));
         }
 
         foreach (int id in devices.Keys)

@@ -1,4 +1,5 @@
 #include "host.h"
+#include "mono-host.h"
 #include "joystick.h"
 #include "microphone.h"
 
@@ -838,13 +839,14 @@ int smoke()
 
 class Launcher final : public BApplication {
 public:
-    explicit Launcher(char** arguments, bool nativeSmoke)
-        : BApplication("application/x-vnd.WindEngine-Game"), args(arguments), nativeSmoke(nativeSmoke) {}
+    explicit Launcher(char** arguments, bool nativeSmoke, bool monoMode)
+        : BApplication("application/x-vnd.WindEngine-Game"), args(arguments), nativeSmoke(nativeSmoke), monoMode(monoMode) {}
 
     void ReadyToRun() override
     {
         worker = std::thread([this] {
             if (nativeSmoke) result = smoke();
+            else if (monoMode) result = wind_haiku_run_mono(args[2], args[3], &services);
             else {
                 auto entry = load_game(args);
                 result = entry ? entry(&services) : 1;
@@ -927,6 +929,7 @@ private:
     BFilePanel* panel = nullptr;
     char** args;
     bool nativeSmoke;
+    bool monoMode;
     std::thread worker;
     std::atomic<bool> done{false};
 };
@@ -935,8 +938,10 @@ private:
 int main(int argc, char** argv)
 {
     bool nativeSmoke = argc == 2 && std::strcmp(argv[1], "--native-smoke") == 0;
-    if (argc != 6 && !nativeSmoke) {
+    bool monoMode = argc > 1 && std::strcmp(argv[1], "--mono") == 0;
+    if (monoMode ? argc != 4 : (argc != 6 && !nativeSmoke)) {
         std::fprintf(stderr, "Usage: %s /absolute/libhostfxr.so /absolute/Game.runtimeconfig.json /absolute/Game.dll 'Type, Game' Method\n", argv[0]);
+        std::fprintf(stderr, "   or: %s --mono /absolute/libmonosgen-2.0.so.1 /absolute/Game.Mono.exe\n", argv[0]);
         return 2;
     }
     glLibrary = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);
@@ -944,7 +949,7 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "Cannot open Haiku OpenGL Kit: %s\n", dlerror());
         return 1;
     }
-    Launcher app(argv, nativeSmoke);
+    Launcher app(argv, nativeSmoke, monoMode);
     app.Run();
     return app.result;
 }

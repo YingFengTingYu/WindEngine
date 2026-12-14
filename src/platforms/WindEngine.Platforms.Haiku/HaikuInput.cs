@@ -1,6 +1,8 @@
 using System.Text;
 using WindEngine.Input;
 
+using WindEngine.Compatibility;
+
 namespace WindEngine.Platforms.Haiku;
 
 internal sealed unsafe class HaikuInput(HaikuNative native, Func<HaikuGamepadDevice, HaikuGamepadMapping> mapGamepad) : IInputSource, ITextInputHandler, IClipboardHandler
@@ -86,7 +88,7 @@ internal sealed unsafe class HaikuInput(HaikuNative native, Func<HaikuGamepadDev
     internal static int Utf8OffsetToUtf16(ReadOnlySpan<byte> utf8, int offset)
     {
         offset = Math.Clamp(offset, 0, utf8.Length);
-        while (offset > 0 && offset < utf8.Length && (utf8[offset] & 0xc0) == 0x80) offset--;
+        while (offset > 0 && offset < utf8.Length && (BclCompat.ReadAt(utf8, offset) & 0xc0) == 0x80) offset--;
         return Encoding.UTF8.GetCharCount(utf8[..offset]);
     }
 

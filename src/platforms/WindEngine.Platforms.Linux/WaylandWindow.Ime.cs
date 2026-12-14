@@ -20,12 +20,12 @@ internal sealed unsafe partial class WaylandWindow
     private uint imeDeleteBefore, imeDeleteAfter;
 
     private static readonly nint* TextInputListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&ImeEnter,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&ImeLeave,
-        (nint)(delegate* unmanaged<nint, nint, nint, int, int, void>)&ImePreedit,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&ImeCommit,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, void>)&ImeDelete,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&ImeDone);
+        ImeEnterAddress,
+        ImeLeaveAddress,
+        ImePreeditAddress,
+        ImeCommitAddress,
+        ImeDeleteAddress,
+        ImeDoneAddress);
 
     private void RefreshIme()
     {
@@ -138,7 +138,7 @@ internal sealed unsafe partial class WaylandWindow
             if (!changed) break;
         }
         ReadOnlySpan<char> slice = text.AsSpan(start, end - start);
-        if (slice.Contains('\0')) return new(null, 0, 0, hints, 0, caret);
+        if (slice.IndexOf('\0') >= 0) return new(null, 0, 0, hints, 0, caret);
         return new(slice.ToString(), Encoding.UTF8.GetByteCount(text.AsSpan(start, state.SelectionCaret - start)),
             Encoding.UTF8.GetByteCount(text.AsSpan(start, state.SelectionAnchor - start)), hints, 0, caret);
     }
@@ -195,7 +195,14 @@ internal sealed unsafe partial class WaylandWindow
         imeDeleteBefore = imeDeleteAfter = 0;
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ImeEnterCallback(nint handle, nint proxy, nint target);
+    private static nint ImeEnterAddress => ImeEnterThunk.Address;
+    private static class ImeEnterThunk
+    {
+        private static readonly ImeEnterCallback Handler = ImeEnter;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void ImeEnter(nint handle, nint proxy, nint target)
     {
         var owner = Owner(handle);
@@ -203,14 +210,28 @@ internal sealed unsafe partial class WaylandWindow
         owner.imeFocused = target == owner.surface;
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ImeLeaveCallback(nint handle, nint proxy, nint target);
+    private static nint ImeLeaveAddress => ImeLeaveThunk.Address;
+    private static class ImeLeaveThunk
+    {
+        private static readonly ImeLeaveCallback Handler = ImeLeave;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void ImeLeave(nint handle, nint proxy, nint target)
     {
         var owner = Owner(handle);
         if (target == owner.surface) owner.ExitImeFocus();
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ImePreeditCallback(nint handle, nint proxy, nint text, int start, int end);
+    private static nint ImePreeditAddress => ImePreeditThunk.Address;
+    private static class ImePreeditThunk
+    {
+        private static readonly ImePreeditCallback Handler = ImePreedit;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void ImePreedit(nint handle, nint proxy, nint text, int start, int end)
     {
         var owner = Owner(handle);
@@ -219,11 +240,25 @@ internal sealed unsafe partial class WaylandWindow
         owner.imePendingCursorEnd = end;
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ImeCommitCallback(nint handle, nint proxy, nint text);
+    private static nint ImeCommitAddress => ImeCommitThunk.Address;
+    private static class ImeCommitThunk
+    {
+        private static readonly ImeCommitCallback Handler = ImeCommit;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void ImeCommit(nint handle, nint proxy, nint text) =>
         Owner(handle).imePendingCommit = Marshal.PtrToStringUTF8(text);
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ImeDeleteCallback(nint handle, nint proxy, uint before, uint after);
+    private static nint ImeDeleteAddress => ImeDeleteThunk.Address;
+    private static class ImeDeleteThunk
+    {
+        private static readonly ImeDeleteCallback Handler = ImeDelete;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void ImeDelete(nint handle, nint proxy, uint before, uint after)
     {
         var owner = Owner(handle);
@@ -231,7 +266,14 @@ internal sealed unsafe partial class WaylandWindow
         owner.imeDeleteAfter = after;
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ImeDoneCallback(nint handle, nint proxy, uint serial);
+    private static nint ImeDoneAddress => ImeDoneThunk.Address;
+    private static class ImeDoneThunk
+    {
+        private static readonly ImeDoneCallback Handler = ImeDone;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void ImeDone(nint handle, nint proxy, uint serial) => Owner(handle).FinishImeBatch(serial);
 
     private void FinishImeBatch(uint serial)

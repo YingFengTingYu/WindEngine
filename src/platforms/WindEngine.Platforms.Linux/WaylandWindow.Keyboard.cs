@@ -18,12 +18,12 @@ internal sealed unsafe partial class WaylandWindow
     private long repeatAt;
 
     private static readonly nint* KeyboardListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, uint, int, uint, void>)&KeyboardKeymap,
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, WlArray*, void>)&KeyboardEnter,
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, void>)&KeyboardLeave,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, uint, uint, void>)&KeyboardKey,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, uint, uint, uint, void>)&KeyboardModifiers,
-        (nint)(delegate* unmanaged<nint, nint, int, int, void>)&KeyboardRepeatInfo);
+        KeyboardKeymapAddress,
+        KeyboardEnterAddress,
+        KeyboardLeaveAddress,
+        KeyboardKeyAddress,
+        KeyboardModifiersAddress,
+        KeyboardRepeatInfoAddress);
 
     private void ResetKeyboard()
     {
@@ -57,7 +57,14 @@ internal sealed unsafe partial class WaylandWindow
         if (xkbKeymap != 0) { xkb_keymap_unref(xkbKeymap); xkbKeymap = 0; }
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardKeymapCallback(nint handle, nint proxy, uint format, int fd, uint size);
+    private static nint KeyboardKeymapAddress => KeyboardKeymapThunk.Address;
+    private static class KeyboardKeymapThunk
+    {
+        private static readonly KeyboardKeymapCallback Handler = KeyboardKeymap;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void KeyboardKeymap(nint handle, nint proxy, uint format, int fd, uint size)
     {
         WaylandWindow window = Owner(handle);
@@ -79,7 +86,7 @@ internal sealed unsafe partial class WaylandWindow
                 while (read < bytes.Length)
                 {
                     nint count = pread(fd, data + read, (nuint)(bytes.Length - read), read);
-                    if (count < 0 && Marshal.GetLastPInvokeError() == Interrupted) continue;
+                    if (count < 0 && Marshal.GetLastWin32Error() == Interrupted) continue;
                     if (count <= 0) return;
                     read += (int)count;
                 }
@@ -96,7 +103,14 @@ internal sealed unsafe partial class WaylandWindow
         finally { if (fd >= 0) _ = close(fd); }
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardEnterCallback(nint handle, nint proxy, uint serial, nint target, WlArray* pressed);
+    private static nint KeyboardEnterAddress => KeyboardEnterThunk.Address;
+    private static class KeyboardEnterThunk
+    {
+        private static readonly KeyboardEnterCallback Handler = KeyboardEnter;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void KeyboardEnter(nint handle, nint proxy, uint serial, nint target, WlArray* pressed)
     {
         WaylandWindow window = Owner(handle);
@@ -107,7 +121,14 @@ internal sealed unsafe partial class WaylandWindow
             window.UpdateKey(pressed->Data[i], true);
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardLeaveCallback(nint handle, nint proxy, uint serial, nint target);
+    private static nint KeyboardLeaveAddress => KeyboardLeaveThunk.Address;
+    private static class KeyboardLeaveThunk
+    {
+        private static readonly KeyboardLeaveCallback Handler = KeyboardLeave;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void KeyboardLeave(nint handle, nint proxy, uint serial, nint target)
     {
         WaylandWindow window = Owner(handle);
@@ -119,7 +140,14 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardKeyCallback(nint handle, nint proxy, uint serial, uint time, uint code, uint state);
+    private static nint KeyboardKeyAddress => KeyboardKeyThunk.Address;
+    private static class KeyboardKeyThunk
+    {
+        private static readonly KeyboardKeyCallback Handler = KeyboardKey;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void KeyboardKey(nint handle, nint proxy, uint serial, uint time, uint code, uint state)
     {
         WaylandWindow window = Owner(handle);
@@ -139,14 +167,28 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardModifiersCallback(nint handle, nint proxy, uint serial, uint depressed, uint latched, uint locked, uint group);
+    private static nint KeyboardModifiersAddress => KeyboardModifiersThunk.Address;
+    private static class KeyboardModifiersThunk
+    {
+        private static readonly KeyboardModifiersCallback Handler = KeyboardModifiers;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void KeyboardModifiers(nint handle, nint proxy, uint serial, uint depressed, uint latched, uint locked, uint group)
     {
         WaylandWindow window = Owner(handle);
         if (window.xkbState != 0) _ = xkb_state_update_mask(window.xkbState, depressed, latched, locked, 0, 0, group);
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void KeyboardRepeatInfoCallback(nint handle, nint proxy, int rate, int delay);
+    private static nint KeyboardRepeatInfoAddress => KeyboardRepeatInfoThunk.Address;
+    private static class KeyboardRepeatInfoThunk
+    {
+        private static readonly KeyboardRepeatInfoCallback Handler = KeyboardRepeatInfo;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void KeyboardRepeatInfo(nint handle, nint proxy, int rate, int delay)
     {
         var window = Owner(handle);

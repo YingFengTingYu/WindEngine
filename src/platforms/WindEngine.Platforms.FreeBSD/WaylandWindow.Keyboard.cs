@@ -18,12 +18,12 @@ internal sealed unsafe partial class WaylandWindow
     private long repeatAt;
 
     private static readonly nint* KeyboardListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, uint, int, uint, void>)&KeyboardKeymap,
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, WlArray*, void>)&KeyboardEnter,
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, void>)&KeyboardLeave,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, uint, uint, void>)&KeyboardKey,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, uint, uint, uint, void>)&KeyboardModifiers,
-        (nint)(delegate* unmanaged<nint, nint, int, int, void>)&KeyboardRepeatInfo);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback5_7(KeyboardKeymap)),
+        FreeBSDCallbacks.Root(new Callback5_8(KeyboardEnter)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_3(KeyboardLeave)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback6_3(KeyboardKey)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback7_3(KeyboardModifiers)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_2(KeyboardRepeatInfo)));
 
     private void ResetKeyboard()
     {
@@ -57,7 +57,6 @@ internal sealed unsafe partial class WaylandWindow
         if (xkbKeymap != 0) { xkb_keymap_unref(xkbKeymap); xkbKeymap = 0; }
     }
 
-    [UnmanagedCallersOnly]
     private static void KeyboardKeymap(nint handle, nint proxy, uint format, int fd, uint size)
     {
         WaylandWindow window = Owner(handle);
@@ -79,7 +78,7 @@ internal sealed unsafe partial class WaylandWindow
                 while (read < bytes.Length)
                 {
                     nint count = pread(fd, data + read, (nuint)(bytes.Length - read), read);
-                    if (count < 0 && Marshal.GetLastPInvokeError() == Interrupted) continue;
+                    if (count < 0 && FreeBSDInterop.LastError() == Interrupted) continue;
                     if (count <= 0) return;
                     read += (int)count;
                 }
@@ -96,7 +95,6 @@ internal sealed unsafe partial class WaylandWindow
         finally { if (fd >= 0) _ = close(fd); }
     }
 
-    [UnmanagedCallersOnly]
     private static void KeyboardEnter(nint handle, nint proxy, uint serial, nint target, WlArray* pressed)
     {
         WaylandWindow window = Owner(handle);
@@ -107,7 +105,6 @@ internal sealed unsafe partial class WaylandWindow
             window.UpdateKey(pressed->Data[i], true);
     }
 
-    [UnmanagedCallersOnly]
     private static void KeyboardLeave(nint handle, nint proxy, uint serial, nint target)
     {
         WaylandWindow window = Owner(handle);
@@ -119,7 +116,6 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [UnmanagedCallersOnly]
     private static void KeyboardKey(nint handle, nint proxy, uint serial, uint time, uint code, uint state)
     {
         WaylandWindow window = Owner(handle);
@@ -139,14 +135,12 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [UnmanagedCallersOnly]
     private static void KeyboardModifiers(nint handle, nint proxy, uint serial, uint depressed, uint latched, uint locked, uint group)
     {
         WaylandWindow window = Owner(handle);
         if (window.xkbState != 0) _ = xkb_state_update_mask(window.xkbState, depressed, latched, locked, 0, 0, group);
     }
 
-    [UnmanagedCallersOnly]
     private static void KeyboardRepeatInfo(nint handle, nint proxy, int rate, int delay)
     {
         var window = Owner(handle);

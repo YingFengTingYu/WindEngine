@@ -66,9 +66,9 @@ internal abstract class X11GraphicsSession : IDisposable
 
         internal VulkanSession(FreeBSDHost host, nint display, nuint window)
         {
-            loader = NativeLibrary.Load("libvulkan.so.1");
+            loader = FreeBSDInterop.Load("libvulkan.so.1");
             try { driver = new VulkanGraphicsDriver(host, loader, new XlibVulkanSurface(display, window)); }
-            catch { NativeLibrary.Free(loader); throw; }
+            catch { FreeBSDInterop.Free(loader); throw; }
         }
 
         internal override IGraphicsDriver Driver => driver;
@@ -82,7 +82,7 @@ internal abstract class X11GraphicsSession : IDisposable
             if (library == 0) return;
             loader = 0;
             try { driver.Dispose(); }
-            finally { NativeLibrary.Free(library); }
+            finally { FreeBSDInterop.Free(library); }
         }
     }
 
@@ -100,12 +100,15 @@ internal abstract class X11GraphicsSession : IDisposable
             // Native Window is an unsigned long; opaque VkSurfaceKHR uses a 64-bit slot.
             CreateInfo info = new() { Type = 1000004000, Display = display, Window = window };
             ulong result = 0;
-            var create = (delegate* unmanaged[Cdecl]<nint, CreateInfo*, nint, ulong*, int>)address;
+            var create = Marshal.GetDelegateForFunctionPointer<CreateSurfaceProc>(address);
             int status = create(instance, &info, 0, &result);
             if (status != 0 || result == 0)
                 throw new InvalidOperationException($"vkCreateXlibSurfaceKHR failed (VkResult {status}).");
             return result;
         }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int CreateSurfaceProc(nint instance, CreateInfo* info, nint allocator, ulong* surface);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct CreateInfo

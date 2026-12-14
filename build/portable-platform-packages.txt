@@ -1,0 +1,3 @@
+WindEngine.Platforms.Linux
+WindEngine.Platforms.FreeBSD
+WindEngine.Platforms.Haiku

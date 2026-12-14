@@ -7,6 +7,8 @@ namespace WindEngine.Platforms.Linux;
 
 internal sealed unsafe partial class X11TextInput
 {
+    private static readonly nuint[] PreferredInputStyles = [0x402, 0x802, 0x404, 0x804, 0x408, 0x808, 0x810, 0x410];
+
     private const nuint PreeditCallbacks = 0x002, PreeditPosition = 0x004;
     private const int MaxPreeditCharacters = 4096;
     private nint fontSet;
@@ -20,15 +22,15 @@ internal sealed unsafe partial class X11TextInput
     private bool OpenContext(nuint window)
     {
         Styles* styles = null;
-        fixed (byte* name = "queryInputStyle\0"u8)
+        fixed (byte* name = &BclCompat.PinReadOnly("queryInputStyle\0"u8))
             if (Native.XGetIMValues(im, name, &styles, 0) != 0 || styles == null) return false;
         try
         {
             // An IM supports only the styles it advertises. Callback and position are
             // alternatives: the former paints in WindEngine, the latter in the IM.
-            foreach (nuint preferred in (ReadOnlySpan<nuint>)[0x402, 0x802, 0x404, 0x804, 0x408, 0x808, 0x810, 0x410])
+            foreach (nuint preferred in PreferredInputStyles)
             {
-                if (!new ReadOnlySpan<nuint>(styles->Values, styles->Count).Contains(preferred)) continue;
+                if (new ReadOnlySpan<nuint>(styles->Values, styles->Count).IndexOf(preferred) < 0) continue;
                 bool callbacks = (preferred & PreeditCallbacks) != 0;
                 bool position = (preferred & PreeditPosition) != 0;
                 ic = callbacks ? MakeCallbacks(window, preferred) :
@@ -47,8 +49,8 @@ internal sealed unsafe partial class X11TextInput
     {
         try
         {
-            fixed (byte* key = "inputStyle\0"u8, client = "clientWindow\0"u8,
-                         focus = "focusWindow\0"u8, preeditName = "preeditAttributes\0"u8)
+            fixed (byte* key = &BclCompat.PinReadOnly("inputStyle\0"u8), client = &BclCompat.PinReadOnly("clientWindow\0"u8),
+                         focus = &BclCompat.PinReadOnly("focusWindow\0"u8), preeditName = &BclCompat.PinReadOnly("preeditAttributes\0"u8))
                 return PreeditNative.XCreateIC(im, key, style, client, window, focus, window,
                     attributes != 0 ? preeditName : null, attributes, 0);
         }
@@ -58,12 +60,12 @@ internal sealed unsafe partial class X11TextInput
     private nint MakeCallbacks(nuint window, nuint style)
     {
         nint handle = GCHandle.ToIntPtr(self);
-        var start = new PreeditCallback(handle, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, int>)&OnPreeditStart);
-        var done = new PreeditCallback(handle, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&OnPreeditDone);
-        var draw = new PreeditCallback(handle, (nint)(delegate* unmanaged[Cdecl]<nint, nint, PreeditDraw*, void>)&OnPreeditDraw);
-        var move = new PreeditCallback(handle, (nint)(delegate* unmanaged[Cdecl]<nint, nint, CaretMove*, void>)&OnPreeditCaret);
-        fixed (byte* s = "preeditStartCallback\0"u8, e = "preeditDoneCallback\0"u8,
-                     d = "preeditDrawCallback\0"u8, c = "preeditCaretCallback\0"u8)
+        var start = new PreeditCallback(handle, OnPreeditStartAddress);
+        var done = new PreeditCallback(handle, OnPreeditDoneAddress);
+        var draw = new PreeditCallback(handle, OnPreeditDrawAddress);
+        var move = new PreeditCallback(handle, OnPreeditCaretAddress);
+        fixed (byte* s = &BclCompat.PinReadOnly("preeditStartCallback\0"u8), e = &BclCompat.PinReadOnly("preeditDoneCallback\0"u8),
+                     d = &BclCompat.PinReadOnly("preeditDrawCallback\0"u8), c = &BclCompat.PinReadOnly("preeditCaretCallback\0"u8))
         {
             nint list = PreeditNative.ListCallbacks(0, s, &start, e, &done, d, &draw, c, &move, 0);
             // The nested list retains pointers; consume it before these stack values expire.
@@ -80,7 +82,7 @@ internal sealed unsafe partial class X11TextInput
             if (fontSet == 0) return 0;
         }
         NativePoint spot = ToSpot(caret);
-        fixed (byte* font = "fontSet\0"u8, name = "spotLocation\0"u8)
+        fixed (byte* font = &BclCompat.PinReadOnly("fontSet\0"u8), name = &BclCompat.PinReadOnly("spotLocation\0"u8))
         {
             nint list = PreeditNative.ListPosition(0, font, fontSet, name, &spot, 0);
             return list == 0 ? 0 : CreateStyled(window, style, list);
@@ -96,7 +98,7 @@ internal sealed unsafe partial class X11TextInput
         spotSent = true;
         // Some IMs accept spotLocation also with callbacks. An IM rejecting it
         // still provides inline preedit; it controls its own candidate layout.
-        fixed (byte* name = "spotLocation\0"u8, preeditName = "preeditAttributes\0"u8)
+        fixed (byte* name = &BclCompat.PinReadOnly("spotLocation\0"u8), preeditName = &BclCompat.PinReadOnly("preeditAttributes\0"u8))
         {
             nint list = PreeditNative.ListSpot(0, name, &spot, 0);
             if (list == 0) return;
@@ -140,12 +142,7 @@ internal sealed unsafe partial class X11TextInput
         return offset;
     }
 
-    private static int CountScalars(ReadOnlySpan<char> value)
-    {
-        int count = 0;
-        foreach (Rune ignored in value.EnumerateRunes()) count++;
-        return count;
-    }
+    private static int CountScalars(ReadOnlySpan<char> value) => LinuxText.CountScalars(value);
 
     private void ApplyDraw(PreeditDraw draw)
     {
@@ -153,7 +150,7 @@ internal sealed unsafe partial class X11TextInput
         int start = ScalarOffset(preedit, draw.First);
         int end = ScalarOffset(preedit, (int)Math.Min((long)draw.First + draw.Length, int.MaxValue));
         string change = Decode(draw.Text);
-        preedit = string.Concat(preedit.AsSpan(0, start), change, preedit.AsSpan(end));
+        preedit = BclCompat.Concat(preedit.AsSpan(0, start), change, preedit.AsSpan(end));
         int maximum = ScalarOffset(preedit, MaxPreeditCharacters);
         if (preedit.Length > maximum) preedit = preedit[..maximum];
         preeditCaret = Math.Clamp(draw.Caret, 0, CountScalars(preedit));
@@ -178,10 +175,11 @@ internal sealed unsafe partial class X11TextInput
         }
         ReadOnlySpan<uint> chars = text->Wide != 0 ? new(data, size) : converted[..size];
         var builder = new StringBuilder(size);
-        foreach (uint cp in chars)
+        for (int i = 0; i < chars.Length; i++)
         {
+            uint cp = BclCompat.ReadAt(chars, i);
             if (cp == 0) break;
-            if (cp <= 0x10ffff && Rune.TryCreate((int)cp, out Rune value)) builder.Append(value.ToString());
+            if (cp <= 0x10ffff && LinuxText.IsScalar((int)cp)) builder.Append(char.ConvertFromUtf32((int)cp));
         }
         return builder.ToString();
     }
@@ -204,23 +202,35 @@ internal sealed unsafe partial class X11TextInput
 
     // Callbacks collect a snapshot only. Notifying the engine from inside Xlib
     // could call XSetICValues back into the IM before this callback has returned.
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int OnPreeditStartCallback(nint _, nint user, nint data);
+    private static readonly OnPreeditStartCallback OnPreeditStartHandler = OnPreeditStart;
+    private static readonly nint OnPreeditStartAddress = Marshal.GetFunctionPointerForDelegate(OnPreeditStartHandler);
     private static int OnPreeditStart(nint _, nint user, nint data)
     {
         Target(user)?.ClearPreedit();
         return MaxPreeditCharacters;
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OnPreeditDoneCallback(nint _, nint user, nint data);
+    private static readonly OnPreeditDoneCallback OnPreeditDoneHandler = OnPreeditDone;
+    private static readonly nint OnPreeditDoneAddress = Marshal.GetFunctionPointerForDelegate(OnPreeditDoneHandler);
     private static void OnPreeditDone(nint _, nint user, nint data) => Target(user)?.ClearPreedit();
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OnPreeditDrawCallback(nint _, nint user, PreeditDraw* draw);
+    private static readonly OnPreeditDrawCallback OnPreeditDrawHandler = OnPreeditDraw;
+    private static readonly nint OnPreeditDrawAddress = Marshal.GetFunctionPointerForDelegate(OnPreeditDrawHandler);
     private static void OnPreeditDraw(nint _, nint user, PreeditDraw* draw)
     {
         if (draw != null) Target(user)?.ApplyDraw(*draw);
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OnPreeditCaretCallback(nint _, nint user, CaretMove* move);
+    private static readonly OnPreeditCaretCallback OnPreeditCaretHandler = OnPreeditCaret;
+    private static readonly nint OnPreeditCaretAddress = Marshal.GetFunctionPointerForDelegate(OnPreeditCaretHandler);
     private static void OnPreeditCaret(nint _, nint user, CaretMove* move)
     {
         if (move != null) Target(user)?.MoveCaret(move);

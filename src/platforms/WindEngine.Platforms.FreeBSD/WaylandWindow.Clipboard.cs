@@ -30,23 +30,23 @@ internal sealed unsafe partial class WaylandWindow
     private bool HasClipboardFocus => keyboardFocused || pointerFocused;
 
     private static readonly nint* DataDeviceListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&NewDataOffer,
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, int, int, nint, void>)&DataDragEnter,
-        (nint)(delegate* unmanaged<nint, nint, void>)&DataDragLeave,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, int, void>)&DataDragMotion,
-        (nint)(delegate* unmanaged<nint, nint, void>)&DataDrop,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&Selection);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(NewDataOffer)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback7_1(DataDragEnter)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(DataDragLeave)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback5_1(DataDragMotion)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(DataDrop)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(Selection)));
     private static readonly nint* OfferListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&OfferMime,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&IgnoreDataAction,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&IgnoreDataAction);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(OfferMime)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(IgnoreDataAction)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(IgnoreDataAction)));
     private static readonly nint* DataSourceListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&SourceTarget,
-        (nint)(delegate* unmanaged<nint, nint, nint, int, void>)&SourceSend,
-        (nint)(delegate* unmanaged<nint, nint, void>)&SourceCanceled,
-        (nint)(delegate* unmanaged<nint, nint, void>)&IgnoreDataEvent,
-        (nint)(delegate* unmanaged<nint, nint, void>)&IgnoreDataEvent,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&IgnoreDataAction);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(SourceTarget)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_1(SourceSend)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(SourceCanceled)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(IgnoreDataEvent)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback2_1(IgnoreDataEvent)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(IgnoreDataAction)));
 
     private void RefreshDataDevice()
     {
@@ -164,7 +164,6 @@ internal sealed unsafe partial class WaylandWindow
         if (offer != 0 && offers.Remove(offer)) _ = MarshalRequest(offer, 2, flags: DestroyFlag);
     }
 
-    [UnmanagedCallersOnly]
     private static void NewDataOffer(nint handle, nint proxy, nint offer)
     {
         var owner = Owner(handle);
@@ -182,7 +181,6 @@ internal sealed unsafe partial class WaylandWindow
         return 0;
     }
 
-    [UnmanagedCallersOnly]
     private static void OfferMime(nint handle, nint offer, nint type)
     {
         var owner = Owner(handle);
@@ -191,7 +189,6 @@ internal sealed unsafe partial class WaylandWindow
             owner.offers[offer] = mime;
     }
 
-    [UnmanagedCallersOnly]
     private static void Selection(nint handle, nint proxy, nint offer)
     {
         var owner = Owner(handle);
@@ -201,7 +198,6 @@ internal sealed unsafe partial class WaylandWindow
         Interlocked.Increment(ref owner.selectionGeneration);
     }
 
-    [UnmanagedCallersOnly]
     private static void DataDragEnter(nint handle, nint proxy, uint serial, nint target, int x, int y, nint offer)
     {
         var owner = Owner(handle);
@@ -209,7 +205,6 @@ internal sealed unsafe partial class WaylandWindow
         owner.dragOffer = offer; // DnD is not a clipboard selection.
     }
 
-    [UnmanagedCallersOnly]
     private static void DataDragLeave(nint handle, nint proxy)
     {
         var owner = Owner(handle);
@@ -217,20 +212,18 @@ internal sealed unsafe partial class WaylandWindow
         owner.dragOffer = 0;
     }
 
-    [UnmanagedCallersOnly] private static void DataDragMotion(nint handle, nint proxy, uint time, int x, int y) { }
-    [UnmanagedCallersOnly] private static void DataDrop(nint handle, nint proxy) { }
-    [UnmanagedCallersOnly] private static void IgnoreDataAction(nint handle, nint proxy, uint action) { }
-    [UnmanagedCallersOnly] private static void IgnoreDataEvent(nint handle, nint proxy) { }
-    [UnmanagedCallersOnly] private static void SourceTarget(nint handle, nint proxy, nint mime) { }
+    private static void DataDragMotion(nint handle, nint proxy, uint time, int x, int y) { }
+    private static void DataDrop(nint handle, nint proxy) { }
+    private static void IgnoreDataAction(nint handle, nint proxy, uint action) { }
+    private static void IgnoreDataEvent(nint handle, nint proxy) { }
+    private static void SourceTarget(nint handle, nint proxy, nint mime) { }
 
-    [UnmanagedCallersOnly]
     private static void SourceCanceled(nint handle, nint source)
     {
         var owner = Owner(handle);
         if (owner.dataSource == source) owner.ClearSource();
     }
 
-    [UnmanagedCallersOnly]
     private static void SourceSend(nint handle, nint source, nint mime, int fd)
     {
         var owner = Owner(handle);
@@ -267,7 +260,7 @@ internal sealed unsafe partial class WaylandWindow
                 if (read == 0) return StrictUtf8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
                 if (read < 0)
                 {
-                    if (Marshal.GetLastPInvokeError() is Interrupted or WouldBlock) continue;
+                    if (FreeBSDInterop.LastError() is Interrupted or WouldBlock) continue;
                     return null;
                 }
                 if (bytes.Length + (int)read > ClipboardLimit) return null;
@@ -293,7 +286,7 @@ internal sealed unsafe partial class WaylandWindow
                     nint write = write_pipe(fd, buffer + sent, (nuint)(bytes.Length - sent));
                     if (write < 0)
                     {
-                        if (Marshal.GetLastPInvokeError() is Interrupted or WouldBlock) continue;
+                        if (FreeBSDInterop.LastError() is Interrupted or WouldBlock) continue;
                         break;
                     }
                     if (write == 0) break;
@@ -310,7 +303,7 @@ internal sealed unsafe partial class WaylandWindow
         {
             var slot = new PollFd { Fd = fd, Events = events };
             int ready = poll(&slot, 1, left);
-            if (ready < 0 && Marshal.GetLastPInvokeError() == Interrupted) continue;
+            if (ready < 0 && FreeBSDInterop.LastError() == Interrupted) continue;
             // Read EOF even if only POLLHUP was reported. A disconnected reader is not writable.
             return ready > 0 && (events == Readable ? (slot.Returned & (Readable | 16)) != 0 :
                 (slot.Returned & (Writable | Broken)) == Writable);

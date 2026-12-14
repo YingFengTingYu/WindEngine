@@ -1,13 +1,15 @@
 using WindEngine.Audio.Devices;
 
+using WindEngine.Compatibility;
+
 namespace WindEngine.Platforms.Haiku;
 
 internal sealed unsafe class HaikuMicrophone : IMicrophoneCapture
 {
-    private readonly delegate* unmanaged[Cdecl]<int, short*, int, int> native;
+    private readonly HaikuNative native;
     private bool disposed;
 
-    private HaikuMicrophone(delegate* unmanaged[Cdecl]<int, short*, int, int> native, int sampleRate)
+    private HaikuMicrophone(HaikuNative native, int sampleRate)
     {
         this.native = native;
         SampleRate = sampleRate;
@@ -21,7 +23,7 @@ internal sealed unsafe class HaikuMicrophone : IMicrophoneCapture
         // The host invokes this only in response to the game's explicit Microphone.StartAsync.
         int rate = native.Microphone(0, null, 0);
         return rate > 0
-            ? Task.FromResult<IMicrophoneCapture>(new HaikuMicrophone(native.Microphone, rate))
+            ? Task.FromResult<IMicrophoneCapture>(new HaikuMicrophone(native, rate))
             : Task.FromException<IMicrophoneCapture>(new IOException(rate == -2
                 ? "The Haiku input uses an unsupported audio format."
                 : "Could not start the Haiku default audio input."));
@@ -31,11 +33,11 @@ internal sealed unsafe class HaikuMicrophone : IMicrophoneCapture
 
     public int Read(Span<short> destination)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         if (destination.IsEmpty) return 0;
         fixed (short* samples = destination)
         {
-            int count = native(1, samples, destination.Length);
+            int count = native.Microphone(1, samples, destination.Length);
             return count >= 0 ? count : throw new IOException("Haiku audio capture stopped.");
         }
     }
@@ -44,6 +46,6 @@ internal sealed unsafe class HaikuMicrophone : IMicrophoneCapture
     {
         if (disposed) return;
         disposed = true;
-        native(2, null, 0);
+        native.Microphone(2, null, 0);
     }
 }

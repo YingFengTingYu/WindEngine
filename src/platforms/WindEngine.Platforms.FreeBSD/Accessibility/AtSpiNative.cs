@@ -20,49 +20,49 @@ internal static unsafe partial class AtSpiNative
     [StructLayout(LayoutKind.Sequential)]
     internal struct VTable
     {
-        internal delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void> Method;
-        internal delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint> GetProperty;
-        internal delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, int> SetProperty;
+        internal nint Method;
+        internal nint GetProperty;
+        internal nint SetProperty;
         private nint pad0, pad1, pad2, pad3, pad4, pad5, pad6, pad7;
     }
 
-    [LibraryImport(Gio)] internal static partial nint g_bus_get_sync(int type, nint cancellable, nint error);
-    [LibraryImport(Gio, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial nint g_dbus_connection_new_for_address_sync(string address, int flags, nint observer, nint cancellable, nint error);
-    [LibraryImport(Gio)] internal static partial nint g_dbus_connection_get_unique_name(nint connection);
-    [LibraryImport(Gio, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial nint g_dbus_connection_call_sync(nint connection, string bus, string path, string iface,
-        string method, nint parameters, nint replyType, int flags, int timeout, nint cancellable, nint error);
-    [LibraryImport(Gio, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial nint g_dbus_node_info_new_for_xml(string xml, nint error);
-    [LibraryImport(Gio, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial nint g_dbus_node_info_lookup_interface(nint node, string name);
-    [LibraryImport(Gio)] internal static partial void g_dbus_node_info_unref(nint node);
-    [LibraryImport(Gio, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial uint g_dbus_connection_register_object(nint connection, string path, nint info, VTable* table,
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint g_bus_get_sync(int type, nint cancellable, nint error);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern nint g_dbus_connection_new_for_address_sync([MarshalAs(UnmanagedType.LPUTF8Str)] string address, int flags, nint observer, nint cancellable, nint error);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint g_dbus_connection_get_unique_name(nint connection);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern nint g_dbus_connection_call_sync(nint connection, [MarshalAs(UnmanagedType.LPUTF8Str)] string bus, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, [MarshalAs(UnmanagedType.LPUTF8Str)] string iface,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string method, nint parameters, nint replyType, int flags, int timeout, nint cancellable, nint error);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern nint g_dbus_node_info_new_for_xml([MarshalAs(UnmanagedType.LPUTF8Str)] string xml, nint error);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern nint g_dbus_node_info_lookup_interface(nint node, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern void g_dbus_node_info_unref(nint node);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern uint g_dbus_connection_register_object(nint connection, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, nint info, VTable* table,
         nint data, nint destroy, nint error);
-    [LibraryImport(Gio)] internal static partial int g_dbus_connection_unregister_object(nint connection, uint registration);
-    [LibraryImport(Gio)] internal static partial int g_dbus_connection_close_sync(nint connection, nint cancellable, nint error);
-    [LibraryImport(Gio)] internal static partial void g_dbus_method_invocation_return_value(nint invocation, nint value);
-    [LibraryImport(Gio, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial void g_dbus_method_invocation_return_dbus_error(nint invocation, string errorName, string message);
-    [LibraryImport(Gio, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial int g_dbus_connection_emit_signal(nint connection, nint destination, string path, string iface,
-        string signal, nint args, nint error);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int g_dbus_connection_unregister_object(nint connection, uint registration);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int g_dbus_connection_close_sync(nint connection, nint cancellable, nint error);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern void g_dbus_method_invocation_return_value(nint invocation, nint value);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern void g_dbus_method_invocation_return_dbus_error(nint invocation, [MarshalAs(UnmanagedType.LPUTF8Str)] string errorName, [MarshalAs(UnmanagedType.LPUTF8Str)] string message);
+    [DllImport(Gio, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern int g_dbus_connection_emit_signal(nint connection, nint destination, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, [MarshalAs(UnmanagedType.LPUTF8Str)] string iface,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string signal, nint args, nint error);
 
-    [LibraryImport(GObject)] internal static partial nint g_object_ref(nint instance);
-    [LibraryImport(GObject)] internal static partial void g_object_unref(nint instance);
-    [LibraryImport(GLib)] internal static partial nint g_main_context_new();
-    [LibraryImport(GLib)] internal static partial void g_main_context_unref(nint context);
-    [LibraryImport(GLib)] internal static partial void g_main_context_push_thread_default(nint context);
-    [LibraryImport(GLib)] internal static partial void g_main_context_pop_thread_default(nint context);
-    [LibraryImport(GLib)] internal static partial int g_main_context_iteration(nint context, int mayBlock);
-    [LibraryImport(GLib, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial nint g_variant_parse(nint type, string text, nint limit, nint end, nint error);
-    [LibraryImport(GLib)] internal static partial void g_variant_unref(nint variant);
-    [LibraryImport(GLib)] internal static partial nint g_variant_get_child_value(nint variant, nuint index);
-    [LibraryImport(GLib)] internal static partial nint g_variant_get_string(nint variant, nint length);
-    [LibraryImport(GLib)] internal static partial int g_variant_get_int32(nint variant);
-    [LibraryImport(GLib)] internal static partial uint g_variant_get_uint32(nint variant);
-    [LibraryImport(GLib)] internal static partial double g_variant_get_double(nint variant);
+    [DllImport(GObject, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint g_object_ref(nint instance);
+    [DllImport(GObject, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern void g_object_unref(nint instance);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint g_main_context_new();
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern void g_main_context_unref(nint context);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern void g_main_context_push_thread_default(nint context);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern void g_main_context_pop_thread_default(nint context);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int g_main_context_iteration(nint context, int mayBlock);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern nint g_variant_parse(nint type, [MarshalAs(UnmanagedType.LPUTF8Str)] string text, nint limit, nint end, nint error);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern void g_variant_unref(nint variant);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint g_variant_get_child_value(nint variant, nuint index);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern nint g_variant_get_string(nint variant, nint length);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern int g_variant_get_int32(nint variant);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern uint g_variant_get_uint32(nint variant);
+    [DllImport(GLib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] internal static extern double g_variant_get_double(nint variant);
 }

@@ -4,11 +4,14 @@ An independent FreeBSD desktop host. Existing SDL and Linux backends are
 unchanged. FreeBSD owns its platform source; the package contains managed
 code only and references only WindEngine core and the existing graphics projects.
 
-A **native FreeBSD .NET 10 runtime** is required; the Linux .NET runtime is not
-interchangeable. Check the available version on your installation: FreeBSD
-ports/community .NET builds may lag Microsoft’s supported-platform releases.
-Build the managed artifacts on Linux, then copy the full output directory,
-including `wind-assets`, and use `dotnet Hello.FreeBSD.dll` on FreeBSD.
+The package provides `net10.0` and `netstandard2.1` assets. Use a **native FreeBSD**
+runtime; the Linux .NET or Mono build is not interchangeable. Use the .NET 10
+asset with a community .NET 10 installation, or the portable asset with a
+classic Mono implementation that provides .NET Standard 2.1 (FreeBSD Ports
+`mono6.8`, not the older default `mono` metapackage).
+
+For .NET 10, build the managed artifacts on Linux, copy the full output directory,
+including `wind-assets`, and run `dotnet Hello.FreeBSD.dll` in FreeBSD.
 
 ```csharp
 using WindEngine.Platforms.FreeBSD;
@@ -63,7 +66,8 @@ Build `tests/FreeBSDWindowSmoke/FreeBSDWindowSmoke.csproj` as a framework-depend
 
 - `dotnet FreeBSDWindowSmoke.dll --managed` tests device mapping, graphics
   preference/fallback and missing desktop services. On FreeBSD it also verifies
-  a pixel round trip through the anonymous Wayland shared-memory buffer.
+  a pixel round trip through the anonymous Wayland shared-memory buffer, dynamic
+  symbol lookup, and a rooted managed callback passed to the FreeBSD C library.
 - On FreeBSD compile `tests/FreeBSDWindowSmoke/freebsd-abi.c` with
   `cc -std=gnu11 -Wall -Wextra -Werror freebsd-abi.c -o freebsd-abi`; then run
   `./freebsd-abi > abi.txt` and `dotnet FreeBSDWindowSmoke.dll --abi abi.txt` to
@@ -73,9 +77,29 @@ Build `tests/FreeBSDWindowSmoke/FreeBSDWindowSmoke.csproj` as a framework-depend
   frames and exits. This works unfocused, so it can run in Xvfb with a Mesa
   software driver. For Vulkan software testing use the installed lavapipe ICD.
 
+To build the actual host smoke executable for classic Mono, first build on a
+.NET SDK machine:
+
+```sh
+dotnet build tests/FreeBSDWindowSmoke -c Release -p:FreeBSDClassicMono=true
+python3 tools/stage-classic-mono.py tests/FreeBSDWindowSmoke/bin/Release/netstandard2.1 --platform FreeBSD
+```
+
+On FreeBSD, run `mono FreeBSDWindowSmoke.dll --managed` in the copied directory.
+Pass `X11 OpenGL`, `X11 OpenGLES`, or `X11 Vulkan` to exercise the corresponding
+desktop session; `--abi abi.txt` also works under Mono. Use the app's normal
+working directory and keep `wind-assets` alongside the executable.
+
 Verified in QEMU on FreeBSD 15.1-RELEASE amd64 with a native community
 .NET 10.0.14 runtime: all 22 native ABI checks, the anonymous shared-pixel
 buffer round trip, and four rendered frames followed by a normal exit on
 each of X11/OpenGL, X11/OpenGL ES and X11/Vulkan. These were software-rendered
 Xvfb tests. They did not exercise a Wayland compositor, physical graphics or
 audio hardware, gamepads, IME, or desktop accessibility services.
+
+Classic Mono was verified on FreeBSD 14.5 amd64 in QEMU using the native
+Mono 6.8.0.123 Ports package. The managed smoke passed all 22 native ABI checks,
+a Wayland shared-memory pixel round trip, system loader exports, and a rooted
+C callback after garbage collection. Native X11 with Mesa software drivers
+rendered four frames and exited normally on OpenGL, OpenGL ES and Vulkan.
+The shared-memory check does not establish full Wayland rendering under Mono.

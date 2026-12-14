@@ -1,17 +1,24 @@
 # WindEngine runtime libraries on classic Mono
 
-WindEngine Core and WindEngine.Graphics.OpenGL offer netstandard2.1 alongside
-net8.0 and net10.0. This is a library target, not a new OS host. The application
-still owns window/context creation, the event loop and its native GL resolver.
+WindEngine Core, OpenGL and Vulkan offer netstandard2.1 alongside net8.0 and
+net10.0. These are graphics libraries; an application can supply its own host
+or choose an engine platform package.
 
 Build with the repository's normal SDK. For a classic Mono deployment, stage
 the managed dependencies in the application directory:
 
     python3 tools/stage-classic-mono.py path/to/app
 
+Use `--platform Linux`, `--platform FreeBSD` or `--platform Haiku` to stage
+the respective host's managed DLLs and graphics libraries. The desktop host
+packages target netstandard2.1 and net10.0. The staging tool does not install
+Mono or OS libraries. A runnable app compiled against the portable assemblies
+and a compatible runtime on the actual host OS are still required. Haiku
+also needs its existing native launcher; see the platform README.
+
 Add `--include-portable-libraries` for Spine, Cocos particles, Models, Tracker
-and Mod with the Lua and JavaScript backends. This does not stage platform hosts
-or build-time tools. For classic Mono only, JavaScript stages the official
+and Mod with the Lua and JavaScript backends. This option alone does not stage
+platform hosts or build-time tools. For classic Mono only, JavaScript stages the official
 netstandard2.0 assets of Jint and Acornima without changing their versions.
 Tracker keeps the SIMD paths on modern targets and uses its scalar paths
 on netstandard2.1.

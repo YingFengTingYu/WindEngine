@@ -21,7 +21,7 @@ internal sealed unsafe partial class EglWindow : IDisposable
             initialized = true;
             if (eglBindAPI(desktop ? 0x30A2u : 0x30A0u) == 0)
                 throw Error(desktop ? "eglBindAPI(EGL_OPENGL_API)" : "eglBindAPI(EGL_OPENGL_ES_API)");
-            graphicsLibrary = NativeLibrary.Load(desktop ? "libGL.so.1" : "libGLESv2.so.2");
+            graphicsLibrary = FreeBSDInterop.Load(desktop ? "libGL.so.1" : "libGLESv2.so.2");
             if (desktop)
             {
                 // The existing renderer uses GLSL 330; a 3.2 context is insufficient.
@@ -71,7 +71,7 @@ internal sealed unsafe partial class EglWindow : IDisposable
         return false;
     }
 
-    public nint GetProcAddress(string name) => NativeLibrary.TryGetExport(graphicsLibrary, name, out nint address) ? address : eglGetProcAddress(name);
+    public nint GetProcAddress(string name) => FreeBSDInterop.TryGetExport(graphicsLibrary, name, out nint address) ? address : eglGetProcAddress(name);
 
     public (int Width, int Height) Size(int width, int height) =>
         eglQuerySurface(display, surface, Width, out int actualWidth) != 0 &&
@@ -93,26 +93,26 @@ internal sealed unsafe partial class EglWindow : IDisposable
             eglTerminate(display);
             initialized = false;
         }
-        if (graphicsLibrary != 0) { NativeLibrary.Free(graphicsLibrary); graphicsLibrary = 0; }
+        if (graphicsLibrary != 0) { FreeBSDInterop.Free(graphicsLibrary); graphicsLibrary = 0; }
     }
 
     private static Exception Error(string step) => new InvalidOperationException($"{step} failed (EGL 0x{eglGetError():X4}).");
-    [LibraryImport(Lib)] private static partial nint eglGetDisplay(nint display);
-    [LibraryImport(Lib)] private static partial nint eglGetPlatformDisplay(uint platform, nint display, nint* attrs);
-    [LibraryImport(Lib)] private static partial nint eglCreatePlatformWindowSurface(nint display, nint config, nint window, nint* attrs);
-    [LibraryImport(Lib)] private static partial uint eglInitialize(nint display, out int major, out int minor);
-    [LibraryImport(Lib)] private static partial uint eglBindAPI(uint api);
-    [LibraryImport(Lib)] private static partial uint eglChooseConfig(nint display, int* attrs, nint* configs, int max, out int count);
-    [LibraryImport(Lib)] private static partial uint eglGetConfigAttrib(nint display, nint config, int name, out int value);
-    [LibraryImport(Lib)] private static partial nint eglCreateWindowSurface(nint display, nint config, nuint window, int* attrs);
-    [LibraryImport(Lib)] private static partial nint eglCreateContext(nint display, nint config, nint share, int* attrs);
-    [LibraryImport(Lib)] private static partial uint eglMakeCurrent(nint display, nint draw, nint read, nint context);
-    [LibraryImport(Lib)] private static partial uint eglSwapInterval(nint display, int interval);
-    [LibraryImport(Lib)] private static partial uint eglSwapBuffers(nint display, nint surface);
-    [LibraryImport(Lib)] private static partial uint eglQuerySurface(nint display, nint surface, int name, out int value);
-    [LibraryImport(Lib)] private static partial uint eglDestroyContext(nint display, nint context);
-    [LibraryImport(Lib)] private static partial uint eglDestroySurface(nint display, nint surface);
-    [LibraryImport(Lib)] private static partial uint eglTerminate(nint display);
-    [LibraryImport(Lib)] private static partial int eglGetError();
-    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] private static partial nint eglGetProcAddress(string name);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern nint eglGetDisplay(nint display);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern nint eglGetPlatformDisplay(uint platform, nint display, nint* attrs);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern nint eglCreatePlatformWindowSurface(nint display, nint config, nint window, nint* attrs);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglInitialize(nint display, out int major, out int minor);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglBindAPI(uint api);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglChooseConfig(nint display, int* attrs, nint* configs, int max, out int count);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglGetConfigAttrib(nint display, nint config, int name, out int value);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern nint eglCreateWindowSurface(nint display, nint config, nuint window, int* attrs);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern nint eglCreateContext(nint display, nint config, nint share, int* attrs);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglMakeCurrent(nint display, nint draw, nint read, nint context);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglSwapInterval(nint display, int interval);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglSwapBuffers(nint display, nint surface);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglQuerySurface(nint display, nint surface, int name, out int value);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglDestroyContext(nint display, nint context);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglDestroySurface(nint display, nint surface);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglTerminate(nint display);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern int eglGetError();
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern nint eglGetProcAddress([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 }

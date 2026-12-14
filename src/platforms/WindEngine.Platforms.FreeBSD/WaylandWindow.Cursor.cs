@@ -10,7 +10,7 @@ internal sealed unsafe partial class WaylandWindow
     private nint cursorShm, cursorSurface, cursorTheme;
     private bool cursorDirty, cursorUnavailable;
     private CursorRequest cursorRequest = new(MouseCursorType.Normal, default, 0, 0, 0, 0);
-    private static readonly nint* ShmListener = Listener((nint)(delegate* unmanaged<nint, nint, uint, void>)&ShmFormat);
+    private static readonly nint* ShmListener = Listener(FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(ShmFormat)));
 
     [StructLayout(LayoutKind.Sequential)]
     private struct CursorImage { public uint Width, Height, HotX, HotY, Delay; }
@@ -89,7 +89,7 @@ internal sealed unsafe partial class WaylandWindow
         if (cursorShm != 0) { wl_proxy_destroy(cursorShm); cursorShm = 0; }
     }
 
-    [UnmanagedCallersOnly] private static void ShmFormat(nint handle, nint proxy, uint format) { }
+    private static void ShmFormat(nint handle, nint proxy, uint format) { }
     [DllImport(CursorLib)] private static extern nint wl_cursor_theme_load([MarshalAs(UnmanagedType.LPUTF8Str)] string name, int size, nint shm);
     [DllImport(CursorLib)] private static extern void wl_cursor_theme_destroy(nint theme);
     [DllImport(CursorLib)] private static extern Cursor* wl_cursor_theme_get_cursor(nint theme, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);

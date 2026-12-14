@@ -99,7 +99,7 @@ internal sealed unsafe class X11WindowAppearance(nint display, nuint window) : I
 
     private static uint Pixel(ReadOnlySpan<byte> rgba, int i, bool premultiply)
     {
-        int r = rgba[i], g = rgba[i + 1], b = rgba[i + 2], a = rgba[i + 3];
+        int r = BclCompat.ReadAt(rgba, i), g = BclCompat.ReadAt(rgba, i + 1), b = BclCompat.ReadAt(rgba, i + 2), a = BclCompat.ReadAt(rgba, i + 3);
         if (premultiply) (r, g, b) = ((r * a + 127) / 255, (g * a + 127) / 255, (b * a + 127) / 255);
         return ((uint)a << 24) | ((uint)r << 16) | ((uint)g << 8) | (uint)b;
     }

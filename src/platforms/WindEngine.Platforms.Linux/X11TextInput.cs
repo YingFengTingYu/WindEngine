@@ -37,13 +37,13 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
         try
         {
             self = GCHandle.Alloc(this);
-            Callback callback = new(GCHandle.ToIntPtr(self), &OnImDestroyed);
-            fixed (byte* name = "destroyCallback\0"u8)
+            Callback callback = new(GCHandle.ToIntPtr(self), OnImDestroyedAddress);
+            fixed (byte* name = &BclCompat.PinReadOnly("destroyCallback\0"u8))
                 if (Native.XSetIMValues(im, name, &callback, 0) != 0) { CloseHandles(); return; }
 
             if (!OpenContext(window)) { CloseHandles(); return; }
             nint mask = 0;
-            fixed (byte* attr = "filterEvents\0"u8)
+            fixed (byte* attr = &BclCompat.PinReadOnly("filterEvents\0"u8))
                 Native.XGetICValues(ic, attr, &mask, 0);
             X11.XSelectInput(display, window, X11.EventMask | mask);
         }
@@ -151,9 +151,9 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
         if (ic == 0)
         {
             int size = Native.XLookupString(key, buffer, 128, out nuint symbol, 0);
-            if (symbol is >= 0x01000100 and <= 0x0110ffff && Rune.TryCreate((int)(symbol & 0xffffff), out Rune rune))
-                return IsPrintable(rune.ToString());
-            return size > 0 ? IsPrintable(Encoding.Latin1.GetString(new ReadOnlySpan<byte>(buffer, size))) : null;
+            if (symbol is >= 0x01000100 and <= 0x0110ffff && LinuxText.IsScalar((int)(symbol & 0xffffff)))
+                return IsPrintable(char.ConvertFromUtf32((int)(symbol & 0xffffff)));
+            return size > 0 ? IsPrintable(LinuxRuntime.Latin1.GetString(new ReadOnlySpan<byte>(buffer, size))) : null;
         }
 
         int written = Native.Xutf8LookupString(ic, key, buffer, 128, out _, out int status);
@@ -206,7 +206,10 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
         if (self.IsAllocated) self.Free();
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void OnImDestroyedCallback(nint method, nint user, nint args);
+    private static readonly OnImDestroyedCallback OnImDestroyedHandler = OnImDestroyed;
+    private static readonly nint OnImDestroyedAddress = Marshal.GetFunctionPointerForDelegate(OnImDestroyedHandler);
     private static void OnImDestroyed(nint method, nint user, nint args)
     {
         if (GCHandle.FromIntPtr(user).Target is X11TextInput handler)
@@ -221,10 +224,10 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
     [StructLayout(LayoutKind.Sequential)]
     private struct Styles { public ushort Count; public nuint* Values; }
     [StructLayout(LayoutKind.Sequential)]
-    private readonly struct Callback(nint user, delegate* unmanaged[Cdecl]<nint, nint, nint, void> function)
+    private readonly struct Callback(nint user, nint function)
     {
         public readonly nint User = user;
-        public readonly delegate* unmanaged[Cdecl]<nint, nint, nint, void> Function = function;
+        public readonly nint Function = function;
     }
 
     private static class Native

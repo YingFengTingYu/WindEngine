@@ -20,12 +20,12 @@ internal sealed unsafe partial class WaylandWindow
     private uint imeDeleteBefore, imeDeleteAfter;
 
     private static readonly nint* TextInputListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&ImeEnter,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&ImeLeave,
-        (nint)(delegate* unmanaged<nint, nint, nint, int, int, void>)&ImePreedit,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&ImeCommit,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, void>)&ImeDelete,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&ImeDone);
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(ImeEnter)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(ImeLeave)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback5_6(ImePreedit)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_1(ImeCommit)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback4_4(ImeDelete)),
+        FreeBSDCallbacks.Root(new FreeBSDCallbacks.Callback3_2(ImeDone)));
 
     private void RefreshIme()
     {
@@ -138,7 +138,7 @@ internal sealed unsafe partial class WaylandWindow
             if (!changed) break;
         }
         ReadOnlySpan<char> slice = text.AsSpan(start, end - start);
-        if (slice.Contains('\0')) return new(null, 0, 0, hints, 0, caret);
+        if (slice.IndexOf('\0') >= 0) return new(null, 0, 0, hints, 0, caret);
         return new(slice.ToString(), Encoding.UTF8.GetByteCount(text.AsSpan(start, state.SelectionCaret - start)),
             Encoding.UTF8.GetByteCount(text.AsSpan(start, state.SelectionAnchor - start)), hints, 0, caret);
     }
@@ -195,7 +195,6 @@ internal sealed unsafe partial class WaylandWindow
         imeDeleteBefore = imeDeleteAfter = 0;
     }
 
-    [UnmanagedCallersOnly]
     private static void ImeEnter(nint handle, nint proxy, nint target)
     {
         var owner = Owner(handle);
@@ -203,14 +202,12 @@ internal sealed unsafe partial class WaylandWindow
         owner.imeFocused = target == owner.surface;
     }
 
-    [UnmanagedCallersOnly]
     private static void ImeLeave(nint handle, nint proxy, nint target)
     {
         var owner = Owner(handle);
         if (target == owner.surface) owner.ExitImeFocus();
     }
 
-    [UnmanagedCallersOnly]
     private static void ImePreedit(nint handle, nint proxy, nint text, int start, int end)
     {
         var owner = Owner(handle);
@@ -219,11 +216,9 @@ internal sealed unsafe partial class WaylandWindow
         owner.imePendingCursorEnd = end;
     }
 
-    [UnmanagedCallersOnly]
     private static void ImeCommit(nint handle, nint proxy, nint text) =>
         Owner(handle).imePendingCommit = Marshal.PtrToStringUTF8(text);
 
-    [UnmanagedCallersOnly]
     private static void ImeDelete(nint handle, nint proxy, uint before, uint after)
     {
         var owner = Owner(handle);
@@ -231,7 +226,6 @@ internal sealed unsafe partial class WaylandWindow
         owner.imeDeleteAfter = after;
     }
 
-    [UnmanagedCallersOnly]
     private static void ImeDone(nint handle, nint proxy, uint serial) => Owner(handle).FinishImeBatch(serial);
 
     private void FinishImeBatch(uint serial)

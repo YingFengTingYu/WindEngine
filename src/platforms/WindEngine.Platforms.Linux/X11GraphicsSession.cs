@@ -100,12 +100,15 @@ internal abstract class X11GraphicsSession : IDisposable
             // Native Window is an unsigned long; opaque VkSurfaceKHR uses a 64-bit slot.
             CreateInfo info = new() { Type = 1000004000, Display = display, Window = window };
             ulong result = 0;
-            var create = (delegate* unmanaged[Cdecl]<nint, CreateInfo*, nint, ulong*, int>)address;
+            var create = Marshal.GetDelegateForFunctionPointer<CreateVulkanSurface>(address);
             int status = create(instance, &info, 0, &result);
             if (status != 0 || result == 0)
                 throw new InvalidOperationException($"vkCreateXlibSurfaceKHR failed (VkResult {status}).");
             return result;
         }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int CreateVulkanSurface(nint instance, CreateInfo* info, nint allocator, ulong* surface);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct CreateInfo

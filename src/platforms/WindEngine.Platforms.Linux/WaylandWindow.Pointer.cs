@@ -42,20 +42,20 @@ internal sealed unsafe partial class WaylandWindow
     }
 
     private static readonly nint* SeatListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&SeatCapabilities,
-        (nint)(delegate* unmanaged<nint, nint, nint, void>)&SeatLabel);
+        SeatCapabilitiesAddress,
+        SeatLabelAddress);
 
     private static readonly nint* PointerListener = Listener(
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, int, int, void>)&PointerEnter,
-        (nint)(delegate* unmanaged<nint, nint, uint, nint, void>)&PointerLeave,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, int, void>)&PointerMotion,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, uint, uint, void>)&PointerButton,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, int, void>)&PointerAxis,
-        (nint)(delegate* unmanaged<nint, nint, void>)&PointerFrame,
-        (nint)(delegate* unmanaged<nint, nint, uint, void>)&PointerAxisSource,
-        (nint)(delegate* unmanaged<nint, nint, uint, uint, void>)&PointerAxisStop,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, void>)&PointerAxisDiscrete,
-        (nint)(delegate* unmanaged<nint, nint, uint, int, void>)&PointerAxisValue120);
+        PointerEnterAddress,
+        PointerLeaveAddress,
+        PointerMotionAddress,
+        PointerButtonAddress,
+        PointerAxisAddress,
+        PointerFrameAddress,
+        PointerAxisSourceAddress,
+        PointerAxisStopAddress,
+        PointerAxisDiscreteAddress,
+        PointerAxisValue120Address);
 
     private void RefreshSeat()
     {
@@ -141,7 +141,14 @@ internal sealed unsafe partial class WaylandWindow
         vertical = horizontal = default;
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SeatCapabilitiesCallback(nint handle, nint proxy, uint capabilities);
+    private static nint SeatCapabilitiesAddress => SeatCapabilitiesThunk.Address;
+    private static class SeatCapabilitiesThunk
+    {
+        private static readonly SeatCapabilitiesCallback Handler = SeatCapabilities;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void SeatCapabilities(nint handle, nint proxy, uint capabilities)
     {
         WaylandWindow window = Owner(handle);
@@ -150,9 +157,24 @@ internal sealed unsafe partial class WaylandWindow
         if ((capabilities & SeatKeyboard) == 0) window.ResetKeyboard();
         if ((capabilities & SeatTouch) == 0) window.ResetTouch();
     }
-    [UnmanagedCallersOnly] private static void SeatLabel(nint handle, nint proxy, nint name) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SeatLabelCallback(nint handle, nint proxy, nint name);
+    private static nint SeatLabelAddress => SeatLabelThunk.Address;
+    private static class SeatLabelThunk
+    {
+        private static readonly SeatLabelCallback Handler = SeatLabel;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void SeatLabel(nint handle, nint proxy, nint name) { }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerEnterCallback(nint handle, nint proxy, uint serial, nint target, int x, int y);
+    private static nint PointerEnterAddress => PointerEnterThunk.Address;
+    private static class PointerEnterThunk
+    {
+        private static readonly PointerEnterCallback Handler = PointerEnter;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void PointerEnter(nint handle, nint proxy, uint serial, nint target, int x, int y)
     {
         WaylandWindow window = Owner(handle);
@@ -166,14 +188,28 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerLeaveCallback(nint handle, nint proxy, uint serial, nint target);
+    private static nint PointerLeaveAddress => PointerLeaveThunk.Address;
+    private static class PointerLeaveThunk
+    {
+        private static readonly PointerLeaveCallback Handler = PointerLeave;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void PointerLeave(nint handle, nint proxy, uint serial, nint target)
     {
         WaylandWindow window = Owner(handle);
         if (target == window.surface) window.ResetPointer();
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerMotionCallback(nint handle, nint proxy, uint time, int x, int y);
+    private static nint PointerMotionAddress => PointerMotionThunk.Address;
+    private static class PointerMotionThunk
+    {
+        private static readonly PointerMotionCallback Handler = PointerMotion;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void PointerMotion(nint handle, nint proxy, uint time, int x, int y)
     {
         WaylandWindow window = Owner(handle);
@@ -186,7 +222,14 @@ internal sealed unsafe partial class WaylandWindow
         nativeInput.PointerPosition(x * CoordinateScale, y * CoordinateScale);
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerButtonCallback(nint handle, nint proxy, uint serial, uint time, uint code, uint state);
+    private static nint PointerButtonAddress => PointerButtonThunk.Address;
+    private static class PointerButtonThunk
+    {
+        private static readonly PointerButtonCallback Handler = PointerButton;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void PointerButton(nint handle, nint proxy, uint serial, uint time, uint code, uint state)
     {
         WaylandWindow window = Owner(handle);
@@ -197,7 +240,14 @@ internal sealed unsafe partial class WaylandWindow
         }
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerAxisCallback(nint handle, nint proxy, uint time, uint axis, int value);
+    private static nint PointerAxisAddress => PointerAxisThunk.Address;
+    private static class PointerAxisThunk
+    {
+        private static readonly PointerAxisCallback Handler = PointerAxis;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void PointerAxis(nint handle, nint proxy, uint time, uint axis, int value)
     {
         WaylandWindow window = Owner(handle);
@@ -207,11 +257,42 @@ internal sealed unsafe partial class WaylandWindow
         if (wl_proxy_get_version(proxy) < 5) window.FlushPointerWheel();
     }
 
-    [UnmanagedCallersOnly] private static void PointerFrame(nint handle, nint proxy) => Owner(handle).FlushPointerWheel();
-    [UnmanagedCallersOnly] private static void PointerAxisSource(nint handle, nint proxy, uint source) { }
-    [UnmanagedCallersOnly] private static void PointerAxisStop(nint handle, nint proxy, uint time, uint axis) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerFrameCallback(nint handle, nint proxy);
+    private static nint PointerFrameAddress => PointerFrameThunk.Address;
+    private static class PointerFrameThunk
+    {
+        private static readonly PointerFrameCallback Handler = PointerFrame;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void PointerFrame(nint handle, nint proxy) => Owner(handle).FlushPointerWheel();
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerAxisSourceCallback(nint handle, nint proxy, uint source);
+    private static nint PointerAxisSourceAddress => PointerAxisSourceThunk.Address;
+    private static class PointerAxisSourceThunk
+    {
+        private static readonly PointerAxisSourceCallback Handler = PointerAxisSource;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void PointerAxisSource(nint handle, nint proxy, uint source) { }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerAxisStopCallback(nint handle, nint proxy, uint time, uint axis);
+    private static nint PointerAxisStopAddress => PointerAxisStopThunk.Address;
+    private static class PointerAxisStopThunk
+    {
+        private static readonly PointerAxisStopCallback Handler = PointerAxisStop;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
+    private static void PointerAxisStop(nint handle, nint proxy, uint time, uint axis) { }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerAxisDiscreteCallback(nint handle, nint proxy, uint axis, int steps);
+    private static nint PointerAxisDiscreteAddress => PointerAxisDiscreteThunk.Address;
+    private static class PointerAxisDiscreteThunk
+    {
+        private static readonly PointerAxisDiscreteCallback Handler = PointerAxisDiscrete;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void PointerAxisDiscrete(nint handle, nint proxy, uint axis, int steps)
     {
         WaylandWindow window = Owner(handle);
@@ -220,7 +301,14 @@ internal sealed unsafe partial class WaylandWindow
         else if (axis == 1) window.horizontal.Discrete(steps);
     }
 
-    [UnmanagedCallersOnly]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void PointerAxisValue120Callback(nint handle, nint proxy, uint axis, int value);
+    private static nint PointerAxisValue120Address => PointerAxisValue120Thunk.Address;
+    private static class PointerAxisValue120Thunk
+    {
+        private static readonly PointerAxisValue120Callback Handler = PointerAxisValue120;
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     private static void PointerAxisValue120(nint handle, nint proxy, uint axis, int value)
     {
         WaylandWindow window = Owner(handle);

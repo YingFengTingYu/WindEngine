@@ -93,7 +93,7 @@ internal sealed unsafe class OssPlayback : BufferedAudioDevice, IDisposable
         {
             while (!stop.IsSet)
             {
-                Array.Clear(mix);
+                BclCompat.Clear(mix);
                 MixInto(mix, Frames);
                 limiter.ConvertToPcm16(mix, pcm, Frames);
                 int offset = 0, bytes = pcm.Length * sizeof(short);
@@ -101,13 +101,13 @@ internal sealed unsafe class OssPlayback : BufferedAudioDevice, IDisposable
                 {
                     nint written = OssAudio.write(fd, (byte*)samples + offset, (nuint)(bytes - offset));
                     if (written > 0) offset += (int)written;
-                    else if (written < 0 && Marshal.GetLastPInvokeError() is not (OssAudio.Again or OssAudio.Interrupted)) return;
+                    else if (written < 0 && FreeBSDInterop.LastError() is not (OssAudio.Again or OssAudio.Interrupted)) return;
                     else stop.Wait(4);
                 }
 
                 long now = Stopwatch.GetTimestamp();
                 deadline = Math.Max(now - blockTicks, deadline) + blockTicks;
-                if (deadline > now) stop.Wait(Stopwatch.GetElapsedTime(now, deadline));
+                if (deadline > now) stop.Wait(BclCompat.GetElapsedTime(now, deadline));
             }
         }
     }
@@ -141,7 +141,7 @@ internal sealed unsafe class OssMicrophone(int fd, int rate) : IMicrophoneCaptur
     public int Read(Span<short> destination)
     {
         int handle = descriptor;
-        ObjectDisposedException.ThrowIf(handle < 0, this);
+        BclCompat.ThrowIfDisposed(handle < 0, this);
         if (destination.IsEmpty) return 0;
         Span<byte> bytes = MemoryMarshal.AsBytes(destination);
         int prefix = partial < 0 ? 0 : 1;
@@ -151,7 +151,7 @@ internal sealed unsafe class OssMicrophone(int fd, int rate) : IMicrophoneCaptur
             nint count = OssAudio.read(handle, output + prefix, (nuint)(bytes.Length - prefix));
             if (count <= 0)
             {
-                if (count < 0 && Marshal.GetLastPInvokeError() is not (OssAudio.Again or OssAudio.Interrupted))
+                if (count < 0 && FreeBSDInterop.LastError() is not (OssAudio.Again or OssAudio.Interrupted))
                     throw new IOException("FreeBSD OSS microphone read failed.");
                 return 0;
             }

@@ -39,7 +39,7 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
             nextScan = now + Stopwatch.Frequency;
             try
             {
-                foreach (string path in Directory.GetFiles(directory, "event*").Order(StringComparer.Ordinal))
+                foreach (string path in Directory.GetFiles(directory, "event*").OrderBy(path => path, StringComparer.Ordinal))
                 {
                     if (Array.Exists(slots, d => d?.Path == path)) continue;
                     int free = Array.IndexOf(slots, null);
@@ -55,7 +55,7 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
 
         if (publish)
             for (int i = 0; i < slots.Length; i++)
-                if (slots[i] is { } device) frame[i] = device.State;
+                if (slots[i] is { } device) frame.SetSlot(i, device.State);
         Frame = frame;
         wasPublishing = publish;
     }
@@ -132,7 +132,7 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
                 nint bytes = Native.read(fd, buffer, (nuint)(32 * sizeof(InputEvent)));
                 if (bytes == -1)
                 {
-                    int error = Marshal.GetLastPInvokeError();
+                    int error = Marshal.GetLastWin32Error();
                     if (error == 4) continue; // EINTR
                     if (error == 11) break;   // EAGAIN
                     return false;
@@ -153,10 +153,12 @@ internal sealed unsafe class EvdevGamepads(string directory = "/dev/input") : ID
 
         private bool Refresh()
         {
-            Array.Clear(keys);
+            Array.Clear(keys, 0, keys.Length);
             if (!Query(fd, 0x18, keys)) return false; // EVIOCGKEY
-            foreach (int axis in mapping.UsedAxes)
+            var usedAxes = mapping.UsedAxes;
+            for (int i = 0; i < usedAxes.Length; i++)
             {
+                int axis = BclCompat.ReadAt(usedAxes, i);
                 EvdevAxis info = default;
                 if (!Get(fd, 0x40 + axis, &info, sizeof(EvdevAxis))) return false;
                 axes[axis] = info;

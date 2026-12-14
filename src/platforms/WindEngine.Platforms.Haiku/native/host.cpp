@@ -798,18 +798,19 @@ bool smoke_input()
         mark, committed, stopped, position, cursor, pads);
     std::printf("Haiku screen retrace available: %d\n", has_retrace());
     int32 rate = microphone(3, nullptr, 0) > 0 ? microphone(0, nullptr, 0) : 0;
-    int32 received = 0, peak = 0;
+    int32 received = 0, peak = 0, readErrors = 0;
     if (rate > 0) {
         int16_t mono[1024]{};
-        for (int i = 0; i < 16; ++i) {
+        for (int i = 0; i < 120; ++i) {
             snooze(25000);
-            int32 count = std::max<int32_t>(0, microphone(1, mono, 1024));
+            int32 count = microphone(1, mono, 1024);
+            if (count < 0) { ++readErrors; continue; }
             received += count;
             for (int32 j = 0; j < count; ++j) peak = std::max(peak, std::abs(static_cast<int32>(mono[j])));
         }
         microphone(2, nullptr, 0);
     }
-    std::printf("Haiku microphone smoke: rate=%d frames=%d peak=%d\n", rate, received, peak);
+    std::printf("Haiku microphone smoke: rate=%d frames=%d peak=%d errors=%d\n", rate, received, peak, readErrors);
     return mark && committed && stopped && position && cursor && pads >= 0 && pads <= 4;
 }
 

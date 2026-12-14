@@ -7,6 +7,7 @@ using WindEngine.Audio.Decoding;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.OpenGL.Bindings;
 using WindEngine.Graphics.Rendering;
+using WindEngine.Input;
 
 namespace WindEngine.Platforms.Haiku;
 
@@ -91,7 +92,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         string cache = options.CacheRoot ?? Path.Combine(native.GetDirectory(1), options.ApplicationId);
         var storage = GameStorage.FromRoots(data, cache, data);
         using var app = AppHostServices.Create(createApp, new AppHostServices(driver, input,
-            new UserDataRegistry(storage.UserData), cursor => native.SetCursor((int)cursor.Type),
+            new UserDataRegistry(storage.UserData), ApplyCursor,
             input, audio, options.MusicDecoders, loop)
         {
             Storage = storage,
@@ -107,6 +108,28 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         context.Release();
         try { RunLoop(app, driver, input, context, pacing, wake); }
         finally { context.Acquire(); } // Dispose the managed app and GL resources with a current context.
+    }
+
+    private void ApplyCursor(CursorRequest cursor)
+    {
+        if (native.SetCustomCursor != null && !cursor.Png.IsEmpty
+            && cursor.Width is > 0 and <= 256 && cursor.Height is > 0 and <= 256)
+        {
+            try
+            {
+                var image = StbImageSharp.ImageResult.FromMemory(cursor.Png.ToArray(),
+                    StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+                if (image.Width == cursor.Width && image.Height == cursor.Height)
+                    fixed (byte* pixels = image.Data)
+                        if (native.SetCustomCursor(pixels, image.Width, image.Height, cursor.HotSpotX, cursor.HotSpotY) != 0)
+                            return;
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                Debug.WriteLine(error);
+            }
+        }
+        native.SetCursor((int)cursor.Type);
     }
 
     private void RunLoop(Application app, OpenGLGraphicsDriver driver, HaikuInput input, WindowContext context,

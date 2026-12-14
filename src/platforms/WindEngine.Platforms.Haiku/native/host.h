@@ -37,6 +37,7 @@ typedef struct wind_haiku_v1 {
     int32_t (*notify)(const char*, const char*, const char*, const char*);
     int32_t (*read_joysticks)(wind_joystick*, int32_t);
     int32_t (*microphone)(int32_t, int16_t*, int32_t);
+    int32_t (*set_custom_cursor)(const uint8_t*, int32_t, int32_t, int32_t, int32_t);
 } wind_haiku_v1;
 #ifdef __cplusplus
 }

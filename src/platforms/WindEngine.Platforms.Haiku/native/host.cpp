@@ -4,6 +4,7 @@
 
 #include <Alert.h>
 #include <Application.h>
+#include <Bitmap.h>
 #include <Clipboard.h>
 #include <Cursor.h>
 #include <Entry.h>
@@ -26,6 +27,7 @@
 #include <cstdio>
 #include <cstring>
 #include <dlfcn.h>
+#include <memory>
 #include <mutex>
 #include <new>
 #include <string>
@@ -35,7 +37,7 @@ namespace {
 constexpr uint32 kResize = 'weRS', kFullscreen = 'weFS';
 constexpr int kClose = 1, kActive = 2, kFull = 4, kHidden = 8;
 static_assert(sizeof(wind_event) == 96);
-static_assert(sizeof(wind_haiku_v1) == 8 + 21 * sizeof(void*));
+static_assert(sizeof(wind_haiku_v1) == 8 + 22 * sizeof(void*));
 
 std::mutex eventLock;
 std::array<wind_event, 1024> input;
@@ -344,10 +346,34 @@ void fullscreen_window(int32_t enabled)
     request.AddBool("enabled", enabled != 0);
     game->PostMessage(&request);
 }
+std::unique_ptr<BCursor> customCursor;
+
 void set_cursor(int32_t kind)
 {
     BCursor cursor(kind == 1 ? B_CURSOR_ID_FOLLOW_LINK : kind == 2 ? B_CURSOR_ID_I_BEAM : B_CURSOR_ID_SYSTEM_DEFAULT);
-    be_app->SetCursor(&cursor, false);
+    be_app->SetCursor(&cursor, true);
+    customCursor.reset();
+}
+
+int32_t set_custom_cursor(const uint8_t* rgba, int32_t width, int32_t height, int32_t x, int32_t y)
+{
+    if (!be_app || !rgba || width < 1 || height < 1 || width > 256 || height > 256
+        || x < 0 || y < 0 || x >= width || y >= height) return 0;
+    BBitmap bitmap(BRect(0, 0, width - 1, height - 1), B_RGBA32);
+    if (bitmap.InitCheck() != B_OK) return 0;
+    auto bits = static_cast<uint8_t*>(bitmap.Bits());
+    // Haiku's B_RGBA32 has byte order B,G,R,A regardless of the engine's RGBA source.
+    for (int row = 0; row < height; ++row) {
+        uint8_t* dst = bits + row * bitmap.BytesPerRow();
+        for (int column = 0; column < width; ++column, rgba += 4, dst += 4) {
+            dst[0] = rgba[2]; dst[1] = rgba[1]; dst[2] = rgba[0]; dst[3] = rgba[3];
+        }
+    }
+    std::unique_ptr<BCursor> cursor(new (std::nothrow) BCursor(&bitmap, BPoint(x, y)));
+    if (!cursor || cursor->InitCheck() != B_OK) return 0;
+    be_app->SetCursor(cursor.get(), true);
+    customCursor = std::move(cursor);
+    return 1;
 }
 
 int32_t read_clipboard(char* destination, int32_t capacity)
@@ -526,7 +552,7 @@ int32 notify(const char* group, const char* id, const char* title, const char* b
 const wind_haiku_v1 services = {1, sizeof(wind_haiku_v1), open_window, poll, status,
     lock_gl, unlock_gl, swap, gl_proc, resize_window, fullscreen_window,
     read_clipboard, write_clipboard, set_cursor, native_window, audio, directory,
-    begin_file_panel, read_file_panel, desktop_action, notify, haiku_read_joysticks, microphone};
+    begin_file_panel, read_file_panel, desktop_action, notify, haiku_read_joysticks, microphone, set_custom_cursor};
 
 using fxr_context = void*;
 using initialize = int32_t (*)(const char*, const void*, fxr_context*);
@@ -662,6 +688,7 @@ public:
         if (!done.load()) return false;
         worker.join();
         microphone(2, nullptr, 0);
+        customCursor.reset();
         delete panel;
         panel = nullptr;
         if (game && game->Lock()) game->Quit();

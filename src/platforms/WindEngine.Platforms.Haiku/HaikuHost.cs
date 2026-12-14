@@ -70,17 +70,13 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         using var wake = new AutoResetEvent(false);
         using var ownerLoop = new AppLoop(() => wake.Set());
         loop = ownerLoop;
-        if (native.LockGL() != 0)
-        {
-            loop = null;
-            throw new PlatformNotSupportedException("Haiku must expose desktop OpenGL 3.3 or later.");
-        }
         try { RunCore(createApp, pacing, wake); }
-        finally { native.UnlockGL(); loop = null; }
+        finally { loop = null; }
     }
 
     private void RunCore(Func<AppHostServices, Application> createApp, FramePacingOptions pacing, AutoResetEvent wake)
     {
+        using var context = new WindowContext(native);
         int status = ReadStatus(out int width, out int height);
         if ((status & Close) != 0) return;
         // The GL driver's initial screen viewport reads these dimensions in its constructor.
@@ -103,42 +99,59 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
 
         app.Resize(width, height, options.Width, options.Height);
         app.Initialize();
+        context.Release();
+        try { RunLoop(app, driver, input, context, pacing, wake); }
+        finally { context.Acquire(); } // Dispose the managed app and GL resources with a current context.
+    }
+
+    private void RunLoop(Application app, OpenGLGraphicsDriver driver, HaikuInput input, WindowContext context,
+        FramePacingOptions pacing, AutoResetEvent wake)
+    {
         long lastFrame = Stopwatch.GetTimestamp(), nextFrame = lastFrame;
         bool wasActive = false, wasPresenting = false;
         while (!app.ExitRequested && !app.IsDisposed)
         {
-            status = ReadStatus(out width, out height);
-            if ((status & Close) != 0) break;
-            bool active = (status & Active) != 0 && (status & Hidden) == 0;
-            bool presenting = (status & Hidden) == 0 && (active || app.RunWhenInactive);
-            app.SetActive(active);
-            HaikuEvent next = default;
-            for (int i = 0; i < 1024 && native.Poll(&next) != 0; i++) input.Receive(next);
-
-            loop.Pump();
-            if (app.ExitRequested || app.IsDisposed) break;
-            long now = Stopwatch.GetTimestamp();
-            if (active != wasActive || presenting != wasPresenting) nextFrame = lastFrame = now;
-            wasActive = active;
-            wasPresenting = presenting;
-            // The policy allows uncapped presentation; no claim is made about native vsync.
-            long interval = (long)(pacing.GetInterval(active).TotalSeconds * Stopwatch.Frequency);
-            if (presenting && now >= nextFrame)
+            bool presenting;
+            long interval;
+            context.Acquire();
+            try
             {
-                if (width != BackBufferWidth || height != BackBufferHeight)
+                int status = ReadStatus(out int width, out int height);
+                if ((status & Close) != 0) break;
+                bool active = (status & Active) != 0 && (status & Hidden) == 0;
+                presenting = (status & Hidden) == 0 && (active || app.RunWhenInactive);
+                app.SetActive(active);
+                HaikuEvent next = default;
+                for (int i = 0; i < 1024 && native.Poll(&next) != 0; i++) input.Receive(next);
+
+                loop.Pump();
+                if (app.ExitRequested || app.IsDisposed) break;
+                long now = Stopwatch.GetTimestamp();
+                if (active != wasActive || presenting != wasPresenting) nextFrame = lastFrame = now;
+                wasActive = active;
+                wasPresenting = presenting;
+                // The policy allows uncapped presentation; no claim is made about native vsync.
+                interval = (long)(pacing.GetInterval(active).TotalSeconds * Stopwatch.Frequency);
+                if (presenting && now >= nextFrame)
                 {
-                    (BackBufferWidth, BackBufferHeight) = (width, height);
-                    driver.OnDrawableSizeChanged();
-                    app.Resize(width, height, options.Width, options.Height);
+                    if (width != BackBufferWidth || height != BackBufferHeight)
+                    {
+                        (BackBufferWidth, BackBufferHeight) = (width, height);
+                        driver.OnDrawableSizeChanged();
+                        app.Resize(width, height, options.Width, options.Height);
+                    }
+                    if (app.TickAfterPump(Stopwatch.GetElapsedTime(lastFrame, now)) && !app.IsDisposed)
+                    {
+                        driver.Present();
+                        native.Swap();
+                    }
+                    lastFrame = now;
+                    nextFrame = Math.Max(now, nextFrame) + interval;
                 }
-                if (app.TickAfterPump(Stopwatch.GetElapsedTime(lastFrame, now)) && !app.IsDisposed)
-                {
-                    driver.Present();
-                    native.Swap();
-                }
-                lastFrame = now;
-                nextFrame = Math.Max(now, nextFrame) + interval;
             }
+            finally { context.Release(); }
+
+            // The native window looper handles expose, resize and input while we wait.
             if (!presenting || interval > 0)
             {
                 long remaining = presenting ? nextFrame - Stopwatch.GetTimestamp() : Stopwatch.Frequency;
@@ -146,6 +159,35 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
                 if (wait > 0) wake.WaitOne(Stopwatch.GetElapsedTime(0, wait));
             }
         }
+    }
+
+    private sealed class WindowContext : IDisposable
+    {
+        private readonly HaikuNative native;
+        private bool held;
+
+        internal WindowContext(HaikuNative native)
+        {
+            this.native = native;
+            Acquire();
+        }
+
+        internal void Acquire()
+        {
+            if (held) return;
+            if (native.LockGL() != 0)
+                throw new PlatformNotSupportedException("Haiku must expose a live desktop OpenGL 3.3+ window.");
+            held = true;
+        }
+
+        internal void Release()
+        {
+            if (!held) return;
+            held = false;
+            native.UnlockGL();
+        }
+
+        public void Dispose() => Release();
     }
 
     private int ReadStatus(out int width, out int height)

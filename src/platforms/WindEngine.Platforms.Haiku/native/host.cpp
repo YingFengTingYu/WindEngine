@@ -290,17 +290,30 @@ int32_t open_window(const char* title, int32_t width, int32_t height)
 void* native_window() { return game; }
 int32_t lock_gl()
 {
+    // App Server drawing/resize callbacks acquire the window looper before the BGLView.
+    // SwapBuffers can acquire the looper internally, so take the same lock order here.
+    if (!game->Lock()) return -1;
     game->view->LockGL();
+    static bool validated = false;
+    if (validated) return 0;
     const auto* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
     int major = 0, minor = 0;
     if (version && std::sscanf(version, "%d.%d", &major, &minor) == 2
-        && (major > 3 || (major == 3 && minor >= 3))) return 0;
+        && (major > 3 || (major == 3 && minor >= 3))) {
+        validated = true;
+        return 0;
+    }
     std::fprintf(stderr, "WindEngine requires desktop OpenGL 3.3+; Haiku provided %s.\n",
         version ? version : "(no context)");
     game->view->UnlockGL();
+    game->Unlock();
     return -1;
 }
-void unlock_gl() { game->view->UnlockGL(); }
+void unlock_gl()
+{
+    game->view->UnlockGL();
+    game->Unlock();
+}
 void swap() { game->view->SwapBuffers(); }
 
 void* gl_proc(const char* name)

@@ -57,7 +57,7 @@ internal unsafe struct HaikuJoystick
 
 internal sealed unsafe class HaikuGamepads(HaikuNative native, Func<HaikuGamepadDevice, HaikuGamepadMapping> map)
 {
-    private sealed record Device(string Name, HaikuGamepadMapping Mapping);
+    private sealed record Device(HaikuGamepadMapping Mapping, GamepadCapabilities Capabilities);
     private static readonly HaikuGamepadMapping Generic = new();
     private readonly Dictionary<int, Device> devices = [];
     private readonly List<int> disconnected = new(InputGamePadFrame.Capacity);
@@ -74,7 +74,8 @@ internal sealed unsafe class HaikuGamepads(HaikuNative native, Func<HaikuGamepad
             if (!devices.TryGetValue(s->Id, out var device))
             {
                 var info = new HaikuGamepadDevice(Decode(s->Name), Decode(s->Port), s->AxisCount, s->ButtonCount, s->HatCount);
-                device = new(info.Name, map?.Invoke(info) ?? Generic);
+                var mapping = map?.Invoke(info) ?? Generic;
+                device = new(mapping, Describe(info, mapping));
                 devices.Add(s->Id, device);
             }
             result[i] = ToState(s, device.Mapping);
@@ -88,28 +89,53 @@ internal sealed unsafe class HaikuGamepads(HaikuNative native, Func<HaikuGamepad
     }
 
     internal GamepadCapabilities GetCapabilities(InputGamePadState state) =>
-        new(state.IsConnected, devices.TryGetValue(state.DeviceId, out var device) ? device.Name : null, GamepadRumble.None);
+        state.IsConnected && devices.TryGetValue(state.DeviceId, out var device) ? device.Capabilities : default;
 
     internal static InputGamePadState ToState(HaikuJoystick* s, HaikuGamepadMapping m)
     {
         uint mask = s->Buttons;
         int buttonsAvailable = Math.Clamp(s->ButtonCount, 0, 32);
-        bool Pressed(int index) => (uint)index < (uint)buttonsAvailable && (mask & (1u << index)) != 0;
-        InputGamePadButtons Button(int index, InputGamePadButtons flag) => Pressed(index) ? flag : 0;
+        bool Pressed(int index) => HasButton(index, buttonsAvailable) && (mask & (1u << index)) != 0;
         int hatCount = Math.Clamp(s->HatCount, 0, 32);
         var directions = (uint)m.DirectionHat < (uint)hatCount ? MapHat(s->Hats[m.DirectionHat]) : 0;
-        var buttons = directions
-            | Button(m.UpButton, InputGamePadButtons.DPadUp) | Button(m.DownButton, InputGamePadButtons.DPadDown)
-            | Button(m.LeftButton, InputGamePadButtons.DPadLeft) | Button(m.RightButton, InputGamePadButtons.DPadRight)
-            | Button(m.AButton, InputGamePadButtons.A) | Button(m.BButton, InputGamePadButtons.B)
-            | Button(m.XButton, InputGamePadButtons.X) | Button(m.YButton, InputGamePadButtons.Y)
-            | Button(m.LeftShoulderButton, InputGamePadButtons.LeftShoulder) | Button(m.RightShoulderButton, InputGamePadButtons.RightShoulder)
-            | Button(m.BackButton, InputGamePadButtons.Back) | Button(m.StartButton, InputGamePadButtons.Start)
-            | Button(m.LeftStickButton, InputGamePadButtons.LeftStick) | Button(m.RightStickButton, InputGamePadButtons.RightStick);
+        var buttons = directions | MapButtons(m, mask, buttonsAvailable);
         return new(s->Id, buttons, new(Axis(s, m.LeftX, m.InvertLeftX), Axis(s, m.LeftY, m.InvertLeftY)),
             Pressed(m.LeftTriggerButton) ? 1f : Trigger(s, m.LeftTriggerAxis, m.LeftTriggerRest, m.LeftTriggerPressed),
             Pressed(m.RightTriggerButton) ? 1f : Trigger(s, m.RightTriggerAxis, m.RightTriggerRest, m.RightTriggerPressed),
             new(Axis(s, m.RightX, m.InvertRightX), Axis(s, m.RightY, m.InvertRightY))) { Type = m.DisplayType };
+    }
+
+    internal static GamepadCapabilities Describe(HaikuGamepadDevice device, HaikuGamepadMapping m)
+    {
+        int count = Math.Clamp(device.ButtonCount, 0, 32);
+        bool HasAxis(int i) => (uint)i < (uint)Math.Clamp(device.AxisCount, 0, 64);
+        GamepadAxes axes = 0;
+        if (HasAxis(m.LeftX) || HasAxis(m.LeftY)) axes |= GamepadAxes.LeftStick;
+        if (HasAxis(m.RightX) || HasAxis(m.RightY)) axes |= GamepadAxes.RightStick;
+        if ((HasAxis(m.LeftTriggerAxis) && m.LeftTriggerRest != m.LeftTriggerPressed)
+            || HasButton(m.LeftTriggerButton, count)) axes |= GamepadAxes.LeftTrigger;
+        if ((HasAxis(m.RightTriggerAxis) && m.RightTriggerRest != m.RightTriggerPressed)
+            || HasButton(m.RightTriggerButton, count)) axes |= GamepadAxes.RightTrigger;
+        var buttons = MapButtons(m, uint.MaxValue, count);
+        if ((uint)m.DirectionHat < (uint)Math.Clamp(device.HatCount, 0, 32))
+            buttons |= InputGamePadButtons.DPadUp | InputGamePadButtons.DPadDown
+                | InputGamePadButtons.DPadLeft | InputGamePadButtons.DPadRight;
+        return new(true, device.Name, GamepadRumble.None, buttons, axes);
+    }
+
+    private static bool HasButton(int index, int count) => (uint)index < (uint)count;
+
+    private static InputGamePadButtons MapButtons(HaikuGamepadMapping m, uint mask, int count)
+    {
+        InputGamePadButtons Map(int index, InputGamePadButtons flag) =>
+            HasButton(index, count) && (mask & (1u << index)) != 0 ? flag : 0;
+        return Map(m.UpButton, InputGamePadButtons.DPadUp) | Map(m.DownButton, InputGamePadButtons.DPadDown)
+            | Map(m.LeftButton, InputGamePadButtons.DPadLeft) | Map(m.RightButton, InputGamePadButtons.DPadRight)
+            | Map(m.AButton, InputGamePadButtons.A) | Map(m.BButton, InputGamePadButtons.B)
+            | Map(m.XButton, InputGamePadButtons.X) | Map(m.YButton, InputGamePadButtons.Y)
+            | Map(m.LeftShoulderButton, InputGamePadButtons.LeftShoulder) | Map(m.RightShoulderButton, InputGamePadButtons.RightShoulder)
+            | Map(m.BackButton, InputGamePadButtons.Back) | Map(m.StartButton, InputGamePadButtons.Start)
+            | Map(m.LeftStickButton, InputGamePadButtons.LeftStick) | Map(m.RightStickButton, InputGamePadButtons.RightStick);
     }
 
     private static bool HasAxis(HaikuJoystick* s, int i) => (uint)i < (uint)Math.Clamp(s->AxisCount, 0, 64);

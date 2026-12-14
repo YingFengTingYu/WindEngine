@@ -1,6 +1,7 @@
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.NetBSD.Audio;
 using WindEngine.Graphics.Rendering;
 using System.Diagnostics;
 using System.Globalization;
@@ -131,10 +132,13 @@ public sealed unsafe partial class NetBSDHost(NetBSDWindowOptions options = null
                 X11.XVisualIDFromVisual(X11.XDefaultVisual(display, screen)), options.AllowGles2Fallback);
         }, out var selected);
         ActiveGraphicsBackend = selected;
+        using var audio = options.EnableAudio ? NetBsdPlayback.TryCreate() : null;
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
-            registry, windowAppearance.SetCursor, textInput, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+            registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
+            OpenMicrophoneAsync = options.EnableMicrophone && NetBsdMicrophone.IsAvailable()
+                ? () => NetBsdMicrophone.OpenAsync() : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
             Speech = new(static () => SpeechDispatcherAccessibility.IsSupported,
                 static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),

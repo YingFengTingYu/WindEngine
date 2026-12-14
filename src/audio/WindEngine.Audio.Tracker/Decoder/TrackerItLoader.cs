@@ -80,8 +80,8 @@ namespace WindEngine.Audio.Tracker.Decoder
             var volumes = new byte[ChannelCount];
             for (int i = 0; i < ChannelCount; i++)
             {
-                int pan = header[64 + i];
-                volumes[i] = (pan & 0x80) != 0 ? (byte)0 : Math.Min((byte)64, header[128 + i]);
+                int pan = PortableLibraryCompat.ReadAt(header, 64 + i);
+                volumes[i] = (pan & 0x80) != 0 ? (byte)0 : Math.Min((byte)64, PortableLibraryCompat.ReadAt(header, 128 + i));
                 pan &= 0x7F;
                 pans[i] = (flags & 1) != 0 && pan == 100 ? (byte)127
                     : (flags & 1) == 0 || pan > 64 ? (byte)128
@@ -104,10 +104,10 @@ namespace WindEngine.Audio.Tracker.Decoder
                 Patterns = Array.AsReadOnly(patterns),
                 Instruments = Array.AsReadOnly(instruments),
                 Samples = Array.AsReadOnly(samples),
-                DefaultGlobalVolume = Math.Min(128, (int)header[48]) * 2,
-                SamplePreAmp = Math.Min(128, (int)header[49]),
-                DefaultSpeed = header[50] == 0 ? 6 : header[50],
-                DefaultTempo = header[51] == 0 ? 125 : Math.Max(31, (int)header[51]),
+                DefaultGlobalVolume = Math.Min(128, (int)PortableLibraryCompat.ReadAt(header, 48)) * 2,
+                SamplePreAmp = Math.Min(128, (int)PortableLibraryCompat.ReadAt(header, 49)),
+                DefaultSpeed = PortableLibraryCompat.ReadAt(header, 50) == 0 ? 6 : PortableLibraryCompat.ReadAt(header, 50),
+                DefaultTempo = PortableLibraryCompat.ReadAt(header, 51) == 0 ? 125 : Math.Max(31, (int)PortableLibraryCompat.ReadAt(header, 51)),
                 // Like the MO3 format, the existing player stores inverted IT old-effects and Gxx flags.
                 Flags = ((flags & 8) != 0 ? 1u : 0u)
                     | (instrumentMode ? 0x200u : 0u)
@@ -267,8 +267,8 @@ namespace WindEngine.Audio.Tracker.Decoder
                 throw new InvalidDataException("Invalid IT instrument header.");
             for (int i = 0; i < 120; i++)
             {
-                int sample = header[65 + i * 2];
-                int note = header[64 + i * 2];
+                int sample = PortableLibraryCompat.ReadAt(header, 65 + i * 2);
+                int note = PortableLibraryCompat.ReadAt(header, 64 + i * 2);
                 if (sample > sampleCount)
                     throw new InvalidDataException("IT instrument references an unavailable sample.");
                 if (sample > 0)
@@ -277,25 +277,25 @@ namespace WindEngine.Audio.Tracker.Decoder
                     notes[i] = (byte)(note + 1);
             }
 
-            int panning = (header[25] & 0x80) != 0 ? -1 : Math.Min(64, header[25] & 0x7F) * 4;
+            int panning = (PortableLibraryCompat.ReadAt(header, 25) & 0x80) != 0 ? -1 : Math.Min(64, PortableLibraryCompat.ReadAt(header, 25) & 0x7F) * 4;
             return new Mo3Instrument
             {
                 Name = Name(header.Slice(32, 26)),
                 SampleMap = map,
                 NoteMap = notes,
-                NewNoteAction = Math.Min((byte)3, header[17]),
-                DuplicateCheck = Math.Min((byte)3, header[18]),
-                DuplicateAction = Math.Min((byte)2, header[19]),
+                NewNoteAction = Math.Min((byte)3, PortableLibraryCompat.ReadAt(header, 17)),
+                DuplicateCheck = Math.Min((byte)3, PortableLibraryCompat.ReadAt(header, 18)),
+                DuplicateAction = Math.Min((byte)2, PortableLibraryCompat.ReadAt(header, 19)),
                 FadeOut = Word(header, 20) * 32,
-                PitchPanSeparation = unchecked((sbyte)header[22]),
-                PitchPanCenter = header[23],
-                GlobalVolume = Math.Min(64, header[24] / 2),
+                PitchPanSeparation = unchecked((sbyte)PortableLibraryCompat.ReadAt(header, 22)),
+                PitchPanCenter = PortableLibraryCompat.ReadAt(header, 23),
+                GlobalVolume = Math.Min(64, PortableLibraryCompat.ReadAt(header, 24) / 2),
                 Panning = panning,
                 DefaultPanning = panning < 0 ? 128 : panning,
-                VolumeSwing = Math.Min(100, (int)header[26]),
-                PanSwing = Math.Min(64, (int)header[27]),
-                FilterCutoff = (header[58] & 0x80) != 0 ? header[58] & 127 : -1,
-                FilterResonance = (header[59] & 0x80) != 0 ? header[59] & 127 : -1,
+                VolumeSwing = Math.Min(100, (int)PortableLibraryCompat.ReadAt(header, 26)),
+                PanSwing = Math.Min(64, (int)PortableLibraryCompat.ReadAt(header, 27)),
+                FilterCutoff = (PortableLibraryCompat.ReadAt(header, 58) & 0x80) != 0 ? PortableLibraryCompat.ReadAt(header, 58) & 127 : -1,
+                FilterResonance = (PortableLibraryCompat.ReadAt(header, 59) & 0x80) != 0 ? PortableLibraryCompat.ReadAt(header, 59) & 127 : -1,
                 VolumeEnvelope = Envelope(header.Slice(304, 82), 0),
                 PanningEnvelope = Envelope(header.Slice(386, 82), 32),
                 PitchEnvelope = Envelope(header.Slice(468, 82), 32, true),
@@ -304,7 +304,7 @@ namespace WindEngine.Audio.Tracker.Decoder
 
         private static Mo3Envelope Envelope(ReadOnlySpan<byte> header, int center, bool pitch = false)
         {
-            int count = header[1];
+            int count = PortableLibraryCompat.ReadAt(header, 1);
             if (count > 25)
                 throw new InvalidDataException("IT envelope has more than 25 points.");
 
@@ -314,9 +314,9 @@ namespace WindEngine.Audio.Tracker.Decoder
                 int tick = Word(header, 7 + i * 3);
                 if (i > 0)
                     tick = Math.Max(tick, points[i - 1].Tick);
-                points[i] = new Mo3EnvelopePoint(tick, Math.Clamp(unchecked((sbyte)header[6 + i * 3]) + center, 0, 64));
+                points[i] = new Mo3EnvelopePoint(tick, Math.Clamp(unchecked((sbyte)PortableLibraryCompat.ReadAt(header, 6 + i * 3)) + center, 0, 64));
             }
-            int flags = header[0];
+            int flags = PortableLibraryCompat.ReadAt(header, 0);
             bool enabled = count > 0 && (flags & 1) != 0;
             return new Mo3Envelope
             {
@@ -324,12 +324,12 @@ namespace WindEngine.Audio.Tracker.Decoder
                 Enabled = enabled,
                 Carry = (flags & 8) != 0,
                 Filter = pitch && (flags & 0x80) != 0,
-                Loop = enabled && (flags & 2) != 0 && header[2] <= header[3] && header[3] < count,
-                Sustain = enabled && (flags & 4) != 0 && header[4] <= header[5] && header[5] < count,
-                LoopStartPoint = header[2],
-                LoopEndPoint = header[3],
-                SustainPoint = header[4],
-                SustainEndPoint = header[5],
+                Loop = enabled && (flags & 2) != 0 && PortableLibraryCompat.ReadAt(header, 2) <= PortableLibraryCompat.ReadAt(header, 3) && PortableLibraryCompat.ReadAt(header, 3) < count,
+                Sustain = enabled && (flags & 4) != 0 && PortableLibraryCompat.ReadAt(header, 4) <= PortableLibraryCompat.ReadAt(header, 5) && PortableLibraryCompat.ReadAt(header, 5) < count,
+                LoopStartPoint = PortableLibraryCompat.ReadAt(header, 2),
+                LoopEndPoint = PortableLibraryCompat.ReadAt(header, 3),
+                SustainPoint = PortableLibraryCompat.ReadAt(header, 4),
+                SustainEndPoint = PortableLibraryCompat.ReadAt(header, 5),
             };
         }
 
@@ -338,14 +338,14 @@ namespace WindEngine.Audio.Tracker.Decoder
             if (offset == 0)
                 return new Mo3Sample();
             var header = At(source, offset, 80);
-            int flags = header[18];
+            int flags = PortableLibraryCompat.ReadAt(header, 18);
             int length = (flags & 1) != 0 ? Offset(header, 48) : 0;
             // Empty sample slots saved by some old converters lack the IMPS marker.
             if (length != 0 && !header[..4].SequenceEqual("IMPS"u8))
                 throw new InvalidDataException("Invalid IT sample header.");
             int depth = (flags & 2) != 0 ? 16 : 8;
             int channels = (flags & 4) != 0 && creator >= 0x214 ? 2 : 1;
-            int conversion = header[46];
+            int conversion = PortableLibraryCompat.ReadAt(header, 46);
             if ((decodedBytes += (long)length * channels * sizeof(short)) > 128 * 1024 * 1024)
                 throw new InvalidDataException("IT decoded samples exceed 128 MiB.");
             if (length != 0 && (conversion & ~7) != 0)
@@ -377,19 +377,19 @@ namespace WindEngine.Audio.Tracker.Decoder
                 C5Speed = frequency == 0 ? 8363u : Math.Clamp(frequency, 256u, 1_000_000u),
                 DeclaredLength = length,
                 DecodedFrameCount = length,
-                Volume = Math.Min(64, (int)header[19]),
-                GlobalVolume = Math.Min(64, (int)header[17]),
-                Panning = (header[47] & 0x80) != 0 ? Math.Min(64, header[47] & 0x7F) * 4 : -1,
+                Volume = Math.Min(64, (int)PortableLibraryCompat.ReadAt(header, 19)),
+                GlobalVolume = Math.Min(64, (int)PortableLibraryCompat.ReadAt(header, 17)),
+                Panning = (PortableLibraryCompat.ReadAt(header, 47) & 0x80) != 0 ? Math.Min(64, PortableLibraryCompat.ReadAt(header, 47) & 0x7F) * 4 : -1,
                 LoopStart = start,
                 LoopEnd = end,
                 LoopMode = loop,
                 SustainStart = sustainStart,
                 SustainEnd = sustainEnd,
                 SustainLoopMode = sustain,
-                VibratoType = vibratoMapping[header[79] & 7],
-                VibratoRate = header[76],
-                VibratoDepth = (byte)(header[77] & 127),
-                VibratoSweep = header[78],
+                VibratoType = PortableLibraryCompat.ReadAt(vibratoMapping, PortableLibraryCompat.ReadAt(header, 79) & 7),
+                VibratoRate = PortableLibraryCompat.ReadAt(header, 76),
+                VibratoDepth = (byte)(PortableLibraryCompat.ReadAt(header, 77) & 127),
+                VibratoSweep = PortableLibraryCompat.ReadAt(header, 78),
             };
         }
 
@@ -411,7 +411,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                 for (int frame = 0; frame < frames; frame++)
                 {
                     int offset = (channel * frames + frame) * bytes;
-                    int raw = bytes == 1 ? source[offset] : (conversion & 2) != 0
+                    int raw = bytes == 1 ? PortableLibraryCompat.ReadAt(source, offset) : (conversion & 2) != 0
                         ? BinaryPrimitives.ReadUInt16BigEndian(source[offset..]) : Word(source, offset);
                     bool delta = (conversion & 4) != 0;
                     if (delta)
@@ -484,7 +484,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                     throw new InvalidDataException("Truncated IT compressed sample.");
                 int value = 0;
                 for (int i = 0; i < width; i++, bitPosition++)
-                    value |= ((data[bitPosition >> 3] >> (bitPosition & 7)) & 1) << i;
+                    value |= ((PortableLibraryCompat.ReadAt(data, bitPosition >> 3) >> (bitPosition & 7)) & 1) << i;
                 return value;
             }
         }
@@ -506,7 +506,7 @@ namespace WindEngine.Audio.Tracker.Decoder
         {
             if ((uint)position >= (uint)source.Length)
                 throw new InvalidDataException("Truncated IT pattern data.");
-            return source[position++];
+            return PortableLibraryCompat.ReadAt(source, position++);
         }
 
         private static ushort Word(ReadOnlySpan<byte> source, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(source[offset..]);
@@ -515,7 +515,7 @@ namespace WindEngine.Audio.Tracker.Decoder
         private static string Name(ReadOnlySpan<byte> source)
         {
             int end = source.IndexOf((byte)0);
-            return Encoding.Latin1.GetString(end < 0 ? source : source[..end]).TrimEnd();
+            return PortableLibraryCompat.Latin1.GetString(end < 0 ? source : source[..end]).TrimEnd();
         }
     }
 }

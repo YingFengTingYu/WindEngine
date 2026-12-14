@@ -228,7 +228,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                     if (firstTick)
                     {
                         ReadOnlySpan<uint> frequencies = [7895, 7941, 7985, 8046, 8107, 8169, 8232, 8280, 8363, 8413, 8463, 8529, 8581, 8651, 8723, 8757];
-                        channel.C5Speed = frequencies[value];
+                        channel.C5Speed = PortableLibraryCompat.ReadAt(frequencies, value);
                         if (channel.Period != 0)
                         {
                             channel.Period = NotePeriod(channel.Note, 0, channel.C5Speed);

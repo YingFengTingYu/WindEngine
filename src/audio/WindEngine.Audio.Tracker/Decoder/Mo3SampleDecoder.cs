@@ -32,7 +32,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                             for (int i = 0; i < length; i++)
                             {
                                 int source = channel * length + i;
-                                raw[i * channels + channel] = bitDepth == 16 ? BinaryPrimitives.ReadInt16LittleEndian(payload.Span.Slice(source * 2, 2)) : (short)(unchecked((sbyte)payload.Span[source]) * 256);
+                                raw[i * channels + channel] = bitDepth == 16 ? BinaryPrimitives.ReadInt16LittleEndian(payload.Span.Slice(source * 2, 2)) : (short)(unchecked((sbyte)PortableLibraryCompat.ReadAt(payload.Span, source)) * 256);
                             }
                         }
 
@@ -233,20 +233,20 @@ namespace WindEngine.Audio.Tracker.Decoder
         private static ReadOnlyMemory<byte> NormalizeMpegInfoFrame(ReadOnlyMemory<byte> payload, ref int delayBytes)
         {
             ReadOnlySpan<byte> data = payload.Span;
-            if (data.Length < 4 || data[0] != 0xFF || (data[1] & 0xE0) != 0xE0)
+            if (data.Length < 4 || PortableLibraryCompat.ReadAt(data, 0) != 0xFF || (PortableLibraryCompat.ReadAt(data, 1) & 0xE0) != 0xE0)
             {
                 throw new Mo3FormatException("mpeg-profile", "Expected an MPEG frame header.");
             }
 
-            int version = (data[1] >> 3) & 3;
-            int layer = (data[1] >> 1) & 3;
-            int rateIndex = (data[2] >> 2) & 3;
+            int version = (PortableLibraryCompat.ReadAt(data, 1) >> 3) & 3;
+            int layer = (PortableLibraryCompat.ReadAt(data, 1) >> 1) & 3;
+            int rateIndex = (PortableLibraryCompat.ReadAt(data, 2) >> 2) & 3;
             if (version == 1 || layer != 1 || rateIndex == 3)
             {
                 throw new Mo3FormatException("mpeg-profile", "Expected MPEG-1/2/2.5 Layer III.");
             }
 
-            int bitrateIndex = data[2] >> 4;
+            int bitrateIndex = PortableLibraryCompat.ReadAt(data, 2) >> 4;
             ReadOnlySpan<int> bitrates = version == 3 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
             if (bitrateIndex == 0 || bitrateIndex >= bitrates.Length)
             {
@@ -254,14 +254,14 @@ namespace WindEngine.Audio.Tracker.Decoder
             }
 
             ReadOnlySpan<int> rates = [44100, 48000, 32000];
-            int rate = rates[rateIndex] >> (version == 3 ? 0 : version == 2 ? 1 : 2);
-            int frameSize = (version == 3 ? 144000 : 72000) * bitrates[bitrateIndex] / rate + ((data[2] >> 1) & 1);
+            int rate = PortableLibraryCompat.ReadAt(rates, rateIndex) >> (version == 3 ? 0 : version == 2 ? 1 : 2);
+            int frameSize = (version == 3 ? 144000 : 72000) * PortableLibraryCompat.ReadAt(bitrates, bitrateIndex) / rate + ((PortableLibraryCompat.ReadAt(data, 2) >> 1) & 1);
             if (frameSize > data.Length)
             {
                 throw new Mo3FormatException("mpeg-profile", "Truncated first MPEG frame.");
             }
 
-            bool mono = (data[3] & 0xC0) == 0xC0;
+            bool mono = (PortableLibraryCompat.ReadAt(data, 3) & 0xC0) == 0xC0;
             int infoOffset = 4 + (version == 3 ? (mono ? 17 : 32) : (mono ? 9 : 17));
             int frameDelay = (version == 3 ? 1152 : 576) * 2 * (mono ? 1 : 2);
             bool emptySideInfo = infoOffset >= 6 && data.Slice(6, infoOffset - 6).IndexOfAnyExcept((byte)0) < 0;

@@ -72,8 +72,8 @@ public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image wh
                 maxVertices = Math.Max(maxVertices, block.VertexCount);
                 maxIndices = Math.Max(maxIndices, block.IndexCount);
             }
-            var vertexBuffer = GC.AllocateUninitializedArray<MeshVertex3D>(maxVertices);
-            var indexBuffer = GC.AllocateUninitializedArray<uint>(maxIndices);
+            var vertexBuffer = PortableLibraryCompat.AllocateUninitializedArray<MeshVertex3D>(maxVertices);
+            var indexBuffer = PortableLibraryCompat.AllocateUninitializedArray<uint>(maxIndices);
             for (int i = 0; i < geometry.Length; i++)
             {
                 MeshBlock block = reader.Mesh(materialCount);
@@ -124,10 +124,10 @@ public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image wh
                 var data = vertexBytes.Slice(i * StaticModelFormat.VertexBytes, StaticModelFormat.VertexBytes);
                 Vec3 position = ReadVector(data), normal = ReadVector(data[12..]);
                 Vec2 uv = BitConverter.IsLittleEndian ? MemoryMarshal.Read<Vec2>(data[24..]) :
-                    new(BinaryPrimitives.ReadSingleLittleEndian(data[24..]), BinaryPrimitives.ReadSingleLittleEndian(data[28..]));
+                    new(PortableLibraryCompat.ReadSingleLittleEndian(data[24..]), PortableLibraryCompat.ReadSingleLittleEndian(data[28..]));
                 if (!StaticModelFormat.IsFinite(position) || !StaticModelFormat.IsFinite(normal) || !StaticModelFormat.IsFinite(uv))
                     throw new InvalidDataException("Non-finite static model vertex.");
-                vertices[i] = new(position, normal, uv, new Vector4(data[32], data[33], data[34], data[35]) / 255f);
+                vertices[i] = new(position, normal, uv, new Vector4(PortableLibraryCompat.ReadAt(data, 32), PortableLibraryCompat.ReadAt(data, 33), PortableLibraryCompat.ReadAt(data, 34), PortableLibraryCompat.ReadAt(data, 35)) / 255f);
                 min = Vec3.Min(min, position);
                 max = Vec3.Max(max, position);
             }
@@ -146,8 +146,8 @@ public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image wh
 
         private static Vec3 ReadVector(ReadOnlySpan<byte> bytes) => BitConverter.IsLittleEndian
             ? MemoryMarshal.Read<Vec3>(bytes)
-            : new(BinaryPrimitives.ReadSingleLittleEndian(bytes), BinaryPrimitives.ReadSingleLittleEndian(bytes[4..]),
-                BinaryPrimitives.ReadSingleLittleEndian(bytes[8..]));
+            : new(PortableLibraryCompat.ReadSingleLittleEndian(bytes), PortableLibraryCompat.ReadSingleLittleEndian(bytes[4..]),
+                PortableLibraryCompat.ReadSingleLittleEndian(bytes[8..]));
     }
 
     private ref struct Reader(ReadOnlySpan<byte> bytes)
@@ -187,7 +187,7 @@ public sealed class StaticModelResourceLoader(IStaticMeshDevice device, Image wh
         }
         public float Scalar()
         {
-            float value = BinaryPrimitives.ReadSingleLittleEndian(Take(4));
+            float value = PortableLibraryCompat.ReadSingleLittleEndian(Take(4));
             return float.IsFinite(value) ? value : throw new InvalidDataException("Non-finite static model value.");
         }
         public string Text() => StaticModelFormat.Utf8.GetString(Take(Int32()));

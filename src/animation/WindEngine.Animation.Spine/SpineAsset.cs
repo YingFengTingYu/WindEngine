@@ -60,7 +60,7 @@ namespace WindEngine.Animation.Spine
 
         public SpineAnimation CreateAnimation()
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            PortableLibraryCompat.ThrowIfDisposed(disposed, this);
             return new SpineAnimation(this);
         }
 

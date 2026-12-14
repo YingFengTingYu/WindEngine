@@ -454,9 +454,9 @@ namespace Spine
                                 data.slot = slots[input.ReadInt(true)];
                                 int flags = input.Read();
                                 data.skinRequired = (flags & 1) != 0;
-                                data.positionMode = Enum.GetValues<PositionMode>()[(flags >> 1) & 0x1]; // 0b1
-                                data.spacingMode = Enum.GetValues<SpacingMode>()[(flags >> 2) & 0x3]; // 0b11
-                                data.rotateMode = Enum.GetValues<RotateMode>()[(flags >> 4) & 0x3]; // 0b11
+                                data.positionMode = PortableLibraryCompat.GetEnumValues<PositionMode>()[(flags >> 1) & 0x1]; // 0b1
+                                data.spacingMode = PortableLibraryCompat.GetEnumValues<SpacingMode>()[(flags >> 2) & 0x3]; // 0b11
+                                data.rotateMode = PortableLibraryCompat.GetEnumValues<RotateMode>()[(flags >> 4) & 0x3]; // 0b11
                                 if ((flags & 128) != 0)
                                 {
                                     data.offsetRotation = input.ReadFloat();
@@ -1965,19 +1965,19 @@ namespace Spine
 
             public float ReadFloat()
             {
-                input.ReadExactly(bytesBigEndian, 0, 4);
-                return BinaryPrimitives.ReadSingleBigEndian(bytesBigEndian);
+                PortableLibraryCompat.ReadExactly(input, bytesBigEndian, 4);
+                return PortableLibraryCompat.ReadSingleBigEndian(bytesBigEndian);
             }
 
             public int ReadInt()
             {
-                input.ReadExactly(bytesBigEndian, 0, 4);
+                PortableLibraryCompat.ReadExactly(input, bytesBigEndian, 4);
                 return (bytesBigEndian[0] << 24) + (bytesBigEndian[1] << 16) + (bytesBigEndian[2] << 8) + bytesBigEndian[3];
             }
 
             public long ReadLong()
             {
-                input.ReadExactly(bytesBigEndian, 0, 8);
+                PortableLibraryCompat.ReadExactly(input, bytesBigEndian, 8);
                 return ((long)(bytesBigEndian[0]) << 56) + ((long)(bytesBigEndian[1]) << 48) + ((long)(bytesBigEndian[2]) << 40) + ((long)(bytesBigEndian[3]) << 32) + ((long)(bytesBigEndian[4]) << 24) + ((long)(bytesBigEndian[5]) << 16) + ((long)(bytesBigEndian[6]) << 8) + (long)(bytesBigEndian[7]);
             }
 

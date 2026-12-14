@@ -53,7 +53,7 @@ namespace WindEngine.Particles.Cocos
         public void Validate()
         {
             if (MaxParticles < 1 || MaxParticles > 1_000_000 || Life <= 0 ||
-                (Duration < 0 && Duration != -1) || !Enum.IsDefined(EmitterMode) ||
+                (Duration < 0 && Duration != -1) || !PortableLibraryCompat.IsEnumDefined(EmitterMode) ||
                 YCoordFlipped is not (1 or -1))
             {
                 throw new InvalidDataException("Invalid particle capacity, life, duration, mode or coordinate direction.");

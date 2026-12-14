@@ -85,7 +85,7 @@ namespace Lua.CodeAnalysis.Compilation
                 Prototypes.Length == 0 ? Array.Empty<Prototype>() : new Prototype[Prototypes.Length];
             for (var i = 0; i < Prototypes.Length; i++)
             {
-                protoTypes[i] = Prototypes[i].CreatePrototypeAndRelease(); //ref
+                protoTypes[i] = PortableLibraryCompat.ReadAt(Prototypes, i).CreatePrototypeAndRelease(); //ref
             }
 
             Prototype p = new(

@@ -527,7 +527,7 @@ namespace Lua.CodeAnalysis.Compilation
                     return new(pos, 0d, RawTokenLength(pos));
                 }
 
-                while (strSpan.Length > 1 && strSpan[0] == '0' && strSpan[1] == '0')
+                while (strSpan.Length > 1 && PortableLibraryCompat.ReadAt(strSpan, 0) == '0' && PortableLibraryCompat.ReadAt(strSpan, 1) == '0')
                 {
                     strSpan = strSpan[1..];
                 }
@@ -561,8 +561,9 @@ namespace Lua.CodeAnalysis.Compilation
             Buffer.Clear();
             Save('\'');
             Save('\\');
-            foreach (var r in c)
+            for (int digitIndex = 0; digitIndex < c.Length; digitIndex++)
             {
+                var r = PortableLibraryCompat.ReadAt(c, digitIndex);
                 if (r == EndOfStream)
                 {
                     break;
@@ -708,8 +709,10 @@ namespace Lua.CodeAnalysis.Compilation
 
         public static bool IsReserved(string s)
         {
-            foreach (var reserved in Tokens)
+            var tokens = Tokens;
+            for (int tokenIndex = 0; tokenIndex < tokens.Length; tokenIndex++)
             {
+                var reserved = PortableLibraryCompat.ReadAt(tokens, tokenIndex);
                 if (s == reserved)
                 {
                     return true;
@@ -726,7 +729,7 @@ namespace Lua.CodeAnalysis.Compilation
             Buffer.Clear();
             for (var i = 0; i < Tokens.Length; i++)
             {
-                if (str == Tokens[i])
+                if (str == PortableLibraryCompat.ReadAt(Tokens, i))
                 {
                     return new(pos, i + FirstReserved, str, rawLength);
                 }

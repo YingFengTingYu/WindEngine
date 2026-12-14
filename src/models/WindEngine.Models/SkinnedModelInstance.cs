@@ -146,7 +146,7 @@ public sealed class SkinnedModelInstance : IDisposable
     public Matrix4x4 GetNodeTransform(int node)
     {
         CheckLive();
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)node, (uint)world.Length);
+        PortableLibraryCompat.ThrowIfGreaterThanOrEqual((uint)node, (uint)world.Length);
         BuildWorldTransforms();
         return world[node];
     }
@@ -172,8 +172,8 @@ public sealed class SkinnedModelInstance : IDisposable
     {
         CheckLive();
         if (lighting.HasValue && !model.LightingEnabled) throw new InvalidOperationException("Register SkinnedModelModule with enableLighting.");
-        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)firstPrimitive, (uint)model.PrimitiveCount);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)primitiveCount, (uint)(model.PrimitiveCount - firstPrimitive));
+        PortableLibraryCompat.ThrowIfGreaterThan((uint)firstPrimitive, (uint)model.PrimitiveCount);
+        PortableLibraryCompat.ThrowIfGreaterThan((uint)primitiveCount, (uint)(model.PrimitiveCount - firstPrimitive));
         if (primitiveCount == 0) return;
         if (dirty) PreparePose(create: false);
         Matrix4x4 transform = world * viewProjection;
@@ -188,8 +188,8 @@ public sealed class SkinnedModelInstance : IDisposable
             }
             else Submit(i, world, viewProjection, transform, color, textureOverride, lighting);
         }
+        PortableLibraryCompat.SortPrefix(blended, count);
         var order = blended.AsSpan(0, count);
-        order.Sort();
         foreach (ref readonly var item in order) Submit(item.Index, world, viewProjection, transform, color, textureOverride, lighting);
     }
 
@@ -238,7 +238,7 @@ public sealed class SkinnedModelInstance : IDisposable
     private static Vector4 PosedCenter(Vector4[] weights, ReadOnlySpan<Matrix4x4> palette)
     {
         Vector4 center = default;
-        for (int j = 0; j < weights.Length; j++) center += Vector4.Transform(weights[j], palette[j]);
+        for (int j = 0; j < weights.Length; j++) center += Vector4.Transform(weights[j], PortableLibraryCompat.ReadAt(palette, j));
         return center;
     }
 
@@ -303,8 +303,8 @@ public sealed class SkinnedModelInstance : IDisposable
 
     private void CheckLive()
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
-        ObjectDisposedException.ThrowIf(model.Disposed, model);
+        PortableLibraryCompat.ThrowIfDisposed(disposed, this);
+        PortableLibraryCompat.ThrowIfDisposed(model.Disposed, model);
     }
 
     public void Dispose()

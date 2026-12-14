@@ -163,7 +163,7 @@ namespace WindEngine.Audio.Tracker
 
         protected override void SeekForPlay(int offset)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            PortableLibraryCompat.ThrowIfDisposed(disposed, this);
             this.player.RepeatCount = Loop ? -1 : 0;
             if (offset >= 0)
             {

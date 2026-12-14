@@ -36,8 +36,8 @@ namespace WindEngine.Audio.Tracker.Decoder
                 return;
             }
 
-            Mo3EnvelopePoint before = envelope.Points.Span[end - 1];
-            Mo3EnvelopePoint after = envelope.Points.Span[end];
+            Mo3EnvelopePoint before = PortableLibraryCompat.ReadAt(envelope.Points.Span, end - 1);
+            Mo3EnvelopePoint after = PortableLibraryCompat.ReadAt(envelope.Points.Span, end);
             if (after.Tick - 1 <= before.Tick)
             {
                 envelope.LoopEndPoint--;
@@ -116,7 +116,7 @@ namespace WindEngine.Audio.Tracker.Decoder
 
                     for (int point = 1; point < count; point++)
                     {
-                        if (envelope.Points.Span[point].Tick < envelope.Points.Span[point - 1].Tick)
+                        if (PortableLibraryCompat.ReadAt(envelope.Points.Span, point).Tick < PortableLibraryCompat.ReadAt(envelope.Points.Span, point - 1).Tick)
                         {
                             throw new Mo3FormatException("openmpt-properties", "Unordered extended envelope ticks.");
                         }
@@ -135,7 +135,7 @@ namespace WindEngine.Audio.Tracker.Decoder
             uint result = 0;
             for (int index = 0; index < Math.Min(4, bytes.Length); index++)
             {
-                result |= (uint)bytes[index] << (index * 8);
+                result |= (uint)PortableLibraryCompat.ReadAt(bytes, index) << (index * 8);
             }
 
             return result;
@@ -303,7 +303,7 @@ namespace WindEngine.Audio.Tracker.Decoder
 
                         : points[index] with
                         {
-                            Value = Math.Min(64, (int)bytes[index])
+                            Value = Math.Min(64, (int)PortableLibraryCompat.ReadAt(bytes, index))
                         };
                     }
 

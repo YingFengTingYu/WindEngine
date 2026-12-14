@@ -63,7 +63,7 @@ namespace WindEngine.Mod
 
                 if (references is null)
                 {
-                    references = new(ReferenceEqualityComparer.Instance);
+                    references = new(PortableLibraryCompat.ReferenceComparer);
                     values = (object?[])arguments.Clone();
                 }
                 if (!references.TryGetValue(storage, out var reference))

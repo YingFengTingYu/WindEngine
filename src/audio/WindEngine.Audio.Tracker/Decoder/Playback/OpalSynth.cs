@@ -49,7 +49,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             for (int i = 0; i < NumChannels; i++)
             {
                 Channel chan = this.chan[i];
-                int op = chan_ops[i];
+                int op = PortableLibraryCompat.ReadAt(chan_ops, i);
                 if (i < 3 || (i >= 9 && i < 12))
                 {
                     chan.SetOperators(this.op[op], this.op[op + 3], this.op[op + 6], this.op[op + 9]);
@@ -175,7 +175,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             }
             else if ((type >= 0x20 && type <= 0x80) || type == 0xE0)
             {
-                int op_num = op_lookup[reg_num & 0x1F];
+                int op_num = PortableLibraryCompat.ReadAt(op_lookup, reg_num & 0x1F);
                 if (op_num < 0)
                 {
                     return;
@@ -820,13 +820,13 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             public void SetFrequencyMultiplier(int scale)
             {
                 ReadOnlySpan<int> mul_times_2 = [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 20, 24, 24, 30, 30,];
-                this.freqMultTimes2 = mul_times_2[scale & 15];
+                this.freqMultTimes2 = PortableLibraryCompat.ReadAt(mul_times_2, scale & 15);
             }
 
             public void SetKeyScale(int scale)
             {
                 ReadOnlySpan<int> kslShift = [8, 1, 2, 0];
-                this.keyScaleShift = kslShift[scale];
+                this.keyScaleShift = PortableLibraryCompat.ReadAt(kslShift, scale);
                 ComputeKeyScaleLevel();
             }
 
@@ -898,7 +898,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             {
                 ReadOnlySpan<int> levtab = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 12, 16, 20, 24, 28, 32, 0, 0, 0, 0, 0, 12, 20, 28, 32, 40, 44, 48, 52, 56, 60, 64, 0, 0, 0, 20, 32, 44, 52, 60, 64, 72, 76, 80, 84, 88, 92, 96, 0, 0, 32, 52, 64, 76, 84, 92, 96, 104, 108, 112, 116, 120, 124, 128, 0, 32, 64, 84, 96, 108, 116, 124, 128, 136, 140, 144, 148, 152, 156, 160, 0, 64, 96, 116, 128, 140, 148, 156, 160, 168, 172, 176, 180, 184, 188, 192, 0, 96, 128, 148, 160, 172, 180, 188, 192, 200, 204, 208, 212, 216, 220, 224,];
                 int i = (this.chan.GetOctave() << 4) | (this.chan.GetFreq() >> 6);
-                this.keyScaleLevel = levtab[i] >> this.keyScaleShift;
+                this.keyScaleLevel = PortableLibraryCompat.ReadAt(levtab, i) >> this.keyScaleShift;
             }
         }
     }

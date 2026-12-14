@@ -39,7 +39,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             this.active = false;
             Array.Fill(this.channelToVoice, -1);
             Array.Fill(this.voiceToChannel, -1);
-            Array.Clear(this.keyOnBlock);
+            PortableLibraryCompat.ClearArray(this.keyOnBlock);
             this.synth.Port(0x105, 1);
             this.synth.Port(0x104, 0);
         }
@@ -48,7 +48,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
         private static int OperatorRegister(int voice)
         {
             ReadOnlySpan<int> map = [0, 1, 2, 8, 9, 10, 16, 17, 18];
-            return map[voice % 9] | (voice < 9 ? 0 : 0x100);
+            return PortableLibraryCompat.ReadAt(map, voice % 9) | (voice < 9 ? 0 : 0x100);
         }
 
         public bool HasVoice(int channel) => Voice(channel) >= 0;
@@ -157,14 +157,14 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             for (int op = 0; op < 2; op++)
             {
                 int address = modulator + op * 3;
-                this.synth.Port(0x20 | address, patch[op]);
-                this.synth.Port(0x40 | address, patch[2 + op]);
-                this.synth.Port(0x60 | address, patch[4 + op]);
-                this.synth.Port(0x80 | address, patch[6 + op]);
-                this.synth.Port(0xE0 | address, patch[8 + op]);
+                this.synth.Port(0x20 | address, PortableLibraryCompat.ReadAt(patch, op));
+                this.synth.Port(0x40 | address, PortableLibraryCompat.ReadAt(patch, 2 + op));
+                this.synth.Port(0x60 | address, PortableLibraryCompat.ReadAt(patch, 4 + op));
+                this.synth.Port(0x80 | address, PortableLibraryCompat.ReadAt(patch, 6 + op));
+                this.synth.Port(0xE0 | address, PortableLibraryCompat.ReadAt(patch, 8 + op));
             }
 
-            this.synth.Port(0xC0 | ChannelRegister(voice), patch[10]);
+            this.synth.Port(0xC0 | ChannelRegister(voice), PortableLibraryCompat.ReadAt(patch, 10));
         }
 
         public void Frequency(int channel, uint frequency16, bool keyOff)

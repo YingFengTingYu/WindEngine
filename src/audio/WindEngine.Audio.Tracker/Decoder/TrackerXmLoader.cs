@@ -68,15 +68,15 @@ internal static class TrackerXmLoader
                     throw Invalid($"Invalid sample header size in instrument {i + 1}.");
 
                 for (int note = 0; note < map.Length; note++)
-                    if (instrument[33 + note] < count)
-                        map[note] = (ushort)(firstSample + instrument[33 + note]);
+                    if (PortableLibraryCompat.ReadAt(instrument, 33 + note) < count)
+                        map[note] = (ushort)(firstSample + PortableLibraryCompat.ReadAt(instrument, 33 + note));
 
-                definition.VolumeEnvelope = ReadEnvelope(instrument.Slice(129, 48), instrument[225], instrument[233], instrument[227], instrument[228], instrument[229]);
-                definition.PanningEnvelope = ReadEnvelope(instrument.Slice(177, 48), instrument[226], instrument[234], instrument[230], instrument[231], instrument[232]);
-                definition.VibratoType = (byte)(instrument[235] & 3);
-                definition.VibratoSweep = instrument[236];
-                definition.VibratoDepth = instrument[237];
-                definition.VibratoRate = instrument[238];
+                definition.VolumeEnvelope = ReadEnvelope(instrument.Slice(129, 48), PortableLibraryCompat.ReadAt(instrument, 225), PortableLibraryCompat.ReadAt(instrument, 233), PortableLibraryCompat.ReadAt(instrument, 227), PortableLibraryCompat.ReadAt(instrument, 228), PortableLibraryCompat.ReadAt(instrument, 229));
+                definition.PanningEnvelope = ReadEnvelope(instrument.Slice(177, 48), PortableLibraryCompat.ReadAt(instrument, 226), PortableLibraryCompat.ReadAt(instrument, 234), PortableLibraryCompat.ReadAt(instrument, 230), PortableLibraryCompat.ReadAt(instrument, 231), PortableLibraryCompat.ReadAt(instrument, 232));
+                definition.VibratoType = (byte)(PortableLibraryCompat.ReadAt(instrument, 235) & 3);
+                definition.VibratoSweep = PortableLibraryCompat.ReadAt(instrument, 236);
+                definition.VibratoDepth = PortableLibraryCompat.ReadAt(instrument, 237);
+                definition.VibratoRate = PortableLibraryCompat.ReadAt(instrument, 238);
                 definition.FadeOut = Word(instrument, 239);
 
                 for (int sample = 0; sample < count; sample++)
@@ -136,10 +136,10 @@ internal static class TrackerXmLoader
         for (int pattern = 0; pattern < patternCount; pattern++)
         {
             ReadOnlySpan<byte> header = file.Block(oldRows ? 8 : 9);
-            if (header[4] != 0)
+            if (PortableLibraryCompat.ReadAt(header, 4) != 0)
                 throw Invalid($"Unsupported packing method in pattern {pattern}.");
 
-            int rows = oldRows ? header[5] + 1 : Word(header, 5);
+            int rows = oldRows ? PortableLibraryCompat.ReadAt(header, 5) + 1 : Word(header, 5);
             if (rows == 0)
                 rows = 64;
             if (rows > 256)
@@ -252,12 +252,12 @@ internal static class TrackerXmLoader
 
     private static SampleHeader ReadSampleHeader(ReadOnlySpan<byte> header)
     {
-        int flags = header[14];
-        if ((flags & ~0x33) != 0 || header[17] == 0xAD)
+        int flags = PortableLibraryCompat.ReadAt(header, 14);
+        if ((flags & ~0x33) != 0 || PortableLibraryCompat.ReadAt(header, 17) == 0xAD)
             throw Invalid("Unsupported sample encoding (expected delta PCM).");
 
         return new SampleHeader(Text(header.Slice(18, 22)), ReadSize(header, 0), ReadSize(header, 4), ReadSize(header, 8), flags,
-            Math.Min((int)header[12], 64), unchecked((sbyte)header[13]), header[15], unchecked((sbyte)header[16]));
+            Math.Min((int)PortableLibraryCompat.ReadAt(header, 12), 64), unchecked((sbyte)PortableLibraryCompat.ReadAt(header, 13)), PortableLibraryCompat.ReadAt(header, 15), unchecked((sbyte)PortableLibraryCompat.ReadAt(header, 16)));
     }
 
     private static Mo3Sample ReadSample(ref Reader file, SampleHeader sample, ref int decodedSamples)
@@ -274,7 +274,7 @@ internal static class TrackerXmLoader
         ReadOnlySpan<byte> encoded = file.Take(sample.Size);
         if (encoded.Length >= 32 && encoded.Slice(4, 5).SequenceEqual("OggS\0"u8))
         {
-            int packetStart = 31 + encoded[30]; // Ogg header and lacing table after original byte length.
+            int packetStart = 31 + PortableLibraryCompat.ReadAt(encoded, 30); // Ogg header and lacing table after original byte length.
             if (packetStart <= encoded.Length - 7 && encoded.Slice(packetStart, 7).SequenceEqual("\u0001vorbis"u8))
                 throw Invalid("OXM compressed samples are not supported.");
         }
@@ -288,7 +288,7 @@ internal static class TrackerXmLoader
             {
                 int offset = start + frame * width;
                 value = width == 1
-                    ? unchecked((short)(value + (encoded[offset] << 8)))
+                    ? unchecked((short)(value + (PortableLibraryCompat.ReadAt(encoded, offset) << 8)))
                     : unchecked((short)(value + Word(encoded, offset)));
                 output[frame * channels + channel] = value;
             }
@@ -331,7 +331,7 @@ internal static class TrackerXmLoader
     private static string Text(ReadOnlySpan<byte> data)
     {
         int zero = data.IndexOf((byte)0);
-        return Encoding.Latin1.GetString(zero >= 0 ? data[..zero] : data).TrimEnd();
+        return PortableLibraryCompat.Latin1.GetString(zero >= 0 ? data[..zero] : data).TrimEnd();
     }
     private static InvalidDataException Invalid(string message) => new($"XM: {message}");
 
@@ -339,7 +339,7 @@ internal static class TrackerXmLoader
     {
         private ReadOnlySpan<byte> data = data;
         public int Remaining => data.Length;
-        public byte Byte() => Take(1)[0];
+        public byte Byte() => PortableLibraryCompat.ReadAt(Take(1), 0);
 
         public ReadOnlySpan<byte> Block(int minimum)
         {

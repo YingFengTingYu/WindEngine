@@ -6,7 +6,9 @@ using System;
 // see licenses/components/Mo3/LICENSE.OpenMPT.txt in the repository.
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if NET8_0_OR_GREATER
 using System.Runtime.Intrinsics;
+#endif
 
 namespace WindEngine.Audio.Tracker.Decoder.Playback
 {
@@ -128,6 +130,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int Dot8(ref short samples, ref short coefficients)
         {
+#if NET8_0_OR_GREATER
             if (Vector128.IsHardwareAccelerated)
             {
                 Vector128<short> values = Vector128.LoadUnsafe(ref samples);
@@ -137,6 +140,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 return Vector128.Sum(valuesLow * weightsLow + valuesHigh * weightsHigh);
             }
 
+#endif
             int accumulator = 0;
             for (int tap = 0; tap < 8; tap++)
             {
@@ -170,7 +174,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 }
             }
 
-            return data[Math.Clamp(index, 0, sample.Length - 1) * sample.Channels + sampleChannel];
+            return PortableLibraryCompat.ReadAt(data, Math.Clamp(index, 0, sample.Length - 1) * sample.Channels + sampleChannel);
         }
 
         private static int PositiveRemainder(int value, int divisor)

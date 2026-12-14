@@ -65,14 +65,14 @@ namespace Lua.Runtime
                 context.ThrowIfCancellationRequested();
                 if (context.State.IsLineHookEnabled)
                 {
-                    var line = prototype.LineInfo[pc];
+                    var line = PortableLibraryCompat.ReadAt(prototype.LineInfo, pc);
 
                     if (
                         countHookIsDone
                         || pc == 0
                         || context.State.LastPc < 0
                         || pc <= context.State.LastPc
-                        || prototype.LineInfo[context.State.LastPc] != line
+                        || PortableLibraryCompat.ReadAt(prototype.LineInfo, context.State.LastPc) != line
                     )
                     {
                         if (countHookIsDone)

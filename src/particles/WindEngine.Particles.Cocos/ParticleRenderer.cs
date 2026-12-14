@@ -23,9 +23,9 @@ namespace WindEngine.Particles.Cocos
         /// <summary>Draw with a Cocos-world to WindEngine-screen transform (usually Y flip plus viewport translation).</summary>
         public void Draw(DrawingContext graphics, ParticleSystem system, Image texture, Matrix3x2 worldToScreen)
         {
-            ArgumentNullException.ThrowIfNull(graphics);
-            ArgumentNullException.ThrowIfNull(system);
-            ArgumentNullException.ThrowIfNull(texture);
+            PortableLibraryCompat.ThrowIfNull(graphics);
+            PortableLibraryCompat.ThrowIfNull(system);
+            PortableLibraryCompat.ThrowIfNull(texture);
             if (!ReferenceEquals(graphics.Context, render)) { throw new InvalidOperationException("Particle renderer belongs to another render context."); }
             if (triangles.Length < system.Count * 2) { Array.Resize(ref triangles, system.Count * 2); }
             int count = 0;

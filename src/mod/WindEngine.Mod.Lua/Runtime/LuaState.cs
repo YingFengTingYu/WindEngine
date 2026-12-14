@@ -381,18 +381,18 @@ namespace Lua
             var callStack = GetCallStackFrames();
             for (int i = callStack.Length - 1; i >= 0; i--)
             {
-                var function = callStack[i].Function;
+                var function = PortableLibraryCompat.ReadAt(callStack, i).Function;
                 if (function is not LuaClosure closure || closure.Proto.UpValues.Length == 0)
                 {
                     continue;
                 }
 
-                if (closure.Proto.UpValues[0].Name != "_ENV")
+                if (PortableLibraryCompat.ReadAt(closure.Proto.UpValues, 0).Name != "_ENV")
                 {
                     continue;
                 }
 
-                var upValue = closure.UpValues[0];
+                var upValue = PortableLibraryCompat.ReadAt(closure.UpValues, 0);
                 return upValue.GetValue().Read<LuaTable>();
             }
 
@@ -542,7 +542,7 @@ namespace Lua
         public unsafe LuaClosure Load(ReadOnlySpan<char> chunk, string chunkName)
         {
             Prototype prototype;
-            fixed (char* ptr = chunk)
+            fixed (char* ptr = &System.Runtime.InteropServices.MemoryMarshal.GetReference(chunk))
             {
                 prototype = Parser.Parse(this, new(ptr, chunk.Length), chunkName);
             }

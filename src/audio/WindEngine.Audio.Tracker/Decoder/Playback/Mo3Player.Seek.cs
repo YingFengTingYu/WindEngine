@@ -27,8 +27,8 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
 
         private double ScanSequence(int targetOrder, int targetRow, bool restoreState, SequenceTimeline? timeline = null)
         {
-            Array.Clear(this.scanVisitedRows);
-            Array.Clear(this.scanLoopChannels);
+            PortableLibraryCompat.ClearArray(this.scanVisitedRows);
+            PortableLibraryCompat.ClearArray(this.scanLoopChannels);
             int order = 0;
             int row = 0;
             NormalizeOrder(ref order, ref row);
@@ -78,7 +78,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                     timeline.ContainsReference = true;
                     elapsed = 0;
                     // 游戏从指定 order 开始，不能把前一个子曲目末尾的空白分隔行算进去。
-                    Array.Clear(this.scanVisitedRows);
+                    PortableLibraryCompat.ClearArray(this.scanVisitedRows);
                 }
 
                 int rowIndex = this.orderOffsets[order] + row;
@@ -92,12 +92,12 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                     bool found = false;
                     for (int candidateOrder = 0; candidateOrder < this.module.Orders.Length && !found; candidateOrder++)
                     {
-                        if (this.module.Orders.Span[candidateOrder] >= 254)
+                        if (PortableLibraryCompat.ReadAt(this.module.Orders.Span, candidateOrder) >= 254)
                         {
                             continue;
                         }
 
-                        int rowCount = this.module.Patterns[this.module.Orders.Span[candidateOrder]].RowCount;
+                        int rowCount = this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, candidateOrder)].RowCount;
                         bool unplayed = true;
                         for (int candidateRow = 0; candidateRow < rowCount; candidateRow++)
                         {
@@ -156,7 +156,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                     scanSpeed = this.module.DefaultSpeed;
                     scanTempo = this.module.DefaultTempo;
                     scanNextPatternStartRow = 0;
-                    Array.Clear(this.scanLoopChannels);
+                    PortableLibraryCompat.ClearArray(this.scanLoopChannels);
                     if (restoreState)
                     {
                         this.globalVolume = this.module.DefaultGlobalVolume;
@@ -175,7 +175,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                     timeline.Rows.Add((order, row, elapsed));
                 }
 
-                Mo3Pattern pattern = this.module.Patterns[this.module.Orders.Span[order]];
+                Mo3Pattern pattern = this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, order)];
                 int jumpOrder = -1;
                 int breakRow = -1;
                 int loopRow = -1;
@@ -362,7 +362,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 }
 
                 NormalizeOrder(ref order, ref row);
-                if (row >= this.module.Patterns[this.module.Orders.Span[order]].RowCount)
+                if (row >= this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, order)].RowCount)
                 {
                     row = 0;
                 }
@@ -411,7 +411,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             else if (cell.VolumeEffect == XmVolumeEffect.TonePortamento && cell.Volume != 0)
             {
                 ReadOnlySpan<byte> portaSpeeds = [0, 1, 4, 8, 16, 32, 64, 96, 128, 255];
-                channel.TonePortamento = this.module.ModuleType == Mo3ModuleType.It ? portaSpeeds[Math.Min(9, (int)cell.Volume)] : cell.Volume * 16;
+                channel.TonePortamento = this.module.ModuleType == Mo3ModuleType.It ? PortableLibraryCompat.ReadAt(portaSpeeds, Math.Min(9, (int)cell.Volume)) : cell.Volume * 16;
                 if (effect == XmEffect.TonePortamento && this.module.ModuleType == Mo3ModuleType.Xm)
                 {
                     channel.TonePortamento *= 2;

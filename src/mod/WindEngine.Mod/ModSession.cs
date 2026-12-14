@@ -12,7 +12,7 @@ namespace WindEngine.Mod
 
         public ModSession(params Assembly[] gameplayAssemblies)
         {
-            ArgumentNullException.ThrowIfNull(gameplayAssemblies);
+            PortableLibraryCompat.ThrowIfNull(gameplayAssemblies);
             foreach (var assembly in gameplayAssemblies.Distinct())
             {
                 foreach (var hook in assembly.GetCustomAttributes<ModHookExportAttribute>())
@@ -37,9 +37,9 @@ namespace WindEngine.Mod
 
         public void Reload(IModBackend backend, ModPackage package)
         {
-            ArgumentNullException.ThrowIfNull(backend);
-            ArgumentNullException.ThrowIfNull(package);
-            lock (ModDispatch.Gate) ObjectDisposedException.ThrowIf(disposed, this);
+            PortableLibraryCompat.ThrowIfNull(backend);
+            PortableLibraryCompat.ThrowIfNull(package);
+            lock (ModDispatch.Gate) PortableLibraryCompat.ThrowIfDisposed(disposed, this);
             var next = new ModContext(package.EntryPoint, exports, GameApi);
             var runtime = backend.Load(next, package) ?? throw new InvalidOperationException("The mod backend returned no runtime.");
             next.Activate(runtime);
@@ -48,7 +48,7 @@ namespace WindEngine.Mod
             {
                 lock (ModDispatch.Gate)
                 {
-                    ObjectDisposedException.ThrowIf(disposed, this);
+                    PortableLibraryCompat.ThrowIfDisposed(disposed, this);
                     unused = ModDispatch.Replace(active, next);
                     active = next;
                 }

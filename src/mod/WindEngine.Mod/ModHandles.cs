@@ -11,7 +11,7 @@ namespace WindEngine.Mod
 
         public string Create(object target)
         {
-            ArgumentNullException.ThrowIfNull(target);
+            PortableLibraryCompat.ThrowIfNull(target);
             var token = Guid.NewGuid().ToString("N");
             objects[token] = target;
             return token;

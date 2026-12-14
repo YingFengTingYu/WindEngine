@@ -12,11 +12,11 @@ namespace WindEngine.Mod
         public ModPackage(string entryPoint, IReadOnlyDictionary<string, byte[]> files)
         {
             ValidatePath(entryPoint);
-            ArgumentNullException.ThrowIfNull(files);
+            PortableLibraryCompat.ThrowIfNull(files);
             foreach (var (path, contents) in files)
             {
                 ValidatePath(path);
-                ArgumentNullException.ThrowIfNull(contents);
+                PortableLibraryCompat.ThrowIfNull(contents);
                 this.files.Add(path, (byte[])contents.Clone());
             }
             if (!this.files.ContainsKey(entryPoint))
@@ -53,7 +53,7 @@ namespace WindEngine.Mod
 
         private static void ValidatePath(string path)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            PortableLibraryCompat.ThrowIfNullOrWhiteSpace(path);
             if (path.Contains('\\') || path.Contains(':') || path.Any(char.IsControl) ||
                 path.Split('/').Any(segment => segment is "" or "." or ".."))
             {

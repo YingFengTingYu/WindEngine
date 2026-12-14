@@ -63,7 +63,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                 throw new ArgumentOutOfRangeException(nameof(row));
             }
 
-            return Cells.Span[row * ChannelCount + channel];
+            return PortableLibraryCompat.ReadAt(Cells.Span, row * ChannelCount + channel);
         }
     }
 

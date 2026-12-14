@@ -346,7 +346,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
 
         private void ClearLoopVisits(bool[] visits, int order, int start, int end)
         {
-            int rows = this.module.Patterns[this.module.Orders.Span[order]].RowCount;
+            int rows = this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, order)].RowCount;
             start = Math.Clamp(start, 0, rows - 1);
             end = Math.Clamp(end, start, rows - 1);
             Array.Clear(visits, this.orderOffsets[order] + start, end - start + 1);
@@ -371,7 +371,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             {
                 ReadOnlySpan<int> factors = [0, 0, 0, 0, 0, 0, 10, 8, 0, 0, 0, 0, 0, 0, 24, 32];
                 ReadOnlySpan<int> offsets = [0, -1, -2, -4, -8, -16, 0, 0, 0, 1, 2, 4, 8, 16, 0, 0];
-                volume = factors[volumeCommand] == 0 ? volume + offsets[volumeCommand] * 4 : volume * factors[volumeCommand] / 16;
+                volume = PortableLibraryCompat.ReadAt(factors, volumeCommand) == 0 ? volume + PortableLibraryCompat.ReadAt(offsets, volumeCommand) * 4 : volume * PortableLibraryCompat.ReadAt(factors, volumeCommand) / 16;
             }
 
             if (this.module.ModuleType == Mo3ModuleType.S3m && sample.IsOpl)

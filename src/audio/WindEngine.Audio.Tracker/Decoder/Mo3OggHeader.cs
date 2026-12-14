@@ -73,8 +73,9 @@ namespace WindEngine.Audio.Tracker.Decoder
         private static uint Crc(ReadOnlySpan<byte> data)
         {
             uint crc = 0;
-            foreach (byte value in data)
+            for (int i = 0; i < data.Length; i++)
             {
+                byte value = PortableLibraryCompat.ReadAt(data, i);
                 crc ^= (uint)value << 24;
                 for (int bit = 0; bit < 8; bit++)
                 {

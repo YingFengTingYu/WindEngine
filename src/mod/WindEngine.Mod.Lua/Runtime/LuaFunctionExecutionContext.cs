@@ -39,14 +39,14 @@ namespace Lua
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool HasArgument(int index)
         {
-            return ArgumentCount > index && Arguments[index].Type is not LuaValueType.Nil;
+            return ArgumentCount > index && PortableLibraryCompat.ReadAt(Arguments, index).Type is not LuaValueType.Nil;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public LuaValue GetArgument(int index)
         {
             ThrowIfArgumentNotExists(index);
-            return Arguments[index];
+            return PortableLibraryCompat.ReadAt(Arguments, index);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -57,7 +57,7 @@ namespace Lua
                 return defaultValue;
             }
 
-            return Arguments[index];
+            return PortableLibraryCompat.ReadAt(Arguments, index);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -65,7 +65,7 @@ namespace Lua
         {
             ThrowIfArgumentNotExists(index);
 
-            var arg = Arguments[index];
+            var arg = PortableLibraryCompat.ReadAt(Arguments, index);
             if (!arg.TryRead<T>(out var argValue))
             {
                 var t = typeof(T);
@@ -103,7 +103,7 @@ namespace Lua
                 return defaultValue;
             }
 
-            var arg = Arguments[index];
+            var arg = PortableLibraryCompat.ReadAt(Arguments, index);
 
             if (arg.Type is LuaValueType.Nil)
             {

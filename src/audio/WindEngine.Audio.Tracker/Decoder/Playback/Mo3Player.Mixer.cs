@@ -202,7 +202,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                         int envelopeValue = EnvelopeValue(envelope, envelopePosition, 256);
                         if (envelope.ReleasePoint < envelope.Points.Length && channel.ReleaseEnvelopeValue >= 0)
                         {
-                            int releaseValue = envelope.Points.Span[envelope.ReleasePoint].Value * 4;
+                            int releaseValue = PortableLibraryCompat.ReadAt(envelope.Points.Span, envelope.ReleasePoint).Value * 4;
                             envelopeValue = releaseValue > 0 ? channel.ReleaseEnvelopeValue * envelopeValue / releaseValue : 0;
                         }
 
@@ -366,10 +366,10 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 if (this.module.ModuleType == Mo3ModuleType.It)
                 {
                     Mo3Envelope volumeEnvelope = channel.InstrumentData.VolumeEnvelope;
-                    if ((channel.EnvelopeMask & 1) != 0 && !volumeEnvelope.Points.IsEmpty && !volumeEnvelope.Loop && (!volumeEnvelope.Sustain || channel.KeyOff) && channel.VolumeEnvelopeTick >= volumeEnvelope.Points.Span[^1].Tick)
+                    if ((channel.EnvelopeMask & 1) != 0 && !volumeEnvelope.Points.IsEmpty && !volumeEnvelope.Loop && (!volumeEnvelope.Sustain || channel.KeyOff) && channel.VolumeEnvelopeTick >= PortableLibraryCompat.ReadAt(volumeEnvelope.Points.Span, ^1).Tick)
                     {
                         channel.Fading = true;
-                        if (volumeEnvelope.Points.Span[^1].Value == 0)
+                        if (PortableLibraryCompat.ReadAt(volumeEnvelope.Points.Span, ^1).Value == 0)
                         {
                             channel.FadeOut = 0;
                         }
@@ -647,7 +647,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             }
 
             ref short data = ref MemoryMarshal.GetReference(sample.Data.Span);
-            ref short table = ref MemoryMarshal.GetArrayDataReference(XmResampler.GetSincTable(channel.Increment));
+            ref short table = ref PortableLibraryCompat.GetArrayDataReference(XmResampler.GetSincTable(channel.Increment));
             long increment = channel.Reverse ? -channel.Increment : channel.Increment;
             int leftVolume = channel.LeftVolume;
             int rightVolume = channel.RightVolume;

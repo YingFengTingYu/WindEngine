@@ -35,7 +35,7 @@ namespace WindEngine.Mod
 
         public void Register(string id, Func<object?[], object?> callback)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            PortableLibraryCompat.ThrowIfNull(callback);
             if (runtime is not null || Environment.CurrentManagedThreadId != loadingThread)
             {
                 throw new InvalidOperationException("Register hooks while loading the mod.");

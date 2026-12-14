@@ -91,7 +91,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 return;
             }
 
-            int sampleIndex = data.SampleMap.Span[patternNote - 1];
+            int sampleIndex = PortableLibraryCompat.ReadAt(data.SampleMap.Span, patternNote - 1);
             if ((uint)sampleIndex >= this.module.Samples.Count)
             {
                 return;
@@ -106,7 +106,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 sample = this.module.Samples[sampleIndex];
             }
 
-            int mappedNote = data.NoteMap.Span[patternNote - 1];
+            int mappedNote = PortableLibraryCompat.ReadAt(data.NoteMap.Span, patternNote - 1);
             if (cell.Instrument != 0)
             {
                 channel.Volume = sample.Volume * 4;
@@ -374,7 +374,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             if (!scanning && cell.VolumeEffect == XmVolumeEffect.TonePortamento)
             {
                 ReadOnlySpan<byte> speeds = [0, 1, 4, 8, 16, 32, 64, 96, 128, 255];
-                InitializeItTonePortamento(ref channel, speeds[Math.Min(9, (int)cell.Volume)]);
+                InitializeItTonePortamento(ref channel, PortableLibraryCompat.ReadAt(speeds, Math.Min(9, (int)cell.Volume)));
             }
 
             if (!scanning && cell.Volume != 0 && cell.VolumeEffect is XmVolumeEffect.PortaUp or XmVolumeEffect.PortaDown)

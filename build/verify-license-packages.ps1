@@ -5,7 +5,7 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 }
-$dualPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'dual-target-packages.txt')
+$multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
 $manifest = Get-Content (Join-Path $repoRoot 'licenses/packages.json') -Raw | ConvertFrom-Json -AsHashtable
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $packages = @(Get-ChildItem (Join-Path $repoRoot "artifacts/packages/*.$Version.nupkg") -Exclude "ManagedILInterpreter.$Version.nupkg")
@@ -46,8 +46,8 @@ foreach ($package in $packages) {
                 throw "$name changed license $($entry.FullName)."
             }
         }
-        if ($name -in $dualPackages) {
-            foreach ($framework in 'net8.0', 'net10.0') {
+        if ($name -in $multiTargetPackages) {
+            foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
                 if (!$archive.GetEntry("lib/$framework/$name.dll")) {
                     throw "$name is missing its $framework assembly."
                 }
@@ -55,7 +55,7 @@ foreach ($package in $packages) {
         }
         foreach ($entry in $archive.Entries) {
             if ($entry.FullName -match '^lib/net(?!10\.)' -and
-                !($name -in $dualPackages -and $entry.FullName -cmatch '^lib/net8\.0/')) {
+                !($name -in $multiTargetPackages -and $entry.FullName -cmatch '^lib/(?:net8\.0|netstandard2\.1)/')) {
                 throw "Unexpected library target in $name : $($entry.FullName)"
             }
             if ($entry.FullName -match '^tools/.+/licenses/') {

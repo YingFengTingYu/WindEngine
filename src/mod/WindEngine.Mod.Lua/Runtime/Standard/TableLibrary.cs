@@ -155,7 +155,7 @@ namespace Lua.Standard
             var span = context.Arguments;
             for (var i = 0; i < span.Length; i++)
             {
-                table[i + 1] = span[i];
+                table[i + 1] = PortableLibraryCompat.ReadAt(span, i);
             }
 
             table["n"] = span.Length;

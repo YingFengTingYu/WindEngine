@@ -12,15 +12,15 @@ New-Item -ItemType Directory -Path $inputs -Force | Out-Null
 Set-Content (Join-Path $consumer 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
 Set-Content (Join-Path $consumer 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
 # Verify that NuGet selects the matching assemblies and deploys both asset catalogs.
-$dualPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'dual-target-packages.txt')
+$multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
 $core = Join-Path $repoRoot 'artifacts/nuget-core-consumer'
 New-Item -ItemType Directory -Path $core -Force | Out-Null
 Set-Content (Join-Path $core 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
 Set-Content (Join-Path $core 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
 Set-Content (Join-Path $core 'Core.csproj') @"
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks></PropertyGroup>
-  <ItemGroup><PackageReference Include="$($dualPackages -join ';')" Version="$Version" /></ItemGroup>
+  <PropertyGroup><TargetFrameworks>netstandard2.1;net8.0;net10.0</TargetFrameworks></PropertyGroup>
+  <ItemGroup><PackageReference Include="$($multiTargetPackages -join ';')" Version="$Version" /></ItemGroup>
 </Project>
 "@ -Encoding utf8NoBOM
 Set-Content (Join-Path $core 'Drawing.cs') @'
@@ -45,8 +45,8 @@ public static class Drawing
 dotnet build (Join-Path $core 'Core.csproj') -p:NuGetAudit=false -v:q
 if ($LASTEXITCODE -ne 0) { throw 'Core package build failed.' }
 $targets = (Get-Content (Join-Path $core 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable).targets
-foreach ($framework in 'net8.0', 'net10.0') {
-    foreach ($package in $dualPackages) {
+foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
+    foreach ($package in $multiTargetPackages) {
         $library = $targets[$framework]["$package/$Version"]
         $assembly = "lib/$framework/$package.dll"
         if (!$library -or !$library.compile.Contains($assembly) -or !$library.runtime.Contains($assembly)) {

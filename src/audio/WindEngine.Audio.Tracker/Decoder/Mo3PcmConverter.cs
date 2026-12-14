@@ -6,7 +6,9 @@ using System;
 // BSD-3-Clause; see licenses/components/Mo3/LICENSE.OpenMPT.txt.
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if NET8_0_OR_GREATER
 using System.Runtime.Intrinsics;
+#endif
 
 namespace WindEngine.Audio.Tracker.Decoder
 {
@@ -20,21 +22,24 @@ namespace WindEngine.Audio.Tracker.Decoder
             }
 
             int index = 0;
+#if NET8_0_OR_GREATER
             // The nearest-even vector fallback is slower than scalar in baseline NativeAOT.
             if (rounding == MidpointRounding.AwayFromZero && Vector128.IsHardwareAccelerated)
             {
                 index = ConvertAwayVector(input, output);
             }
 
+#endif
             for (; index < input.Length; index++)
             {
-                float value = input[index];
+                float value = PortableLibraryCompat.ReadAt(input, index);
                 RequireFinite(value);
                 float scaled = Math.Clamp(value, -1f, 1f) * 32768f;
                 output[index] = (short)Math.Clamp((int)MathF.Round(scaled, rounding), short.MinValue, short.MaxValue);
             }
         }
 
+#if NET8_0_OR_GREATER
         // Keep this separate so MPEG-only cold loads do not JIT an unused vector loop.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int ConvertAwayVector(ReadOnlySpan<float> input, Span<short> output)
@@ -80,9 +85,11 @@ namespace WindEngine.Audio.Tracker.Decoder
             return Vector128.Min(Vector128.Max(converted, Vector128.Create((int)short.MinValue)), Vector128.Create((int)short.MaxValue));
         }
 
+#endif
         internal static void ValidateFinite(ReadOnlySpan<float> input)
         {
             int index = 0;
+#if NET8_0_OR_GREATER
             if (Vector128.IsHardwareAccelerated)
             {
                 ref float source = ref MemoryMarshal.GetReference(input);
@@ -92,12 +99,14 @@ namespace WindEngine.Audio.Tracker.Decoder
                 }
             }
 
+#endif
             for (; index < input.Length; index++)
             {
-                RequireFinite(input[index]);
+                RequireFinite(PortableLibraryCompat.ReadAt(input, index));
             }
         }
 
+#if NET8_0_OR_GREATER
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void RequireFinite(Vector128<float> value)
         {
@@ -107,6 +116,7 @@ namespace WindEngine.Audio.Tracker.Decoder
             }
         }
 
+#endif
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void RequireFinite(float value)
         {

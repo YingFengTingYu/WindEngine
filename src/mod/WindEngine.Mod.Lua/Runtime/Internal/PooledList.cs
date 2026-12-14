@@ -117,7 +117,7 @@ namespace Lua.Internal
         public T this[int index]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => AsSpan()[index];
+            get => PortableLibraryCompat.ReadAt(AsSpan(), index);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

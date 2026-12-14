@@ -221,8 +221,9 @@ namespace Lua.Internal
             {
                 var closure = function as LuaClosure;
                 var status = 1;
-                foreach (var c in what)
+                for (int optionIndex = 0; optionIndex < what.Length; optionIndex++)
                 {
+                    var c = PortableLibraryCompat.ReadAt(what, optionIndex);
                     switch (c)
                     {
                         case 'S':
@@ -233,7 +234,7 @@ namespace Lua.Internal
                         case 'l':
                             {
                                 CurrentLine =
-                                    pc >= 0 && closure is not null ? closure.Proto.LineInfo[pc] : -1;
+                                    pc >= 0 && closure is not null ? PortableLibraryCompat.ReadAt(closure.Proto.LineInfo, pc) : -1;
                                 break;
                             }
                         case 'u':
@@ -326,8 +327,9 @@ namespace Lua.Internal
         {
             var locals = prototype.LocalVariables;
             var localId = register + 1;
-            foreach (var l in locals)
+            for (int localIndex = 0; localIndex < locals.Length; localIndex++)
             {
+                var l = PortableLibraryCompat.ReadAt(locals, localIndex);
                 if (pc < l.StartPc)
                 {
                     break;
@@ -368,7 +370,7 @@ namespace Lua.Internal
             var instructions = prototype.Code;
             for (pc = 0; pc < lastPc; pc++)
             {
-                var i = instructions[pc];
+                var i = PortableLibraryCompat.ReadAt(instructions, pc);
                 var op = i.OpCode;
                 var a = i.A;
                 switch (op)
@@ -444,7 +446,7 @@ namespace Lua.Internal
             if (c >= 256)
             {
                 /* is 'c' a constant? */
-                var kvalue = p.Constants[c - 256];
+                var kvalue = PortableLibraryCompat.ReadAt(p.Constants, c - 256);
                 if (kvalue.TryReadString(out name))
                 {
                     /* literal constant? */
@@ -480,7 +482,7 @@ namespace Lua.Internal
             if (pc != -1)
             {
                 /* could find instruction? */
-                var i = prototype.Code[pc];
+                var i = PortableLibraryCompat.ReadAt(prototype.Code, pc);
                 var op = i.OpCode;
                 switch (op)
                 {
@@ -503,20 +505,20 @@ namespace Lua.Internal
                             var vn =
                                 op == OpCode.GetTable /* name of indexed variable */
                                     ? GetLocalName(prototype, t, pc)
-                                    : prototype.UpValues[t].Name.ToString();
+                                    : PortableLibraryCompat.ReadAt(prototype.UpValues, t).Name.ToString();
                             GetConstantName(prototype, pc, k, out name);
                             return vn is "_ENV" ? "global" : "field";
                         }
                     case OpCode.GetUpVal:
                         {
-                            name = prototype.UpValues[i.B].Name.ToString();
+                            name = PortableLibraryCompat.ReadAt(prototype.UpValues, i.B).Name.ToString();
                             return "upvalue";
                         }
                     case OpCode.LoadK:
                     case OpCode.LoadKX:
                         {
-                            var b = op != OpCode.LoadKX ? i.Bx : prototype.Code[pc + 1].Ax;
-                            if (prototype.Constants[b].TryReadString(out name))
+                            var b = op != OpCode.LoadKX ? i.Bx : PortableLibraryCompat.ReadAt(prototype.Code, pc + 1).Ax;
+                            if (PortableLibraryCompat.ReadAt(prototype.Constants, b).TryReadString(out name))
                             {
                                 return "constant";
                             }
@@ -539,7 +541,7 @@ namespace Lua.Internal
 
         internal static string? GetFuncName(Prototype prototype, int pc, out string? name)
         {
-            var i = prototype.Code[pc]; /* calling instruction */
+            var i = PortableLibraryCompat.ReadAt(prototype.Code, pc); /* calling instruction */
             switch (i.OpCode)
             {
                 case OpCode.Call:
@@ -626,7 +628,7 @@ namespace Lua.Internal
                 return PREPOS.Length;
             }
 
-            if (source[0] == '=')
+            if (PortableLibraryCompat.ReadAt(source, 0) == '=')
             {
                 source = source[1..]; /* skip the '=' */
                 /* 'literal' source */
@@ -642,7 +644,7 @@ namespace Lua.Internal
                     return BUFFER_LEN;
                 }
             }
-            else if (source[0] == '@')
+            else if (PortableLibraryCompat.ReadAt(source, 0) == '@')
             {
                 /* file name */
                 source = source[1..]; /* skip the '@' */

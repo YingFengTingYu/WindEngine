@@ -10,7 +10,7 @@ namespace Lua.Runtime
         internal LuaGlobalState GlobalState => state.GlobalState;
 
         public LuaState State => state;
-        public LuaFunction RootFunc => StackFrames[0].Function;
+        public LuaFunction RootFunc => PortableLibraryCompat.ReadAt(StackFrames, 0).Function;
         public ReadOnlySpan<CallStackFrame> StackFrames => stackFramesArray;
 
         internal static void WriteLastLuaTrace(
@@ -28,8 +28,8 @@ namespace Lua.Runtime
             var shortSourceBuffer = (stackalloc char[59]);
             for (var index = stackFrames.Length - level; index >= 1; index--)
             {
-                var lastFunc = stackFrames[index - 1].Function;
-                var frame = stackFrames[index];
+                var lastFunc = PortableLibraryCompat.ReadAt(stackFrames, index - 1).Function;
+                var frame = PortableLibraryCompat.ReadAt(stackFrames, index);
                 if (!frame.IsTailCall && lastFunc is LuaClosure closure)
                 {
                     var p = closure.Proto;
@@ -42,7 +42,7 @@ namespace Lua.Runtime
                     }
                     else
                     {
-                        p.LineInfo[frame.CallerInstructionIndex]
+                        PortableLibraryCompat.ReadAt(p.LineInfo, frame.CallerInstructionIndex)
                             .TryFormat(
                                 intFormatBuffer,
                                 out var charsWritten,
@@ -111,7 +111,7 @@ namespace Lua.Runtime
 
             for (var index = stackFrames.Length - 1; index >= 0; index--)
             {
-                var lastFunc = stackFrames[index].Function;
+                var lastFunc = PortableLibraryCompat.ReadAt(stackFrames, index).Function;
                 if (lastFunc is not null and not LuaClosure)
                 {
                     if (1 <= skipCount--)
@@ -130,7 +130,7 @@ namespace Lua.Runtime
                         continue;
                     }
 
-                    var frame = stackFrames[index + 1];
+                    var frame = PortableLibraryCompat.ReadAt(stackFrames, index + 1);
 
                     if (frame.IsTailCall)
                     {
@@ -148,7 +148,7 @@ namespace Lua.Runtime
                     }
                     else
                     {
-                        p.LineInfo[frame.CallerInstructionIndex]
+                        PortableLibraryCompat.ReadAt(p.LineInfo, frame.CallerInstructionIndex)
                             .TryFormat(
                                 intFormatBuffer,
                                 out var charsWritten,
@@ -165,7 +165,7 @@ namespace Lua.Runtime
                         goto Next;
                     }
 
-                    if (stackFrames[index].Flags.HasFlag(CallStackFrameFlags.InHook))
+                    if (PortableLibraryCompat.ReadAt(stackFrames, index).Flags.HasFlag(CallStackFrameFlags.InHook))
                     {
                         list.AddRange("hook");
                         list.AddRange(" '");
@@ -189,12 +189,12 @@ namespace Lua.Runtime
                         }
                     }
 
-                    var caller = index > 0 ? stackFrames[index - 1].Function : stackFrames[0].Function;
+                    var caller = index > 0 ? PortableLibraryCompat.ReadAt(stackFrames, index - 1).Function : PortableLibraryCompat.ReadAt(stackFrames, 0).Function;
                     if (index > 0 && caller is LuaClosure callerClosure)
                     {
                         var t = LuaDebug.GetFuncName(
                             callerClosure.Proto,
-                            stackFrames[index].CallerInstructionIndex,
+                            PortableLibraryCompat.ReadAt(stackFrames, index).CallerInstructionIndex,
                             out var name
                         );
                         if (t is not null)

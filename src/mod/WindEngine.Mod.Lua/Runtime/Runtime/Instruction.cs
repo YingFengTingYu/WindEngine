@@ -281,7 +281,7 @@ namespace Lua.Runtime
         public override string ToString()
         {
             var op = OpCode;
-            var s = OpNames[(byte)op];
+            var s = PortableLibraryCompat.ReadAt(OpNames, (byte)op);
             switch (OpMode(op))
             {
                 case IABC:

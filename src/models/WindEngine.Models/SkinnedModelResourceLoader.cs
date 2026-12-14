@@ -105,7 +105,7 @@ public sealed class SkinnedModelResourceLoader(IStaticMeshDevice device, Image w
             if (normalLength > 0 && float.IsFinite(normalLength)) normal /= MathF.Sqrt(normalLength);
             Vec2 uv = new(reader.Scalar(), reader.Scalar());
             var rgba = reader.Take(4);
-            vertices[i] = new(position, normal, uv, new Vector4(rgba[0], rgba[1], rgba[2], rgba[3]) / 255f);
+            vertices[i] = new(position, normal, uv, new Vector4(PortableLibraryCompat.ReadAt(rgba, 0), PortableLibraryCompat.ReadAt(rgba, 1), PortableLibraryCompat.ReadAt(rgba, 2), PortableLibraryCompat.ReadAt(rgba, 3)) / 255f);
             ushort a = reader.UInt16(), b = reader.UInt16(), c = reader.UInt16(), d = reader.UInt16();
             Vector4 w = reader.Vector4();
             float sum = w.X + w.Y + w.Z + w.W;
@@ -172,13 +172,13 @@ public sealed class SkinnedModelResourceLoader(IStaticMeshDevice device, Image w
             remaining = remaining[length..];
             return slice;
         }
-        public byte Byte() => Take(1)[0];
+        public byte Byte() => PortableLibraryCompat.ReadAt(Take(1), 0);
         public ushort UInt16() => BinaryPrimitives.ReadUInt16LittleEndian(Take(2));
         public uint UInt32() => BinaryPrimitives.ReadUInt32LittleEndian(Take(4));
         public int Int32() => BinaryPrimitives.ReadInt32LittleEndian(Take(4));
         public float Scalar()
         {
-            float value = BinaryPrimitives.ReadSingleLittleEndian(Take(4));
+            float value = PortableLibraryCompat.ReadSingleLittleEndian(Take(4));
             return float.IsFinite(value) ? value : throw new InvalidDataException("Non-finite skinned model value.");
         }
         public int Count(int elementBytes, bool allowZero = false)

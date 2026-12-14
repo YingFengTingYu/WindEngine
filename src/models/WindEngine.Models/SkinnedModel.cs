@@ -179,7 +179,7 @@ public sealed class SkinnedModel : IDisposable
     /// <summary>Creates an independent rest pose, sharing uploaded GPU geometry. CPU fallback primitives own dynamic buffers per instance.</summary>
     public SkinnedModelInstance CreateInstance()
     {
-        ObjectDisposedException.ThrowIf(Disposed, this);
+        PortableLibraryCompat.ThrowIfDisposed(Disposed, this);
         return new(this);
     }
 

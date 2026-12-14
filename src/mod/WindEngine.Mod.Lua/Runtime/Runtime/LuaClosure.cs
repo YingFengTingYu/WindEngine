@@ -27,12 +27,12 @@ namespace Lua.Runtime
                 return;
             }
 
-            var baseIndex = state.GetCallStackFrames()[^1].Base;
+            var baseIndex = PortableLibraryCompat.ReadAt(state.GetCallStackFrames(), ^1).Base;
 
             // add upvalues
             for (var i = 0; i < proto.UpValues.Length; i++)
             {
-                var description = proto.UpValues[i];
+                var description = PortableLibraryCompat.ReadAt(proto.UpValues, i);
                 var upValue = GetUpValueFromDescription(
                     state.GlobalState,
                     state,
@@ -72,7 +72,7 @@ namespace Lua.Runtime
 
         internal void SetEnvironment(LuaValue environment)
         {
-            if (Proto.UpValues.Length == 0 || Proto.UpValues[0].Name != "_ENV")
+            if (Proto.UpValues.Length == 0 || PortableLibraryCompat.ReadAt(Proto.UpValues, 0).Name != "_ENV")
             {
                 return;
             }
@@ -105,7 +105,7 @@ namespace Lua.Runtime
 
             if (state.GetCurrentFrame().Function is LuaClosure parentClosure)
             {
-                return parentClosure.UpValues[description.Index];
+                return PortableLibraryCompat.ReadAt(parentClosure.UpValues, description.Index);
             }
 
             throw new();

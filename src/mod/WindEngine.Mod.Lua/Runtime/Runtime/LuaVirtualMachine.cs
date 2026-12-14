@@ -98,7 +98,7 @@ namespace Lua.Runtime
                 var frames = State.GetCallStackFrames();
                 if (frames.Length == BaseCallStackCount)
                 {
-                    var returnBase = frames[^1].ReturnBase;
+                    var returnBase = PortableLibraryCompat.ReadAt(frames, ^1).ReturnBase;
                     if (src != returnBase)
                     {
                         result.CopyTo(Stack.AsSpan()[returnBase..]);
@@ -108,13 +108,13 @@ namespace Lua.Runtime
                     return false;
                 }
 
-                ref readonly var frame = ref frames[^1];
+                ref readonly var frame = ref PortableLibraryCompat.ReadAt(frames, ^1);
                 Pc = frame.CallerInstructionIndex;
                 State.LastPc = Pc;
-                ref readonly var lastFrame = ref frames[^2];
+                ref readonly var lastFrame = ref PortableLibraryCompat.ReadAt(frames, ^2);
                 LuaClosure = Unsafe.As<LuaClosure>(lastFrame.Function);
                 CurrentReturnFrameBase = frame.ReturnBase;
-                var callInstruction = Prototype.Code[Pc];
+                var callInstruction = PortableLibraryCompat.ReadAt(Prototype.Code, Pc);
                 if (callInstruction.OpCode == OpCode.TailCall)
                 {
                     State.PopCallStackFrame();
@@ -376,7 +376,7 @@ namespace Lua.Runtime
             {
                 // This is a label to restart the execution when new function is called or restarted
             Restart:
-                ref var instructionsHead = ref Unsafe.AsRef(in context.Prototype.Code[0]);
+                ref var instructionsHead = ref Unsafe.AsRef(in PortableLibraryCompat.ReadAt(context.Prototype.Code, 0));
                 var frameBase = context.FrameBase;
                 var stack = context.Stack;
                 stack.EnsureCapacity(frameBase + context.Prototype.MaxStackSize);
@@ -979,7 +979,7 @@ namespace Lua.Runtime
                             stack.EnsureCapacity(ra1);
                             stack.Get(ra1 - 1) = new LuaClosure(
                                 context.State,
-                                context.Prototype.ChildPrototypes[instruction.Bx]
+                                PortableLibraryCompat.ReadAt(context.Prototype.ChildPrototypes, instruction.Bx)
                             );
                             stack.NotifyTop(ra1);
 
@@ -1766,7 +1766,7 @@ namespace Lua.Runtime
             if (c == 0)
             {
                 context.Pc++;
-                c = context.Prototype.Code[context.Pc].Ax;
+                c = PortableLibraryCompat.ReadAt(context.Prototype.Code, context.Pc).Ax;
             }
 
             table.EnsureArrayCapacity(((c - 1) * 50) + count);

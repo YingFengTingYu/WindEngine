@@ -23,7 +23,7 @@ namespace WindEngine.Audio.Tracker.Decoder
             }
 
             int channels = ReadChannelCount(bytes.Slice(1080, 4));
-            int orderCount = bytes[950];
+            int orderCount = PortableLibraryCompat.ReadAt(bytes, 950);
             if (orderCount is < 1 or > 128)
             {
                 throw new Mo3FormatException("mod-orders", "Expected between 1 and 128 orders.");
@@ -54,8 +54,10 @@ namespace WindEngine.Audio.Tracker.Decoder
             if (storedPatterns > patternCount && storedPatterns <= 128 &&
                 bytes.Length == PatternOffset + storedPatterns * patternSize + sampleBytes)
             {
-                foreach (byte index in bytes.Slice(OrdersOffset + orderCount, 128 - orderCount))
+                var unusedOrders = bytes.Slice(OrdersOffset + orderCount, 128 - orderCount);
+                for (int i = 0; i < unusedOrders.Length; i++)
                 {
+                    byte index = PortableLibraryCompat.ReadAt(unusedOrders, i);
                     if (index == storedPatterns - 1)
                     {
                         patternCount = storedPatterns;
@@ -77,10 +79,10 @@ namespace WindEngine.Audio.Tracker.Decoder
                 Mo3Cell[] cells = new Mo3Cell[Rows * channels];
                 for (int i = 0; i < cells.Length; i++, cursor += 4)
                 {
-                    byte a = bytes[cursor];
-                    byte b = bytes[cursor + 1];
-                    byte c = bytes[cursor + 2];
-                    byte value = bytes[cursor + 3];
+                    byte a = PortableLibraryCompat.ReadAt(bytes, cursor);
+                    byte b = PortableLibraryCompat.ReadAt(bytes, cursor + 1);
+                    byte c = PortableLibraryCompat.ReadAt(bytes, cursor + 2);
+                    byte value = PortableLibraryCompat.ReadAt(bytes, cursor + 3);
                     int period = ((a & 15) << 8) | b;
                     int instrument = (a & 16) | (c >> 4);
                     var effect = (XmEffect)(c & 15);
@@ -104,7 +106,7 @@ namespace WindEngine.Audio.Tracker.Decoder
             {
                 int header = 20 + i * 30;
                 int length = Word(bytes, header + 22) * 2;
-                int fineTune = bytes[header + 24] & 15;
+                int fineTune = PortableLibraryCompat.ReadAt(bytes, header + 24) & 15;
                 if (fineTune >= 8)
                 {
                     fineTune -= 16;
@@ -129,7 +131,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                 short[] pcm = length <= 2 ? [] : new short[length];
                 for (int frame = 0; frame < pcm.Length; frame++)
                 {
-                    pcm[frame] = (short)(unchecked((sbyte)bytes[sampleOffset + frame]) * 256);
+                    pcm[frame] = (short)(unchecked((sbyte)PortableLibraryCompat.ReadAt(bytes, sampleOffset + frame)) * 256);
                 }
 
                 sampleOffset += length;
@@ -139,7 +141,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                     Data = pcm,
                     SourceBitDepth = 8,
                     FineTune = fineTune * 16,
-                    Volume = Math.Min((int)bytes[header + 25], 64),
+                    Volume = Math.Min((int)PortableLibraryCompat.ReadAt(bytes, header + 25), 64),
                     DeclaredLength = pcm.Length,
                     DecodedFrameCount = pcm.Length,
                     LoopStart = loop ? loopStart : 0,
@@ -156,7 +158,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                 panning[i] = i % 4 is 0 or 3 ? (byte)64 : (byte)192;
             }
 
-            int restart = bytes[951];
+            int restart = PortableLibraryCompat.ReadAt(bytes, 951);
             return new Mo3Module
             {
                 Name = ReadName(bytes[..20]),
@@ -183,15 +185,15 @@ namespace WindEngine.Audio.Tracker.Decoder
                 return 4;
             }
 
-            if (signature[0] is >= (byte)'1' and <= (byte)'9' && signature[1..].SequenceEqual("CHN"u8))
+            if (PortableLibraryCompat.ReadAt(signature, 0) is >= (byte)'1' and <= (byte)'9' && signature[1..].SequenceEqual("CHN"u8))
             {
-                return signature[0] - '0';
+                return PortableLibraryCompat.ReadAt(signature, 0) - '0';
             }
 
-            if (signature[0] is >= (byte)'1' and <= (byte)'9' && signature[1] is >= (byte)'0' and <= (byte)'9' &&
+            if (PortableLibraryCompat.ReadAt(signature, 0) is >= (byte)'1' and <= (byte)'9' && PortableLibraryCompat.ReadAt(signature, 1) is >= (byte)'0' and <= (byte)'9' &&
                 (signature[2..].SequenceEqual("CH"u8) || signature[2..].SequenceEqual("CN"u8)))
             {
-                int count = 10 * (signature[0] - '0') + signature[1] - '0';
+                int count = 10 * (PortableLibraryCompat.ReadAt(signature, 0) - '0') + PortableLibraryCompat.ReadAt(signature, 1) - '0';
                 if (count <= 32)
                 {
                     return count;
@@ -225,7 +227,7 @@ namespace WindEngine.Audio.Tracker.Decoder
             while (left < right)
             {
                 int middle = left + (right - left) / 2;
-                if (periods[middle] > period)
+                if (PortableLibraryCompat.ReadAt(periods, middle) > period)
                 {
                     left = middle + 1;
                 }
@@ -235,7 +237,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                 }
             }
 
-            if (left > 0 && periods[left - 1] - period < period - periods[left])
+            if (left > 0 && PortableLibraryCompat.ReadAt(periods, left - 1) - period < period - PortableLibraryCompat.ReadAt(periods, left))
             {
                 left--;
             }
@@ -249,7 +251,7 @@ namespace WindEngine.Audio.Tracker.Decoder
         private static string ReadName(ReadOnlySpan<byte> bytes)
         {
             int end = bytes.IndexOf((byte)0);
-            return Encoding.Latin1.GetString(end >= 0 ? bytes[..end] : bytes).TrimEnd();
+            return PortableLibraryCompat.Latin1.GetString(end >= 0 ? bytes[..end] : bytes).TrimEnd();
         }
     }
 }

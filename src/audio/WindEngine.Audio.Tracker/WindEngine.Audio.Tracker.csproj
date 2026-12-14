@@ -1,10 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+        <TargetFrameworks>netstandard2.1;net8.0;net10.0</TargetFrameworks>
         <LangVersion Condition="'$(TargetFramework)' == 'net8.0'">12.0</LangVersion>
         <Description>Managed playback of MO3 and tracker music modules for WindEngine.</Description>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="$(WindEngineRoot)build/PortableLibraryCompat.cs" Link="Compatibility/PortableLibraryCompat.cs" />
     </ItemGroup>
 </Project>

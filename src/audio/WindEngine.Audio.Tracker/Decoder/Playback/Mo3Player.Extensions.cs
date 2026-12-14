@@ -31,7 +31,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             return value;
         }
 
-        private int ExtendedParameter(int channel, Mo3Cell cell, out int extendedRows) => ExtendedParameter(this.module.Patterns[this.module.Orders.Span[CurrentOrder]], CurrentRow, channel, cell, out extendedRows);
+        private int ExtendedParameter(int channel, Mo3Cell cell, out int extendedRows) => ExtendedParameter(this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, CurrentOrder)], CurrentRow, channel, cell, out extendedRows);
         private int ExtendedParameter(Mo3Pattern pattern, int row, int channel, Mo3Cell cell, out int extendedRows)
         {
             int maximum = cell.Effect == XmEffect.SampleOffset ? 2 : 1;

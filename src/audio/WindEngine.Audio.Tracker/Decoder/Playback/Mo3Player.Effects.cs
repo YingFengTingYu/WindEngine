@@ -106,7 +106,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             if (doVolumePortamento)
             {
                 ReadOnlySpan<byte> portaSpeeds = [0, 1, 4, 8, 16, 32, 64, 96, 128, 255];
-                int parameter = this.module.ModuleType == Mo3ModuleType.It ? portaSpeeds[Math.Min(9, (int)cell.Volume)] : channel.DelayTick > 0 ? 0 : cell.Volume * 16;
+                int parameter = this.module.ModuleType == Mo3ModuleType.It ? PortableLibraryCompat.ReadAt(portaSpeeds, Math.Min(9, (int)cell.Volume)) : channel.DelayTick > 0 ? 0 : cell.Volume * 16;
                 if (cell.Effect == XmEffect.TonePortamento && this.module.ModuleType != Mo3ModuleType.It)
                 {
                     parameter *= 2;
@@ -503,7 +503,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             }
 
             Mo3Instrument data = this.module.Instruments[instrument - 1];
-            int mapped = data.SampleMap.Span[note - 1];
+            int mapped = PortableLibraryCompat.ReadAt(data.SampleMap.Span, note - 1);
             if (mapped >= this.module.Samples.Count)
             {
                 return null;
@@ -586,7 +586,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             if (releaseEnvelope != null && releaseEnvelope.ReleasePoint < releaseEnvelope.Points.Length && channel.ReleaseEnvelopeValue < 0)
             {
                 channel.ReleaseEnvelopeValue = EnvelopeValue(releaseEnvelope, channel.VolumeEnvelopeTick, 256);
-                channel.VolumeEnvelopeTick = releaseEnvelope.Points.Span[releaseEnvelope.ReleasePoint].Tick;
+                channel.VolumeEnvelopeTick = PortableLibraryCompat.ReadAt(releaseEnvelope.Points.Span, releaseEnvelope.ReleasePoint).Tick;
             }
 
             if (this.module.ModuleType == Mo3ModuleType.It && (uint)channel.SampleIndex < this.module.Samples.Count)
@@ -719,14 +719,14 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             int pointIndex = points.Length - 1;
             for (int index = 0; index < points.Length - 1; index++)
             {
-                if (position <= points[index].Tick)
+                if (position <= PortableLibraryCompat.ReadAt(points, index).Tick)
                 {
                     pointIndex = index;
                     break;
                 }
             }
 
-            Mo3EnvelopePoint point = points[pointIndex];
+            Mo3EnvelopePoint point = PortableLibraryCompat.ReadAt(points, pointIndex);
             int value;
             if (position >= point.Tick)
             {
@@ -734,8 +734,8 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             }
             else
             {
-                int previousTick = pointIndex == 0 ? 0 : points[pointIndex - 1].Tick;
-                value = pointIndex == 0 ? 0 : points[pointIndex - 1].Value * 1024;
+                int previousTick = pointIndex == 0 ? 0 : PortableLibraryCompat.ReadAt(points, pointIndex - 1).Tick;
+                value = pointIndex == 0 ? 0 : PortableLibraryCompat.ReadAt(points, pointIndex - 1).Value * 1024;
                 if (point.Tick > previousTick && position > previousTick)
                 {
                     value += (int)((long)(position - previousTick) * (point.Value * 1024 - value) / (point.Tick - previousTick));
@@ -758,21 +758,21 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             {
                 if (envelope.Sustain && !keyOff)
                 {
-                    if (position > points[envelope.SustainEndPoint].Tick)
+                    if (position > PortableLibraryCompat.ReadAt(points, envelope.SustainEndPoint).Tick)
                     {
-                        position = points[envelope.SustainPoint].Tick;
+                        position = PortableLibraryCompat.ReadAt(points, envelope.SustainPoint).Tick;
                     }
                 }
                 else if (envelope.Loop)
                 {
-                    if (position > points[envelope.LoopEndPoint].Tick)
+                    if (position > PortableLibraryCompat.ReadAt(points, envelope.LoopEndPoint).Tick)
                     {
-                        position = points[envelope.LoopStartPoint].Tick;
+                        position = PortableLibraryCompat.ReadAt(points, envelope.LoopStartPoint).Tick;
                     }
                 }
                 else
                 {
-                    position = Math.Min(position, points[^1].Tick);
+                    position = Math.Min(position, PortableLibraryCompat.ReadAt(points, ^1).Tick);
                 }
 
                 return;
@@ -781,17 +781,17 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             if (envelope.Loop)
             {
                 bool escape = envelope.Sustain && envelope.LoopEndPoint == envelope.SustainPoint && keyOff;
-                if (position == points[envelope.LoopEndPoint].Tick && !escape)
+                if (position == PortableLibraryCompat.ReadAt(points, envelope.LoopEndPoint).Tick && !escape)
                 {
-                    position = points[envelope.LoopStartPoint].Tick;
+                    position = PortableLibraryCompat.ReadAt(points, envelope.LoopStartPoint).Tick;
                 }
             }
 
             if (envelope.Sustain && !keyOff)
             {
-                if (position == points[envelope.SustainPoint].Tick + 1)
+                if (position == PortableLibraryCompat.ReadAt(points, envelope.SustainPoint).Tick + 1)
                 {
-                    position = points[envelope.SustainPoint].Tick;
+                    position = PortableLibraryCompat.ReadAt(points, envelope.SustainPoint).Tick;
                     if (isPanning)
                     {
                         panningPaused = true;
@@ -800,7 +800,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             }
             else
             {
-                position = Math.Min(position, points[^1].Tick);
+                position = Math.Min(position, PortableLibraryCompat.ReadAt(points, ^1).Tick);
             }
         }
     }

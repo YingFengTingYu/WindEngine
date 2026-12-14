@@ -132,11 +132,11 @@ namespace Lua
             var luaValueA =
                 regA < 255
                     ? state.Stack[caller.Base + regA]
-                    : ((LuaClosure)caller.Function).Proto.Constants[regA - 256];
+                    : PortableLibraryCompat.ReadAt(((LuaClosure)caller.Function).Proto.Constants, regA - 256);
             var luaValueB =
                 regB < 255
                     ? state.Stack[caller.Base + regB]
-                    : ((LuaClosure)caller.Function).Proto.Constants[regB - 256];
+                    : PortableLibraryCompat.ReadAt(((LuaClosure)caller.Function).Proto.Constants, regB - 256);
             var function = caller.Function;
             var tA = LuaDebug.GetName(((LuaClosure)function).Proto, lastPc, regA, out var nameA);
             var tB = LuaDebug.GetName(((LuaClosure)function).Proto, lastPc, regB, out var nameB);
@@ -175,7 +175,7 @@ namespace Lua
             var luaValue =
                 reg < 255
                     ? state.Stack[caller.Base + reg]
-                    : ((LuaClosure)caller.Function).Proto.Constants[reg - 256];
+                    : PortableLibraryCompat.ReadAt(((LuaClosure)caller.Function).Proto.Constants, reg - 256);
             var function = caller.Function;
             var t = LuaDebug.GetName(((LuaClosure)function).Proto, lastPc, reg, out var name);
 
@@ -200,8 +200,8 @@ namespace Lua
             var closure = (LuaClosure)caller.Function;
             var proto = closure.Proto;
 
-            var upValue = proto.UpValues[reg];
-            var luaValue = closure.UpValues[upValue.Index].GetValue();
+            var upValue = PortableLibraryCompat.ReadAt(proto.UpValues, reg);
+            var luaValue = PortableLibraryCompat.ReadAt(closure.UpValues, upValue.Index).GetValue();
             var name = upValue.Name;
 
             throw new LuaRuntimeException(
@@ -222,7 +222,7 @@ namespace Lua
             }
             else
             {
-                var caller = state.GetCallStackFrames()[^2];
+                var caller = PortableLibraryCompat.ReadAt(state.GetCallStackFrames(), ^2);
                 callerFunction = caller.Function;
             }
 

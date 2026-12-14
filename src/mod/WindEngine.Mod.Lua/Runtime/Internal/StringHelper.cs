@@ -37,7 +37,7 @@ namespace Lua.Internal
 
             for (var i = 0; i < str.Length; i++)
             {
-                var c = str[i];
+                var c = PortableLibraryCompat.ReadAt(str, i);
 
                 switch (c)
                 {

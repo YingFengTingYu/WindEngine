@@ -49,8 +49,9 @@ namespace Lua.CodeAnalysis.Compilation
             unchecked
             {
                 int hash = 5381;
-                foreach (var t in span)
+                for (int i = 0; i < span.Length; i++)
                 {
+                    var t = PortableLibraryCompat.ReadAt(span, i);
                     hash = ((hash << 5) + hash) ^ t;
                 }
 

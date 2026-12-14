@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+        <TargetFrameworks>netstandard2.1;net8.0;net10.0</TargetFrameworks>
         <LangVersion Condition="'$(TargetFramework)' == 'net8.0'">12.0</LangVersion>
         <Nullable>enable</Nullable>
         <IsAotCompatible>true</IsAotCompatible>
@@ -10,5 +10,8 @@
         <InternalsVisibleTo Include="WindEngine.Mod.DotNet" />
         <InternalsVisibleTo Include="WindEngine.Mod.JavaScript" />
         <InternalsVisibleTo Include="WindEngine.Mod.Lua" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="$(WindEngineRoot)build/PortableLibraryCompat.cs" Link="Compatibility/PortableLibraryCompat.cs" />
     </ItemGroup>
 </Project>

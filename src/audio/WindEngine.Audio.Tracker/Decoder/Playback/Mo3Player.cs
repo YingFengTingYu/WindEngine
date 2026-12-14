@@ -54,7 +54,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
         private Mo3Interpolation interpolation = Mo3Interpolation.Sinc8;
         public Mo3Player(Mo3Module module, int sampleRate = 44100)
         {
-            ArgumentNullException.ThrowIfNull(module);
+            PortableLibraryCompat.ThrowIfNull(module);
             if (sampleRate < 8000 || sampleRate > 192000)
             {
                 throw new ArgumentOutOfRangeException(nameof(sampleRate), "采样率必须为 8000..192000 Hz。");
@@ -71,8 +71,10 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             {
                 foreach (Mo3Pattern pattern in module.Patterns)
                 {
-                    foreach (Mo3Cell cell in pattern.Cells.Span)
+                    var cells = pattern.Cells.Span;
+                    for (int i = 0; i < cells.Length; i++)
                     {
+                        var cell = PortableLibraryCompat.ReadAt(cells, i);
                         invertLoops |= cell.Effect == XmEffect.Extended && cell.Parameter >= 0xF0;
                     }
                 }
@@ -119,7 +121,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             this.orderOffsets = new int[module.Orders.Length + 1];
             for (int order = 0; order < module.Orders.Length; order++)
             {
-                this.orderOffsets[order + 1] = checked(this.orderOffsets[order] + (module.Orders.Span[order] >= 254 ? 1 : module.Patterns[module.Orders.Span[order]].RowCount));
+                this.orderOffsets[order + 1] = checked(this.orderOffsets[order] + (PortableLibraryCompat.ReadAt(module.Orders.Span, order) >= 254 ? 1 : module.Patterns[PortableLibraryCompat.ReadAt(module.Orders.Span, order)].RowCount));
             }
 
             this.visitedRows = new bool[this.orderOffsets[^1]];
@@ -239,7 +241,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
         /// <summary>与 seek.sync_samples=false 一样重建音序扫描状态、停止旧采样；目标行在下一次读取时执行。</summary>
         public bool SetPositionOrderRow(int order, int row)
         {
-            if ((uint)order >= (uint)this.module.Orders.Length || this.module.Orders.Span[order] >= 254 || (uint)row >= (uint)this.module.Patterns[this.module.Orders.Span[order]].RowCount)
+            if ((uint)order >= (uint)this.module.Orders.Length || PortableLibraryCompat.ReadAt(this.module.Orders.Span, order) >= 254 || (uint)row >= (uint)this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, order)].RowCount)
             {
                 return false;
             }
@@ -260,7 +262,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             this.scanVisitedRows.CopyTo(this.visitedRows, 0);
             if (order == 0)
             {
-                Array.Clear(this.tails);
+                PortableLibraryCompat.ClearArray(this.tails);
             }
             else
             {
@@ -355,8 +357,8 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             this.started = this.ended = this.fadingSong = false;
             this.pendingOrder = this.pendingRow = -1;
             this.samplesUntilNextTick = 0;
-            Array.Clear(this.visitedRows);
-            Array.Clear(this.tails);
+            PortableLibraryCompat.ClearArray(this.visitedRows);
+            PortableLibraryCompat.ClearArray(this.tails);
             for (int index = 0; index < this.channels.Length; index++)
             {
                 ResetChannel(ref this.channels[index], index);
@@ -375,15 +377,15 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             channel.SampleOffset = oldOffset;
             channel.VolumeSlide = oldSlide;
             channel.VolumeColumnMemory = oldVolumeColumn;
-            channel.Panning = this.module.ModuleType == Mo3ModuleType.Xm ? 128 : this.module.ChannelPanning.Span[index] == 255 ? 256 : this.module.ChannelPanning.Span[index];
-            channel.Surround = this.module.ModuleType != Mo3ModuleType.Xm && this.module.ChannelPanning.Span[index] == 127;
+            channel.Panning = this.module.ModuleType == Mo3ModuleType.Xm ? 128 : PortableLibraryCompat.ReadAt(this.module.ChannelPanning.Span, index) == 255 ? 256 : PortableLibraryCompat.ReadAt(this.module.ChannelPanning.Span, index);
+            channel.Surround = this.module.ModuleType != Mo3ModuleType.Xm && PortableLibraryCompat.ReadAt(this.module.ChannelPanning.Span, index) == 127;
             if (channel.Surround)
             {
                 channel.Panning = 128;
             }
 
             channel.FilterCutoff = 127;
-            channel.GlobalVolume = this.module.ModuleType == Mo3ModuleType.It ? Math.Min(64, (int)this.module.ChannelVolumes.Span[index]) : 64;
+            channel.GlobalVolume = this.module.ModuleType == Mo3ModuleType.It ? Math.Min(64, (int)PortableLibraryCompat.ReadAt(this.module.ChannelVolumes.Span, index)) : 64;
             channel.ExplicitSeekVolume = -1;
             channel.Cell = Mo3Cell.Empty;
         }
@@ -426,14 +428,14 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                         this.repeatCount--;
                     }
 
-                    Array.Clear(this.visitedRows);
+                    PortableLibraryCompat.ClearArray(this.visitedRows);
                 }
 
                 this.visitedRows[index] = true;
                 this.pendingOrder = this.pendingRow = -1;
                 this.patternDelay = this.frameDelay = 0;
                 this.patternLoopRow = -1;
-                Mo3Pattern pattern = this.module.Patterns[this.module.Orders.Span[CurrentOrder]];
+                Mo3Pattern pattern = this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, CurrentOrder)];
                 for (int channelIndex = 0; channelIndex < this.channels.Length; channelIndex++)
                 {
                     ref XmChannel channel = ref this.channels[channelIndex];
@@ -514,7 +516,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                 order = this.pendingOrder >= 0 ? this.pendingOrder : order + 1;
                 row = this.pendingRow >= 0 ? this.pendingRow : 0;
             }
-            else if (row >= this.module.Patterns[this.module.Orders.Span[order]].RowCount)
+            else if (row >= this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, order)].RowCount)
             {
                 order++;
                 row = this.nextPatternStartRow;
@@ -528,7 +530,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             }
 
             NormalizeOrder(ref order, ref row);
-            if (row >= this.module.Patterns[this.module.Orders.Span[order]].RowCount)
+            if (row >= this.module.Patterns[PortableLibraryCompat.ReadAt(this.module.Orders.Span, order)].RowCount)
             {
                 row = 0;
             }
@@ -543,13 +545,13 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             // detects the restart and applies the configured repeat count.
             for (int attempt = 0; attempt <= this.module.Orders.Length; attempt++)
             {
-                if (order >= this.module.Orders.Length || this.module.Orders.Span[order] == 255)
+                if (order >= this.module.Orders.Length || PortableLibraryCompat.ReadAt(this.module.Orders.Span, order) == 255)
                 {
                     order = Math.Clamp(this.module.RestartOrder, 0, this.module.Orders.Length - 1);
                     row = 0;
                 }
 
-                if (this.module.Orders.Span[order] < 254)
+                if (PortableLibraryCompat.ReadAt(this.module.Orders.Span, order) < 254)
                 {
                     return;
                 }
@@ -577,7 +579,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
                         Mo3Cell cell = pattern.GetCell(row, channel);
                         bool supported = cell.Effect is XmEffect.None or XmEffect.Arpeggio or XmEffect.PortaUp or XmEffect.PortaDown or XmEffect.TonePortamento or XmEffect.Panning or XmEffect.SampleOffset or XmEffect.VolumeSlide or XmEffect.OrderJump or XmEffect.SetVolume or XmEffect.PatternBreak or XmEffect.SpeedTempo or XmEffect.Vibrato or XmEffect.Tremolo or XmEffect.TonePortamentoVolumeSlide or XmEffect.VibratoVolumeSlide or XmEffect.GlobalVolume or XmEffect.GlobalVolumeSlide or XmEffect.PanningSlide or XmEffect.KeyOff or XmEffect.EnvelopePosition or XmEffect.ExtraFinePortamento or XmEffect.Retrigger or XmEffect.Tremor or XmEffect.Panbrello or XmEffect.MidiMacro or XmEffect.SmoothMidiMacro;
                         supported |= cell.Effect is XmEffect.Finetune or XmEffect.SmoothFinetune or XmEffect.ParameterExtension or XmEffect.DelayCut or XmEffect.Extended or XmEffect.Speed or XmEffect.Tempo or XmEffect.S3mExtended or XmEffect.FineVibrato or XmEffect.ChannelVolume or XmEffect.ChannelVolumeSlide;
-                        bool volumeSupported = Enum.IsDefined(cell.VolumeEffect);
+                        bool volumeSupported = PortableLibraryCompat.IsEnumDefined(cell.VolumeEffect);
                         if (!supported || !volumeSupported)
                         {
                             throw new Mo3FormatException("playback-effect", $"Pattern {patternIndex}, row {row}, channel {channel}: 效果 {cell.Effect}/{cell.Parameter:X2} 或音量列 {cell.VolumeEffect}/{cell.Volume:X2} 尚未实现。");

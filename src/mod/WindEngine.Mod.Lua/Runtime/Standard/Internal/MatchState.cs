@@ -410,7 +410,7 @@ namespace Lua.Standard.Internal
 
         int ClassEnd(ReadOnlySpan<char> pattern, int pIdx)
         {
-            switch (pattern[pIdx++])
+            switch (PortableLibraryCompat.ReadAt(pattern, pIdx++))
             {
                 case LEsc:
                     if (pIdx >= pattern.Length)
@@ -421,7 +421,7 @@ namespace Lua.Standard.Internal
                     return pIdx + 1;
 
                 case '[':
-                    if (pIdx < pattern.Length && pattern[pIdx] == '^')
+                    if (pIdx < pattern.Length && PortableLibraryCompat.ReadAt(pattern, pIdx) == '^')
                     {
                         pIdx++;
                     }
@@ -434,7 +434,7 @@ namespace Lua.Standard.Internal
                         }
 
                         // Check the consumed character so an escaped ']' cannot end the class.
-                        if (pattern[pIdx++] == LEsc && pIdx < pattern.Length)
+                        if (PortableLibraryCompat.ReadAt(pattern, pIdx++) == LEsc && pIdx < pattern.Length)
                         {
                             pIdx++;
                         }
@@ -443,7 +443,7 @@ namespace Lua.Standard.Internal
                         {
                             throw new LuaRuntimeException(State, "malformed pattern (missing ']')");
                         }
-                    } while (pattern[pIdx] != ']');
+                    } while (PortableLibraryCompat.ReadAt(pattern, pIdx) != ']');
 
                     return pIdx + 1;
 
@@ -511,7 +511,7 @@ namespace Lua.Standard.Internal
         bool MatchBracketClass(char c, ReadOnlySpan<char> pattern, int pIdx, int ec)
         {
             var sig = true;
-            if (pIdx + 1 < pattern.Length && pattern[pIdx + 1] == '^')
+            if (pIdx + 1 < pattern.Length && PortableLibraryCompat.ReadAt(pattern, pIdx + 1) == '^')
             {
                 sig = false;
                 pIdx++;
@@ -519,24 +519,24 @@ namespace Lua.Standard.Internal
 
             while (++pIdx < ec)
             {
-                if (pattern[pIdx] == LEsc)
+                if (PortableLibraryCompat.ReadAt(pattern, pIdx) == LEsc)
                 {
                     pIdx++;
-                    if (pIdx <= ec && MatchClass(c, pattern[pIdx]))
+                    if (pIdx <= ec && MatchClass(c, PortableLibraryCompat.ReadAt(pattern, pIdx)))
                     {
                         return sig;
                     }
                 }
-                else if (pIdx + 2 < ec && pattern[pIdx + 1] == '-')
+                else if (pIdx + 2 < ec && PortableLibraryCompat.ReadAt(pattern, pIdx + 1) == '-')
                 {
-                    if (pattern[pIdx] <= c && c <= pattern[pIdx + 2])
+                    if (PortableLibraryCompat.ReadAt(pattern, pIdx) <= c && c <= PortableLibraryCompat.ReadAt(pattern, pIdx + 2))
                     {
                         return sig;
                     }
 
                     pIdx += 2;
                 }
-                else if (pattern[pIdx] == c)
+                else if (PortableLibraryCompat.ReadAt(pattern, pIdx) == c)
                 {
                     return sig;
                 }

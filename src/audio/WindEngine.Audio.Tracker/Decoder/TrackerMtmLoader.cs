@@ -11,18 +11,18 @@ namespace WindEngine.Audio.Tracker.Decoder
         public static Mo3Module Load(ReadOnlyMemory<byte> data)
         {
             ReadOnlySpan<byte> file = data.Span;
-            if (file.Length < 66 || !file[..3].SequenceEqual("MTM"u8) || file[3] >= 0x20)
+            if (file.Length < 66 || !file[..3].SequenceEqual("MTM"u8) || PortableLibraryCompat.ReadAt(file, 3) >= 0x20)
             {
                 throw new InvalidDataException("Invalid MultiTracker module header.");
             }
 
             int trackCount = U16(file, 24);
-            int patternCount = file[26] + 1;
-            int orderCount = file[27] + 1;
+            int patternCount = PortableLibraryCompat.ReadAt(file, 26) + 1;
+            int orderCount = PortableLibraryCompat.ReadAt(file, 27) + 1;
             int commentSize = U16(file, 28);
-            int sampleCount = file[30];
-            int rows = file[32] == 0 ? 64 : file[32];
-            int channels = file[33];
+            int sampleCount = PortableLibraryCompat.ReadAt(file, 30);
+            int rows = PortableLibraryCompat.ReadAt(file, 32) == 0 ? 64 : PortableLibraryCompat.ReadAt(file, 32);
+            int channels = PortableLibraryCompat.ReadAt(file, 33);
             if (patternCount > 254 || orderCount > 128 || rows > 64 || channels is < 1 or > 32)
             {
                 throw new InvalidDataException("Unsupported MultiTracker dimensions.");
@@ -67,7 +67,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                     throw new InvalidDataException("Truncated MultiTracker sample.");
                 }
 
-                int bytesPerFrame = (header[36] & 1) == 0 ? 1 : 2;
+                int bytesPerFrame = (PortableLibraryCompat.ReadAt(header, 36) & 1) == 0 ? 1 : 2;
                 if (length % bytesPerFrame != 0)
                 {
                     throw new InvalidDataException("Misaligned MultiTracker sample.");
@@ -85,7 +85,7 @@ namespace WindEngine.Audio.Tracker.Decoder
                 for (int frame = 0; frame < pcm.Length; frame++)
                 {
                     pcm[frame] = bytesPerFrame == 1
-                        ? (short)((encoded[frame] - 128) * 256)
+                        ? (short)((PortableLibraryCompat.ReadAt(encoded, frame) - 128) * 256)
                         : unchecked((short)(U16(encoded, frame * 2) - 32768));
                 }
                 sampleOffset += (int)length;
@@ -94,13 +94,13 @@ namespace WindEngine.Audio.Tracker.Decoder
                 uint end = Math.Min(Math.Max(1u, U32(header, 30)) - 1, length);
                 bool loop = start + 4 < end && end / bytesPerFrame <= frames;
                 string name = Text(header[..22]);
-                int fineTune = unchecked((sbyte)header[34]);
+                int fineTune = unchecked((sbyte)PortableLibraryCompat.ReadAt(header, 34));
                 samples[index] = new Mo3Sample
                 {
                     Name = name, Data = pcm, SourceBitDepth = bytesPerFrame * 8,
                     DeclaredLength = frames, DecodedFrameCount = frames,
                     FineTune = fineTune, C5Speed = (uint)Math.Round(8363 * Math.Pow(2, fineTune / 96.0)),
-                    Volume = Math.Min(64, (int)header[35]), LoopMode = loop ? Mo3LoopMode.Forward : Mo3LoopMode.None,
+                    Volume = Math.Min(64, (int)PortableLibraryCompat.ReadAt(header, 35)), LoopMode = loop ? Mo3LoopMode.Forward : Mo3LoopMode.None,
                     LoopStart = loop ? (int)start / bytesPerFrame : 0, LoopEnd = loop ? (int)end / bytesPerFrame : 0,
                 };
                 ushort[] map = new ushort[96];
@@ -123,11 +123,11 @@ namespace WindEngine.Audio.Tracker.Decoder
                     for (int row = 0; row < rows; row++)
                     {
                         int offset = trackOffset + (track - 1) * 192 + row * 3;
-                        byte note = (byte)(file[offset] >> 2);
-                        ushort instrument = (ushort)(((file[offset] & 3) << 4) | (file[offset + 1] >> 4));
+                        byte note = (byte)(PortableLibraryCompat.ReadAt(file, offset) >> 2);
+                        ushort instrument = (ushort)(((PortableLibraryCompat.ReadAt(file, offset) & 3) << 4) | (PortableLibraryCompat.ReadAt(file, offset + 1) >> 4));
                         if (instrument > samples.Length) throw new InvalidDataException("MultiTracker track references a missing sample.");
-                        int command = file[offset + 1] & 15;
-                        byte param = file[offset + 2];
+                        int command = PortableLibraryCompat.ReadAt(file, offset + 1) & 15;
+                        byte param = PortableLibraryCompat.ReadAt(file, offset + 2);
                         XmEffect effect = (XmEffect)command;
                         if (command == 0 && param == 0 || command == 8 || command == 14 && (param >> 4) is 0 or 3 or 4 or 6 or 7 or 15)
                         {
@@ -184,7 +184,7 @@ namespace WindEngine.Audio.Tracker.Decoder
             byte[] pans = new byte[channels];
             for (int channel = 0; channel < channels; channel++)
             {
-                pans[channel] = (byte)(((file[34 + channel] & 15) << 4) + 8);
+                pans[channel] = (byte)(((PortableLibraryCompat.ReadAt(file, 34 + channel) & 15) << 4) + 8);
             }
 
             return new Mo3Module
@@ -202,7 +202,7 @@ namespace WindEngine.Audio.Tracker.Decoder
         private static string Text(ReadOnlySpan<byte> data)
         {
             int nul = data.IndexOf((byte)0);
-            return Encoding.Latin1.GetString(nul < 0 ? data : data[..nul]).TrimEnd();
+            return PortableLibraryCompat.Latin1.GetString(nul < 0 ? data : data[..nul]).TrimEnd();
         }
         private static ushort U16(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data[offset..]);
         private static uint U32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);

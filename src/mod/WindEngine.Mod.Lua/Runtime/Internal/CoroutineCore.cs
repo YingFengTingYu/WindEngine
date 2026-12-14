@@ -249,7 +249,7 @@ namespace Lua.Internal
 
             if (baseThread != null)
             {
-                if (baseThread.GetCallStackFrames()[^2].Function is not LuaClosure)
+                if (PortableLibraryCompat.ReadAt(baseThread.GetCallStackFrames(), ^2).Function is not LuaClosure)
                 {
                     throw new LuaRuntimeException(
                         baseThread,

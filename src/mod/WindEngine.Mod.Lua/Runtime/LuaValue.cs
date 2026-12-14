@@ -362,7 +362,7 @@ namespace Lua
             }
 
             var sign = 1;
-            var first = span[0];
+            var first = PortableLibraryCompat.ReadAt(span, 0);
             if (first is '+')
             {
                 sign = 1;
@@ -374,7 +374,7 @@ namespace Lua
                 span = span[1..];
             }
 
-            if (span.Length > 2 && span[0] is '0' && span[1] is 'x' or 'X')
+            if (span.Length > 2 && PortableLibraryCompat.ReadAt(span, 0) is '0' && PortableLibraryCompat.ReadAt(span, 1) is 'x' or 'X')
             {
                 // TODO: optimize
                 try

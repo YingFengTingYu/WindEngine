@@ -22,7 +22,7 @@ namespace Lua
             return stack.AsSpan()[returnBase..];
         }
 
-        public LuaValue this[int index] => AsSpan()[index];
+        public LuaValue this[int index] => PortableLibraryCompat.ReadAt(AsSpan(), index);
 
         public void Dispose()
         {

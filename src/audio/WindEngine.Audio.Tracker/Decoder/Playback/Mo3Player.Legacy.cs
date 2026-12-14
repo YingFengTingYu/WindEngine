@@ -22,7 +22,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             {
                 ReadOnlySpan<int> periods = [1712, 1616, 1524, 1440, 1356, 1280, 1208, 1140, 1076, 1016, 960, 907];
                 int index = Math.Max(0, note + 11);
-                long period = (long)periods[index % 12] << 5;
+                long period = (long)PortableLibraryCompat.ReadAt(periods, index % 12) << 5;
                 return (int)(this.module.LinearSlides ? period >> (index / 12) : 8363 * period / ((long)(c5Speed == 0 ? 8363 : c5Speed) << (index / 12)));
             }
 
@@ -182,7 +182,7 @@ namespace WindEngine.Audio.Tracker.Decoder.Playback
             }
 
             ReadOnlySpan<int> speeds = [0, 5, 6, 7, 8, 10, 11, 13, 16, 19, 22, 26, 32, 43, 64, 128];
-            channel.InvertLoopDelay = (channel.InvertLoopDelay + speeds[channel.InvertLoopSpeed & 15]) & 255;
+            channel.InvertLoopDelay = (channel.InvertLoopDelay + PortableLibraryCompat.ReadAt(speeds, channel.InvertLoopSpeed & 15)) & 255;
             if (channel.InvertLoopDelay < 128)
             {
                 return;

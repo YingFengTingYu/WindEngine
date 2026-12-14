@@ -20,7 +20,7 @@ public sealed class StaticModel : IDisposable
         internal PickingMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices)
         {
             Positions = new Vec3[vertices.Length];
-            for (int i = 0; i < vertices.Length; i++) Positions[i] = vertices[i].Position;
+            for (int i = 0; i < vertices.Length; i++) Positions[i] = PortableLibraryCompat.ReadAt(vertices, i).Position;
             Indices = indices.ToArray();
         }
     }
@@ -57,7 +57,7 @@ public sealed class StaticModel : IDisposable
     /// <summary>Finds the closest primitive bounds hit, with ray and result expressed in model space.</summary>
     public bool TryPickBounds(in Ray3D ray, out int primitive, out float distance)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        PortableLibraryCompat.ThrowIfDisposed(disposed, this);
         primitive = -1;
         distance = 0;
         for (int i = 0; i < instances.Length; i++)
@@ -74,7 +74,7 @@ public sealed class StaticModel : IDisposable
     /// <summary>Tests triangles of primitives whose model-space bounds intersect the ray. Requires enablePicking at registration.</summary>
     public bool TryPick(in Ray3D ray, out ModelPick3D hit)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        PortableLibraryCompat.ThrowIfDisposed(disposed, this);
         if (geometry.Length > 0 && geometry[0].Picking == null)
             throw new InvalidOperationException("Register StaticModelModule with enablePicking for triangle queries.");
         hit = default;
@@ -117,7 +117,7 @@ public sealed class StaticModel : IDisposable
 
     private int DrawScene(in Matrix4x4 world, in Matrix4x4 viewProjection, Vector4 tint, MeshLighting3D? lighting, bool cull)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        PortableLibraryCompat.ThrowIfDisposed(disposed, this);
         if (lighting.HasValue && geometry.Length > 0 && geometry[0].Mesh is not LitMesh3D)
             throw new InvalidOperationException("Register StaticModelModule with enableLighting to draw lit models.");
         var clip = world * viewProjection;
@@ -135,15 +135,15 @@ public sealed class StaticModel : IDisposable
             }
             else DrawInstance(instance, world, viewProjection, tint, lighting);
         }
+        PortableLibraryCompat.SortPrefix(blended, transparent);
         var order = blended.AsSpan(0, transparent);
-        order.Sort();
         foreach (ref readonly var item in order) DrawInstance(instances[item.Instance], world, viewProjection, tint, lighting);
         return visible;
     }
 
     public void DrawPrimitive(int index, in Matrix4x4 viewProjection, Vector4? tint = null)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        PortableLibraryCompat.ThrowIfDisposed(disposed, this);
         DrawInstance(instances[index], Matrix4x4.Identity, viewProjection, tint ?? Vector4.One, null);
     }
 

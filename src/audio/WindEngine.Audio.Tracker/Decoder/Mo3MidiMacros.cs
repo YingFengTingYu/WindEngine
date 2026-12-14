@@ -18,7 +18,7 @@ namespace WindEngine.Audio.Tracker.Decoder
             bool custom = data.Slice(0, 16).IndexOfAnyExcept((byte)0) >= 0;
             for (int i = 0; i < 128; i++)
             {
-                custom |= data[17 + i * 2] != 0;
+                custom |= PortableLibraryCompat.ReadAt(data, 17 + i * 2) != 0;
             }
 
             for (int i = 0; i < macros.Length; i++)
@@ -29,12 +29,12 @@ namespace WindEngine.Audio.Tracker.Decoder
                 }
                 else if (i < 16)
                 {
-                    macros[i] = data[i] == 0 ? [] : [new((byte)(data[i] - 1), -1)];
+                    macros[i] = PortableLibraryCompat.ReadAt(data, i) == 0 ? [] : [new((byte)(PortableLibraryCompat.ReadAt(data, i) - 1), -1)];
                 }
                 else
                 {
                     int offset = 16 + (i - 16) * 2;
-                    macros[i] = data[offset + 1] == 0 ? [] : [new((byte)(data[offset + 1] - 1), data[offset])];
+                    macros[i] = PortableLibraryCompat.ReadAt(data, offset + 1) == 0 ? [] : [new((byte)(PortableLibraryCompat.ReadAt(data, offset + 1) - 1), PortableLibraryCompat.ReadAt(data, offset))];
                 }
             }
 

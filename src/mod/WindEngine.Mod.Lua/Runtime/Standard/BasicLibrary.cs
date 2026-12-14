@@ -79,7 +79,7 @@ namespace Lua.Standard
             CancellationToken cancellationToken
         )
         {
-            var value = context.ArgumentCount == 0 ? LuaValue.Nil : context.Arguments[0];
+            var value = context.ArgumentCount == 0 ? LuaValue.Nil : PortableLibraryCompat.ReadAt(context.Arguments, 0);
             var level = context.HasArgument(1) ? context.GetArgument<int>(1) : 1;
 
             throw new LuaRuntimeException(context.State, value, level);
@@ -128,7 +128,7 @@ namespace Lua.Standard
         )
         {
             var arg0 = context.GetArgument<LuaTable>(0);
-            var arg1 = context.HasArgument(1) ? context.Arguments[1] : LuaValue.Nil;
+            var arg1 = context.HasArgument(1) ? PortableLibraryCompat.ReadAt(context.Arguments, 1) : LuaValue.Nil;
 
             if (arg0.TryGetNext(arg1, out var kv))
             {
@@ -267,7 +267,7 @@ namespace Lua.Standard
                             goto END;
                         }
 
-                        var first = span[0];
+                        var first = PortableLibraryCompat.ReadAt(span, 0);
                         var sign = first == '-' ? -1 : 1;
                         if (first is '+' or '-')
                         {
@@ -279,7 +279,7 @@ namespace Lua.Standard
                             goto END;
                         }
 
-                        if (toBase == 16 && span.Length > 2 && span[0] is '0' && span[1] is 'x' or 'X')
+                        if (toBase == 16 && span.Length > 2 && PortableLibraryCompat.ReadAt(span, 0) is '0' && PortableLibraryCompat.ReadAt(span, 1) is 'x' or 'X')
                         {
                             value = sign * HexConverter.ToDouble(span);
                         }
@@ -313,7 +313,7 @@ namespace Lua.Standard
             var value = 0.0;
             for (var i = 0; i < text.Length; i++)
             {
-                var v = text[i] switch
+                var v = PortableLibraryCompat.ReadAt(text, i) switch
                 {
                     '0' => 0,
                     '1' => 1,

@@ -75,7 +75,7 @@ namespace WindEngine.Animation.Spine
 
         public void Draw(DrawingContext graphics, Skeleton skeleton)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            PortableLibraryCompat.ThrowIfDisposed(disposed, this);
             if (graphics != null && !ReferenceEquals(graphics.Context, render))
             {
                 throw new InvalidOperationException("Spine renderer belongs to another render context.");

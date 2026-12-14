@@ -9,7 +9,7 @@ namespace Lua.Internal
         {
             var sign = 1;
             text = text.Trim();
-            var first = text[0];
+            var first = PortableLibraryCompat.ReadAt(text, 0);
             if (first == '+')
             {
                 // Remove the "+0x"
@@ -74,7 +74,7 @@ namespace Lua.Internal
             var decimalValue = 0.0;
             for (var i = 0; i < decimalPart.Length; i++)
             {
-                decimalValue += ToInt(decimalPart[i]) * Math.Pow(16, -(i + 1));
+                decimalValue += ToInt(PortableLibraryCompat.ReadAt(decimalPart, i)) * Math.Pow(16, -(i + 1));
             }
 
             var result = value + decimalValue;

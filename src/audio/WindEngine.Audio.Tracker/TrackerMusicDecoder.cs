@@ -11,7 +11,7 @@ namespace WindEngine.Audio.Tracker
 
         public TrackerMusicDecoder(string format)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(format);
+            PortableLibraryCompat.ThrowIfNullOrWhiteSpace(format);
             Format = format.TrimStart('.').ToLowerInvariant();
             if (!formats.Contains(Format))
             {
@@ -23,7 +23,7 @@ namespace WindEngine.Audio.Tracker
 
         public static void RegisterAll(MusicDecoderRegistry registry)
         {
-            ArgumentNullException.ThrowIfNull(registry);
+            PortableLibraryCompat.ThrowIfNull(registry);
             foreach (string format in formats)
             {
                 registry.Register(new TrackerMusicDecoder(format));

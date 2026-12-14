@@ -226,7 +226,7 @@ namespace SharpJson
             if (propertyName && idx > 0 && idx <= 64)
             {
                 ReadOnlySpan<char> name = stringBuffer.AsSpan(0, idx);
-                int slot = string.GetHashCode(name, StringComparison.Ordinal) & (propertyNames.Length - 1);
+                int slot = PortableLibraryCompat.GetOrdinalHash(name) & (propertyNames.Length - 1);
                 string cached = propertyNames[slot];
                 if (name.SequenceEqual(cached)) return cached;
                 return propertyNames[slot] = new string(name);

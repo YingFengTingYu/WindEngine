@@ -24,7 +24,7 @@ namespace WindEngine.Mod.Lua
                 long start = Stopwatch.GetTimestamp();
                 state.SetHook(new LuaFunction((ctx, _) =>
                 {
-                    if (--remaining <= 0 || Stopwatch.GetElapsedTime(start) >= ModContext.ExecutionTimeout)
+                    if (--remaining <= 0 || PortableLibraryCompat.GetElapsedTime(start) >= ModContext.ExecutionTimeout)
                     {
                         throw new TimeoutException($"Lua execution budget exceeded in '{context.Name}'.");
                     }

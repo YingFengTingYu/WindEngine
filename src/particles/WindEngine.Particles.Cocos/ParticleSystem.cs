@@ -28,7 +28,7 @@ namespace WindEngine.Particles.Cocos
 
         public ParticleSystem(ParticleDefinition definition, uint seed = 1)
         {
-            ArgumentNullException.ThrowIfNull(definition);
+            PortableLibraryCompat.ThrowIfNull(definition);
             definition.Validate();
             Definition = definition;
             particles = new Particle[definition.MaxParticles];
@@ -51,7 +51,7 @@ namespace WindEngine.Particles.Cocos
             get => positionType;
             set
             {
-                if (!Enum.IsDefined(value)) { throw new ArgumentOutOfRangeException(nameof(value)); }
+                if (!PortableLibraryCompat.IsEnumDefined(value)) { throw new ArgumentOutOfRangeException(nameof(value)); }
                 if (Count != 0 && value != positionType) { throw new InvalidOperationException("Change position type before emitting, or reset first."); }
                 positionType = value;
             }

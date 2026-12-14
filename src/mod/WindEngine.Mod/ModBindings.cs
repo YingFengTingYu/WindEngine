@@ -7,9 +7,14 @@ namespace WindEngine.Mod
     [EditorBrowsable(EditorBrowsableState.Never)]
     [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = false)]
     public sealed class ModBindingProviderAttribute(
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] Type providerType) : Attribute
-    {
+#if !NETSTANDARD2_1
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
+#endif
+        Type providerType) : Attribute
+    {
+#if !NETSTANDARD2_1
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
+#endif
         public Type ProviderType { get; } = providerType;
     }
 
@@ -42,8 +47,8 @@ namespace WindEngine.Mod
 
         public void Add(string id, ModOriginal function)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(id);
-            ArgumentNullException.ThrowIfNull(function);
+            PortableLibraryCompat.ThrowIfNullOrWhiteSpace(id);
+            PortableLibraryCompat.ThrowIfNull(function);
             if (!functions.TryAdd(id, function))
             {
                 throw new ArgumentException($"Duplicate game API '{id}'.");

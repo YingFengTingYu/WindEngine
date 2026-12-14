@@ -53,7 +53,7 @@ namespace Lua.Standard
             var buffer = context.GetReturnBuffer(span.Length);
             for (var k = 0; k < span.Length; k++)
             {
-                buffer[k] = span[k];
+                buffer[k] = PortableLibraryCompat.ReadAt(span, k);
             }
 
             return new(span.Length);

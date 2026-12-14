@@ -19,7 +19,7 @@ namespace WindEngine.Audio.Tracker.Decoder
         public byte Byte()
         {
             Require(1);
-            return this.data.Span[Position++];
+            return PortableLibraryCompat.ReadAt(this.data.Span, Position++);
         }
 
         public sbyte SignedByte() => unchecked((sbyte)Byte());
@@ -44,7 +44,7 @@ namespace WindEngine.Audio.Tracker.Decoder
             }
 
             // The bundled modules contain ASCII. Preserve byte values for other legacy names.
-            string result = Encoding.Latin1.GetString(Read(length).Span);
+            string result = PortableLibraryCompat.Latin1.GetString(Read(length).Span);
             Byte();
             return result;
         }

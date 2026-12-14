@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Deployment xmlns="http://schemas.microsoft.com/client/2007/deployment" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" RuntimeVersion="3.0" EntryPointAssembly="WP7Smoke" EntryPointType="WP7Smoke.BeaconGame">
+  <Deployment.Parts>
+    <AssemblyPart x:Name="WP7Smoke" Source="WP7Smoke.dll" />
+    <AssemblyPart x:Name="WindEngine.Platforms.WP7" Source="WindEngine.Platforms.WP7.dll" />
+    <AssemblyPart x:Name="WindEngine" Source="WindEngine.dll" />
+    <AssemblyPart x:Name="Legacy" Source="Legacy.dll" />
+    <AssemblyPart x:Name="StbImageSharp" Source="StbImageSharp.dll" />
+    <AssemblyPart x:Name="ILBackport.Png" Source="ILBackport.Png.dll" />
+    <AssemblyPart x:Name="StbTrueTypeSharp" Source="StbTrueTypeSharp.dll" />
+    <AssemblyPart x:Name="ILBackport.Zstd" Source="ILBackport.Zstd.dll" />
+    <AssemblyPart x:Name="ICSharpCode.SharpZipLib" Source="ICSharpCode.SharpZipLib.dll" />
+  </Deployment.Parts>
+</Deployment>

@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.Xna.Framework.Graphics;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Geometry;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Graphics.Rendering;
+using Xna = Microsoft.Xna.Framework;
+using Targets = WindEngine.Graphics.Rendering.RenderTargetBinding;
+
+namespace WindEngine.Platforms.WP7
+{
+    /// <summary>WindEngine 2D triangle batches submitted directly to the XNA 4 Reach device.</summary>
+    public sealed class XnaGraphicsDriver : GraphicsImageAccess, IGraphicsDriver
+    {
+        private sealed class Surface : DeviceImage
+        {
+            internal readonly Texture2D Texture;
+            internal Surface(XnaGraphicsDriver owner, Texture2D texture)
+                : base(owner, texture.Width, texture.Height, texture is RenderTarget2D)
+            {
+                Texture = texture;
+                owner.images.Add(this);
+            }
+
+            protected override void ReleaseResource()
+            {
+                var owner = (XnaGraphicsDriver)GraphicsDriver;
+                if (!owner.disposed) owner.FlushDraws();
+                owner.images.Remove(this);
+                Texture.Dispose();
+            }
+        }
+
+        private sealed class Device : TriangleBatchRenderDevice
+        {
+            private readonly XnaGraphicsDriver owner;
+            public Device(XnaGraphicsDriver owner) { this.owner = owner; }
+
+            protected override void OnBindTargets(Targets targets)
+            {
+                if (targets.TargetCount != 1) throw new NotSupportedException("XNA Reach supports one color target.");
+                var next = targets.IsScreen ? null : (RenderTarget2D)owner.TextureOf(targets.Image);
+                if (owner.target == next) return;
+                owner.FlushDraws();
+                owner.graphics.Textures[0] = null;
+                owner.graphics.SetRenderTarget(next);
+                owner.target = next;
+            }
+
+            public override void Clear(Color color)
+            {
+                owner.FlushDraws();
+                owner.graphics.Clear(ToColor(color));
+            }
+
+            protected override void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles,
+                Color color, int drawMode, float tx, float ty, bool blend)
+            {
+                ValidateSample(texture);
+                Texture2D source = owner.TextureOf(texture ?? Context.WhiteImage);
+                BlendState state;
+                if (drawMode == Replace) state = BlendState.Opaque;
+                else if (drawMode == (int)DrawMode.Normal || drawMode == (int)DrawMode.Additive)
+                    state = BlendState.AlphaBlend;
+                else if (drawMode == (int)DrawMode.Screen) state = owner.screen;
+                else throw new NotSupportedException("Unsupported XNA draw mode " + drawMode);
+
+                var sampler = blend ? SamplerState.LinearClamp : SamplerState.PointClamp;
+                if (owner.texture != source || owner.blending != state || owner.sampling != sampler)
+                {
+                    owner.FlushDraws();
+                    owner.texture = source;
+                    owner.blending = state;
+                    owner.sampling = sampler;
+                }
+                bool additive = drawMode == (int)DrawMode.Additive;
+                var tint = Tint(color.Red, color.Green, color.Blue, color.Alpha, additive);
+                var transform = Context.GetTargetCamera(CurrentTargets) ?? owner.camera;
+                var mapping = Context.GetTargetTransform(CurrentTargets);
+                for (int i = 0; i < numTriangles; i++)
+                {
+                    if (owner.count == owner.batch.Length) owner.FlushDraws();
+                    ref var triangle = ref vertices[i];
+                    for (int j = 0; j < 3; j++)
+                    {
+                        var v = PhoneGeometry.Vertex(ref triangle, j);
+                        float x = v.X + tx, y = v.Y + ty;
+                        if (transform.HasValue)
+                        {
+                            var m = transform.Value;
+                            float before = x;
+                            x = before * m.M00 + y * m.M01 + m.M02;
+                            y = before * m.M10 + y * m.M11 + m.M12;
+                        }
+                        if (mapping.HasValue) mapping.Value.Apply(ref x, ref y);
+                        if (texture != null)
+                        {
+                            v.U = (v.U * texture.Width * texture.InvScale + texture.TextureX) / texture.TextureWidth;
+                            v.V = (v.V * texture.Height * texture.InvScale + texture.TextureY) / texture.TextureHeight;
+                        }
+                        uint c = v.Color;
+                        var vertexColor = c == 0 ? tint :
+                            Tint((byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)(c >> 24), additive);
+                        owner.batch[owner.count++] = new VertexPositionColorTexture(
+                            new Xna.Vector3(x, y, 0), vertexColor, new Xna.Vector2(v.U, v.V));
+                    }
+                }
+                if (owner.immediate) owner.FlushDraws();
+            }
+        }
+
+        private readonly GraphicsDevice graphics;
+        private readonly IGraphicsDriverHost host;
+        private readonly BasicEffect effect;
+        private readonly BlendState screen = new BlendState
+        {
+            ColorSourceBlend = Blend.One,
+            ColorDestinationBlend = Blend.InverseSourceColor,
+            AlphaSourceBlend = Blend.One,
+            AlphaDestinationBlend = Blend.InverseSourceAlpha
+        };
+        private readonly HashSet<Surface> images = new();
+        private readonly VertexPositionColorTexture[] batch = new VertexPositionColorTexture[1536];
+        private Texture2D texture;
+        private RenderTarget2D target;
+        private BlendState blending;
+        private SamplerState sampling;
+        private Transform2D? camera;
+        private int count;
+        private bool disposed, immediate;
+
+        public XnaGraphicsDriver(GraphicsDevice graphics, IGraphicsDriverHost host)
+        {
+            this.graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
+            this.host = host ?? throw new ArgumentNullException(nameof(host));
+            effect = new BasicEffect(graphics) { TextureEnabled = true, VertexColorEnabled = true };
+            RenderDevice = new Device(this);
+            SetPreferredBackBufferSize(host.BackBufferWidth, host.BackBufferHeight);
+        }
+
+        public RenderDevice RenderDevice { get; }
+        public RenderContext Context => RenderDevice.Context;
+        public ComputeDevice ComputeDevice => null;
+        protected internal override bool IsDisposed => disposed;
+        public int MaxColorTargets => 1;
+        public int BackBufferWidth => host.BackBufferWidth;
+        public int BackBufferHeight => host.BackBufferHeight;
+        public int PreferredBackBufferWidth { get; private set; }
+        public int PreferredBackBufferHeight { get; private set; }
+        public int ViewportWidth => graphics.Viewport.Width;
+        public int ViewportHeight => graphics.Viewport.Height;
+        public int DisplayWidth => host.DisplayWidth;
+        public int DisplayHeight => host.DisplayHeight;
+        public bool CanToggleFullScreen => false;
+        public bool IsFullScreen => host.IsFullScreen;
+        public bool SupportsRenderEffects => false;
+
+        public void SetPreferredBackBufferSize(int width, int height)
+        {
+            ValidateSize(width, height);
+            PreferredBackBufferWidth = width;
+            PreferredBackBufferHeight = height;
+        }
+        public void ApplyScreenChanges() => host.SetPreferredWindowSize(PreferredBackBufferWidth, PreferredBackBufferHeight);
+        public void ToggleFullScreen() => host.ToggleFullScreen();
+        public void SetFullScreen(bool fullScreen) => host.SetFullScreen(fullScreen);
+        public void SetHardwareModeSwitch(bool enabled)
+        {
+            if (enabled) throw new NotSupportedException("WP7 owns display modes.");
+        }
+        public void SetSupportedOrientations(RenderDisplayOrientation orientations)
+        {
+            if (orientations != RenderDisplayOrientation.Default && orientations !=
+                (RenderDisplayOrientation.LandscapeLeft | RenderDisplayOrientation.LandscapeRight))
+                throw new NotSupportedException("The phone host uses landscape orientation.");
+        }
+
+        private static Xna.Color ToColor(Color c) => new Xna.Color(c.Red, c.Green, c.Blue, c.Alpha);
+
+        // WindEngine textures and render targets are premultiplied, vertex tints are straight.
+        // With One/InverseSourceAlpha a zero output alpha adds RGB and keeps destination alpha.
+        private static Xna.Color Tint(int r, int g, int b, int a, bool additive) =>
+            new Xna.Color((r * a + 127) / 255, (g * a + 127) / 255, (b * a + 127) / 255, additive ? 0 : a);
+
+        private Texture2D TextureOf(Image image) => ((Surface)RequireDevice(image)).Texture;
+        private static Xna.Rectangle Area(Rect r) => new Xna.Rectangle(r.X, r.Y, r.Width, r.Height);
+
+        public override DeviceImage CreateImage(int width, int height)
+        {
+            ValidateSize(width, height);
+            return new Surface(this, new Texture2D(graphics, width, height, false, SurfaceFormat.Color));
+        }
+
+        public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
+        {
+            ValidateSize(width, height);
+            if (format != PixelFormat.kPixelFormat_RGB565) throw new NotSupportedException(format.ToString());
+            if (pixels.Length < width * height) throw new ArgumentException(nameof(pixels));
+            var result = CreateImage(width, height);
+            try { SetImageData(result, null, pixels.ToArray()); return result; }
+            catch { result.Dispose(); throw; }
+        }
+
+        public DeviceImage CreateRenderTarget(int width, int height)
+        {
+            ValidateSize(width, height);
+            return new Surface(this, new RenderTarget2D(graphics, width, height, false,
+                SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents));
+        }
+
+        private Texture2D ForTransfer(DeviceImage image)
+        {
+            var resource = TextureOf(image);
+            if (resource == target) throw new InvalidOperationException("Unbind the render target before transfer.");
+            FlushDraws();
+            if (graphics.Textures[0] == resource) graphics.Textures[0] = null;
+            return resource;
+        }
+
+        protected override void ReadDeviceImage(DeviceImage image, Rect region, int[] data)
+        {
+            int length = checked(region.Width * region.Height);
+            var pixels = data.Length >= length ? data : new int[length];
+            ForTransfer(image).GetData(0, Area(region), pixels, 0, length);
+            if (pixels != data) Array.Copy(pixels, data, data.Length);
+        }
+
+        protected override void WriteDeviceImage(DeviceImage image, Rect region, Array data)
+        {
+            var resource = ForTransfer(image);
+            if (data is int[] packed)
+                resource.SetData(0, Area(region), packed, 0, region.Width * region.Height);
+            else
+            {
+                var rgba = ToRgba(data, region);
+                resource.SetData(0, Area(region), rgba, 0, rgba.Length);
+            }
+        }
+
+        public ValueTask GetImageDataAsync(Image image, int[] data)
+        {
+            GetImageData(image, data);
+            return default;
+        }
+
+        public void BeginFrame(int drawMode, RenderSortMode sortMode, RenderRasterizerMode rasterizerMode, Transform2D? transform)
+        {
+            if (disposed) throw new ObjectDisposedException(nameof(XnaGraphicsDriver));
+            if (rasterizerMode != RenderRasterizerMode.Default ||
+                (sortMode != RenderSortMode.Deferred && sortMode != RenderSortMode.Immediate) ||
+                (drawMode != (int)DrawMode.Normal && drawMode != (int)DrawMode.Additive &&
+                    drawMode != (int)DrawMode.Screen))
+                throw new NotSupportedException("Unsupported XNA frame state.");
+            immediate = sortMode == RenderSortMode.Immediate;
+            camera = transform;
+            Context.SpriteBatchBegan = true;
+        }
+
+        public void FlushDraws()
+        {
+            if (count == 0) return;
+            graphics.BlendState = blending;
+            graphics.DepthStencilState = DepthStencilState.None;
+            graphics.RasterizerState = RasterizerState.CullNone;
+            graphics.SamplerStates[0] = sampling;
+            effect.Projection = Xna.Matrix.CreateOrthographicOffCenter(0, ViewportWidth, ViewportHeight, 0, 0, 1);
+            effect.Texture = texture;
+            effect.CurrentTechnique.Passes[0].Apply();
+            graphics.DrawUserPrimitives(PrimitiveType.TriangleList, batch, 0, count / 3);
+            count = 0;
+        }
+
+        public void EndFrame()
+        {
+            try { FlushDraws(); }
+            finally { Context.SpriteBatchBegan = false; camera = null; immediate = false; }
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            count = 0;
+            if (target != null) graphics.SetRenderTarget(null);
+            graphics.Textures[0] = null;
+            effect.Dispose();
+            screen.Dispose();
+            foreach (var image in new List<Surface>(images)) image.Dispose();
+        }
+    }
+}

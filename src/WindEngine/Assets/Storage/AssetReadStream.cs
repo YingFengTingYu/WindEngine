@@ -6,7 +6,7 @@ namespace WindEngine.Assets.Storage;
 internal sealed class AssetReadStream : Stream
 {
     private Stream source;
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || WINDENGINE_WP7
     private readonly FileStream file;
 #else
     private readonly SafeFileHandle file;
@@ -29,7 +29,7 @@ internal sealed class AssetReadStream : Stream
         catch { ownedStream.Dispose(); throw; }
     }
 
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || WINDENGINE_WP7
     internal AssetReadStream(FileStream file, long start, long size, Action release)
 #else
     internal AssetReadStream(SafeFileHandle file, long start, long size, Action release)
@@ -79,7 +79,7 @@ internal sealed class AssetReadStream : Stream
         if (count == 0) return 0;
         int n;
         if (source != null) n = source.Read(buffer[..count]);
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || WINDENGINE_WP7
         else lock (file)
         {
             file.Position = start + position;

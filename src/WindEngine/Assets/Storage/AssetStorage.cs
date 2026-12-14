@@ -43,12 +43,17 @@ internal static class AssetStorage
     {
         if (open != null)
             return new LooseAssetStorage(name => open("wind-assets/" + name)) { WorkerSafe = workerSafe };
+#if WINDENGINE_WP7
+        throw new NotSupportedException("Supply an installed asset stream factory on Windows Phone.");
+#else
         var path = FindApplicationFile("Game.content");
         if (File.Exists(path)) return new ContentArchive(path);
         return new LooseAssetStorage(name => LooseAssetStorage.OpenFile(FindApplicationFile("wind-assets/" + name)))
             { WorkerSafe = true };
+#endif
     }
 
+#if !WINDENGINE_WP7
     private static string FindApplicationFile(string path)
     {
         string file = Path.Combine(AppContext.BaseDirectory, path);
@@ -61,4 +66,5 @@ internal static class AssetStorage
         }
         return file;
     }
+#endif
 }

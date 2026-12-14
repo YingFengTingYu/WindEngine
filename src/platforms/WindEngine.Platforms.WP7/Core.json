@@ -1,0 +1,137 @@
+{
+  "Target": "wp7",
+  "DropResources": true,
+  "Types": {
+    "ZstdSharp.Decompressor": "ILBackport.Compression.Decompressor",
+    "System.Collections.Generic.IReadOnlyList`1": "System.Collections.Generic.IList`1",
+    "System.Collections.Generic.IReadOnlyCollection`1": "System.Collections.Generic.ICollection`1",
+    "System.Collections.Generic.IReadOnlyDictionary`2": "System.Collections.Generic.IDictionary`2",
+    "System.Globalization.CultureNotFoundException": "System.ArgumentException",
+    "System.Drawing.Color": "ILBackport.NamedColor",
+    "StbImageSharp.ImageInfo": "ILBackport.Images.ImageInfo"
+  },
+  "ArrayBuffers": {
+    "WindEngine.IO.NativeResidentBuffer": "handle"
+  },
+  "OmitMembers": {
+    "WindEngine.App.AppLoop": [
+      "get_Application",
+      "Attach"
+    ],
+    "WindEngine.Graphics.Rendering.WindFxDocument": [
+      "static:*"
+    ],
+    "WindEngine.Graphics.Rendering.RenderEffectDefinition": [],
+    "WindEngine.Graphics.Rendering.RenderConstantCache": [
+      "System.Boolean WindEngine.Graphics.Rendering.RenderConstantCache::Update(T&)"
+    ],
+    "WindEngine.IO.ReadOnlyMemoryStream": [
+      "ReadAsync",
+      "WriteAsync",
+      "CopyToAsync",
+      "FlushAsync",
+      "ReadUtf8TextToEnd"
+    ],
+    "WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver": [
+      "SampleCount"
+    ],
+    "WindEngine.Fonts.FontStyleDefinition": [
+      "Parse",
+      "ToJson"
+    ],
+    "WindEngine.Assets.Storage.ContentArchive": [
+      "Publish"
+    ],
+    "WindEngine.Compatibility.BclCompat": [
+      "PinReadOnly",
+      "AsReadOnlySpan",
+      "IsEnumDefined",
+      "IsIOS",
+      "IsWindows",
+      "get_ReferenceComparer",
+      "get_ProcessPath",
+      "get_MaxArrayLength",
+      "HashChars",
+      "TrimEndingDirectorySeparator",
+      "ForEachAsync",
+      "FromCanceled",
+      "System.TimeSpan WindEngine.Compatibility.BclCompat::GetElapsedTime(System.Int64,System.Int64)",
+      "RoundUpToPowerOf2",
+      "System.ValueTuple`2<System.Double,System.Double> WindEngine.Compatibility.BclCompat::SinCos(System.Double)",
+      "System.Void WindEngine.Compatibility.BclCompat::ReverseEndianness(System.ReadOnlySpan`1<System.UInt16>,System.Span`1<System.UInt16>)",
+      "System.Void WindEngine.Compatibility.BclCompat::ReverseEndianness(System.ReadOnlySpan`1<System.Int32>,System.Span`1<System.Int32>)",
+      "System.Void WindEngine.Compatibility.BclCompat::ReverseEndianness(System.ReadOnlySpan`1<System.UInt32>,System.Span`1<System.UInt32>)",
+      "MoveFile",
+      "Alloc",
+      "Free"
+    ],
+    "WindEngine.Graphics.Geometry.TriangleVertices": [
+      "AsSpan",
+      "AsReadOnlySpan"
+    ],
+    "WindEngine.Graphics.Rendering.ShaderTextureIds": [
+      "AsSpan",
+      "AsReadOnlySpan"
+    ],
+    "WindEngine.Graphics.Rendering.ColorTargetIds": [
+      "AsSpan",
+      "AsReadOnlySpan"
+    ],
+    "WindEngine.Textures.Pixels.PixelConverter": [
+      "PrepareLayout",
+      "DecodePackedPixels"
+    ],
+    "WindEngine.Textures.Layout.TextureLayout": [
+      "ValidateStorage"
+    ]
+  },
+  "DropAttributes": [
+    "System.Text.Json.Serialization.JsonIgnoreAttribute",
+    "System.Text.Json.Serialization.JsonPropertyNameAttribute",
+    "System.Text.Json.Serialization.JsonUnmappedMemberHandlingAttribute",
+    "System.Runtime.CompilerServices.CallerArgumentExpressionAttribute"
+  ],
+  "CopyCasts": [
+    "WindEngine.Graphics.Drawing.TexturedGeometry::PrepareTriangles",
+    "WindEngine.Graphics.Rendering.RenderConstantCache::Update",
+    "WindEngine.Fonts.Sources.FontFaceStore::LoadFace"
+  ],
+  "References": [
+    "StbImageSharp",
+    "ILBackport.Png",
+    "ILBackport.Zstd",
+    "ICSharpCode.SharpZipLib",
+    "StbTrueTypeSharp"
+  ],
+  "FixedCalls": [
+    "System.Void StbTrueTypeSharp.StbTrueType::stbrp_init_target(StbTrueTypeSharp.StbTrueType/stbrp_context*,System.Int32,System.Int32,StbTrueTypeSharp.StbTrueType/stbrp_node*,System.Int32)",
+    "System.Void StbTrueTypeSharp.StbTrueType::stbrp_pack_rects(StbTrueTypeSharp.StbTrueType/stbrp_context*,StbTrueTypeSharp.StbTrueType/stbrp_rect*,System.Int32)"
+  ],
+  "RedirectCalls": {
+    "StbImageSharp.ImageResult StbImageSharp.ImageResult::FromStream(System.IO.Stream,StbImageSharp.ColorComponents)": "StbImageSharp.ImageResult ILBackport.Images.Png::FromStream(System.IO.Stream,StbImageSharp.ColorComponents)",
+    "StbImageSharp.ImageResult StbImageSharp.ImageResult::FromMemory(System.Byte[],StbImageSharp.ColorComponents)": "StbImageSharp.ImageResult ILBackport.Images.Png::FromMemory(System.Byte[],StbImageSharp.ColorComponents)"
+  },
+  "Include": [
+    "WindEngine.App.FrameScheduler",
+    "WindEngine.Resources.ResourceManager",
+    "WindEngine.Resources.Loaders.BinaryResourceLoader",
+    "WindEngine.Input.IInputSource",
+    "WindEngine.Input.InputEvent",
+    "WindEngine.Graphics.Rendering.IGraphicsDriverHost",
+    "WindEngine.Graphics.Rendering.IGraphicsDriver",
+    "WindEngine.Graphics.Rendering.GraphicsImageAccess",
+    "WindEngine.Graphics.Rendering.TriangleBatchRenderDevice",
+    "WindEngine.Graphics.Rendering.PhoneGeometry",
+    "WindEngine.Graphics.Imaging.ImagePixels",
+    "WindEngine.Graphics.Drawing.DrawingContext",
+    "WindEngine.Fonts.FontCatalog",
+    "WindEngine.Resources.Loaders.FontAssetLoader"
+  ],
+  "AddressImports": {
+    "StbTrueTypeSharp.StbTrueType": "StbTrueTypeSharp.StbTrueType",
+    "StbImageSharp.StbImage": "ILBackport.Images.Png"
+  },
+  "ReadOnlyBytePins": [
+    "WindEngine.Compatibility.BclCompat::PinReadOnly"
+  ]
+}

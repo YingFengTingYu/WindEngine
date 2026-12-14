@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="../../src/platforms/WindEngine.Platforms.WP7/Phone.props" />
+    <ItemGroup>
+        <ProjectReference Include="../../src/platforms/WindEngine.Platforms.WP7/WindEngine.Platforms.WP7.csproj" />
+    </ItemGroup>
+</Project>

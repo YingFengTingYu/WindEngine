@@ -44,6 +44,8 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 ## 可选平台宿主
 
+仓库内提供实验性的 [Windows Phone 7.1 XNA 宿主](src/platforms/WindEngine.Platforms.WP7/README.md)。它使用 ILBackport.Build 从 .NET 10 核心库转换出手机端所需的 2D 绘制、资源和字体功能。构建 [WP7Smoke](tests/WP7Smoke) 需要手机 SDK 引用程序集。该宿主尚未发布为独立平台包。
+
 平台仓库各自维护宿主、示例、着色器和发布脚本。构建示例时，在同一父目录克隆 WindEngine 和所需的平台仓库。
 
 - Unity Windows x64 Player。[WindEngine.Platforms.Unity](https://github.com/YingFengTingYu/WindEngine.Platforms.Unity)

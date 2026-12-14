@@ -1,6 +1,7 @@
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
+using WindEngine.Platforms.OpenBSD.Audio;
 using WindEngine.Graphics.Rendering;
 using System.Diagnostics;
 using System.Globalization;
@@ -20,6 +21,8 @@ public sealed record OpenBSDWindowOptions
     public FramePacingOptions FramePacing { get; init; }
     public GraphicsBackend Backend { get; init; } = GraphicsBackend.Auto;
     public bool StartFullScreen { get; init; }
+    public bool EnableAudio { get; init; } = true;
+    public bool EnableMicrophone { get; init; } = true;
     public MusicDecoderRegistry MusicDecoders { get; init; }
 }
 
@@ -116,10 +119,12 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
         var (storage, registry) = CreateProfile();
         using var graphics = new X11GraphicsSession(this, display, screen, window);
         ActiveGraphicsBackend = GraphicsBackend.OpenGL;
+        using var audio = options.EnableAudio ? SndioPlayback.TryCreate() : null;
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
-            registry, windowAppearance.SetCursor, textInput, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+            registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
+            OpenMicrophoneAsync = options.EnableMicrophone && SndioMicrophone.IsAvailable() ? SndioMicrophone.OpenAsync : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
             ResourceFilesWorkerSafe = true
         });
@@ -173,12 +178,6 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
                 nextFrame = interval == 0 ? finished : finished >= deadline + interval ? finished + interval : deadline;
             }
 
-            if (accessibility != null)
-            {
-                bool screenOrigin = X11.XTranslateCoordinates(display, window, root, 0, 0, out int screenX, out int screenY, out _) != 0;
-                accessibility.Update(width, height, new Rect(screenX, screenY, nativeWidth, nativeHeight),
-                    mapped, active, screenOrigin);
-            }
             if (presenting && interval == 0) continue;
             long remaining = presenting ? nextFrame - Stopwatch.GetTimestamp() : inactiveTicks;
             long waitTicks = Math.Min(remaining, eventPollTicks);

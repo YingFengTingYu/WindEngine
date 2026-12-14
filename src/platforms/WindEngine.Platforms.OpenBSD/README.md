@@ -8,3 +8,21 @@ The host supplies native windows, resizing, fullscreen, pacing, icon/cursor
 support, optional XInput2 touch, XKB keyboard and XIM text composition, and
 UTF-8 clipboard and per-user storage. Newly reconstructed code has not
 been run on an OpenBSD guest; results from the lost build are separate evidence.
+
+sndio playback and explicitly opened capture use the default system audio device.
+No recording permissions or kernel settings are changed. VM audio from the
+previous, lost build was inconclusive; no audible or capture result is claimed.
+
+Build the smoke on an SDK host, then copy its complete staged directory to
+OpenBSD and run it on classic Mono with Xenocara:
+
+```sh
+dotnet build tests/OpenBSDPortableSmoke -c Release
+dir=tests/OpenBSDPortableSmoke/bin/Release/netstandard2.1
+python3 tools/stage-classic-mono.py --platform OpenBSD "$dir"
+mono "$dir/OpenBSDPortableSmoke.dll"
+```
+
+Use `--managed` for assembly/default checks and `--abi` to print managed layouts.
+Compare `--abi` against a guest build of `probe-abi.c` using its Xenocara headers
+(`cc -Wall -Wextra -Werror -I/usr/X11R6/include probe-abi.c -o probe-abi`).

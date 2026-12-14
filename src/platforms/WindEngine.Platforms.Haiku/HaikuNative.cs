@@ -38,6 +38,8 @@ internal unsafe struct HaikuNative
 
     internal delegate* unmanaged[Cdecl]<HaikuJoystick*, int, int> ReadJoysticks;
 
+    internal delegate* unmanaged[Cdecl]<int, short*, int, int> Microphone;
+
     internal static HaikuNative FromPointer(nint pointer)
     {
         uint minimumSize = (uint)(2 * sizeof(uint) + 15 * sizeof(nint));

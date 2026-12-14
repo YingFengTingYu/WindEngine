@@ -1,5 +1,6 @@
 #include "host.h"
 #include "joystick.h"
+#include "microphone.h"
 
 #include <Alert.h>
 #include <Application.h>
@@ -34,7 +35,7 @@ namespace {
 constexpr uint32 kResize = 'weRS', kFullscreen = 'weFS';
 constexpr int kClose = 1, kActive = 2, kFull = 4, kHidden = 8;
 static_assert(sizeof(wind_event) == 96);
-static_assert(sizeof(wind_haiku_v1) == 8 + 20 * sizeof(void*));
+static_assert(sizeof(wind_haiku_v1) == 8 + 21 * sizeof(void*));
 
 std::mutex eventLock;
 std::array<wind_event, 1024> input;
@@ -525,7 +526,7 @@ int32 notify(const char* group, const char* id, const char* title, const char* b
 const wind_haiku_v1 services = {1, sizeof(wind_haiku_v1), open_window, poll, status,
     lock_gl, unlock_gl, swap, gl_proc, resize_window, fullscreen_window,
     read_clipboard, write_clipboard, set_cursor, native_window, audio, directory,
-    begin_file_panel, read_file_panel, desktop_action, notify, haiku_read_joysticks};
+    begin_file_panel, read_file_panel, desktop_action, notify, haiku_read_joysticks, microphone};
 
 using fxr_context = void*;
 using initialize = int32_t (*)(const char*, const void*, fxr_context*);
@@ -660,6 +661,7 @@ public:
         state.fetch_or(kClose);
         if (!done.load()) return false;
         worker.join();
+        microphone(2, nullptr, 0);
         delete panel;
         panel = nullptr;
         if (game && game->Lock()) game->Quit();

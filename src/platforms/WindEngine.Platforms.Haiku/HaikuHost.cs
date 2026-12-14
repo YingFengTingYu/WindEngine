@@ -95,6 +95,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
             input, audio, options.MusicDecoders, loop)
         {
             Storage = storage,
+            OpenMicrophoneAsync = HaikuMicrophone.IsAvailable(native) ? () => HaikuMicrophone.OpenAsync(native) : null,
             Interaction = desktop.Interaction,
             Notifications = desktop.Notifications,
             ResourceFilesWorkerSafe = true,

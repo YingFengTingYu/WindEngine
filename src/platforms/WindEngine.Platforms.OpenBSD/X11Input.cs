@@ -18,7 +18,11 @@ internal sealed unsafe class X11Input : IInputSource, IDisposable
     private int nextTouchId;
     public bool SupportsOrderedInput => true;
     public void DiscardPendingInput() { events.Clear(); pendingCommit = null; }
-    public void Dispose() => DiscardPendingInput();
+    private readonly UjoyGamepads gamepads = new();
+    public InputGamePadFrame GetGamePads() => gamepads.Frame;
+    public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => gamepads.Capabilities(state);
+    internal void UpdateGamepads(bool publish) => gamepads.Update(publish);
+    public void Dispose() { DiscardPendingInput(); gamepads.Dispose(); }
     public InputKeyboardState GetKeyboardState() => keyboard;
     public InputMouseState GetMouseState() => mouse;
     public IReadOnlyList<InputTouch> GetTouchState() => contacts.Count == 0 ? Array.Empty<InputTouch>() : contacts.Values.ToArray();

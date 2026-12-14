@@ -171,6 +171,7 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
             if (close) break;
             bool active = mapped && focused;
             bool presenting = mapped && (active || app.RunWhenInactive);
+            input.UpdateGamepads(presenting);
             app.SetActive(active);
 
             // Pump tasks even when not presenting; a wake-up must not bypass the frame cap.

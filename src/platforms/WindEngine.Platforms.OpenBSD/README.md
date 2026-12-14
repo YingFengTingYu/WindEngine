@@ -31,3 +31,8 @@ Compare `--abi` against a guest build of `probe-abi.c` using its Xenocara header
 supported modes/refresh rates. `StartupDisplayName` requests a preferred
 display for initial placement before window-manager fullscreen; the window
 manager may override placement. The smoke's `--displays` enumerates outputs.
+
+Generic USB controller input uses the base `ujoy(4)` device and `libusbhid`.
+Readable controller nodes are required. Hotplug, conventional buttons/hats and
+analog sticks/triggers are supported by generic HID usage; no vendor-specific
+mapping or force feedback is advertised. Physical controllers remain untested.

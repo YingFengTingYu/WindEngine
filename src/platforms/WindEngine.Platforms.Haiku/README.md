@@ -4,7 +4,7 @@ This package is a native Haiku Application Kit host. It uses a `BApplication` an
 
 ## Requirements and launch
 
-- A Haiku desktop with a system OpenGL Kit that exposes desktop OpenGL **3.3 or newer**; the launcher returns an error when the advertised context is older. VSync cannot be controlled through `BGLView`.
+- A Haiku desktop with a system OpenGL Kit that exposes desktop OpenGL **3.3 or newer**; the launcher returns an error when the advertised context is older. Vertical sync is opt-in via `FramePacingOptions.VerticalSync`: the host waits up to 25 ms for Haiku screen retrace just before presenting on screens reporting a retrace semaphore, and otherwise uses normal presentation. The Haiku driver controls the actual retrace behavior.
 - A compatible Haiku-port **.NET 8 or .NET 10 CoreCLR** runtime on the target machine, with working `hostfxr` embedding. A Linux/FreeBSD .NET runtime is not a substitute. This is a community runtime prerequisite, not a claim of official Microsoft Haiku support or Native AOT support.
 - To build the launcher, use the Haiku SDK and C++17 compiler on Haiku or a Haiku cross-toolchain. For a cross-toolchain, set `CXX`, `CPPFLAGS`, and `LDFLAGS` for its sysroot. The only deployment artifact from this build is an **executable**. Its native dependencies are Haiku's existing C/C++ runtime, Application/Media/OpenGL kits and system Tracker and Device libraries, and the separately installed .NET runtime.
 
@@ -31,5 +31,8 @@ Cross-built the launcher against the official Haiku hrev60623 headers and Mesa 2
 
 Use an installed Haiku disk or mount a real BFS image for the runtime and sample. The writable shadow directories on the live CD failed to execute copied ELF files (`Could not map image: Invalid Argument`), even for byte-identical binaries that ran from a mounted BFS disk. No native library or executable is included in the NuGet package; it contains the managed platform assemblies and the launcher source.
 
-
 For a desktop interaction smoke test set `WINDENGINE_HAIKU_DESKTOP_SMOKE=1` instead of the frame-only smoke. The sample asks you to open a file with a name containing `测试` and body `WindEngine File Panel`, cancel a second panel, then save `保存-test.txt`. The saved file should contain just `WindEngine Save Panel` (the source starts at a nonzero offset). The fixture also requests a notification while running.
+
+The desktop interaction smoke passed on Haiku hrev60623 under QEMU: opened and read a UTF-8 filename, canceled the next panel, confirmed Tracker's own overwrite prompt, and replaced the saved file with the exact stream suffix. The notification was visible in the native notification server. On this community .NET build, `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` bypassed the long ICU-version search in the minimal live guest; it is not part of the platform package.
+
+Run `WINDENGINE_HAIKU_INPUT_SMOKE=1 ./windengine-haiku --native-smoke` for protocol and capability checks. The test sends synthetic native input-method messages through the real window looper, verifies preedit, commit, stop and candidate caret replies, installs a native bitmap cursor, and reports the joystick count, screen retrace capability and negotiated microphone rate/frames. This is not a test of a particular installed IME or physical input device.

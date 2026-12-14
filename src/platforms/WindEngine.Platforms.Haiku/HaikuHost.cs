@@ -48,7 +48,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
     public int DisplayWidth => displayWidth;
     public int DisplayHeight => displayHeight;
     public bool IsRenderThread => loop?.CheckAccess() == true;
-    public bool VerticalSync => false; // Haiku BGLView has no public swap-interval API.
+    public bool VerticalSync { get; private set; }
     public bool CanToggleFullScreen => loop != null;
     public bool IsFullScreen { get; private set; }
 
@@ -83,6 +83,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         if ((status & Close) != 0) return;
         // The GL driver's initial screen viewport reads these dimensions in its constructor.
         (BackBufferWidth, BackBufferHeight) = (width, height);
+        VerticalSync = pacing.VerticalSync && native.HasRetrace != null && native.SwapSynced != null && native.HasRetrace() != 0;
         using var gl = OpenGLApi.GetApi(native.GetProcAddress);
         using var driver = new OpenGLGraphicsDriver(this, gl);
         using var audio = options.EnableAudio ? HaikuAudio.TryOpen(native) : null;
@@ -159,7 +160,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
                 if (active != wasActive || presenting != wasPresenting) nextFrame = lastFrame = now;
                 wasActive = active;
                 wasPresenting = presenting;
-                // The policy allows uncapped presentation; no claim is made about native vsync.
+                // Frame limits remain independent of the requested vertical-retrace wait.
                 interval = (long)(pacing.GetInterval(active).TotalSeconds * Stopwatch.Frequency);
                 if (presenting && now >= nextFrame)
                 {
@@ -172,7 +173,8 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
                     if (app.TickAfterPump(Stopwatch.GetElapsedTime(lastFrame, now)) && !app.IsDisposed)
                     {
                         driver.Present();
-                        native.Swap();
+                        if (VerticalSync) native.SwapSynced();
+                        else native.Swap();
                     }
                     lastFrame = now;
                     nextFrame = Math.Max(now, nextFrame) + interval;

@@ -183,7 +183,7 @@ int32_t microphone(int32_t operation, int16_t* destination, int32_t count)
         case 3: {
             media_node input = media_node::null;
             if (!default_input(input)) return 0;
-            BMediaRoster::CurrentRoster()->ReleaseNode(input);
+            if (auto roster = BMediaRoster::CurrentRoster()) roster->ReleaseNode(input);
             return 1;
         }
         default: return -1;

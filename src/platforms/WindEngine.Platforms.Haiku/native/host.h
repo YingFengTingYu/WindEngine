@@ -40,6 +40,8 @@ typedef struct wind_haiku_v1 {
     int32_t (*set_custom_cursor)(const uint8_t*, int32_t, int32_t, int32_t, int32_t);
     void (*set_ime)(int32_t, int32_t, int32_t, int32_t, int32_t);
     int32_t (*read_ime)(char*, int32_t);
+    int32_t (*has_retrace)(void);
+    void (*swap_synced)(void);
 } wind_haiku_v1;
 #ifdef __cplusplus
 }

@@ -26,6 +26,7 @@
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
 #include <memory>
@@ -38,7 +39,7 @@ namespace {
 constexpr uint32 kResize = 'weRS', kFullscreen = 'weFS', kImeSync = 'weIM';
 constexpr int kClose = 1, kActive = 2, kFull = 4, kHidden = 8;
 static_assert(sizeof(wind_event) == 96);
-static_assert(sizeof(wind_haiku_v1) == 8 + 24 * sizeof(void*));
+static_assert(sizeof(wind_haiku_v1) == 8 + 26 * sizeof(void*));
 
 std::mutex eventLock;
 std::array<wind_event, 1024> input;
@@ -221,7 +222,12 @@ public:
 
     void SyncIme()
     {
-        if (imeGeneration && imeGeneration != get_ime_state().generation) CancelIme();
+        const int32 generation = get_ime_state().generation;
+        if (imeGeneration && imeGeneration != generation) CancelIme();
+        // Haiku only sends inline input-method messages to views with this flag.
+        const uint32 flags = Flags();
+        const uint32 updated = generation ? flags | B_INPUT_METHOD_AWARE : flags & ~B_INPUT_METHOD_AWARE;
+        if (updated != flags) SetFlags(updated);
     }
 
     void CancelIme()
@@ -437,6 +443,21 @@ void unlock_gl()
     game->Unlock();
 }
 void swap() { game->view->SwapBuffers(); }
+int32_t has_retrace()
+{
+    if (!game) return 0;
+    BScreen screen(game);
+    if (!screen.IsValid()) return 0;
+    status_t result = screen.WaitForRetrace(0);
+    return result == B_OK || result == B_WOULD_BLOCK || result == B_TIMED_OUT;
+}
+void swap_synced()
+{
+    // The renderer's SwapBuffers(true) may wait indefinitely if a display disappears.
+    BScreen screen(game);
+    if (screen.IsValid()) screen.WaitForRetrace(25000);
+    swap();
+}
 
 void* gl_proc(const char* name)
 {
@@ -673,7 +694,7 @@ int32 notify(const char* group, const char* id, const char* title, const char* b
 const wind_haiku_v1 services = {1, sizeof(wind_haiku_v1), open_window, poll, status,
     lock_gl, unlock_gl, swap, gl_proc, resize_window, fullscreen_window,
     read_clipboard, write_clipboard, set_cursor, native_window, audio, directory,
-    begin_file_panel, read_file_panel, desktop_action, notify, haiku_read_joysticks, microphone, set_custom_cursor, set_ime, read_ime};
+    begin_file_panel, read_file_panel, desktop_action, notify, haiku_read_joysticks, microphone, set_custom_cursor, set_ime, read_ime, has_retrace, swap_synced};
 
 using fxr_context = void*;
 using initialize = int32_t (*)(const char*, const void*, fxr_context*);
@@ -711,6 +732,87 @@ run_game load_game(char** argv)
     return reinterpret_cast<run_game>(run);
 }
 
+class ImeSmokeReceiver final : public BLooper {
+public:
+    void MessageReceived(BMessage* message) override
+    {
+        BPoint spot;
+        float height;
+        if (message->what == B_INPUT_METHOD_EVENT
+            && message->FindPoint("be:location_reply", &spot) == B_OK
+            && message->FindFloat("be:height_reply", &height) == B_OK
+            && spot.x > 30 && spot.y > 45 && height == 18)
+            positioned.store(true);
+    }
+    std::atomic<bool> positioned{false};
+};
+
+bool smoke_input()
+{
+    constexpr int32 generation = 23;
+    set_ime(generation, 30, 45, 18, 1);
+    auto receiver = new ImeSmokeReceiver;
+    receiver->Run();
+    BMessenger sender(game->view);
+    BMessage start(B_INPUT_METHOD_EVENT);
+    start.AddInt32("be:opcode", B_INPUT_METHOD_STARTED);
+    start.AddMessenger("be:reply_to", BMessenger(receiver));
+    BMessage preedit(B_INPUT_METHOD_EVENT);
+    preedit.AddInt32("be:opcode", B_INPUT_METHOD_CHANGED);
+    preedit.AddString("be:string", "A😀中");
+    preedit.AddInt32("be:selection", 1);
+    preedit.AddInt32("be:selection", 5);
+    BMessage location(B_INPUT_METHOD_EVENT);
+    location.AddInt32("be:opcode", B_INPUT_METHOD_LOCATION_REQUEST);
+    BMessage commit(B_INPUT_METHOD_EVENT);
+    commit.AddInt32("be:opcode", B_INPUT_METHOD_CHANGED);
+    commit.AddString("be:string", "中");
+    commit.AddBool("be:confirmed", true);
+    BMessage stop(B_INPUT_METHOD_EVENT);
+    stop.AddInt32("be:opcode", B_INPUT_METHOD_STOPPED);
+    for (BMessage* msg : {&start, &preedit, &location, &commit, &stop})
+        sender.SendMessage(msg, static_cast<BHandler*>(nullptr), 500000);
+    bool mark = false, committed = false, stopped = false;
+    for (int tries = 0; tries < 400 && !(mark && committed && stopped && receiver->positioned.load()); ++tries) {
+        wind_event event{};
+        while (poll(&event)) {
+            if (event.key != generation) continue;
+            char text[16]{};
+            int count = read_ime(text, sizeof(text) - 1);
+            if (event.kind == 6 && count == 8 && event.buttons == 1 && event.count == 5
+                && std::strcmp(text, "A😀中") == 0) mark = true;
+            if (event.kind == 7 && count == 3 && std::strcmp(text, "中") == 0) committed = true;
+            if (event.kind == 8) stopped = true;
+        }
+        snooze(10000);
+    }
+    bool position = receiver->positioned.load();
+    if (receiver->Lock()) receiver->Quit();
+    set_ime(0, 0, 0, 0, 1);
+    uint8_t rgba[] = {255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 0, 0, 0, 0};
+    bool cursor = set_custom_cursor(rgba, 2, 2, 1, 0) != 0;
+    set_cursor(0);
+    wind_joystick joysticks[4]{};
+    int32 pads = haiku_read_joysticks(joysticks, 4);
+    std::printf("Haiku input smoke: preedit=%d commit=%d stop=%d caret=%d cursor=%d gamepads=%d\n",
+        mark, committed, stopped, position, cursor, pads);
+    std::printf("Haiku screen retrace available: %d\n", has_retrace());
+    int32 rate = microphone(3, nullptr, 0) > 0 ? microphone(0, nullptr, 0) : 0;
+    int32 received = 0, peak = 0;
+    if (rate > 0) {
+        int16_t mono[1024]{};
+        for (int i = 0; i < 16; ++i) {
+            snooze(25000);
+            int32 count = std::max<int32_t>(0, microphone(1, mono, 1024));
+            received += count;
+            for (int32 j = 0; j < count; ++j) peak = std::max(peak, std::abs(static_cast<int32>(mono[j])));
+        }
+        microphone(2, nullptr, 0);
+    }
+    std::printf("Haiku microphone smoke: rate=%d frames=%d peak=%d\n", rate, received, peak);
+    return mark && committed && stopped && position && cursor && pads >= 0 && pads <= 4;
+}
+
 int smoke()
 {
     if (open_window("WindEngine Haiku native smoke", 640, 360) != 0 || lock_gl() != 0) return 1;
@@ -727,6 +829,9 @@ int smoke()
         pass ? "PASS" : "FAIL");
     char data[4096], cache[4096];
     pass = directory(0, data, sizeof(data)) > 0 && directory(1, cache, sizeof(cache)) > 0 && pass;
+    if (const char* extended = std::getenv("WINDENGINE_HAIKU_INPUT_SMOKE")) {
+        if (std::strcmp(extended, "1") == 0) pass = smoke_input() && pass;
+    }
     return pass ? 0 : 1;
 }
 

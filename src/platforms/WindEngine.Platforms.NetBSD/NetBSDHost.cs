@@ -58,7 +58,7 @@ public sealed unsafe partial class NetBSDHost(NetBSDWindowOptions options = null
         BclCompat.ThrowIfNegativeOrZero(options.Width);
         BclCompat.ThrowIfNegativeOrZero(options.Height);
         FramePacing.Validate();
-        if (options.Backend is not (GraphicsBackend.Auto or GraphicsBackend.OpenGLES or GraphicsBackend.OpenGL))
+        if (options.Backend is not (GraphicsBackend.Auto or GraphicsBackend.OpenGLES or GraphicsBackend.OpenGL or GraphicsBackend.Vulkan))
             throw new PlatformNotSupportedException($"DrawingContext backend {options.Backend} is not available from the native NetBSD host.");
         if (Interlocked.Exchange(ref running, 1) != 0) throw new InvalidOperationException("Use one Run per NetBSDHost.");
         try { RunCore(createApp); }
@@ -91,7 +91,7 @@ public sealed unsafe partial class NetBSDHost(NetBSDWindowOptions options = null
     private void RunCore(Func<AppHostServices, Application> createApp)
     {
         // Vulkan implementations may access this Display on their presentation workers.
-        _ = X11.XInitThreads();
+        bool threadSafeXlib = X11.XInitThreads() != 0;
         display = X11.XOpenDisplay(0);
         if (display == 0) throw new InvalidOperationException("Cannot open X11 DISPLAY. An X11 or XWayland session is required.");
         screen = X11.XDefaultScreen(display);
@@ -125,6 +125,8 @@ public sealed unsafe partial class NetBSDHost(NetBSDWindowOptions options = null
         var (storage, registry) = CreateProfile();
         using var graphics = NetBSDGraphicsSelection.Create(options.Backend, registry.GetString("graphics.backend"), backend =>
         {
+            if (backend == GraphicsBackend.Vulkan && !threadSafeXlib)
+                throw new PlatformNotSupportedException("Vulkan needs a thread-safe X11 display.");
             return X11GraphicsSession.Create(this, backend, display, window,
                 X11.XVisualIDFromVisual(X11.XDefaultVisual(display, screen)), options.AllowGles2Fallback);
         }, out var selected);

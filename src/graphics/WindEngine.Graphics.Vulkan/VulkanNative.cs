@@ -10,7 +10,7 @@ namespace WindEngine.Graphics.Vulkan
         public const uint QueueFamilyIgnored = uint.MaxValue;
         public const uint SubpassExternal = uint.MaxValue;
         public const ulong WholeSize = ulong.MaxValue;
-        private readonly PfnVkGetInstanceProcAddr vkGetInstanceProcAddr;
+        private readonly Func<nint, string, nint> instanceProcAddress;
         private PfnVkGetInstanceProcAddr vkGetDeviceProcAddr;
         public PfnVkCreateInstance VkCreateInstance;
         public PfnVkDestroyInstance VkDestroyInstance;
@@ -104,16 +104,19 @@ namespace WindEngine.Graphics.Vulkan
         public PfnVkCmdPushConstants VkCmdPushConstants;
         public PfnVkCmdDraw VkCmdDraw;
         public PfnVkCmdDrawIndexed VkCmdDrawIndexed;
-        public VulkanNative(IntPtr loaderHandle)
+        public VulkanNative(Func<nint, string, nint> getInstanceProcAddress)
         {
-            if (loaderHandle == IntPtr.Zero)
-            {
-                throw new ArgumentException("A valid Vulkan loader handle is required.", nameof(loaderHandle));
-            }
-
-            this.vkGetInstanceProcAddr = BindPfnVkGetInstanceProcAddr(VulkanLoaderExports.Get(loaderHandle, "vkGetInstanceProcAddr"));
+            this.instanceProcAddress = getInstanceProcAddress ?? throw new ArgumentNullException(nameof(getInstanceProcAddress));
             this.VkEnumerateInstanceExtensionProperties = BindPfnVkEnumerateInstanceExtensionProperties(RequireInstanceProcAddress(0, "vkEnumerateInstanceExtensionProperties"));
             this.VkCreateInstance = BindPfnVkCreateInstance(RequireInstanceProcAddress(0, "vkCreateInstance"));
+        }
+
+        internal static Func<nint, string, nint> ResolveLoader(nint loaderHandle)
+        {
+            if (loaderHandle == IntPtr.Zero)
+                throw new ArgumentException("A valid Vulkan loader handle is required.", nameof(loaderHandle));
+            var getProcAddress = BindPfnVkGetInstanceProcAddr(VulkanLoaderExports.Get(loaderHandle, "vkGetInstanceProcAddr"));
+            return (instance, name) => GetProcAddress(getProcAddress, instance, name);
         }
 
         public void LoadInstance(nint instance)
@@ -217,7 +220,7 @@ namespace WindEngine.Graphics.Vulkan
 
         public nint GetInstanceProcAddress(nint instance, string name)
         {
-            return GetProcAddress(this.vkGetInstanceProcAddr, instance, name);
+            return this.instanceProcAddress(instance, name);
         }
 
         private nint RequireInstanceProcAddress(nint instance, string name)

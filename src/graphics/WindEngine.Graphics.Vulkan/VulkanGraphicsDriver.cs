@@ -141,6 +141,13 @@ namespace WindEngine.Graphics.Vulkan
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
         public VulkanGraphicsDriver(IGraphicsDriverHost host, nint vulkanLoaderHandle, IVulkanPlatformSurface platformSurface, int maxFramesInFlight = DefaultMaxFramesInFlight, bool preferRgbaSwapchainFormat = false)
+            : this(host, vulkanLoaderHandle, null, platformSurface, maxFramesInFlight, preferRgbaSwapchainFormat) { }
+
+        /// <summary>Creates a driver using the platform's Vulkan instance-procedure resolver.</summary>
+        public VulkanGraphicsDriver(IGraphicsDriverHost host, IVulkanPlatformSurface platformSurface, Func<nint, string, nint> getInstanceProcAddress, int maxFramesInFlight = DefaultMaxFramesInFlight, bool preferRgbaSwapchainFormat = false)
+            : this(host, 0, getInstanceProcAddress ?? throw new ArgumentNullException(nameof(getInstanceProcAddress)), platformSurface, maxFramesInFlight, preferRgbaSwapchainFormat) { }
+
+        private VulkanGraphicsDriver(IGraphicsDriverHost host, nint vulkanLoaderHandle, Func<nint, string, nint> getInstanceProcAddress, IVulkanPlatformSurface platformSurface, int maxFramesInFlight, bool preferRgbaSwapchainFormat)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             this.platformSurface = platformSurface ?? throw new ArgumentNullException(nameof(platformSurface));
@@ -151,7 +158,7 @@ namespace WindEngine.Graphics.Vulkan
 
             this.maxFramesInFlight = maxFramesInFlight;
             this.preferRgbaSwapchainFormat = preferRgbaSwapchainFormat;
-            this.vk = new VulkanNative(vulkanLoaderHandle);
+            this.vk = new VulkanNative(getInstanceProcAddress ?? VulkanNative.ResolveLoader(vulkanLoaderHandle));
             try
             {
                 CreateInstanceAndSurface();

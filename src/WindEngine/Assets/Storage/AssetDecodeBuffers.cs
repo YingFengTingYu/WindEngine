@@ -1,5 +1,4 @@
 using WindEngine.Assets.Catalog;
-using ZstdSharp;
 using WindEngine.Resources;
 
 namespace WindEngine.Assets.Storage;
@@ -33,7 +32,7 @@ internal sealed class AssetDecodeBuffers : IDisposable
                     return buffer;
                 }
             }
-            return GC.AllocateUninitializedArray<byte>(size);
+            return BclCompat.AllocateUninitializedArray<byte>(size);
         }
 
         internal void Return(byte[] buffer)
@@ -68,19 +67,19 @@ internal sealed class AssetDecodeBuffers : IDisposable
         }
     }
 
-    private Decompressor decoder;
+    private AssetZstdDecoder decoder;
     private readonly SystemLock gate = new();
     private bool closed;
 
     internal static ResourcePayload Allocate(int length, int capacity, bool borrow)
     {
-        var output = borrow ? outputs.Rent(capacity) : GC.AllocateUninitializedArray<byte>(capacity);
+        var output = borrow ? outputs.Rent(capacity) : BclCompat.AllocateUninitializedArray<byte>(capacity);
         return new ResourcePayload(output, borrow ? outputs.Return : null, length);
     }
 
     internal ResourcePayload Read(Stream stream, AssetBlob blob, bool borrow, int capacity = 0)
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref closed), this);
+        BclCompat.ThrowIfDisposed(Volatile.Read(ref closed), this);
         var payload = Allocate(blob.Length, Math.Max(blob.Length, capacity), borrow);
         try
         {
@@ -95,8 +94,8 @@ internal sealed class AssetDecodeBuffers : IDisposable
                     stream.ReadExactly(stored);
                     lock (gate)
                     {
-                        ObjectDisposedException.ThrowIf(closed, this);
-                        decoder ??= new Decompressor();
+                        BclCompat.ThrowIfDisposed(closed, this);
+                        decoder ??= new AssetZstdDecoder();
                         if (decoder.Unwrap(stored, data) != blob.Length)
                             throw new InvalidDataException("Unexpected decoded asset length.");
                     }

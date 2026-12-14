@@ -30,7 +30,7 @@ public sealed class MemoryImage : Image
     /// <summary>Replaces the pixels and invalidates all views of the old storage.</summary>
     public void Recreate(int width, int height)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        BclCompat.ThrowIfDisposed(IsDisposed, this);
         var next = new PixelBuffer(width, height);
         InvalidateUpload();
         Reset(width, height);
@@ -40,7 +40,7 @@ public sealed class MemoryImage : Image
     /// <summary>Provides scoped access to top-down premultiplied ARGB. A partial edit also invalidates the cache.</summary>
     public void EditPixels(PixelEditor edit)
     {
-        ArgumentNullException.ThrowIfNull(edit);
+        BclCompat.ThrowIfNull(edit);
         var destination = GetBuffer();
         InvalidateUpload();
         editing = true;
@@ -58,7 +58,7 @@ public sealed class MemoryImage : Image
 
     public DeviceImage GetTexture(IGraphicsDriver driver)
     {
-        ArgumentNullException.ThrowIfNull(driver);
+        BclCompat.ThrowIfNull(driver);
         var source = GetBuffer();
         if (uploaded is { IsDisposed: false } && ReferenceEquals(driver.RenderDevice, uploaded.GraphicsDriver.RenderDevice))
         {

@@ -13,7 +13,7 @@ namespace WindEngine.Audio.Decoding
                 throw new ArgumentOutOfRangeException(nameof(sourceSampleRate));
             }
 
-            ArgumentNullException.ThrowIfNull(samples);
+            BclCompat.ThrowIfNull(samples);
             if (format.ChannelCount is not (1 or 2) || samples.Length % format.ChannelCount != 0)
                 throw new ArgumentException("PCM16 requires complete mono or stereo frames.", nameof(format));
             Format = format;

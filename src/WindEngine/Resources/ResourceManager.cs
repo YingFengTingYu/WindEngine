@@ -53,14 +53,14 @@ namespace WindEngine.Resources
             where T : class
         {
             CheckThread();
-            ArgumentNullException.ThrowIfNull(loader);
+            BclCompat.ThrowIfNull(loader);
             loaders.Register(loader);
         }
 
         public void Mount(IResourcePackage package)
         {
             CheckThread();
-            ArgumentNullException.ThrowIfNull(package);
+            BclCompat.ThrowIfNull(package);
             if (this.packages.ContainsKey(package.Name))
             {
                 throw new InvalidOperationException($"Package already mounted: {package.Name}");
@@ -115,13 +115,13 @@ namespace WindEngine.Resources
             where T : class
         {
             CheckThread();
-            ArgumentNullException.ThrowIfNull(id);
+            BclCompat.ThrowIfNull(id);
             if (id.Contains(':'))
             {
                 return Get<T>(ResourceId.Parse(id));
             }
 
-            ArgumentNullException.ThrowIfNull(scope);
+            BclCompat.ThrowIfNull(scope);
             foreach (string package in scope.Packages)
             {
                 ResourceId candidate = new(package, id);
@@ -178,7 +178,7 @@ namespace WindEngine.Resources
         public Task<ResourceLease<T>> LoadAsync<T>(ResourceRef<T> reference, CancellationToken cancellation = default) where T : class
         {
             CheckThread();
-            ArgumentNullException.ThrowIfNull(reference);
+            BclCompat.ThrowIfNull(reference);
             if (reference.Manager != this) throw new ArgumentException("Resource belongs to another manager.", nameof(reference));
             if (cancellation.IsCancellationRequested) return Task.FromCanceled<ResourceLease<T>>(cancellation);
             if (reference.Entry.Asset != null) return Task.FromResult(Load(reference));
@@ -389,7 +389,7 @@ namespace WindEngine.Resources
 
         internal void CheckThread()
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
             if (Environment.CurrentManagedThreadId != this.ownerThread)
             {
                 throw new InvalidOperationException("Use resources from the owning application thread.");

@@ -67,8 +67,8 @@ namespace WindEngine.UI.Collections
 
         public void SetItems(IReadOnlyList<UiDataGridColumn> columns, int count)
         {
-            ArgumentNullException.ThrowIfNull(columns);
-            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            BclCompat.ThrowIfNull(columns);
+            BclCompat.ThrowIfNegative(count);
             if (columns.Count == 0 && count != 0)
             {
                 throw new ArgumentException("Data rows require at least one column.", nameof(columns));

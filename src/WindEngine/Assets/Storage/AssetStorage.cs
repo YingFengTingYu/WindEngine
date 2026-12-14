@@ -30,9 +30,9 @@ public sealed class LooseAssetStorage(Func<string, Stream> open) : IAssetStorage
 
     internal static void ValidateName(string name)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        BclCompat.ThrowIfNullOrWhiteSpace(name);
         if (name is "." or ".." || name.Length > 240 ||
-            name.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')))
+            name.Any(c => !(BclCompat.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')))
             throw new InvalidDataException($"Invalid asset file name '{name}'.");
     }
 }
@@ -54,7 +54,7 @@ internal static class AssetStorage
         string file = Path.Combine(AppContext.BaseDirectory, path);
         // A self-extracting single-file app has its base directory in the extraction cache.
         // Its external resources are deployed next to the executable.
-        if (!File.Exists(file) && Environment.ProcessPath is string executable)
+        if (!File.Exists(file) && BclCompat.ProcessPath is string executable)
         {
             string alongsideExecutable = Path.Combine(Path.GetDirectoryName(executable)!, path);
             if (File.Exists(alongsideExecutable)) file = alongsideExecutable;

@@ -204,11 +204,15 @@ internal static class SinhalaShaper
             {
                 if (from == to) return;
                 if (result[from].Start != result[to].Start) (reordered ??= [])[syllable] = (firstGlyph.Start, sourceEnd);
+#if NETSTANDARD2_1
+                BclCompat.MoveListItem(result, from, to);
+#else
                 var span = CollectionsMarshal.AsSpan(result);
                 var glyph = span[from];
                 if (from < to) span[(from + 1)..(to + 1)].CopyTo(span[from..]);
                 else span[to..from].CopyTo(span[(to + 1)..]);
                 span[to] = glyph;
+#endif
             }
             if (At(start) == SinhalaPart.Reph)
             {

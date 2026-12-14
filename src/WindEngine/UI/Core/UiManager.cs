@@ -102,7 +102,7 @@ namespace WindEngine.UI.Core
 
         public UiScreenNodeHandle AddScreenNode(UiNode rootNode, Action updating, Action<Rect> viewportChanged, Action<KeyCode> keyDownReceived, Action<TextCharacter> keyCharReceived, Func<bool> isVisible, Func<bool> isDisabled, Func<bool> isMouseVisible)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             return screens.Add(rootNode, updating, viewportChanged, keyDownReceived, keyCharReceived, isVisible, isDisabled, isMouseVisible);
         }
 
@@ -181,8 +181,8 @@ namespace WindEngine.UI.Core
 
         public void RegisterRoot(UiRoot root)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            ArgumentNullException.ThrowIfNull(root);
+            BclCompat.ThrowIfDisposed(disposed, this);
+            BclCompat.ThrowIfNull(root);
             if (!this.roots.Contains(root))
             {
                 if (root.Registration != null || root.RootNode.Parent != null || root.RootNode.RegisteredRoot != null)

@@ -28,7 +28,7 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
     {
         lock (gate)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             var clip = new SoundClip(this, buffer);
             clips.Add(clip);
             return clip;
@@ -39,7 +39,7 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
     {
         lock (gate)
         {
-            ObjectDisposedException.ThrowIf(!clips.Contains(clip), clip);
+            BclCompat.ThrowIfDisposed(!clips.Contains(clip), clip);
             int slot = reserve ? FindSlot() : -1;
             if (reserve && slot < 0) return null;
             if (!registered)

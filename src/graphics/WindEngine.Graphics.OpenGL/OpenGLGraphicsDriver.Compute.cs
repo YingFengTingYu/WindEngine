@@ -154,7 +154,7 @@ public unsafe partial class OpenGLGraphicsDriver
             driver.SubmitPendingDraws();
             var target = BufferTarget(buffer.Kind);
             driver.gl.BindBuffer(target, (uint)buffer.Native);
-            fixed (byte* source = data)
+            fixed (byte* source = &BclCompat.PinReadOnly(data))
                 driver.gl.BufferSubData(target, 0, (nuint)data.Length, source);
             driver.gl.BindBuffer(target, 0);
         }
@@ -175,7 +175,7 @@ public unsafe partial class OpenGLGraphicsDriver
                     if (!driver.gl.UnmapBuffer(target))
                         throw new InvalidOperationException("OpenGL reported invalid mapped compute buffer contents.");
                 }
-                return ValueTask.CompletedTask;
+                return BclCompat.CompletedValueTask;
             }
             finally { driver.gl.BindBuffer(target, 0); }
         }

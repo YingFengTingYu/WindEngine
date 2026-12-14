@@ -56,41 +56,183 @@ namespace WindEngine.Textures.Basis.Uastc
             return checked((byte)(value >> 8));
         }
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct UastcEndpointValueBlock
+        {
+            private byte element0, element1, element2, element3, element4, element5, element6, element7;
+            private byte element8, element9, element10, element11, element12, element13, element14, element15;
+            private byte element16, element17;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, UastcEndpointValueCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<byte> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), UastcEndpointValueCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref byte this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(UastcEndpointValueCount)]
         private struct UastcEndpointValueBlock
         {
             private byte element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<byte> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<byte> AsReadOnlySpan() => this;
         }
+#endif
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct UastcWeightValueBlock
+        {
+            private byte element0, element1, element2, element3, element4, element5, element6, element7;
+            private byte element8, element9, element10, element11, element12, element13, element14, element15;
+            private byte element16, element17, element18, element19, element20, element21, element22, element23;
+            private byte element24, element25, element26, element27, element28, element29, element30, element31;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, UastcWeightValueCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<byte> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), UastcWeightValueCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref byte this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(UastcWeightValueCount)]
         private struct UastcWeightValueBlock
         {
             private byte element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<byte> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<byte> AsReadOnlySpan() => this;
         }
+#endif
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct TritQuintValueBlock
+        {
+            private uint element0, element1, element2, element3, element4, element5, element6, element7;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<uint> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, TritQuintValueCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<uint> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), TritQuintValueCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref uint this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<uint> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(TritQuintValueCount)]
         private struct TritQuintValueBlock
         {
             private uint element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<uint> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<uint> AsReadOnlySpan() => this;
         }
+#endif
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct UastcEndpointColorBlock
+        {
+            private Rgba8 element0, element1, element2, element3, element4, element5;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<Rgba8> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, EndpointColorCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<Rgba8> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), EndpointColorCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref Rgba8 this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<Rgba8> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(EndpointColorCount)]
         private struct UastcEndpointColorBlock
         {
             private Rgba8 element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<Rgba8> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<Rgba8> AsReadOnlySpan() => this;
         }
+#endif
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct RgbaComponentBlock
+        {
+            private byte element0, element1, element2, element3;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, RgbaComponentCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<byte> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), RgbaComponentCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref byte this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<byte> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(RgbaComponentCount)]
         private struct RgbaComponentBlock
         {
             private byte element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<byte> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<byte> AsReadOnlySpan() => this;
         }
+#endif
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct UastcBlockColorBlock
+        {
+            private Rgba8 element0, element1, element2, element3, element4, element5, element6, element7;
+            private Rgba8 element8, element9, element10, element11, element12, element13, element14, element15;
+            private Rgba8 element16, element17, element18, element19, element20, element21, element22, element23;
+            private Rgba8 element24, element25, element26, element27, element28, element29, element30, element31;
+            private Rgba8 element32, element33, element34, element35, element36, element37, element38, element39;
+            private Rgba8 element40, element41, element42, element43, element44, element45, element46, element47;
+            private Rgba8 element48, element49, element50, element51, element52, element53, element54, element55;
+            private Rgba8 element56, element57, element58, element59, element60, element61, element62, element63;
+            private Rgba8 element64, element65, element66, element67, element68, element69, element70, element71;
+            private Rgba8 element72, element73, element74, element75, element76, element77, element78, element79;
+            private Rgba8 element80, element81, element82, element83, element84, element85, element86, element87;
+            private Rgba8 element88, element89, element90, element91, element92, element93, element94, element95;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<Rgba8> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, BlockColorCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<Rgba8> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), BlockColorCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref Rgba8 this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<Rgba8> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(BlockColorCount)]
         private struct UastcBlockColorBlock
         {
             private Rgba8 element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<Rgba8> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<Rgba8> AsReadOnlySpan() => this;
         }
+#endif
 
         private const int ReservedModeIndex = 19;
         private const int SolidColorMode = 8;
@@ -182,8 +324,8 @@ namespace WindEngine.Textures.Basis.Uastc
 
             var endpointsStorage = new UastcEndpointValueBlock();
             var weightsStorage = new UastcWeightValueBlock();
-            Span<byte> endpoints = endpointsStorage;
-            Span<byte> weights = weightsStorage;
+            Span<byte> endpoints = endpointsStorage.AsSpan();
+            Span<byte> weights = weightsStorage.AsSpan();
             UnpackEndpointAndWeightBits(source, ref bitOffset, mode, subsets, commonPattern, totalPlanes, endpoints, weights);
             UnpackPixels(mode, commonPattern, colorComponentSelector, endpoints, weights, destination);
         }
@@ -206,7 +348,7 @@ namespace WindEngine.Textures.Basis.Uastc
             var endpointQuints = AstcIntegerSequenceRanges[endpointRange].Quints;
 
             var tqValuesStorage = new TritQuintValueBlock();
-            Span<uint> tqValues = tqValuesStorage;
+            Span<uint> tqValues = tqValuesStorage.AsSpan();
             var totalTqValues = 0;
             var bundleSize = 0;
             var multiplier = 0;
@@ -309,7 +451,7 @@ namespace WindEngine.Textures.Basis.Uastc
             var anchors = GetAnchorIndices(mode, commonPattern);
             for (var i = 0; i < PatternTexelCount; i++)
             {
-                var isAnchor = i == anchors[0] || i == anchors[1] || i == anchors[2];
+                var isAnchor = i == BclCompat.ReadAt(anchors,0) || i == BclCompat.ReadAt(anchors,1) || i == BclCompat.ReadAt(anchors,2);
                 weights[i] = checked((byte)ReadBits(source, ref bitOffset, isAnchor ? weightBits - 1 : weightBits));
             }
         }
@@ -330,15 +472,15 @@ namespace WindEngine.Textures.Basis.Uastc
             var weightLevels = 1 << weightBits;
 
             var endpointColorsStorage = new UastcEndpointColorBlock();
-            Span<Rgba8> endpointColors = endpointColorsStorage;
+            Span<Rgba8> endpointColors = endpointColorsStorage.AsSpan();
             for (var subset = 0; subset < totalSubsets; subset++)
             {
                 if (totalComponents == 2)
                 {
-                    var lowLuma = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + 0]];
-                    var highLuma = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + 1]];
-                    var lowAlpha = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + 2]];
-                    var highAlpha = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + 3]];
+                    var lowLuma = EndpointUnquantizationTable[endpointRange, BclCompat.ReadAt(endpointIndices,(subset * totalComponents * 2) + 0)];
+                    var highLuma = EndpointUnquantizationTable[endpointRange, BclCompat.ReadAt(endpointIndices,(subset * totalComponents * 2) + 1)];
+                    var lowAlpha = EndpointUnquantizationTable[endpointRange, BclCompat.ReadAt(endpointIndices,(subset * totalComponents * 2) + 2)];
+                    var highAlpha = EndpointUnquantizationTable[endpointRange, BclCompat.ReadAt(endpointIndices,(subset * totalComponents * 2) + 3)];
                     endpointColors[(subset * 2) + 0] = new Rgba8(lowLuma, lowLuma, lowLuma, lowAlpha);
                     endpointColors[(subset * 2) + 1] = new Rgba8(highLuma, highLuma, highLuma, highAlpha);
                 }
@@ -346,14 +488,14 @@ namespace WindEngine.Textures.Basis.Uastc
                 {
                     var lowStorage = new RgbaComponentBlock();
                     var highStorage = new RgbaComponentBlock();
-                    Span<byte> low = lowStorage;
-                    Span<byte> high = highStorage;
+                    Span<byte> low = lowStorage.AsSpan();
+                    Span<byte> high = highStorage.AsSpan();
                     low.Fill(255);
                     high.Fill(255);
                     for (var component = 0; component < totalComponents; component++)
                     {
-                        low[component] = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + (component * 2) + 0]];
-                        high[component] = EndpointUnquantizationTable[endpointRange, endpointIndices[(subset * totalComponents * 2) + (component * 2) + 1]];
+                        low[component] = EndpointUnquantizationTable[endpointRange, BclCompat.ReadAt(endpointIndices,(subset * totalComponents * 2) + (component * 2) + 0)];
+                        high[component] = EndpointUnquantizationTable[endpointRange, BclCompat.ReadAt(endpointIndices,(subset * totalComponents * 2) + (component * 2) + 1)];
                     }
 
                     endpointColors[(subset * 2) + 0] = new Rgba8(low[0], low[1], low[2], low[3]);
@@ -362,7 +504,7 @@ namespace WindEngine.Textures.Basis.Uastc
             }
 
             var blockColorsStorage = new UastcBlockColorBlock();
-            Span<Rgba8> blockColors = blockColorsStorage;
+            Span<Rgba8> blockColors = blockColorsStorage.AsSpan();
             for (var subset = 0; subset < totalSubsets; subset++)
             {
                 var low = endpointColors[(subset * 2) + 0];
@@ -385,8 +527,8 @@ namespace WindEngine.Textures.Basis.Uastc
             {
                 for (var i = 0; i < PatternTexelCount; i++)
                 {
-                    var subset = totalSubsets == 1 ? 0 : partitionPattern[i];
-                    destination[i] = blockColors[(subset * 32) + weights[i]];
+                    var subset = totalSubsets == 1 ? 0 : BclCompat.ReadAt(partitionPattern,i);
+                    destination[i] = blockColors[(subset * 32) + BclCompat.ReadAt(weights,i)];
                 }
 
                 return;
@@ -394,8 +536,8 @@ namespace WindEngine.Textures.Basis.Uastc
 
             for (var i = 0; i < PatternTexelCount; i++)
             {
-                var weight0 = weights[i * 2];
-                var weight1 = weights[(i * 2) + 1];
+                var weight0 = BclCompat.ReadAt(weights,i * 2);
+                var weight1 = BclCompat.ReadAt(weights,(i * 2) + 1);
                 var color0 = blockColors[weight0];
                 var color1 = blockColors[weight1];
                 destination[i] = colorComponentSelector switch
@@ -411,7 +553,7 @@ namespace WindEngine.Textures.Basis.Uastc
 
         private static bool TryDecodeModeIndex(ReadOnlySpan<byte> source, out int mode, out int bitOffset)
         {
-            var encodedPrefix = source[0] & 0x7f;
+            var encodedPrefix = BclCompat.ReadAt(source,0) & 0x7f;
             foreach (var encoding in ModeIndexEncodings)
             {
                 var mask = (1 << encoding.BitLength) - 1;
@@ -539,7 +681,7 @@ namespace WindEngine.Textures.Basis.Uastc
             for (var i = 0; i < bitCount; i++)
             {
                 var absoluteBit = bitOffset + i;
-                var bit = (source[absoluteBit >> 3] >> (absoluteBit & 7)) & 1;
+                var bit = (BclCompat.ReadAt(source,absoluteBit >> 3) >> (absoluteBit & 7)) & 1;
                 result |= (uint)(bit << i);
             }
 
@@ -582,11 +724,11 @@ namespace WindEngine.Textures.Basis.Uastc
         private static uint GetWeight(int weightBits, int index) =>
             weightBits switch
             {
-                1 => Bc7Weights1[index],
-                2 => Bc7Weights2[index],
-                3 => Bc7Weights3[index],
-                4 => AstcWeights4[index],
-                5 => AstcWeights5[index],
+                1 => BclCompat.ReadAt(Bc7Weights1,index),
+                2 => BclCompat.ReadAt(Bc7Weights2,index),
+                3 => BclCompat.ReadAt(Bc7Weights3,index),
+                4 => BclCompat.ReadAt(AstcWeights4,index),
+                5 => BclCompat.ReadAt(AstcWeights5,index),
                 _ => throw new InvalidDataException("UASTC LDR 4x4 block has an invalid weight bit count.")
             };
 

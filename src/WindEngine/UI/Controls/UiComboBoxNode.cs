@@ -44,7 +44,7 @@ public class UiComboBoxNode : UiButtonNode
 
     public void SetItems(IEnumerable<string> items, int selectedIndex = -1)
     {
-        ArgumentNullException.ThrowIfNull(items);
+        BclCompat.ThrowIfNull(items);
         string[] next = items.Select(x => x ?? "").ToArray();
         if (selectedIndex < -1 || selectedIndex >= next.Length) throw new ArgumentOutOfRangeException(nameof(selectedIndex));
         Close();

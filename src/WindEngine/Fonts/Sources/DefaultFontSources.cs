@@ -19,7 +19,7 @@ namespace WindEngine.Fonts.Sources
                     ResourceLease<FontAsset> lease;
                     lock (leases)
                     {
-                        ObjectDisposedException.ThrowIf(disposed, this);
+                        BclCompat.ThrowIfDisposed(disposed, this);
                         if (!leases.TryGetValue(resource, out lease)) leases.Add(resource, lease = resource.Load());
                     }
                     return data.Sources.LoadResidentFace(lease.Value.Bytes, slot == 0 ? faceIndex : lease.Value.FaceIndex);
@@ -27,7 +27,7 @@ namespace WindEngine.Fonts.Sources
                 {
                     if (!resources[slot].Entry.Descriptor.Properties.TryGetValue("layout_metrics", out string metrics))
                         return null;
-                    using var decoder = new ZstdSharp.Decompressor();
+                    using var decoder = new AssetZstdDecoder();
                     return data.Sources.LoadFace(decoder.Unwrap(Convert.FromBase64String(metrics), 64 * 1024 * 1024));
                 }, hasVerticalMeasurement: resources.Skip(1).All(resource =>
                     resource.Entry.Descriptor.Properties.GetValueOrDefault("layout_metrics_version") == "2"));

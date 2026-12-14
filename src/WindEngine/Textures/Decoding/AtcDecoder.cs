@@ -12,7 +12,7 @@ internal static class AtcDecoder
         var color0 = BinaryPrimitives.ReadUInt16LittleEndian(source);
         var color1 = BinaryPrimitives.ReadUInt16LittleEndian(source[2..]);
         var palette = new BlockPalette();
-        BuildColorPalette(color0, color1, palette);
+        BuildColorPalette(color0, color1, palette.AsSpan());
 
         var indices = BinaryPrimitives.ReadUInt32LittleEndian(source[4..]);
         for (var i = 0; i < 16; i++)
@@ -76,6 +76,30 @@ internal static class AtcDecoder
 
     private static byte Expand6(int value) => (byte)((value << 2) | (value >> 4));
 
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct BlockPalette
+    {
+        private Rgba8 element0, element1, element2, element3;
+
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<Rgba8> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, 4);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly global::System.ReadOnlySpan<Rgba8> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), 4);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref Rgba8 this[int index] => ref AsSpan()[index];
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public global::System.Span<Rgba8> this[global::System.Range range] => AsSpan()[range];
+    }
+#else
     [InlineArray(4)]
-    private struct BlockPalette { private Rgba8 first; }
+    private struct BlockPalette
+    {
+        private Rgba8 first;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<Rgba8> AsSpan() => this;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<Rgba8> AsReadOnlySpan() => this;
+    }
+#endif
 }

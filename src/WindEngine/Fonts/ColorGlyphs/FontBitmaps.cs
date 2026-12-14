@@ -41,7 +41,7 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
             var coverage = Coverage.Span;
             var pixels = new byte[4 * coverage.Length];
             for (int i = 0; i < coverage.Length; i++)
-                pixels.AsSpan(4 * i, 4).Fill(coverage[i]);
+                pixels.AsSpan(4 * i, 4).Fill(BclCompat.ReadAt(coverage,i));
             return pixels;
         }
         if (Tiff != null) return Tiff.Decode();
@@ -73,9 +73,9 @@ internal readonly record struct FontBitmap(ReadOnlyMemory<byte> ImageBytes, int 
                 int dst = 4 * ((y + padding) * (width + 2 * padding) + x + padding);
                 for (int c = 0; c < 4; c++)
                 {
-                    float top = float.Lerp(rgba[4 * (y0 * Width + x0) + c], rgba[4 * (y0 * Width + x1) + c], tx);
-                    float bottom = float.Lerp(rgba[4 * (y1 * Width + x0) + c], rgba[4 * (y1 * Width + x1) + c], tx);
-                    destination[dst + c] = (byte)MathF.Round(float.Lerp(top, bottom, ty));
+                    float top = BclCompat.Lerp(rgba[4 * (y0 * Width + x0) + c], rgba[4 * (y0 * Width + x1) + c], tx);
+                    float bottom = BclCompat.Lerp(rgba[4 * (y1 * Width + x0) + c], rgba[4 * (y1 * Width + x1) + c], tx);
+                    destination[dst + c] = (byte)MathF.Round(BclCompat.Lerp(top, bottom, ty));
                 }
             }
         }
@@ -319,11 +319,11 @@ internal sealed class FontBitmapStrikes
             for (int col = clip.X; col < clip.X + clip.Width; col++)
             {
                 int from = 4 * ((row - top) * metrics.Width + col - left), to = 4 * (row * stride + col);
-                int alpha = source[from + 3], inverse = 255 - alpha;
+                int alpha = BclCompat.ReadAt(source,from + 3), inverse = 255 - alpha;
                 for (int c = 0; c < 4; c++)
                 {
                     int channel = !bgra && c is 0 or 2 ? 2 - c : c;
-                    pixels[to + c] = (byte)(Math.Min(alpha, source[from + channel]) + (pixels[to + c] * inverse + 127) / 255);
+                    pixels[to + c] = (byte)(Math.Min(alpha, BclCompat.ReadAt(source,from + channel)) + (pixels[to + c] * inverse + 127) / 255);
                 }
             }
         return true;

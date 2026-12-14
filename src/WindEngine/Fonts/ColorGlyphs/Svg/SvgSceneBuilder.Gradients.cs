@@ -112,12 +112,12 @@ internal sealed partial class SvgSceneBuilder
             var right = stops[low];
             float u = (t - left.Offset) / (right.Offset - left.Offset);
             var a = left.Color(fg); var b = right.Color(fg);
-            float alpha = float.Lerp(a.W, b.W, u);
+            float alpha = BclCompat.Lerp(a.W, b.W, u);
             V4 result = new(0, 0, 0, alpha);
             for (int c = 0; c < 3; c++)
             {
-                float c0 = a[c], c1 = b[c];
-                result[c] = alpha * (linear ? Srgb(float.Lerp(LinearChannel(c0), LinearChannel(c1), u)) : float.Lerp(c0, c1, u));
+                float c0 = BclCompat.Component(a, c), c1 = BclCompat.Component(b, c);
+                BclCompat.SetComponent(ref result, c, alpha * (linear ? Srgb(BclCompat.Lerp(LinearChannel(c0), LinearChannel(c1), u)) : BclCompat.Lerp(c0, c1, u)));
             }
             return result;
         };

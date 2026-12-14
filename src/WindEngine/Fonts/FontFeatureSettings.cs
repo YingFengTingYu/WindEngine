@@ -55,5 +55,5 @@ internal sealed class FontFeatureSettings
 
     internal bool? Value(string tag) => Number(tag) is int number ? number != 0 : null;
     internal static bool Match(FontFeatureSettings a, FontFeatureSettings b) =>
-        a == b || a != null && b != null && a.Entries.AsSpan().SequenceEqual(b.Entries);
+        a == b || a != null && b != null && BclCompat.EqualEntries(a.Entries, b.Entries);
 }

@@ -59,7 +59,7 @@ public sealed partial class UiMarkdownNode : UiNode
         get => style;
         set
         {
-            ArgumentNullException.ThrowIfNull(value);
+            BclCompat.ThrowIfNull(value);
             if (style == value) return;
             style = value;
             flow = null;

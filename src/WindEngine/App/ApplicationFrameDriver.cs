@@ -117,6 +117,6 @@ internal sealed class ApplicationFrameDriver
         else services.Narration.ClearContext();
 
         static string Append(string first, string next) => string.IsNullOrWhiteSpace(next) ? first :
-            string.IsNullOrWhiteSpace(first) ? next : string.Concat(first, " ", next);
+            string.IsNullOrWhiteSpace(first) ? next : BclCompat.Concat(first, " ", next);
     }
 }

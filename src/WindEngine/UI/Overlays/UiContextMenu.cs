@@ -35,7 +35,7 @@ public sealed class UiContextMenu
     public UiPopupLayerNode PopupLayer { get; set; }
     public void AddItem(string label, Action<UiActionContext> execute, Func<bool> enabled = null)
     {
-        ArgumentNullException.ThrowIfNull(execute);
+        BclCompat.ThrowIfNull(execute);
         entries.Add(new(label ?? "", execute, enabled));
     }
     public bool Open(UiInputRouter router, UiNode owner, UiPoint? screenPoint = null)

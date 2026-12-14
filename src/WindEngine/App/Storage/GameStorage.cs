@@ -33,7 +33,7 @@ public abstract class GameUserData
 
     protected static void ValidateName(string name)
     {
-        ArgumentException.ThrowIfNullOrEmpty(name);
+        BclCompat.ThrowIfNullOrEmpty(name);
         foreach (var part in name.Split('/')) LooseAssetStorage.ValidateName(part);
     }
 }
@@ -49,7 +49,7 @@ public sealed class DirectoryUserData(string directory) : GameUserData
     {
         if (!File.Exists(source) || File.Exists(destination)) return;
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        try { File.Move(source, destination); }
+        try { BclCompat.MoveFile(source, destination); }
         catch (IOException) when (File.Exists(destination) || !File.Exists(source)) { }
     }
 
@@ -74,7 +74,7 @@ public sealed class DirectoryUserData(string directory) : GameUserData
                 file.Write(bytes);
                 file.Flush(true);
             }
-            File.Move(temporary, path, true);
+            BclCompat.MoveFile(temporary, path, true);
         }
         finally { File.Delete(temporary); }
     }

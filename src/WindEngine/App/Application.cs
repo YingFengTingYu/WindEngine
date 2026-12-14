@@ -62,7 +62,7 @@ public abstract class Application : IDisposable
 
     protected Application(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null)
     {
-        ArgumentNullException.ThrowIfNull(host);
+        BclCompat.ThrowIfNull(host);
         Loop = host.Loop ?? new AppLoop();
         Loop.Attach(this);
         try
@@ -122,7 +122,7 @@ public abstract class Application : IDisposable
         VerifyAlive();
         if (state != State.Running)
             throw new InvalidOperationException("Initialize the application before ticking.");
-        ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
+        BclCompat.ThrowIfLessThan(elapsed, TimeSpan.Zero);
         if (Loop.InCallback || Loop.IsPumping) return false;
 
         if (pump && !ExitRequested) Loop.Pump();
@@ -203,7 +203,7 @@ public abstract class Application : IDisposable
     private void VerifyAlive()
     {
         Loop.VerifyAccess();
-        ObjectDisposedException.ThrowIf(state >= State.Disposing, this);
+        BclCompat.ThrowIfDisposed(state >= State.Disposing, this);
     }
 
     private void Execute<T>(Action<Application, T> callback, T argument)

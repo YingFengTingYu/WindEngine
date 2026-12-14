@@ -1,11 +1,37 @@
 namespace WindEngine.Input
 {
     /// <summary>Four physical controllers sampled together. A disconnected slot contains the default state.</summary>
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+#else
     [System.Runtime.CompilerServices.InlineArray(Capacity)]
+#endif
     public struct InputGamePadFrame
     {
         public const int Capacity = 4;
+#if NETSTANDARD2_1
+        private InputGamePadState first, second, third, fourth;
+        public InputGamePadState this[int index]
+        {
+            readonly get => index switch
+            {
+                0 => first, 1 => second, 2 => third, 3 => fourth, _ => throw new IndexOutOfRangeException()
+            };
+            set
+            {
+                switch (index)
+                {
+                    case 0: first = value; break;
+                    case 1: second = value; break;
+                    case 2: third = value; break;
+                    case 3: fourth = value; break;
+                    default: throw new IndexOutOfRangeException();
+                }
+            }
+        }
+#else
         private InputGamePadState first;
+#endif
 
         public InputGamePadFrame(InputGamePadState primary)
         {

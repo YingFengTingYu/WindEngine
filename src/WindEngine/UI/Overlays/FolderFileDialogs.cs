@@ -15,7 +15,7 @@ public static class FolderFileDialogs
 
     public static async Task<PickedFile> PickAsync(Application app, string directory)
     {
-        ArgumentNullException.ThrowIfNull(app);
+        BclCompat.ThrowIfNull(app);
         Directory.CreateDirectory(directory);
         string[] files = Directory.GetFiles(directory);
         Array.Sort(files, StringComparer.OrdinalIgnoreCase);

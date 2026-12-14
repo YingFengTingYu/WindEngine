@@ -35,8 +35,8 @@ internal sealed class BrowserMeshStore(Func<nint, int, nint, int, int> upload,
     public unsafe IStaticMesh Create(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices, bool dynamic)
     {
         MeshVertex3D.Validate(vertices, indices);
-        fixed (MeshVertex3D* v = vertices)
-        fixed (uint* i = indices)
+        fixed (MeshVertex3D* v = &BclCompat.PinReadOnly(vertices))
+        fixed (uint* i = &BclCompat.PinReadOnly(indices))
         {
             var handle = new Handle(this, dynamic ? vertices.Length : 0, 0);
             int id = (dynamic ? uploadDynamic : upload)((nint)v, vertices.Length, (nint)i, indices.Length);
@@ -49,9 +49,9 @@ internal sealed class BrowserMeshStore(Func<nint, int, nint, int, int> upload,
     {
         MeshSkinWeights.Validate(vertices, indices, weights, jointCount, maxSkinJoints);
         var handle = new Handle(this, 0, jointCount);
-        fixed (MeshVertex3D* v = vertices)
-        fixed (uint* i = indices)
-        fixed (MeshSkinWeights* w = weights)
+        fixed (MeshVertex3D* v = &BclCompat.PinReadOnly(vertices))
+        fixed (uint* i = &BclCompat.PinReadOnly(indices))
+        fixed (MeshSkinWeights* w = &BclCompat.PinReadOnly(weights))
         {
             int id = uploadSkin((nint)v, vertices.Length, (nint)i, indices.Length, (nint)w, jointCount);
             if (id == -1) throw new NotSupportedException("The device cannot compile this skin palette.");
@@ -88,14 +88,14 @@ internal sealed class BrowserMeshStore(Func<nint, int, nint, int, int> upload,
         Handle handle = RequireHandle(mesh);
         if (handle.DynamicVertexCount == 0) throw new ArgumentException("Mesh is immutable.", nameof(mesh));
         if (vertices.Length != handle.DynamicVertexCount) throw new ArgumentException("Dynamic mesh vertex count changed.", nameof(vertices));
-        fixed (MeshVertex3D* data = vertices) update(handle.Id, (nint)data, vertices.Length);
+        fixed (MeshVertex3D* data = &BclCompat.PinReadOnly(vertices)) update(handle.Id, (nint)data, vertices.Length);
     }
 
     private Handle RequireHandle(IStaticMesh mesh)
     {
         if (mesh is not Handle handle || handle.Owner != this)
             throw new ArgumentException("Mesh belongs to a different graphics device.", nameof(mesh));
-        ObjectDisposedException.ThrowIf(handle.Id == 0, handle);
+        BclCompat.ThrowIfDisposed(handle.Id == 0, handle);
         return handle;
     }
 

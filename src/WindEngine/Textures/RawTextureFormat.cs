@@ -54,13 +54,13 @@ namespace WindEngine.Textures
 
         public void GetAlignedDimensions(uint width, uint height, out uint alignedWidth, out uint alignedHeight)
         {
-            ArgumentOutOfRangeException.ThrowIfZero(width);
-            ArgumentOutOfRangeException.ThrowIfZero(height);
+            BclCompat.ThrowIfZero(width);
+            BclCompat.ThrowIfZero(height);
             if (IsPvrtc1)
             {
                 // Legacy raw buffers use square storage. Catalog mip dimensions stay rectangular.
                 uint minimumSide = Math.Max(BlockWidth * MinimumBlockColumns, BlockHeight * MinimumBlockRows);
-                uint side = System.Numerics.BitOperations.RoundUpToPowerOf2(Math.Max(Math.Max(width, height), minimumSide));
+                uint side = BclCompat.RoundUpToPowerOf2(Math.Max(Math.Max(width, height), minimumSide));
                 if (side == 0)
                 {
                     throw new OverflowException("PVRTC1 texture dimensions are too large.");

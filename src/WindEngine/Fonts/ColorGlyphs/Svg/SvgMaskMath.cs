@@ -196,7 +196,7 @@ internal static class SvgMaskMath
             int start = index;
             if (Current is '+' or '-') index++;
             int digits = ReadDigits();
-            if (Current == '.' && index + 1 < source.Length && char.IsAsciiDigit(source[index + 1]))
+            if (Current == '.' && index + 1 < source.Length && BclCompat.IsAsciiDigit(BclCompat.ReadAt(source,index + 1)))
             {
                 index++;
                 digits += ReadDigits();
@@ -214,7 +214,7 @@ internal static class SvgMaskMath
 
             int unitStart = index;
             if (Current == '%') index++;
-            else while (char.IsAsciiLetter(Current)) index++;
+            else while (BclCompat.IsAsciiLetter(Current)) index++;
             var unit = source[unitStart..index].ToString().ToLowerInvariant();
             var (kind, scale) = unit switch
             {
@@ -229,7 +229,7 @@ internal static class SvgMaskMath
                 "pc" => (MaskNumericUnit.Length, 16),
                 "deg" => (MaskNumericUnit.Angle, 1 / 360d),
                 "grad" => (MaskNumericUnit.Angle, 1 / 400d),
-                "rad" => (MaskNumericUnit.Angle, 1 / Math.Tau),
+                "rad" => (MaskNumericUnit.Angle, 1 / BclCompat.Tau),
                 "turn" => (MaskNumericUnit.Angle, 1),
                 _ => throw new Unsupported()
             };
@@ -241,7 +241,7 @@ internal static class SvgMaskMath
         private int ReadDigits()
         {
             int start = index;
-            while (char.IsAsciiDigit(Current)) index++;
+            while (BclCompat.IsAsciiDigit(Current)) index++;
             return index - start;
         }
 
@@ -250,6 +250,6 @@ internal static class SvgMaskMath
             while (Current is ' ' or '\t' or '\n' or '\r' or '\f') index++;
         }
 
-        private char Current => index < source.Length ? source[index] : '\0';
+        private char Current => index < source.Length ? BclCompat.ReadAt(source,index) : '\0';
     }
 }

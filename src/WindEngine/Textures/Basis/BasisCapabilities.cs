@@ -46,7 +46,7 @@ internal static class BasisCapabilities
     };
 
     private static readonly Dictionary<string, BasisTarget> Targets =
-        Enum.GetValues<BasisTarget>().ToDictionary(Name, StringComparer.Ordinal);
+        BclCompat.GetEnumValues<BasisTarget>().ToDictionary(Name, StringComparer.Ordinal);
 
     internal static BasisTarget Parse(string name) => Targets.TryGetValue(name, out var target)
         ? target : throw new NotSupportedException($"Unsupported Basis target '{name}'.");
@@ -60,7 +60,7 @@ internal static class BasisCapabilities
 
     private static bool HasColorTarget(AssetTextureInfo info, BasisTarget target)
     {
-        foreach (var candidate in ColorCandidates(info))
+        foreach (var candidate in BclCompat.ReadOnlyItems(ColorCandidates(info)))
             if (candidate == target) return true;
         return false;
     }
@@ -75,7 +75,7 @@ internal static class BasisCapabilities
             or BasisTarget.AtcRgb or BasisTarget.Fxt1) return false;
         if (target is not (BasisTarget.Pvrtc1Rgb or BasisTarget.Pvrtc1Rgba)) return true;
         var top = info.Mips[0];
-        return System.Numerics.BitOperations.IsPow2(top.Width) && System.Numerics.BitOperations.IsPow2(top.Height);
+        return BclCompat.IsPow2(top.Width) && BclCompat.IsPow2(top.Height);
     }
 
     internal static void Validate(AssetTextureInfo info, BasisTarget target)

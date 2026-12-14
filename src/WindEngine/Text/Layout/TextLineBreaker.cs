@@ -1,3 +1,4 @@
+using System.Text;
 using WindEngine.Text.HitTesting;
 using WindEngine.Text.Unicode;
 
@@ -112,7 +113,7 @@ internal static class TextLineBreaker
 
     internal static string DisplaySlice(string text, int start, int end, int hyphenAt) =>
         hyphenAt >= start && hyphenAt < end
-            ? string.Concat(text.AsSpan(start, hyphenAt - start), "-", text.AsSpan(hyphenAt + 1, end - hyphenAt - 1))
+            ? BclCompat.Concat(text.AsSpan(start, hyphenAt - start), "-", text.AsSpan(hyphenAt + 1, end - hyphenAt - 1))
             : text[start..end];
 
     internal static bool HasMore(string text, TextLineRange range) => range.Next < text.Length ||
@@ -188,7 +189,7 @@ internal static class TextLineBreaker
         if (next is not (JoiningType.R or JoiningType.D or JoiningType.C)) return false;
         while (offset > 0)
         {
-            System.Text.Rune.DecodeLastFromUtf16(text.AsSpan(0, offset), out var rune, out int length);
+            Rune.DecodeLastFromUtf16(text.AsSpan(0, offset), out var rune, out int length);
             offset -= length;
             var previous = UnicodeTextData.Joining(rune.Value);
             if (previous != JoiningType.T) return previous is JoiningType.L or JoiningType.D or JoiningType.C;

@@ -6,7 +6,11 @@ namespace WindEngine.Assets.Storage;
 internal sealed class AssetReadStream : Stream
 {
     private Stream source;
+#if NETSTANDARD2_1
+    private readonly FileStream file;
+#else
     private readonly SafeFileHandle file;
+#endif
     private Action release;
     private readonly long start;
     private readonly long size;
@@ -25,7 +29,11 @@ internal sealed class AssetReadStream : Stream
         catch { ownedStream.Dispose(); throw; }
     }
 
+#if NETSTANDARD2_1
+    internal AssetReadStream(FileStream file, long start, long size, Action release)
+#else
     internal AssetReadStream(SafeFileHandle file, long start, long size, Action release)
+#endif
     {
         this.file = file;
         this.release = release;
@@ -69,7 +77,17 @@ internal sealed class AssetReadStream : Stream
         EnsureOpen();
         int count = (int)Math.Min(buffer.Length, size - position);
         if (count == 0) return 0;
-        int n = source != null ? source.Read(buffer[..count]) : RandomAccess.Read(file, buffer[..count], start + position);
+        int n;
+        if (source != null) n = source.Read(buffer[..count]);
+#if NETSTANDARD2_1
+        else lock (file)
+        {
+            file.Position = start + position;
+            n = file.Read(buffer[..count]);
+        }
+#else
+        else n = RandomAccess.Read(file, buffer[..count], start + position);
+#endif
         if (n == 0) throw new EndOfStreamException();
         position += n;
         return n;
@@ -90,5 +108,5 @@ internal sealed class AssetReadStream : Stream
         base.Dispose(disposing);
     }
 
-    private void EnsureOpen() => ObjectDisposedException.ThrowIf(!CanRead, this);
+    private void EnsureOpen() => BclCompat.ThrowIfDisposed(!CanRead, this);
 }

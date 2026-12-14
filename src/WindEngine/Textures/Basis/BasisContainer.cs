@@ -38,7 +38,7 @@ internal static class BasisContainer
         var dfd = Range(b, U32(b,48), U32(b,52));
         if (b.Length < 80 + count * 24 || dfd.Length < 13)
             throw new InvalidDataException("Truncated KTX2 level index or format descriptor.");
-        string encoding = (dfd[12],scheme) switch { (163,1) => "etc1s", (166,0 or 2) => "uastc", _ => throw new NotSupportedException("Unsupported KTX2 Basis format.") };
+        string encoding = (BclCompat.ReadAt(dfd,12),scheme) switch { (163,1) => "etc1s", (166,0 or 2) => "uastc", _ => throw new NotSupportedException("Unsupported KTX2 Basis format.") };
         var mips = new AssetMip[count];
         for (int i = 0; i < count; i++)
         {

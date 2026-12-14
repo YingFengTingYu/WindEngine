@@ -241,7 +241,7 @@ namespace NVorbis
             }
             else
             {
-                Array.Clear(residue, 0, n);
+                BclCompat.Clear(residue, 0, n);
             }
         }
 

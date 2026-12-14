@@ -340,7 +340,7 @@ internal readonly struct EmbeddedBitmapStrikes(FontTable locations, FontTable im
             for (int x = clip.X; x < clip.X + clip.Width; x++)
             {
                 int bit = rowBits * (y - top) + (x - left) * strike.Depth;
-                int value = (packed[bit / 8] >> (8 - strike.Depth - (bit & 7))) & mask;
+                int value = (BclCompat.ReadAt(packed,bit / 8) >> (8 - strike.Depth - (bit & 7))) & mask;
                 int pixel = y * stride + x;
                 coverage[pixel] = Math.Max(coverage[pixel], (byte)(255 * value / mask));
             }

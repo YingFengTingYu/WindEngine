@@ -19,7 +19,7 @@ public readonly struct MeshSkinWeights(ushort a, ushort b, ushort c, ushort d, V
         if (jointCount <= 0 || jointCount > maxSkinJoints || jointCount > ushort.MaxValue + 1)
             throw new ArgumentOutOfRangeException(nameof(jointCount));
         if (weights.Length != vertices.Length) throw new ArgumentException("Each vertex requires one set of skin weights.", nameof(weights));
-        foreach (ref readonly var skin in weights)
+        foreach (ref readonly var skin in BclCompat.ReadOnlyItems(weights))
         {
             Vector4 w = skin.Weights;
             if (skin.A >= jointCount || skin.B >= jointCount || skin.C >= jointCount || skin.D >= jointCount ||

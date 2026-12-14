@@ -16,13 +16,13 @@ public static class AssetMetadata
 #if NET9_0_OR_GREATER
         return Convert.ToHexStringLower(digest);
 #else
-        return Convert.ToHexString(digest).ToLowerInvariant();
+        return BclCompat.ToHexString(digest).ToLowerInvariant();
 #endif
     }
 
     internal static void ValidateHash(string hash)
     {
-        if (hash == null || hash.Length != 64 || hash.Any(c => !char.IsAsciiDigit(c) && c is not (>= 'a' and <= 'f')))
+        if (hash == null || hash.Length != 64 || hash.Any(c => !BclCompat.IsAsciiDigit(c) && c is not (>= 'a' and <= 'f')))
             throw new InvalidDataException("Expected a lowercase SHA-256 digest.");
     }
 
@@ -48,7 +48,7 @@ public static class AssetMetadata
             Write(names.Length);
             foreach (string name in names) Text(name);
         }
-        internal void Hash(string hash) => Write(Convert.FromHexString(hash));
+        internal void Hash(string hash) => Write(BclCompat.FromHexString(hash));
         internal void Texture(AssetTextureInfo info)
         {
             Write(info != null);
@@ -74,7 +74,7 @@ public static class AssetMetadata
         internal void End() { if (!rest.IsEmpty) throw new InvalidDataException("Unexpected trailing asset metadata."); }
         internal int Int() => BinaryPrimitives.ReadInt32LittleEndian(Take(4));
         internal long Long() => BinaryPrimitives.ReadInt64LittleEndian(Take(8));
-        internal bool Flag() => Take(1)[0] switch { 0 => false, 1 => true, _ => throw new InvalidDataException("Invalid flag.") };
+        internal bool Flag() => BclCompat.ReadAt(Take(1),0) switch { 0 => false, 1 => true, _ => throw new InvalidDataException("Invalid flag.") };
         internal int Count(int minimum)
         {
             int n = Int();

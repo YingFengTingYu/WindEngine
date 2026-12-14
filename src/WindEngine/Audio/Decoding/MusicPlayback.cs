@@ -16,7 +16,7 @@ public abstract class MusicPlayback : IPcmSource, IDisposable
 
     protected MusicPlayback(Func<double> masterVolume, int outputSampleRate)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputSampleRate);
+        BclCompat.ThrowIfNegativeOrZero(outputSampleRate);
         this.masterVolume = masterVolume ?? throw new ArgumentNullException(nameof(masterVolume));
         OutputSampleRate = outputSampleRate;
     }

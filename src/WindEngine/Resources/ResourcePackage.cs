@@ -21,7 +21,7 @@ namespace WindEngine.Resources
                 throw new ArgumentException("Resource ID is required.");
             }
 
-            ArgumentException.ThrowIfNullOrWhiteSpace(type);
+            BclCompat.ThrowIfNullOrWhiteSpace(type);
             if (formatVersion < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(formatVersion));
@@ -35,7 +35,7 @@ namespace WindEngine.Resources
             Dependencies = dependencies is { Count: > 0 }
                 ? Array.AsReadOnly(dependencies.ToArray()) : Array.Empty<string>();
             Path = path ?? throw new ArgumentNullException(nameof(path));
-            Properties = properties == null || properties.Count == 0 ? ReadOnlyDictionary<string, string>.Empty :
+            Properties = properties == null || properties.Count == 0 ? BclCompat.EmptyStringDictionary :
                 new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(properties, StringComparer.Ordinal));
         }
     }

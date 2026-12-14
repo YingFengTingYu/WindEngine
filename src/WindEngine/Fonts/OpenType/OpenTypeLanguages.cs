@@ -29,7 +29,7 @@ internal sealed class OpenTypeLanguages
         while (reader.ReadLine() is { } line)
         {
             var fields = line.Split(' ');
-            result.Add(fields[0], string.Concat(fields.Skip(1).Select(s => s.PadRight(4))));
+            result.Add(fields[0], BclCompat.Concat(fields.Skip(1).Select(s => s.PadRight(4))));
         }
         languages = result.ToFrozenDictionary(StringComparer.Ordinal);
     }
@@ -39,12 +39,12 @@ internal sealed class OpenTypeLanguages
         var parts = culture.Replace('_', '-').ToLowerInvariant().Split('-');
         string language = parts[0];
         int i = 1;
-        if (language.Length is 2 or 3 && i < parts.Length && parts[i].Length == 3 && parts[i].All(char.IsAsciiLetter))
+        if (language.Length is 2 or 3 && i < parts.Length && parts[i].Length == 3 && parts[i].All(BclCompat.IsAsciiLetter))
             language = parts[i++];
         string script = i < parts.Length && parts[i].Length == 4 ? parts[i++] : null;
         string region = i < parts.Length && parts[i].Length == 2 ? parts[i] : null;
         string tags = languages.GetValueOrDefault(language);
-        if (tags == null && language.Length == 3 && language.All(char.IsAsciiLetter)) tags = language.ToUpperInvariant() + " ";
+        if (tags == null && language.Length == 3 && language.All(BclCompat.IsAsciiLetter)) tags = language.ToUpperInvariant() + " ";
         if (tags is "ZHS " or "ZHT " or "ZHH ")
         {
             if (script == "hans") return (2, "ZHS ");

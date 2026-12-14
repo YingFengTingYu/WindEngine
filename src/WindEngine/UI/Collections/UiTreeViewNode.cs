@@ -74,7 +74,7 @@ namespace WindEngine.UI.Collections
 
         public void SetItems(IEnumerable<UiTreeItem> items)
         {
-            ArgumentNullException.ThrowIfNull(items);
+            BclCompat.ThrowIfNull(items);
             Dictionary<string, Entry> next = new(StringComparer.Ordinal);
             Entry[] nextRoots = ReadLevel(items, null, next);
             Stack<Entry> pending = new(nextRoots);

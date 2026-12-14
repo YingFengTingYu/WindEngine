@@ -47,15 +47,15 @@ namespace WindEngine.IO
             set
             {
                 EnsureActive();
-                ArgumentOutOfRangeException.ThrowIfNegative(value);
-                ArgumentOutOfRangeException.ThrowIfGreaterThan(value, int.MaxValue);
+                BclCompat.ThrowIfNegative(value);
+                BclCompat.ThrowIfGreaterThan(value, int.MaxValue);
                 this.position = (int)value;
             }
         }
 
         private void EnsureActive()
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
             this.owner?.EnsureGeneration(this.generation);
         }
 
@@ -77,7 +77,7 @@ namespace WindEngine.IO
 
         public override int Read(byte[] buffer, int offset, int count)
         {
-            ValidateBufferArguments(buffer, offset, count);
+            BclCompat.ValidateBufferArguments(buffer, offset, count);
             return Read(buffer.AsSpan(offset, count));
         }
 
@@ -86,7 +86,7 @@ namespace WindEngine.IO
             lock (this.syncRoot)
             {
                 EnsureActive();
-                return this.position < this.data.Length ? this.data.Span[this.position++] : -1;
+                return this.position < this.data.Length ? BclCompat.ReadAt(this.data.Span,this.position++) : -1;
             }
         }
 
@@ -98,7 +98,7 @@ namespace WindEngine.IO
                 EnsureActive();
                 if (this.position >= this.data.Length) return string.Empty;
                 var bytes = this.data.Span[this.position..];
-                if (bytes[0] is 0xEF or 0xFF or 0xFE or 0)
+                if (BclCompat.ReadAt(bytes,0) is 0xEF or 0xFF or 0xFE or 0)
                 {
                     using var reader = new StreamReader(this, Encoding.UTF8, true, 1024, leaveOpen: true);
                     return reader.ReadToEnd();
@@ -112,7 +112,7 @@ namespace WindEngine.IO
         // 内存读取同步完成，不走 Stream 默认的线程池和中转缓冲区路径。
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
-            ValidateBufferArguments(buffer, offset, count);
+            BclCompat.ValidateBufferArguments(buffer, offset, count);
             lock (this.syncRoot)
             {
                 EnsureActive();
@@ -136,7 +136,7 @@ namespace WindEngine.IO
             lock (this.syncRoot)
             {
                 EnsureActive();
-                return cancellationToken.IsCancellationRequested ? ValueTask.FromCanceled<int>(cancellationToken) : new ValueTask<int>(Read(buffer.Span));
+                return cancellationToken.IsCancellationRequested ? BclCompat.FromCanceled<int>(cancellationToken) : new ValueTask<int>(Read(buffer.Span));
             }
         }
 
@@ -165,7 +165,7 @@ namespace WindEngine.IO
 
         public override void CopyTo(Stream destination, int bufferSize)
         {
-            ValidateCopyToArguments(destination, bufferSize);
+            BclCompat.ValidateCopyToArguments(destination, bufferSize);
             lock (this.syncRoot)
             {
                 EnsureActive();
@@ -188,7 +188,7 @@ namespace WindEngine.IO
 
         public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
         {
-            ValidateCopyToArguments(destination, bufferSize);
+            BclCompat.ValidateCopyToArguments(destination, bufferSize);
             lock (this.syncRoot)
             {
                 EnsureActive();

@@ -5,152 +5,152 @@ namespace WindEngine.Graphics.OpenGL.Bindings
 {
     /// <summary>
     /// WindEngine 使用的 GL/GLES 入口。上下文和原生库始终由宿主管理。
-    /// unmanaged 使用平台默认 ABI：Windows x86 为 stdcall，其他目标采用各自原生 ABI。
+    /// .NET 8+ 使用平台默认 ABI；旧目标在绑定时选择 Windows stdcall 或其他系统 cdecl。
     /// 不抑制 GC transition：驱动调用可能等待 GPU 或执行阻塞工作。
     /// </summary>
     public sealed unsafe partial class OpenGLApi : IDisposable
     {
         private readonly Func<string, nint> getProcAddress;
         private HashSet<string> extensions;
-        private readonly delegate* unmanaged<uint, uint, void> pAttachShader;
-        private readonly delegate* unmanaged<GLEnum, uint, void> pBindBuffer;
-        private readonly delegate* unmanaged<GLEnum, uint, void> pBindFramebuffer;
-        private readonly delegate* unmanaged<GLEnum, uint, void> pBindTexture;
-        private readonly delegate* unmanaged<GLEnum, GLEnum, GLEnum, GLEnum, void> pBlendFuncSeparate;
-        private readonly delegate* unmanaged<GLEnum, nuint, void*, GLEnum, void> pBufferData;
-        private readonly delegate* unmanaged<GLEnum, nint, nuint, void*, void> pBufferSubData;
-        private readonly delegate* unmanaged<GLEnum, GLEnum> pCheckFramebufferStatus;
-        private readonly delegate* unmanaged<ClearBufferMask, void> pClear;
-        private readonly delegate* unmanaged<float, float, float, float, void> pClearColor;
-        private readonly delegate* unmanaged<uint, void> pCompileShader;
-        private readonly delegate* unmanaged<GLEnum, int, InternalFormat, uint, uint, int, uint, void*, void> pCompressedTexImage2D;
-        private readonly delegate* unmanaged<GLEnum, int, int, int, uint, uint, InternalFormat, uint, void*, void> pCompressedTexSubImage2D;
-        private readonly delegate* unmanaged<uint> pCreateProgram;
-        private readonly delegate* unmanaged<ShaderType, uint> pCreateShader;
-        private readonly delegate* unmanaged<uint, void> pDeleteProgram;
-        private readonly delegate* unmanaged<uint, void> pDeleteShader;
-        private readonly delegate* unmanaged<uint, void> pUseProgram;
-        private readonly delegate* unmanaged<uint, void> pLinkProgram;
-        private readonly delegate* unmanaged<EnableCap, void> pDisable;
-        private readonly delegate* unmanaged<EnableCap, void> pEnable;
-        private readonly delegate* unmanaged<PrimitiveType, int, uint, void> pDrawArrays;
-        private readonly delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, void> pDrawElements;
-        private readonly delegate* unmanaged<uint, void> pEnableVertexAttribArray;
-        private readonly delegate* unmanaged<uint, void> pDisableVertexAttribArray;
-        private readonly delegate* unmanaged<GLEnum, GLEnum, GLEnum, uint, int, void> pFramebufferTexture2D;
-        private readonly delegate* unmanaged<GLEnum> pGetError;
-        private readonly delegate* unmanaged<PixelStoreParameter, int, void> pPixelStorei;
-        private readonly delegate* unmanaged<int, int, uint, uint, PixelFormat, PixelType, void*, void> pReadPixels;
-        private readonly delegate* unmanaged<int, int, uint, uint, void> pScissor;
-        private readonly delegate* unmanaged<int, int, uint, uint, void> pViewport;
-        private readonly delegate* unmanaged<GLEnum, int, InternalFormat, uint, uint, int, PixelFormat, PixelType, void*, void> pTexImage2D;
-        private readonly delegate* unmanaged<GLEnum, int, int, int, uint, uint, PixelFormat, PixelType, void*, void> pTexSubImage2D;
-        private readonly delegate* unmanaged<GLEnum, GLEnum, int, void> pTexParameteri;
-        private readonly delegate* unmanaged<int, int, void> pUniform1i;
-        private readonly delegate* unmanaged<int, float, void> pUniform1f;
-        private readonly delegate* unmanaged<int, float, float, void> pUniform2f;
-        private readonly delegate* unmanaged<int, float, float, float, void> pUniform3f;
-        private readonly delegate* unmanaged<int, float, float, float, float, void> pUniform4f;
-        private delegate* unmanaged<GLEnum, uint, uint, void> pBindBufferBase;
-        private delegate* unmanaged<uint, uint, uint, void> pUniformBlockBinding;
-        private delegate* unmanaged<uint, void> pBindVertexArray;
-        private delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, int, void> pDrawElementsBaseVertex;
-        private readonly delegate* unmanaged<int, uint*, void> pGenBuffers;
-        private readonly delegate* unmanaged<int, uint*, void> pDeleteBuffers;
-        private readonly delegate* unmanaged<int, uint*, void> pGenTextures;
-        private readonly delegate* unmanaged<int, uint*, void> pDeleteTextures;
-        private readonly delegate* unmanaged<int, uint*, void> pGenFramebuffers;
-        private readonly delegate* unmanaged<int, uint*, void> pDeleteFramebuffers;
-        private delegate* unmanaged<int, uint*, void> pGenVertexArrays;
-        private delegate* unmanaged<int, uint*, void> pDeleteVertexArrays;
-        private readonly delegate* unmanaged<GLEnum, int*, void> pGetIntegerv;
-        private readonly delegate* unmanaged<uint, ProgramPropertyARB, int*, void> pGetProgramiv;
-        private readonly delegate* unmanaged<uint, ShaderParameterName, int*, void> pGetShaderiv;
-        private readonly delegate* unmanaged<StringName, byte*> pGetString;
-        private delegate* unmanaged<StringName, uint, byte*> pGetStringi;
-        private readonly delegate* unmanaged<uint, byte*, int> pGetUniformLocation;
-        private readonly delegate* unmanaged<uint, uint, byte*, void> pBindAttribLocation;
-        private readonly delegate* unmanaged<uint, int, byte**, int*, void> pShaderSource;
-        private readonly delegate* unmanaged<uint, int, int*, byte*, void> pGetProgramInfoLog;
-        private readonly delegate* unmanaged<uint, int, int*, byte*, void> pGetShaderInfoLog;
-        private readonly delegate* unmanaged<uint, int, VertexAttribPointerType, byte, uint, void*, void> pVertexAttribPointer;
-        private readonly delegate* unmanaged<int, uint, byte, float*, void> pUniformMatrix4fv;
-        private readonly delegate* unmanaged<byte, void> pDepthMask;
-        private delegate* unmanaged<double, void> pClearDepth;
-        private delegate* unmanaged<float, void> pClearDepthf;
-        private readonly delegate* unmanaged<int, uint*, void> pGenRenderbuffers;
-        private readonly delegate* unmanaged<int, uint*, void> pDeleteRenderbuffers;
-        private readonly delegate* unmanaged<GLEnum, uint, void> pBindRenderbuffer;
-        private readonly delegate* unmanaged<GLEnum, GLEnum, int, int, void> pRenderbufferStorage;
-        private readonly delegate* unmanaged<GLEnum, GLEnum, GLEnum, uint, void> pFramebufferRenderbuffer;
-        private delegate* unmanaged<GLEnum, int, GLEnum, int, int, void> renderbufferStorageMultisample;
-        private delegate* unmanaged<GLEnum, GLEnum, int*, void> getRenderbufferParameter;
-        private delegate* unmanaged<int, int, int, int, int, int, int, int, ClearBufferMask, GLEnum, void> blitFramebuffer;
+        private readonly GlProc01 pAttachShader;
+        private readonly GlProc02 pBindBuffer;
+        private readonly GlProc02 pBindFramebuffer;
+        private readonly GlProc02 pBindTexture;
+        private readonly GlProc03 pBlendFuncSeparate;
+        private readonly GlProc04 pBufferData;
+        private readonly GlProc05 pBufferSubData;
+        private readonly GlProc06 pCheckFramebufferStatus;
+        private readonly GlProc07 pClear;
+        private readonly GlProc08 pClearColor;
+        private readonly GlProc09 pCompileShader;
+        private readonly GlProc10 pCompressedTexImage2D;
+        private readonly GlProc11 pCompressedTexSubImage2D;
+        private readonly GlProc12 pCreateProgram;
+        private readonly GlProc13 pCreateShader;
+        private readonly GlProc09 pDeleteProgram;
+        private readonly GlProc09 pDeleteShader;
+        private readonly GlProc09 pUseProgram;
+        private readonly GlProc09 pLinkProgram;
+        private readonly GlProc14 pDisable;
+        private readonly GlProc14 pEnable;
+        private readonly GlProc15 pDrawArrays;
+        private readonly GlProc16 pDrawElements;
+        private readonly GlProc09 pEnableVertexAttribArray;
+        private readonly GlProc09 pDisableVertexAttribArray;
+        private readonly GlProc17 pFramebufferTexture2D;
+        private readonly GlProc18 pGetError;
+        private readonly GlProc19 pPixelStorei;
+        private readonly GlProc20 pReadPixels;
+        private readonly GlProc21 pScissor;
+        private readonly GlProc21 pViewport;
+        private readonly GlProc22 pTexImage2D;
+        private readonly GlProc23 pTexSubImage2D;
+        private readonly GlProc24 pTexParameteri;
+        private readonly GlProc25 pUniform1i;
+        private readonly GlProc26 pUniform1f;
+        private readonly GlProc27 pUniform2f;
+        private readonly GlProc28 pUniform3f;
+        private readonly GlProc29 pUniform4f;
+        private GlProc30 pBindBufferBase;
+        private GlProc31 pUniformBlockBinding;
+        private GlProc09 pBindVertexArray;
+        private GlProc32 pDrawElementsBaseVertex;
+        private readonly GlProc33 pGenBuffers;
+        private readonly GlProc33 pDeleteBuffers;
+        private readonly GlProc33 pGenTextures;
+        private readonly GlProc33 pDeleteTextures;
+        private readonly GlProc33 pGenFramebuffers;
+        private readonly GlProc33 pDeleteFramebuffers;
+        private GlProc33 pGenVertexArrays;
+        private GlProc33 pDeleteVertexArrays;
+        private readonly GlProc34 pGetIntegerv;
+        private readonly GlProc35 pGetProgramiv;
+        private readonly GlProc36 pGetShaderiv;
+        private readonly GlProc37 pGetString;
+        private GlProc38 pGetStringi;
+        private readonly GlProc39 pGetUniformLocation;
+        private readonly GlProc40 pBindAttribLocation;
+        private readonly GlProc41 pShaderSource;
+        private readonly GlProc42 pGetProgramInfoLog;
+        private readonly GlProc42 pGetShaderInfoLog;
+        private readonly GlProc43 pVertexAttribPointer;
+        private readonly GlProc44 pUniformMatrix4fv;
+        private readonly GlProc45 pDepthMask;
+        private GlProc46 pClearDepth;
+        private GlProc47 pClearDepthf;
+        private readonly GlProc33 pGenRenderbuffers;
+        private readonly GlProc33 pDeleteRenderbuffers;
+        private readonly GlProc02 pBindRenderbuffer;
+        private readonly GlProc48 pRenderbufferStorage;
+        private readonly GlProc49 pFramebufferRenderbuffer;
+        private GlProc50 renderbufferStorageMultisample;
+        private GlProc51 getRenderbufferParameter;
+        private GlProc52 blitFramebuffer;
         private OpenGLApi(Func<string, nint> getProcAddress)
         {
             this.getProcAddress = getProcAddress ?? throw new ArgumentNullException(nameof(getProcAddress));
-            pAttachShader = (delegate* unmanaged<uint, uint, void>)Resolve("glAttachShader");
-            pBindBuffer = (delegate* unmanaged<GLEnum, uint, void>)Resolve("glBindBuffer");
-            pBindFramebuffer = (delegate* unmanaged<GLEnum, uint, void>)Resolve("glBindFramebuffer");
-            pBindTexture = (delegate* unmanaged<GLEnum, uint, void>)Resolve("glBindTexture");
-            pDepthMask = (delegate* unmanaged<byte, void>)Resolve("glDepthMask");
-            pBlendFuncSeparate = (delegate* unmanaged<GLEnum, GLEnum, GLEnum, GLEnum, void>)Resolve("glBlendFuncSeparate");
-            pBufferData = (delegate* unmanaged<GLEnum, nuint, void*, GLEnum, void>)Resolve("glBufferData");
-            pBufferSubData = (delegate* unmanaged<GLEnum, nint, nuint, void*, void>)Resolve("glBufferSubData");
-            pCheckFramebufferStatus = (delegate* unmanaged<GLEnum, GLEnum>)Resolve("glCheckFramebufferStatus");
-            pClear = (delegate* unmanaged<ClearBufferMask, void>)Resolve("glClear");
-            pGenRenderbuffers = (delegate* unmanaged<int, uint*, void>)Resolve("glGenRenderbuffers");
-            pDeleteRenderbuffers = (delegate* unmanaged<int, uint*, void>)Resolve("glDeleteRenderbuffers");
-            pBindRenderbuffer = (delegate* unmanaged<GLEnum, uint, void>)Resolve("glBindRenderbuffer");
-            pRenderbufferStorage = (delegate* unmanaged<GLEnum, GLEnum, int, int, void>)Resolve("glRenderbufferStorage");
-            pFramebufferRenderbuffer = (delegate* unmanaged<GLEnum, GLEnum, GLEnum, uint, void>)Resolve("glFramebufferRenderbuffer");
-            pClearColor = (delegate* unmanaged<float, float, float, float, void>)Resolve("glClearColor");
-            pCompileShader = (delegate* unmanaged<uint, void>)Resolve("glCompileShader");
-            pCompressedTexImage2D = (delegate* unmanaged<GLEnum, int, InternalFormat, uint, uint, int, uint, void*, void>)Resolve("glCompressedTexImage2D");
-            pCompressedTexSubImage2D = (delegate* unmanaged<GLEnum, int, int, int, uint, uint, InternalFormat, uint, void*, void>)Resolve("glCompressedTexSubImage2D");
-            pCreateProgram = (delegate* unmanaged<uint>)Resolve("glCreateProgram");
-            pCreateShader = (delegate* unmanaged<ShaderType, uint>)Resolve("glCreateShader");
-            pDeleteProgram = (delegate* unmanaged<uint, void>)Resolve("glDeleteProgram");
-            pDeleteShader = (delegate* unmanaged<uint, void>)Resolve("glDeleteShader");
-            pUseProgram = (delegate* unmanaged<uint, void>)Resolve("glUseProgram");
-            pLinkProgram = (delegate* unmanaged<uint, void>)Resolve("glLinkProgram");
-            pDisable = (delegate* unmanaged<EnableCap, void>)Resolve("glDisable");
-            pEnable = (delegate* unmanaged<EnableCap, void>)Resolve("glEnable");
-            pDrawArrays = (delegate* unmanaged<PrimitiveType, int, uint, void>)Resolve("glDrawArrays");
-            pDrawElements = (delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, void>)Resolve("glDrawElements");
-            pEnableVertexAttribArray = (delegate* unmanaged<uint, void>)Resolve("glEnableVertexAttribArray");
-            pDisableVertexAttribArray = (delegate* unmanaged<uint, void>)Resolve("glDisableVertexAttribArray");
-            pFramebufferTexture2D = (delegate* unmanaged<GLEnum, GLEnum, GLEnum, uint, int, void>)Resolve("glFramebufferTexture2D");
-            pGetError = (delegate* unmanaged<GLEnum>)Resolve("glGetError");
-            pPixelStorei = (delegate* unmanaged<PixelStoreParameter, int, void>)Resolve("glPixelStorei");
-            pReadPixels = (delegate* unmanaged<int, int, uint, uint, PixelFormat, PixelType, void*, void>)Resolve("glReadPixels");
-            pScissor = (delegate* unmanaged<int, int, uint, uint, void>)Resolve("glScissor");
-            pViewport = (delegate* unmanaged<int, int, uint, uint, void>)Resolve("glViewport");
-            pTexImage2D = (delegate* unmanaged<GLEnum, int, InternalFormat, uint, uint, int, PixelFormat, PixelType, void*, void>)Resolve("glTexImage2D");
-            pTexSubImage2D = (delegate* unmanaged<GLEnum, int, int, int, uint, uint, PixelFormat, PixelType, void*, void>)Resolve("glTexSubImage2D");
-            pTexParameteri = (delegate* unmanaged<GLEnum, GLEnum, int, void>)Resolve("glTexParameteri");
-            pUniform1i = (delegate* unmanaged<int, int, void>)Resolve("glUniform1i");
-            pUniform1f = (delegate* unmanaged<int, float, void>)Resolve("glUniform1f");
-            pUniform2f = (delegate* unmanaged<int, float, float, void>)Resolve("glUniform2f");
-            pUniform3f = (delegate* unmanaged<int, float, float, float, void>)Resolve("glUniform3f");
-            pUniform4f = (delegate* unmanaged<int, float, float, float, float, void>)Resolve("glUniform4f");
-            pGenBuffers = (delegate* unmanaged<int, uint*, void>)Resolve("glGenBuffers");
-            pDeleteBuffers = (delegate* unmanaged<int, uint*, void>)Resolve("glDeleteBuffers");
-            pGenTextures = (delegate* unmanaged<int, uint*, void>)Resolve("glGenTextures");
-            pDeleteTextures = (delegate* unmanaged<int, uint*, void>)Resolve("glDeleteTextures");
-            pGenFramebuffers = (delegate* unmanaged<int, uint*, void>)Resolve("glGenFramebuffers");
-            pDeleteFramebuffers = (delegate* unmanaged<int, uint*, void>)Resolve("glDeleteFramebuffers");
-            pGetIntegerv = (delegate* unmanaged<GLEnum, int*, void>)Resolve("glGetIntegerv");
-            pGetProgramiv = (delegate* unmanaged<uint, ProgramPropertyARB, int*, void>)Resolve("glGetProgramiv");
-            pGetShaderiv = (delegate* unmanaged<uint, ShaderParameterName, int*, void>)Resolve("glGetShaderiv");
-            pGetString = (delegate* unmanaged<StringName, byte*>)Resolve("glGetString");
-            pGetUniformLocation = (delegate* unmanaged<uint, byte*, int>)Resolve("glGetUniformLocation");
-            pBindAttribLocation = (delegate* unmanaged<uint, uint, byte*, void>)Resolve("glBindAttribLocation");
-            pShaderSource = (delegate* unmanaged<uint, int, byte**, int*, void>)Resolve("glShaderSource");
-            pGetProgramInfoLog = (delegate* unmanaged<uint, int, int*, byte*, void>)Resolve("glGetProgramInfoLog");
-            pGetShaderInfoLog = (delegate* unmanaged<uint, int, int*, byte*, void>)Resolve("glGetShaderInfoLog");
-            pVertexAttribPointer = (delegate* unmanaged<uint, int, VertexAttribPointerType, byte, uint, void*, void>)Resolve("glVertexAttribPointer");
-            pUniformMatrix4fv = (delegate* unmanaged<int, uint, byte, float*, void>)Resolve("glUniformMatrix4fv");
+            pAttachShader = BindGlProc01(Resolve("glAttachShader"));
+            pBindBuffer = BindGlProc02(Resolve("glBindBuffer"));
+            pBindFramebuffer = BindGlProc02(Resolve("glBindFramebuffer"));
+            pBindTexture = BindGlProc02(Resolve("glBindTexture"));
+            pDepthMask = BindGlProc45(Resolve("glDepthMask"));
+            pBlendFuncSeparate = BindGlProc03(Resolve("glBlendFuncSeparate"));
+            pBufferData = BindGlProc04(Resolve("glBufferData"));
+            pBufferSubData = BindGlProc05(Resolve("glBufferSubData"));
+            pCheckFramebufferStatus = BindGlProc06(Resolve("glCheckFramebufferStatus"));
+            pClear = BindGlProc07(Resolve("glClear"));
+            pGenRenderbuffers = BindGlProc33(Resolve("glGenRenderbuffers"));
+            pDeleteRenderbuffers = BindGlProc33(Resolve("glDeleteRenderbuffers"));
+            pBindRenderbuffer = BindGlProc02(Resolve("glBindRenderbuffer"));
+            pRenderbufferStorage = BindGlProc48(Resolve("glRenderbufferStorage"));
+            pFramebufferRenderbuffer = BindGlProc49(Resolve("glFramebufferRenderbuffer"));
+            pClearColor = BindGlProc08(Resolve("glClearColor"));
+            pCompileShader = BindGlProc09(Resolve("glCompileShader"));
+            pCompressedTexImage2D = BindGlProc10(Resolve("glCompressedTexImage2D"));
+            pCompressedTexSubImage2D = BindGlProc11(Resolve("glCompressedTexSubImage2D"));
+            pCreateProgram = BindGlProc12(Resolve("glCreateProgram"));
+            pCreateShader = BindGlProc13(Resolve("glCreateShader"));
+            pDeleteProgram = BindGlProc09(Resolve("glDeleteProgram"));
+            pDeleteShader = BindGlProc09(Resolve("glDeleteShader"));
+            pUseProgram = BindGlProc09(Resolve("glUseProgram"));
+            pLinkProgram = BindGlProc09(Resolve("glLinkProgram"));
+            pDisable = BindGlProc14(Resolve("glDisable"));
+            pEnable = BindGlProc14(Resolve("glEnable"));
+            pDrawArrays = BindGlProc15(Resolve("glDrawArrays"));
+            pDrawElements = BindGlProc16(Resolve("glDrawElements"));
+            pEnableVertexAttribArray = BindGlProc09(Resolve("glEnableVertexAttribArray"));
+            pDisableVertexAttribArray = BindGlProc09(Resolve("glDisableVertexAttribArray"));
+            pFramebufferTexture2D = BindGlProc17(Resolve("glFramebufferTexture2D"));
+            pGetError = BindGlProc18(Resolve("glGetError"));
+            pPixelStorei = BindGlProc19(Resolve("glPixelStorei"));
+            pReadPixels = BindGlProc20(Resolve("glReadPixels"));
+            pScissor = BindGlProc21(Resolve("glScissor"));
+            pViewport = BindGlProc21(Resolve("glViewport"));
+            pTexImage2D = BindGlProc22(Resolve("glTexImage2D"));
+            pTexSubImage2D = BindGlProc23(Resolve("glTexSubImage2D"));
+            pTexParameteri = BindGlProc24(Resolve("glTexParameteri"));
+            pUniform1i = BindGlProc25(Resolve("glUniform1i"));
+            pUniform1f = BindGlProc26(Resolve("glUniform1f"));
+            pUniform2f = BindGlProc27(Resolve("glUniform2f"));
+            pUniform3f = BindGlProc28(Resolve("glUniform3f"));
+            pUniform4f = BindGlProc29(Resolve("glUniform4f"));
+            pGenBuffers = BindGlProc33(Resolve("glGenBuffers"));
+            pDeleteBuffers = BindGlProc33(Resolve("glDeleteBuffers"));
+            pGenTextures = BindGlProc33(Resolve("glGenTextures"));
+            pDeleteTextures = BindGlProc33(Resolve("glDeleteTextures"));
+            pGenFramebuffers = BindGlProc33(Resolve("glGenFramebuffers"));
+            pDeleteFramebuffers = BindGlProc33(Resolve("glDeleteFramebuffers"));
+            pGetIntegerv = BindGlProc34(Resolve("glGetIntegerv"));
+            pGetProgramiv = BindGlProc35(Resolve("glGetProgramiv"));
+            pGetShaderiv = BindGlProc36(Resolve("glGetShaderiv"));
+            pGetString = BindGlProc37(Resolve("glGetString"));
+            pGetUniformLocation = BindGlProc39(Resolve("glGetUniformLocation"));
+            pBindAttribLocation = BindGlProc40(Resolve("glBindAttribLocation"));
+            pShaderSource = BindGlProc41(Resolve("glShaderSource"));
+            pGetProgramInfoLog = BindGlProc42(Resolve("glGetProgramInfoLog"));
+            pGetShaderInfoLog = BindGlProc42(Resolve("glGetShaderInfoLog"));
+            pVertexAttribPointer = BindGlProc43(Resolve("glVertexAttribPointer"));
+            pUniformMatrix4fv = BindGlProc44(Resolve("glUniformMatrix4fv"));
         }
 
         public static OpenGLApi GetApi(Func<string, nint> getProcAddress)
@@ -161,37 +161,37 @@ namespace WindEngine.Graphics.OpenGL.Bindings
         internal void InitializeProfile(bool openGLES, uint apiVersion)
         {
             if (openGLES)
-                pClearDepthf = (delegate* unmanaged<float, void>)Resolve("glClearDepthf");
+                pClearDepthf = BindGlProc47(Resolve("glClearDepthf"));
             else
-                pClearDepth = (delegate* unmanaged<double, void>)Resolve("glClearDepth");
+                pClearDepth = BindGlProc46(Resolve("glClearDepth"));
 
             // ES2 宿主可能在查询不存在的入口时抛异常，不能预先加载 ES3 / 桌面专用入口。
             if (apiVersion >= 300)
             {
-                pBindBufferBase = (delegate* unmanaged<GLEnum, uint, uint, void>)Resolve("glBindBufferBase");
-                pUniformBlockBinding = (delegate* unmanaged<uint, uint, uint, void>)Resolve("glUniformBlockBinding");
-                pGetStringi = (delegate* unmanaged<StringName, uint, byte*>)Resolve("glGetStringi");
+                pBindBufferBase = BindGlProc30(Resolve("glBindBufferBase"));
+                pUniformBlockBinding = BindGlProc31(Resolve("glUniformBlockBinding"));
+                pGetStringi = BindGlProc38(Resolve("glGetStringi"));
             }
 
             if (!openGLES)
             {
-                pBindVertexArray = (delegate* unmanaged<uint, void>)Resolve("glBindVertexArray");
-                pDrawElementsBaseVertex = (delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, int, void>)Resolve("glDrawElementsBaseVertex");
-                pGenVertexArrays = (delegate* unmanaged<int, uint*, void>)Resolve("glGenVertexArrays");
-                pDeleteVertexArrays = (delegate* unmanaged<int, uint*, void>)Resolve("glDeleteVertexArrays");
+                pBindVertexArray = BindGlProc09(Resolve("glBindVertexArray"));
+                pDrawElementsBaseVertex = BindGlProc32(Resolve("glDrawElementsBaseVertex"));
+                pGenVertexArrays = BindGlProc33(Resolve("glGenVertexArrays"));
+                pDeleteVertexArrays = BindGlProc33(Resolve("glDeleteVertexArrays"));
             }
         }
 
-        private delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, uint, void> drawIndexedInstances;
+        private GlProc53 drawIndexedInstances;
 
         internal bool LoadMultisampleFunctions(string suffix)
         {
             if (blitFramebuffer != null) return true;
             try
             {
-                renderbufferStorageMultisample = (delegate* unmanaged<GLEnum, int, GLEnum, int, int, void>)Resolve("glRenderbufferStorageMultisample" + suffix);
-                getRenderbufferParameter = (delegate* unmanaged<GLEnum, GLEnum, int*, void>)Resolve("glGetRenderbufferParameteriv");
-                blitFramebuffer = (delegate* unmanaged<int, int, int, int, int, int, int, int, ClearBufferMask, GLEnum, void>)Resolve("glBlitFramebuffer" + suffix);
+                renderbufferStorageMultisample = BindGlProc50(Resolve("glRenderbufferStorageMultisample" + suffix));
+                getRenderbufferParameter = BindGlProc51(Resolve("glGetRenderbufferParameteriv"));
+                blitFramebuffer = BindGlProc52(Resolve("glBlitFramebuffer" + suffix));
                 return true;
             }
             catch (EntryPointNotFoundException) { return false; }
@@ -213,20 +213,20 @@ namespace WindEngine.Graphics.OpenGL.Bindings
             blitFramebuffer(0, 0, width, height, 0, 0, width, height, ClearBufferMask.ColorBufferBit, (GLEnum)0x2600); // GL_NEAREST
         internal void DrawElementsInstanced(PrimitiveType primitive, uint count, DrawElementsType type, uint instances)
         {
-            if (drawIndexedInstances == null) drawIndexedInstances = (delegate* unmanaged<PrimitiveType, uint, DrawElementsType, void*, uint, void>)Resolve("glDrawElementsInstanced");
+            if (drawIndexedInstances == null) drawIndexedInstances = BindGlProc53(Resolve("glDrawElementsInstanced"));
             drawIndexedInstances(primitive, count, type, null, instances);
         }
-        private delegate* unmanaged<uint, void> activeTexture;
-        private delegate* unmanaged<int, uint*, void> drawBuffers;
+        private GlProc09 activeTexture;
+        private GlProc33 drawBuffers;
         internal void ActiveTexture(int unit)
         {
-            if (activeTexture == null) activeTexture = (delegate* unmanaged<uint, void>)Resolve("glActiveTexture");
+            if (activeTexture == null) activeTexture = BindGlProc09(Resolve("glActiveTexture"));
             activeTexture(0x84c0u + (uint)unit);
         }
         internal void DrawBuffers(ReadOnlySpan<uint> attachments, bool extension)
         {
-            if (drawBuffers == null) drawBuffers = (delegate* unmanaged<int, uint*, void>)Resolve(extension ? "glDrawBuffersEXT" : "glDrawBuffers");
-            fixed (uint* data = attachments) drawBuffers(attachments.Length, data);
+            if (drawBuffers == null) drawBuffers = BindGlProc33(Resolve(extension ? "glDrawBuffersEXT" : "glDrawBuffers"));
+            fixed (uint* data = &BclCompat.PinReadOnly(attachments)) drawBuffers(attachments.Length, data);
         }
 
         private nint Resolve(string name)

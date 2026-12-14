@@ -80,8 +80,8 @@ namespace WindEngine.Textures.Basis.Uastc
 
             UastcEndpointValueBlock endpointsStorage = new();
             UastcWeightValueBlock weightsStorage = new();
-            Span<byte> endpoints = endpointsStorage;
-            Span<byte> weights = weightsStorage;
+            Span<byte> endpoints = endpointsStorage.AsSpan();
+            Span<byte> weights = weightsStorage.AsSpan();
             UnpackEndpointAndWeightBits(
                 source,
                 ref bitOffset,
@@ -157,7 +157,7 @@ namespace WindEngine.Textures.Basis.Uastc
             int weightMask = (1 << GetWeightBitCount(mode)) - 1;
             for (int texel = 0; texel < PatternTexelCount; texel++)
             {
-                if (!invertSubset[partitionPattern[texel]])
+                if (!invertSubset[BclCompat.ReadAt(partitionPattern,texel)])
                 {
                     continue;
                 }
@@ -180,14 +180,14 @@ namespace WindEngine.Textures.Basis.Uastc
             ReadOnlySpan<byte> endpoints,
             ReadOnlySpan<byte> weights)
         {
-            int astcBlockMode = UastcAstcBlockModes[mode];
+            int astcBlockMode = BclCompat.ReadAt(UastcAstcBlockModes,mode);
             destination[0] = (byte)astcBlockMode;
             destination[1] = (byte)(astcBlockMode >> 8);
 
             int bitPosition = AstcBlockModeBitCount;
             SetAstcBits(destination, ref bitPosition, checked((uint)(subsets - 1)), AstcPartitionCountBitCount);
 
-            int colorEndpointMode = UastcAstcColorEndpointModes[mode];
+            int colorEndpointMode = BclCompat.ReadAt(UastcAstcColorEndpointModes,mode);
             if (subsets == 1)
             {
                 SetAstcBits(destination, ref bitPosition, checked((uint)colorEndpointMode), AstcColorEndpointModeBitCount);
@@ -204,7 +204,7 @@ namespace WindEngine.Textures.Basis.Uastc
 
             int totalPlanes = GetPlaneCount(mode);
             int totalWeights = totalPlanes == 2 ? PatternTexelCount * 2 : PatternTexelCount;
-            int weightRange = UastcAstcWeightRanges[mode];
+            int weightRange = BclCompat.ReadAt(UastcAstcWeightRanges,mode);
             AstcIntegerSequenceRange weightSequence = AstcIntegerSequenceRanges[weightRange];
             if (weightSequence.Trits != 0 || weightSequence.Quints != 0)
             {
@@ -234,7 +234,7 @@ namespace WindEngine.Textures.Basis.Uastc
             for (int i = 0; i < totalWeights; i++)
             {
                 int weightBitPosition = 128 - bitsPerWeight - i * bitsPerWeight;
-                uint reversedWeight = ReverseLowBits(weights[i], bitsPerWeight);
+                uint reversedWeight = ReverseLowBits(BclCompat.ReadAt(weights,i), bitsPerWeight);
                 SetAstcBits(destination, ref weightBitPosition, reversedWeight, bitsPerWeight);
             }
         }
@@ -253,9 +253,9 @@ namespace WindEngine.Textures.Basis.Uastc
         private static int GetAstcPartitionSeed(int mode, int commonPattern) =>
             mode switch
             {
-                2 or 4 or 9 or 16 => AstcPartitionSeeds2[commonPattern],
-                3 => AstcPartitionSeeds3[commonPattern],
-                7 => AstcPartitionSeedsMode7[commonPattern],
+                2 or 4 or 9 or 16 => BclCompat.ReadAt(AstcPartitionSeeds2,commonPattern),
+                3 => BclCompat.ReadAt(AstcPartitionSeeds3,commonPattern),
+                7 => BclCompat.ReadAt(AstcPartitionSeedsMode7,commonPattern),
                 _ => 0
             };
 

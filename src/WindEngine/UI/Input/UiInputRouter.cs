@@ -173,7 +173,7 @@ public sealed class UiInputRouter
     {
         drag.Reset();
         popups.CloseTextEditMenu();
-        foreach (var kind in Enum.GetValues<UiPointerKind>()) CancelAllPointers(kind);
+        foreach (var kind in BclCompat.GetEnumValues<UiPointerKind>()) CancelAllPointers(kind);
     }
 
     public bool HandleCommand(UiCommand command)

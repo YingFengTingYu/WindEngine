@@ -64,7 +64,7 @@ internal static partial class Etc1sTranscoder
         ReadOnlySpan<int> weights = [0, 21, 43, 64];
         Span<int> used = stackalloc int[4], palette = stackalloc int[12];
         int count = 0;
-        foreach (int code in orderedCodes)
+        foreach (int code in BclCompat.ReadOnlyItems(orderedCodes))
             if ((mask & (1 << code)) != 0) used[count++] = code;
         for (int c = 0; c < components; c++)
             ReadCodebookChannel(block, c + firstComponent, palette.Slice(c * 4, 4));
@@ -87,8 +87,8 @@ internal static partial class Etc1sTranscoder
         {
             if (count == 3 && j != i) continue;
             fitWeights[0] = 0;
-            fitWeights[1] = weights[i];
-            if (count == 4) fitWeights[2] = weights[j];
+            fitWeights[1] = BclCompat.ReadAt(weights,i);
+            if (count == 4) fitWeights[2] = BclCompat.ReadAt(weights,j);
             fitWeights[count - 1] = 64;
             int sw = 0, sw2 = 0;
             for (int k = 0; k < count; k++) { sw += fitWeights[k]; sw2 += fitWeights[k] * fitWeights[k]; }

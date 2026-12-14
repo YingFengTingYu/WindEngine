@@ -130,7 +130,7 @@ namespace WindEngine.Text.Shaping
 
             for (int i = 0; i < primaryCount; i++)
             {
-                if (this.faces[i] != otherFaces[i] || GetSourceScale(i) != (otherScales.IsEmpty ? 1f : otherScales[i]))
+                if (this.faces[i] != BclCompat.ReadAt(otherFaces,i) || GetSourceScale(i) != (otherScales.IsEmpty ? 1f : BclCompat.ReadAt(otherScales,i)))
                 {
                     return false;
                 }

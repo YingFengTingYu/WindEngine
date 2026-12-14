@@ -25,7 +25,7 @@ namespace WindEngine.Input
 
         public void SetSystem(MouseCursorType type)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             CursorRequest next = new(type, default, 0, 0, 0, 0);
             this.apply(next);
             this.request = next;
@@ -35,7 +35,7 @@ namespace WindEngine.Input
 
         public void SetCustom(ResourceId id, MouseCursorType fallback, int width, int height, int hotSpotX, int hotSpotY)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             if (width < 1 || height < 1 || hotSpotX < 0 || hotSpotY < 0 || hotSpotX >= width || hotSpotY >= height)
             {
                 throw new ArgumentOutOfRangeException(nameof(width), "Invalid cursor dimensions or hot spot.");
@@ -72,7 +72,7 @@ namespace WindEngine.Input
 
         public void Refresh()
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             apply(request);
         }
 

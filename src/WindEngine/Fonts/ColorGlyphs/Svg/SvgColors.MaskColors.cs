@@ -68,10 +68,10 @@ internal static partial class SvgColors
         float hue = interpolation.IsPolar ? InterpolateMaskHue(from.Z, to.Z, t, interpolation.Hue) : 0;
         for (int i = 0; i < 4; i++)
         {
-            if (float.IsNaN(from[i])) from[i] = ZeroMissing(to[i]);
-            if (float.IsNaN(to[i])) to[i] = from[i];
+            if (float.IsNaN(BclCompat.Component(from, i))) BclCompat.SetComponent(ref from, i, ZeroMissing(BclCompat.Component(to, i)));
+            if (float.IsNaN(BclCompat.Component(to, i))) BclCompat.SetComponent(ref to, i, BclCompat.Component(from, i));
         }
-        float alpha = float.Lerp(from.W, to.W, t);
+        float alpha = BclCompat.Lerp(from.W, to.W, t);
         if (alpha == 0) return default;
         var mixed = V3.Lerp(RgbChannels(from) * from.W, RgbChannels(to) * to.W, t) / alpha;
         if (interpolation.IsPolar) mixed.Z = hue;
@@ -116,7 +116,7 @@ internal static partial class SvgColors
     private static int ChannelIndex(ReadOnlySpan<CssChannel> channels, CssChannel channel)
     {
         for (int i = 0; i < channels.Length; i++)
-            if (channels[i] == channel) return i;
+            if (BclCompat.ReadAt(channels,i) == channel) return i;
         return -1;
     }
 
@@ -128,11 +128,11 @@ internal static partial class SvgColors
         // source coordinate without an individual counterpart was missing.
         bool missingSet = true;
         for (int i = 0; i < 3; i++)
-            if (ChannelIndex(targetChannels, sourceChannels[i]) < 0 && !float.IsNaN(source[i])) missingSet = false;
+            if (ChannelIndex(targetChannels, BclCompat.ReadAt(sourceChannels,i)) < 0 && !float.IsNaN(BclCompat.Component(source, i))) missingSet = false;
         for (int i = 0; i < 3; i++)
         {
-            int analogous = ChannelIndex(sourceChannels, targetChannels[i]);
-            if (analogous < 0 ? missingSet : float.IsNaN(source[analogous])) target[i] = float.NaN;
+            int analogous = ChannelIndex(sourceChannels, BclCompat.ReadAt(targetChannels,i));
+            if (analogous < 0 ? missingSet : float.IsNaN(BclCompat.Component(source, analogous))) BclCompat.SetComponent(ref target, i, float.NaN);
         }
     }
 
@@ -175,8 +175,8 @@ internal static partial class SvgColors
 
     private static V3 LinearRgb(V3 rgb) => new(LinearRgbChannel(rgb.X), LinearRgbChannel(rgb.Y), LinearRgbChannel(rgb.Z));
     private static V3 GammaRgb(V3 linear) => new(GammaRgbChannel(linear.X), GammaRgbChannel(linear.Y), GammaRgbChannel(linear.Z));
-    private static float LinearRgbChannel(float value) => MathF.CopySign(LinearChannel(MathF.Abs(value)), value);
-    private static float GammaRgbChannel(float value) => MathF.CopySign(Srgb(MathF.Abs(value)), value);
+    private static float LinearRgbChannel(float value) => BclCompat.CopySign(LinearChannel(MathF.Abs(value)), value);
+    private static float GammaRgbChannel(float value) => BclCompat.CopySign(Srgb(MathF.Abs(value)), value);
 
     // Oklab's LMS matrices composed with the linear sRGB basis.
     private static readonly MaskColorMatrix LinearRgbToOklabLms = new(
@@ -212,12 +212,12 @@ internal static partial class SvgColors
     {
         float chroma = MathF.Sqrt(linear.Y * linear.Y + linear.Z * linear.Z);
         if (chroma <= powerlessChroma) return new(linear.X, 0, float.NaN);
-        return new(linear.X, chroma, WrapHue(MathF.Atan2(linear.Z, linear.Y) / MathF.Tau));
+        return new(linear.X, chroma, WrapHue(MathF.Atan2(linear.Z, linear.Y) / BclCompat.TauF));
     }
 
     private static V3 FromPolarColor(V3 polar)
     {
-        var (sin, cos) = MathF.SinCos(polar.Z * MathF.Tau);
+        var (sin, cos) = BclCompat.SinCos(polar.Z * BclCompat.TauF);
         return new(polar.X, polar.Y * cos, polar.Y * sin);
     }
 

@@ -9,7 +9,7 @@ internal sealed partial class OpenTypeShaper
     private bool horizontalRtl;
     private Dictionary<ShapedGlyph, ShapedGlyph> cursiveParents;
 
-    private static int ValueSize(int format) => 2 * BitOperations.PopCount((uint)format);
+    private static int ValueSize(int format) => 2 * BclCompat.PopCount((uint)format);
     private void Adjust(ShapedGlyph glyph, FontTable table, int at, int format)
     {
         if ((format & 1) != 0) { glyph.X += table.I16(at); at += 2; }

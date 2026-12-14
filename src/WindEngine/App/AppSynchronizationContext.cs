@@ -12,7 +12,7 @@ namespace WindEngine.App
 
         public override void Post(SendOrPostCallback callback, object state)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            BclCompat.ThrowIfNull(callback);
             // Native shutdown may outlive an external I/O operation. A retired context must
             // never execute its continuation on the pool or touch already released graphics.
             Loop.TryPost(() => callback(state));
@@ -20,13 +20,13 @@ namespace WindEngine.App
 
         public override void Send(SendOrPostCallback callback, object state)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            BclCompat.ThrowIfNull(callback);
             if (!Loop.CheckAccess())
             {
                 throw new NotSupportedException("Cross-thread Send is not supported. Await AppLoop.InvokeAsync instead.");
             }
 
-            ObjectDisposedException.ThrowIf(Loop.Lifetime.IsCancellationRequested, Loop);
+            BclCompat.ThrowIfDisposed(Loop.Lifetime.IsCancellationRequested, Loop);
             Loop.Invoke(() => callback(state));
         }
 

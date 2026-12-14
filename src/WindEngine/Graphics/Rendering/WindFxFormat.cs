@@ -79,7 +79,7 @@ namespace WindEngine.Graphics.Rendering
         {
             ReadOnlySpan<byte> bytes = Data.Span;
             int length = bytes.Length;
-            while (length > 0 && bytes[length - 1] == 0)
+            while (length > 0 && BclCompat.ReadAt(bytes,length - 1) == 0)
             {
                 length--;
             }
@@ -169,7 +169,7 @@ namespace WindEngine.Graphics.Rendering
 
         public static byte[] Write(WindFxDocument document)
         {
-            ArgumentNullException.ThrowIfNull(document);
+            BclCompat.ThrowIfNull(document);
             ValidateDocument(document);
             List<WindFxShaderDto> shaderDtos = [];
             using MemoryStream payloadStream = new();

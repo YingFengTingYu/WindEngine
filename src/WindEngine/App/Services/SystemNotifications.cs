@@ -37,7 +37,7 @@ public sealed class SystemNotifications : IDisposable
     /// <summary>Replace this app's WindEngine reminders. An empty list cancels pending delivery.</summary>
     public async Task<bool> ReplaceAsync(IEnumerable<LocalNotification> reminders)
     {
-        ArgumentNullException.ThrowIfNull(reminders);
+        BclCompat.ThrowIfNull(reminders);
         if (replace == null || disposed) return false;
         var items = reminders.ToArray();
         var ids = new HashSet<string>(StringComparer.Ordinal);

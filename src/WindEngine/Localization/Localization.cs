@@ -86,11 +86,11 @@ namespace WindEngine
             IReadOnlyDictionary<string, ResourceId[]> tablesByCulture,
             LocalizationFallback fallback = null, NumberFormatInfo numberFormat = null)
         {
-            ArgumentNullException.ThrowIfNull(tablesByCulture);
+            BclCompat.ThrowIfNull(tablesByCulture);
             var available = new Dictionary<string, (string Culture, ResourceId[] Tables)>(StringComparer.Ordinal);
             foreach (var (culture, tableIds) in tablesByCulture)
             {
-                ArgumentNullException.ThrowIfNull(tableIds);
+                BclCompat.ThrowIfNull(tableIds);
                 string tag = LocalizationFallback.NormalizeRequired(culture, nameof(tablesByCulture));
                 if (!available.TryAdd(tag, (culture, tableIds)))
                     throw new ArgumentException($"Duplicate localization culture '{culture}'.", nameof(tablesByCulture));
@@ -130,7 +130,7 @@ namespace WindEngine
         private void SetCultureCore(string culture, ResourceId[] tableIds, NumberFormatInfo numberFormat,
             string[] tableTags, string[] candidates)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(culture);
+            BclCompat.ThrowIfNullOrWhiteSpace(culture);
             NumberFormatInfo nextNumberFormat = numberFormat == null ? GetNumberFormat(culture) : NumberFormatInfo.ReadOnly(numberFormat);
             List<ResourceLease<LocalizationTable>> next = new();
             try

@@ -83,8 +83,8 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
         public bool SupportsAssetTexture(string encoding,IReadOnlyList<AssetMip> mips)
         {
-            if (TextureFormatInfo.IsPvrtc1(encoding) && (!System.Numerics.BitOperations.IsPow2(mips[0].Width) ||
-                !System.Numerics.BitOperations.IsPow2(mips[0].Height))) return false;
+            if (TextureFormatInfo.IsPvrtc1(encoding) && (!BclCompat.IsPow2(mips[0].Width) ||
+                !BclCompat.IsPow2(mips[0].Height))) return false;
             if (encoding.StartsWith("bc", StringComparison.Ordinal))
                 for (int i = 0; i < Math.Min(2, mips.Count); i++)
                     if ((((mips[i].Width | mips[i].Height) << i) & 3) != 0) return false;
@@ -93,7 +93,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
         public unsafe DeviceImage CreateAssetTexture(string encoding,IReadOnlyList<AssetMip> mips,ReadOnlyMemory<byte> data)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             var first = mips[0];
             var image = new WebGLDeviceImage(this,first.Width,first.Height);
             var texture = AssignTexture(image,false,false);
@@ -103,7 +103,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                 for (int i = 0; i < mips.Count; i++)
                 {
                     var m = mips[i];
-                    fixed (byte* ptr = data.Span.Slice(checked((int)m.Offset),m.Length))
+                    fixed (byte* ptr = &BclCompat.PinReadOnly(data.Span.Slice(checked((int)m.Offset),m.Length)))
                         if (!host.UploadAssetMip(texture.Id,encoding,i,mips.Count,m.Width,m.Height,(nint)ptr,m.Length))
                             throw new InvalidOperationException($"WebGL texture upload failed for {encoding} mip {i}.");
                 }
@@ -197,7 +197,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
         internal void SetRawImageData(DeviceImage image, Rect? destination, uint format, ReadOnlySpan<byte> data)
         {
-            ArgumentNullException.ThrowIfNull(image);
+            BclCompat.ThrowIfNull(image);
             WebGLTexture texture = PrepareRawTexture(image, destination, out Rect rect);
             if (rect.Width <= 0 || rect.Height <= 0)
             {
@@ -209,8 +209,8 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
         internal void SetRawImageData(DeviceImage image, Rect? destination, uint format, byte[] data)
         {
-            ArgumentNullException.ThrowIfNull(image);
-            ArgumentNullException.ThrowIfNull(data);
+            BclCompat.ThrowIfNull(image);
+            BclCompat.ThrowIfNull(data);
             SetRawImageData(image, destination, format, data.AsSpan());
         }
 
@@ -364,12 +364,12 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
             ConfigureBatch(target, textureId: 0, drawMode, WebGLPrimitiveType.Triangles, WebGLShaderType.Standard, clip);
             VertexColor vertexColor = ToVertexColor(color, drawMode == (int)DrawMode.Additive);
-            Point origin = points[0];
+            Point origin = BclCompat.ReadAt(points,0);
             for (int i = 1; i + 1 < count; i++)
             {
                 AddColorPoint(target, origin.X + tx, origin.Y + ty, vertexColor);
-                AddColorPoint(target, points[i].X + tx, points[i].Y + ty, vertexColor);
-                AddColorPoint(target, points[i + 1].X + tx, points[i + 1].Y + ty, vertexColor);
+                AddColorPoint(target, BclCompat.ReadAt(points,i).X + tx, BclCompat.ReadAt(points,i).Y + ty, vertexColor);
+                AddColorPoint(target, BclCompat.ReadAt(points,i + 1).X + tx, BclCompat.ReadAt(points,i + 1).Y + ty, vertexColor);
             }
 
             MarkTargetWritten(target);
@@ -413,7 +413,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                 return;
             }
 
-            (double sin, double cos) = Math.SinCos(rotation);
+            (double sin, double cos) = BclCompat.SinCos(rotation);
             double[,] points =
             {
                 {
@@ -690,7 +690,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
             SubmitPendingDraws();
             bool uploaded;
-            fixed (byte* dataPointer = data)
+            fixed (byte* dataPointer = &BclCompat.PinReadOnly(data))
             {
                 uploaded = this.host.UploadTexture(texture.Id, texture.Width, texture.Height, format, (nint)dataPointer, data.Length, uploadRegion.X, uploadRegion.Y, uploadRegion.Width, uploadRegion.Height);
             }
@@ -1036,12 +1036,12 @@ namespace WindEngine.Graphics.OpenGL.WebGL
         {
             ConfigureBatch(target, textureId: 0, drawMode, WebGLPrimitiveType.Triangles, WebGLShaderType.Standard, clip);
             VertexColor vertexColor = ToVertexColor(color, drawMode == (int)DrawMode.Additive);
-            AddVertex(quad[0], quad[1], 0f, 0f, vertexColor);
-            AddVertex(quad[2], quad[3], 0f, 0f, vertexColor);
-            AddVertex(quad[4], quad[5], 0f, 0f, vertexColor);
-            AddVertex(quad[0], quad[1], 0f, 0f, vertexColor);
-            AddVertex(quad[4], quad[5], 0f, 0f, vertexColor);
-            AddVertex(quad[6], quad[7], 0f, 0f, vertexColor);
+            AddVertex(BclCompat.ReadAt(quad,0), BclCompat.ReadAt(quad,1), 0f, 0f, vertexColor);
+            AddVertex(BclCompat.ReadAt(quad,2), BclCompat.ReadAt(quad,3), 0f, 0f, vertexColor);
+            AddVertex(BclCompat.ReadAt(quad,4), BclCompat.ReadAt(quad,5), 0f, 0f, vertexColor);
+            AddVertex(BclCompat.ReadAt(quad,0), BclCompat.ReadAt(quad,1), 0f, 0f, vertexColor);
+            AddVertex(BclCompat.ReadAt(quad,4), BclCompat.ReadAt(quad,5), 0f, 0f, vertexColor);
+            AddVertex(BclCompat.ReadAt(quad,6), BclCompat.ReadAt(quad,7), 0f, 0f, vertexColor);
             MarkTargetWritten(target);
         }
 

@@ -23,7 +23,7 @@ namespace WindEngine.Audio.Devices
             long version;
             lock (gate)
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                BclCompat.ThrowIfDisposed(disposed, this);
                 if (suspended || opening || capture != null) throw new InvalidOperationException("Microphone unavailable while inactive, opening or recording.");
                 if (Open == null) throw new PlatformNotSupportedException("The host has no microphone input.");
                 opening = true;
@@ -51,7 +51,7 @@ namespace WindEngine.Audio.Devices
         {
             lock (gate)
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                BclCompat.ThrowIfDisposed(disposed, this);
                 return capture?.Read(destination) ?? 0;
             }
         }
@@ -93,7 +93,7 @@ namespace WindEngine.Audio.Devices
         private int head, count;
         public MicrophoneBuffer(int capacity)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+            BclCompat.ThrowIfNegativeOrZero(capacity);
             samples = new short[capacity];
         }
 

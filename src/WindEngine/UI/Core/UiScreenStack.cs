@@ -55,7 +55,7 @@ internal sealed class UiScreenStack
     internal UiScreenNodeHandle Add(UiNode node, Action updating, Action<Rect> viewportChanged,
         Action<KeyCode> keyDown, Action<TextCharacter> keyChar, Func<bool> visible, Func<bool> disabled, Func<bool> mouse)
     {
-        ArgumentNullException.ThrowIfNull(node);
+        BclCompat.ThrowIfNull(node);
         pages.Find(page => page.RootNode == node)?.Dispose();
         if (pages.Exists(page => page.RootNode == node))
             throw new InvalidOperationException("The screen was registered again during removal.");

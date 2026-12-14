@@ -40,8 +40,8 @@ internal sealed partial class ColorGlyphPaint : IFontGlyphPaint
             }
             int ix = (int)MathF.Floor(x), iy = (int)MathF.Floor(y);
             int Pixel(int u, int v) => (uint)u < glyph.Width && (uint)v < glyph.Height ? mask[v * glyph.Width + u] : 0;
-            return float.Lerp(float.Lerp(Pixel(ix, iy), Pixel(ix + 1, iy), x - ix),
-                float.Lerp(Pixel(ix, iy + 1), Pixel(ix + 1, iy + 1), x - ix), y - iy) / 255f;
+            return BclCompat.Lerp(BclCompat.Lerp(Pixel(ix, iy), Pixel(ix + 1, iy), x - ix),
+                BclCompat.Lerp(Pixel(ix, iy + 1), Pixel(ix + 1, iy + 1), x - ix), y - iy) / 255f;
         }
     }
     private readonly FontFace face;

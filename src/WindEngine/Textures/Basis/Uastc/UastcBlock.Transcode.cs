@@ -67,18 +67,18 @@ namespace WindEngine.Textures.Basis.Uastc
                 return true;
             }
 
-            block.Bc1Hint0 = BasisModeHasBc1Hint0[mode] != 0 && ReadBits(source, ref bitOffset, 1) != 0;
-            block.Bc1Hint1 = BasisModeHasBc1Hint1[mode] != 0 && ReadBits(source, ref bitOffset, 1) != 0;
+            block.Bc1Hint0 = BclCompat.ReadAt(BasisModeHasBc1Hint0,mode) != 0 && ReadBits(source, ref bitOffset, 1) != 0;
+            block.Bc1Hint1 = BclCompat.ReadAt(BasisModeHasBc1Hint1,mode) != 0 && ReadBits(source, ref bitOffset, 1) != 0;
             block.Etc1Flip = ReadBits(source, ref bitOffset, 1) != 0;
             block.Etc1Differential = ReadBits(source, ref bitOffset, 1) != 0;
             block.Etc1Intensity0 = checked((byte)ReadBits(source, ref bitOffset, 3));
             block.Etc1Intensity1 = checked((byte)ReadBits(source, ref bitOffset, 3));
-            if (BasisModeHasEtc1Bias[mode] != 0)
+            if (BclCompat.ReadAt(BasisModeHasEtc1Bias,mode) != 0)
             {
                 block.Etc1Bias = checked((byte)ReadBits(source, ref bitOffset, 5));
             }
 
-            if (BasisModeHasAlpha[mode] != 0)
+            if (BclCompat.ReadAt(BasisModeHasAlpha,mode) != 0)
             {
                 block.Etc2Hints = checked((byte)ReadBits(source, ref bitOffset, 8));
             }
@@ -114,8 +114,8 @@ namespace WindEngine.Textures.Basis.Uastc
                 break;
             }
 
-            Span<byte> endpoints = block.Endpoints;
-            Span<byte> weights = block.Weights;
+            Span<byte> endpoints = block.Endpoints.AsSpan();
+            Span<byte> weights = block.Weights.AsSpan();
             UnpackEndpointAndWeightBits(
                 source,
                 ref bitOffset,
@@ -141,7 +141,7 @@ namespace WindEngine.Textures.Basis.Uastc
             }
 
             Rgba8Block pixelsStorage = new();
-            Span<Rgba8> pixels = pixelsStorage;
+            Span<Rgba8> pixels = pixelsStorage.AsSpan();
             if (block.Mode != SolidColorMode)
             {
                 DecodeBasisPixels(source, pixels);
@@ -156,7 +156,7 @@ namespace WindEngine.Textures.Basis.Uastc
             ReadOnlySpan<Rgba8> pixels,
             Span<byte> destination)
         {
-            if (BasisModeHasAlpha[block.Mode] == 0 || block.Mode == SolidColorMode)
+            if (BclCompat.ReadAt(BasisModeHasAlpha,block.Mode) == 0 || block.Mode == SolidColorMode)
             {
                 byte alpha = block.Mode == SolidColorMode ? block.SolidColor.Alpha : byte.MaxValue;
                 destination[0] = alpha;
@@ -169,8 +169,8 @@ namespace WindEngine.Textures.Basis.Uastc
             int maximum = byte.MinValue;
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                minimum = Math.Min(minimum, pixels[i].Alpha);
-                maximum = Math.Max(maximum, pixels[i].Alpha);
+                minimum = Math.Min(minimum, BclCompat.ReadAt(pixels,i).Alpha);
+                maximum = Math.Max(maximum, BclCompat.ReadAt(pixels,i).Alpha);
             }
 
             if (minimum == maximum)
@@ -188,8 +188,8 @@ namespace WindEngine.Textures.Basis.Uastc
                 throw new InvalidDataException("Invalid UASTC ETC2 alpha hint.");
             }
 
-            int range = EtcTables.EacModifiers[table * 8 + 7] - EtcTables.EacModifiers[table * 8 + 3];
-            float interpolation = (float)-EtcTables.EacModifiers[table * 8 + 3] / range;
+            int range = BclCompat.ReadAt(EtcTables.EacModifiers,table * 8 + 7) - BclCompat.ReadAt(EtcTables.EacModifiers,table * 8 + 3);
+            float interpolation = (float)-BclCompat.ReadAt(EtcTables.EacModifiers,table * 8 + 3) / range;
             int center = checked((int)MathF.Round(minimum + (maximum - minimum) * interpolation));
             destination[0] = checked((byte)Math.Clamp(center, 0, 255));
             destination[1] = checked((byte)((multiplier << 4) | table));
@@ -197,13 +197,13 @@ namespace WindEngine.Textures.Basis.Uastc
             Span<int> values = stackalloc int[8];
             for (int i = 0; i < 8; i++)
             {
-                values[i] = Math.Clamp(center + EtcTables.EacModifiers[table * 8 + i] * multiplier, 0, 255);
+                values[i] = Math.Clamp(center + BclCompat.ReadAt(EtcTables.EacModifiers,table * 8 + i) * multiplier, 0, 255);
             }
 
             ulong selectors = 0;
             for (int i = 0; i < BasisBlockPixelCount; i++)
             {
-                int alpha = pixels[(i & 3) * 4 + (i >> 2)].Alpha;
+                int alpha = BclCompat.ReadAt(pixels,(i & 3) * 4 + (i >> 2)).Alpha;
                 int best = 0;
                 int bestPackedError = int.MaxValue;
                 for (int selector = 0; selector < 8; selector++)
@@ -271,7 +271,7 @@ namespace WindEngine.Textures.Basis.Uastc
                 for (int i = 0; i < 8; i++)
                 {
                     GetBasisEtc1Coordinate(flip, subset, i, out int x, out int y);
-                    Rgba8 color = pixels[y * 4 + x];
+                    Rgba8 color = BclCompat.ReadAt(pixels,y * 4 + x);
                     red += color.Red;
                     green += color.Green;
                     blue += color.Blue;
@@ -282,7 +282,7 @@ namespace WindEngine.Textures.Basis.Uastc
                     checked((byte)((green * limit + 1020) / (8 * 255))),
                     checked((byte)((blue * limit + 1020) / (8 * 255))),
                     0);
-                blockColors[subset] = BasisModeHasEtc1Bias[block.Mode] != 0
+                blockColors[subset] = BclCompat.ReadAt(BasisModeHasEtc1Bias,block.Mode) != 0
                     ? ApplyBasisEtc1Bias(average, block.Etc1Bias, limit, subset)
                     : average;
             }
@@ -357,12 +357,12 @@ namespace WindEngine.Textures.Basis.Uastc
                 for (int i = 0; i < 8; i++)
                 {
                     GetBasisEtc1Coordinate(flip, subset, i, out int x, out int y);
-                    Rgba8 color = pixels[y * 4 + x];
+                    Rgba8 color = BclCompat.ReadAt(pixels,y * 4 + x);
                     int sourceLuminance = color.Red * 108 + color.Green * 366 + color.Blue * 38;
                     int comparisonIndex = (sourceLuminance < threshold01 ? 1 : 0) +
                         (sourceLuminance < threshold12 ? 1 : 0) +
                         (sourceLuminance < threshold23 ? 1 : 0);
-                    int selector = BasisEtc1SelectorTranslation[comparisonIndex];
+                    int selector = BclCompat.ReadAt(BasisEtc1SelectorTranslation,comparisonIndex);
                     int bit = x * 4 + y;
                     lowMask |= checked((ushort)((selector & 1) << bit));
                     highMask |= checked((ushort)((selector >> 1) << bit));
@@ -401,7 +401,7 @@ namespace WindEngine.Textures.Basis.Uastc
                     29 => subset != 0 ? 1 : 0,
                     30 => subset != 0 ? -1 : 0,
                     31 => subset != 0 ? 0 : 1,
-                    _ => (bias / divisors[component]) % 3 - 1
+                    _ => (bias / BclCompat.ReadAt(divisors,component)) % 3 - 1
                 };
 
                 int value = components[component];
@@ -446,11 +446,33 @@ namespace WindEngine.Textures.Basis.Uastc
         private static byte Expand4(int value) => checked((byte)(value | value << 4));
         private static byte Expand5(int value) => checked((byte)((value << 3) | (value >> 2)));
 
+#if NETSTANDARD2_1
+        [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct Rgba8Block
+        {
+            private Rgba8 element0, element1, element2, element3, element4, element5, element6, element7;
+            private Rgba8 element8, element9, element10, element11, element12, element13, element14, element15;
+
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<Rgba8> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, BasisBlockPixelCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly global::System.ReadOnlySpan<Rgba8> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), BasisBlockPixelCount);
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public ref Rgba8 this[int index] => ref AsSpan()[index];
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public global::System.Span<Rgba8> this[global::System.Range range] => AsSpan()[range];
+        }
+#else
         [InlineArray(BasisBlockPixelCount)]
         private struct Rgba8Block
         {
             private Rgba8 element0;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public Span<Rgba8> AsSpan() => this;
+            [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+            public readonly ReadOnlySpan<Rgba8> AsReadOnlySpan() => this;
         }
+#endif
 
         private struct BasisUastcBlock
         {

@@ -33,7 +33,7 @@ internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
                 if (lastDocument != offset)
                 {
                     var document = list.Bytes.Slice(offset, list.U32(at + 8));
-                    if (document.Length > 1 && document.Span[0] == 31 && document.Span[1] == 139) document = Gunzip(document.Span);
+                    if (document.Length > 1 && BclCompat.ReadAt(document.Span,0) == 31 && BclCompat.ReadAt(document.Span,1) == 139) document = Gunzip(document.Span);
                     using var input = new ReadOnlyMemoryStream(document);
                     using var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 4 * 1024 * 1024 });
                     var parsed = XElement.Load(reader, LoadOptions.PreserveWhitespace);
@@ -55,8 +55,8 @@ internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
     // RFC 1952 wraps raw Deflate. Use the same bounded managed inflater as the PNG reader.
     private static unsafe byte[] Gunzip(ReadOnlySpan<byte> source)
     {
-        if (source.Length < 18 || source[2] != 8 || (source[3] & 0xe0) != 0) throw new InvalidDataException("Invalid SVG gzip header.");
-        int flags = source[3], at = 10, end = source.Length - 8;
+        if (source.Length < 18 || BclCompat.ReadAt(source,2) != 8 || (BclCompat.ReadAt(source,3) & 0xe0) != 0) throw new InvalidDataException("Invalid SVG gzip header.");
+        int flags = BclCompat.ReadAt(source,3), at = 10, end = source.Length - 8;
         if ((flags & 4) != 0) at += 2 + BinaryPrimitives.ReadUInt16LittleEndian(source[at..]);
         for (int mask = 8; mask <= 16; mask <<= 1)
             if ((flags & mask) != 0)
@@ -69,7 +69,7 @@ internal sealed class SvgGlyphTable(OpenTypeTables tables, int unitsPerEm)
         int length = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(source[^4..]));
         if (at >= end || length is <= 0 or > 4 * 1024 * 1024) throw new InvalidDataException("Invalid SVG gzip size.");
         byte[] bytes = new byte[length];
-        fixed (byte* compressed = source[at..end], output = bytes)
+        fixed (byte* compressed = &BclCompat.PinReadOnly(source[at..end]), output = bytes)
             if (StbImage.stbi_zlib_decode_noheader_buffer((sbyte*)output, length, (sbyte*)compressed, end - at) != length)
                 throw new InvalidDataException("Invalid SVG Deflate payload.");
         uint crc = uint.MaxValue;

@@ -50,7 +50,7 @@ internal static class ParagraphComposer
                 string fitting = string.Empty;
                 bool FitsEllipsis(int end)
                 {
-                    string candidate = string.Concat(text.AsSpan(range.Start, end - range.Start), "…");
+                    string candidate = BclCompat.Concat(text.AsSpan(range.Start, end - range.Start), "…");
                     var candidateContext = new BidiText(prefix + candidate,
                         paragraphDirection: paragraph.IsRightToLeft(range.Start) ? TextParagraphDirection.RightToLeft : TextParagraphDirection.LeftToRight,
                         features: features.Window(paragraphStart, end - paragraphStart));

@@ -17,7 +17,7 @@ public static class AssetBasisTexture
     /// <param name="opaque">Set only if the input can be treated as opaque for an RGB-only target.</param>
     public static (byte[] Bytes, AssetMip[] Mips) Transcode(ReadOnlyMemory<byte> ktx2, string target, bool opaque = false)
     {
-        ArgumentNullException.ThrowIfNull(target);
+        BclCompat.ThrowIfNull(target);
         var (encoding, mips) = BasisContainer.Describe(ktx2.Span);
         target = TextureFormatInfo.CanonicalName(target);
         var format = BasisCapabilities.Parse(target);
@@ -25,7 +25,7 @@ public static class AssetBasisTexture
         var info = new AssetTextureInfo(encoding, opaque ? "opaque" : "unknown", "linear", mips);
         BasisCapabilities.Validate(info, format);
         var levels = TextureLayout.PackedLevels(target, mips, out int length);
-        var bytes = GC.AllocateUninitializedArray<byte>(length);
+        var bytes = BclCompat.AllocateUninitializedArray<byte>(length);
         BasisTranscoder.Transcode(ktx2.Span, info, format, levels, bytes);
         return (bytes, levels);
     }

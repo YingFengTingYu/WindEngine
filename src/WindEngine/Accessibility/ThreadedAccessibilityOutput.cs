@@ -160,7 +160,7 @@ namespace WindEngine
                         Monitor.Wait(this.gate, 40);
                     }
 
-                    if (Stopwatch.GetElapsedTime(started) > TimeSpan.FromSeconds(30))
+                    if (BclCompat.GetElapsedTime(started) > TimeSpan.FromSeconds(30))
                     {
                         throw new TimeoutException("Speech initialization timed out.");
                     }

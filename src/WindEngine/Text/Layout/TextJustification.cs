@@ -30,7 +30,7 @@ namespace WindEngine.Text.Layout
                     }
                     // Never put space inside a ligature or between a mark and its base.
                     if (hi - lo < 2) continue;
-                    for (int i = LowerBound(candidates, start + lo + 1); i < candidates.Length && candidates[i] < start + hi; i++)
+                    for (int i = LowerBound(candidates, start + lo + 1); i < candidates.Length && BclCompat.ReadAt(candidates,i) < start + hi; i++)
                         blocked[i] = true;
                 }
 
@@ -39,7 +39,7 @@ namespace WindEngine.Text.Layout
             for (int i = 0; i < candidates.Length; i++)
             {
                 if (blocked[i]) continue;
-                int offset = candidates[i] - start;
+                int offset = BclCompat.ReadAt(candidates,i) - start;
                 while (next < cells.Length && cells[next].End <= offset) next++;
                 if (next == cells.Length) break;
                 if (next > 0 && cells[next].Start >= offset && (gaps.Count == 0 || gaps[^1].OwnerStart != cells[next - 1].Start))

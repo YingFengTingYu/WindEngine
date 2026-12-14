@@ -77,12 +77,12 @@ internal static partial class SvgSelectors
                 int start = at;
                 string type = Identifier(input, ref at);
                 if (type != null) specificity.Types++;
-                else if (input[at] == '*') at++;
+                else if (BclCompat.ReadAt(input,at) == '*') at++;
                 var tests = new List<SelectorTest>();
-                while (at < input.Length && input[at] is '#' or '.' or '[' or ':')
+                while (at < input.Length && BclCompat.ReadAt(input,at) is '#' or '.' or '[' or ':')
                 {
                     if (tests.Count >= SelectorPartLimit) return null;
-                    char kind = input[at++];
+                    char kind = BclCompat.ReadAt(input,at++);
                     var test = ReadSimpleSelector(input, ref at, depth, kind, out var weight);
                     if (test == null) return null;
                     tests.Add(test);
@@ -96,7 +96,7 @@ internal static partial class SvgSelectors
 
                 bool whitespace = SkipCssSpaces(input, ref at);
                 if (at == input.Length) break;
-                relation = input[at] switch
+                relation = BclCompat.ReadAt(input,at) switch
                 {
                     '>' => Relation.Child,
                     '+' => Relation.Adjacent,
@@ -196,7 +196,7 @@ internal static partial class SvgSelectors
     private static bool SkipCssSpaces(ReadOnlySpan<char> input, ref int at)
     {
         int start = at;
-        while (at < input.Length && CssSpace(input[at])) at++;
+        while (at < input.Length && CssSpace(BclCompat.ReadAt(input,at))) at++;
         return at != start;
     }
 
@@ -205,13 +205,13 @@ internal static partial class SvgSelectors
         int start = at;
         if (at == input.Length) return null;
         if (!IdentifierStart(input, at) &&
-            (input[at] != '-' || at + 1 == input.Length || input[at + 1] != '-' && !IdentifierStart(input, at + 1)))
+            (BclCompat.ReadAt(input,at) != '-' || at + 1 == input.Length || BclCompat.ReadAt(input,at + 1) != '-' && !IdentifierStart(input, at + 1)))
             return null;
 
         StringBuilder decoded = null;
         while (at < input.Length)
         {
-            char c = input[at];
+            char c = BclCompat.ReadAt(input,at);
             if (c == '\\' && ValidEscape(input, at))
             {
                 (decoded ??= new()).Append(input[start..at]);
@@ -226,11 +226,11 @@ internal static partial class SvgSelectors
 
     private static string CssString(ReadOnlySpan<char> input, ref int at)
     {
-        char quote = input[at++];
+        char quote = BclCompat.ReadAt(input,at++);
         var decoded = new StringBuilder();
         while (at < input.Length)
         {
-            char c = input[at];
+            char c = BclCompat.ReadAt(input,at);
             if (c == quote) { at++; return decoded.ToString(); }
             if (CssNewline(c)) return null;
             if (c != '\\') { decoded.Append(c); at++; continue; }
@@ -239,7 +239,7 @@ internal static partial class SvgSelectors
             else
             {
                 at += 2;
-                if (input[at - 1] == '\r' && at < input.Length && input[at] == '\n') at++;
+                if (BclCompat.ReadAt(input,at - 1) == '\r' && at < input.Length && BclCompat.ReadAt(input,at) == '\n') at++;
             }
         }
         return null;
@@ -248,25 +248,25 @@ internal static partial class SvgSelectors
     private static void ReadEscape(ReadOnlySpan<char> input, ref int at, StringBuilder decoded)
     {
         at++;
-        if (!Uri.IsHexDigit(input[at]))
+        if (!Uri.IsHexDigit(BclCompat.ReadAt(input,at)))
         {
-            decoded.Append(input[at++]);
+            decoded.Append(BclCompat.ReadAt(input,at++));
             return;
         }
         int scalar = 0, digits = 0;
-        while (at < input.Length && digits++ < 6 && Uri.IsHexDigit(input[at]))
-            scalar = scalar * 16 + Uri.FromHex(input[at++]);
-        if (at < input.Length && CssSpace(input[at]))
+        while (at < input.Length && digits++ < 6 && Uri.IsHexDigit(BclCompat.ReadAt(input,at)))
+            scalar = scalar * 16 + Uri.FromHex(BclCompat.ReadAt(input,at++));
+        if (at < input.Length && CssSpace(BclCompat.ReadAt(input,at)))
         {
-            if (input[at++] == '\r' && at < input.Length && input[at] == '\n') at++;
+            if (BclCompat.ReadAt(input,at++) == '\r' && at < input.Length && BclCompat.ReadAt(input,at) == '\n') at++;
         }
         decoded.Append(scalar != 0 && Rune.IsValid(scalar) ? char.ConvertFromUtf32(scalar) : "\ufffd");
     }
 
     private static bool IdentifierStart(ReadOnlySpan<char> input, int at) =>
-        NameStart(input[at]) || input[at] == '\\' && ValidEscape(input, at);
+        NameStart(BclCompat.ReadAt(input,at)) || BclCompat.ReadAt(input,at) == '\\' && ValidEscape(input, at);
 
-    private static bool ValidEscape(ReadOnlySpan<char> input, int at) => at + 1 < input.Length && !CssNewline(input[at + 1]);
+    private static bool ValidEscape(ReadOnlySpan<char> input, int at) => at + 1 < input.Length && !CssNewline(BclCompat.ReadAt(input,at + 1));
     private static bool NameStart(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or '_' or >= '\u0080';
     private static bool CssNewline(char c) => c is '\n' or '\r' or '\f';
     internal static bool CssSpace(char c) => c is ' ' or '\t' || CssNewline(c);
@@ -280,7 +280,7 @@ internal static partial class SvgSelectors
         {
             SkipCssSpaces(tokens, ref at);
             int start = at;
-            while (at < tokens.Length && !CssSpace(tokens[at])) at++;
+            while (at < tokens.Length && !CssSpace(BclCompat.ReadAt(tokens,at))) at++;
             if (CssEquals(tokens[start..at], name, ignoreCase)) return true;
         }
         return false;

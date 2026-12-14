@@ -3,25 +3,25 @@ namespace WindEngine.Graphics.OpenGL.Bindings;
 public sealed unsafe partial class OpenGLApi
 {
     private const GLEnum Rgba8Image = (GLEnum)0x8058;
-    private delegate* unmanaged<uint, uint, uint, void> dispatchCompute;
-    private delegate* unmanaged<uint, void> memoryBarrier;
-    private delegate* unmanaged<uint, uint, int, byte, int, GLEnum, GLEnum, void> bindImageTexture;
-    private delegate* unmanaged<GLEnum, int, GLEnum, int, int, void> texStorage2D;
-    private delegate* unmanaged<GLEnum, nint, nint, uint, void*> mapBufferRange;
-    private delegate* unmanaged<GLEnum, byte> unmapBuffer;
-    private delegate* unmanaged<GLEnum, uint, int*, void> getIntegerIndexed;
+    private GlProc31 dispatchCompute;
+    private GlProc09 memoryBarrier;
+    private GlProc54 bindImageTexture;
+    private GlProc50 texStorage2D;
+    private GlProc55 mapBufferRange;
+    private GlProc56 unmapBuffer;
+    private GlProc57 getIntegerIndexed;
 
     internal bool TryInitializeCompute()
     {
         try
         {
-            dispatchCompute = (delegate* unmanaged<uint, uint, uint, void>)Resolve("glDispatchCompute");
-            memoryBarrier = (delegate* unmanaged<uint, void>)Resolve("glMemoryBarrier");
-            bindImageTexture = (delegate* unmanaged<uint, uint, int, byte, int, GLEnum, GLEnum, void>)Resolve("glBindImageTexture");
-            texStorage2D = (delegate* unmanaged<GLEnum, int, GLEnum, int, int, void>)Resolve("glTexStorage2D");
-            mapBufferRange = (delegate* unmanaged<GLEnum, nint, nint, uint, void*>)Resolve("glMapBufferRange");
-            unmapBuffer = (delegate* unmanaged<GLEnum, byte>)Resolve("glUnmapBuffer");
-            getIntegerIndexed = (delegate* unmanaged<GLEnum, uint, int*, void>)Resolve("glGetIntegeri_v");
+            dispatchCompute = BindGlProc31(Resolve("glDispatchCompute"));
+            memoryBarrier = BindGlProc09(Resolve("glMemoryBarrier"));
+            bindImageTexture = BindGlProc54(Resolve("glBindImageTexture"));
+            texStorage2D = BindGlProc50(Resolve("glTexStorage2D"));
+            mapBufferRange = BindGlProc55(Resolve("glMapBufferRange"));
+            unmapBuffer = BindGlProc56(Resolve("glUnmapBuffer"));
+            getIntegerIndexed = BindGlProc57(Resolve("glGetIntegeri_v"));
             return true;
         }
         catch (EntryPointNotFoundException)

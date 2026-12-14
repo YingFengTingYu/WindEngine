@@ -10,8 +10,8 @@ public sealed class PixelBuffer
 
     public PixelBuffer(int width, int height)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        BclCompat.ThrowIfNegativeOrZero(width);
+        BclCompat.ThrowIfNegativeOrZero(height);
         Width = width;
         Height = height;
         Pixels = new int[checked(width * height)];
@@ -19,7 +19,7 @@ public sealed class PixelBuffer
 
     public Span<int> Row(int y)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)y, (uint)Height);
+        BclCompat.ThrowIfGreaterThanOrEqual((uint)y, (uint)Height);
         return Pixels.AsSpan(y * Width, Width);
     }
 

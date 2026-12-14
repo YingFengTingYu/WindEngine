@@ -22,7 +22,7 @@ public sealed class ResourcePayload : IDisposable
     /// <summary>The factory must return a new, readable and seekable stream for each caller.</summary>
     public static ResourcePayload FromStreamFactory(Func<Stream> openRead, Action release = null)
     {
-        ArgumentNullException.ThrowIfNull(openRead);
+        BclCompat.ThrowIfNull(openRead);
         return new ResourcePayload(ReadOnlyMemory<byte>.Empty, release) { openStream = openRead };
     }
 
@@ -41,7 +41,7 @@ public sealed class ResourcePayload : IDisposable
     /// <summary>Opens an independent cursor. Transient loaders must finish reading before returning.</summary>
     public Stream OpenRead()
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        BclCompat.ThrowIfDisposed(Volatile.Read(ref disposed) != 0, this);
         if (openStream == null) return new ReadOnlyMemoryStream(Bytes);
         var cursor = openStream() ?? throw new IOException("The resource stream factory returned null.");
         if (cursor.CanRead && cursor.CanSeek) return cursor;
@@ -52,14 +52,14 @@ public sealed class ResourcePayload : IDisposable
     /// <summary>Read the remaining bytes from a caller-owned stream.</summary>
     public static ResourcePayload ReadFrom(Stream input)
     {
-        ArgumentNullException.ThrowIfNull(input);
+        BclCompat.ThrowIfNull(input);
         if (!input.CanSeek)
         {
             using var copy = new MemoryStream();
             input.CopyTo(copy);
             return new(copy.GetBuffer().AsMemory(0, checked((int)copy.Length)));
         }
-        var bytes = GC.AllocateUninitializedArray<byte>(checked((int)(input.Length - input.Position)));
+        var bytes = BclCompat.AllocateUninitializedArray<byte>(checked((int)(input.Length - input.Position)));
         input.ReadExactly(bytes);
         return new(bytes);
     }

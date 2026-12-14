@@ -154,7 +154,7 @@ namespace WindEngine.Audio.Decoding
         private static int GetOutputFrameCount(long sourceFrames, int sourceRate, int targetRate, int channels)
         {
             double frames = Math.Ceiling(sourceFrames * (double)targetRate / sourceRate);
-            if (frames < 0 || frames > Array.MaxLength / channels)
+            if (frames < 0 || frames > BclCompat.MaxArrayLength / channels)
             {
                 throw new InvalidDataException("The decoded sound is too large.");
             }

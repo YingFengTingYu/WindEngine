@@ -115,7 +115,7 @@ internal static partial class Etc1sTranscoder
 
     private static void TranscodeAlpha(ReadOnlySpan<byte> input, Span<byte> output, EacEntry[] cache)
     {
-        int green = input[1] >> 3, intensity = input[3] >> 5, key = green * 8 + intensity;
+        int green = BclCompat.ReadAt(input,1) >> 3, intensity = BclCompat.ReadAt(input,3) >> 5, key = green * 8 + intensity;
         ref var entry = ref cache[key];
         if (entry.ScaleTable == 0)
         {
@@ -128,11 +128,11 @@ internal static partial class Etc1sTranscoder
                     for (int code = 0; code < 4; code++)
                     {
                         int selector = code < 2 ? code+2 : 3-code;
-                        int value = Math.Clamp(center + EtcTables.Modifiers[intensity*4+selector],0,255);
+                        int value = Math.Clamp(center + BclCompat.ReadAt(EtcTables.Modifiers,intensity*4+selector),0,255);
                         int distance = int.MaxValue, closest = 0;
                         for (int k = 0; k < 8; k++)
                         {
-                            int d = Math.Abs(Math.Clamp(center+EtcTables.EacModifiers[table*8+k]*scale,0,255)-value);
+                            int d = Math.Abs(Math.Clamp(center+BclCompat.ReadAt(EtcTables.EacModifiers,table*8+k)*scale,0,255)-value);
                             if (d < distance) { distance = d; closest = k; }
                         }
                         error += distance*distance;

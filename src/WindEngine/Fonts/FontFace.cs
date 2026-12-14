@@ -122,7 +122,7 @@ namespace WindEngine.Fonts
 
         private void EnsureActive()
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
             this.buffer.EnsureGeneration(this.generation);
         }
 

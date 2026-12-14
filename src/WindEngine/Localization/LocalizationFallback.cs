@@ -49,7 +49,7 @@ public sealed class LocalizationFallback
     /// <summary>Returns candidates in lookup order, including configured defaults, with no duplicates.</summary>
     public IReadOnlyList<string> GetCandidates(IEnumerable<string> preferences)
     {
-        ArgumentNullException.ThrowIfNull(preferences);
+        BclCompat.ThrowIfNull(preferences);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<string>();
         foreach (string preference in preferences)
@@ -67,7 +67,7 @@ public sealed class LocalizationFallback
     /// <summary>Returns the first available culture using the caller's original spelling, or null if none matches.</summary>
     public string FindBestMatch(IEnumerable<string> preferences, IEnumerable<string> availableCultures)
     {
-        ArgumentNullException.ThrowIfNull(availableCultures);
+        BclCompat.ThrowIfNull(availableCultures);
         var available = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string culture in availableCultures)
             available.TryAdd(NormalizeRequired(culture, nameof(availableCultures)), culture);
@@ -103,7 +103,7 @@ public sealed class LocalizationFallback
         string tag = value.Trim().Replace('_', '-').ToLowerInvariant();
         if (tag.Length > 255) return null;
         string[] parts = tag.Split('-');
-        if (parts[0].Any(c => !char.IsAsciiLetter(c)) || parts.Any(p => p.Length is < 1 or > 8 || p.Any(c => !char.IsAsciiLetterOrDigit(c))))
+        if (parts[0].Any(c => !BclCompat.IsAsciiLetter(c)) || parts.Any(p => p.Length is < 1 or > 8 || p.Any(c => !BclCompat.IsAsciiLetterOrDigit(c))))
             return null;
         // Extensions such as u-nu-arab describe formatting preferences, not
         // a translation catalogue. Private-use and grandfathered primary tags

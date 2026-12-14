@@ -60,8 +60,8 @@ public sealed class Viewport
 
         int designWidth = options?.DesignWidth ?? Math.Max(1, logicalWidth);
         int designHeight = options?.DesignHeight ?? Math.Max(1, logicalHeight);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(designWidth);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(designHeight);
+        BclCompat.ThrowIfNegativeOrZero(designWidth);
+        BclCompat.ThrowIfNegativeOrZero(designHeight);
         double xRatio = (double)width / designWidth, yRatio = (double)height / designHeight;
         double uniform = mode switch
         {

@@ -53,7 +53,7 @@ internal static class TextureUploadPlanner
         var mips = info.Mips;
         if (source is "etc1s" or "uastc")
         {
-            foreach (var target in BasisCapabilities.ColorCandidates(info))
+            foreach (var target in BclCompat.ReadOnlyItems(BasisCapabilities.ColorCandidates(info)))
             {
                 string name = BasisCapabilities.Name(target);
                 if (BasisCapabilities.Supports(info, target) && SupportsLayout(driver, info, name)) return name;

@@ -71,7 +71,7 @@ namespace WindEngine.Graphics.Rendering
 
         private RenderTargetBinding SingleTarget(Image target)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            BclCompat.ThrowIfDisposed(disposed, this);
             if (target == null) return RenderTargetBinding.Screen;
             var binding = new RenderTargetBinding(target);
             binding.Validate(RenderDevice);
@@ -161,9 +161,9 @@ namespace WindEngine.Graphics.Rendering
         /// Multisampled targets accept GPU drawing and expose their resolved color via normal sampling and readback.</remarks>
         public DeviceImage CreateSceneRenderTarget(int width, int height, bool enableMsaa = false)
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
+            BclCompat.ThrowIfNegativeOrZero(width);
+            BclCompat.ThrowIfNegativeOrZero(height);
             int requestedSamples = enableMsaa ? IMultisampleRenderTargetDriver.SampleCount : 1;
             DeviceImage multisampled = enableMsaa && GraphicsDriver is IMultisampleRenderTargetDriver driver
                 ? driver.TryCreateMultisampleRenderTarget(width, height) : null;
@@ -183,8 +183,8 @@ namespace WindEngine.Graphics.Rendering
 
         private RenderTargetBinding ColorTargets(Image first, Image second, Image[] additional)
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
-            ArgumentNullException.ThrowIfNull(additional);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
+            BclCompat.ThrowIfNull(additional);
             var binding = new RenderTargetBinding([first, second, .. additional]);
             binding.Validate(RenderDevice);
             return binding;

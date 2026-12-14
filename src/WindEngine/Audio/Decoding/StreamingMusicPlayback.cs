@@ -45,7 +45,7 @@ internal abstract class StreamingMusicPlayback(Func<double> volume, int outputRa
 
     protected override void SeekForPlay(int order)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        BclCompat.ThrowIfDisposed(disposed, this);
         if ((position != 0 || phase != 0 || !hasCurrent) && !Seek(0))
             throw new InvalidDataException("Could not restart music.");
     }

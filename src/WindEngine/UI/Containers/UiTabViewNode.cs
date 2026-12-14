@@ -45,7 +45,7 @@ public sealed class UiTabViewNode : UiPanelNode
 
     public UiButtonNode AddTab(string title, UiNode page)
     {
-        ArgumentNullException.ThrowIfNull(page);
+        BclCompat.ThrowIfNull(page);
         if (page.Parent != null || page.ContainsNode(this)) throw new ArgumentException("Supply a detached page.", nameof(page));
         var tab = strip.Add(new TabButton(page) { Text = title, Font = Font, Layout = new UiLayoutSpec { MinWidth = 48, MinHeight = 28 } });
         tabs.Add(tab);

@@ -11,11 +11,11 @@ internal sealed class UiLayoutContext
     private sealed class Watch(Font font)
     {
         internal int Version = font.MetricsVersion;
-        internal readonly HashSet<UiNode> Nodes = new(ReferenceEqualityComparer.Instance);
+        internal readonly HashSet<UiNode> Nodes = new(BclCompat.ReferenceComparer);
     }
 
-    private readonly Dictionary<Font, Watch> watches = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<UiNode, List<Font>> dependencies = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Font, Watch> watches = new(BclCompat.ReferenceComparer);
+    private readonly Dictionary<UiNode, List<Font>> dependencies = new(BclCompat.ReferenceComparer);
     private readonly Action<Font> collect;
     private UiServices services;
     private DictionaryLineBreaks breaks;

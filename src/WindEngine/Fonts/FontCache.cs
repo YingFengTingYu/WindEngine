@@ -21,8 +21,8 @@ namespace WindEngine.Fonts
 
         internal FontCache(RenderContext context, int paletteIndex = 0, int metricCapacity = 8192)
         {
-            ArgumentNullException.ThrowIfNull(context);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(metricCapacity);
+            BclCompat.ThrowIfNull(context);
+            BclCompat.ThrowIfNegativeOrZero(metricCapacity);
             Sources = new(SyncRoot, paletteIndex, InvalidateFaces);
             Metrics = new(SyncRoot, metricCapacity);
             Atlas = new(context, SyncRoot);
@@ -52,7 +52,7 @@ namespace WindEngine.Fonts
         {
             lock (SyncRoot)
             {
-                ObjectDisposedException.ThrowIf(this.disposed, this);
+                BclCompat.ThrowIfDisposed(this.disposed, this);
                 foreach (ShapingRun run in this.runs)
                 {
                     if (run.Language == language && run.Fallbacks == fallbacks && FontFeatureSettings.Match(run.Features, features) && run.Matches(runFaces, pixels, spacing, legacy, sourceScales))

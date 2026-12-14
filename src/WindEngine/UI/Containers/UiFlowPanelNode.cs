@@ -16,8 +16,8 @@ public abstract class UiFlowPanelNode : UiPanelNode
     }
 
     public UiThickness Padding { get => padding; set { if (padding == value) return; padding = value; InvalidateMeasure(); } }
-    public float RowSpacing { get => rowSpacing; set { ArgumentOutOfRangeException.ThrowIfNegative(value); if (rowSpacing == value) return; rowSpacing = value; InvalidateMeasure(); } }
-    public float ColumnSpacing { get => columnSpacing; set { ArgumentOutOfRangeException.ThrowIfNegative(value); if (columnSpacing == value) return; columnSpacing = value; InvalidateMeasure(); } }
+    public float RowSpacing { get => rowSpacing; set { BclCompat.ThrowIfNegative(value); if (rowSpacing == value) return; rowSpacing = value; InvalidateMeasure(); } }
+    public float ColumnSpacing { get => columnSpacing; set { BclCompat.ThrowIfNegative(value); if (columnSpacing == value) return; columnSpacing = value; InvalidateMeasure(); } }
 
     // Zero packs items at their desired widths. Positive counts divide the row into equal cells.
     protected abstract int GetColumns(float width);
@@ -75,7 +75,7 @@ public sealed class UiGridPanelNode : UiFlowPanelNode
 {
     private int columns;
     private float minimumColumnWidth = 64;
-    public int Columns { get => columns; set { ArgumentOutOfRangeException.ThrowIfNegative(value); if (columns == value) return; columns = value; InvalidateMeasure(); } }
+    public int Columns { get => columns; set { BclCompat.ThrowIfNegative(value); if (columns == value) return; columns = value; InvalidateMeasure(); } }
     public float MinimumColumnWidth
     {
         get => minimumColumnWidth;

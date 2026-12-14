@@ -160,9 +160,9 @@ namespace WindEngine.Fonts.Rasterization
                 for (int q = 0; q < length; q++)
                 {
                     int i = start + q * stride;
-                    float previous = input[q == 0 ? i : i - stride];
-                    float next = input[q == length - 1 ? i : i + stride];
-                    output[i] = (previous + input[i] * 2f + next) * 0.25f;
+                    float previous = BclCompat.ReadAt(input,q == 0 ? i : i - stride);
+                    float next = BclCompat.ReadAt(input,q == length - 1 ? i : i + stride);
+                    output[i] = (previous + BclCompat.ReadAt(input,i) * 2f + next) * 0.25f;
                 }
             }
         }

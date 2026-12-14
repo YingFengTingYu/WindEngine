@@ -136,8 +136,8 @@ internal sealed class UiTextEditMenu : UiPanelNode
         float width = Math.Min(available, touch ? MathF.Max(308, total) : MathF.Max(132, widest));
         if (!touch) return (width, buttons.Length);
 
-        Array.Clear(rowWidths);
-        Array.Clear(rowCounts);
+        BclCompat.Clear(rowWidths);
+        BclCompat.Clear(rowCounts);
         int row = 0;
         for (int i = 0; i < buttons.Length; i++)
         {

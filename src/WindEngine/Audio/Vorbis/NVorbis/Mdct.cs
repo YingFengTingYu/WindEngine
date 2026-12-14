@@ -40,17 +40,17 @@ namespace NVorbis
                 int k, k2;
                 for (k = k2 = 0; k < _n4; ++k, k2 += 2)
                 {
-                    (double sineA, double cosineA) = Math.SinCos(4 * k * M_PI / n);
+                    (double sineA, double cosineA) = BclCompat.SinCos(4 * k * M_PI / n);
                     _a[k2] = (float)cosineA;
                     _a[k2 + 1] = (float)-sineA;
-                    (double sineB, double cosineB) = Math.SinCos((k2 + 1) * M_PI / n / 2);
+                    (double sineB, double cosineB) = BclCompat.SinCos((k2 + 1) * M_PI / n / 2);
                     _b[k2] = (float)cosineB * .5f;
                     _b[k2 + 1] = (float)sineB * .5f;
                 }
 
                 for (k = k2 = 0; k < _n8; ++k, k2 += 2)
                 {
-                    (double sineC, double cosineC) = Math.SinCos(2 * (k2 + 1) * M_PI / n);
+                    (double sineC, double cosineC) = BclCompat.SinCos(2 * (k2 + 1) * M_PI / n);
                     _c[k2] = (float)cosineC;
                     _c[k2 + 1] = (float)-sineC;
                 }

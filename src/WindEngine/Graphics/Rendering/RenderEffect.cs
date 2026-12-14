@@ -34,7 +34,7 @@ namespace WindEngine.Graphics.Rendering
 
         public bool LoadFromMemory(ReadOnlyMemory<byte> data, string sourceFileName = null, string dataFormat = "windfx")
         {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            BclCompat.ThrowIfDisposed(IsDisposed, this);
             if (!WindFxDocument.TryRead(data, out WindFxDocument document, out string error))
             {
                 LastError = error;
@@ -69,11 +69,32 @@ namespace WindEngine.Graphics.Rendering
         public RenderTargetBinding Context { get; }
     }
 
+#if NETSTANDARD2_1
+    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+#else
     [InlineArray(Capacity)]
+#endif
     public struct RenderEffectParameterSnapshot
     {
         public const int Capacity = 64;
+#if NETSTANDARD2_1
+        private float element0, element1, element2, element3, element4, element5, element6, element7;
+        private float element8, element9, element10, element11, element12, element13, element14, element15;
+        private float element16, element17, element18, element19, element20, element21, element22, element23;
+        private float element24, element25, element26, element27, element28, element29, element30, element31;
+        private float element32, element33, element34, element35, element36, element37, element38, element39;
+        private float element40, element41, element42, element43, element44, element45, element46, element47;
+        private float element48, element49, element50, element51, element52, element53, element54, element55;
+        private float element56, element57, element58, element59, element60, element61, element62, element63;
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public Span<float> AsSpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateSpan(ref element0, Capacity);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public readonly ReadOnlySpan<float> AsReadOnlySpan() => global::System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref global::System.Runtime.CompilerServices.Unsafe.AsRef(in element0), Capacity);
+        [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+        public ref float this[int index] => ref AsSpan()[index];
+#else
         private float element;
+#endif
         internal RenderEffectParameterSnapshot(ReadOnlySpan<float> source)
         {
             if (source.Length > Capacity)
@@ -82,7 +103,11 @@ namespace WindEngine.Graphics.Rendering
             }
 
             this = default;
+#if NETSTANDARD2_1
+            source.CopyTo(AsSpan());
+#else
             source.CopyTo(this);
+#endif
         }
     }
 
@@ -255,7 +280,7 @@ namespace WindEngine.Graphics.Rendering
                 throw new ArgumentException("A three-component vector is required.", nameof(value));
             }
 
-            SetParameter(parameterName, [value[0], value[1], value[2], 1f]);
+            SetParameter(parameterName, [BclCompat.ReadAt(value,0), BclCompat.ReadAt(value,1), BclCompat.ReadAt(value,2), 1f]);
         }
 
         public void SetVector4(string parameterName, ReadOnlySpan<float> value)
@@ -408,7 +433,7 @@ namespace WindEngine.Graphics.Rendering
 
         private void ThrowIfDisposed()
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
         }
     }
 
@@ -543,8 +568,8 @@ namespace WindEngine.Graphics.Rendering
         public override void SetTexture(string parameterName, Image image)
         {
             ThrowIfDisposed();
-            ArgumentException.ThrowIfNullOrWhiteSpace(parameterName);
-            if (image != null) ObjectDisposedException.ThrowIf(image.IsDisposed, image);
+            BclCompat.ThrowIfNullOrWhiteSpace(parameterName);
+            if (image != null) BclCompat.ThrowIfDisposed(image.IsDisposed, image);
             if (!definition.WindFx.Parameters.Any(p => p.Type == WindFxParameterType.Texture && p.Name == parameterName) &&
                 !this.techniques.Any(technique => technique.Passes.Any(pass => pass.PixelShader?.Parameters.Any(
                 parameter => parameter.Type == WindFxParameterType.Texture && parameter.Name == parameterName) == true)))
@@ -556,7 +581,7 @@ namespace WindEngine.Graphics.Rendering
         public override void SetParameter(string parameterName, ReadOnlySpan<float> values)
         {
             ThrowIfDisposed();
-            ArgumentException.ThrowIfNullOrWhiteSpace(parameterName);
+            BclCompat.ThrowIfNullOrWhiteSpace(parameterName);
             this.parameters.SetParameter(parameterName, values);
             this.activePass?.UpdateParameters(this.parameters);
         }
@@ -767,7 +792,7 @@ namespace WindEngine.Graphics.Rendering
 
         private void ThrowIfDisposed()
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
+            BclCompat.ThrowIfDisposed(this.disposed, this);
         }
 
         private sealed record CompiledTechnique(WindFxTechnique Definition, IReadOnlyList<RenderEffectPass> Passes, bool IsValid);

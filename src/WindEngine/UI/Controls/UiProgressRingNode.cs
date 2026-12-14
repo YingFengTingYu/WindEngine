@@ -70,8 +70,8 @@ namespace WindEngine.UI.Controls
             float inner = Math.Max(0f, radius - Thickness);
             for (int i = 0; i < SegmentCount; i++)
             {
-                float start = (i - SegmentCount / 4) * MathF.Tau / SegmentCount;
-                float end = start + MathF.Tau / SegmentCount;
+                float start = (i - SegmentCount / 4) * BclCompat.TauF / SegmentCount;
+                float end = start + BclCompat.TauF / SegmentCount;
                 segment[0] = At(start, radius);
                 segment[1] = At(end, radius);
                 segment[2] = At(end, inner);

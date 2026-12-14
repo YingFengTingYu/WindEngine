@@ -100,7 +100,7 @@ internal static class AstcBlockPacker
 
     private static bool IsValidEndpointRange(int range) =>
         (AstcIntegerSequenceRanges[range].Trits == 0 && AstcIntegerSequenceRanges[range].Quints == 0)
-        || AstcEndpointUnquantizationCByRange[range] != 0;
+        || BclCompat.ReadAt(AstcEndpointUnquantizationCByRange,range) != 0;
 
     private static int UnquantAstcEndpointValue(int packedValue, int range)
     {
@@ -140,7 +140,7 @@ internal static class AstcBlockPacker
         }
 
         var a = (packedBits & 1) != 0 ? 511 : 0;
-        var c = AstcEndpointUnquantizationCByRange[range];
+        var c = BclCompat.ReadAt(AstcEndpointUnquantizationCByRange,range);
         var d = trits != 0 ? packedTrits : packedQuints;
         var b = 0;
         var bString = AstcEndpointUnquantizationBLayoutByRange[range];
@@ -198,7 +198,7 @@ internal static class AstcBlockPacker
         {
             for (int i = 0; i < valueCount; i++)
             {
-                SetAstcBits(destination, ref bitPosition, values[i], sequence.Bits);
+                SetAstcBits(destination, ref bitPosition, BclCompat.ReadAt(values,i), sequence.Bits);
             }
 
             return;
@@ -235,11 +235,11 @@ internal static class AstcBlockPacker
         ReadOnlySpan<int> multipliers = [1, 3, 9, 27, 81];
         for (int i = 0; i < 5; i++)
         {
-            trits += (values[i] >> packedBitCount) * multipliers[i];
-            bits[i] = values[i] & bitMask;
+            trits += (BclCompat.ReadAt(values,i) >> packedBitCount) * BclCompat.ReadAt(multipliers,i);
+            bits[i] = BclCompat.ReadAt(values,i) & bitMask;
         }
 
-        int encodedTrits = AstcTritEncode[trits];
+        int encodedTrits = BclCompat.ReadAt(AstcTritEncode,trits);
         uint first = checked((uint)(
             bits[0]
             | ExtractAstcBits(encodedTrits, 0, 1) << packedBitCount
@@ -269,11 +269,11 @@ internal static class AstcBlockPacker
         ReadOnlySpan<int> multipliers = [1, 5, 25];
         for (int i = 0; i < 3; i++)
         {
-            quints += (values[i] >> packedBitCount) * multipliers[i];
-            bits[i] = values[i] & bitMask;
+            quints += (BclCompat.ReadAt(values,i) >> packedBitCount) * BclCompat.ReadAt(multipliers,i);
+            bits[i] = BclCompat.ReadAt(values,i) & bitMask;
         }
 
-        int encodedQuints = AstcQuintEncode[quints];
+        int encodedQuints = BclCompat.ReadAt(AstcQuintEncode,quints);
         uint packed = checked((uint)(
             bits[0]
             | ExtractAstcBits(encodedQuints, 0, 2) << packedBitCount
@@ -342,7 +342,7 @@ internal static class AstcBlockPacker
     internal static void PackEtc1sAstcSolid(Span<byte> dst, ReadOnlySpan<byte> endpoints)
     {
         dst.Clear();
-        PackAstcSolidBlock(dst, endpoints[0], endpoints[2], endpoints[4], endpoints[6]);
+        PackAstcSolidBlock(dst, BclCompat.ReadAt(endpoints,0), BclCompat.ReadAt(endpoints,2), BclCompat.ReadAt(endpoints,4), BclCompat.ReadAt(endpoints,6));
     }
 
     internal static void PackEtc1sAstcWeights(Span<byte> dst, ReadOnlySpan<byte> endpoints,
@@ -366,7 +366,7 @@ internal static class AstcBlockPacker
         }
         for (int i = 0; i < weights.Length; i++)
         {
-            int weight = weights[i];
+            int weight = BclCompat.ReadAt(weights,i);
             if (!binary) weight = (weight & 1) << 1 | weight >> 1;
             bit = 128 - (i + 1) * bitsPerWeight;
             SetAstcBits(dst, ref bit, (uint)weight, bitsPerWeight);

@@ -91,10 +91,10 @@ internal static partial class Etc1sTranscoder
 
     private static void ReadPaletteColors(ReadOnlySpan<byte> block, Span<PaletteColor> colors)
     {
-        int r = Expand5(block[0] >> 3), g = Expand5(block[1] >> 3), b = Expand5(block[2] >> 3);
+        int r = Expand5(BclCompat.ReadAt(block,0) >> 3), g = Expand5(BclCompat.ReadAt(block,1) >> 3), b = Expand5(BclCompat.ReadAt(block,2) >> 3);
         for (int code = 0; code < 4; code++)
         {
-            int m = Modifier(block[3] >> 5, code);
+            int m = Modifier(BclCompat.ReadAt(block,3) >> 5, code);
             colors[code] = new(ClampByte(r + m), ClampByte(g + m), ClampByte(b + m), 255);
         }
     }
@@ -103,9 +103,9 @@ internal static partial class Etc1sTranscoder
         Span<PaletteColor> pairs, Span<byte> counts, out uint packedAlphaSelectors)
     {
         uint bits = BinaryPrimitives.ReadUInt32BigEndian(alpha[4..]);
-        int g = Expand5(alpha[1] >> 3);
+        int g = Expand5(BclCompat.ReadAt(alpha,1) >> 3);
         Span<int> levels = stackalloc int[4];
-        for (int i = 0; i < 4; i++) levels[i] = ClampByte(g + Modifier(alpha[3] >> 5, i));
+        for (int i = 0; i < 4; i++) levels[i] = ClampByte(g + Modifier(BclCompat.ReadAt(alpha,3) >> 5, i));
         packedAlphaSelectors = 0;
         counts.Clear();
         bool opaque = true;
@@ -117,7 +117,7 @@ internal static partial class Etc1sTranscoder
             counts[ReadSelector(colorSelectors, i) | (code << 2)]++;
         }
         if (opaque) return false;
-        for (int i = 0; i < 16; i++) pairs[i] = colors[i & 3] with { A = levels[i >> 2] };
+        for (int i = 0; i < 16; i++) pairs[i] = BclCompat.ReadAt(colors,i & 3) with { A = levels[i >> 2] };
         return true;
     }
 
@@ -131,13 +131,13 @@ internal static partial class Etc1sTranscoder
         int first = -1, second = 0, far = -1, minAlpha = 255, maxAlpha = 0;
         for (int i = 0; i < colors.Length; i++)
         {
-            if (counts[i] == 0) continue;
-            minAlpha = Math.Min(minAlpha, colors[i].A);
-            maxAlpha = Math.Max(maxAlpha, colors[i].A);
+            if (BclCompat.ReadAt(counts,i) == 0) continue;
+            minAlpha = Math.Min(minAlpha, BclCompat.ReadAt(colors,i).A);
+            maxAlpha = Math.Max(maxAlpha, BclCompat.ReadAt(colors,i).A);
             for (int j = 0; j <= i; j++)
             {
-                if (counts[j] == 0) continue;
-                int d = colors[i].Distance(colors[j]);
+                if (BclCompat.ReadAt(counts,j) == 0) continue;
+                int d = BclCompat.ReadAt(colors,i).Distance(BclCompat.ReadAt(colors,j));
                 if (d > far) { first = i; second = j; far = d; }
             }
         }
@@ -147,8 +147,8 @@ internal static partial class Etc1sTranscoder
         // Endpoints may have different precisions. Try the palette axis in both directions.
         for (int direction = 0; direction < 2; direction++)
         {
-            PaletteColor a = colors[direction == 0 ? first : second];
-            PaletteColor b = colors[direction == 0 ? second : first];
+            PaletteColor a = BclCompat.ReadAt(colors,direction == 0 ? first : second);
+            PaletteColor b = BclCompat.ReadAt(colors,direction == 0 ? second : first);
             if (format == PalettePack.PvrtcTransparent && minAlpha == 0)
             {
                 // Transparent PVRTC2 endpoint B cannot represent zero alpha.
@@ -190,8 +190,8 @@ internal static partial class Etc1sTranscoder
         int error = 0;
         for (int i = 0; i < colors.Length; i++)
         {
-            if (counts[i] == 0) continue;
-            var color = colors[i];
+            if (BclCompat.ReadAt(counts,i) == 0) continue;
+            var color = BclCompat.ReadAt(colors,i);
             int best = color.Distance(a), selector = 0;
             int distance = color.Distance(p1);
             if (distance < best) { best = distance; selector = 1; }
@@ -199,7 +199,7 @@ internal static partial class Etc1sTranscoder
             if (distance < best) { best = distance; selector = 2; }
             distance = color.Distance(b);
             if (distance < best) { best = distance; selector = 3; }
-            error += best * counts[i];
+            error += best * BclCompat.ReadAt(counts,i);
             map[i] = (byte)selector;
         }
         return error;
@@ -213,10 +213,10 @@ internal static partial class Etc1sTranscoder
         Vector4 ac = default, bc = default;
         for (int i = 0; i < colors.Length; i++)
         {
-            if (counts[i] == 0) continue;
-            int w = weights[map[i]], v = 8 - w, n = counts[i];
+            if (BclCompat.ReadAt(counts,i) == 0) continue;
+            int w = BclCompat.ReadAt(weights,BclCompat.ReadAt(map,i)), v = 8 - w, n = BclCompat.ReadAt(counts,i);
             aa += n * v * v; ab += n * w * v; bb += n * w * w;
-            var c = colors[i];
+            var c = BclCompat.ReadAt(colors,i);
             var pixel = new Vector4(c.R, c.G, c.B, c.A);
             ac += (8 * n * v) * pixel;
             bc += (8 * n * w) * pixel;
@@ -265,7 +265,7 @@ internal static partial class Etc1sTranscoder
         uint b = (second & 31) | ((second >> 1) & 0x7FE0);
         uint srcSels = BinaryPrimitives.ReadUInt32LittleEndian(bc[4..]), selectors = 0;
         ReadOnlySpan<byte> order = [0, 3, 1, 2];
-        for (int i = 0; i < 16; i++) selectors |= (uint)order[(int)(srcSels >> (2 * i) & 3)] << (2 * i);
+        for (int i = 0; i < 16; i++) selectors |= (uint)BclCompat.ReadAt(order,(int)(srcSels >> (2 * i) & 3)) << (2 * i);
         if (((selectors >> 1) & 1) != (g0 ^ g1))
         {
             (a, b) = (b, a);

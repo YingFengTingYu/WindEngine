@@ -17,7 +17,7 @@ namespace WindEngine.Audio.Mixing
             float blockGain = UpdateGain(input[..sampleCount], frameCount);
             for (int i = 0; i < sampleCount; i++)
             {
-                float sample = float.IsFinite(input[i]) ? input[i] * blockGain : 0f;
+                float sample = float.IsFinite(BclCompat.ReadAt(input,i)) ? BclCompat.ReadAt(input,i) * blockGain : 0f;
                 output[i] = (short)MathF.Round(Math.Clamp(sample, -PeakTarget, PeakTarget) * short.MaxValue);
             }
         }
@@ -37,7 +37,7 @@ namespace WindEngine.Audio.Mixing
             float peak = 0f;
             for (int i = 0; i < input.Length; i++)
             {
-                float sample = input[i];
+                float sample = BclCompat.ReadAt(input,i);
                 if (float.IsFinite(sample))
                 {
                     peak = Math.Max(peak, Math.Abs(sample));

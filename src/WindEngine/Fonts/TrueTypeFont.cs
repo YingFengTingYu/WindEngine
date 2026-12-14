@@ -323,7 +323,7 @@ namespace WindEngine.Fonts
 
         internal void EnsureActive()
         {
-            ObjectDisposedException.ThrowIf(!IsValid, this);
+            BclCompat.ThrowIfDisposed(!IsValid, this);
         }
 
         private ShapedLine GetLayout(ShapingRun run, string text, bool? rightToLeft = null, TextFeatureSlice ranges = default) =>
@@ -337,7 +337,7 @@ namespace WindEngine.Fonts
         /// <summary>Prepares the current layers' text layout and glyph atlas on the render thread.</summary>
         public void PrecacheText(string text)
         {
-            ArgumentNullException.ThrowIfNull(text);
+            BclCompat.ThrowIfNull(text);
             var lines = NaturalLayout(text).Lines;
             for (int row = 0; row < lines.Count; row++)
             {

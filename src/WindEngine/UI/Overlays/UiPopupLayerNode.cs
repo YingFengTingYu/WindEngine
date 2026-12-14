@@ -55,9 +55,9 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
 
     public void Show(UiInputRouter input, UiNode owner, UiNode content, UiSize size, UiPoint? screenPoint = null)
     {
-        ArgumentNullException.ThrowIfNull(input);
-        ArgumentNullException.ThrowIfNull(owner);
-        ArgumentNullException.ThrowIfNull(content);
+        BclCompat.ThrowIfNull(input);
+        BclCompat.ThrowIfNull(owner);
+        BclCompat.ThrowIfNull(content);
         if (!input.RootNode.ContainsNode(this) || !input.RootNode.ContainsNode(owner) || ContainsNode(owner))
             throw new ArgumentException("The anchor and popup layer must belong to the same page.");
         if (!float.IsFinite(size.Width) || !float.IsFinite(size.Height) || size.Width <= 0 || size.Height <= 0)

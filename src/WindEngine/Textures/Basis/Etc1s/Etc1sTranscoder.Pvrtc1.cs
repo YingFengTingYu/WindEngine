@@ -20,7 +20,7 @@ internal static partial class Etc1sTranscoder
             bool alpha = rgba && !payload.AlphaSliceData.IsEmpty;
             int stride = alpha ? 16 : 8;
             int size = checked(columns * rows * stride);
-            if (scratch == null || scratch.Length < size) scratch = GC.AllocateUninitializedArray<byte>(size);
+            if (scratch == null || scratch.Length < size) scratch = BclCompat.AllocateUninitializedArray<byte>(size);
             var blocks = scratch.AsSpan(0, size);
             decoder.Unpack(payload.RgbSliceData, columns, rows, blocks, stride, 0);
             if (alpha) decoder.Unpack(payload.AlphaSliceData, columns, rows, blocks, stride, 8);
@@ -34,7 +34,7 @@ internal static partial class Etc1sTranscoder
         out BasisPvrtc1.Color low, out BasisPvrtc1.Color high)
     {
         uint bits = BinaryPrimitives.ReadUInt32BigEndian(block[4..]);
-        int intensity = block[3] >> 5, red = Expand5(block[0] >> 3), green = Expand5(block[1] >> 3), blue = Expand5(block[2] >> 3);
+        int intensity = BclCompat.ReadAt(block,3) >> 5, red = Expand5(BclCompat.ReadAt(block,0) >> 3), green = Expand5(BclCompat.ReadAt(block,1) >> 3), blue = Expand5(BclCompat.ReadAt(block,2) >> 3);
         int mask = SelectorMask(bits), min = 255, max = -255;
         for (int i = 0; i < 4; i++)
         {
@@ -49,8 +49,8 @@ internal static partial class Etc1sTranscoder
         if (alpha)
         {
             alphaBits = BinaryPrimitives.ReadUInt32BigEndian(block[12..]);
-            a = Expand5(block[9] >> 3);
-            aIntensity = block[11] >> 5;
+            a = Expand5(BclCompat.ReadAt(block,9) >> 3);
+            aIntensity = BclCompat.ReadAt(block,11) >> 5;
             int alphaMask = SelectorMask(alphaBits);
             maxAlpha = 0;
             for (int i = 0; i < 4; i++)

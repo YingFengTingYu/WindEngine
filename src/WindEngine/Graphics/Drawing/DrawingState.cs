@@ -81,7 +81,11 @@ namespace WindEngine.Graphics.Drawing
             Current = snapshot.Parameters;
             int start = savedMultipliers.Count - snapshot.ColorCount;
             multipliers.Clear();
+#if NETSTANDARD2_1
+            for (int i = start; i < savedMultipliers.Count; i++) multipliers.Add(savedMultipliers[i]);
+#else
             multipliers.AddRange(CollectionsMarshal.AsSpan(savedMultipliers)[start..]);
+#endif
             savedMultipliers.RemoveRange(start, snapshot.ColorCount);
             UpdateColor();
         }

@@ -28,7 +28,7 @@ public static class AssetBundle
         if (!prefix[..8].SequenceEqual(Signature)) throw new InvalidDataException("Invalid Wind bundle.");
         int length = BinaryPrimitives.ReadInt32LittleEndian(prefix[8..]);
         if (length < 2 || length > MaxIndexLength || length > stream.Length - PrefixLength) throw new InvalidDataException("Invalid bundle index length.");
-        byte[] index = GC.AllocateUninitializedArray<byte>(length);
+        byte[] index = BclCompat.AllocateUninitializedArray<byte>(length);
         stream.ReadExactly(index);
         var blobs = AssetMetadata.ReadBlobs(index);
         var result = new Dictionary<string, AssetBlob>(blobs.Length, StringComparer.Ordinal);

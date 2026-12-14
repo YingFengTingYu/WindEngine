@@ -19,7 +19,7 @@ internal readonly record struct TextureFormatInfo(int BlockWidth, int BlockHeigh
         if (encoding.StartsWith("astc", StringComparison.Ordinal))
         {
             bool suffix = encoding.EndsWith("-hdr", StringComparison.Ordinal);
-            var name = suffix ? encoding.AsSpan(..^4) : encoding.AsSpan();
+            var name = suffix ? encoding.AsSpan(0, encoding.Length - 4) : encoding.AsSpan();
             for (int i = 0; i < Astc.Length; i++)
             {
                 if (!name.SequenceEqual(Astc[i].Name)) continue;
@@ -39,9 +39,9 @@ internal readonly record struct TextureFormatInfo(int BlockWidth, int BlockHeigh
 
     internal (int Pitch, int Length) Measure(int width, int height)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-        if (Twiddled && (!System.Numerics.BitOperations.IsPow2(width) || !System.Numerics.BitOperations.IsPow2(height)))
+        BclCompat.ThrowIfNegativeOrZero(width);
+        BclCompat.ThrowIfNegativeOrZero(height);
+        if (Twiddled && (!BclCompat.IsPow2(width) || !BclCompat.IsPow2(height)))
             throw new ArgumentException("PVRTC1 textures require power-of-two dimensions.");
         int row = checked(Columns(width) * BytesPerBlock);
         return (Twiddled ? 0 : row, checked(row * Rows(height)));

@@ -12,8 +12,8 @@ internal static partial class Etc1sTranscoder
 {
     private static void ReadCodebookChannel(ReadOnlySpan<byte> block, int component, Span<int> values)
     {
-        int shift = block[3] >> 5;
-        int center = Expand5(block[component] >> 3);
+        int shift = BclCompat.ReadAt(block,3) >> 5;
+        int center = Expand5(BclCompat.ReadAt(block,component) >> 3);
         for (int i = 0; i < 4; i++)
             values[i] = Math.Clamp(center + Modifier(shift, i), 0, 255);
     }
@@ -72,7 +72,7 @@ internal static partial class Etc1sTranscoder
     {
         uint bits = BinaryPrimitives.ReadUInt32BigEndian(input[4..]);
         int mask = SelectorMask(bits);
-        int endpoint = (input[component] & 0xF8) | (input[3] >> 5);
+        int endpoint = (BclCompat.ReadAt(input,component) & 0xF8) | (BclCompat.ReadAt(input,3) >> 5);
         ref int cached = ref Eac11PlaneEntries[(endpoint << 4) | mask];
         int entry = System.Threading.Volatile.Read(ref cached);
         if (entry == 0)
@@ -108,13 +108,13 @@ internal static partial class Etc1sTranscoder
                     // ETC1S values are offsets from one base. Include the native
                     // source base and two fitted bases to account for clamped palettes.
                     int mid = sum / count;
-                    int centerFit = (min + max - scale * (modifiers[3] + modifiers[7])) / 2;
+                    int centerFit = (min + max - scale * (BclCompat.ReadAt(modifiers,3) + BclCompat.ReadAt(modifiers,7))) / 2;
                     for (int candidate = 0; candidate < 3; candidate++)
                     {
                         int a = candidate == 0 ? center :
                             Math.Clamp((candidate == 1 ? mid : centerFit) / 8, 0, 255);
                         for (int i = 0; i < 8; i++)
-                            palette[i] = Math.Clamp((a << 3) + 4 + modifiers[i] * scale, 0, 2047);
+                            palette[i] = Math.Clamp((a << 3) + 4 + BclCompat.ReadAt(modifiers,i) * scale, 0, 2047);
                         int error = FitPlaneMap(values, palette, mask, out int map);
                         if (error >= best) continue;
                         best = error;
@@ -145,7 +145,7 @@ internal static partial class Etc1sTranscoder
             int closest = 0, best = int.MaxValue;
             for (int p = 0; p < palette.Length; p++)
             {
-                int distance = Math.Abs(values[code] - palette[p]);
+                int distance = Math.Abs(BclCompat.ReadAt(values,code) - BclCompat.ReadAt(palette,p));
                 if (distance < best) { best = distance; closest = p; }
             }
             total += best * best;

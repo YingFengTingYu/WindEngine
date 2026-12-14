@@ -60,9 +60,9 @@ internal static partial class SvgColors
                 if (channels.IsEmpty) throw new Unsupported();
                 channels = channels[1..];
             }
-            if (channels is not ([_, _, _] or [_, _, _, "/", _])) throw new Unsupported();
-            (first, second, third) = (channels[0], channels[1], channels[2]);
-            alpha = channels.Length == 5 ? channels[4] : null;
+            if (channels.Length != 3 && (channels.Length != 5 || BclCompat.ReadAt(channels, 3) != "/")) throw new Unsupported();
+            (first, second, third) = (BclCompat.ReadAt(channels,0), BclCompat.ReadAt(channels,1), BclCompat.ReadAt(channels,2));
+            alpha = channels.Length == 5 ? BclCompat.ReadAt(channels,4) : null;
         }
 
         float Component(string token, float full = 1, bool percentageOnly = false, float percentScale = 1)

@@ -89,7 +89,7 @@ public sealed class UiProgressBarNode : UiNode
         {
             animationStart ??= now;
             double phase = (now - animationStart.Value) % 1.6d / 1.6d;
-            animationPosition = (float)((1d - Math.Cos(phase * Math.Tau)) * 0.5d);
+            animationPosition = (float)((1d - Math.Cos(phase * BclCompat.Tau)) * 0.5d);
             InvalidateVisual();
         }
     }

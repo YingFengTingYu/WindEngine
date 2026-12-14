@@ -15,7 +15,7 @@ internal static class PixelConverter
 
         // An exclusive input may be swizzled or expanded in place. Shared bytes stay read-only.
         bool inPlace = storage.Length >= plan.Capacity && source.Equals((ReadOnlyMemory<byte>)storage[..source.Length]);
-        var data = inPlace ? storage[..plan.UploadLength] : GC.AllocateUninitializedArray<byte>(plan.UploadLength).AsMemory();
+        var data = inPlace ? storage[..plan.UploadLength] : BclCompat.AllocateUninitializedArray<byte>(plan.UploadLength).AsMemory();
         if (ReferenceEquals(plan.StorageLevels, plan.UploadLevels))
         {
             if (!inPlace) source.CopyTo(data);
@@ -27,9 +27,9 @@ internal static class PixelConverter
                 {
                     var words = MemoryMarshal.Cast<byte, ushort>(pixels);
                     // Storage and the driver-facing layout both use little-endian packed words.
-                    if (!BitConverter.IsLittleEndian) BinaryPrimitives.ReverseEndianness(words, words);
+                    if (!BitConverter.IsLittleEndian) BclCompat.ReverseEndianness(words, words);
                     ReorderWords(words, to);
-                    if (!BitConverter.IsLittleEndian) BinaryPrimitives.ReverseEndianness(words, words);
+                    if (!BitConverter.IsLittleEndian) BclCompat.ReverseEndianness(words, words);
                 }
             }
             return data;
@@ -92,10 +92,10 @@ internal static class PixelConverter
 
     internal static byte[] ExpandPackedPixels(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        BclCompat.ThrowIfNegativeOrZero(width);
+        BclCompat.ThrowIfNegativeOrZero(height);
         int count = checked(width * height);
-        ArgumentOutOfRangeException.ThrowIfLessThan(pixels.Length, count);
+        BclCompat.ThrowIfLessThan(pixels.Length, count);
         string encoding = format switch
         {
             PixelFormat.kPixelFormat_RGB565 => "rgb565",
@@ -103,7 +103,7 @@ internal static class PixelConverter
             PixelFormat.kPixelFormat_RGBA4444 => "rgba4444",
             _ => throw new NotSupportedException($"Unsupported packed pixel format: {format}.")
         };
-        byte[] result = GC.AllocateUninitializedArray<byte>(checked(count * 4));
+        byte[] result = BclCompat.AllocateUninitializedArray<byte>(checked(count * 4));
         Expand(pixels[..count], result, encoding, false);
         return result;
     }
@@ -121,7 +121,7 @@ internal static class PixelConverter
         for (int i = source.Length - 1; i >= 0; i--)
         {
             int word = !BitConverter.IsLittleEndian && fromLittleEndianBytes
-                ? BinaryPrimitives.ReverseEndianness(source[i]) : source[i];
+                ? BclCompat.ReverseEndianness(BclCompat.ReadAt(source,i)) : BclCompat.ReadAt(source,i);
             if (shift != 0) word = ((word << shift) & 0xffff) | (word >> (16 - shift));
             int offset = i * 4;
             if (rgb565)

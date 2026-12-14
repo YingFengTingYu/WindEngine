@@ -47,7 +47,7 @@ namespace WindEngine.App
         /// and must not execute the pump inline. Serialized with shutdown.</param>
         public AppLoop(Action wake = null, int maxCallbacksPerPump = 256)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(maxCallbacksPerPump, 1);
+            BclCompat.ThrowIfLessThan(maxCallbacksPerPump, 1);
             this.wake = wake;
             MaxCallbacksPerPump = maxCallbacksPerPump;
             lifetimeToken = lifetime.Token;
@@ -68,7 +68,7 @@ namespace WindEngine.App
         public Scope Enter()
         {
             VerifyAccess();
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            BclCompat.ThrowIfDisposed(IsDisposed, this);
             return new Scope(SynchronizationContext);
         }
 
@@ -79,7 +79,7 @@ namespace WindEngine.App
             lock (wakeGate)
             lock (gate)
             {
-                ObjectDisposedException.ThrowIf(stopping, this);
+                BclCompat.ThrowIfDisposed(stopping, this);
                 wake = callback;
                 wakePending = false;
             }
@@ -89,7 +89,7 @@ namespace WindEngine.App
         internal void VerifyAvailable()
         {
             VerifyAccess();
-            ObjectDisposedException.ThrowIf(stopping, this);
+            BclCompat.ThrowIfDisposed(stopping, this);
             if (Application != null)
                 throw new InvalidOperationException("An AppLoop belongs to exactly one application.");
         }
@@ -125,19 +125,19 @@ namespace WindEngine.App
         /// <summary>Always queues the callback, including calls made on the loop thread.</summary>
         public void Post(Action callback)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            BclCompat.ThrowIfNull(callback);
             Enqueue(new PostedWork(callback));
         }
 
         public bool TryPost(Action callback)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            BclCompat.ThrowIfNull(callback);
             return Enqueue(new PostedWork(callback), false);
         }
 
         public Task InvokeAsync(Action callback, CancellationToken cancellationToken = default)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            BclCompat.ThrowIfNull(callback);
             return InvokeAsync(() =>
             {
                 callback();
@@ -147,7 +147,7 @@ namespace WindEngine.App
 
         public Task<T> InvokeAsync<T>(Func<T> callback, CancellationToken cancellationToken = default)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            BclCompat.ThrowIfNull(callback);
             if (cancellationToken.IsCancellationRequested)
             {
                 return Task.FromCanceled<T>(cancellationToken);
@@ -179,7 +179,7 @@ namespace WindEngine.App
         /// </summary>
         public void Invoke(Action callback)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            BclCompat.ThrowIfNull(callback);
             Invoke(() =>
             {
                 callback();
@@ -189,7 +189,7 @@ namespace WindEngine.App
 
         public T Invoke<T>(Func<T> callback)
         {
-            ArgumentNullException.ThrowIfNull(callback);
+            BclCompat.ThrowIfNull(callback);
             if (CheckAccess())
             {
                 using Scope scope = Enter();
@@ -419,11 +419,11 @@ namespace WindEngine.App
             {
                 if (Interlocked.CompareExchange(ref state, 1, 0) != 0)
                 {
-                    registration.Unregister();
+                    DisposeRegistration(registration);
                     return;
                 }
 
-                registration.Unregister();
+                DisposeRegistration(registration);
                 try
                 {
                     completion.TrySetResult(callback());
@@ -438,6 +438,15 @@ namespace WindEngine.App
                 }
             }
 
+            private static void DisposeRegistration(CancellationTokenRegistration registration)
+            {
+#if NETSTANDARD2_1
+                registration.Dispose();
+#else
+                registration.Unregister();
+#endif
+            }
+
             public override void Cancel()
             {
                 if (Interlocked.CompareExchange(ref state, 2, 0) == 0)
@@ -445,7 +454,7 @@ namespace WindEngine.App
                     completion.TrySetCanceled(cancellation.IsCancellationRequested ? cancellation : new CancellationToken(true));
                 }
 
-                registration.Unregister();
+                DisposeRegistration(registration);
             }
         }
     }

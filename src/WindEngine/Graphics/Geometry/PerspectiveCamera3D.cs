@@ -152,7 +152,7 @@ public readonly struct PerspectiveCamera3D
 
     private static bool IsFinite(in Matrix4x4 matrix)
     {
-        foreach (float value in MemoryMarshal.Cast<Matrix4x4, float>(new ReadOnlySpan<Matrix4x4>(in matrix)))
+        foreach (float value in BclCompat.ReadOnlyItems(MemoryMarshal.Cast<Matrix4x4, float>(BclCompat.AsReadOnlySpan(in matrix, 1))))
             if (!float.IsFinite(value)) return false;
         return true;
     }

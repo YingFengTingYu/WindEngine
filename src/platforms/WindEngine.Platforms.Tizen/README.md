@@ -17,7 +17,19 @@ python3 tests/TizenSmoke/verify-tpk.py samples/Hello/platforms/Hello.Tizen/bin/R
 | 软键盘和剪贴板 | NUI 文本控件与系统 IME，维护选择区和 UTF-16 光标；异步纯文本剪贴板。电视固件可限制剪贴板。 |
 | 声音 | TizenFX AudioPlayback 播放 48 kHz PCM，音效和流式音乐沿用核心混音，路由交给系统。应用自行启用麦克风并申明 `http://tizen.org/privilege/recorder`；需要可用设备和权限。 |
 | 系统操作 | 用 AppControl 请求系统浏览器和文件选择器；系统无处理应用、只能返回非文件 URI 时明确失败。错误弹窗由 NUI 显示。没有通用系统另存为接口。 |
-| 通知与读屏 | 可选进程存活时的 TizenFX 通知，需要 `http://tizen.org/privilege/notification` 及固件支持；不承诺退出后通知。可用时用 NUI 默认语音朗读，不声称自定义语音列表或完整系统读屏节点桥接。 |
+| 通知与读屏 | 可选进程存活时的 TizenFX 通知，需要 `http://tizen.org/privilege/notification` 及固件支持；不在退出后新发通知。可显式启用已送达通知的实验性点击重开（见下文）。可用时用 NUI 默认语音朗读，不声称自定义语音列表或完整系统读屏节点桥接。 |
 | 未接 | 无公开合适接口或未完成验证的传感器、系统视频、退出后通知及多屏等未声明支持。视频可以按游戏需求从引擎的可选后端另行接入。 |
 
 验证分层：使用 Samsung SDK 编译并审计实际 TPK；Linux `tests/TizenSmoke` 使用相同 GLES 加载器和 Hello 应用真实读回颜色、字体像素，分别验证 GLES 2 和 3。Linux 不是三星电视，不能代替对 NUI、遥控器、游戏手柄、音频、权限和应用签名的实机检查。
+
+### 实验：点击已送达的通知重开
+
+同时设置 `TizenHostOptions.EnableNotifications = true` 和
+`EnableExperimentalNotificationRelaunch = true`。通知上附带指向自身应用 ID 的
+`AppControl`，不调用外部应用。应用私有数据中最多保留 64 条、每条 16 KiB、
+七天有效的一次性点击参数；点击前若无法保存，则保留普通通知。
+游戏通过 `SystemNotifications.TryTakeActivation` 领取参数，冷启动也一样。
+该选项不提供后台调度，`Delivery` 仍是 `WhileRunning`。
+
+此路径需真机验证。应在 TV 上分别测试运行中点击、通知送达后完全退出再点击、
+默认关闭时不重开，以及固件拒绝设置通知动作时仍能显示普通通知。

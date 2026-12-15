@@ -26,6 +26,8 @@ public sealed record TizenHostOptions
     public bool EnableMicrophone { get; init; }
     /// <summary>Requires notification privilege. Reminders are delivered only while the process runs.</summary>
     public bool EnableNotifications { get; init; }
+    /// <summary>Experimental TV firmware-dependent launch action on already posted notifications.</summary>
+    public bool EnableExperimentalNotificationRelaunch { get; init; }
     /// <summary>Use an engine-drawn pointer instead of the NUI system pointer.</summary>
     public bool UseSoftwareCursor { get; init; }
     /// <summary>Minimum unobscured margin on each edge in NUI window pixels (e.g. TV overscan).</summary>
@@ -46,6 +48,7 @@ public sealed class TizenHost : NUIApplication, IGraphicsDriverHost
     private TizenGamepads gamepads;
     private TizenInteraction interaction;
     private TizenNotifications notifications;
+    private string earlyNotificationToken;
     private SoftwareCursor cursor;
     private sealed record WindowMetrics(int Width, int Height, UiThickness Insets);
     private WindowMetrics metrics = new(1, 1, default);
@@ -92,7 +95,13 @@ public sealed class TizenHost : NUIApplication, IGraphicsDriverHost
         UpdateWindowSize();
         text = new TizenTextInput(ui, window, () => Volatile.Read(ref loop));
         interaction = new TizenInteraction(ui, window);
-        if (options.EnableNotifications) notifications = new TizenNotifications(interaction);
+        if (options.EnableNotifications)
+        {
+            notifications = new TizenNotifications(interaction,
+                options.EnableExperimentalNotificationRelaunch ? DirectoryInfo.Data : null);
+            if (earlyNotificationToken != null) notifications.ReceiveLaunch(earlyNotificationToken);
+            earlyNotificationToken = null;
+        }
         if (options.UseSoftwareCursor) window.CursorVisibleSet(false);
         gamepads = new TizenGamepads(ui);
         input.Gamepads = gamepads;
@@ -127,6 +136,22 @@ public sealed class TizenHost : NUIApplication, IGraphicsDriverHost
     {
         if (interaction.ConsumesKey(e.Key) || text.ConsumesNativeKey(e.Key)) return;
         input.Key(e.Key);
+    }
+
+    protected override void OnAppControlReceived(global::Tizen.Applications.AppControlReceivedEventArgs e)
+    {
+        base.OnAppControlReceived(e);
+        if (stopping || !options.EnableNotifications || !options.EnableExperimentalNotificationRelaunch) return;
+        try
+        {
+            var request = e?.ReceivedAppControl;
+            if (request == null || request.Operation != global::Tizen.Applications.AppControlOperations.Default ||
+                !request.ExtraData.TryGet(TizenNotifications.LaunchExtraKey, out string token) ||
+                !NotificationLaunchStore.IsToken(token)) return;
+            if (notifications == null) earlyNotificationToken = token;
+            else notifications.ReceiveLaunch(token);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException) { Report(error); }
     }
 
     protected override void OnPause()

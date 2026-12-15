@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="$(WindEngineRoot)build/VisionOS.Runtime.props" />
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
+        <TargetFramework>$(AppleTargetFramework)</TargetFramework>
         <Nullable>annotations</Nullable>
         <DefineConstants>$(DefineConstants);VISIONOS</DefineConstants>
         <MetalSource>../../graphics/WindEngine.Graphics.Metal</MetalSource>

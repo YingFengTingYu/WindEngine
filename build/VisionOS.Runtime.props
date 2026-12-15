@@ -1,0 +1,12 @@
+<Project>
+    <PropertyGroup>
+        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_Apple</WindVisionRuntimeRoot>
+    </PropertyGroup>
+    <Import Project="$(WindVisionRuntimeRoot)/ports/apple/Versions.props" Condition="Exists('$(WindVisionRuntimeRoot)/ports/apple/Versions.props')" />
+    <PropertyGroup>
+        <WindVisionUseSdk Condition="'$(WindVisionUseSdk)' == '' and '$(NativeAOTVisionOSTargetFramework)' != '' and '$(WindVisionTarget)' == ''">true</WindVisionUseSdk>
+        <AppleTargetFramework Condition="'$(WindVisionUseSdk)' == 'true' and '$(NativeAOTVisionOSTargetFramework)' != ''">$(NativeAOTVisionOSTargetFramework.Replace('-visionos', ''))</AppleTargetFramework>
+        <!-- Compatibility with the original standalone runtime checkout, predating Versions.props. -->
+        <AppleTargetFramework Condition="'$(AppleTargetFramework)' == ''">net11.0</AppleTargetFramework>
+    </PropertyGroup>
+</Project>

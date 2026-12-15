@@ -17,7 +17,7 @@ namespace WindEngine.UI.Controls
         private Color focusColor = new(255, 236, 120, 255);
         private UiHorizontalAlignment horizontalAlignment = UiHorizontalAlignment.Center;
         private Color hoverTextColor = new(255, 244, 142, 255);
-        private int pressedPointerId = int.MinValue;
+        private (UiPointerKind Kind, int Id)? pressedPointer;
         private string text = string.Empty;
         private Color textColor = Color.White;
         private int underlineOffset = 3;
@@ -191,13 +191,15 @@ namespace WindEngine.UI.Controls
                 case UiPointerPhase.Wheel:
                     return false;
                 case UiPointerPhase.Down:
-                    this.pressedPointerId = e.PointerId;
+                    if (pressedPointer.HasValue) return true;
+                    pressedPointer = (e.Kind, e.PointerId);
                     Press(inputRouter);
                     InvalidateVisual();
                     return true;
                 case UiPointerPhase.Up:
-                    bool shouldActivate = this.pressedPointerId == e.PointerId && GetAbsoluteBounds().Contains(e.Position);
-                    this.pressedPointerId = int.MinValue;
+                    if (pressedPointer != (e.Kind, e.PointerId)) return true;
+                    bool shouldActivate = GetAbsoluteBounds().Contains(e.Position);
+                    pressedPointer = null;
                     InvalidateVisual();
                     if (shouldActivate)
                     {
@@ -206,9 +208,9 @@ namespace WindEngine.UI.Controls
 
                     return true;
                 case UiPointerPhase.Cancel:
-                    if (this.pressedPointerId == e.PointerId)
+                    if (pressedPointer == (e.Kind, e.PointerId))
                     {
-                        this.pressedPointerId = int.MinValue;
+                        pressedPointer = null;
                         InvalidateVisual();
                     }
 
@@ -254,7 +256,7 @@ namespace WindEngine.UI.Controls
                 return DisabledColor;
             }
 
-            return IsHovered || IsFocusVisible || this.pressedPointerId != int.MinValue ? HoverTextColor : TextColor;
+            return IsHovered || IsFocusVisible || pressedPointer.HasValue ? HoverTextColor : TextColor;
         }
 
         private float GetHorizontalOffset(float textWidth)

@@ -14,7 +14,7 @@ namespace WindEngine.UI.Controls
         private bool clickable;
         private UiHorizontalAlignment horizontalImageAlignment = UiHorizontalAlignment.Center;
         private Image image;
-        private int pressedPointerId = int.MinValue;
+        private (UiPointerKind Kind, int Id)? pressedPointer;
         private Rect? sourceRect;
         private UiImageStretch stretch = UiImageStretch.Uniform;
         private Color tintColor = Color.White;
@@ -40,7 +40,7 @@ namespace WindEngine.UI.Controls
                 HitTestMode = value ? UiHitTestMode.Self : UiHitTestMode.None;
                 if (!value)
                 {
-                    this.pressedPointerId = int.MinValue;
+                    pressedPointer = null;
                 }
             }
         }
@@ -181,12 +181,14 @@ namespace WindEngine.UI.Controls
             switch (e.Phase)
             {
                 case UiPointerPhase.Down:
-                    this.pressedPointerId = e.PointerId;
+                    if (pressedPointer.HasValue) return true;
+                    pressedPointer = (e.Kind, e.PointerId);
                     Press(inputRouter);
                     return true;
                 case UiPointerPhase.Up:
-                    bool shouldActivate = this.pressedPointerId == e.PointerId && GetAbsoluteBounds().Contains(e.Position);
-                    this.pressedPointerId = int.MinValue;
+                    if (pressedPointer != (e.Kind, e.PointerId)) return true;
+                    bool shouldActivate = GetAbsoluteBounds().Contains(e.Position);
+                    pressedPointer = null;
                     if (shouldActivate)
                     {
                         Activate(inputRouter);
@@ -194,9 +196,9 @@ namespace WindEngine.UI.Controls
 
                     return true;
                 case UiPointerPhase.Cancel:
-                    if (this.pressedPointerId == e.PointerId)
+                    if (pressedPointer == (e.Kind, e.PointerId))
                     {
-                        this.pressedPointerId = int.MinValue;
+                        pressedPointer = null;
                     }
 
                     return true;

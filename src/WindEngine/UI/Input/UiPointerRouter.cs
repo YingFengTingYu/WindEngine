@@ -6,12 +6,12 @@ namespace WindEngine.UI.Input;
 
 internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices services, UiRootFocus focus, Action notifyPointer)
 {
-    private readonly Dictionary<long, UiRoot> touchCaptures = new();
+    private readonly UiTouchContacts touchCaptures = new();
     private UiRoot hoverRoot;
     private int capturedMouseButton;
     private UiRoot mouseCapture;
 
-    internal bool HasTouchCapture(long touchId) => touchCaptures.ContainsKey(touchId);
+    internal bool HasTouchCapture(long touchId) => touchCaptures.Contains(touchId);
 
     internal void LeaveUnless(UiRoot root)
     {
@@ -40,10 +40,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
     {
         if (mouseCapture == root) mouseCapture = null;
         if (hoverRoot == root) hoverRoot = null;
-        foreach (var (id, owner) in touchCaptures)
-        {
-            if (owner == root) touchCaptures.Remove(id);
-        }
+        touchCaptures.Detach(root);
     }
 
     internal bool HandleMouseDown(float x, float y, int clickCount, bool? inside = null)
@@ -132,6 +129,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
     internal bool HandleTouchBegan(Touch touch, bool? inside = null)
     {
         notifyPointer();
+        if (touchCaptures.Contains(touch.IdEnt)) return true;
         float x = (float)touch.Location.X, y = (float)touch.Location.Y;
         if (!TryGetRootAt(x, y, inside, out UiRoot root, out _, out _, out var target))
         {
@@ -139,68 +137,39 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         }
 
         // A blocked hit still consumes the matching move/up without forwarding it.
-        touchCaptures[touch.IdEnt] = root;
+        var contact = touchCaptures.Begin(touch.IdEnt, root);
         if (root == null) return true;
 
         focus.Select(root, target);
-        if (touchCaptures.TryGetValue(touch.IdEnt, out var owner) && owner == root)
-            root.TouchBegan(ToRootTouch(touch, root));
+        if (touchCaptures.TryGet(touch.IdEnt, out var owner) && owner.Sequence == contact.Sequence)
+            root.DispatchTouch(ToRootTouch(touch, root), UiPointerPhase.Down, contact);
         return true;
     }
 
     internal bool HandleTouchMoved(Touch touch)
     {
         notifyPointer();
-        if (!touchCaptures.TryGetValue(touch.IdEnt, out UiRoot root))
-        {
-            return false;
-        }
-
-        if (root == null)
-        {
-            return true;
-        }
-
-        root.TouchMoved(ToRootTouch(touch, root));
+        if (!touchCaptures.TryGet(touch.IdEnt, out var contact)) return false;
+        contact.Root?.DispatchTouch(ToRootTouch(touch, contact.Root), UiPointerPhase.Move, contact);
         return true;
     }
 
     internal bool HandleTouchEnded(Touch touch)
     {
         notifyPointer();
-        if (!touchCaptures.Remove(touch.IdEnt, out UiRoot root)) return false;
-        if (root == null)
-        {
-            return true;
-        }
+        return FinishTouch(touch, UiPointerPhase.Up);
+    }
 
-        root.TouchEnded(ToRootTouch(touch, root));
+    internal void HandleTouchCanceled(Touch touch) => FinishTouch(touch, UiPointerPhase.Cancel);
+
+    private bool FinishTouch(Touch touch, UiPointerPhase phase)
+    {
+        if (!touchCaptures.End(touch.IdEnt, out var contact)) return false;
+        contact.Root?.DispatchTouch(ToRootTouch(touch, contact.Root), phase, contact);
         return true;
     }
 
-    internal void HandleTouchCanceled(Touch touch)
-    {
-        if (touchCaptures.Remove(touch.IdEnt, out UiRoot root) && root != null)
-            root.TouchCanceled(ToRootTouch(touch, root));
-    }
-
-    internal void HandleTouchesCanceled()
-    {
-        HashSet<UiRoot> rootsToCancel = new();
-        foreach (UiRoot root in touchCaptures.Values)
-        {
-            if (root != null)
-            {
-                rootsToCancel.Add(root);
-            }
-        }
-
-        touchCaptures.Clear();
-        foreach (UiRoot root in rootsToCancel)
-        {
-            root.TouchesCanceled();
-        }
-    }
+    internal void HandleTouchesCanceled() => touchCaptures.CancelAll();
 
     internal UiNode HitTest(float x, float y)
     {

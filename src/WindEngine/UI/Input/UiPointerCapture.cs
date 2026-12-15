@@ -8,7 +8,7 @@ namespace WindEngine.UI.Input;
 
 internal sealed class UiPointerCapture(UiInputRouter router)
 {
-    internal readonly record struct Capture(UiNode Node, UiPointerButton Button, int Revision, int Sequence);
+    internal readonly record struct Capture(UiNode Node, UiPointerButton Button, int Revision, int Sequence, long TouchId, bool IsPrimary);
     private readonly record struct PendingDragScroll(UiScrollViewNode ScrollView, UiPoint StartPosition, double StartTimestampSeconds, bool Nested);
 
     private readonly Dictionary<(UiPointerKind Kind, int Id), Capture> captures = new();
@@ -31,7 +31,7 @@ internal sealed class UiPointerCapture(UiInputRouter router)
 
     internal Capture Begin(UiNode target, UiPointerEvent e)
     {
-        var capture = new Capture(target, e.Button, target.InteractionRevision, ++sequence);
+        var capture = new Capture(target, e.Button, target.InteractionRevision, ++sequence, e.TouchId, e.IsPrimary);
         captures[(e.Kind, e.PointerId)] = capture;
         PreparePointerDragScroll(target, e);
         return capture;
@@ -66,7 +66,7 @@ internal sealed class UiPointerCapture(UiInputRouter router)
         {
             if (pointer.Kind != kind) continue;
             Cancel(pointer, capture, new UiPointerEvent(kind, pointer.Id, UiPoint.Zero, UiPoint.Zero,
-                capture.Button, UiPointerPhase.Cancel, 0, pointer.Id == 0));
+                capture.Button, UiPointerPhase.Cancel, 0, capture.IsPrimary) { TouchId = capture.TouchId });
         }
     }
 
@@ -145,7 +145,7 @@ internal sealed class UiPointerCapture(UiInputRouter router)
 
         pendingDragScrolls.Remove(pointer);
         var previous = capture.Node;
-        capture = new Capture(scrollView, UiPointerButton.Primary, scrollView.InteractionRevision, ++sequence);
+        capture = capture with { Node = scrollView, Revision = scrollView.InteractionRevision, Sequence = ++sequence };
         captures[pointer] = capture;
         if (previous != scrollView)
         {

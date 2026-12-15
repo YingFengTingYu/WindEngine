@@ -23,7 +23,7 @@ namespace WindEngine.UI.Controls
         private Color focusColor = new(255, 236, 120, 255);
         private Color hoverColor = new(66, 88, 110, 240);
         private UiThickness padding = new(6f, 4f);
-        private int pressedPointerId = int.MinValue;
+        private (UiPointerKind Kind, int Id)? pressedPointer;
         private float spacing = 8f;
         private string text = string.Empty;
         private Color textColor = Color.White;
@@ -302,13 +302,15 @@ namespace WindEngine.UI.Controls
             switch (e.Phase)
             {
                 case UiPointerPhase.Down:
-                    this.pressedPointerId = e.PointerId;
+                    if (pressedPointer.HasValue) return true;
+                    pressedPointer = (e.Kind, e.PointerId);
                     Press(inputRouter);
                     InvalidateVisual();
                     return true;
                 case UiPointerPhase.Up:
-                    bool shouldActivate = this.pressedPointerId == e.PointerId && GetAbsoluteBounds().Contains(e.Position);
-                    this.pressedPointerId = int.MinValue;
+                    if (pressedPointer != (e.Kind, e.PointerId)) return true;
+                    bool shouldActivate = GetAbsoluteBounds().Contains(e.Position);
+                    pressedPointer = null;
                     InvalidateVisual();
                     if (shouldActivate)
                     {
@@ -317,9 +319,9 @@ namespace WindEngine.UI.Controls
 
                     return true;
                 case UiPointerPhase.Cancel:
-                    if (this.pressedPointerId == e.PointerId)
+                    if (pressedPointer == (e.Kind, e.PointerId))
                     {
-                        this.pressedPointerId = int.MinValue;
+                        pressedPointer = null;
                         InvalidateVisual();
                     }
 
@@ -372,7 +374,7 @@ namespace WindEngine.UI.Controls
                 return;
             }
 
-            g.SetColor(!Enabled ? DisabledColor : IsHovered || this.pressedPointerId != int.MinValue ? HoverColor : FillColor);
+            g.SetColor(!Enabled ? DisabledColor : IsHovered || pressedPointer.HasValue ? HoverColor : FillColor);
             g.FillRect(boxRect.ToRect());
             g.SetColor(IsFocusVisible ? FocusColor : BorderColor);
             g.DrawRectInside(boxRect.ToRect());

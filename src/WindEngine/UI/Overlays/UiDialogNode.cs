@@ -9,8 +9,7 @@ namespace WindEngine.UI.Overlays
 {
     public class UiDialogNode : UiPanelNode
     {
-        private const int NoPointerCapture = int.MinValue;
-        private int draggingPointerId = NoPointerCapture;
+        private (UiPointerKind Kind, int Id)? draggingPointer;
         private UiPoint previousDragPosition = UiPoint.Zero;
         private string title = string.Empty;
         public UiDialogNode()
@@ -61,16 +60,16 @@ namespace WindEngine.UI.Overlays
             switch (e.Phase)
             {
                 case UiPointerPhase.Down:
-                    if (CanBeginDrag(e))
+                    if (!draggingPointer.HasValue && CanBeginDrag(e))
                     {
-                        this.draggingPointerId = e.PointerId;
+                        draggingPointer = (e.Kind, e.PointerId);
                         this.previousDragPosition = e.Position;
                         return true;
                     }
 
                     return base.OnPointerEvent(inputRouter, e);
                 case UiPointerPhase.Move:
-                    if (this.draggingPointerId == e.PointerId)
+                    if (draggingPointer == (e.Kind, e.PointerId))
                     {
                         UiPoint requestedDelta = new(e.Position.X - this.previousDragPosition.X, e.Position.Y - this.previousDragPosition.Y);
                         UiPoint originDelta = MoveBy(requestedDelta);
@@ -81,9 +80,9 @@ namespace WindEngine.UI.Overlays
                     return base.OnPointerEvent(inputRouter, e);
                 case UiPointerPhase.Up:
                 case UiPointerPhase.Cancel:
-                    if (this.draggingPointerId == e.PointerId)
+                    if (draggingPointer == (e.Kind, e.PointerId))
                     {
-                        this.draggingPointerId = NoPointerCapture;
+                        draggingPointer = null;
                         return true;
                     }
 

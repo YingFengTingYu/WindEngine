@@ -184,16 +184,39 @@ namespace WindEngine.UI.Core
             InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Mouse, 0, position, this.previousMousePosition, UiPointerButton.None, UiPointerPhase.Wheel, delta, true) { HorizontalWheelDelta = horizontalDelta, TimestampSeconds = GetInputTimestampSeconds() });
         }
 
-        public void TouchBegan(Touch touch) => DispatchTouch(touch, UiPointerPhase.Down);
-        public void TouchMoved(Touch touch) => DispatchTouch(touch, UiPointerPhase.Move);
-        public void TouchEnded(Touch touch) => DispatchTouch(touch, UiPointerPhase.Up);
-        internal void TouchCanceled(Touch touch) => DispatchTouch(touch, UiPointerPhase.Cancel);
-
-        private void DispatchTouch(Touch touch, UiPointerPhase phase)
+        public void TouchBegan(Touch touch)
         {
-            InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Touch, (int)touch.IdEnt,
+            var contacts = InputRouter.DirectTouches;
+            if (!contacts.Contains(touch.IdEnt))
+            {
+                DispatchTouch(touch, UiPointerPhase.Down, contacts.Begin(touch.IdEnt, this));
+            }
+        }
+
+        public void TouchMoved(Touch touch)
+        {
+            if (InputRouter.DirectTouches.TryGet(touch.IdEnt, out var contact))
+            {
+                DispatchTouch(touch, UiPointerPhase.Move, contact);
+            }
+        }
+
+        public void TouchEnded(Touch touch) => FinishTouch(touch, UiPointerPhase.Up);
+        public void TouchCanceled(Touch touch) => FinishTouch(touch, UiPointerPhase.Cancel);
+
+        private void FinishTouch(Touch touch, UiPointerPhase phase)
+        {
+            if (InputRouter.DirectTouches.End(touch.IdEnt, out var contact))
+            {
+                DispatchTouch(touch, phase, contact);
+            }
+        }
+
+        internal void DispatchTouch(Touch touch, UiPointerPhase phase, UiTouchContacts.Contact contact)
+        {
+            InputRouter.HandlePointer(new UiPointerEvent(UiPointerKind.Touch, contact.PointerId,
                 ToRootPoint(touch.Location), ToRootPoint(touch.PreviousLocation), UiPointerButton.Primary,
-                phase, 0, true) { TimestampSeconds = touch.Timestamp });
+                phase, 0, contact.IsPrimary) { TouchId = touch.IdEnt, TimestampSeconds = touch.Timestamp });
         }
 
         public void TouchesCanceled()

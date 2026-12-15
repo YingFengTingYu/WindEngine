@@ -30,7 +30,7 @@ namespace WindEngine.UI.Controls
         private Image pressedImage;
         private Color pressedColor = new(42, 64, 88, 245);
         private UiHorizontalAlignment textAlignment = UiHorizontalAlignment.Center;
-        private int pressedPointerId = int.MinValue;
+        private (UiPointerKind Kind, int Id)? pressedPointer;
         private string text = string.Empty;
         private Color textColor = Color.White;
         public UiButtonNode()
@@ -304,13 +304,15 @@ namespace WindEngine.UI.Controls
                 case UiPointerPhase.Wheel:
                     return false;
                 case UiPointerPhase.Down:
-                    this.pressedPointerId = e.PointerId;
+                    if (pressedPointer.HasValue) return true;
+                    pressedPointer = (e.Kind, e.PointerId);
                     Press(inputRouter);
                     InvalidateVisual();
                     return true;
                 case UiPointerPhase.Up:
-                    bool shouldActivate = this.pressedPointerId == e.PointerId && GetAbsoluteBounds().Contains(e.Position);
-                    this.pressedPointerId = int.MinValue;
+                    if (pressedPointer != (e.Kind, e.PointerId)) return true;
+                    bool shouldActivate = GetAbsoluteBounds().Contains(e.Position);
+                    pressedPointer = null;
                     InvalidateVisual();
                     if (shouldActivate)
                     {
@@ -319,9 +321,9 @@ namespace WindEngine.UI.Controls
 
                     return true;
                 case UiPointerPhase.Cancel:
-                    if (this.pressedPointerId == e.PointerId)
+                    if (pressedPointer == (e.Kind, e.PointerId))
                     {
-                        this.pressedPointerId = int.MinValue;
+                        pressedPointer = null;
                         InvalidateVisual();
                     }
 
@@ -333,7 +335,7 @@ namespace WindEngine.UI.Controls
 
         protected override void OnHiddenFromTree()
         {
-            this.pressedPointerId = int.MinValue;
+            pressedPointer = null;
             base.OnHiddenFromTree();
         }
         protected internal override void CollectLayoutFonts(Action<Font> collect) => collect(Font);
@@ -386,7 +388,7 @@ namespace WindEngine.UI.Controls
                 return DisabledImage;
             }
 
-            if (this.pressedPointerId != int.MinValue && PressedImage != null)
+            if (pressedPointer.HasValue && PressedImage != null)
             {
                 return PressedImage;
             }
@@ -401,7 +403,7 @@ namespace WindEngine.UI.Controls
 
         private Color GetFillColor()
         {
-            if (this.pressedPointerId != int.MinValue)
+            if (pressedPointer.HasValue)
             {
                 return PressedColor;
             }

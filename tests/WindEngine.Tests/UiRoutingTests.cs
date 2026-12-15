@@ -45,6 +45,66 @@ internal static class UiRoutingTests
             "A callback opened a dialog but the old command continued to bubble.");
     }
 
+    internal static void TouchIdentity()
+    {
+        static Touch At(long id, int x) => new() { IdEnt = id, Location = new FPoint(x, 10) };
+        var page = new UiPanelNode();
+        var left = page.Add(new UiButtonNode());
+        var right = page.Add(new UiButtonNode());
+        var root = new UiRoot(page);
+        root.UpdateViewport(120, 60);
+        left.Arrange(new(0, 0, 60, 60));
+        right.Arrange(new(60, 0, 60, 60));
+        List<UiPointerEvent> a = [], b = [];
+        left.PointerEventReceived += (_, e) => a.Add(e);
+        right.PointerEventReceived += (_, e) => b.Add(e);
+        foreach (long second in new[] { 2L, 0x1_0000_0001L, long.MinValue })
+        {
+            a.Clear();
+            b.Clear();
+            root.TouchBegan(At(1, 10));
+            root.TouchBegan(At(second, 90));
+            Check(root.InputRouter.CapturedPointerCount == 2, "Two contacts shared a capture.");
+            root.TouchMoved(At(1, 90));
+            root.TouchMoved(At(second, 10));
+            root.TouchEnded(At(1, 90));
+            root.TouchesCanceled();
+            Check(a.Count == 3 && b.Count == 3 && a[2].Phase == UiPointerPhase.Up && b[2].Phase == UiPointerPhase.Cancel &&
+                a[0].PointerId != b[0].PointerId && a.All(e => e.IsPrimary && e.TouchId == 1 && e.PointerId == 1) &&
+                b.All(e => !e.IsPrimary && e.TouchId == second && e.PointerId == b[0].PointerId),
+                "A crossing contact changed node, identity or primary status.");
+        }
+
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        using var lower = AddButton(ui);
+        lower.RootNode.PointerEventReceived += (_, e) => a.Add(e);
+        ui.HandleTouchBegan(At(long.MaxValue, 5));
+        using var upper = AddButton(ui);
+        upper.RootNode.PointerEventReceived += (_, e) => b.Add(e);
+        ui.HandleTouchBegan(At(int.MaxValue, 5));
+        Check(a[^1].IsPrimary && !b[^1].IsPrimary && a[^1].PointerId != b[^1].PointerId, "Primary and aliasing must span roots.");
+        lower.Dispose();
+        Check(a[^1] is { Phase: UiPointerPhase.Cancel, IsPrimary: true, TouchId: long.MaxValue }, "Root removal lost the primary contact.");
+        ui.HandleTouchMoved(At(int.MaxValue, 4));
+        ui.CancelInput();
+        Check(b[^1] is { Phase: UiPointerPhase.Cancel, IsPrimary: false }, "The surviving finger was promoted during cancellation.");
+        ui.HandleTouchBegan(At(int.MaxValue, 5));
+        Check(b[^1].IsPrimary && b[^1].PointerId == int.MaxValue, "An alias survived the input reset.");
+        ui.HandleTouchCanceled(At(int.MaxValue, 5));
+
+        int clicks = 0;
+        upper.RootNode.Activated = _ => clicks++;
+        ui.HandleMouseDown(5, 5, 1);
+        ui.HandleTouchBegan(At(0, 5));
+        ui.HandleTouchEnded(At(0, 5));
+        Check(clicks == 0, "A touch released the mouse press.");
+        ui.HandleMouseUp(5, 5, 1);
+        Check(clicks == 1, "The original press was lost.");
+    }
+
     internal static void Detach()
     {
         using var driver = new HeadlessGraphicsDriver(new TestHost());

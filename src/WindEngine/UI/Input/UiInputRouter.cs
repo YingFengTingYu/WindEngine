@@ -9,6 +9,8 @@ namespace WindEngine.UI.Input;
 
 public sealed class UiInputRouter
 {
+    private UiTouchContacts directTouches;
+    internal UiTouchContacts DirectTouches => directTouches ??= new();
     private readonly UiFocusManager focus;
     private readonly UiPointerCapture captures;
     private readonly UiPopupManager popups;
@@ -170,6 +172,7 @@ public sealed class UiInputRouter
 
     public void CancelAllPointers(UiPointerKind kind)
     {
+        if (kind == UiPointerKind.Touch) directTouches?.Clear();
         popups.ResetPopupPointers(kind);
         drag.CancelPointerDrag(kind);
         captures.CancelAll(kind);

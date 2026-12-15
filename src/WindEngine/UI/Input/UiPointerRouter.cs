@@ -13,6 +13,18 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
 
     internal bool HasTouchCapture(long touchId) => touchCaptures.Contains(touchId);
 
+    internal bool TryGetTouch(long touchId, out UiTouchState state)
+    {
+        state = default;
+        if (!touchCaptures.TryGet(touchId, out var contact)) return false;
+        var router = contact.Root?.InputRouter;
+        UiPoint? position = router != null && router.ActiveTouchPositions.TryGetValue(contact.PointerId, out var point)
+            ? point : null;
+        state = new(touchId, contact.PointerId, contact.IsPrimary, contact.Root,
+            router?.GetTouchCapture(contact.PointerId), contact.Position, position);
+        return true;
+    }
+
     internal void LeaveUnless(UiRoot root)
     {
         if (hoverRoot == root) return;
@@ -137,7 +149,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         }
 
         // A blocked hit still consumes the matching move/up without forwarding it.
-        var contact = touchCaptures.Begin(touch.IdEnt, root);
+        var contact = touchCaptures.Begin(touch.IdEnt, root, new(x, y));
         if (root == null) return true;
 
         focus.Select(root, target);
@@ -149,7 +161,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
     internal bool HandleTouchMoved(Touch touch)
     {
         notifyPointer();
-        if (!touchCaptures.TryGet(touch.IdEnt, out var contact)) return false;
+        if (!touchCaptures.Move(touch.IdEnt, new((float)touch.Location.X, (float)touch.Location.Y), out var contact)) return false;
         contact.Root?.DispatchTouch(ToRootTouch(touch, contact.Root), UiPointerPhase.Move, contact);
         return true;
     }

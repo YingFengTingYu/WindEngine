@@ -674,11 +674,13 @@ internal static class UiEditingTests
         var field = panel.Add(new UiTextInputNode { Font = font });
         ui.ScreenInputRouter.SetFocus(field);
         keyboard.PublishComposition(new("wen", 3, 0));
-        Check(field.IsComposing && ui.GetAccessibilityFocus().Focus == field,
+        var snapshot = ui.GetInputContext();
+        Check(snapshot.IsComposing && snapshot.TextInput == field && snapshot.FocusedNode == field &&
+            field.IsComposing && ui.GetAccessibilityFocus().Focus == field,
             "A control attached directly to ScreenRoot must accept preedit without a screen registration.");
         keyboard.PublishComposition(new("", 0, 0));
         keyboard.Commit("文字");
-        Check(field.Text == "文字" && keyboard.State.SelectionCaret == 2, "The screen editor lost the IME commit.");
+        Check(snapshot.IsComposing && !ui.GetInputContext().IsComposing && field.Text == "文字" && keyboard.State.SelectionCaret == 2, "The screen editor lost the IME commit.");
         using var page = ui.AddScreenNode(new UiPanelNode(), null, null, null, null, null, null, null);
         keyboard.Commit("A");
         Check(field.Text == "文字A", "An unrelated registered sibling took the active editor's input.");

@@ -85,9 +85,16 @@ namespace WindEngine.UI.Core
 
         public UiRoot ScreenRoot => screens.Root;
         public UiInputRouter ScreenInputRouter => ScreenRoot.InputRouter;
-        internal UiRoot FocusedRoot => this.focus.Selected;
+        /// <summary>The selected root, before any fallback. Query GetInputContext for effective routing.</summary>
+        public UiRoot FocusedRoot => this.focus.Selected;
 
-        internal bool HasTouchCapture(long touchId) => this.pointers.HasTouchCapture(touchId);
+        /// <summary>Inspect focus and modality without selecting a root or starting a text session.</summary>
+        public UiInputContext GetInputContext() => this.focus.Snapshot();
+
+        /// <summary>True for routed and blocked touches until release, cancellation or detachment.</summary>
+        public bool HasTouchCapture(long touchId) => this.pointers.HasTouchCapture(touchId);
+
+        public bool TryGetTouch(long touchId, out UiTouchState state) => this.pointers.TryGetTouch(touchId, out state);
 
         public UiRootHandle AddRoot(UiNode rootNode)
         {
@@ -241,7 +248,7 @@ namespace WindEngine.UI.Core
             this.focus.Select(this.focus.IsRegistered(root) ? root : null);
         }
 
-        internal void RestoreFocus() => this.focus.Restore();
+        public void RestoreFocus() => this.focus.Restore();
 
         public void ClearFocusedRoot()
         {
@@ -256,10 +263,12 @@ namespace WindEngine.UI.Core
             }
         }
 
-        internal UiTextInputNode GetFocusedTextInput() => focus.Current().Focus as UiTextInputNode;
+        public UiTextInputNode GetFocusedTextInput() => GetInputContext().TextInput;
 
-        internal bool HitTestFocusedTextInput(float x, float y) =>
-            pointers.HitTest(x, y) is UiTextInputNode editor && editor.ActiveTextInput is { Enabled: true };
+        /// <summary>Tests the active native editor in manager logical coordinates, respecting covering roots.</summary>
+        public bool HitTestFocusedTextInput(float x, float y) =>
+            pointers.HitTest(x, y) is UiTextInputNode editor && editor == GetFocusedTextInput() &&
+            editor.ActiveTextInput is { Enabled: true };
 
         public bool HandleMouseDown(int x, int y, int clickCount) => HandleMouseDown((float)x, y, clickCount);
         internal bool HandleMouseDown(float x, float y, int clickCount, bool? inside = null) => this.pointers.HandleMouseDown(x, y, clickCount, inside);
@@ -271,25 +280,17 @@ namespace WindEngine.UI.Core
         public bool HandleMouseWheel(int delta, int horizontalDelta, int x, int y) => HandleMouseWheel(delta, horizontalDelta, (float)x, y);
         internal bool HandleMouseWheel(int delta, int horizontalDelta, float x, float y, bool? inside = null) => this.pointers.HandleMouseWheel(delta, horizontalDelta, x, y, inside);
         public bool HandleTouchBegan(Touch touch) => this.pointers.HandleTouchBegan(touch);
-        internal bool HandleTouchBegan(Touch touch, bool inside) => this.pointers.HandleTouchBegan(touch, inside);
+        public bool HandleTouchBegan(Touch touch, bool inside) => this.pointers.HandleTouchBegan(touch, inside);
         public bool HandleTouchMoved(Touch touch) => this.pointers.HandleTouchMoved(touch);
         public bool HandleTouchEnded(Touch touch) => this.pointers.HandleTouchEnded(touch);
         public void HandleTouchCanceled(Touch touch) => this.pointers.HandleTouchCanceled(touch);
         public void HandleTouchesCanceled() => this.pointers.HandleTouchesCanceled();
 
-        internal bool HasGamepadContext => this.focus.GetFocusedRoot()?.InputRouter.Page != null;
-        internal bool HasModalInputScope
-        {
-            get
-            {
-                var page = this.focus.GetFocusedRoot()?.InputRouter.Page;
-                return page is UiDialogNode || UiInputScope.FindModal(page) != null;
-            }
-        }
-
+        public bool HasGamepadContext => GetInputContext().Page != null;
+        public bool HasModalInputScope => GetInputContext().Modal != null;
         internal bool IsGamepadInputActive => this.gamepad.IsGamepadInputActive;
         internal bool IsNavigationRepeat => this.gamepad.IsNavigationRepeat;
-        internal bool IsGamepadScopeActive(UiNode node) => this.focus.GetFocusedRoot()?.InputRouter.ActiveScope == node;
+        public bool IsGamepadScopeActive(UiNode node) => node != null && GetInputContext().ActiveScope == node;
         internal void RememberGamepadInput(InputGamePadState state) => this.gamepad.RememberGamepadInput(state);
         internal void ForgetGamepadInput() => this.gamepad.ForgetGamepadInput();
         internal void RefreshGamepadFocus() => this.gamepad.RefreshGamepadFocus();

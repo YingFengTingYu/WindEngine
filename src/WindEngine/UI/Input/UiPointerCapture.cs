@@ -16,7 +16,9 @@ internal sealed class UiPointerCapture(UiInputRouter router)
     private readonly Dictionary<int, UiPoint> activeTouchPositions = new();
     private int sequence;
 
-    internal IReadOnlyDictionary<int, UiPoint> ActiveTouchPositions => activeTouchPositions;
+    private IReadOnlyDictionary<int, UiPoint> positions;
+    internal IReadOnlyDictionary<int, UiPoint> ActiveTouchPositions =>
+        positions ??= new System.Collections.ObjectModel.ReadOnlyDictionary<int, UiPoint>(activeTouchPositions);
     internal UiNode HoveredNode { get; private set; }
     internal int Count => captures.Count;
 

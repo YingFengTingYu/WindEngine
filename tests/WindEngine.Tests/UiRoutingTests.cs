@@ -4,6 +4,7 @@ using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
 using WindEngine.UI.Input;
+using WindEngine.UI.Geometry;
 using WindEngine.UI.Layout;
 using WindEngine.UI.Overlays;
 
@@ -103,6 +104,43 @@ internal static class UiRoutingTests
         Check(clicks == 0, "A touch released the mouse press.");
         ui.HandleMouseUp(5, 5, 1);
         Check(clicks == 1, "The original press was lost.");
+    }
+
+    internal static void InputQueries()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        using var handle = AddButton(ui);
+        handle.Root.BindHost(() => new FPoint(40, 20), null, null, null);
+        ui.ClearFocusedRoot();
+        var context = ui.GetInputContext();
+        Check(context.SelectedRoot == null && context.InputRoot == handle.Root && context.ActiveScope == handle.RootNode &&
+            ui.FocusedRoot == null && ui.GetAccessibilityFocus().Focus == null, "A read selected the fallback root.");
+        ui.RestoreFocus();
+        Check(ui.FocusedRoot == handle.Root && ui.GetInputContext().FocusedNode == handle.RootNode &&
+            ui.HasGamepadContext && ui.IsGamepadScopeActive(handle.RootNode), "Restore did not focus the active scope.");
+
+        var touch = new Touch { IdEnt = long.MaxValue, Location = new FPoint(46, 25) };
+        Check(!ui.HandleTouchBegan(touch, false) && !ui.TryGetTouch(touch.IdEnt, out _), "An outside hit was captured.");
+        Check(ui.HandleTouchBegan(touch, true) && ui.TryGetTouch(touch.IdEnt, out var state) &&
+            state.Root == handle.Root && state.CapturedNode == handle.RootNode && state.LogicalPosition == new UiPoint(46, 25)
+            && state.RootPosition == new UiPoint(6, 5) && state.IsPrimary, "Wrong root, owner or coordinate system.");
+        touch.Location = new FPoint(90, 95);
+        ui.HandleTouchMoved(touch);
+        Check(ui.TryGetTouch(touch.IdEnt, out state) && state.RootPosition == new UiPoint(50, 75),
+            "Captured move outside the root was lost.");
+        handle.Dispose();
+        Check(!ui.TryGetTouch(touch.IdEnt, out _), "Detached root retained touch ownership.");
+
+        using var blocker = ui.AddRoot(new UiPanelNode());
+        blocker.Root.BlocksPointerInput = true;
+        Check(ui.HandleTouchBegan(touch, true) && ui.TryGetTouch(touch.IdEnt, out state) &&
+            state.IsBlocked && state.CapturedNode == null && state.RootPosition == null && ui.HasTouchCapture(touch.IdEnt),
+            "An opaque miss claimed a node or passed the contact through.");
+        ui.HandleTouchEnded(touch);
+        Check(!ui.TryGetTouch(touch.IdEnt, out _), "Released blocker contact remained visible.");
     }
 
     internal static void Detach()

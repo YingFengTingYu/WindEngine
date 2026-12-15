@@ -1,11 +1,12 @@
 using WindEngine.UI.Core;
+using WindEngine.UI.Geometry;
 
 namespace WindEngine.UI.Input
 {
     // PointerId remains compatible with int-based controls. TouchId identifies the host contact.
     internal sealed class UiTouchContacts
     {
-        internal readonly record struct Contact(UiRoot Root, int PointerId, bool IsPrimary, int Sequence);
+        internal readonly record struct Contact(UiRoot Root, int PointerId, bool IsPrimary, int Sequence, UiPoint Position);
         private readonly Dictionary<long, Contact> active = new();
         private int sequence;
 
@@ -14,7 +15,7 @@ namespace WindEngine.UI.Input
         internal bool End(long id, out Contact contact) => active.Remove(id, out contact);
         internal void Clear() => active.Clear();
 
-        internal Contact Begin(long id, UiRoot root)
+        internal Contact Begin(long id, UiRoot root, UiPoint position = default)
         {
             int pointer = id is >= int.MinValue and <= int.MaxValue ? (int)id : int.MaxValue;
             while (InUse(pointer))
@@ -22,9 +23,16 @@ namespace WindEngine.UI.Input
                 pointer = unchecked(pointer - 1);
             }
 
-            var contact = new Contact(root, pointer, active.Count == 0, ++sequence);
+            var contact = new Contact(root, pointer, active.Count == 0, ++sequence, position);
             active.Add(id, contact);
             return contact;
+        }
+
+        internal bool Move(long id, UiPoint position, out Contact contact)
+        {
+            if (!active.TryGetValue(id, out contact)) return false;
+            active[id] = contact = contact with { Position = position };
+            return true;
         }
 
         private bool InUse(int pointer)

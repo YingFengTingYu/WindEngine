@@ -46,7 +46,7 @@ public sealed class UiInputRouter
     internal Func<UiNode> PageProvider { get; set; }
     internal UiNode Page => PageProvider == null ? RootNode : PageProvider();
     internal UiNode Modal => UiInputScope.FindModal(Page);
-    internal UiNode ActiveScope => focus.ActiveScope;
+    public UiNode ActiveScope => focus.ActiveScope;
     internal UiNode GetValidFocus()
     {
         var node = focus.GetValidFocus();
@@ -54,7 +54,15 @@ public sealed class UiInputRouter
     }
     internal void OnFocusChanged() => drag.FocusChanged();
     internal bool IsInputReachable(UiNode node) => UiInputScope.IsReachable(RootNode, node);
-    internal IReadOnlyDictionary<int, UiPoint> ActiveTouchPositions => captures.ActiveTouchPositions;
+    /// <summary>Live view of root-local positions keyed by UiPointerEvent.PointerId.</summary>
+    public IReadOnlyDictionary<int, UiPoint> ActiveTouchPositions => captures.ActiveTouchPositions;
+
+    internal UiNode GetTouchCapture(int pointerId)
+    {
+        if (captures.TryGet((UiPointerKind.Touch, pointerId), out var capture) &&
+            capture.Node.InteractionRevision == capture.Revision) return capture.Node;
+        return drag.GetTouchSource(pointerId);
+    }
     internal bool IsPointerDragScrollPending((UiPointerKind Kind, int Id) pointer) => captures.IsPointerDragScrollPending(pointer);
     internal void ShowTouchSelectionMenu(UiTextInputNode editor) => popups.ShowTouchSelectionMenu(editor);
     internal void UpdatePopups(double now) => popups.UpdatePopups(now);

@@ -169,7 +169,7 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
     public int CursorIndex => Caret.Offset;
     public int SelectionStart => SelectionAnchor.Offset;
     private bool HasSelection => !editor.Selection.IsEmpty;
-    internal bool IsComposing => editor.Composition.Active;
+    public bool IsComposing => editor.Composition.Active;
 
     public int MaxLength
     {

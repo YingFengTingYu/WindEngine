@@ -16,6 +16,7 @@ internal sealed class UiDragDropController(UiInputRouter router, UiPointerCaptur
     private UiPoint dragPosition;
 
     internal bool HasPointer => dragPointer.HasValue;
+    internal UiNode GetTouchSource(int id) => dragPointer == (UiPointerKind.Touch, id) ? dragSession?.Source : null;
 
     internal void FocusChanged()
     {

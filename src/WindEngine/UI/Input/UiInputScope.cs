@@ -6,8 +6,12 @@ namespace WindEngine.UI.Input;
 internal static class UiInputScope
 {
     internal static UiNode Resolve(UiNode page, UiNode focused)
+        => Resolve(page, focused, out _);
+
+    internal static UiNode Resolve(UiNode page, UiNode focused, out UiNode modal)
     {
-        UiNode scope = FindModal(page) ?? page;
+        modal = FindModal(page);
+        UiNode scope = modal ?? page;
         if (scope is not { Visible: true, Enabled: true }) return null;
         if (focused == null || !scope.ContainsNode(focused)) return scope;
 

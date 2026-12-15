@@ -1,5 +1,6 @@
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
+using WindEngine.UI.Overlays;
 
 namespace WindEngine.UI.Input;
 
@@ -12,13 +13,17 @@ internal sealed class UiRootFocus(IReadOnlyList<UiRoot> roots)
     internal bool IsRegistered(UiRoot root) => root != null && roots.Contains(root);
     internal bool IsActiveRoot(UiRoot root) => IsRegistered(root) && root.IsVisible && !root.IsDisabled;
 
-    internal (UiNode Scope, UiNode Focus) Current()
+    internal UiInputContext Snapshot()
     {
-        var root = GetFocusedRoot();
+        var root = IsActiveRoot(Selected) ? Selected : GetFallbackFocusedRoot();
         var router = root?.InputRouter;
-        var node = router?.GetValidFocus();
-        var scope = router?.ActiveScope;
-        return (scope, root == Selected && node != null && scope?.ContainsNode(node) == true ? node : null);
+        var page = router?.Page;
+        var node = router?.FocusedNode;
+        if (node != null && (!node.IsFocused || !router.CanFocus(node))) node = null;
+        var scope = UiInputScope.Resolve(page, node, out var modal);
+        if (scope == null || !scope.ContainsNode(node)) node = null;
+        return new(Selected, root, page, scope, node, modal ?? page as UiDialogNode,
+            root == Selected && node is UiTextInputNode { IsComposing: true });
     }
 
     internal void Restore()

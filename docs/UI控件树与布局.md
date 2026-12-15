@@ -65,3 +65,11 @@ dotnet run --project tests/WindEngine.Tests -c Release -- --font-profile
 ```
 
 性能样本包含 32 行、每行 32 个叶节点。预热后分别重复布局、切换一个叶节点的可见性、执行命中测试各 1,000 次，记录测量、排列、当前线程分配和用时。跨版本比较请使用同一台机器、同一个 .NET 运行时和相同的分层编译设置。
+
+## 自管输入循环
+
+在 UI 所在线程调用 `ui.GetInputContext()` 取得当前快照。查询不会选择备用根或启动输入法。`SelectedRoot` 是已经选择的根，`InputRoot` 还考虑了窗口隐藏或移除后的回退。用 `ActiveScope` 和 `FocusedNode` 判断导航目标，用 `Modal` 判断是否有模态窗口。切页结束后可调用 `ui.RestoreFocus()`，优先保留有效焦点。朗读目标和编辑器分别由 `AccessibilityFocus` 与 `TextInput` 给出。输入法组字期间 `IsComposing` 为真，应暂停宿主的键盘模拟手柄逻辑。命中编辑器时向 `HitTestFocusedTextInput(x, y)` 传入逻辑坐标。
+
+使用标准 `InputDispatcher` 时，按 `InputEvent.HandledByUI` 处理当前事件。自行投递触摸时使用 `HandleTouchBegan(touch, inside)`，已捕获的越界移动、结束和取消仍需投递。每轮 UI 触摸的首指为主指，先抬起时其他手指保持原标记。所有触点结束或取消后开始下一轮。
+
+`ui.TryGetTouch(touch.IdEnt, out var state)` 按完整的 64 位宿主 ID 查询。`false` 表示 UI 未接管。`state.IsBlocked` 表示被遮罩拦截，此时没有接收根和控件。正常路由时 `Root` 是所属根，`CapturedNode` 是当前捕获控件或拖放源，可能为空。`LogicalPosition` 是宿主传入的逻辑坐标，`RootPosition` 是最近一次派发到根的坐标。`UiPointerEvent.TouchId` 保留原 ID，`PointerId` 是本次接触期间稳定的 int 编号，可查询 `root.InputRouter.ActiveTouchPositions`。独立调用 `UiRoot.TouchBegan` 的触点由该根单独管理，同一触摸只投递一次。

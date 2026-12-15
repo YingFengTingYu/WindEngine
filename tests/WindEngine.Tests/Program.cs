@@ -527,6 +527,7 @@ void RunGraphics2D()
 
 void RunUiRouting()
 {
+    Run("Focus snapshots and touch queries separate blocked, routed and captured input", UiRoutingTests.InputQueries);
     Run("Touch identity survives aliasing, crossing, root changes and cancellation", UiRoutingTests.TouchIdentity);
     Run("Modal boundaries contain keyboard and gamepad commands and allow dismissal", UiRoutingTests.ModalCommands);
     Run("Screen and root registrations survive callbacks, closure and reuse", UiRoutingTests.RegistrationLifetime);

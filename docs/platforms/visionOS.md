@@ -6,28 +6,39 @@ visionOS 使用的输入、音频、无障碍、系统交互和原生语音源�
 
 ## 使用本地 visionOS SDK
 
-已安装 NativeAOT_Apple 的本地工作负载时，在 bash 或 zsh 中运行以下命令。新终端需重新激活。SDK 根据 `-r` 选择 Xcode 的 XRSimulator 或 XROS。未指定时默认使用模拟器。
+已使用 NativeAOT_Apple 本地源安装工作负载时，在新的 bash 或 zsh 中运行以下命令。新终端需重新激活。SDK 根据 `-r` 选择 Xcode 的 XRSimulator 或 XROS。未指定时默认使用模拟器。
 
 ```sh
-source "$HOME/.local/share/NativeAOT_Apple/visionos-sdk/activate.sh"
+source "$HOME/.local/share/NativeAOT_Apple/visionos-cli/activate.sh"
+dotnet workload list
 project=samples/Hello/platforms/Hello.visionOS
 dotnet publish "$project" -c Release -r visionossimulator-arm64 -o artifacts/visionos/visionossimulator-arm64
 dotnet publish "$project" -c Release -r visionos-arm64 -o artifacts/visionos/visionos-arm64
 xcrun simctl list devices available
 export VISION_SIM='<Apple Vision Pro 模拟器 UDID>'
 xcrun simctl bootstatus "$VISION_SIM" -b
-xcrun simctl install "$VISION_SIM" artifacts/visionos/visionossimulator-arm64/Hello.visionOS.app
-xcrun simctl launch --terminate-running-process --console "$VISION_SIM" org.windengine.hello.visionos
+dotnet run --project "$project" -c Release
 ```
+
+`dotnet run` 会自动打包、安装、启动并转发日志，可以单独执行。只有一个 visionOS 模拟器已启动时可跳过 `VISION_SIM` 配置。真机使用上面的发布命令。
 
 [入口配置](../../build/VisionOS.props) 从工作负载读取目标框架。[平台包](../../src/platforms/WindEngine.Platforms.visionOS/buildTransitive/WindEngine.Platforms.visionOS.targets) 负责注册原生源文件、系统框架、许可文件和 `WindScene`。可以用 `-p:WindVisionUseSdk=true` 明确要求 SDK 模式。只用 `dotnet build` 可编译托管程序集。
 
-SDK 目前随本地 NativeAOT_Apple 开发分支提供。若该仓库包含 `ports/visionos/sdk/install.py`，可用以下命令从源码安装。只开发 WindEngine 时可以省略模板注册。要开发独立的 UIKit 应用，注册模板后在源码树外运行 `dotnet new visionos -n HelloVision`。
+### 安装 SDK
+
+本地开发分支提供独立 CLI 和开发模式，两种方式任选一种。独立 CLI 使用 `dotnet workload install` 注册 SDK 和项目模板。首次安装时在解压后的本地源目录执行以下命令，完成后回到 WindEngine 根目录。
+
+```sh
+python3 bootstrap.py
+source "$HOME/.local/share/NativeAOT_Apple/visionos-cli/activate.sh"
+dotnet workload install visionos --source "$VISIONOS_WORKLOAD_FEED" --skip-manifest-update
+```
+
+如果已有 NativeAOT_Apple 的 SDK 源码，可从 WindEngine 根目录用 `python3 ../NativeAOT_Apple/ports/visionos/sdk/feed.py --archive` 生成安装包。也可在新终端用下面的开发模式直接加载 SDK，保留系统 .NET 的其他工作负载。
 
 ```sh
 sdk="$HOME/.local/share/NativeAOT_Apple/visionos-sdk"
 python3 ../NativeAOT_Apple/ports/visionos/sdk/install.py --output "$sdk"
-dotnet new install "$sdk/templates"
 source "$sdk/activate.sh"
 ```
 

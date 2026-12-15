@@ -82,6 +82,15 @@
             "buildHost": "macos + xcode"
         },
         {
+            "id": "visionos",
+            "framework": "net11.0",
+            "backends": [
+                "Metal"
+            ],
+            "artifact": "app",
+            "buildHost": "macos + xcode + custom toolchain"
+        },
+        {
             "id": "macos",
             "framework": "net10.0-macos",
             "backends": [

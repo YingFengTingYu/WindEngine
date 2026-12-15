@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <Nullable>annotations</Nullable>
+        <DefineConstants>$(DefineConstants);VISIONOS</DefineConstants>
+        <MetalSource>../../graphics/WindEngine.Graphics.Metal</MetalSource>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <Compile Include="$(MetalSource)/*.cs" Link="Metal/%(Filename)%(Extension)" />
+        <EmbeddedResource Include="$(MetalSource)/Shaders/Mesh.*.metal" LogicalName="WindEngine.Graphics.Metal.%(Filename)%(Extension)" />
+        <None Update="Native/*.m;Native/*.py" Pack="true" PackagePath="Native/%(Filename)%(Extension)" />
+        <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+</Project>

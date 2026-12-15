@@ -1,0 +1,20 @@
+<Project>
+    <PropertyGroup>
+        <WindVisionTarget Condition="'$(WindVisionTarget)' == ''">visionossimulator-arm64</WindVisionTarget>
+        <WindVisionSigningIdentity Condition="'$(WindVisionSigningIdentity)' == ''">-</WindVisionSigningIdentity>
+        <WindPython Condition="'$(WindPython)' == ''">python3</WindPython>
+    </PropertyGroup>
+    <Target Name="WindVisionOSPackage" DependsOnTargets="Build;WindEngineCollectAssetFiles">
+        <Error Condition="'$(TargetFramework)' != 'net11.0' Or '$(OutputType)' != 'Exe'" Text="Use a net11.0 executable for visionOS." />
+        <Error Condition="'$(WindVisionTarget)' != 'visionos-arm64' And '$(WindVisionTarget)' != 'visionossimulator-arm64'" Text="Unknown WindVisionTarget." />
+        <Error Condition="!Exists('$(WindVisionRuntimeRoot)/ports/apple/publish.py')" Text="Set WindVisionRuntimeRoot to NativeAOT_libnx on the visionOS branch." />
+        <Error Condition="'$(ApplicationId)' == ''" Text="Set ApplicationId for the visionOS app." />
+        <PropertyGroup>
+            <WindVisionOutput Condition="'$(WindVisionOutput)' == ''">$(TargetDir)$(WindVisionTarget)</WindVisionOutput>
+            <_VisionArgs Condition="'$(WindVisionInfoPlist)' != ''">--info "$(WindVisionInfoPlist)"</_VisionArgs>
+            <_VisionArgs Condition="'$(WindVisionProvisioningProfile)' != ''">$(_VisionArgs) --profile "$(WindVisionProvisioningProfile)"</_VisionArgs>
+            <_VisionArgs Condition="'$(WindVisionEntitlements)' != ''">$(_VisionArgs) --entitlements "$(WindVisionEntitlements)"</_VisionArgs>
+        </PropertyGroup>
+        <Exec Command="&quot;$(WindPython)&quot; &quot;$(MSBuildThisFileDirectory)../Native/package.py&quot; &quot;$(TargetPath)&quot; --dependencies &quot;$(ProjectAssetsFile)&quot; --runtime &quot;$(WindVisionRuntimeRoot)&quot; --rid &quot;$(WindVisionTarget)&quot; --output &quot;$(WindVisionOutput)&quot; --id &quot;$(ApplicationId)&quot; --title &quot;$(ApplicationTitle)&quot; --version &quot;$(ApplicationDisplayVersion)&quot; --build &quot;$(ApplicationVersion)&quot; --sign &quot;$(WindVisionSigningIdentity)&quot; $(_VisionArgs) @(_WindAssetFile-&gt;'--asset &quot;%(FullPath)&quot; &quot;%(TargetPath)&quot;', ' ')" />
+    </Target>
+</Project>

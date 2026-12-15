@@ -15,7 +15,15 @@ internal static class TextureReadback
             using var stream = typeof(TextureReadback).Assembly.GetManifestResourceStream(fixture)!;
             byte[] bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
-            foreach (string target in new[] { "bc1", "bc3" })
+#if VISIONOS
+            // The simulator exposes mobile texture formats and rejects BC descriptors at creation.
+            string[] targets = ["etc2-rgba", "astc4x4"];
+            var (_, bcMips) = AssetBasisTexture.Transcode(bytes, "bc1", opaque: true);
+            if (uploader.SupportsAssetTexture("bc1", bcMips)) targets = [.. targets, "bc1", "bc3"];
+#else
+            string[] targets = ["bc1", "bc3"];
+#endif
+            foreach (string target in targets)
             {
                 var (blocks, mips) = AssetBasisTexture.Transcode(bytes, target, opaque: true);
                 if (mips.Length != 4 || !uploader.SupportsAssetTexture(target, mips))

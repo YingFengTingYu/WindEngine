@@ -40,5 +40,24 @@
             "OpenHarmony SDK",
             "DevEco/Hvigor"
         ]
+    },
+    "visionOS": {
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx.git",
+        "branch": "codex/visionos",
+        "commit": "4782643f670134e334814f7e8db61fb4657c6432",
+        "framework": "11.0.0",
+        "deploymentTarget": "1.0",
+        "targets": [
+            "visionos-arm64",
+            "visionossimulator-arm64"
+        ],
+        "requirements": [
+            "Apple silicon macOS",
+            "Xcode with visionOS SDKs",
+            ".NET 11 SDK",
+            "CMake",
+            "Ninja",
+            "Python 3.9+"
+        ]
     }
 }

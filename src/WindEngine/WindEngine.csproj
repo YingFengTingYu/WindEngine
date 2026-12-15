@@ -30,6 +30,7 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.MacCatalyst" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Tizen" />
         <InternalsVisibleTo Include="WindEngine.Platforms.tvOS" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.visionOS" />
         <InternalsVisibleTo Include="WindEngine.Platforms.macOS" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Web" />
         <InternalsVisibleTo Include="WindEngine.Platforms.OpenHarmony" />

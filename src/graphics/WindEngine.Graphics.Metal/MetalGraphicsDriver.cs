@@ -8,10 +8,12 @@ using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.Metal
 {
+#if !VISIONOS
     using CoreAnimation;
     using Foundation;
     using global::Metal;
     using MetalKit;
+#endif
     using WindEngine;
     using System.Runtime.InteropServices;
     using System.Text.RegularExpressions;
@@ -137,7 +139,11 @@ namespace WindEngine.Graphics.Metal
         private int frameTickCalls;
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
+#if VISIONOS
+        internal MetalGraphicsDriver(IMetalGraphicsHost host, IMTLDevice device)
+#else
         public MetalGraphicsDriver(IMetalGraphicsHost host, IMTLDevice device)
+#endif
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             this.device = device ?? throw new ArgumentNullException(nameof(device));
@@ -179,7 +185,11 @@ namespace WindEngine.Graphics.Metal
         public bool TimingStatsEnabled => this.timingCollector != null;
         private bool IsScreenTarget => this.currentContext.IsScreen;
 
+#if VISIONOS
+        internal void BeginDrawableFrame(MTKView view)
+#else
         public void BeginDrawableFrame(MTKView view)
+#endif
         {
             if (this.disposed)
             {
@@ -525,6 +535,9 @@ namespace WindEngine.Graphics.Metal
 
             width = Math.Max(1, width);
             height = Math.Max(1, height);
+#if VISIONOS
+            if (!device.SupportsFormat(pixelFormat)) return null;
+#endif
             using MTLTextureDescriptor descriptor = MTLTextureDescriptor.CreateTexture2DDescriptor(pixelFormat, (nuint)width, (nuint)height, mipCount > 1);
             descriptor.MipmapLevelCount = (nuint)mipCount;
             descriptor.StorageMode = GetTextureStorageMode(renderTarget);
@@ -965,14 +978,14 @@ namespace WindEngine.Graphics.Metal
         {
             NSError? error;
             using MTLCompileOptions options = new();
-            IMTLLibrary? library = this.device.CreateLibrary(ShaderSource, options, out error);
+            using IMTLLibrary? library = this.device.CreateLibrary(ShaderSource, options, out error);
             if (library == null)
             {
                 throw new InvalidOperationException("Metal shader compilation failed: " + error?.LocalizedDescription);
             }
 
-            IMTLFunction? vertexFunction = library.CreateFunction("vertex_main");
-            IMTLFunction? fragmentFunction = library.CreateFunction("fragment_main");
+            using IMTLFunction? vertexFunction = library.CreateFunction("vertex_main");
+            using IMTLFunction? fragmentFunction = library.CreateFunction("fragment_main");
             if (vertexFunction == null || fragmentFunction == null)
             {
                 throw new InvalidOperationException("Metal failed to resolve shader entry points.");

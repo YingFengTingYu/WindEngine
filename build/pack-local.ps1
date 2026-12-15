@@ -6,6 +6,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
+# Keep the existing package set available to .NET 10 build hosts.
+if (!$PSBoundParameters.ContainsKey('Platforms') -and [int]((dotnet --version).Split('.')[0]) -ge 11) {
+    $Platforms += 'visionOS'
+}
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 }

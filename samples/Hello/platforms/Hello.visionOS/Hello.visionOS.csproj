@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <ApplicationId>org.windengine.hello.visionos</ApplicationId>
+        <ApplicationTitle>WindEngine</ApplicationTitle>
+        <ApplicationVersion>1</ApplicationVersion>
+        <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_libnx</WindVisionRuntimeRoot>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.visionOS/WindEngine.Platforms.visionOS.csproj" />
+        <ProjectReference Include="../../src/Hello.Client/Hello.Client.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.visionOS/buildTransitive/WindEngine.Platforms.visionOS.targets" />
+</Project>

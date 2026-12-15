@@ -12,7 +12,12 @@ bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
 Action<RenderContext> checks = msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
     : args.Contains("--textures") ? TextureReadback.Run
     : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? ComputeReadback.Run : RunChecks;
-#if !MACOS && !IOS
+#if VISIONOS
+using var host = new WindEngine.Platforms.visionOS.VisionOSHost(
+    services => args.Contains("--services") ? new VisionServicesProbe(services) : new ProbeApp(services, checks),
+    new(EnableAudio: args.Contains("--services")));
+Environment.ExitCode = host.Run();
+#elif !MACOS && !IOS
 string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");
 if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
 {
@@ -251,3 +256,49 @@ internal sealed class ProbeApp(AppHostServices services, Action<RenderContext> c
     }
     protected override void OnDraw(DrawingContext graphics, double interpolation) { }
 }
+
+#if VISIONOS
+internal sealed class VisionServicesProbe(AppHostServices services) : Application(services)
+{
+    private Task<IReadOnlyList<AccessibilityVoice>> voices;
+    private Task<bool> cancel;
+
+    protected override void OnInitialize()
+    {
+        if (System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier is not ("visionos-arm64" or "visionossimulator-arm64") ||
+            !Microphone.IsSupported ||
+            Notifications.Delivery != WindEngine.App.Services.NotificationDelivery.SystemScheduled)
+        {
+            throw new Exception("Missing visionOS services.");
+        }
+
+        Storage.UserData.Write("vision-probe", "存档"u8);
+        if (!Storage.UserData.Read("vision-probe").AsSpan().SequenceEqual("存档"u8))
+        {
+            throw new Exception("Save data round trip failed.");
+        }
+
+        // Exercise the main-queue callbacks without asking for permissions.
+        voices = Speech.GetVoicesAsync("zh-CN");
+        cancel = Notifications.ReplaceAsync([]);
+    }
+
+    protected override void OnUpdate(TimeSpan elapsed)
+    {
+        if (ExitRequested || !voices.IsCompleted || !cancel.IsCompleted)
+        {
+            return;
+        }
+
+        if (!cancel.GetAwaiter().GetResult())
+        {
+            throw new Exception("Failed to cancel pending notifications.");
+        }
+
+        Console.WriteLine($"visionOS services: PASS, {voices.GetAwaiter().GetResult().Count} voices");
+        RequestExit();
+    }
+
+    protected override void OnDraw(DrawingContext graphics, double interpolation) { }
+}
+#endif

@@ -12,7 +12,7 @@
     <PropertyGroup Condition="'$(WindEngineTestTarget)' == 'visionos'">
         <ApplicationId>org.windengine.tests.rendereffectblend</ApplicationId>
         <DefineConstants>$(DefineConstants);VISIONOS</DefineConstants>
-        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_libnx</WindVisionRuntimeRoot>
+        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_Apple</WindVisionRuntimeRoot>
     </PropertyGroup>
     <ItemGroup Condition="'$(WindEngineTestTarget)' == 'visionos'">
         <Compile Remove="GraphicsHost.cs" />

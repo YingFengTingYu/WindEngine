@@ -25,7 +25,7 @@ def simctl(*args, check=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('device', help='Booted visionOS simulator UDID')
-    parser.add_argument('--runtime', type=Path, default=ROOT.parents[2] / 'NativeAOT_libnx')
+    parser.add_argument('--runtime', type=Path, default=ROOT.parents[2] / 'NativeAOT_Apple')
     args = parser.parse_args()
     subprocess.run(['dotnet', 'msbuild', ROOT / 'RenderEffectBlend.csproj', '-restore', '-t:WindVisionOSPackage',
                     '-p:Configuration=Release', '-p:WindEngineTestTarget=visionos',

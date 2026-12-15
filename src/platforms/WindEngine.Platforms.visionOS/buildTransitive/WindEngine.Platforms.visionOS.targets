@@ -7,7 +7,7 @@
     <Target Name="WindVisionOSPackage" DependsOnTargets="Build;WindEngineCollectAssetFiles">
         <Error Condition="'$(TargetFramework)' != 'net11.0' Or '$(OutputType)' != 'Exe'" Text="Use a net11.0 executable for visionOS." />
         <Error Condition="'$(WindVisionTarget)' != 'visionos-arm64' And '$(WindVisionTarget)' != 'visionossimulator-arm64'" Text="Unknown WindVisionTarget." />
-        <Error Condition="!Exists('$(WindVisionRuntimeRoot)/ports/apple/publish.py')" Text="Set WindVisionRuntimeRoot to NativeAOT_libnx on the visionOS branch." />
+        <Error Condition="!Exists('$(WindVisionRuntimeRoot)/ports/apple/publish.py')" Text="Set WindVisionRuntimeRoot to NativeAOT_Apple on the visionOS branch." />
         <Error Condition="'$(ApplicationId)' == ''" Text="Set ApplicationId for the visionOS app." />
         <PropertyGroup>
             <WindVisionOutput Condition="'$(WindVisionOutput)' == ''">$(TargetDir)$(WindVisionTarget)</WindVisionOutput>

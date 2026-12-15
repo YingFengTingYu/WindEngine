@@ -42,9 +42,9 @@
         ]
     },
     "visionOS": {
-        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx.git",
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_Apple.git",
         "branch": "codex/visionos",
-        "commit": "4782643f670134e334814f7e8db61fb4657c6432",
+        "commit": "9f5001f64fb538a01dd1eb8c647aca321af1273d",
         "framework": "11.0.0",
         "deploymentTarget": "1.0",
         "targets": [

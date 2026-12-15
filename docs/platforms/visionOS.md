@@ -8,19 +8,19 @@ visionOS 使用的输入、音频、无障碍、系统交互和原生语音源�
 
 在 Apple 芯片 Mac 上安装 .NET 11 SDK、完整 Xcode 和 visionOS SDK、CMake、Ninja、Python 3.9 或更新版本。运行示例还需要 Apple Vision Pro 模拟器运行时。首次构建需要从 NuGet.org 还原工具和依赖。实测环境为 SDK 11.0.100、Xcode 27.2、visionOS 27.2 模拟器、CMake 3.31。
 
-下面的命令从 WindEngine 仓库根目录运行。已有 NativeAOT_libnx 仓库时，请使用独立的 visionOS 检出目录，保留 Switch 或旧 iOS 工作目录。版本记录在 [platform-toolchains.json](../../provenance/platform-toolchains.json)。
+下面的命令从 WindEngine 仓库根目录运行。Apple 工具链使用独立的 NativeAOT_Apple 仓库。版本记录在 [platform-toolchains.json](../../provenance/platform-toolchains.json)。
 
 ```sh
 git clone --single-branch --branch codex/visionos --depth 1 \
-  https://github.com/YingFengTingYu/NativeAOT_libnx.git ../NativeAOT_libnx
-python3 ../NativeAOT_libnx/ports/apple/build.py
+  https://github.com/YingFengTingYu/NativeAOT_Apple.git ../NativeAOT_Apple
+python3 ../NativeAOT_Apple/ports/apple/build.py
 xcrun simctl list devices available
 export VISION_SIM='<Apple Vision Pro 模拟器 UDID>'
 xcrun simctl bootstatus "$VISION_SIM" -b
-python3 ../NativeAOT_libnx/ports/visionos/smoke.py --device "$VISION_SIM"
+python3 ../NativeAOT_Apple/ports/visionos/smoke.py --device "$VISION_SIM"
 ```
 
-[运行时移植说明](https://github.com/YingFengTingYu/NativeAOT_libnx/blob/4782643f670134e334814f7e8db61fb4657c6432/ports/visionos/README.md) 介绍了两个目标和独立测试。运行时从源代码构建 ILCompiler、CoreLib、GC 和原生系统库，并复用 .NET 11 iOS ARM64 框架包中的其余托管 IL。它使用自己的发布流程，不需要向系统 .NET SDK 注册工作负载或 RID。请保留 `net11.0` 框架名，通过 `WindVisionTarget` 选平台。
+[运行时移植说明](https://github.com/YingFengTingYu/NativeAOT_Apple/blob/9f5001f64fb538a01dd1eb8c647aca321af1273d/ports/visionos/README.md) 介绍了两个目标和独立测试。运行时从源代码构建 ILCompiler、CoreLib、GC 和原生系统库，并复用 .NET 11 iOS ARM64 框架包中的其余托管 IL。它使用自己的发布流程，不需要向系统 .NET SDK 注册工作负载或 RID。请保留 `net11.0` 框架名，通过 `WindVisionTarget` 选平台。
 
 ## 启动示例
 
@@ -38,7 +38,7 @@ xcrun simctl launch --terminate-running-process --console "$VISION_SIM" org.wind
 | UI、资源与教程 | [UiGallery](../../samples/UiGallery/platforms/UiGallery.visionOS) | `org.windengine.uigallery.visionos` |
 | GPU 动态等高线 | [ComputeShader](../../samples/ComputeShader/platforms/ComputeShader.visionOS) | `org.windengine.computeshader.visionos` |
 
-其余示例使用同样的目录结构。将命令中的 `Hello` 全部换成示例名，启动时使用对应的应用标识。工具链放在其他目录时，给 MSBuild 传入 `-p:WindVisionRuntimeRoot=/absolute/path/to/NativeAOT_libnx`。
+其余示例使用同样的目录结构。将命令中的 `Hello` 全部换成示例名，启动时使用对应的应用标识。工具链放在其他目录时，给 MSBuild 传入 `-p:WindVisionRuntimeRoot=/absolute/path/to/NativeAOT_Apple`。
 
 ## 接入游戏
 

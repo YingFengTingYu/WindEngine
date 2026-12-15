@@ -7,7 +7,7 @@
         <ApplicationTitle>WindEngine UiGallery</ApplicationTitle>
         <ApplicationVersion>1</ApplicationVersion>
         <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
-        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_libnx</WindVisionRuntimeRoot>
+        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_Apple</WindVisionRuntimeRoot>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.visionOS/WindEngine.Platforms.visionOS.csproj" />

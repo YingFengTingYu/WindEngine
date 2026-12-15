@@ -18,6 +18,8 @@ namespace WindEngine.UI.Scrolling
         private UiPoint dragStartScrollOffset;
         private float scrollX;
         private float scrollY;
+        private float keyboardInset;
+        private float? scrollBeforeKeyboard;
         private UiSize viewportSize = UiSize.Zero;
         public UiScrollViewNode()
         {
@@ -27,7 +29,7 @@ namespace WindEngine.UI.Scrolling
         public float ScrollX => this.scrollX;
         public float ScrollY => this.scrollY;
         public UiSize ContentSize => this.contentSize;
-        public UiSize ViewportSize => this.viewportSize;
+        public UiSize ViewportSize => new(viewportSize.Width, Math.Max(0, viewportSize.Height - keyboardInset));
         public UiThickness FocusBringIntoViewMargin { get; set; } = new(6f);
         public float WheelScrollAmount { get; set; } = 42f;
         public bool AllowPointerDragScroll { get; set; } = true;
@@ -219,7 +221,48 @@ namespace WindEngine.UI.Scrolling
         {
             this.dragPointer = null;
             StopScrollMomentum();
+            RestoreKeyboardScroll();
             base.OnUnreachable();
+        }
+
+        // Keyboard coverage changes the scroll range, not the layout of bottom-anchored children.
+        // Recalculate from the original scroll position so a shrinking keyboard can give space back.
+        internal float KeyboardScrollY => (scrollY - (scrollBeforeKeyboard ?? scrollY)) * GetAbsoluteTransform().ScaleY;
+
+        internal void RevealAboveKeyboard(UiRect target, float top, float bottom, float margin, bool extendRange)
+        {
+            float scale = GetAbsoluteTransform().ScaleY;
+            if (scale <= 0 || dragPointer != null) return;
+            UiRect view = GetAbsoluteBounds();
+            float visibleTop = Math.Max(view.Top, top);
+            float padding = Math.Clamp((bottom - visibleTop - target.Height) / 2, 0, margin);
+            float limit = Math.Min(view.Bottom, Math.Max(visibleTop + target.Height, bottom - padding));
+            float inset = extendRange ? (view.Bottom - limit) / scale : 0;
+            float original = scrollBeforeKeyboard ?? ScrollY;
+            float min = ScrollY + (target.Bottom - limit) / scale;
+            float max = ScrollY + (target.Top - visibleTop) / scale;
+            ApplyKeyboardScroll(inset, Math.Clamp(original, min, Math.Max(min, max)), original);
+        }
+
+        internal void RestoreKeyboardScroll()
+        {
+            if (keyboardInset != 0 || scrollBeforeKeyboard.HasValue)
+                ApplyKeyboardScroll(0, scrollBeforeKeyboard ?? ScrollY, null);
+        }
+
+        private void ApplyKeyboardScroll(float inset, float y, float? original)
+        {
+            bool changed = keyboardInset != inset;
+            keyboardInset = inset;
+            y = Math.Clamp(y, 0, GetMaxScrollY());
+            if (Math.Abs(scrollY - y) > .001f)
+            {
+                StopScrollMomentum();
+                SetScrollOffsetInternal(scrollX, y, false, false);
+                changed = true;
+            }
+            scrollBeforeKeyboard = scrollY == original ? null : original;
+            if (changed) ScrollChanged?.Invoke(this);
         }
 
         internal bool CanStartPointerDragScroll()
@@ -338,6 +381,8 @@ namespace WindEngine.UI.Scrolling
                 return false;
             }
 
+            // An explicit vertical scroll supersedes the automatic adjustment.
+            if (this.scrollY != nextY) scrollBeforeKeyboard = null;
             this.scrollX = nextX;
             this.scrollY = nextY;
             ChildrenRenderOffset = new(-nextX, -nextY);

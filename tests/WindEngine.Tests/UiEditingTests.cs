@@ -1661,6 +1661,111 @@ internal static class UiEditingTests
         }
     }
 
+    internal static void LocalKeyboardAvoidance()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost(320, 240));
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var page = new UiPanelNode();
+        var header = page.Add(new UiPanelNode { Layout = UiLayoutSpec.Top(0, 0, 0, 40) });
+        var form = page.Add(new UiScrollViewNode { Layout = UiLayoutSpec.Stretch(0, 40, 0, 0) });
+        var last = form.Add(new UiTextInputNode { Font = font, Layout = UiLayoutSpec.Absolute(12, 160, 160, 32) });
+        using var handle = app.UI.AddRoot(page);
+        var root = handle.Root;
+        root.Update();
+        root.InputRouter.SetFocus(last);
+
+        void Frame(int height, int expectedY)
+        {
+            keyboard.VirtualKeyboardHeight = height;
+            for (int i = 0; i < 3; i++)
+            {
+                root.Update();
+                var rect = keyboard.State.ControlRectangle;
+                Check(rect.Y == expectedY && header.LocalToScreen(UiPoint.Zero).Y == 0,
+                    $"Expected field Y={expectedY} with a fixed header, got {rect.Y} and {header.LocalToScreen(UiPoint.Zero).Y}.");
+                Check(app.UI.HitTestFocusedTextInput(rect.X + 4, rect.Y + 4), "Hit testing must follow the local keyboard offset.");
+            }
+        }
+
+        Frame(80, 112);
+        Check(form.ScrollY == 88 && form.Bounds.Height == 200 && form.ViewportSize.Height < 200,
+            "A form with no initial scroll range must temporarily expose the bottom row.");
+        Frame(40, 152);
+        Frame(0, 200);
+        Check(form.ScrollY == 0 && form.ViewportSize.Height == 200, "Dismissing the keyboard must restore the scroll range.");
+        form.Add(new UiPanelNode { Layout = UiLayoutSpec.Absolute(0, 300, 20, 40) });
+        root.Update();
+        form.SetScrollOffset(0, 24);
+        Frame(80, 112);
+        Frame(0, 176);
+        Frame(80, 112);
+        form.SetScrollOffset(0, 18);
+        root.Update();
+        Check(form.ScrollY == 18 && header.LocalToScreen(UiPoint.Zero).Y == 0,
+            "The keyboard must not fight a user scrolling away from the current field.");
+        form.SetScrollOffset(0, 96);
+        Frame(0, 104);
+        Check(form.ScrollY == 96, "Dismissing the keyboard must not undo a user's scroll.");
+
+        var preview = form.Add(new UiScrollViewNode { Layout = UiLayoutSpec.Absolute(0, 156, 264, 80) });
+        var nested = preview.Add(new UiTextInputNode { Font = font, Layout = UiLayoutSpec.Absolute(8, 74, 150, 32) });
+        root.Update();
+        root.InputRouter.SetFocus(nested, false);
+        form.ScrollToTop();
+        Frame(80, 112);
+        Check(preview.ScrollY == 26 && form.ScrollY == 132, "Nested views must share the adjustment from inside out.");
+        keyboard.VirtualKeyboardHeight = 0;
+        root.Update();
+        Check(preview.ScrollY == 0 && form.ScrollY == 0, "Both views must recover their independent scroll positions.");
+
+        var layer = page.Add(new UiModalLayerNode());
+        var dialog = new UiDialogNode { Layout = UiLayoutSpec.Absolute(12, 120, 260, 110) };
+        var name = dialog.Add(new UiTextInputNode { Font = font, Layout = UiLayoutSpec.Absolute(8, 62, 160, 32) });
+        dialog.DefaultFocus = name;
+        layer.PushModal(root.InputRouter, dialog);
+        Frame(80, 112);
+        Check(dialog.GetAbsoluteBounds().Y == 50 && dialog.Bounds.Y == 120 && layer.GetAbsoluteBounds().Y == 0,
+            "The dialog moves independently of its scrim and authored layout.");
+        Frame(0, 182);
+        Frame(80, 112);
+        layer.PopTopModal(root.InputRouter);
+        Check(dialog.KeyboardOffsetY == 0, "A detached modal must not retain its old translation.");
+
+        var scaled = page.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill(), ScalePivot = UiPoint.Zero, ScaleY = .5f });
+        var popup = scaled.Add(new UiDialogNode { Layout = UiLayoutSpec.Absolute(8, 100, 240, 110) });
+        var scaledField = popup.Add(new UiTextInputNode { Font = font, Layout = UiLayoutSpec.Absolute(8, 48, 180, 40) });
+        root.InputRouter.SetFocus(scaledField);
+        Frame(160, 44);
+        Frame(0, 74);
+        page.RemoveChild(scaled);
+
+        var bar = page.Add(new UiPanelNode { DockAboveKeyboard = true, Layout = UiLayoutSpec.Bottom(0, 0, 0, 48) });
+        var message = bar.Add(new UiTextInputNode { Font = font, Layout = UiLayoutSpec.Absolute(8, 8, 200, 32) });
+        var send = bar.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(220, 8, 80, 32) });
+        root.InputRouter.SetFocus(message);
+        Frame(80, 120);
+        Check(bar.GetAbsoluteBounds().Bottom == 160 && send.GetAbsoluteBounds().Top == 120,
+            "The whole input bar, including the send button, must sit flush against the keyboard.");
+        Frame(100, 100);
+        root.InputRouter.SetFocus(null);
+        root.Update();
+        Check(bar.GetAbsoluteBounds().Bottom == 240, "Losing edit focus must release the bar even before a hide event.");
+
+        root.InputRouter.SetFocus(last);
+        var priorScroll = form.ScrollY;
+        form.ScrollChanged += view =>
+        {
+            if (view.ScrollY > 0) handle.Dispose();
+        };
+        root.Update();
+        Check(handle.IsDisposed && !keyboard.Enabled && form.ScrollY == priorScroll && form.ViewportSize.Height == 200,
+            $"Removing a root during keyboard scrolling must restore it. Disposed={handle.IsDisposed}, active={keyboard.Enabled}, scroll={form.ScrollY} (was {priorScroll}), height={form.ViewportSize.Height}.");
+    }
+
     internal static void TallEditorAvoidsKeyboard()
     {
         using var driver = new HeadlessGraphicsDriver(new TestHost());

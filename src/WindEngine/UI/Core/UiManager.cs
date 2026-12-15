@@ -220,6 +220,8 @@ namespace WindEngine.UI.Core
             if (root.RootNode.RegisteredRoot != null) return;
             root.InputRouter.SetFocus(null);
             if (root.RootNode.RegisteredRoot != null) return;
+            root.ResetKeyboardAvoidance();
+            if (root.RootNode.RegisteredRoot != null) return;
             root.RootNode.RootServices = null;
             root.RootNode.OnUnreachable();
         }

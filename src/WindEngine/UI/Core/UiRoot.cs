@@ -20,6 +20,7 @@ namespace WindEngine.UI.Core
     public sealed class UiRoot
     {
         private readonly UiKeyboardRouter keyboard;
+        private readonly UiKeyboardAvoidance keyboardAvoidance = new();
         private static readonly Func<FPoint> defaultGetAbsPos = () => new FPoint(0f, 0f);
         private static readonly Func<bool> defaultIsVisible = () => true;
         private static readonly Func<bool> defaultIsDisabled = () => false;
@@ -103,7 +104,8 @@ namespace WindEngine.UI.Core
             InputRouter.Update();
             if (AutoUpdateViewportFromScreen && Services?.Viewport != null) UpdateViewportFromScreen();
             else UpdateLayoutIfNeeded();
-            UpdateKeyboardAvoidance();
+            keyboardAvoidance.Update(RootNode, InputRouter.FocusedNode as UiTextInputNode);
+            SyncNativeTextGeometry();
         }
 
         internal void UpdateViewportFromScreen()
@@ -239,33 +241,7 @@ namespace WindEngine.UI.Core
 
         private UiPoint ToRootPoint(FPoint point) => ToRootPoint((float)point.X, (float)point.Y);
 
-        private void UpdateKeyboardAvoidance()
-        {
-            var textInput = InputRouter.FocusedNode as UiTextInputNode;
-            int nextOffset = 0;
-            int keyboardHeight = textInput?.ActiveTextInput is { Enabled: true } inputHandler
-                ? inputHandler.VirtualKeyboardHeight : 0;
-            if (keyboardHeight > 0 && Services?.Viewport is { } screen &&
-                screen.PixelHeight - keyboardHeight < screen.ContentPixels.Y + screen.ContentPixels.Height)
-            {
-                float origin = RootNode.RootOrigin.Y;
-                float screenTop = (float)screen.LogicalBounds.Y - origin;
-                float keyboardTop = screen.Transform.PixelsToLogical(0, Math.Max(0, screen.PixelHeight - keyboardHeight)).Y - origin;
-                float available = keyboardTop - screenTop;
-                UiRect inputBounds = textInput.GetKeyboardAvoidanceBounds(available);
-                float margin = Math.Clamp((available - inputBounds.Height) / 2, 0, 16);
-                float target = Math.Max(keyboardTop - inputBounds.Bottom - margin, screenTop + margin - inputBounds.Top);
-                nextOffset = (int)MathF.Floor(Math.Min(0f, target));
-            }
-
-            if (RootNode.RootKeyboardOffsetY == nextOffset)
-            {
-                return;
-            }
-
-            RootNode.RootKeyboardOffsetY = nextOffset;
-            SyncNativeTextGeometry();
-        }
+        internal void ResetKeyboardAvoidance() => keyboardAvoidance.Reset(RootNode);
 
         private void UpdateLayoutIfNeeded()
         {

@@ -70,6 +70,8 @@ namespace WindEngine.UI.Core
         internal UiPoint WidgetDrawingOrigin => new(WidgetOrigin.X, WidgetOrigin.Y + Tree.Root.RootKeyboardOffsetY);
         public UiServices Services => Tree.Root.RootServices;
         public UiNode Parent => Tree.Parent;
+        /// <summary>Keep this bar and its children together immediately above the keyboard while editing inside it.</summary>
+        public bool DockAboveKeyboard { get; set; }
         internal int InteractionRevision => Tree.InteractionRevision;
         public IReadOnlyList<UiNode> Children => Tree;
 
@@ -269,6 +271,7 @@ namespace WindEngine.UI.Core
 
         internal void MarkAttached()
         {
+            keyboardOffsetY = 0;
             geometry.Reset();
             state.Mark(UiInvalidation.Measure);
         }
@@ -361,7 +364,27 @@ namespace WindEngine.UI.Core
             return geometry.Transform;
         }
 
-        internal UiPoint ParentOffset => Parent?.ChildrenRenderOffset ?? UiPoint.Zero;
+        private float keyboardOffsetY;
+        internal float KeyboardOffsetY
+        {
+            get => keyboardOffsetY;
+            set
+            {
+                if (keyboardOffsetY == value) return;
+                keyboardOffsetY = value;
+                ResetGeometry();
+                InvalidateVisual();
+            }
+        }
+
+        internal UiPoint ParentOffset
+        {
+            get
+            {
+                var offset = Parent?.ChildrenRenderOffset ?? UiPoint.Zero;
+                return new(offset.X, offset.Y + keyboardOffsetY);
+            }
+        }
 
         private UiPoint childrenRenderOffset;
         protected UiPoint ChildrenRenderOffset

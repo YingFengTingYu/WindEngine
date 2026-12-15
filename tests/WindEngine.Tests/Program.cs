@@ -533,6 +533,7 @@ void RunUiRouting()
     Run("Background taps leave a dismissed software keyboard closed", UiEditingTests.BackgroundTapAfterKeyboardDismissal);
     Run("A focused editor can request its software keyboard without restarting text input", UiEditingTests.FocusedEditorRequestsSoftwareKeyboard);
     Run("Oversized editors keep the active line above the keyboard", UiEditingTests.TallEditorAvoidsKeyboard);
+    Run("Keyboard avoidance scrolls forms, moves dialogs and docks input bars locally", UiEditingTests.LocalKeyboardAvoidance);
     Run("Detaching a root clears both pointer capture levels", UiRoutingTests.Detach);
     Run("Pointer callbacks may close roots or cancel input without duplicate release", UiRoutingTests.ReentrantDispatch);
     Run("Keyboard traversal stays in the top modal until it closes", UiRoutingTests.ModalNavigation);

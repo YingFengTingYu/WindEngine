@@ -8,6 +8,12 @@ using WindEngine.Input;
 using WindEngine.Platforms.FreeBSD;
 using WindEngine.Platforms.FreeBSD.Audio;
 
+if (args is ["--notifications", var variant])
+{
+    NotificationSmoke.Run(variant);
+    return;
+}
+
 if (args is ["--managed"] or ["--abi", _])
 {
     Check(EvdevGamepads.OpenFlags == 0x00100104, "FreeBSD O_* flags");

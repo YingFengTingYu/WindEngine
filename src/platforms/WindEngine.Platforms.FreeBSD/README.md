@@ -46,7 +46,13 @@ new FreeBSDHost(new FreeBSDWindowOptions
 - **Desktop integration:** the host uses an already installed XDG file portal and
   GIO/GTK for file pick/save, URL opening and error dialogs where available.
   AT-SPI accessibility and Speech Dispatcher are conditional on available desktop
-  services. The base host does not supply persistent notifications.
+  services. If GIO and a local session bus already provide
+  `org.freedesktop.Notifications`, the host can post reminders while the game is
+  running. Where the notification service supports actions, clicking returns the
+  game's opaque payload. X11 requests window activation through the window
+  manager; native Wayland needs a desktop-provided activation token and
+  `xdg_activation_v1`. A rejected or unavailable focus request does not discard
+  the payload. There is no scheduler or relaunch after exit.
 
 Build `samples/Hello/platforms/Hello.FreeBSD/Hello.FreeBSD.csproj` for a sample.
 On FreeBSD pass `--x11` or `--wayland` and optionally

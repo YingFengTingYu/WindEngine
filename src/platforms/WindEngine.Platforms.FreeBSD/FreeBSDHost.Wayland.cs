@@ -1,3 +1,4 @@
+using WindEngine.Platforms.FreeBSD.Notifications;
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Platforms.FreeBSD.Audio;
@@ -26,11 +27,13 @@ public sealed partial class FreeBSDHost
             backend => WaylandGraphicsSession.Create(this, window, options with { Backend = backend }), out var selected);
         ActiveGraphicsBackend = selected;
         using var audio = options.EnableAudio ? OssPlayback.TryCreate() : null;
+        using var notifications = FreeBSDNotifications.TryCreate(options.Title, window.RequestActivation);
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, nativeInput,
             registry, window.SetCursor, nativeInput, Audio: audio,
             MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
+            Notifications = notifications?.Notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && OssMicrophone.IsAvailable()
                 ? () => OssMicrophone.OpenAsync() : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
@@ -59,6 +62,7 @@ public sealed partial class FreeBSDHost
             bool presenting = firstFrame || resized || active || app.RunWhenInactive;
             app.SetActive(active);
             nativeInput.UpdateGamepads(active);
+            notifications?.Pump();
             ownerLoop.Pump();
             if (app.ExitRequested) break;
             long now = Stopwatch.GetTimestamp();

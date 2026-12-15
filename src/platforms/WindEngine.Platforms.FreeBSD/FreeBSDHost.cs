@@ -1,3 +1,4 @@
+using WindEngine.Platforms.FreeBSD.Notifications;
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
@@ -156,10 +157,12 @@ public sealed unsafe partial class FreeBSDHost(FreeBSDWindowOptions options = nu
         }, out var selected);
         ActiveGraphicsBackend = selected;
         using var audio = options.EnableAudio ? OssPlayback.TryCreate() : null;
+        using var notifications = FreeBSDNotifications.TryCreate(options.Title, _ => RequestX11Activation());
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
             registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
         {
             Storage = storage,
+            Notifications = notifications?.Notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && OssMicrophone.IsAvailable()
                 ? () => OssMicrophone.OpenAsync() : null,
             SystemLanguageProvider = static () => CultureInfo.CurrentUICulture.Name,
@@ -192,6 +195,7 @@ public sealed unsafe partial class FreeBSDHost(FreeBSDWindowOptions options = nu
             input.UpdateGamepads(presenting);
 
             // Pump tasks even when not presenting; a wake-up must not bypass the frame cap.
+            notifications?.Pump();
             ownerLoop.Pump();
             if (app.ExitRequested) break;
             long now = Stopwatch.GetTimestamp();
@@ -399,5 +403,21 @@ public sealed unsafe partial class FreeBSDHost(FreeBSDWindowOptions options = nu
         X11.XSendEvent(display, root, 0, X11.FullscreenEventMask, word);
         X11.XFlush(display);
     }
+    private void RequestX11Activation()
+    {
+        if (display == 0 || window == 0 || !mappingStarted) return;
+        nuint active = X11.XInternAtom(display, "_NET_ACTIVE_WINDOW", 0);
+        if (!HasAtom(root, netSupported, active)) return;
+        nint* word = stackalloc nint[24];
+        new Span<nint>(word, 24).Clear();
+        *(X11.ClientEvent*)word = new()
+        {
+            Header = new() { Type = X11.ClientMessage, Display = display },
+            Window = window, Message = active, Format = 32, Data0 = 1
+        };
+        X11.XSendEvent(display, root, 0, X11.FullscreenEventMask, word);
+        X11.XFlush(display);
+    }
+
     public void ToggleFullScreen() => SetFullScreen(!IsFullScreen);
 }

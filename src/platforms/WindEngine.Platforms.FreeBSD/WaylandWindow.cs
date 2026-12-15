@@ -68,6 +68,8 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             [("destroy", ""), ("set_name", "s"), ("add_buffer", "oi")], []);
         internal static readonly nint Exporter = Interface("zxdg_exporter_v2",
             [("destroy", ""), ("export_toplevel", "no")], []);
+        internal static readonly nint Activation = Interface("xdg_activation_v1",
+            [("destroy", ""), ("get_activation_token", "n"), ("activate", "so")], []);
         internal static readonly nint Exported = Interface("zxdg_exported_v2",
             [("destroy", "")], [("handle", "s")]);
 
@@ -247,6 +249,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         DisposeImeManager();
         DisposeCursor();
         DisposeAppearanceExtensions();
+        if (activation != 0) Destroy(ref activation);
         if (toplevel != 0) Destroy(ref toplevel);
         if (xdgSurface != 0) Destroy(ref xdgSurface);
         DisposeFractionalScale();
@@ -322,6 +325,7 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         else if (interfaceName == "zxdg_exporter_v2" && version > 0 && window.foreignName == 0) window.foreignName = name;
         else if (interfaceName == "wp_viewporter" && version > 0 && window.viewporterName == 0) window.viewporterName = name;
         else if (interfaceName == "wp_fractional_scale_manager_v1" && version > 0 && window.fractionalName == 0) window.fractionalName = name;
+        else if (interfaceName == "xdg_activation_v1" && version > 0 && window.activationName == 0) window.activationName = name;
         else if (interfaceName == "wl_output" && version > 0)
         {
             window.outputGlobals[name] = version;
@@ -338,6 +342,11 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         if (window.shell == 0 && window.shellName == name) window.shellName = 0;
         if (window.imeManagerName == name) window.imeManagerName = 0;
         if (window.dataManagerName == name) window.dataManagerName = 0;
+        if (window.activationName == name)
+        {
+            window.activationName = 0;
+            if (window.activation != 0) Destroy(ref window.activation);
+        }
         if (window.viewporterName == name) window.viewporterName = 0;
         if (window.fractionalName == name) window.fractionalName = 0;
         if (window.outputGlobals.Remove(name)) window.outputRegistryChanged = true;

@@ -640,6 +640,7 @@ internal static class UiEditingTests
     {
         public TextInputState State { get; private set; }
         public bool Enabled { get; private set; }
+        public int Starts { get; private set; }
         public int VirtualKeyboardHeight { get; set; }
         public event EventHandler<TextInputReceivedEventArgs> TextInput;
         public void Commit(string text) => TextInput?.Invoke(this, new(text));
@@ -651,6 +652,7 @@ internal static class UiEditingTests
         public void StartTextInput(TextInputState state)
         {
             if (Enabled) throw new InvalidOperationException("A previous keyboard session is still active.");
+            Starts++;
             Enabled = true;
             State = state;
         }
@@ -732,6 +734,68 @@ internal static class UiEditingTests
         reused.InputRouter.SetFocus(a);
         Check(!keyboard.Enabled && !a.IsFocused && ui.GetFocusedTextInput() == null,
             "Reentrant focus cancellation reopened a stale input session.");
+    }
+
+    internal static void BackgroundTapAfterKeyboardDismissal()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost(300, 200));
+        using var app = new TestApp(driver);
+        app.Initialize();
+        using var font = app.Fonts.Create(18);
+        var ui = app.UI;
+        var keyboard = new ReopenKeyboard();
+        ui.Services.TextInput = keyboard;
+        var panel = new UiPanelNode { HitTestMode = UiHitTestMode.SelfAndChildren };
+        var field = panel.Add(new UiTextInputNode { Font = font, Text = "draft", Layout = UiLayoutSpec.Absolute(0, 0, 120, 32) });
+        using var page = ui.AddRoot(panel);
+        page.Root.UpdateViewport(300, 200);
+        page.InputRouter.SetFocus(field);
+
+        void Tap(int x)
+        {
+            var touch = new Touch { IdEnt = 1, Location = new FPoint(x, 10) };
+            Check(ui.HandleTouchBegan(touch) && ui.HandleTouchEnded(touch), "The page must receive the whole tap.");
+        }
+
+        foreach (bool onRelease in new[] { false, true })
+        {
+            keyboard.RequestOnTouchRelease = onRelease;
+            keyboard.RequestAt = null;
+            int starts = keyboard.Starts;
+            Tap(180);
+            Check(ui.GetFocusedTextInput() == field && keyboard.Enabled && keyboard.Starts == starts && keyboard.RequestAt == null,
+                "A background tap must not reopen the keyboard when the dismissed IME leaves its session running.");
+            Tap(10);
+            Check(keyboard.RequestAt?.Kind == UiPointerKind.Touch, "Tapping the editor must still request the keyboard.");
+
+            keyboard.RequestAt = null;
+            keyboard.StopTextInput();
+            Tap(180);
+            Check(!keyboard.Enabled && keyboard.Starts == starts && keyboard.RequestAt == null,
+                "A background tap must not restart a session ended by the platform.");
+            Tap(10);
+            Check(keyboard.Enabled && keyboard.Starts == starts + 1, "Only the editor tap can restart the session.");
+        }
+
+        using var other = ui.AddRoot(new UiButtonNode());
+        other.Root.UpdateViewport(50, 40);
+        Tap(10);
+        Check(ui.FocusedRoot == other.Root && !keyboard.Enabled, "Tapping the other root must end the previous session.");
+        int beforeReturn = keyboard.Starts;
+        Tap(180);
+        Check(!keyboard.Enabled && keyboard.Starts == beforeReturn,
+            "Returning to a root through its background must not start its remembered editor.");
+        Tap(100);
+        Check(keyboard.Enabled && keyboard.Starts == beforeReturn + 1,
+            "The remembered editor should start normally when tapped.");
+
+        Tap(10);
+        Tap(100);
+        Check(keyboard.Enabled && keyboard.Starts == beforeReturn + 2,
+            "A direct tap on the editor in an inactive root must restart the session exactly once.");
+        Tap(10);
+        Check(ui.HandleMouseDown(180, 10, 1) && ui.HandleMouseUp(180, 10, 1) &&
+            !keyboard.Enabled && keyboard.Starts == beforeReturn + 2, "Mouse activation must also respect the hit target.");
     }
 
     internal static void FocusedEditorRequestsSoftwareKeyboard()

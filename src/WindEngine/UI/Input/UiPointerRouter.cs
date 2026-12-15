@@ -54,7 +54,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
             return false;
         }
 
-        if (!TryGetRootAt(x, y, inside, out UiRoot root, out float localX, out float localY))
+        if (!TryGetRootAt(x, y, inside, out UiRoot root, out float localX, out float localY, out var target))
         {
             return false;
         }
@@ -66,7 +66,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
 
         mouseCapture = root;
         capturedMouseButton = ButtonNumber(clickCount);
-        focus.Select(root);
+        focus.Select(root, target);
         LeaveUnless(root);
         if (mouseCapture != root) return true;
         hoverRoot = root;
@@ -133,7 +133,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
     {
         notifyPointer();
         float x = (float)touch.Location.X, y = (float)touch.Location.Y;
-        if (!TryGetRootAt(x, y, inside, out UiRoot root, out _, out _))
+        if (!TryGetRootAt(x, y, inside, out UiRoot root, out _, out _, out var target))
         {
             return false;
         }
@@ -142,7 +142,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         touchCaptures[touch.IdEnt] = root;
         if (root == null) return true;
 
-        focus.Select(root);
+        focus.Select(root, target);
         if (touchCaptures.TryGetValue(touch.IdEnt, out var owner) && owner == root)
             root.TouchBegan(ToRootTouch(touch, root));
         return true;

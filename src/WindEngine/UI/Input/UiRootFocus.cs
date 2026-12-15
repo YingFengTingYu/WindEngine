@@ -1,3 +1,4 @@
+using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
 
 namespace WindEngine.UI.Input;
@@ -59,12 +60,19 @@ internal sealed class UiRootFocus(IReadOnlyList<UiRoot> roots)
         if (root == Selected) Select(GetFallbackFocusedRoot());
     }
 
-    internal void Select(UiRoot root)
+    internal void Select(UiRoot root, UiNode pointerTarget = null)
     {
         if (Selected != root)
         {
             Selected?.CancelKeyRepeat();
             Selected = root;
+            // Restoring a dialog may resume its editor. A pointer entering a different root
+            // must not start that editor's native session before dispatching a hit elsewhere.
+            if (pointerTarget != null && root?.InputRouter.FocusedNode is UiTextInputNode editor && pointerTarget != editor)
+            {
+                root.InputRouter.SetFocus(null);
+                if (Selected != root) return;
+            }
             Changed?.Invoke(root);
         }
         UpdateFocusVisibility();

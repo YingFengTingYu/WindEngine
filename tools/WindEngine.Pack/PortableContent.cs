@@ -2,14 +2,63 @@ using WindEngine.Assets.Catalog;
 using WindEngine.Assets.Storage;
 using WindEngine.Assets.Bundles;
 using System.Security.Cryptography;
-using System.Text.Json;
+using System.Text;
 
 namespace WindEngine.Build;
 
 internal static class PortableContent
 {
-    internal static void Build(string directory,string destination,bool startupOnly = false) =>
-        ContentArchive.Publish(destination,Inventory(directory,startupOnly),new LooseAssetStorage(directory));
+    internal static void Build(string directory, string destination, bool startupOnly = false)
+    {
+        // Do not prune a concurrent writer's bundles before it commits its catalog.
+        WithOutputLock(directory, _ =>
+        {
+            string[] candidates = Directory.GetFiles(directory, "*.bundle");
+            var referenced = new HashSet<string>(StringComparer.Ordinal);
+            var inventory = Inventory(directory, startupOnly, referenced);
+            PublishArchive(destination, inventory, new LooseAssetStorage(directory));
+            PruneBundles(candidates, referenced);
+        });
+    }
+
+    internal static void WithOutputLock(string output, Action<string> action)
+    {
+        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(output));
+        if (OperatingSystem.IsWindows()) path = path.ToUpperInvariant();
+        string key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(path)));
+        using var mutex = new Mutex(false, "WindPack-" + key);
+        try { mutex.WaitOne(); }
+        catch (AbandonedMutexException) { } // The previous process exited. We now own the mutex.
+        try { action(key); }
+        finally { mutex.ReleaseMutex(); }
+    }
+
+    private static void PruneBundles(string[] candidates, HashSet<string> referenced)
+    {
+        foreach (string path in candidates)
+        {
+            string name = Path.GetFileName(path);
+            if (referenced.Contains(name) || name.Length != 64 + ".bundle".Length ||
+                !name.EndsWith(".bundle", StringComparison.Ordinal) || name.AsSpan(0, 64).ContainsAnyExcept("0123456789abcdef"))
+                continue;
+            try
+            {
+                // Never remove a foreign file just because it has a digest-shaped name.
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
+                using (var input = File.OpenRead(path))
+                {
+                    AssetBundle.ReadIndex(input);
+                    input.Position = 0;
+                    if (Convert.ToHexStringLower(SHA256.HashData(input)) != name[..64]) continue;
+                }
+                File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+            {
+                Console.Error.WriteLine($"Skipping bundle cleanup for {name}: {ex.Message}");
+            }
+        }
+    }
 
     // Publish items may originate in project references and NuGet packages, with a different deployed name.
     internal static void BuildFromPublishList(string list, string destination)
@@ -32,13 +81,33 @@ internal static class PortableContent
 
         var storage = new LooseAssetStorage(name => File.OpenRead(sources[name]));
         var inventory = Inventory(storage, sources.Keys.Where(name => name.EndsWith(".catalog", StringComparison.Ordinal)), false);
-        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
+        PublishArchive(destination, inventory, storage);
+    }
+
+    private static void PublishArchive(string destination, IReadOnlyDictionary<string, string> inventory, IAssetStorage storage)
+    {
+        if (destination.EndsWith(".catalog", StringComparison.OrdinalIgnoreCase) ||
+            destination.EndsWith(".catalog.files", StringComparison.OrdinalIgnoreCase) ||
+            destination.EndsWith(".bundle", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Use a separate output file for the content archive.");
+
+        WithOutputLock(destination, key =>
         {
-            ContentArchive.Publish(temporary, inventory, storage);
-            File.Move(temporary, destination, overwrite: true);
-        }
-        finally { File.Delete(temporary); }
+            // Publish appends to an existing file. Start clean even after a killed offline build.
+            string temporary = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(destination)), $".windpack-{key}.tmp");
+            File.Delete(temporary);
+            try
+            {
+                ContentArchive.Publish(temporary, inventory, storage);
+                using (var archive = new ContentArchive(temporary))
+                    if (!inventory.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(archive.Names))
+                        throw new InvalidDataException("Incomplete content archive.");
+                // On Windows Move(overwrite: true) can fail while an earlier snapshot is open with delete sharing.
+                if (File.Exists(destination)) File.Replace(temporary, destination, null);
+                else File.Move(temporary, destination);
+            }
+            finally { File.Delete(temporary); }
+        });
     }
 
     internal static void Stage(string directory,string destination,bool startupOnly)
@@ -61,10 +130,12 @@ internal static class PortableContent
         }
     }
 
-    private static Dictionary<string,string> Inventory(string directory,bool startupOnly) =>
-        Inventory(new LooseAssetStorage(directory), Directory.EnumerateFiles(directory, "*.catalog").Select(Path.GetFileName), startupOnly);
+    private static Dictionary<string,string> Inventory(string directory, bool startupOnly, HashSet<string> referenced = null) =>
+        Inventory(new LooseAssetStorage(directory), Directory.EnumerateFiles(directory).Select(Path.GetFileName)
+            .Where(name => name.EndsWith(".catalog", StringComparison.OrdinalIgnoreCase)), startupOnly, referenced);
 
-    private static Dictionary<string,string> Inventory(IAssetStorage storage, IEnumerable<string> catalogs, bool startupOnly)
+    private static Dictionary<string,string> Inventory(IAssetStorage storage, IEnumerable<string> catalogs, bool startupOnly,
+        HashSet<string> referenced = null)
     {
         var files = new Dictionary<string,string>(StringComparer.Ordinal);
         var packages = new Dictionary<string, AssetBundleGraph>(StringComparer.Ordinal);
@@ -78,6 +149,8 @@ internal static class PortableContent
             if (catalog?.Version != 1) throw new InvalidDataException($"Invalid catalog {name}.");
             var package = new AssetBundleGraph(catalog);
             packages.Add(catalog.Package, package);
+            // Startup archives omit optional bundles. Their loose files are still live.
+            referenced?.UnionWith(catalog.Bundles.Select(bundle => bundle.Hash + ".bundle"));
             roots.Add((package, startupOnly ? catalog.Startup : package.Bundles.Keys));
         }
         foreach (var root in roots)

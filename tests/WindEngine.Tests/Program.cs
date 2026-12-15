@@ -467,6 +467,8 @@ RunApplicationChecks();
 
 void RunAssetLifetime()
 {
+    Run("Offline content rebuilds discard history and roll back failed writes", AssetStorageTests.OfflineArchive);
+    Run("Offline cleanup respects shared and optional bundles across catalogs", AssetStorageTests.OfflineBundles);
     Run("Nested immutable pages preserve siblings, padding and detached storage", AssetReadbackEndianTests.Ownership);
     Run("Reading a tiny device region allocates no page-sized scratch storage", AssetReadbackEndianTests.SmallRegion);
     Run("WebGPU immutable reads and transactional single-upload replacement", BrowserTextureTests.ImmutablePage);

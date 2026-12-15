@@ -332,7 +332,7 @@ namespace WindEngine.Build
                 string code = codePath == null ? null : ResourceCodeGenerator.Generate(package, root.GetProperty("namespace").GetString(), root.GetProperty("class").GetString(), generated);
                 string output = Path.GetFullPath(args[2]);
                 Directory.CreateDirectory(Path.GetDirectoryName(output));
-                bundle.Write(output);
+                PortableContent.WithOutputLock(Path.GetDirectoryName(output), _ => bundle.Write(output));
                 if (codePath != null)
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(codePath));

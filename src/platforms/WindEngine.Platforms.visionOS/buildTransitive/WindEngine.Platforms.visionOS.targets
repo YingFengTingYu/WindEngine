@@ -10,8 +10,7 @@
     </PropertyGroup>
     <ItemGroup Condition="'$(_WindVisionNative)' != ''">
         <VisionOSNativeSource Include="$(_WindVisionNative)wind_*.m" />
-        <VisionOSNativeSource Include="$(_WindVisionNative)legacy_speech.m" Condition="Exists('$(_WindVisionNative)legacy_speech.m')" />
-        <VisionOSNativeSource Include="$(_WindVisionNative)../../WindEngine.Platforms.iOS.Legacy/Native/legacy_speech.m" Condition="!Exists('$(_WindVisionNative)legacy_speech.m')" />
+        <VisionOSNativeSource Include="$(_WindVisionNative)legacy_speech.m" />
         <VisionOSFramework Include="Metal;MetalKit;AVFoundation;AudioToolbox;GameController;UniformTypeIdentifiers;UserNotifications" />
     </ItemGroup>
     <Target Name="CollectWindVisionNotices" BeforeTargets="PublishVisionOSApp" Condition="'$(_WindVisionNative)' != '' and '$(OutputType)' == 'Exe'">

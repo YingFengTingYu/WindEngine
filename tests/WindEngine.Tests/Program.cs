@@ -310,7 +310,6 @@ Run("Character messages commit a supplementary scalar as one edit", UiEditingTes
 Run("Root drawing and updates reflow controls when a shared font changes", UiEditingTests.ReflowWhenSharedFontChanges);
 Run("Root dictionary changes reflow labels, links and the native text caret", UiEditingTests.ReflowWhenDictionaryContextChanges);
 Run("Native editor geometry follows the drawn host and viewport origin", UiEditingTests.NativeCaretFollowsRootOrigin);
-Run("A focused editor can request its software keyboard without restarting text input", UiEditingTests.FocusedEditorRequestsSoftwareKeyboard);
 Run("Native editor geometry follows virtual keyboard avoidance", UiEditingTests.NativeCaretFollowsKeyboardAvoidance);
 Run("Native editor geometry follows changes in framebuffer scale and origin", UiEditingTests.NativeCaretFollowsScreenScale);
 Run("Native editor geometry follows scrolling ancestors", UiEditingTests.NativeCaretFollowsAncestorScroll);
@@ -530,6 +529,7 @@ void RunUiRouting()
     Run("Screen and root registrations survive callbacks, closure and reuse", UiRoutingTests.RegistrationLifetime);
     Run("Direct ScreenRoot controls receive native composition and committed text", UiEditingTests.DirectScreenInput);
     Run("Only the active root owns native composition and caret geometry", UiEditingTests.CrossRootTextInput);
+    Run("A focused editor can request its software keyboard without restarting text input", UiEditingTests.FocusedEditorRequestsSoftwareKeyboard);
     Run("Detaching a root clears both pointer capture levels", UiRoutingTests.Detach);
     Run("Pointer callbacks may close roots or cancel input without duplicate release", UiRoutingTests.ReentrantDispatch);
     Run("Keyboard traversal stays in the top modal until it closes", UiRoutingTests.ModalNavigation);

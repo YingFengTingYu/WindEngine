@@ -17,6 +17,7 @@ export async function createBrowserHost({
     backend = 'webgl',
     settingsKey,
     fileSystem,
+    hitTestFocusedTextInput = (session, x, y) => session.hitTestFocusedTextInput?.(x, y) ?? false,
     updateSurfaceMetrics = (session, width, height, ...insets) => {
         if (typeof session.updateSurfaceMetrics === 'function') session.updateSurfaceMetrics(width, height, ...insets);
         else session.updateSurfaceSize(width, height);
@@ -49,6 +50,7 @@ export async function createBrowserHost({
     };
     function invokeMethod(name, ...args) {
         if (!session || disposed) return undefined;
+        if (name === 'HitTestFocusedTextInput') return hitTestFocusedTextInput(session, ...args);
         if (name === 'UpdateSurfaceMetrics') return updateSurfaceMetrics(session, ...args);
         if (name === 'Frame') {
             const pads = gamepads.readFour();

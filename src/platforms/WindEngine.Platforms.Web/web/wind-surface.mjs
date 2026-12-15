@@ -21,7 +21,6 @@ export function createBrowserSurface(getWasmHeapU8) {
     let textCompositionActive = false;
     let pendingTextCompositionEnd = null;
     let textInputState = null;
-    let imeFocusTimer = 0;
     let textInputPressedKeys = new Set();
     let textInputSession = 0;
     let clipboardPasteRequest = null;
@@ -1250,11 +1249,6 @@ export function createBrowserSurface(getWasmHeapU8) {
             imeElement.remove();
             imeElement = null;
         }
-        if (imeFocusTimer) {
-            window.clearInterval(imeFocusTimer);
-            imeFocusTimer = 0;
-        }
-
         textInputEnabled = false;
         textCompositionActive = false;
         pendingTextCompositionEnd = null;
@@ -2347,6 +2341,11 @@ export function createBrowserSurface(getWasmHeapU8) {
         } catch {
             target.focus();
         }
+        if (useVirtualKeyboard) {
+            try {
+                navigator.virtualKeyboard?.show();
+            } catch {}
+        }
     }
 
     function setTextInputEnabled(enabled, state) {
@@ -2372,20 +2371,6 @@ export function createBrowserSurface(getWasmHeapU8) {
             imeElement.style.display = 'block';
             if (!wasEnabled) {
                 focusTextInputElement(true);
-                if (!imeFocusTimer) {
-                    imeFocusTimer = window.setInterval(() => {
-                        if (
-                            textInputEnabled &&
-                            document.activeElement !== textInputElement &&
-                            document.activeElement !== imeElement
-                        ) {
-                            focusTextInputElement(true);
-                        }
-                    }, 100);
-                }
-                try {
-                    navigator.virtualKeyboard?.show();
-                } catch {}
             }
         } else {
             textCompositionActive = false;
@@ -2394,10 +2379,6 @@ export function createBrowserSurface(getWasmHeapU8) {
             textInputElement.style.display = 'none';
             textInputElement.value = '';
             reportedTextInputOcclusion = 0;
-            if (imeFocusTimer) {
-                window.clearInterval(imeFocusTimer);
-                imeFocusTimer = 0;
-            }
             try {
                 navigator.virtualKeyboard?.hide();
             } catch {}
@@ -2763,11 +2744,15 @@ export function createBrowserSurface(getWasmHeapU8) {
                 activeMousePointerId = event.pointerId;
             }
             try {
-                if (textInputEnabled) {
-                    focusTextInputElement();
-                } else {
+                if (!textInputEnabled) {
                     canvas.focus({ preventScroll: true });
+                } else if (event.button === 0 && event.isPrimary !== false) {
+                    // A dismissed keyboard can leave its editor focused. Only a direct hit may reopen it.
+                    const point = mapPointer(event);
+                    if (inputHost.invokeMethod('HitTestFocusedTextInput', point.x, point.y)) focusTextInputElement();
                 }
+            } catch {}
+            try {
                 canvas.setPointerCapture(event.pointerId);
             } catch {}
 

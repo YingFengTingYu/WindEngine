@@ -12,6 +12,7 @@ namespace WindEngine.Platforms.Web
         void UpdateSurfaceMetrics(int width, int height, float left, float top, float right, float bottom)
             => UpdateSurfaceSize(width, height);
         void UpdateTextInputOcclusion(int height) { }
+        bool HitTestFocusedTextInput(double x, double y) => false;
         void UpdateFullScreenState(bool fullScreen);
         void UpdatePointerInput(double x, double y, bool leftDown, bool rightDown, int wheelDelta);
         void UpdateMouseButtons(double x, double y, int buttons, int wheelDelta, int horizontalDelta);

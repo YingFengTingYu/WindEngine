@@ -696,7 +696,7 @@ internal static class UiEditingTests
         var keyboard = new TestKeyboard();
         var ui = app.UI;
         ui.Services.TextInput = keyboard;
-        var a = new UiTextInputNode { Font = font, Text = "甲" };
+        var a = new UiTextInputNode { Font = font, Text = "甲", Layout = UiLayoutSpec.Absolute(0, 0, 120, 32) };
         var b = new UiTextInputNode { Font = font, Text = "ب" };
         var panel = new UiPanelNode();
         panel.Add(a);
@@ -705,6 +705,7 @@ internal static class UiEditingTests
         first.Root.UpdateViewport(160, 40);
         next.Root.UpdateViewport(160, 40);
         first.InputRouter.SetFocus(a);
+        Check(!ui.HitTestFocusedTextInput(5, 5), "A covered editor cannot reopen the keyboard through another root.");
         a.ApplyTextComposition(new("pin", 3, 0));
         var original = keyboard.State;
         Check(keyboard.Enabled && original.IsComposing && ui.GetFocusedTextInput() == a, "Preedit started outside the active root.");
@@ -715,6 +716,8 @@ internal static class UiEditingTests
         a.SetCursorIndex(1);
         Check(keyboard.State.Text == b.Text, "A background selection updated the foreground keyboard.");
         next.Dispose();
+        Check(ui.HitTestFocusedTextInput(5, 5) && !ui.HitTestFocusedTextInput(140, 5),
+            "Only the exposed editor can reopen the keyboard, even while it retains focus.");
         Check(keyboard.Enabled && keyboard.State.Text == a.Text && keyboard.State.SelectionCaret == 1 &&
             !keyboard.State.IsComposing && ui.GetFocusedTextInput() == a, "The previous root lost its caret on return.");
         panel.RemoveChild(a);

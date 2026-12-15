@@ -2,6 +2,42 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInputSurface } from './input-surface.mjs';
 
+test('a dismissed keyboard only reopens for a primary press on the active editor', t => {
+    const hits = [];
+    const touches = [];
+    const { surface, input, window, canvas } = createInputSurface(t, {
+        invokeMethod(name, x, y) {
+            hits.push([name, x, y]);
+            return x === 100 && y === 200;
+        },
+        async invokeMethodAsync(name, ...args) {
+            if (name === 'UpdateTouchInput') touches.push(args);
+        },
+    });
+    window.ontouchstart = null;
+    window.setInterval = () => assert.fail('Focus must not be reclaimed by a timer');
+    surface.audio.unlock = () => {};
+    canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 300 });
+    let focusCount = 0;
+    input.focus = () => focusCount++;
+    surface.setTextInputEnabled(true, { text: 'draft' });
+    assert.equal(focusCount, 1);
+    input.dispatchEvent(new Event('blur'));
+    surface.setTextInputEnabled(true, { text: 'draft', selectionCaret: 2 });
+    function tap(clientX, clientY, pointerType = 'touch', button = 0) {
+        for (const type of ['pointerdown', 'pointerup']) {
+            canvas.dispatchEvent(Object.assign(new Event(type), { pointerType, pointerId: 1, clientX, clientY, button }));
+        }
+    }
+    tap(200, 120);
+    assert.deepEqual(touches, [[1, 380, 200, 0], [1, 380, 200, 2]]);
+    tap(60, 120, 'mouse', 2);
+    assert.equal(focusCount, 1);
+    tap(60, 120);
+    assert.equal(focusCount, 2);
+    assert.deepEqual(hits, [['HitTestFocusedTextInput', 380, 200], ['HitTestFocusedTextInput', 100, 200]]);
+});
+
 test('native text edits retain complete surrogate pairs at both ends of the diff', t => {
     const edits = [];
     const { surface, input } = createInputSurface(t, {

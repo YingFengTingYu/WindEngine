@@ -151,6 +151,16 @@ namespace WindEngine.Platforms.Web
 
         public void UpdateTextInputOcclusion(int height) => this.textInput.TextInputOcclusionHeight = this.textInput.Enabled ? Math.Max(0, height) : 0;
 
+        // Browser focus must be requested inside the user gesture, before queued input runs next frame.
+        public bool HitTestFocusedTextInput(double x, double y)
+        {
+            if (disposed || !textInput.Enabled) return false;
+            var viewport = Application.Viewport;
+            if (!viewport.ContentPixels.Contains((float)x, (float)y)) return false;
+            var point = System.Numerics.Vector2.Transform(viewport.Transform.PixelsToLogical((float)x, (float)y), Application.Input.PointerTransform);
+            return Application.UI.HitTestFocusedTextInput(point.X, point.Y);
+        }
+
         public void UpdateSurfaceSize(int width, int height) => UpdateSurfaceMetrics(width, height, 0, 0, 0, 0);
 
         public void UpdateSurfaceMetrics(int width, int height, float left, float top, float right, float bottom)

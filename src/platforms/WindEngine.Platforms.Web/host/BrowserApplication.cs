@@ -29,6 +29,7 @@ public static partial class BrowserApplication
     [Export] public static string GetSettingsKey() => settingsKey;
     [Export] public static bool IsGravityEnabled() => options.EnableGravity;
     // Bootsharp does not export default interface members on the browser session.
+    [Export] public static bool HitTestFocusedTextInput(IBrowserSession session, double x, double y) => session.HitTestFocusedTextInput(x, y);
     [Export] public static void UpdateSurfaceMetrics(IBrowserSession session, int width, int height,
         float left, float top, float right, float bottom) => session.UpdateSurfaceMetrics(width, height, left, top, right, bottom);
     [Export] public static IBrowserSession Create(string backend, int width, int height) =>

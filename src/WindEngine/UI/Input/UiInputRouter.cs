@@ -37,7 +37,8 @@ public sealed class UiInputRouter
     public void SetFocusVisible(bool visible) => focus.SetFocusVisible(visible);
     public bool FocusDefault() => focus.FocusDefault();
     public bool FocusDefault(UiNode scope) => focus.FocusDefault(scope);
-    public bool HitTestVisibleAt(UiPoint point) => popups.HitTest(point) != null;
+    public bool HitTestVisibleAt(UiPoint point) => HitTest(point) != null;
+    internal UiNode HitTest(UiPoint point) => popups.HitTest(point);
 
     internal Func<bool> RequestTextFocus { get; set; }
     internal Func<UiNode> PageProvider { get; set; }

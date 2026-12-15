@@ -202,8 +202,18 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
         }
     }
 
-    private bool TryGetRootAt(float x, float y, bool? inside, out UiRoot root, out float localX, out float localY)
+    internal UiNode HitTest(float x, float y)
     {
+        TryGetRootAt(x, y, true, out _, out _, out _, out var target);
+        return target;
+    }
+
+    private bool TryGetRootAt(float x, float y, bool? inside, out UiRoot root, out float localX, out float localY)
+        => TryGetRootAt(x, y, inside, out root, out localX, out localY, out _);
+
+    private bool TryGetRootAt(float x, float y, bool? inside, out UiRoot root, out float localX, out float localY, out UiNode target)
+    {
+        target = null;
         if (!(inside ?? (!services.Viewport.HasBars || services.Viewport.LogicalBounds.Contains(x, y))))
         {
             root = null;
@@ -223,9 +233,9 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
             UiPoint position = GetRootPointerOrigin(candidate);
             float candidateX = x - position.X;
             float candidateY = y - position.Y;
-            bool visible = candidate.IsPointVisible(candidateX, candidateY);
+            var hit = candidate.HitTest(candidateX, candidateY);
             if (!focus.IsRegistered(candidate)) continue;
-            if (!visible)
+            if (hit == null)
             {
                 if (candidate.BlocksPointerInput)
                 {
@@ -238,6 +248,7 @@ internal sealed class UiPointerRouter(IReadOnlyList<UiRoot> roots, UiServices se
                 continue;
             }
 
+            target = hit;
             root = candidate;
             localX = candidateX;
             localY = candidateY;

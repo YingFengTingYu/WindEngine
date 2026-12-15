@@ -33,6 +33,7 @@ export function createInputSurface(t, host) {
         delete globalThis.window;
         delete globalThis.document;
     });
-    surface.initialize(element(), stage, host, true);
-    return { surface, input, ime, window };
+    const canvas = element();
+    surface.initialize(canvas, stage, host, true);
+    return { surface, input, ime, window, canvas };
 }

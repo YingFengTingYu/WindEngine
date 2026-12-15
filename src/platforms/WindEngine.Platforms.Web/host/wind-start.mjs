@@ -12,6 +12,7 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
     const host = await createBrowserHost({
         canvas, backend, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory,
         updateSurfaceMetrics: game.updateSurfaceMetrics,
+        hitTestFocusedTextInput: game.hitTestFocusedTextInput,
     });
     let cleanup;
     let disconnectGravity;

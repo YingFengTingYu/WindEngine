@@ -115,10 +115,9 @@ namespace WindEngine.UI.Core
 
         public bool IsPointVisible(int x, int y) => IsPointVisible((float)x, y);
 
-        public bool IsPointVisible(float x, float y)
-        {
-            return InputRouter.HitTestVisibleAt(ToRootPoint(x, y));
-        }
+        public bool IsPointVisible(float x, float y) => HitTest(x, y) != null;
+
+        internal UiNode HitTest(float x, float y) => InputRouter.HitTest(ToRootPoint(x, y));
 
         public void Draw(DrawingContext g)
         {

@@ -256,6 +256,9 @@ namespace WindEngine.UI.Core
 
         internal UiTextInputNode GetFocusedTextInput() => focus.Current().Focus as UiTextInputNode;
 
+        internal bool HitTestFocusedTextInput(float x, float y) =>
+            pointers.HitTest(x, y) is UiTextInputNode editor && editor.ActiveTextInput is { Enabled: true };
+
         public bool HandleMouseDown(int x, int y, int clickCount) => HandleMouseDown((float)x, y, clickCount);
         internal bool HandleMouseDown(float x, float y, int clickCount, bool? inside = null) => this.pointers.HandleMouseDown(x, y, clickCount, inside);
         public bool HandleMouseMove(int x, int y) => HandleMouseMove((float)x, y);

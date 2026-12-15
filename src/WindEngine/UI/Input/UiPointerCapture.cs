@@ -168,8 +168,8 @@ internal sealed class UiPointerCapture(UiInputRouter router)
         UiScrollViewNode fallback = null;
         for (UiScrollViewNode view = FindDragScrollView(nearest); view != null; view = FindDragScrollView(view.Parent))
         {
-            if (!(horizontal ? view.CanDragScrollX() : view.CanDragScrollY())) continue;
-            if (view.CanMoveDragScroll(axis, delta)) return view;
+            if (!view.HasScrollRange(axis)) continue;
+            if (view.CanScrollInDirection(axis, delta)) return view;
             fallback ??= view;
         }
 

@@ -64,6 +64,89 @@ internal static class UiBasicControlTests
             "The border remains one pixel thick.");
     }
 
+    internal static void NestedScrollWheel()
+    {
+        var outer = new UiScrollViewNode { InertiaEnabled = false, WheelScrollAmount = 10 };
+        outer.Add(new UiPanelNode { Layout = UiLayoutSpec.Size(360, 340) });
+        var inner = outer.Add(new UiScrollViewNode
+        {
+            Layout = UiLayoutSpec.Absolute(20, 20, 100, 90),
+            InertiaEnabled = false,
+            WheelScrollAmount = 20
+        });
+        var content = inner.Add(new UiButtonNode { Layout = UiLayoutSpec.Size(300, 290) });
+        outer.Add(new UiScrollbarNode { Layout = UiLayoutSpec.Absolute(130, 20, 16, 90), BoundScrollView = inner });
+        var root = new UiRoot(outer);
+        root.UpdateViewport(160, 140);
+        root.MouseMove(50, 45);
+
+        inner.SetScrollOffset(0, 196);
+        root.MouseWheel(-120);
+        Check(inner.ScrollY == 200 && outer.ScrollY == 0, "The wheel event reaching the edge belongs to the inner view.");
+        root.MouseWheel(-120);
+        Check(inner.ScrollY == 200 && outer.ScrollY == 10, "The next wheel event at the bottom scrolls the outer view.");
+        inner.ScrollChainingEnabled = false;
+        root.MouseWheel(-120);
+        Check(outer.ScrollY == 10, "Disabling chaining keeps the wheel inside at the boundary.");
+        inner.ScrollChainingEnabled = true;
+        root.MouseWheel(120);
+        Check(inner.ScrollY == 180 && outer.ScrollY == 10, "Reversing the wheel scrolls the inner view again.");
+        inner.ScrollToTop();
+        root.MouseWheel(120);
+        Check(inner.ScrollY == 0 && outer.ScrollY == 0, "The top edge also passes wheel events to the parent.");
+
+        inner.SetScrollOffset(200, 200);
+        root.MouseWheel(0, 120);
+        Check(inner.ScrollX == 200 && outer.ScrollX == 10, "Horizontal wheel events chain at the right edge.");
+        root.MouseWheel(0, -120);
+        Check(inner.ScrollX == 180 && outer.ScrollX == 10, "Horizontal reversal stays inside.");
+        outer.SetScrollOffset(0, 0);
+        root.MouseMove(138, 45);
+        root.MouseWheel(-120);
+        Check(inner.ScrollY == 200 && outer.ScrollY == 10, "A bound scrollbar passes wheel events at the same edge.");
+
+        root.MouseMove(50, 45);
+        content.Layout = UiLayoutSpec.Size(300, 90);
+        root.Update();
+        root.MouseWheel(-120);
+        Check(outer.ScrollY == 20, "An inner view with only horizontal overflow passes vertical wheel events.");
+    }
+
+    internal static void NestedWheelInertia()
+    {
+        var outer = new UiScrollViewNode();
+        var middle = outer.Add(new UiScrollViewNode { Layout = UiLayoutSpec.Size(140, 160) });
+        middle.Add(new UiPanelNode { Layout = UiLayoutSpec.Size(140, 180) });
+        var inner = middle.Add(new UiScrollViewNode { Layout = UiLayoutSpec.Absolute(20, 40, 100, 90) });
+        inner.Add(new UiPanelNode { Layout = UiLayoutSpec.Size(100, 290) });
+        var root = new UiRoot(outer);
+        root.UpdateViewport(160, 140);
+        root.MouseMove(50, 45);
+
+        middle.ScrollToBottom();
+        inner.ScrollToBottom();
+        root.MouseWheel(-120);
+        root.Update();
+        Check(inner.ScrollY == 200 && middle.ScrollY == 20 && outer.ScrollY > 0,
+            "Only the first movable ancestor receives the impulse, even with bounce enabled.");
+
+        outer.ScrollToTop();
+        inner.SetScrollOffset(0, 199);
+        root.MouseWheel(-120);
+        root.Update();
+        Check(inner.ScrollY > 200 && outer.ScrollY == 0, "An impulse inside the range can still overshoot.");
+        root.MouseWheel(-120);
+        root.Update();
+        Check(outer.ScrollY > 0, "Outward wheel events chain while the inner view is overscrolled.");
+
+        inner.ScrollToBottom();
+        outer.ScrollToBottom();
+        root.MouseWheel(-120);
+        root.Update();
+        Check(inner.ScrollY == 200 && middle.ScrollY == 20 && outer.ScrollY > 20,
+            "At the end of the chain only the outermost view bounces.");
+    }
+
     internal static void NestedScrollDragging()
     {
         foreach (UiPointerKind kind in new[] { UiPointerKind.Mouse, UiPointerKind.Touch })

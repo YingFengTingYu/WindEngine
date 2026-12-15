@@ -32,6 +32,8 @@ namespace WindEngine.UI.Scrolling
         public UiSize ViewportSize => new(viewportSize.Width, Math.Max(0, viewportSize.Height - keyboardInset));
         public UiThickness FocusBringIntoViewMargin { get; set; } = new(6f);
         public float WheelScrollAmount { get; set; } = 42f;
+        /// <summary>Pass wheel events to ancestors at a scroll boundary. Drag capture is independent.</summary>
+        public bool ScrollChainingEnabled { get; set; } = true;
         public bool AllowPointerDragScroll { get; set; } = true;
         public float DragScrollThreshold { get; set; } = 6f;
         public float TouchDragScrollThreshold { get; set; } = 12f;
@@ -67,28 +69,46 @@ namespace WindEngine.UI.Scrolling
 
         public bool ScrollWheel(int wheelDelta, UiOrientation orientation = UiOrientation.Vertical)
         {
-            if (wheelDelta == 0 || (orientation == UiOrientation.Horizontal ? !CanDragScrollX() : !CanDragScrollY()))
+            if (wheelDelta == 0 || !HasScrollRange(orientation))
             {
                 return false;
             }
 
             float wheelSteps = wheelDelta / (float)InputMouseState.WheelDeltaPerStep;
-            float scrollAmount = -wheelSteps * WheelScrollAmount;
-            if (!InertiaEnabled)
-            {
-                if (orientation == UiOrientation.Horizontal)
-                {
-                    ScrollBy(scrollAmount, 0f);
-                }
-                else
-                {
-                    ScrollBy(0f, scrollAmount);
-                }
+            float scrollAmount = -wheelSteps * (InertiaEnabled ? Math.Max(0f, WheelScrollAmount) : WheelScrollAmount);
+            if (scrollAmount == 0f || !float.IsFinite(scrollAmount)) return !ScrollChainingEnabled;
 
-                return true;
+            // An impulse moves the view on the next physics step. Decide who owns this event first.
+            if (ScrollChainingEnabled && !CanScrollInDirection(orientation, scrollAmount) && !CanBounceWheel(orientation))
+            {
+                return false;
             }
 
-            motion.Impulse(orientation, -wheelSteps * Math.Max(0f, WheelScrollAmount) * WheelVelocityMultiplier);
+            if (InertiaEnabled)
+            {
+                motion.Impulse(orientation, scrollAmount * WheelVelocityMultiplier);
+            }
+            else if (orientation == UiOrientation.Horizontal)
+            {
+                ScrollBy(scrollAmount, 0f);
+            }
+            else
+            {
+                ScrollBy(0f, scrollAmount);
+            }
+
+            return true;
+        }
+
+        private bool CanBounceWheel(UiOrientation orientation)
+        {
+            if (!InertiaEnabled || !BounceEnabled) return false;
+
+            // Only the outermost scrollable view on this axis gets an outward impulse.
+            for (var node = Parent; node != null; node = node.Parent)
+            {
+                if (node is UiScrollViewNode view && view.HasScrollRange(orientation)) return false;
+            }
             return true;
         }
 
@@ -280,7 +300,10 @@ namespace WindEngine.UI.Scrolling
             return GetMaxScrollY() > 0f;
         }
 
-        internal bool CanMoveDragScroll(UiOrientation orientation, float delta)
+        internal bool HasScrollRange(UiOrientation orientation) =>
+            orientation == UiOrientation.Horizontal ? CanDragScrollX() : CanDragScrollY();
+
+        internal bool CanScrollInDirection(UiOrientation orientation, float delta)
         {
             bool horizontal = orientation == UiOrientation.Horizontal;
             float offset = horizontal ? ScrollX : ScrollY;

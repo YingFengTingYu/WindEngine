@@ -535,6 +535,8 @@ void RunGraphics2D()
 
 void RunUiRouting()
 {
+    Run("Nested scroll views pass wheel events to the next movable ancestor", UiBasicControlTests.NestedScrollWheel);
+    Run("Nested wheel inertia and edge bounce stay with one scroll view", UiBasicControlTests.NestedWheelInertia);
     Run("Scoped commands and activation respect control overrides, modal changes and callback removal", UiRoutingTests.ScopedActions);
     Run("Gamepad callbacks, navigation memory, hints and independent right stick targets", UiRoutingTests.GamepadBindings);
     Run("Focus snapshots and touch queries separate blocked, routed and captured input", UiRoutingTests.InputQueries);

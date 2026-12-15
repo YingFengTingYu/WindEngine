@@ -26,4 +26,6 @@
 
 滚动条也跟着移走时，检查它是否误加进了滚动内容。完全滚不动时，比较 `ContentSize.Height` 和 `ViewportSize.Height`。内容高度被固定为视口高度时没有多余范围。可在 `ScrollChanged` 中根据这两个值更新滚动条显隐。
 
+嵌套滚动时，内层滚到底后再向下滚一次，外层就会接着滚。滚到顶部或左右边界时规则相同。若希望滚轮停在内层边界，设置 `inner.ScrollChainingEnabled = false`。这个选项只影响滚轮，拖动中途不会切换滚动容器。
+
 [树形与表格](data) · [容器布局](layout) · [UI 索引](ui-api)

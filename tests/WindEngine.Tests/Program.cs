@@ -128,6 +128,7 @@ if (args is ["--ogg-endian"])
 }
 if (args is ["--frame-resolution"])
 {
+    Run("Native editor geometry follows virtual keyboard avoidance", UiEditingTests.NativeCaretFollowsKeyboardAvoidance);
     Run("Whole-frame resolution preserves draw, touch, safe-area and IME coordinates", FrameResolutionTests.Run);
     Run("Queued pointers retain the viewport at sample time", FrameResolutionTests.QueuedPointers);
     return;
@@ -530,6 +531,7 @@ void RunUiRouting()
     Run("Direct ScreenRoot controls receive native composition and committed text", UiEditingTests.DirectScreenInput);
     Run("Only the active root owns native composition and caret geometry", UiEditingTests.CrossRootTextInput);
     Run("A focused editor can request its software keyboard without restarting text input", UiEditingTests.FocusedEditorRequestsSoftwareKeyboard);
+    Run("Oversized editors keep the active line above the keyboard", UiEditingTests.TallEditorAvoidsKeyboard);
     Run("Detaching a root clears both pointer capture levels", UiRoutingTests.Detach);
     Run("Pointer callbacks may close roots or cancel input without duplicate release", UiRoutingTests.ReentrantDispatch);
     Run("Keyboard traversal stays in the top modal until it closes", UiRoutingTests.ModalNavigation);

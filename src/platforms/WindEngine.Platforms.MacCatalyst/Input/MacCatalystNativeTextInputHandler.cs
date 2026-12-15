@@ -14,16 +14,17 @@ namespace WindEngine.Platforms.MacCatalyst.Input
         private UIView? gameView;
         private MacCatalystHiddenTextView? textView;
         private MacCatalystHiddenTextViewDelegate? textViewDelegate;
-        private NSObject? keyboardWillShowObserver;
+        private NSObject? keyboardFrameObserver;
         private NSObject? keyboardWillHideObserver;
         private TextInputState state = TextInputState.CreateEmpty();
         private readonly AppleTextInputChanges nativeChanges = new();
         private bool applyingContext;
         private int inputSession;
         private int nativeSession;
-        private int virtualKeyboardHeight;
+        private CGRect keyboardFrame;
         public bool Enabled { get; private set; }
-        public int VirtualKeyboardHeight => virtualKeyboardHeight;
+        public int VirtualKeyboardHeight => Enabled && gameView != null && !keyboardFrame.IsEmpty
+            ? GetKeyboardOverlapInDrawablePixels(gameView, keyboardFrame) : 0;
 
         public event EventHandler<TextInputReceivedEventArgs> TextInput = delegate
         {
@@ -56,21 +57,22 @@ namespace WindEngine.Platforms.MacCatalyst.Input
             textViewDelegate = new MacCatalystHiddenTextViewDelegate(this);
             textView.Delegate = textViewDelegate;
             view.InsertSubview(textView, 0);
-            keyboardWillShowObserver = UIKeyboard.Notifications.ObserveWillShow((_, args) =>
+            keyboardFrameObserver = UIKeyboard.Notifications.ObserveWillChangeFrame((_, args) =>
             {
-                virtualKeyboardHeight = GetKeyboardOverlapInDrawablePixels(view, args.FrameEnd);
+                keyboardFrame = args.FrameEnd;
             });
             keyboardWillHideObserver = UIKeyboard.Notifications.ObserveWillHide((_, _) =>
             {
-                virtualKeyboardHeight = 0;
+                keyboardFrame = CGRect.Empty;
             });
         }
 
         public void Dispose()
         {
             Enabled = false;
-            keyboardWillShowObserver?.Dispose();
-            keyboardWillShowObserver = null;
+            keyboardFrameObserver?.Dispose();
+            keyboardFrameObserver = null;
+            keyboardFrame = CGRect.Empty;
             keyboardWillHideObserver?.Dispose();
             keyboardWillHideObserver = null;
             if (textView != null)
@@ -278,11 +280,12 @@ namespace WindEngine.Platforms.MacCatalyst.Input
 
         private static int GetKeyboardOverlapInDrawablePixels(UIView view, CGRect keyboardFrame)
         {
-            CGRect converted = view.ConvertRectFromView(keyboardFrame, null);
-            nfloat viewBottom = view.Bounds.Y + view.Bounds.Height;
-            nfloat overlap = (nfloat)Math.Max(0.0, (double)(viewBottom - converted.Y));
+            if (view.Window is not { } window) return 0;
+            CGRect converted = view.ConvertRectFromCoordinateSpace(keyboardFrame, window.Screen.CoordinateSpace);
+            CGRect covered = CGRect.Intersect(view.Bounds, converted);
+            if (covered.IsEmpty || covered.Bottom < view.Bounds.Bottom) return 0;
             double scale = view is MetalKit.MTKView metalView && metalView.Bounds.Height > 0 ? metalView.DrawableSize.Height / metalView.Bounds.Height : view.ContentScaleFactor;
-            return Math.Max(0, (int)Math.Round(overlap * scale));
+            return (int)Math.Round(covered.Height * scale);
         }
     }
 

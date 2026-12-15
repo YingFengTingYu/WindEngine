@@ -16,25 +16,30 @@ namespace WindEngine.Platforms.Android.Input
         private int nativeCallbackDepth;
         public bool Enabled { get; private set; }
 
-        public int VirtualKeyboardHeight
+        public int VirtualKeyboardHeight => view is EngineSurfaceView surface
+            ? surface.KeyboardHeight : view == null ? 0 : MeasureKeyboardHeight(view);
+
+        internal static int MeasureKeyboardHeight(View view)
         {
-            get
+            if (view.Height <= 0) return 0;
+            var insets = view.RootWindowInsets;
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
             {
-                if (view == null)
-                {
-                    return 0;
-                }
-
-                if (OperatingSystem.IsAndroidVersionAtLeast(30))
-                {
-                    WindowInsets insets = view.RootWindowInsets;
-                    return insets?.GetInsets(WindowInsets.Type.Ime()).Bottom ?? 0;
-                }
-
-                global::Android.Graphics.Rect visibleFrame = new();
-                view.GetWindowVisibleDisplayFrame(visibleFrame);
-                return Math.Max(0, (view.RootView?.Height ?? view.Height) - visibleFrame.Bottom);
+                int bottom = insets?.GetInsets(WindowInsets.Type.Ime()).Bottom ?? 0;
+                if (bottom == 0) return 0;
+                int[] location = new int[2];
+                view.GetLocationInWindow(location);
+                int keyboardTop = (view.RootView?.Height ?? view.Height) - bottom;
+                return AndroidSafeArea.KeyboardOverlap(location[1], view.Height, keyboardTop);
             }
+
+            using global::Android.Graphics.Rect visibleFrame = new();
+            view.GetWindowVisibleDisplayFrame(visibleFrame);
+            int[] screen = new int[2];
+            view.GetLocationOnScreen(screen);
+#pragma warning disable CA1422
+            return AndroidSafeArea.KeyboardOverlap(screen[1], view.Height, visibleFrame.Bottom, insets?.StableInsetBottom ?? 0);
+#pragma warning restore CA1422
         }
 
         public event EventHandler<TextInputReceivedEventArgs> TextInput;

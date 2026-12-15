@@ -421,9 +421,11 @@ int WindLegacy_ReadGravity(float *x, float *y, float *z, double *timestamp, int 
 - (void)keyboardChanged:(NSNotification *)notification
 {
     CGRect screen = [[notification.userInfo objectForKey:UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGRect local = [self.gameView convertRect:screen fromView:nil];
-    keyboardHeight =
-        MAX(0, CGRectGetMaxY(self.gameView.bounds) - CGRectGetMinY(local)) * self.gameView.contentScaleFactor;
+    CGRect frame = [self.window convertRect:screen fromWindow:nil];
+    CGRect local = [self.gameView convertRect:frame fromView:self.window];
+    CGRect covered = CGRectIntersection(self.gameView.bounds, local);
+    keyboardHeight = !CGRectIsEmpty(covered) && CGRectGetMaxY(covered) >= CGRectGetMaxY(self.gameView.bounds)
+        ? (int)lround(CGRectGetHeight(covered) * self.gameView.contentScaleFactor) : 0;
 }
 - (void)audioInterrupted:(NSNotification *)notification
 {

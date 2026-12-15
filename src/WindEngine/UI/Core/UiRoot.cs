@@ -245,14 +245,16 @@ namespace WindEngine.UI.Core
             int nextOffset = 0;
             int keyboardHeight = textInput?.ActiveTextInput is { Enabled: true } inputHandler
                 ? inputHandler.VirtualKeyboardHeight : 0;
-            if (keyboardHeight > 0 && Services?.Viewport is { } screen)
+            if (keyboardHeight > 0 && Services?.Viewport is { } screen &&
+                screen.PixelHeight - keyboardHeight < screen.ContentPixels.Y + screen.ContentPixels.Height)
             {
                 float origin = RootNode.RootOrigin.Y;
-                float screenTop = screen.Transform.PixelsToLogical(0, 0).Y - origin;
+                float screenTop = (float)screen.LogicalBounds.Y - origin;
                 float keyboardTop = screen.Transform.PixelsToLogical(0, Math.Max(0, screen.PixelHeight - keyboardHeight)).Y - origin;
-                UiRect inputBounds = textInput.GetAbsoluteBounds();
-                const float Margin = 16f;
-                float target = Math.Max(keyboardTop - inputBounds.Bottom - Margin, screenTop + Margin - inputBounds.Top);
+                float available = keyboardTop - screenTop;
+                UiRect inputBounds = textInput.GetKeyboardAvoidanceBounds(available);
+                float margin = Math.Clamp((available - inputBounds.Height) / 2, 0, 16);
+                float target = Math.Max(keyboardTop - inputBounds.Bottom - margin, screenTop + margin - inputBounds.Top);
                 nextOffset = (int)MathF.Floor(Math.Min(0f, target));
             }
 

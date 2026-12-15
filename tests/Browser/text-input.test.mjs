@@ -38,6 +38,59 @@ test('a dismissed keyboard only reopens for a primary press on the active editor
     assert.deepEqual(hits, [['HitTestFocusedTextInput', 380, 200], ['HitTestFocusedTextInput', 100, 200]]);
 });
 
+test('keyboard coverage follows the visible canvas in drawable pixels across editor switches', t => {
+    const heights = [];
+    const viewport = Object.assign(new EventTarget(), { scale: 1, offsetTop: 20, height: 250 });
+    const keyboard = Object.assign(new EventTarget(), { boundingRect: { height: 0 } });
+    t.mock.method(globalThis, 'navigator', () => ({ virtualKeyboard: keyboard }), { getter: true });
+    let refresh;
+    const { surface, canvas, window } = createInputSurface(t, {
+        async invokeMethodAsync(name, height) {
+            if (name === 'UpdateTextInputOcclusion') heights.push(height);
+        },
+    }, {
+        ontouchstart: null, innerHeight: 400, visualViewport: viewport,
+        requestAnimationFrame(callback) { refresh = callback; return 0; },
+    });
+    canvas.getBoundingClientRect = () => ({ left: 0, right: 400, width: 400, top: 50, bottom: 350, height: 300 });
+    const frame = () => {
+        const run = refresh;
+        refresh = null;
+        run();
+    };
+    frame();
+    assert.deepEqual(heights, []);
+    surface.setTextInputEnabled(true, { text: 'first' });
+    frame();
+    viewport.offsetTop = 30;
+    viewport.dispatchEvent(new Event('scroll'));
+    frame();
+    surface.setTextInputEnabled(false);
+    surface.setTextInputEnabled(true, { text: 'next' });
+    frame();
+    assert.deepEqual(heights, [160, 140, 140]);
+
+    viewport.scale = 2;
+    viewport.dispatchEvent(new Event('resize'));
+    frame();
+    assert.equal(heights.at(-1), 0, 'Pinch zoom is not keyboard coverage');
+    viewport.scale = 1;
+    document.documentElement.clientHeight = viewport.height;
+    window.innerHeight = viewport.height + 15;
+    viewport.dispatchEvent(new Event('resize'));
+    frame();
+    assert.equal(heights.at(-1), 0, 'Horizontal scrollbars and an overflowing canvas do not indicate a keyboard');
+    delete window.ontouchstart;
+    keyboard.boundingRect = { left: 0, right: 400, top: 260, bottom: 400, height: 140 };
+    keyboard.dispatchEvent(new Event('geometrychange'));
+    frame();
+    assert.equal(heights.at(-1), 180, 'Explicit keyboard geometry works independently of touch detection');
+    keyboard.boundingRect = { height: 0 };
+    keyboard.dispatchEvent(new Event('geometrychange'));
+    frame();
+    assert.deepEqual(heights, [160, 140, 140, 0, 180, 0]);
+});
+
 test('native text edits retain complete surrogate pairs at both ends of the diff', t => {
     const edits = [];
     const { surface, input } = createInputSurface(t, {

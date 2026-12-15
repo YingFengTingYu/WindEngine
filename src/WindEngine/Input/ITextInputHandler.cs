@@ -13,6 +13,7 @@ namespace WindEngine.Input
     {
         bool Enabled { get; }
 
+        /// <summary>Height obscured at the bottom of the drawable, in drawable pixels. Zero when unobstructed.</summary>
         int VirtualKeyboardHeight { get; }
 
         event EventHandler<TextInputReceivedEventArgs> TextInput;
@@ -54,12 +55,6 @@ namespace WindEngine.Input
     public interface IAsyncClipboardReader : IClipboardHandler
     {
         Task<string> TryGetClipboardTextAsync();
-    }
-
-    /// <summary>Reports viewport occlusion for text-editing overlays, without changing the editor's layout.</summary>
-    internal interface ITextInputOcclusion
-    {
-        int TextInputOcclusionHeight { get; }
     }
 
     // Geometry of the displayed document (including any marked text), in drawable pixels.

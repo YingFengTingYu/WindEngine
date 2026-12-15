@@ -13,6 +13,7 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
         canvas, backend, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory,
         updateSurfaceMetrics: game.updateSurfaceMetrics,
         hitTestFocusedTextInput: game.hitTestFocusedTextInput,
+        updateTextInputOcclusion: game.updateTextInputOcclusion,
     });
     let cleanup;
     let disconnectGravity;

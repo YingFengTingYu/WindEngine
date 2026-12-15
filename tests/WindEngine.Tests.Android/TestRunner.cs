@@ -25,6 +25,7 @@ public sealed class TestRunner : Instrumentation
         Run("Reopen committed words in their original range", AndroidImeTests.ReopenCommittedWord);
         Run("Composing Enter waits for the IME commit", AndroidImeTests.ComposingEnterLetsImeFinishItsOwnWord);
         Run("Rounded corners shrink the safe area without double-counting insets", AndroidSafeAreaTests.RoundedCorners);
+        Run("IME coverage excludes stable bars and space already removed from the view", AndroidSafeAreaTests.KeyboardCoverage);
 
         report.AppendLine($"{passed} passed, {failed} failed.");
         using var results = new Bundle();

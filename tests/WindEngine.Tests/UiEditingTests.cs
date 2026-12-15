@@ -1564,6 +1564,8 @@ internal static class UiEditingTests
 
             field.SetCursorIndex(0);
             int pointerY = raised.Y + raised.Height / 2;
+            Check(app.UI.HitTestFocusedTextInput(raised.X, pointerY) && !app.UI.HitTestFocusedTextInput(raised.X, 120),
+                "The browser keyboard hit test tracks the shifted control, leaving its old bounds inactive.");
             Check(app.UI.HandleMouseDown(raised.X + 1, pointerY, 1) && field.CursorIndex == 1,
                 "Pointer hit testing follows the caret moved above the virtual keyboard.");
             app.UI.HandleMouseUp(raised.X + 1, pointerY, 1);
@@ -1593,6 +1595,58 @@ internal static class UiEditingTests
                 $"The native control and caret follow the painted editor at screen Y={expectedTop}.");
             return caret;
         }
+    }
+
+    internal static void TallEditorAvoidsKeyboard()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        app.Resize(480, 360, 240, 180);
+        using var font = app.Fonts.Create(18);
+        var keyboard = new TestKeyboard();
+        app.UI.Services.TextInput = keyboard;
+        var panel = new UiPanelNode();
+        var field = panel.Add(new UiTextInputNode
+        {
+            Font = font, Multiline = true, Text = "a\nb\nc\nd\ne\nf\ng", Layout = UiLayoutSpec.Absolute(10, 20, 200, 150)
+        });
+        using var handle = app.UI.AddRoot(panel);
+        var root = handle.Root;
+        root.Update();
+        root.InputRouter.SetFocus(field);
+        field.SetCursorIndex(field.Text.Length);
+        var initial = keyboard.State.CaretRectangle;
+        foreach (int height in new[] { 180, 240, 160 })
+        {
+            keyboard.VirtualKeyboardHeight = height;
+            root.Update();
+            var rect = keyboard.State.CaretRectangle;
+            Check(rect.Y >= 0 && rect.Y + rect.Height <= 360 - height, "The active line is covered by a resized IME.");
+            root.Update();
+            Check(rect == keyboard.State.CaretRectangle, "Keyboard offsets accumulated on successive frames.");
+        }
+        field.SetCursorIndex(0);
+        root.Update();
+        Check(keyboard.State.ControlRectangle.Y == 40, "Moving back to the visible first line restores the original origin.");
+        const string preedit = "a\nb\nc\nd\ne\nf";
+        field.ApplyTextComposition(new(preedit, preedit.Length, 0));
+        root.Update();
+        var preview = keyboard.State.CaretRectangle;
+        Check(keyboard.State.IsComposing && preview.Y >= 0 && preview.Y + preview.Height <= 200,
+            "The preview caret must be visible even when the committed selection is at the top.");
+        field.ApplyTextComposition(new("", 0, 0));
+        field.SetCursorIndex(field.Text.Length);
+        root.Update();
+        keyboard.VirtualKeyboardHeight = 0;
+        root.Update();
+        Check(keyboard.State.CaretRectangle == initial, "Dismissing the IME must restore native caret coordinates.");
+
+        app.Scale = new(WindEngine.Display.ScreenScaleMode.Fit);
+        app.Resize(480, 600, 240, 180);
+        keyboard.VirtualKeyboardHeight = 120;
+        root.Update();
+        Check(keyboard.State.ControlRectangle.Y == 160, "A keyboard covering only the bottom bar must not shift the editor.");
     }
 
     internal static void NativeCaretFollowsScreenScale()

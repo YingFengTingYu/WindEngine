@@ -8,7 +8,7 @@ namespace WindEngine.Platforms.Windows.Input
 
     internal sealed class Win32TextInputHandler : ITextInputHandler, ISoftwareKeyboardHandler, IAsyncClipboardHandler, IDisposable
     {
-        private readonly Func<IntPtr> getWindowHandle;
+        private readonly WindowsHost host;
         private readonly AppLoop loop;
         private readonly Win32TouchKeyboard touchKeyboard = new();
         private IntPtr textInputContext;
@@ -17,14 +17,15 @@ namespace WindEngine.Platforms.Windows.Input
         private Utf16TextInput characterInput;
         private int candidateX;
         private int candidateY;
-        public Win32TextInputHandler(Func<IntPtr> getWindowHandle, AppLoop loop)
+        public Win32TextInputHandler(WindowsHost host, AppLoop loop)
         {
-            this.getWindowHandle = getWindowHandle ?? throw new ArgumentNullException(nameof(getWindowHandle));
+            this.host = host ?? throw new ArgumentNullException(nameof(host));
             this.loop = loop;
         }
 
         public bool Enabled { get; private set; }
-        public int VirtualKeyboardHeight => 0;
+        public int VirtualKeyboardHeight => Enabled
+            ? touchKeyboard.GetOccludedHeight(host.WindowHandle, host.ClientWidth, host.ClientHeight) : 0;
         public bool IsComposing { get; private set; }
 
         public event EventHandler<TextInputReceivedEventArgs> TextInput;
@@ -38,6 +39,7 @@ namespace WindEngine.Platforms.Windows.Input
         {
             characterInput.Reset();
             Enabled = true;
+            touchKeyboard.TrackLocation(true);
             IsComposing = false;
             UpdateTextInputState(state);
             EnableImeContext();
@@ -63,7 +65,7 @@ namespace WindEngine.Platforms.Windows.Input
             if (Enabled && fromTouch)
             {
                 this.touchKeyboardRequested = true;
-                this.touchKeyboard.SetVisible(this.getWindowHandle(), visible: true);
+                this.touchKeyboard.SetVisible(host.WindowHandle, visible: true);
             }
         }
 
@@ -71,6 +73,7 @@ namespace WindEngine.Platforms.Windows.Input
         {
             characterInput.Reset();
             Enabled = false;
+            touchKeyboard.TrackLocation(false);
             IsComposing = false;
             TextComposition?.Invoke(this, new TextCompositionEventArgs(string.Empty, 0, 0));
             DisableImeContext();
@@ -90,6 +93,7 @@ namespace WindEngine.Platforms.Windows.Input
             IsComposing = false;
             if (Enabled)
             {
+                touchKeyboard.TrackLocation(true);
                 EnableImeContext();
                 UpdateCandidateWindow();
             }
@@ -101,6 +105,7 @@ namespace WindEngine.Platforms.Windows.Input
             IsComposing = false;
             if (Enabled)
             {
+                touchKeyboard.TrackLocation(false);
                 DisableImeContext();
             }
         }
@@ -120,7 +125,7 @@ namespace WindEngine.Platforms.Windows.Input
                 return false;
             }
 
-            IntPtr hwnd = this.getWindowHandle();
+            IntPtr hwnd = host.WindowHandle;
             IntPtr context = hwnd == IntPtr.Zero ? IntPtr.Zero : Win32Native.ImmGetContext(hwnd);
             if (context == IntPtr.Zero)
             {
@@ -189,7 +194,7 @@ namespace WindEngine.Platforms.Windows.Input
 
         public string GetClipboardText()
         {
-            if (!Win32Native.OpenClipboard(this.getWindowHandle()))
+            if (!Win32Native.OpenClipboard(host.WindowHandle))
             {
                 return string.Empty;
             }
@@ -224,7 +229,7 @@ namespace WindEngine.Platforms.Windows.Input
 
         private bool TrySetClipboardText(string text)
         {
-            IntPtr window = this.getWindowHandle();
+            IntPtr window = host.WindowHandle;
             if (window == IntPtr.Zero)
             {
                 return false;
@@ -282,6 +287,7 @@ namespace WindEngine.Platforms.Windows.Input
 
         public void Dispose()
         {
+            touchKeyboard.TrackLocation(false);
             HideTouchKeyboard();
             EnableImeContext();
         }
@@ -291,12 +297,12 @@ namespace WindEngine.Platforms.Windows.Input
             if (!this.touchKeyboardRequested) return;
 
             this.touchKeyboardRequested = false;
-            this.touchKeyboard.SetVisible(this.getWindowHandle(), visible: false);
+            this.touchKeyboard.SetVisible(host.WindowHandle, visible: false);
         }
 
         private void EnableImeContext()
         {
-            IntPtr hwnd = this.getWindowHandle();
+            IntPtr hwnd = host.WindowHandle;
             if (hwnd == IntPtr.Zero || !this.contextDisabled)
             {
                 return;
@@ -308,7 +314,7 @@ namespace WindEngine.Platforms.Windows.Input
 
         private void DisableImeContext()
         {
-            IntPtr hwnd = this.getWindowHandle();
+            IntPtr hwnd = host.WindowHandle;
             if (hwnd == IntPtr.Zero || this.contextDisabled)
             {
                 return;
@@ -325,7 +331,7 @@ namespace WindEngine.Platforms.Windows.Input
 
         private void UpdateCandidateWindow()
         {
-            IntPtr hwnd = this.getWindowHandle();
+            IntPtr hwnd = host.WindowHandle;
             if (hwnd == IntPtr.Zero)
             {
                 return;

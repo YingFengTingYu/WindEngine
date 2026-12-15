@@ -1,6 +1,6 @@
 import { createBrowserSurface } from '../../src/platforms/WindEngine.Platforms.Web/web/wind-surface.mjs';
 
-export function createInputSurface(t, host) {
+export function createInputSurface(t, host, windowOptions = {}) {
     const rect = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 };
     const element = () => Object.assign(new EventTarget(), {
         style: {},
@@ -19,6 +19,7 @@ export function createInputSurface(t, host) {
         setTimeout, setInterval: () => 0, clearInterval,
         requestAnimationFrame: () => 0,
         getComputedStyle: () => ({ paddingLeft: '0', paddingRight: '0', paddingTop: '0', paddingBottom: '0' }),
+        ...windowOptions,
     });
     for (const [key, value] of Object.entries({ window, document })) {
         Object.defineProperty(globalThis, key, { configurable: true, value });

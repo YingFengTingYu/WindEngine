@@ -3,7 +3,7 @@ using WindEngine;
 
 namespace WindEngine.Platforms.Web
 {
-    internal sealed class BrowserTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler, IAsyncClipboardReader, ITextInputOcclusion
+    internal sealed class BrowserTextInputHandler : ITextInputEditHandler, IAsyncClipboardHandler, IAsyncClipboardReader
     {
         private readonly Action<bool, TextInputState> setTextInputEnabled;
         private readonly Action<string> setClipboardText;
@@ -24,8 +24,7 @@ namespace WindEngine.Platforms.Web
         }
 
         public bool Enabled { get; private set; }
-        public int VirtualKeyboardHeight => 0;
-        public int TextInputOcclusionHeight { get; set; }
+        public int VirtualKeyboardHeight { get; internal set; }
         internal int EditingRevision { get; private set; }
         internal TextInputState State => state;
 
@@ -65,7 +64,7 @@ namespace WindEngine.Platforms.Web
             }
 
             Enabled = false;
-            TextInputOcclusionHeight = 0;
+            VirtualKeyboardHeight = 0;
             sessionVersion++;
             EditingRevision++;
             setTextInputEnabled(false, state);

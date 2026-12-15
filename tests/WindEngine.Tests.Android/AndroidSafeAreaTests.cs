@@ -4,6 +4,15 @@ using WindEngine.UI.Geometry;
 
 internal static class AndroidSafeAreaTests
 {
+    public static void KeyboardCoverage()
+    {
+        Check(AndroidSafeArea.KeyboardOverlap(0, 800, 500) == 300);
+        Check(AndroidSafeArea.KeyboardOverlap(60, 580, 500) == 140);
+        Check(AndroidSafeArea.KeyboardOverlap(60, 440, 500) == 0);
+        Check(AndroidSafeArea.KeyboardOverlap(200, 800, 952, 48) == 0);
+        Check(AndroidSafeArea.KeyboardOverlap(200, 800, 700, 48) == 300);
+    }
+
     public static void RoundedCorners()
     {
         var insets = new UiThickness(4, 0, 0, 10);

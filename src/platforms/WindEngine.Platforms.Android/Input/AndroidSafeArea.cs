@@ -6,6 +6,13 @@ namespace WindEngine.Platforms.Android.Input
     {
         internal readonly record struct Corner(float X, float Y, float Radius);
 
+        // The system may already have resized or panned the surface above part of the IME.
+        internal static int KeyboardOverlap(int viewTop, int viewHeight, int keyboardTop, int stableBottom = 0)
+        {
+            int overlap = viewTop + viewHeight - keyboardTop;
+            return overlap > stableBottom ? Math.Min(viewHeight, overlap) : 0;
+        }
+
         // Coordinates and insets are pixels relative to the surface view.
         internal static UiThickness IncludeRoundedCorners(UiThickness insets, int width, int height,
             Corner topLeft, Corner topRight, Corner bottomRight, Corner bottomLeft)

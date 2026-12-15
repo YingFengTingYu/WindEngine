@@ -35,6 +35,8 @@ namespace WindEngine.Platforms.Android.Input
         private bool rendering;
         private UiThickness renderThreadSafeAreaInsets;
         private UiThickness windowSafeAreaInsets;
+        private volatile int keyboardHeight;
+        internal int KeyboardHeight => keyboardHeight;
         public EngineSurfaceView(EngineActivity context) : base(context)
         {
             owner = context;
@@ -101,6 +103,24 @@ namespace WindEngine.Platforms.Android.Input
             }
         }
 
+        // Read Android view geometry on the UI thread. Older releases may change the visible
+        // display frame without dispatching IME insets or resizing the surface.
+        private void UpdateKeyboardHeight(object sender, EventArgs args) =>
+            keyboardHeight = AndroidNativeTextInputHandler.MeasureKeyboardHeight(this);
+
+        protected override void OnAttachedToWindow()
+        {
+            base.OnAttachedToWindow();
+            if (!OperatingSystem.IsAndroidVersionAtLeast(30)) ViewTreeObserver.GlobalLayout += UpdateKeyboardHeight;
+        }
+
+        protected override void OnDetachedFromWindow()
+        {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(30)) ViewTreeObserver.GlobalLayout -= UpdateKeyboardHeight;
+            keyboardHeight = 0;
+            base.OnDetachedFromWindow();
+        }
+
         public override WindowInsets OnApplyWindowInsets(WindowInsets insets)
         {
             UiThickness safeArea;
@@ -129,6 +149,7 @@ namespace WindEngine.Platforms.Android.Input
             }
 
             windowSafeAreaInsets = safeArea;
+            keyboardHeight = AndroidNativeTextInputHandler.MeasureKeyboardHeight(this);
             PublishSafeArea();
             return base.OnApplyWindowInsets(insets);
         }
@@ -136,6 +157,7 @@ namespace WindEngine.Platforms.Android.Input
         protected override void OnLayout(bool changed, int left, int top, int right, int bottom)
         {
             base.OnLayout(changed, left, top, right, bottom);
+            if (changed) keyboardHeight = AndroidNativeTextInputHandler.MeasureKeyboardHeight(this);
             // The first inset dispatch can precede layout; refresh the window coordinates afterwards.
             if (changed && OperatingSystem.IsAndroidVersionAtLeast(31))
                 PublishSafeArea();

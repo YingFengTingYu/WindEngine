@@ -3,6 +3,12 @@ using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
 
+if (args is ["--keyboard"])
+{
+    TouchKeyboardSmoke.Check();
+    return;
+}
+
 if (args is ["--lifecycle"])
 {
     LifecycleSmoke.Run();
@@ -18,6 +24,7 @@ if (args is ["--audio"])
 var backend = args.Length == 0 ? GraphicsBackend.Direct3D11 : Enum.Parse<GraphicsBackend>(args[0], ignoreCase: true);
 bool checkPresentedPixels = args.Contains("--pixels", StringComparer.OrdinalIgnoreCase);
 GamepadMappingSmoke.Check();
+TouchKeyboardSmoke.CheckGeometry();
 FullscreenLayoutSmoke.Check();
 var displays = WindowsHost.GetDisplays();
 var startup = displays.FirstOrDefault(display => !display.IsPrimary) ?? displays.Single(display => display.IsPrimary);

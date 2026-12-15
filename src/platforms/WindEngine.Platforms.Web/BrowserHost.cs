@@ -149,7 +149,8 @@ namespace WindEngine.Platforms.Web
             }
         }
 
-        public void UpdateTextInputOcclusion(int height) => this.textInput.TextInputOcclusionHeight = this.textInput.Enabled ? Math.Max(0, height) : 0;
+        public void UpdateTextInputOcclusion(int height) =>
+            textInput.VirtualKeyboardHeight = textInput.Enabled ? Math.Clamp(height, 0, BackBufferHeight) : 0;
 
         // Browser focus must be requested inside the user gesture, before queued input runs next frame.
         public bool HitTestFocusedTextInput(double x, double y)

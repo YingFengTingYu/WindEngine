@@ -1,4 +1,3 @@
-using WindEngine.Input;
 using WindEngine.Graphics.Drawing;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;
@@ -155,8 +154,7 @@ internal sealed class UiTextEditMenu : UiPanelNode
         UpdateLabels();
         var root = router.RootNode;
         var viewport = root.Services?.ConstrainToSafeArea(root.GetAbsoluteBounds()) ?? root.GetAbsoluteBounds();
-        var keyboard = root.Services?.TextInput;
-        int occlusion = keyboard is ITextInputOcclusion overlay ? overlay.TextInputOcclusionHeight : keyboard?.VirtualKeyboardHeight ?? 0;
+        int occlusion = Editor.ActiveTextInput?.VirtualKeyboardHeight ?? 0;
         if (occlusion > 0 && root.Services?.Viewport is { } screen)
         {
             float keyboardTop = screen.Transform.PixelsToLogical(0, Math.Max(0, screen.PixelHeight - occlusion)).Y -

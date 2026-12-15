@@ -116,7 +116,7 @@ namespace WindEngine.Platforms.Windows
             this.inputSource = new Win32InputSource(Path.Combine(userDirectory, bindings));
             this.windowProcedure = WndProc;
             this.loop.SetWakeCallback(WakeLoop);
-            TextInputHandler = new Win32TextInputHandler(() => WindowHandle, this.loop);
+            TextInputHandler = new Win32TextInputHandler(this, this.loop);
             Win32Native.EnableDpiAwareness();
             try
             {

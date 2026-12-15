@@ -1,4 +1,5 @@
 using WindEngine.Input;
+using WindEngine.UI.Geometry;
 using WindEngine.UI.TextEditing;
 
 namespace WindEngine.UI.Controls;
@@ -8,6 +9,16 @@ public partial class UiTextInputNode
     internal UiTextInputSession Session { get; set; }
     internal ITextInputHandler ActiveTextInput => Session?.HandlerFor(this);
     private WeakReference<ITextInputGeometry> nativeGeometry;
+
+    internal UiRect GetKeyboardAvoidanceBounds(float availableHeight)
+    {
+        var bounds = GetAbsoluteBounds();
+        if (!Multiline || bounds.Height <= availableHeight) return bounds;
+
+        // The entire editor cannot fit. Follow the displayed caret, including uncommitted IME text.
+        var caret = LocalToAbsolute(PrepareLayout().CaretRect);
+        return caret.Bottom > bounds.Top && caret.Top < bounds.Bottom ? caret : bounds;
+    }
 
     internal TextInputState GetTextInputState()
     {

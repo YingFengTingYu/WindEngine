@@ -1250,6 +1250,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             imeElement = null;
         }
         textInputEnabled = false;
+        reportedTextInputOcclusion = 0;
         textCompositionActive = false;
         pendingTextCompositionEnd = null;
         textInputState = null;
@@ -1633,10 +1634,20 @@ export function createBrowserSurface(getWasmHeapU8) {
     function reportTextInputOcclusion() {
         const viewport = window.visualViewport;
         let occlusion = 0;
-        if (textInputEnabled && 'ontouchstart' in window && viewport && Math.abs(viewport.scale - 1) < 0.01) {
+        if (textInputEnabled) {
             const rect = canvas.getBoundingClientRect();
-            const keyboardTop = navigator.virtualKeyboard?.boundingRect?.height > 0
-                ? navigator.virtualKeyboard.boundingRect.top : viewport.offsetTop + viewport.height;
+            const keyboard = navigator.virtualKeyboard?.boundingRect;
+            // innerHeight includes horizontal scrollbars, unlike the visual viewport.
+            const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
+            let keyboardTop = rect.bottom;
+            if (keyboard?.height > 0) {
+                if (keyboard.left < rect.right && keyboard.right > rect.left && keyboard.bottom > rect.top)
+                    keyboardTop = keyboard.top;
+            } else if (viewport && ('ontouchstart' in window || navigator.maxTouchPoints > 0) &&
+                Math.abs(viewport.scale - 1) < 0.01 && viewport.height < layoutHeight - 1) {
+                // With a resized layout viewport the canvas already fits. Only count the covered part.
+                keyboardTop = viewport.offsetTop + viewport.height;
+            }
             if (rect.height > 0) occlusion = Math.round(clamp(rect.bottom - keyboardTop, 0, rect.height) * surfaceHeight / rect.height);
         }
         if (reportedTextInputOcclusion === occlusion || !inputHost) return;
@@ -1652,12 +1663,12 @@ export function createBrowserSurface(getWasmHeapU8) {
         const sizeChanged = !isSurfaceSizeCurrent(size);
         if (sizeChanged) applySurfaceSize(size);
         if (inputHost) {
-            reportTextInputOcclusion();
             const safeArea = getSurfaceSafeArea(size);
             if (sizeChanged || forceNotify || safeArea.some((value, index) => value !== reportedSafeArea[index])) {
                 reportedSafeArea = safeArea;
                 inputHost.invokeMethodAsync('UpdateSurfaceMetrics', size.width, size.height, ...safeArea).catch(() => {});
             }
+            reportTextInputOcclusion();
         }
     }
 
@@ -2371,6 +2382,8 @@ export function createBrowserSurface(getWasmHeapU8) {
             imeElement.style.display = 'block';
             if (!wasEnabled) {
                 focusTextInputElement(true);
+                // Switching editors may leave the keyboard open without a geometry event.
+                requestSurfaceSizeRefresh();
             }
         } else {
             textCompositionActive = false;
@@ -2398,6 +2411,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             // Chromium needs a layout box to advance the native textarea caret.
             width: '1px',
             height: '1px',
+            fontSize: '16px',
             opacity: '0',
             pointerEvents: 'none',
             padding: '0',

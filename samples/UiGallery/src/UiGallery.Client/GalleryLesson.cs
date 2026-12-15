@@ -19,8 +19,14 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
     internal string Read()
     {
         string markdown = ReadFile(Document);
-        if (Section == null)
+        if (Detail == null)
             return markdown;
+        if (Section == null)
+        {
+            // The gallery already displays the title of a standalone platform guide.
+            string body = Regex.Replace(markdown, @"\A# [^\n]*\n+", "");
+            return $"{Detail}\n\n{UseStarterProjectPaths(body)}";
+        }
 
         string heading = $"## {Section}\n";
         int begin = markdown.IndexOf(heading, StringComparison.Ordinal);
@@ -48,9 +54,10 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             .Replace("GameApp", "FirstGame", StringComparison.Ordinal)
             .Replace("WINDENGINE_VERSION", "$(WindEngineVersion)", StringComparison.Ordinal);
     }
+
     internal Uri ResolveLink(string target)
     {
-        string path = Section == null ? $"samples/UiGallery/src/UiGallery.Client/{Document}" : Document;
+        string path = Document.StartsWith("Lessons/", StringComparison.Ordinal) ? $"samples/UiGallery/src/UiGallery.Client/{Document}" : Document;
         return new(new Uri(RepositoryFiles, path), target);
     }
 
@@ -76,6 +83,7 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             new GallerySnippet("platforms/Beacon.Windows/Program.cs", """
             using Beacon.Client;
             using WindEngine;
+            using WindEngine.Graphics.Rendering;
             using WindEngine.Platforms.Windows;
 
             var options = new WindowOptions("Beacon", WindowsHost.GetGameDataRoot("Beacon"), 960, 540,
@@ -95,6 +103,32 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
         const string custom = "docs/platforms/OpenHarmony与Switch.md";
         yield return Platform("windows", "Windows", desktop, "Windows", "Direct3D 9 / 11 / 12、OpenGL、Vulkan",
             "Win32 桌面窗口，支持多显示器和无边框全屏。交付 EXE 所在的完整发布目录。");
+        yield return Lesson("platform-linux", platforms, "Linux 原生桌面", "让 Beacon 在 X11 或 Wayland 上使用 OpenGL ES、OpenGL 或 Vulkan。", "",
+            new GallerySnippet("platforms/Beacon.Linux/Beacon.Linux.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <OutputType>Exe</OutputType>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="../../src/Beacon.Client/Beacon.Client.csproj" />
+                <PackageReference Include="WindEngine.Platforms.Linux" Version="$(WindEngineVersion)" />
+              </ItemGroup>
+            </Project>
+            """),
+            new GallerySnippet("platforms/Beacon.Linux/Program.cs", """
+            using Beacon.Client;
+            using WindEngine.Graphics.Rendering;
+            using WindEngine.Platforms.Linux;
+
+            var host = new LinuxHost(new LinuxWindowOptions
+            {
+                Title = "Beacon",
+                ApplicationId = "org.example.beacon",
+                WindowSystem = args.Contains("--wayland") ? LinuxWindowSystem.Wayland : LinuxWindowSystem.X11,
+                Backend = GraphicsBackend.Auto
+            });
+            host.Run(services => new FirstGame(services));
+            """));
         yield return Platform("sdl", "SDL", desktop, "SDL", "OpenGL、OpenGL ES、Vulkan",
             "SDL2 桌面窗口，适用于 Windows、Linux、macOS。检查目标系统的图形驱动、原生库和 libc。");
         yield return Platform("uwp", "UWP", desktop, "UWP", "Direct3D 11 / 12",
@@ -105,6 +139,10 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             "HTML Canvas 由网页布局控制。处理设备像素比、标签页可见性和首次手势解锁音频。交付整个静态站点。");
         yield return Platform("ios", "iOS", apple, "iOS", "Metal、OpenGL ES",
             "UIKit 场景与屏幕安全区。使用匹配的 Mac、Xcode 与 iOS 工作负载。交付模拟器 APP 或真机 IPA。");
+        yield return Platform("visionos", "visionOS", "docs/platforms/visionOS.md", null, "Metal",
+            "在 Apple 芯片 Mac 上构建可调整大小的 UIKit 窗口，发布到模拟器或真机。",
+            "先从 WindEngine 仓库根目录运行示例。接入 Beacon 时，在 `platforms/Beacon.visionOS` 建立 " +
+            "`net11.0` 入口，引用 `../../src/Beacon.Client/Beacon.Client.csproj`，并加入 `Beacon.slnx`。");
         yield return Platform("tvos", "tvOS", apple, "tvOS", "Metal、OpenGL ES",
             "UIKit 全屏电视场景，检查安全边距、遥控器默认焦点和返回路径。使用匹配的 Mac、Xcode 与 tvOS 工作负载。");
         yield return Platform("maccatalyst", "Mac Catalyst", apple, "Mac Catalyst", "Metal",
@@ -120,36 +158,62 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
 
         yield return Lesson("drawing-2d", graphics2d, "从 OnDraw 开始", "组合颜色、图元、文字和带透明度的精灵。",
             "拖动滑块改变贴图旋转角度。", new GallerySnippet("DrawImageTransform", """
-            g.SetColor(new Color(49, 68, 95));
-            g.FillRect(0, 0, width, height);
-            Transform2D transform = Transform2D.Identity;
-            transform.RotateRad(radians);
-            g.DrawImageTransform(sprite, ref transform, width / 2f, height / 2f);
+            // 在 FirstGame.OnDraw 末尾，sprite 来自持有中的图片租约。
+            var transform = Transform2D.Identity;
+            transform.Scale(.53f, .53f);
+            transform.RotateDeg(30f);
+            graphics.DrawImageTransform(sprite, ref transform,
+                bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f);
             """));
         foreach (var lab in GraphicsLab.All)
             yield return Lesson(lab.Id, graphics2d, lab.Title, lab.Description,
                 "", lab.Examples.Select(example => example.Snippet).ToArray());
-        yield return Lesson("graphics-api", graphics2d, "DrawingContext API 索引", "查找所有公共方法、重载、绘制状态和上下文接口。");
+        yield return Lesson("graphics-api", graphics2d, "DrawingContext API 索引", "按用途查找绘制方法、常用重载、状态和画布的借用方式。");
         yield return Lesson("drawing-3d", graphics3d, "3D 顶点、网格与深度", "在离屏目标绘制透视网格，理解矩阵和深度测试。",
             "拖动转速或点「暂停」，观察前后两个物体的遮挡。", Starter("src/Beacon.Client/FirstScene.cs"));
         yield return Lesson("models", graphics3d, "glTF 与骨骼模型", "导入 glTF / GLB，创建动画实例并采样动作。",
             "在静态模型和骨骼模型之间切换，比较姿势。", new GallerySnippet("SkinnedModelInstance", """
-            SkinnedModelModule.Register(app);
-            using var model = assets.BeaconRig.Load();
-            using var actor = model.Value.CreateInstance();
-            // 跨帧持有 model 和 actor。在更新时采样，在绘制时提交。
-            actor.Sample(0, seconds, loop: true);
-            actor.Draw(world, viewProjection);
+            // 场景字段，类型来自 WindEngine.Resources 和 WindEngine
+            private ResourceLease<SkinnedModel>? model;
+            private SkinnedModelInstance? actor;
+            private float seconds;
+
+            // 初始化时注册一次，assets 是已挂载目录的访问类
+            SkinnedModelModule.Register(this);
+            model = assets.BeaconRig.Load();
+            actor = model.Value.CreateInstance();
+
+            // OnUpdate
+            seconds += (float)elapsed.TotalSeconds;
+            actor!.Sample(0, seconds, loop: true);
+
+            // OnDraw
+            actor!.Draw(world, viewProjection);
+
+            // OnDispose
+            actor?.Dispose();
+            model?.Dispose();
             """));
         yield return Lesson("render-target", rendering, "离屏渲染与效果", "把一组命令绘制到纹理，再在界面里组合。",
             "比较普通目标与请求 4× MSAA 的目标。", new GallerySnippet("CreateSceneRenderTarget", """
-            using var target = Render.CreateSceneRenderTarget(480, 270, enableMsaa: true);
+            // 类字段，导入 WindEngine.Graphics.Imaging
+            private DeviceImage? target;
+
+            // OnInitialize
+            target = Render.CreateSceneRenderTarget(480, 270, enableMsaa: true);
+
+            // OnDraw
             using (var scope = Render.BorrowGraphics(target))
             {
-                scope.Graphics.Clear(new Color(16, 24, 38));
-                // 在这里绘制场景。
+                var g = scope.Graphics;
+                g.Clear(new Color(16, 24, 38));
+                g.SetColor(Color.White);
+                g.FillRect(220, 115, 40, 40);
             }
-            // 退出作用域后可将 target 作为图像采样。
+            graphics.DrawImage(target!, 24, 24);
+
+            // OnDispose
+            target?.Dispose();
             """));
         yield return Lesson("compute", rendering, "计算着色器", "用 Slang 在 GPU 上生成动态等高线，并在同一帧呈现。",
             "调整时间推进速度，或暂停观察等高线。预览会显示设备的计算能力。",
@@ -164,9 +228,12 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
         yield return Lesson("animation", "动画", "序列帧与骨骼动画", "用时间推进帧号，了解 2D 骨架和 3D 蒙皮的区别。",
             "调整帧率或暂停，再逐帧查看图集里的四帧。",
             new GallerySnippet("DrawImageCel", """
-            elapsedSeconds += elapsed.TotalSeconds;
-            int frame = (int)(elapsedSeconds * framesPerSecond) % sheet.GetCelCount();
-            graphics.DrawImageCel(sheet, destination, frame);
+            // 字段 double cursor 初值为 0。OnUpdate 中推进帧号。
+            if (playing)
+                cursor = (cursor + elapsed.TotalSeconds * framesPerSecond) % sheet.GetCelCount();
+
+            // OnDraw 中只读整数部分。
+            graphics.DrawImageCel(sheet, destination, (int)cursor);
             """));
         yield return Lesson("spine", "动画", "Spine 2D 骨骼动画", "构建骨架与图集资源，再用 SpineNode 播放。",
             "启用 Spine 的构建中可以切换待机和弹跳动作。", new GallerySnippet("SpineNode", """
@@ -183,14 +250,32 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             "调整发射速率。点击停止发射，已有粒子仍会飞行。");
 
         yield return Lesson("ui", "UI", "界面入门", "从根节点搭建界面，了解布局、输入和绘制顺序。",
-            "点击计数按钮，再用 Tab 或手柄移动焦点。", new GallerySnippet("UiButtonNode", """
-            var root = UI.ScreenRoot.RootNode.Add(new UiSafeAreaNode());
-            var button = root.Add(new UiButtonNode
+            "点击「发送信号」，再用 Tab 或手柄移动到「清零」并确认。", new GallerySnippet("UiButtonNode", """
+            // 放在 FirstGame.OnInitialize 末尾，复用 captionFont。
+            var page = UI.ScreenRoot.RootNode.Add(new UiSafeAreaNode());
+            var font = captionFont;
+            var stack = page.Add(new UiStackPanelNode
             {
-                Text = "开始", Font = Fonts.Create(20),
-                Layout = UiLayoutSpec.Top(16, 16, 16, 42)
+                Layout = UiLayoutSpec.Top(16, 64, 16, 160),
+                Orientation = UiOrientation.Vertical,
+                HorizontalContentAlignment = UiHorizontalAlignment.Stretch,
+                Spacing = 8
             });
-            button.Activated = _ => StartGame();
+            int count = 0;
+            var label = stack.Add(new UiLabelNode
+            {
+                Font = font, Text = "已点击 0 次", Layout = new UiLayoutSpec { Height = 40 }
+            });
+            var send = stack.Add(new UiButtonNode
+            {
+                Font = font, Text = "发送信号", Layout = new UiLayoutSpec { Height = 44 }
+            });
+            send.Activated = _ => label.Text = $"已点击 {++count} 次";
+            stack.Add(new UiButtonNode
+            {
+                Font = font, Text = "清零", Layout = new UiLayoutSpec { Height = 44 },
+                Activated = _ => { count = 0; label.Text = "已点击 0 次"; }
+            });
             """));
         yield return Lesson("ui-api", "UI", "控件与服务索引", "按用途查找引擎公开的控件、布局、根节点与交互服务。");
         yield return Lesson("ui-lifecycle", "UI", "页面、焦点与无障碍", "管理整屏界面的生命周期、命中测试、焦点和朗读。");
@@ -203,19 +288,34 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             Localization.SetCulture("ja", assets.Japanese.Id, assets.English.Id);
             title.Text = Localization.Translate("TITLE");
             """));
-        yield return Lesson("input", "输入", "键盘、指针与手柄", "读取动作、坐标、重置和设备状态。",
-            "点击或触摸预览、按键或连接手柄，查看最新输入。");
+        yield return Lesson("input", "输入", "键盘、指针与手柄", "比较 LogicalPosition 与像素坐标，查看 HandledByUI、输入重置和手柄状态。",
+            "移动鼠标或触摸，比较像素和逻辑坐标。点按钮观察 UI 是否接收了事件。");
         yield return Lesson("input-routing", "输入", "动作、焦点与触控", "把原始设备状态映射为游戏动作，避免菜单和游戏重复响应。");
         yield return Lesson("audio", "音频", "音效、音乐与空间声音", "播放 WAV 音效与音乐，控制声像、音量与播放进度。",
             "先点击播放，再尝试改变音量或让短音效从左、右声道发出。",
             new GallerySnippet("SoundClip / MusicTrack", """
-            // 在播放期间持有这两个租约以及短音效实例。
-            using var sound = assets.Chime.Load();
-            using var music = assets.Theme.Load();
-            var voice = sound.Value.CreateReusableInstance();
-            voice.Play(looping: false);
-            music.Value.Play(loop: true);
-            // 离开场景时先 voice.Release()，再释放素材租约。
+            // 字段，类型来自 WindEngine.Resources 和 WindEngine.Audio.Playback
+            private ResourceLease<SoundClip>? sound;
+            private ResourceLease<MusicTrack>? theme;
+            private SoundInstance? voice;
+
+            // OnInitialize，assets 是媒体目录的访问类
+            if (Audio != null)
+            {
+                sound = assets.Chime.Load();
+                voice = sound.Value.CreateReusableInstance();
+                theme = assets.Theme.Load();
+            }
+
+            // 按钮回调中
+            if (voice?.Play(looping: false) == false)
+                Console.WriteLine("当前没有空闲音效通道");
+            theme?.Value.Play(loop: true);
+
+            // OnDispose
+            voice?.Dispose();
+            theme?.Dispose();
+            sound?.Dispose();
             """));
         yield return Lesson("audio-formats", "音频", "混音、格式与麦克风", "选择素材格式，处理混音通道、后台恢复与权限。");
         yield return Lesson("video", "视频", "装载和播放视频", "将视频打包后交给播放器，控制暂停、循环与跳转。",
@@ -231,9 +331,11 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
         params GallerySnippet[] snippets) => new(id, group, title, description, hint, snippets,
             new($"Lessons/{id}.md", hint.Length > 0 || GraphicsLab.All.Any(lab => lab.Id == id)));
 
-    private static GalleryDemo Platform(string id, string name, string document, string section, string backends, string window)
+    private static GalleryDemo Platform(string id, string name, string document, string section, string backends, string window,
+        string note = null)
         => new($"platform-{id}", platforms, name, $"{backends} · {window}", "", [],
-            new(document, false, section, $"**图形 API**　{backends}\n\n**窗口与交付**　{window}"));
+            new(document, false, section, $"**图形 API**　{backends}\n\n**窗口与交付**　{window}" +
+                (note == null ? "" : $"\n\n{note}")));
 
     private static GallerySnippet Starter(string path) => new(path, ReadFile($"Starter/{Path.GetFileName(path)}"));
 }

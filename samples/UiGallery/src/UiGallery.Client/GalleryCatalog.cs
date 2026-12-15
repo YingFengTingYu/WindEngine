@@ -120,7 +120,7 @@ namespace WindEngine.Samples.UiGallery
                     Text = "显示帧率",
                     Font = font
                 });
-                check.SetChecked(true);
+                check.SetChecked(true, notify: false);
                 check.CheckedChanged = (_, enabled) =>
                     Console.WriteLine(enabled);
                 """),
@@ -139,7 +139,7 @@ namespace WindEngine.Samples.UiGallery
                 """)
             ]),
             new("editing", "UI/文字与 Markdown", "文本与数值输入",
-                "单行、多行编辑和可联动的数值控件。", "长按或右键打开编辑菜单，也可直接输入后按 Enter。",
+                "单行、多行编辑、软键盘避让（DockAboveKeyboard）和数值联动。", "长按或右键打开编辑菜单，也可直接输入后按 Enter。",
             [
                 new(nameof(UiTextInputNode), """
                 var name = page.Add(new UiTextInputNode
@@ -174,13 +174,14 @@ namespace WindEngine.Samples.UiGallery
                 new(nameof(UiSliderNode), """
                 var slider = page.Add(new UiSliderNode
                 {
-                    Layout = UiLayoutSpec.Size(260, 40),
+                    Layout = UiLayoutSpec.Absolute(0, 48, 260, 40),
                     Maximum = 100,
                     Step = 5,
                     Value = 60
                 });
-                slider.ValueChanged = (_, value) =>
-                    Console.WriteLine($"音量：{value}%");
+                // 与前一段的 number 共用 0 到 100 的范围。
+                number.ValueChanged += (_, value) => slider.SetValue((double)value, false);
+                slider.ValueChanged = (_, value) => number.Value = (decimal)value;
                 """)
             ]),
             new("choices", "UI/按钮与输入", "下拉选择",
@@ -206,7 +207,7 @@ namespace WindEngine.Samples.UiGallery
                     SearchPlaceholder = "搜索资源",
                     PopupLayer = page.Add(new UiPopupLayerNode())
                 });
-                box.SetItems(["icon_gold", "icon_silver"]);
+                box.SetItems(["icon_silver", "icon_gold"]);
                 box.SelectionChanged += (_, index) =>
                     Console.WriteLine(box.SelectedText);
                 """),
@@ -690,10 +691,12 @@ namespace WindEngine.Samples.UiGallery
         {
             var markdown = new StringBuilder();
             markdown.AppendLine("# WindEngine 项目教程").AppendLine();
-            markdown.AppendLine("从空目录创建游戏，添加平台入口，再把可运行的版本交给玩家。你可以在同一页阅读步骤、操作预览和复制示例。");
-            markdown.AppendLine().AppendLine("**开始学习**").AppendLine();
-            markdown.AppendLine("[WindEngine 简介](introduction) · [配置开发环境](development) · [你的第一个 2D 游戏](start-2d) · [你的第一个 3D 游戏](start-3d)");
-            markdown.AppendLine().AppendLine("[DrawingContext API](graphics-api) · [UI 控件索引](ui-api) · [平台与发布](platforms)");
+            markdown.AppendLine("第一次来可以先在预览里操作，再把代码复制到 Beacon。带文件路径的代码框给出整份文件，控件和绘制示例是局部片段。");
+            markdown.AppendLine().AppendLine("## 从一个练习开始").AppendLine();
+            markdown.AppendLine("- **让信标动起来**　[认识引擎](introduction) → [准备环境](development) → [运行 2D 游戏](start-2d) → [理解更新与绘制](game-loop)");
+            markdown.AppendLine("- **给信标加界面**　[计数按钮](ui) → [容器布局](layout) → [输入名字](editing) → [保存和读取](storage)");
+            markdown.AppendLine("- **画出第一个场景**　[打包 PNG](resources) → [旋转贴图](drawing-2d) → [切到 3D](start-3d) → [导入模型](models)");
+            markdown.AppendLine().AppendLine("按名字查找可以用目录搜索，或打开 [DrawingContext API](graphics-api)、[UI 控件索引](ui-api) 和 [平台与发布](platforms)。");
             markdown.AppendLine().AppendLine("**课程目录**").AppendLine();
             markdown.AppendLine(string.Join(" · ", Groups.Select(group => $"[{group}](#{group.ToLowerInvariant()})")));
 

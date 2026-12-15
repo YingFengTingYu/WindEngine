@@ -1,10 +1,10 @@
-using WindEngine.Input;
-using WindEngine.App;
-using WindEngine.Graphics.Drawing;
-using Beacon.Simulation;
 using System.Text;
+using Beacon.Simulation;
 using WindEngine;
+using WindEngine.App;
 using WindEngine.Fonts;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Input;
 using WindEngine.Resources;
 
 namespace Beacon.Client;
@@ -28,8 +28,11 @@ public sealed class FirstGame(AppHostServices services) : Application(services)
 
     private void ReadInput(InputEvent input)
     {
-        if (input.Kind == InputEventKind.Reset)
+        if (input.Kind == InputEventKind.Reset || (input.Kind == InputEventKind.Keyboard && input.HandledByUI))
+        {
             direction = 0;
+            return;
+        }
         if (input.Kind != InputEventKind.Keyboard)
             return;
 
@@ -49,7 +52,7 @@ public sealed class FirstGame(AppHostServices services) : Application(services)
         Draw(graphics, bounds.X, bounds.Y, bounds.Width, bounds.Height, previous + (position - previous) * interpolation);
         graphics.SetFont(captionFont);
         graphics.SetColor(Color.White);
-        graphics.DrawString(caption, 24, 42);
+        graphics.DrawString(caption, bounds.X + 24, bounds.Y + 42);
     }
 
     public static void Draw(DrawingContext graphics, int x, int y, int width, int height, double position)

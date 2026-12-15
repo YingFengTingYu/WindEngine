@@ -27,6 +27,12 @@ dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -p:WindGaller
 
 切场景时先移除节点，再释放 renderer 和骨架租约。贴图由骨架的资源依赖保留。对照 [Gallery 的资源清单](../../../assets/spine/spine.pack.json) 和[构建文档](../../../../../docs/资源构建.md#动画构建插件)可以看到文件怎么串起来。
 
+## 沿着依赖排查缺图
+
+先看 [beacon.spine.json](../../../assets/spine/beacon.spine.json)。`skeleton` 指向清单里的 `Skeleton`，`atlas` 指向 `Atlas`。`images` 的左边 `beacon.png` 必须与 atlas 页名一致，右边 `Page` 是图片资源 ID。替换素材时先核对这三处，再检查大小写和导出版本。
+
+只显示初始姿势时，确认更新回调持续调用 `node.Update`。把 `SetAnimation` 放在动作改变的那一刻，若每一步都重设，同一个动作会不断从开头开始。预览里的「待机」和「弹跳」各自循环，下面练习一次性跳跃。
+
 ## 播完一次再回到待机
 
 角色初始化时调用 `SetMix`，指定两个动作之间的过渡秒数。按钮触发时用 `SetAnimation` 立即换成跳跃，再用 `AddAnimation` 把待机排到后面。传入的名字必须和导出的动作名一致。

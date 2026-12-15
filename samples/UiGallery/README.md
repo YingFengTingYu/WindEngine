@@ -6,9 +6,26 @@
 
 [在线教程](https://yingfengtingyu.github.io/WindEngine/) · [从空目录开始的代码](starter) · [平台包与发布](../../docs/平台包与发布.md)
 
-2D 和 3D 的起步项目沿用 MoleWorld 的目录。根目录放解决方案、包源和构建配置，`src` 放 Simulation 与 Client，`platforms` 放入口，`assets` 放资源及构建清单。
+2D 和 3D 共用 Beacon 起步项目。根目录放解决方案、包源和构建配置，`src` 放 Simulation 与 Client，`platforms` 放入口，`assets` 放资源及构建清单。
 
-课程正文在 `src/UiGallery.Client/Lessons/`，各系统的最低版本和发布步骤从仓库的 `docs/platforms/` 嵌入。资源分基础图文、媒体、模型和 Spine 四份 catalog。音频和视频分别打成 bundle，音效和音乐由试听按钮启动。
+课程正文在 `src/UiGallery.Client/Lessons/`，平台课复用仓库的 `docs/platforms/`，另有 Linux 原生桌面的独立练习。资源分基础图文、媒体、模型和 Spine 四份 catalog。音频和视频分别打成 bundle，音效和音乐由试听按钮启动。
+
+## 跟着课程练习
+
+- 先看[环境准备](src/UiGallery.Client/Lessons/development.md)，再在 Gallery 打开 `start-2d`。完整起步项目已经包含两个场景，默认进入 2D。用 `dotnet run --project platforms/Beacon.Windows -- --3d` 切到 3D。
+- 在 `ui` 把计数面板加到 `FirstGame`，再到 `editing` 试数字框与滑块联动。`input` 可以比较宿主像素和逻辑坐标，`ui-lifecycle` 介绍焦点和命中坐标。
+- 在 `resources` 给原清单添加 PNG，保留 `Controls`。接着到 `drawing-2d` 旋转图片，在 `render-target` 试离屏绘制。
+- 在 `platforms` 查看入口目标框架和交付方式。`platform-linux` 介绍 X11 和 Wayland，`platform-visionos` 介绍定制的 .NET 11 NativeAOT 入口。
+
+源码 Markdown 内的 `<!-- preview -->`、`<!-- code: ... -->` 和 `<!-- graphics: ... -->` 由 Gallery 在运行时展开。修改教程后重新构建 Gallery，按课程 ID 打开核对代码框和交互预览。复制到仓库外使用时，`starter/Directory.Build.props` 的包版本要和包源对应。仓库升级后可在仓库根目录用以下命令检查是否同步。
+
+```powershell
+$engine = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+$starter = [xml](Get-Content samples/UiGallery/starter/Directory.Build.props -Raw)
+if ($starter.Project.PropertyGroup.WindEngineVersion.InnerText -ne $engine) {
+    throw "Beacon 使用的包版本与仓库不同，请对照包源更新。"
+}
+```
 
 ## Windows 开发运行
 

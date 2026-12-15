@@ -1,35 +1,52 @@
 ## 给信标存个名字
 
-预览写入的是 Gallery 自己的 `tutorial/beacon-name.txt`。保存后换一课再回来，名字会重新读出来。没有文件时，`UserData.Read` 返回 `null`。
+在预览里输入「信标 A」，点「保存」。接着改成另一个名字，先别保存，直接点「读取」。编辑框应该恢复「信标 A」。再切换课程并回来，检查能否读到同一份数据。
 
 <!-- preview -->
 
+## 分清不存在、空内容和读取失败
+
+预览使用 Gallery 自己的 `tutorial/beacon-name.txt`。游戏可以换成 `saves/name.txt`。`Storage.UserData` 由宿主提供，名称相对于游戏的存储区。浏览器也能提供虚拟存储，游戏不用拼接安装目录或系统盘路径。
+
 ```csharp
-Storage.UserData.Write("saves/name.txt", "Beacon"u8);
-byte[] bytes = Storage.UserData.Read("saves/name.txt");
-string name = bytes == null ? "" : System.Text.Encoding.UTF8.GetString(bytes);
+// 在保存按钮的回调里调用，name 是编辑框当前的文字
+void SaveName(string name)
+{
+    byte[] bytes = System.Text.Encoding.UTF8.GetBytes(name);
+    if (bytes.Length > 1024)
+        throw new ArgumentException("名字超过 1024 字节");
+    Storage.UserData.Write("saves/name.txt", bytes);
+}
+
+// 打开页面或点击读取时调用
+string? ReadName()
+{
+    byte[]? bytes = Storage.UserData.Read("saves/name.txt");
+    return bytes == null ? null : System.Text.Encoding.UTF8.GetString(bytes);
+}
 ```
 
-游戏配置可以用 `Registry` 存布尔值和数值。稍复杂的存档格式留一个版本号，读取旧版本时走升级逻辑。浏览器和主机可能用虚拟存储，存档用宿主给的相对键名。
+- 第一次运行没有文件，`ReadName()` 返回 `null`，此时可以显示默认名。
+- 保存过空名字，读取返回空字符串。要禁止空名字，在提交前检查 `string.IsNullOrWhiteSpace`。
+- 1024 字节是本例的限制。试试同样长度的中文与英文，记录里的字节数会不同。把校验结果显示在表单里。读写出现 I/O 错误时保留草稿，给出重试入口，避免用默认内容覆盖旧档。
 
-## 把结果送回应用线程
+## 音量用设置，关卡用存档
 
-在 应用 回调里用 `await` 避免阻塞。后台线程完成 I/O 后，通过 `app.Loop.InvokeAsync` 回到应用线程再更新节点或上传纹理。切场景时取消该场景的任务，退出时检查 `Loop.Lifetime`。从 应用 调用 `.Result` 等应用线程的后续工作，可能把这个线程自己卡住。
-
-文件选择和链接交给 `Interaction`。通知用 `Notifications`，在按钮等用户操作中请求权限。录音用 `Microphone.StartAsync()`，按 `SampleRate` 读 PCM16，离开录音页时 `Stop()`。支持情况和权限配置按宿主而定。
-
-## 记住设置与存档版本
-
-音量、窗口开关一类小值用 `Registry`。读取时给第一次运行准备默认值。提交设置窗口时用 `Flush`，如果宿主报告失败，可以把「保存失败」留在设置页上。
+简单开关和数值放在 `Registry`。`GetDouble` 在没有设置时返回 `null`，下例首次运行用 70%。恢复时应用一次音量，之后由「应用」按钮保存修改。
 
 ```csharp
 double volume = Math.Clamp(Registry.GetDouble("audio.music") ?? .7, 0, 1);
-Registry.SetDouble("audio.music", volume);
 if (Audio != null) Audio.MusicVolume = volume;
 
+// 提交设置时，slider 的范围是 0 到 100
+volume = slider.Value / 100;
+Registry.SetDouble("audio.music", volume);
+if (Audio != null) Audio.MusicVolume = volume;
 bool saved = Registry.Flush();
 ```
 
-关卡和分数适合写进同一个 `UserData` 文件，一次提交一个完整存档。存档头保留版本号，读取旧版本时再补字段或做转换。路径用 `saves/slot-1.bin` 这种相对名称，大小写要和写入时统一。内容缓存可以重新下载，存档和玩家设置要留在持久化位置。
+`Flush` 返回失败或写入抛错时，提示设置未保存。某些宿主每次 `SetDouble` 就会写入，拖动时可以只试听，松手或确认时再保存。
 
-[AppLoop 调度](../../../../../docs/应用循环.md) · [系统交互与存储](../../../../../docs/开发指南.md#存储与异步工作)
+关卡号、分数和背包应作为同一份完整存档写进 `saves/slot-1.bin`。为内容加版本号。读取旧版时补齐新增字段，遇到未知新版本时保留原文件。可以重新下载的内容另放[内容缓存](resource-delivery)。
+
+[异步保存与退出](async) · [导入导出文件](system-services)

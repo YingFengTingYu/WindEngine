@@ -176,7 +176,7 @@ namespace WindEngine.Samples.UiGallery
                 Font = bodyFont, Multiline = true, Placeholder = "在这里输入多行备注",
                 Text = "这里可以输入中文、选择文字和换行。\n试试鼠标拖选或 Ctrl+Z。", Layout = Place(18, 116, 684, 94)
             });
-            notes.TextChanged += (_, value) => Report("TextInput.Multiline", $"{value.Length} 个字符");
+            notes.TextChanged += (_, value) => Report("TextInput.Multiline", $"UTF-16 长度 {value.Length}");
             Heading(panel, "数值输入", 18, 233, 390);
             var number = panel.Add(new UiNumericInputNode { Font = bodyFont, Layout = Place(18, 284, 274, 48), AccessibleName = "音量数值" });
             number.SetRange(0, 100);

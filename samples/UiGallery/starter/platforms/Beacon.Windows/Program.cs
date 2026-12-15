@@ -1,6 +1,6 @@
-using WindEngine.Graphics.Rendering;
 using Beacon.Client;
 using WindEngine;
+using WindEngine.Graphics.Rendering;
 using WindEngine.Platforms.Windows;
 
 var options = new WindowOptions("Beacon", WindowsHost.GetGameDataRoot("Beacon"), 960, 540,

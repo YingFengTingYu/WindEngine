@@ -1,28 +1,66 @@
-## 一张 PNG 怎么进游戏
+## 先做一次加载和释放
 
-1. 在解决方案根目录的 `assets` 放 `main.pack.json` 和 PNG。把清单的 `package` 改成游戏自己的名字，给图片一个稳定的 ID。
-2. 在 `src/Beacon.Client/Beacon.Client.csproj` 引用同版本的 `WindEngine.Build`，再加 `<WindResource Include="../../assets/main.pack.json" LogicalName="beacon.catalog" />`。构建之后，`wind-assets/` 里会出现目录和按哈希命名的 bundle。
-3. 在 应用 中调用 `Resources.MountAssetCatalog("beacon", "beacon.catalog")`。用生成的资源类拿到 `ResourceRef<Image>`，调用 `Load()`，把 `lease.Value` 交给节点。在释放租约前先从节点移除图片。
-
-下面是 Gallery 的基础图文清单。
-
-<!-- code -->
-
-预览中的图从 `ui.gallery:Beacon` 加载。点「释放租约」后预览会清空。重新加载用的还是同一个资源 ID。
+预览显示的是 `ui.gallery:Beacon`。点「释放租约」，图片消失，记录里出现 `Dispose`。再点「加载贴图」，相同 ID 的图片重新出现。对比下表，先弄清代码现在拿到的是什么。
 
 <!-- preview -->
 
-## 什么时候拆包
+| 对象 | 含义 | 使用时机 |
+| --- | --- | --- |
+| `ResourceId` | 包名与资源 ID 的组合 | 在不同包里区分同名图片 |
+| `ResourceRef<Image>` | 已挂载目录里的一项 | 查看 `Id`、`Group`、`Bundle` 或发起加载 |
+| `ResourceLease<Image>` | 本次加载取得的使用权 | 节点或场景使用图片期间持有 |
+| `lease.Value` | 可以交给绘制 API 的 `Image` | 在租约有效期间读取，释放交给租约 |
 
-把启动界面的图文放在首包。音频、视频和地图可以按使用时机拆开。用不同 `package` 和 catalog 隔离版本独立的素材。也可以在一个清单里用 `bundles.rules` 匹配组名，例如让 `audio` 和 `video` 分别落到不同 bundle。
+## 在 Beacon 里加入一张 PNG
 
-Gallery 用基础图文、媒体、模型和可选 Spine 四份清单，媒体目录又分音频与视频两个 bundle。跨目录引用时在清单声明 `imports`，并在使用前挂载被引用的包。下载交付用 `AssetDelivery` 预取场景和依赖，再挂载该快照。
+先跑通[第一个 2D 游戏](start-2d)。把 [信标 PNG](../../../assets/beacon.png) 复制到 `Beacon/assets/beacon.png`。也可以用自己的透明 PNG，文件名和大小写要与清单一致。
 
-原型可以先用 PNG。大量小图共用一个图集，大地图分块。根据目标设备选择压缩格式，用同样的发布设备看透明边缘和加载时间。
+保留 `assets/main.pack.json` 中已有的 `Controls`，给 `resources` 数组增加一项。完成后整个文件如下。
 
-## 换图时先保留新租约
+```json
+{
+  "package": "beacon",
+  "namespace": "Beacon.Client",
+  "class": "BeaconResources",
+  "resources": [
+    { "id": "Controls", "group": "intro", "type": "wind.binary", "source": "controls.txt" },
+    { "id": "Beacon", "group": "sprites", "type": "wind.image", "source": "beacon.png" }
+  ]
+}
+```
 
-`Resources.Get<Image>(id)` 和生成的资源属性都返回引用。真正要显示时再 `Load()` 或 `LoadAsync(token)`。先取到新图，再改节点，最后释放旧图。这样加载失败时原图还在。下面的代码从 应用 线程启动，`pictureLease` 是页面持有的字段。
+`source` 相对清单，`WindResource Include` 相对客户端项目。起步项目已引用 `WindEngine.Build` 并声明 `LogicalName="beacon.catalog"`。在 Beacon 根目录执行 `dotnet build Beacon.slnx`，构建器生成资源访问类，把目录和内容文件放进输出的 `wind-assets`。
+
+## 让图片跨帧存活
+
+在 `FirstGame.cs` 顶部加 `using WindEngine.Graphics.Imaging;`。`WindEngine.Resources` 已在起步项目中导入。下面的四段分别放到注释标明的位置。
+
+```csharp
+// FirstGame 字段
+private ResourceLease<Image>? beaconLease;
+
+// OnInitialize 中，紧接已有的 MountAssetCatalog 之后
+beaconLease = new BeaconResources(Resources).Beacon.Load();
+
+// OnDraw 末尾，bounds 沿用这个方法开头的局部变量
+var sprite = beaconLease!.Value;
+graphics.DrawImage(sprite, bounds.X + 24, bounds.Y + 60, 100, 128);
+
+// OnDispose 中
+beaconLease?.Dispose();
+```
+
+运行后左上提示下方应多出一张信标图。提示文本可以在加载方法里解码并释放原字节，图片则要一直用到绘制。若把图片租约写成 `OnInitialize` 内的 `using var`，方法结束它就已释放。接着试试[旋转这张图](drawing-2d)。
+
+## 对照 Gallery 的完整清单
+
+<!-- code -->
+
+这里的包名是 `ui.gallery`，类名为 `GalleryResources`。在 [GalleryApp](../GalleryApp.cs) 里查找 `MountAssetCatalog`，再到 [ResourcePreview](../GalleryDemos.Modules.cs) 看页面如何加载与卸载。不要把这份清单直接覆盖到 Beacon，否则原来的 `Controls` 和类名就对不上了。
+
+## 异步替换一张正在显示的图
+
+`imageRef` 是待加载图片的引用，`picture` 是 `UiImageNode`，`pictureLease` 由页面持有。在应用线程启动加载。先取得新租约，成功后再替换原图，这样读取失败时仍能显示旧图。
 
 ```csharp
 var next = await imageRef.LoadAsync(sceneToken);
@@ -31,12 +69,12 @@ if (sceneToken.IsCancellationRequested)
     next.Dispose();
     return;
 }
-
-picture.Image = next.Value;
-pictureLease?.Dispose();
+var old = pictureLease;
 pictureLease = next;
+picture.Image = next.Value;
+old?.Dispose();
 ```
 
-在退出页面时先把 `picture.Image` 设为 `null`，再释放 `pictureLease`。想排查图片到底打进了哪个文件，先看资源引用上的 `Id`、`Group` 和 `Bundle`。
+离开页面时取消请求，先把 `picture.Image` 设为 `null`，再释放 `pictureLease`。若允许连续换图，要取消上一请求或核对请求编号，防止较慢的旧结果覆盖新选择。
 
-[资源清单、图集和分包](../../../../../docs/资源构建.md)
+[图集与分包](resource-delivery) · [异步取消](async) · [资源清单与构建](../../../../../docs/资源构建.md)

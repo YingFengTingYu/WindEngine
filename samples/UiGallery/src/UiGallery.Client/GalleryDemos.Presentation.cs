@@ -89,7 +89,7 @@ namespace WindEngine.Samples.UiGallery
                 Spacing = 10
             });
 
-            AddCaption("彩色 Emoji · ZWJ、肤色、旗帜、键帽");
+            AddCaption("Emoji · ZWJ、肤色、旗帜、键帽");
             content.Add(new UiTextNode
             {
                 Layout = new UiLayoutSpec { Height = 42 },
@@ -100,7 +100,7 @@ namespace WindEngine.Samples.UiGallery
                 "Café  /  Cafe\u0301    A\u030A\u0301    n\u0303    \U00020000\u0301");
             AddSample("双向混排 · 英文、希伯来文、阿拉伯文和数字",
                 "Quest 42 | \u2067עברית (123)\u2069 | \u2067العَرَبِيَّة (٧)\u2069 | 中文");
-            AddSample("变体选择符 · VS15 文本外观，VS16 彩色外观",
+            AddSample("变体选择符 · VS15 文本外观，VS16 Emoji 外观",
                 "🌡\uFE0E  /  🌡\uFE0F     ❤\uFE0E  /  ❤\uFE0F");
             AddSample("补充平面 · CJK 扩展 B、女真文、哥特文",
                 "\U00020000   \U00018E00   \U00010348");

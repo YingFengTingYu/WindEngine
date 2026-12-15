@@ -45,6 +45,7 @@ xcrun simctl launch --terminate-running-process --console "$VISION_SIM" org.wind
 参照 [Hello 入口](../../samples/Hello/platforms/Hello.visionOS/Hello.visionOS.csproj)，设置 `OutputType=Exe`、`ApplicationId`、`ApplicationTitle` 和 `WindVisionRuntimeRoot`。引用共享游戏项目。使用本地 NuGet 源时，先分别打包当前分支的 `src/WindEngine` 和 `src/platforms/WindEngine.Platforms.visionOS`，在入口项目引用同版本的 `WindEngine.Platforms.visionOS`。NuGet 会自动导入发布目标，此时应去掉示例中手写的 `Import`。只运行 `dotnet build` 会得到托管程序集。
 
 ```csharp
+using Game.Core;
 using WindEngine.Platforms.visionOS;
 
 using var host = new VisionOSHost(services => new GameApp(services),

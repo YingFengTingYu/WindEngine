@@ -19,6 +19,7 @@
 ```csharp
 using Game.Core;
 using WindEngine;
+using WindEngine.Graphics.Rendering;
 using WindEngine.Platforms.Windows;
 
 var storage = WindowsHost.GetGameDataRoot("Game");
@@ -91,6 +92,7 @@ Linux 要看 libc 和 RID。仓库的 x64／ARM64 发布 SDK 以 glibc 2.27 或 
 ```csharp
 using Game.Core;
 using WindEngine;
+using WindEngine.Graphics.Rendering;
 using WindEngine.Platforms.SDL;
 
 var options = SdlWindowOptions.ForGame("Game", "example.game")

@@ -6,7 +6,24 @@
 
 <!-- graphics: SetClipRect, ClipRect -->
 
+## 算一次交集
+
+假定外层从 x = 20 开始，宽 100，内层从 x = 80 开始，宽 90。两者重叠的区间是 80 到 120，只有 40 个单位。内层再向右移 40，就没有任何可画的宽度了。看到内容突然消失，可以直接检查 `g.ClippingRectangle` 的宽高。
+
 做滚动视口时，把临时裁剪放在成对的 `PushState` / `PopState` 中。`ClearClipRect` 会恢复整个目标的范围，嵌套视口则需要回到上一级留下的裁剪。
+
+```csharp
+g.PushState();
+try
+{
+    g.ClipRect(20, 20, 160, 80);
+    g.Translate(20, 20 - scrollY);
+    g.DrawImage(sprite, 0, 0);
+}
+finally { g.PopState(); }
+```
+
+这里先定视口，再把内容上移 `scrollY`。如果先平移后裁剪，窗口也会跟着滚走。拖动下方滑块越过中点，比较清掉裁剪前后的纹理范围。
 
 <!-- graphics: ClearClipRect -->
 

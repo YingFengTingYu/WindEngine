@@ -1,3 +1,16 @@
+## 在哪里找到这些类型
+
+| 命名空间 | 常用类型 |
+| --- | --- |
+| `WindEngine.Graphics.Drawing` | `DrawingContext`、`Color`、`DrawMode` |
+| `WindEngine.Graphics.Imaging` | `Image`、`DeviceImage` |
+| `WindEngine.Graphics.Geometry` | `TriVertex`、`TriangleVertices` |
+| `WindEngine.Graphics.Rendering` | `GraphicsBackend`、`RenderContext`、`IStaticMeshDevice`、`ComputeDevice` |
+| `WindEngine` | `Rect`、`FRect`、`Point`、`Transform2D` |
+| `WindEngine.Fonts`、`WindEngine.Text` | `Font`、`TrueTypeFont`、`TextTrimming` |
+
+在 `Application.OnDraw` 中直接使用传入的画布。想把某组命令画到另一张纹理时，使用 `Render.BorrowGraphics(target)`。如果代码片段中有 `frame`、`MidX` 或 `Mint`，先看[预览参数说明](drawing-2d)。
+
 ## 图元、图像与文字
 
 | 要查的 API | 预览与重载 |
@@ -21,5 +34,9 @@
 - `Context` 访问设备所属的 `RenderContext`。`Targets` 给出当前画布的有序颜色附件，`DestImage` 是首个附件或屏幕的占位图。
 - `GetEffect(definition)` 取得设备上的效果实例。模型、离屏目标和效果步骤见[渲染管线](render-target)。
 - `RenderContext.CreateGraphics` 可用于跨帧持有的画布。用完调用 `PrepareForReuse()`，再释放目标。引擎负责管理传给 `OnDraw` 的画布。
+
+## 检查当前画布
+
+若贴图位置不对，依次查看 `TransX`、`TransY`、`ScaleX`、`ScaleY`、`ScaleOrigX`、`ScaleOrigY` 和 `ClippingRectangle`。颜色异常时比较 `Color` 和 `EffectiveColorMult`，再检查 `ColorizeImages`。`Is3DEnabled` 和 `Is3D()` 描述当前目标，特定网格或计算功能还需检查设备接口。
 
 [DrawingContext 源码和全部签名](../../../../../src/WindEngine/Graphics/Drawing/DrawingContext.cs)

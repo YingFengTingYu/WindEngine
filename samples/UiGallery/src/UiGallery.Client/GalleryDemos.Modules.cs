@@ -101,8 +101,9 @@ internal sealed partial class GalleryDemos
     private void InputPreview(UiPanelNode area)
     {
         var keyboard = LessonLabel(area, "键盘：等待按键", 18, 52);
-        var pointer = LessonLabel(area, "指针：移动鼠标或触摸画面", 78, 54);
-        var pad = LessonLabel(area, "手柄：等待设备", 140, 63);
+        var pointer = LessonLabel(area, "指针：移动鼠标或触摸画面", 76, 90);
+        var pad = LessonLabel(area, "手柄：等待设备", 170, 66);
+        BottomButton(area, "测试", () => Report("Activated", "UI 按钮已激活"));
         void ShowInput(InputEvent input)
         {
             if (input.Kind == InputEventKind.Reset)
@@ -118,16 +119,18 @@ internal sealed partial class GalleryDemos
                 keyboard.Text = keys.Count == 0 ? "键盘：已松开" : $"键盘：{string.Join(" + ", keys)}";
                 Report("Keyboard", keyboard.Text);
             }
-            if (input.Kind == InputEventKind.Mouse)
+            if (input.Kind is InputEventKind.Mouse or InputEventKind.Touch)
             {
-                var position = input.MouseState.Position;
-                pointer.Text = $"鼠标：{position.X:0}，{position.Y:0}　{(input.MouseState.AnyButtonPressed ? "按下" : "移动")}";
+                bool mouse = input.Kind == InputEventKind.Mouse;
+                var pixels = mouse ? input.MouseState.Position : input.TouchState.Position;
+                var logical = input.LogicalPosition;
+                string device = mouse ? (input.MouseState.AnyButtonPressed ? "鼠标按下" : "鼠标")
+                    : $"触点 {input.TouchState.Id} {input.TouchState.State}";
+                pointer.Text = $"{device}　像素 ({pixels.X:0}, {pixels.Y:0})\n" +
+                    $"逻辑 ({logical.X:0.0}, {logical.Y:0.0})　UI {(input.HandledByUI ? "已处理" : "未处理")}";
             }
-            if (input.Kind == InputEventKind.Touch)
-            {
-                var touch = input.TouchState;
-                pointer.Text = $"触点 {touch.Id}：{touch.Position.X:0}，{touch.Position.Y:0}　{touch.State}";
-            }
+            if (input.Kind == InputEventKind.CancelMouse)
+                pointer.Text = "鼠标操作已取消";
         }
         app.Input.EventReceived += ShowInput;
         releaseLesson = () => app.Input.EventReceived -= ShowInput;

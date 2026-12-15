@@ -1,30 +1,63 @@
-## I/O 完成后再更新场景
+## 加载完成时，玩家可能已经离开了
 
-从 应用 回调开始的异步方法可以正常 `await`。资源读取、网络、解析和保存可以分阶段完成。在后台线程得到结果后，用 `Loop.InvokeAsync` 回到 应用 线程，再修改 UI、资源状态或 GPU 对象。只需排队执行时可用 `Loop.Post`。
+打开[视频课](video)，在等待资源期间切回目录。若下载晚一步完成，旧任务不应该再更新新页面，也不能留下无人释放的资源。可以在 [LoadPreviewVideoAsync](../GalleryDemos.Modules.cs) 中查看一次完整处理。
 
-给页面创建取消令牌，并和 `Loop.Lifetime` 关联。退回菜单或关闭应用时取消没做完的加载。需要保证真正属于当前场景时，在应用结果之前检查取消状态或场景标识。
+## 先确定续体在哪个线程
 
-若 `await` 的下一步依赖 应用 线程，`Wait()` 或 `.Result` 会占住这个线程。给加载页显示进度和失败信息，让游戏循环继续响应。异步拿到资源租约后，若用户已离开场景，释放收到的资源即可。
+从 `Application` 生命周期或输入回调发起的普通 `await` 会捕获应用循环的同步上下文。继续执行时可以更新节点。工作线程、外部回调或 `ConfigureAwait(false)` 之后没有这项保证。可以用 `Loop.CheckAccess()` 检查当前线程。
 
-## 关掉加载页后停止接收结果
+| 需求 | 做法 |
+| --- | --- |
+| 读取已有资源 | 在应用回调中 `await imageRef.LoadAsync(token)`，页面持有返回的租约 |
+| 工作线程完成后更新画面，并知道结果 | `await Loop.InvokeAsync(callback, token)`，观察返回任务的异常和取消 |
+| 只需排队执行一次 | `Loop.Post(callback)`，同线程也会排队。可丢弃的通知可用 `TryPost` |
+| 等下一次逻辑更新 | 记录状态，在 `OnUpdate` 消费。`Task.Yield()` 只让出本次执行 |
 
-打开场景时用 `CreateLinkedTokenSource(Loop.Lifetime)` 创建令牌，离开场景时先取消，再释放令牌源。这里假设 `ReadLevelAsync` 是游戏自己的加载函数。`InvokeAsync` 可等待回到 应用 线程并执行完回调，`TryPost` 适合发一个可以放弃的通知。
+## 给加载页一个明确的生命周期
+
+下面假定 `ReadLevelAsync` 只读取普通关卡数据，`ShowLevel` 负责更新 UI。每次进入页面创建新的取消源，保存返回任务。读完数据后需要显式回到应用线程，因为这次读取使用了 `ConfigureAwait(false)`。
 
 ```csharp
 async Task LoadLevelAsync(CancellationToken token)
 {
+    var level = await ReadLevelAsync(token).ConfigureAwait(false);
+    await Loop.InvokeAsync(() =>
+    {
+        token.ThrowIfCancellationRequested();
+        ShowLevel(level);
+    }, token);
+}
+```
+
+再给页面一个可等待的入口。`ShowError` 显示失败原因。这个方法从应用线程调用，因此普通 `await` 返回后可以直接更新页面。
+
+```csharp
+async Task OpenLevelAsync(CancellationToken pageClosed)
+{
+    using var scene = CancellationTokenSource.CreateLinkedTokenSource(
+        Loop.Lifetime, pageClosed);
     try
     {
-        var level = await ReadLevelAsync(token).ConfigureAwait(false);
-        await Loop.InvokeAsync(() => ShowLevel(level), token);
+        await LoadLevelAsync(scene.Token);
     }
-    catch (OperationCanceledException) when (token.IsCancellationRequested)
+    catch (OperationCanceledException) when (scene.IsCancellationRequested)
     {
-        // 已退出这个场景。
+        // 页面关闭，忽略这次取消。
+    }
+    catch (IOException error)
+    {
+        if (!scene.IsCancellationRequested)
+            ShowError(error.Message);
     }
 }
 ```
 
-让加载页持有这次任务并处理读取失败。已有 `ResourceRef<T>` 时直接用 `LoadAsync(token)`，拿到租约后仍要给页面安排释放时机。`Loop.CheckAccess()` 可以用于检查当前位置是否已经在 应用 线程。
+页面控制器为每次进入创建 `CancellationTokenSource`，把它的 `Token` 传给 `OpenLevelAsync`，保存返回的任务。返回按钮或切页逻辑先调用 `Cancel()`，再等待这次任务结束并释放取消源。这样即使读取结束后立刻切页，排队中的 `ShowLevel` 也能看到取消信号。其他未处理的异常由等待任务的调用方观察。
+
+## 退出之前把必须完成的事做完
+
+取消 `InvokeAsync` 的等待不会替你停掉网络请求，底层 I/O 也要接收同一个令牌。若取得了[图片租约](resources)后才发现页面已关闭，立即释放它。切页后重复打开同一关卡，也要区分前后两次请求。
+
+应用线程上调用 `Wait()` 或 `.Result` 可能堵住下一步需要的回调。要确保完成存档，先异步等待写入成功，再 `RequestExit()`。`OnDispose` 同步执行，无法保证关闭后还有机会运行异步收尾。
 
 [游戏循环](game-loop) · [AppLoop 调度文档](../../../../../docs/应用循环.md)

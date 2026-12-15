@@ -42,6 +42,7 @@ public sealed class UiInputRouter
     public bool HitTestVisibleAt(UiPoint point) => HitTest(point) != null;
     internal UiNode HitTest(UiPoint point) => popups.HitTest(point);
 
+    internal Func<bool> IsActiveRoot { get; set; }
     internal Func<bool> RequestTextFocus { get; set; }
     internal Func<UiNode> PageProvider { get; set; }
     internal UiNode Page => PageProvider == null ? RootNode : PageProvider();
@@ -193,20 +194,43 @@ public sealed class UiInputRouter
         foreach (var kind in BclCompat.GetEnumValues<UiPointerKind>()) CancelAllPointers(kind);
     }
 
-    public bool HandleCommand(UiCommand command)
+    /// <summary>Runs the control override and activation callback without a preceding press.</summary>
+    public bool Activate(UiNode target) => CanDispatchTo(target) && target.Activate(this);
+
+    /// <summary>Invokes a shortcut target without changing focus or simulating a pointer.</summary>
+    public bool PressAndActivate(UiNode target) => CanDispatchTo(target) && target.PressAndActivate(this);
+
+    internal bool CanDispatchTo(UiNode target) =>
+        IsActiveRoot?.Invoke() != false && IsInputReachable(target) && ActiveScope?.ContainsNode(target) == true;
+
+    /// <summary>Routes from target up to and including scope (the active scope by default).
+    /// Unlike HandleCommand this does not move focus or start a drag.</summary>
+    public bool RouteCommand(UiNode target, UiCommand command, UiNode scope = null)
     {
-        return HandleCommand(command, null);
+        scope ??= ActiveScope;
+        return CanDispatchTo(scope) && UiInputScope.IsReachable(scope, target) &&
+            target.RouteCommand(this, command, scope);
     }
 
-    internal bool HandleCommand(UiCommand command, UiNode navigationScope)
+    public bool HandleCommand(UiCommand command) => HandleCommand(command, null);
+
+    /// <summary>Restricts both command bubbling and navigation to a reachable part of the active scope.</summary>
+    public bool HandleCommand(UiCommand command, UiNode navigationScope)
     {
-        SetFocusVisible(true);
-        if (drag.HandleDragCommand(command) || popups.HandleCommand(command)) return true;
-        var modal = Modal;
+        if (IsActiveRoot?.Invoke() == false) return false;
         var target = GetValidFocus();
-        if (target?.RouteCommand(this, command) == true) return true;
-        if (modal != Modal) return true;
-        return DispatchCommand(command, navigationScope, target) || modal != null;
+        var active = ActiveScope;
+        if (active == null || navigationScope != null && (!active.ContainsNode(navigationScope) || !IsInputReachable(navigationScope)))
+            return false;
+
+        var scope = navigationScope ?? active;
+        var modal = Modal;
+        SetFocusVisible(true);
+        if (scope == active && (drag.HandleDragCommand(command) || popups.HandleCommand(command))) return true;
+        if (!scope.ContainsNode(target)) target = null;
+        if (target?.RouteCommand(this, command, navigationScope) == true) return true;
+        if (modal != Modal || active != ActiveScope || IsActiveRoot?.Invoke() == false) return true;
+        return DispatchCommand(command, scope, target) || modal != null;
     }
 
     private bool DispatchCommand(UiCommand command, UiNode navigationScope, UiNode target)
@@ -226,10 +250,10 @@ public sealed class UiInputRouter
             case UiCommand.MovePrevious:
                 return focus.MoveFocus(UiDirection.Previous, navigationScope);
             case UiCommand.Activate:
-                return GetValidFocus()?.PressAndActivate(this) == true;
+                // OnCommand already offered activation to the focused control exactly once.
+                return false;
             default:
-                // A focused node has already bubbled the command to the root.
-                return target == null && (navigationScope ?? ActiveScope)?.RouteCommand(this, command) == true;
+                return target == null && navigationScope.RouteCommand(this, command, navigationScope);
         }
     }
 

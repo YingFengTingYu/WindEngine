@@ -83,3 +83,29 @@ dotnet run --project tests/WindEngine.Tests -c Release -- --font-profile
 `ui.LastInputMethod` 区分指针、键盘、实体手柄和键盘模拟手柄。使用 `GamepadHintsVisible`、`GamepadHintsUseKeyboard` 和 `GamepadHintType` 查询绘制状态。标准分发会自动更新这些状态。宿主自行处理事件时，可调用 `NotifyPointerInput`、`NotifyKeyboardInput`、`RememberGamepadInput`、`ForgetGamepadInput` 和 `RefreshGamepadFocus`。编辑器持有焦点时不会将模拟手柄按键再发给页面。
 
 为相关控件的 `Navigation.Group` 共享一个 `UiNavigationGroup`，用 `Contains` 判断归属。进入子组时父组也会记住焦点。设置 `LastFocusedNode` 可指定组内目标，赋 null 可清除该组的记忆。
+
+## 自定义控件动作
+
+通过目标所在的 `UiInputRouter` 触发操作。路由器会检查当前输入根、活动范围，以及目标和父节点的可见性与启用状态。
+
+| 调用 | 行为 |
+| --- | --- |
+| `router.Activate(target)` | 执行控件的 `OnActivate` 和相应回调，适用于已处理按下事件的控件 |
+| `router.PressAndActivate(target)` | 先执行按下回调，再激活目标，不主动移动焦点。按下期间目标失效则停止 |
+| `router.RouteCommand(target, command, scope)` | 从指定目标向上派发，到 scope 为止。省略 scope 时使用活动范围，不触发默认焦点移动 |
+| `router.HandleCommand(command, scope)` | 限制命令冒泡和焦点移动。可用范围必须位于当前活动范围内 |
+
+例如页面需要先处理翻页键，可将命令直接交给页面，保持内部列表的焦点和滚动位置。
+
+```csharp
+page.GamepadCommandRequested = (router, command) => command switch
+{
+    GamepadCommand.MovePrevious or GamepadCommand.PageUp => router.RouteCommand(page, UiCommand.PageUp),
+    GamepadCommand.MoveNext or GamepadCommand.PageDown => router.RouteCommand(page, UiCommand.PageDown),
+    GamepadCommand.AlternateAction => router.PressAndActivate(detailsButton),
+    _ => false
+};
+detailsButton.GamepadShortcut = new GamepadHint(GamepadGlyph.Alternate);
+```
+
+弹窗内的命令不能冒泡到背景页面。返回和取消仍交给所属模态层处理。游戏侧收到已处理的命令后应停止分发。

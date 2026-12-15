@@ -580,17 +580,29 @@ namespace WindEngine.UI.Core
                 return false;
             }
 
-            Press(inputRouter);
-            return Activate(inputRouter);
+            int revision = InteractionRevision;
+            var registration = inputRouter.RootNode.RegisteredRoot?.Registration;
+            bool pressed = Press(inputRouter);
+            if (pressed && (revision != InteractionRevision || registration != inputRouter.RootNode.RegisteredRoot?.Registration ||
+                !inputRouter.CanDispatchTo(this)))
+            {
+                return true;
+            }
+
+            return Activate(inputRouter) || pressed;
         }
 
-        internal bool RouteCommand(UiInputRouter inputRouter, UiCommand command)
+        internal bool RouteCommand(UiInputRouter inputRouter, UiCommand command, UiNode boundary = null)
         {
             UiNode modal = inputRouter.Modal;
+            var registration = inputRouter.RootNode.RegisteredRoot?.Registration;
+            int revision = InteractionRevision;
             if (modal != null && !modal.ContainsNode(this)) return false;
             for (UiNode current = this; current != null; current = current.Parent)
             {
-                if (current.OnCommand(inputRouter, command) || modal != inputRouter.Modal)
+                if (current.OnCommand(inputRouter, command) || revision != InteractionRevision ||
+                    registration != inputRouter.RootNode.RegisteredRoot?.Registration || modal != inputRouter.Modal ||
+                    inputRouter.IsActiveRoot?.Invoke() == false)
                 {
                     return true;
                 }
@@ -601,6 +613,7 @@ namespace WindEngine.UI.Core
                     return command is UiCommand.Back or UiCommand.Cancel &&
                         current.Parent is UiModalLayerNode layer && layer.OnCommand(inputRouter, command);
                 }
+                if (current == boundary) break;
             }
 
             return false;
@@ -699,9 +712,15 @@ namespace WindEngine.UI.Core
 
         protected internal virtual bool OnCommand(UiInputRouter inputRouter, UiCommand command)
         {
-            if (CommandRequested?.Invoke(new UiActionContext(inputRouter, this), command) == true)
+            if (CommandRequested is { } handle)
             {
-                return true;
+                int revision = InteractionRevision;
+                var registration = inputRouter.RootNode.RegisteredRoot?.Registration;
+                if (handle(new UiActionContext(inputRouter, this), command) || revision != InteractionRevision ||
+                    registration != inputRouter.RootNode.RegisteredRoot?.Registration || !inputRouter.CanDispatchTo(this))
+                {
+                    return true;
+                }
             }
 
             if (command == UiCommand.Activate)

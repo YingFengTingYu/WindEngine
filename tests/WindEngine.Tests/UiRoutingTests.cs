@@ -216,6 +216,65 @@ internal static class UiRoutingTests
             "Pointer input retained keyboard hints.");
     }
 
+    internal static void ScopedActions()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        var page = new UiPanelNode();
+        var region = page.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill() });
+        var toggle = region.Add(new UiToggleNode { Layout = UiLayoutSpec.Size(40, 32) });
+        var next = region.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(50, 0, 40, 32) });
+        var other = page.Add(new UiButtonNode { Layout = UiLayoutSpec.Absolute(100, 0, 40, 32) });
+        var layer = page.Add(new UiModalLayerNode());
+        using var handle = ui.AddRoot(page);
+        handle.Root.UpdateViewport(160, 60);
+        handle.FocusDefault();
+        var router = handle.InputRouter;
+        List<string> events = [];
+        toggle.Pressed = _ => events.Add("press");
+        toggle.Activated = _ => events.Add(toggle.IsChecked ? "on" : "off");
+        ui.HandleMouseDown(4, 5, 1);
+        ui.HandleMouseUp(4, 5, 1);
+        ui.HandleKeyDown(KeyCode.Return);
+        ui.HandleKeyUp(KeyCode.Return);
+        var neutral = new InputGamePadState(1, InputGamePadButtons.None, default);
+        ui.HandleGamepadState(neutral, 0);
+        ui.HandleGamepadState(neutral with { Buttons = InputGamePadButtons.A }, 1);
+        Check(events.SequenceEqual(["press", "on", "press", "off", "press", "on"]),
+            "Mouse, Enter and A must run the override and callback once in order.");
+        router.SetFocus(other);
+        events.Clear();
+        Check(router.Activate(toggle) && router.PressAndActivate(toggle) && router.FocusedNode == other &&
+            events.SequenceEqual(["off", "press", "on"]), "Programmatic activation lost control behavior or moved focus.");
+
+        int pages = 0;
+        page.CommandRequested = (_, command) => { if (command == UiCommand.PageDown) pages++; return true; };
+        Check(!router.RouteCommand(toggle, UiCommand.PageDown, region) && pages == 0 &&
+            router.RouteCommand(page, UiCommand.PageDown) && pages == 1, "Explicit bubbling exceeded its boundary.");
+        Check(!router.HandleCommand(UiCommand.Activate, region) && router.FocusedNode == other, "Scoped activation reached a sibling.");
+        Check(router.HandleCommand(UiCommand.MoveNext, region) && router.FocusedNode == toggle, "Scoped navigation did not enter the region.");
+        router.SetFocus(next);
+        Check(router.HandleCommand(UiCommand.MoveNext, region) && router.FocusedNode == toggle, "Scoped navigation escaped the region.");
+        region.Visible = false;
+        Check(!router.Activate(toggle) && !router.RouteCommand(toggle, UiCommand.PageDown), "Hidden subtree accepted a shortcut.");
+        region.Visible = true;
+        toggle.Enabled = false;
+        Check(!router.PressAndActivate(toggle), "Disabled shortcut fired.");
+        toggle.Enabled = true;
+        int before = events.Count;
+        toggle.Pressed = _ => layer.PushModal(router, new UiButtonNode());
+        Check(router.PressAndActivate(toggle) && events.Count == before && !router.Activate(other) &&
+            !router.HandleCommand(UiCommand.PageDown, page), "Opening a modal in Pressed activated a background target.");
+        layer.PopTopModal(router);
+        toggle.Pressed = _ => region.RemoveChild(toggle);
+        Check(router.PressAndActivate(toggle) && events.Count == before && !router.Activate(toggle), "A detached target was activated.");
+        using var overlay = AddButton(ui);
+        overlay.FocusDefault();
+        Check(!router.Activate(other) && !router.RouteCommand(page, UiCommand.PageDown) && pages == 1, "An inactive root accepted a shortcut.");
+    }
+
     internal static void Detach()
     {
         using var driver = new HeadlessGraphicsDriver(new TestHost());

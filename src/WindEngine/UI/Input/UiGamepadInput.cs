@@ -71,7 +71,7 @@ namespace WindEngine.UI.Input
                 GamepadCommand.MoveNext or GamepadCommand.PageDown => UiCommand.PageDown,
                 _ => null
             };
-            return pageCommand.HasValue && page.RouteCommand(router, pageCommand.Value);
+            return pageCommand.HasValue && router.RouteCommand(page, pageCommand.Value);
         }
     }
 }

@@ -197,6 +197,7 @@ namespace WindEngine.UI.Core
                 root.Registration = new UiRootHandle(this, root);
                 root.RootNode.RegisteredRoot = root;
                 root.RootNode.RootServices = Services;
+                root.InputRouter.IsActiveRoot = () => this.focus.InputRoot == root;
                 root.InputRouter.RequestTextFocus = () =>
                 {
                     this.focus.Select(root);
@@ -217,6 +218,7 @@ namespace WindEngine.UI.Core
             root.Registration.Detach();
             root.Registration = null;
             root.RootNode.RegisteredRoot = null;
+            root.InputRouter.IsActiveRoot = null;
             root.InputRouter.RequestTextFocus = null;
             root.DrawGamepadHints = null;
             root.CancelKeyRepeat();

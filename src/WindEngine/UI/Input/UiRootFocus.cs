@@ -13,9 +13,11 @@ internal sealed class UiRootFocus(IReadOnlyList<UiRoot> roots)
     internal bool IsRegistered(UiRoot root) => root != null && roots.Contains(root);
     internal bool IsActiveRoot(UiRoot root) => IsRegistered(root) && root.IsVisible && !root.IsDisabled;
 
+    internal UiRoot InputRoot => IsActiveRoot(Selected) ? Selected : GetFallbackFocusedRoot();
+
     internal UiInputContext Snapshot()
     {
-        var root = IsActiveRoot(Selected) ? Selected : GetFallbackFocusedRoot();
+        var root = InputRoot;
         var router = root?.InputRouter;
         var page = router?.Page;
         var node = router?.FocusedNode;

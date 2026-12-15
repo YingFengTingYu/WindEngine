@@ -86,7 +86,7 @@ internal sealed class UiGamepadNavigator(UiRootFocus focus)
             {
                 if (!gamepadInput.IsScrollRepeat)
                 {
-                    actionTarget.PressAndActivate(root.InputRouter);
+                    root.InputRouter.PressAndActivate(actionTarget);
                 }
             }
             else
@@ -112,12 +112,12 @@ internal sealed class UiGamepadNavigator(UiRootFocus focus)
         // 无可聚焦节点时仍把返回/翻页交给当前页面，不能掉进屏幕容器的其他页面。
         if (router.FocusedNode == null)
         {
-            scope.RouteCommand(router, command.Value);
+            router.RouteCommand(scope, command.Value);
             return;
         }
 
         if (gamepadCommand is GamepadCommand.MovePrevious or GamepadCommand.MoveNext &&
-            router.FocusedNode.RouteCommand(router, gamepadCommand == GamepadCommand.MovePrevious ? UiCommand.PreviousTab : UiCommand.NextTab))
+            router.RouteCommand(router.FocusedNode, gamepadCommand == GamepadCommand.MovePrevious ? UiCommand.PreviousTab : UiCommand.NextTab))
             return;
         router.HandleCommand(command.Value, scope);
     }

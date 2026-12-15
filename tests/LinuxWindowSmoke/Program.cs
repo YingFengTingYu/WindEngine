@@ -193,7 +193,8 @@ bool desktopGl = args is ["--desktop-gl"];
 bool vulkan = args.Contains("--vulkan");
 bool gles2Smoke = args.Contains("--gles2-smoke");
 bool monitorSmoke = args is ["--monitor-smoke"];
-bool fullScreenSmoke = args.Contains("--fullscreen-smoke");
+string startupOutput = args is ["--x11-displays", var displayName] ? displayName : null;
+bool fullScreenSmoke = args.Contains("--fullscreen-smoke") || startupOutput != null;
 var host = new LinuxHost(new LinuxWindowOptions
 {
     Title = appearanceSmoke ? "WindEngine 窗口" : "WindEngine Native Linux Smoke",
@@ -203,7 +204,7 @@ var host = new LinuxHost(new LinuxWindowOptions
     EnableAudio = !appearanceSmoke && args is not ["--text-smoke"],
     FramePacing = pacingSmoke ? new FramePacingOptions(24, 7, false) : null,
     VerticalSync = pacingSmoke,
-    StartFullScreen = fullScreenSmoke,
+    StartFullScreen = fullScreenSmoke, StartupDisplayName = startupOutput,
     AllowGles2Fallback = !args.Contains("--gles3-required"),
     Backend = vulkan ? GraphicsBackend.Vulkan : desktopGl ? GraphicsBackend.OpenGL : GraphicsBackend.Auto
 });
@@ -223,6 +224,17 @@ host.Run(services =>
     {
         host.SetIcon(AppearanceSmoke.Png, 2, 2);
         return new AppearanceSmoke(services, services.SetCursor);
+    }
+    if (startupOutput != null)
+    {
+        var outputs = host.GetDisplays().ToDictionary(item => item.DeviceName);
+        if (outputs.Count != 2 || !outputs.TryGetValue("DUMMY0", out var left) ||
+            !outputs.TryGetValue("DUMMY1", out var right) || left.X != 0 || right.X != 800 ||
+            left.CurrentMode.Width != 800 || right.CurrentMode.Height != 600 ||
+            right.CurrentMode.RefreshRate is not double hz || Math.Abs(hz - 60) > 0.5 ||
+            !right.Modes.Contains(right.CurrentMode))
+            throw new InvalidOperationException("RandR outputs and mode metadata differ from the test setup.");
+        Console.WriteLine("PASS client: two RandR outputs and current mode refresh");
     }
     if (monitorSmoke) return new MonitorSmoke(services);
     if (fullScreenSmoke) return new FullScreenSmoke(services, host);

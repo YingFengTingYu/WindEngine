@@ -271,6 +271,17 @@ python3 tests/LinuxWindowSmoke/check-appearance.py dotnet \
 
 The native host uses EWMH for fullscreen on supporting X11 window managers.
 `StartFullScreen` sets the initial state before the first window map;
+On the host thread, `LinuxHost.GetDisplays()` returns active outputs, the
+current pixel mode, its refresh rate in Hz when known, and any advertised modes.
+Use each output's description if present, then its device name, for a label.
+An advertised device name can be passed to `LinuxWindowOptions.StartupDisplayName`
+with `StartFullScreen = true` to request that output when launching the next
+window. Names are session-specific; if an output has gone away or cannot be
+identified, startup falls back to the normal fullscreen behavior. X11 supplies
+root-relative coordinates when available; Wayland leaves coordinates and
+primary status unknown, and the compositor decides where to place fullscreen
+windows. This API does not set system display modes.
+
 `SetFullScreen` and `ToggleFullScreen` request changes from the running
 window manager. Bare X11 without a supporting WM stays windowed. Tested
 with Openbox on Xvfb, including return to the original drawable size.

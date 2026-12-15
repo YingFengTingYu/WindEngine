@@ -17,7 +17,7 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 
 第一次接入请从 [WindEngine 开发指南](docs/开发指南.md) 开始。示例从空目录搭建一个可运行的窗口，随后接入资源包和 UI，并说明如何在各平台发布。
 
-查找某个 NuGet 包、主包模块或代码入口，见 [WindEngine Wiki](docs/wiki/Home.md)。
+查找 NuGet 包、功能模块或代码入口，请参阅[包与源码索引](docs/wiki/包与源码索引.md)。
 
 在项目教程里从零创建 2D 或 3D 游戏，查看平台发布步骤并操作引擎示例。 [在线教程](https://yingfengtingyu.github.io/WindEngine/) · [UiGallery 源码与运行方式](samples/UiGallery) · [Hello 示例](samples/Hello)
 

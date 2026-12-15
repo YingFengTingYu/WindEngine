@@ -4,8 +4,9 @@ using WindEngine.Audio.Decoding;
 
 namespace WindEngine.Audio.Tracker
 {
-    internal sealed class Mo3MusicPlayback : MusicPlayback, ITrackerPlayback
+    internal sealed class Mo3MusicPlayback : MusicPlayback, ITrackerPlayback, IMusicLayerSource
     {
+        private readonly Mo3Module module;
         private readonly Mo3Player player;
         private readonly float[] channelVolumes;
         private readonly float[] seekPrimeBuffer = new float[StereoChannels];
@@ -17,10 +18,14 @@ namespace WindEngine.Audio.Tracker
         private double sequenceStartPosition;
         public Mo3MusicPlayback(Mo3Module module, Func<double> globalVolumeProvider, int outputSampleRate) : base(globalVolumeProvider, outputSampleRate)
         {
+            this.module = module;
             this.player = new Mo3Player(module, outputSampleRate);
             this.channelVolumes = new float[module.ChannelCount];
             Array.Fill(this.channelVolumes, 1f);
         }
+
+        public MusicPlayback CreateLayer(Func<double> masterVolume, int sampleRate) =>
+            TrackerMusicDecoder.CreatePlayback(module, masterVolume, sampleRate);
 
         public void PlayFromOrder(int order, bool loop) => Start(Math.Max(0, order), loop);
 

@@ -29,6 +29,14 @@ public sealed class MusicTrack : IPcmSource, IDisposable
         if (owner.Active && playback is { IsActive: true } active) active.MixInto(destination, frameCount);
     }
 
+    public bool CanCreateLayer => Playback is IMusicLayerSource;
+
+    /// <summary>Creates another stopped track on this mixer without re-decoding the source.
+    /// The caller owns the returned track and may dispose it independently of this track.</summary>
+    public MusicTrack CreateLayer() => Playback is IMusicLayerSource source
+        ? owner.CreateLayer(source)
+        : throw new NotSupportedException("This decoder does not support shared playback layers.");
+
     public bool IsPlaying => Playback.IsActive && owner.Active;
     public bool IsPaused => Playback.IsPaused || (!owner.Active && Playback.IsPlaying);
     public TimeSpan Position => TimeSpan.FromSeconds(Read(static p => p.GetPositionSeconds()));

@@ -22,3 +22,37 @@ TrackerMusicDecoder.RegisterAll(registry);
 | `.mtm` | MultiTracker 轨道及 pattern、8/16 位无符号 PCM、循环 | 不保证所有历史播放器的速度/节拍差异完全一致 |
 
 用 OpenMPT 作格式行为与音频测试参考，见 [OpenMPT soundlib](https://github.com/OpenMPT/openmpt/tree/11363ff11ba021b1cf1533da17d9fdf20c8d883c/soundlib)。仓库的六个小型合成测试素材用于验证 `wind.music` 打包、解码、混音与卸载，不等于已验证所有真实曲目或与 OpenMPT 全量兼容。
+
+## 一份乐谱，多个播放实例
+
+需要用不同声部演奏同一首曲子时，只加载一次 `wind.music`。调用 `MusicTrack.CreateLayer()` 得到同一混音器上的独立音轨。新音轨初始为停止状态，不会复制原音轨当前的播放位置或音量。通过 `CanCreateLayer` 判断其他解码器是否支持这项能力。
+
+```csharp
+using WindEngine.Audio.Playback;
+using WindEngine.Resources;
+
+using var lease = resources.Get<MusicTrack>(new ResourceId("game", "theme")).Load();
+MusicTrack main = lease.Value;
+using var drums = main.CreateLayer();
+main.Play();
+drums.Play();
+main.SetTrackerChannelVolume(0, 0);
+drums.SetTrackerChannelVolume(1, 0);
+main.TrySeek(TimeSpan.Zero, drums);
+```
+
+原音轨归资源租约管理。调用者负责释放额外创建的音轨，原租约结束后这些音轨仍能播放。释放最后一个播放实例并放下模块引用后，共享的采样和乐谱即可回收。引擎不会按路径全局缓存曲目。
+
+自管混音的宿主可以直接复用解析结果。六种格式都能通过 `Decode` 生成 `Mo3Module`，再创建标准的 `MusicPlayback`。已有 `Mo3Module.Load` 结果也能直接传给 `CreatePlayback`。
+
+```csharp
+var decoder = new TrackerMusicDecoder("mo3");
+var module = decoder.Decode(bytes);
+using MusicPlayback melody = TrackerMusicDecoder.CreatePlayback(module, () => 1.0, 48000);
+using MusicPlayback rhythm = TrackerMusicDecoder.CreatePlayback(module, () => 1.0, 48000);
+melody.Play();
+rhythm.Play();
+((ITrackerPlayback)rhythm).SetMusicBpm(155);
+```
+
+每个实例有独立的播放位置、节奏、增益、静音和效果状态，修改采样的 MOD 效果使用实例私有副本。创建和解析放在音频回调之外，宿主负责将每个实例的控制操作与混音串行化。

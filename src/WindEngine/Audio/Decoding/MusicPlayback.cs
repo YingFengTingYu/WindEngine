@@ -87,6 +87,13 @@ public abstract class MusicPlayback : IPcmSource, IDisposable
     public abstract void Dispose();
 }
 
+/// <summary>Creates an independent stopped cursor over shared, immutable decoded data.
+/// Called outside the audio lock. The new cursor must survive disposal of the original track and payload.</summary>
+public interface IMusicLayerSource
+{
+    MusicPlayback CreateLayer(Func<double> masterVolume, int sampleRate);
+}
+
 /// <summary>Optional pattern controls implemented by tracker decoders only.</summary>
 public interface ITrackerPlayback
 {

@@ -48,6 +48,7 @@ if (args is ["--audio"])
     AudioLifetime();
     MusicLifetime();
     Mp3MusicTests.BundlePlayback();
+    TrackerMusicTests.SharedPlayback();
     TrackerMusicTests.BundlePlayback();
     SpatialMediaTests.Audio();
     await SpatialMediaTests.Capture();
@@ -448,7 +449,8 @@ Run("Spine binary floats preserve big-endian values", SpineBinaryEndianTests.Run
 Run("WindFX source hashes preserve their little-endian encoding", WindFxSourceHashTests.Run);
 Run("Ogg page fields decode consistently on either byte order", OggEndianTests.Run);
 Run("Bundled MP3 decodes, seeks and loops through the default music registry", Mp3MusicTests.BundlePlayback);
-Run("Bundled tracker files share one playback", TrackerMusicTests.BundlePlayback);
+Run("Decoded tracker modules keep independent playback cursors and PCM", TrackerMusicTests.SharedPlayback);
+Run("Bundled tracker layers share samples and release independently", TrackerMusicTests.BundlePlayback);
 Run("Noto collection switches regional faces", FontCultures);
 Run("Business font resources own styles, fallback and leases", EngineCompletionTests.Fonts);
 Run("Application failures complete cleanup", EngineCompletionTests.Cleanup);

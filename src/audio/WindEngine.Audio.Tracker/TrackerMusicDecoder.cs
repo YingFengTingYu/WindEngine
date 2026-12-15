@@ -30,14 +30,18 @@ namespace WindEngine.Audio.Tracker
             }
         }
 
-        public MusicPlayback Create(ReadOnlyMemory<byte> data, Func<double> masterVolume, int sampleRate)
+        public MusicPlayback Create(ReadOnlyMemory<byte> data, Func<double> masterVolume, int sampleRate) =>
+            CreatePlayback(Decode(data), masterVolume, sampleRate);
+
+        /// <summary>Parse the score and decode its samples once for any number of playback cursors.</summary>
+        public Mo3Module Decode(ReadOnlyMemory<byte> data)
         {
             if (data.Length > MaxModuleBytes)
             {
                 throw new InvalidDataException("Tracker module exceeds the 256 MiB input limit.");
             }
 
-            Mo3Module module = Format switch
+            return Format switch
             {
                 "mo3" => Mo3Module.Load(data),
                 "xm" => TrackerXmLoader.Load(data),
@@ -47,6 +51,12 @@ namespace WindEngine.Audio.Tracker
                 "mtm" => TrackerMtmLoader.Load(data),
                 _ => throw new InvalidOperationException($"No loader for {Format}.")
             };
+        }
+
+        /// <summary>Start with independent transport and mixer state over a previously decoded module.</summary>
+        public static MusicPlayback CreatePlayback(Mo3Module module, Func<double> masterVolume, int sampleRate)
+        {
+            PortableLibraryCompat.ThrowIfNull(module);
             return new Mo3MusicPlayback(module, masterVolume, sampleRate);
         }
     }

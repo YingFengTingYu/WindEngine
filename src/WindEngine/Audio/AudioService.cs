@@ -66,6 +66,19 @@ public sealed class AudioService : IDisposable
         {
             throw new InvalidDataException($"Could not decode {extension} music.", error);
         }
+        return RegisterMusic(playback);
+    }
+
+    internal MusicTrack CreateLayer(IMusicLayerSource source)
+    {
+        CheckAlive();
+        var playback = source.CreateLayer(readMusicVolume, Device.MixFormat.SampleRate)
+            ?? throw new InvalidOperationException("The layer source returned no playback.");
+        return RegisterMusic(playback);
+    }
+
+    private MusicTrack RegisterMusic(MusicPlayback playback)
+    {
         var track = new MusicTrack(this, playback);
         try
         {

@@ -26,11 +26,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('device', help='Booted visionOS simulator UDID')
     parser.add_argument('--runtime', type=Path, default=ROOT.parents[2] / 'NativeAOT_Apple')
+    parser.add_argument('--sdk', action='store_true', help='Test dotnet publish with the activated visionOS workload')
     args = parser.parse_args()
-    subprocess.run(['dotnet', 'msbuild', ROOT / 'RenderEffectBlend.csproj', '-restore', '-t:WindVisionOSPackage',
-                    '-p:Configuration=Release', '-p:WindEngineTestTarget=visionos',
-                    '-p:WindVisionRuntimeRoot=' + str(args.runtime.resolve())], check=True)
-    simctl('install', args.device, ROOT / 'bin/Release/net11.0/visionossimulator-arm64/RenderEffectBlend.app')
+    output = ROOT / 'bin' / 'visionos-tests'
+    props = ['-p:WindEngineTestTarget=visionos', '-p:WindVisionRuntimeRoot=' + str(args.runtime.resolve())]
+    if args.sdk:
+        command = ['dotnet', 'publish', ROOT / 'RenderEffectBlend.csproj', '-c', 'Release',
+                   '-r', 'visionossimulator-arm64', '-o', output, '-p:WindVisionUseSdk=true']
+    else:
+        command = ['dotnet', 'msbuild', ROOT / 'RenderEffectBlend.csproj', '-restore', '-t:WindVisionOSPackage',
+                   '-p:Configuration=Release', '-p:WindVisionUseSdk=false', '-p:WindVisionOutput=' + str(output)]
+    subprocess.run([*command, *props], check=True)
+    simctl('install', args.device, output / 'RenderEffectBlend.app')
     with tempfile.TemporaryDirectory() as folder:
         for index, (flags, expected) in enumerate(CASES):
             log = Path(folder) / f'{index}.log'

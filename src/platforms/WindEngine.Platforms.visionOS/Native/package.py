@@ -18,13 +18,11 @@ def run(*args):
     subprocess.run([str(arg) for arg in args], check=True)
 
 
-def copy_notices(args, destination):
-    destination.mkdir()
-    for name in ['LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT']:
-        shutil.copy2(args.runtime / name, destination / ('dotnet-runtime-' + name))
+def copy_notices(assembly, dependencies, destination):
+    destination.mkdir(parents=True, exist_ok=True)
 
     # A project reference exposes the source manifest, a NuGet reference ships its own notices.
-    assets = json.loads(args.dependencies.read_text(encoding='utf-8-sig'))
+    assets = json.loads(dependencies.read_text(encoding='utf-8-sig'))
     for key, entry in assets['libraries'].items():
         name = key.split('/')[0]
         if name != 'WindEngine' and not name.startswith('WindEngine.'):
@@ -48,8 +46,8 @@ def copy_notices(args, destination):
                     target = destination / component
                     target.mkdir(exist_ok=True)
                     shutil.copy2(manifest.parents[1] / notice['file'], target)
-    if (args.assembly.parent / 'licenses').is_dir():
-        shutil.copytree(args.assembly.parent / 'licenses', destination, dirs_exist_ok=True)
+    if (assembly.parent / 'licenses').is_dir():
+        shutil.copytree(assembly.parent / 'licenses', destination, dirs_exist_ok=True)
 
 
 def main():
@@ -122,7 +120,9 @@ def main():
             if path.parent != assets or path.name in ('', '.', '..') or path.exists():
                 parser.error(f'Invalid or duplicate resource: {target}')
             shutil.copy2(source, path)
-        copy_notices(args, bundle / 'licenses')
+        copy_notices(args.assembly, args.dependencies, bundle / 'licenses')
+        for name in ['LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT']:
+            shutil.copy2(args.runtime / name, bundle / 'licenses' / ('dotnet-runtime-' + name))
         signing = ['codesign', '--force', '--sign', args.sign]
         if args.profile:
             shutil.copy2(args.profile, bundle / 'embedded.mobileprovision')
@@ -137,4 +137,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:2] == ['--notices']:
+        copy_notices(*(Path(p) for p in sys.argv[2:]))
+    else:
+        main()

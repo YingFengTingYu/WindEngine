@@ -1,13 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="$(WindEngineRoot)build/VisionOS.props" />
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
         <ApplicationId>org.windengine.hello.visionos</ApplicationId>
         <ApplicationTitle>WindEngine</ApplicationTitle>
         <ApplicationVersion>1</ApplicationVersion>
         <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
-        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_Apple</WindVisionRuntimeRoot>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.visionOS/WindEngine.Platforms.visionOS.csproj" />

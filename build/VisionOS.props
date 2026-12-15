@@ -1,0 +1,12 @@
+<Project>
+    <PropertyGroup>
+        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_Apple</WindVisionRuntimeRoot>
+    </PropertyGroup>
+    <Import Project="$(WindVisionRuntimeRoot)/ports/apple/Versions.props" Condition="Exists('$(WindVisionRuntimeRoot)/ports/apple/Versions.props')" />
+    <PropertyGroup>
+        <AppleTargetFramework Condition="'$(AppleTargetFramework)' == ''">net11.0</AppleTargetFramework>
+        <WindVisionUseSdk Condition="'$(WindVisionUseSdk)' == '' and '$(DOTNETSDK_WORKLOAD_MANIFEST_ROOTS)' != '' and '$(WindVisionTarget)' == ''">true</WindVisionUseSdk>
+        <TargetFramework>$(AppleTargetFramework)</TargetFramework>
+        <TargetFramework Condition="'$(WindVisionUseSdk)' == 'true'">$(AppleTargetFramework)-visionos</TargetFramework>
+    </PropertyGroup>
+</Project>

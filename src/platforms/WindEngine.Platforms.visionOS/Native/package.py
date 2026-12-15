@@ -88,6 +88,10 @@ def main():
         command.extend(['--framework', framework])
     run(*command)
 
+    build = subprocess.check_output(['xcrun', 'vtool', '-show-build', binary], text=True)
+    minimum = re.findall(r'\bminos\s+(\d+(?:\.\d+)+)', build)
+    if len(minimum) != 1:
+        raise ValueError(f'Expected a single Mach-O deployment target in {binary}')
     info = plistlib.loads(args.info.read_bytes()) if args.info else {}
     info.update({
         'CFBundleExecutable': executable,
@@ -99,7 +103,7 @@ def main():
         'CFBundleShortVersionString': args.version or '1.0',
         'CFBundleVersion': args.build or '1',
         'CFBundleSupportedPlatforms': ['XROS' if device else 'XRSimulator'],
-        'MinimumOSVersion': '1.0',
+        'MinimumOSVersion': minimum[0],
         'UIDeviceFamily': [7],
         'UIApplicationSceneManifest': {
             'UIApplicationSupportsMultipleScenes': False,

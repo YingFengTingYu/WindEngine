@@ -5,14 +5,24 @@ internal sealed class TextEditHistory
     private const int Limit = 100;
     private readonly List<TextSnapshot> undo = [], redo = [];
 
+    private long lastTyped;
+    internal bool CanUndo => undo.Count > 0;
+    internal bool CanRedo => redo.Count > 0;
+    internal void BreakTyping() => lastTyped = 0;
+
     internal void Clear()
     {
+        BreakTyping();
         undo.Clear();
         redo.Clear();
     }
 
-    internal void Record(TextSnapshot snapshot)
+    internal void Record(TextSnapshot snapshot, bool typing)
     {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool merge = typing && lastTyped != 0 && now - lastTyped < System.Diagnostics.Stopwatch.Frequency;
+        lastTyped = typing ? now : 0;
+        if (merge) return;
         if (undo.Count == Limit) undo.RemoveAt(0);
         undo.Add(snapshot);
         redo.Clear();

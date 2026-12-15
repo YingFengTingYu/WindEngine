@@ -93,7 +93,7 @@ export function createBrowserAccessibility(canvas, perform) {
             } else if (tag === 'checkbox') {
                 element.checked = node.checked === true;
             } else if (tag === 'input') {
-                element.readOnly = node.password === true;
+                element.readOnly = node.password === true || node.readOnly === true;
                 if (element !== document.activeElement && element.value !== (node.value ?? ''))
                     element.value = node.value ?? '';
             }

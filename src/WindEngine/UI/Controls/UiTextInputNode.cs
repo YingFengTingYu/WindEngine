@@ -168,7 +168,7 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
     public TextCaret SelectionAnchor => editor.Selection.Anchor;
     public int CursorIndex => Caret.Offset;
     public int SelectionStart => SelectionAnchor.Offset;
-    private bool HasSelection => !editor.Selection.IsEmpty;
+    public bool HasSelection => !editor.Selection.IsEmpty;
     public bool IsComposing => editor.Composition.Active;
 
     public int MaxLength
@@ -178,8 +178,8 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
         {
             if (MaxLength == Math.Max(0, value)) return;
             var change = editor.SetMaxLength(value);
+            ApplyChange(change);
             if (change == TextEditChange.None) SyncNativeTextInputState();
-            else ApplyChange(change);
         }
     }
 
@@ -190,10 +190,11 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
         {
             if (PasswordChar == value) return;
             editor.SetPasswordChar(value);
+            editor.RevealPassword = false;
+            NotifyAccessibilityChanged();
             pendingCut = null;
             pendingPaste = null;
-            InvalidateVisual();
-            SyncNativeTextInputState();
+            LayoutChanged();
         }
     }
 
@@ -235,14 +236,17 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
         ApplyChange(editor.SetSelection(new(start, end)));
     }
 
-    internal void InsertText(string value)
+    public void InsertText(string value) => InsertText(value, false);
+
+    private void InsertText(string value, bool typing)
     {
+        if (IsReadOnly || IsComposing) return;
         characterInput.Reset();
-        ApplyChange(editor.Insert(value));
+        ApplyChange(editor.Insert(value, typing));
     }
 
-    public bool Undo() => FinishHistoryEdit(editor.Undo());
-    public bool Redo() => FinishHistoryEdit(editor.Redo());
+    public bool Undo() => CanUndo && FinishHistoryEdit(editor.Undo());
+    public bool Redo() => CanRedo && FinishHistoryEdit(editor.Redo());
 
     // Undo and redo synchronize the native selection before invoking application handlers.
     private bool FinishHistoryEdit(bool restored)
@@ -255,7 +259,15 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
     // edit publishes one change, even if it also moved the selection or ended preedit.
     private void ApplyChange(TextEditChange change, bool notify = true, bool syncBeforeNotify = false)
     {
-        if (change == TextEditChange.None) return;
+        var rejection = editor.TakeRejection();
+        if (change == TextEditChange.None)
+        {
+            if (notify && rejection.HasValue) TextRejected?.Invoke(this, rejection.Value);
+            return;
+        }
+        var previous = publishedSelection;
+        var current = publishedSelection = editor.Selection;
+        ResetBlink();
         if (change is TextEditChange.Text or TextEditChange.Selection)
         {
             characterInput.Reset();
@@ -263,25 +275,33 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
             pendingPaste = null;
             view.PreferredColumn = null;
         }
-        InvalidateVisual();
+        if (AutoHeight) InvalidateMeasure();
+        else InvalidateVisual();
+        if (change == TextEditChange.Text) Validate();
         if (syncBeforeNotify) SyncNativeTextInputState();
         if (change == TextEditChange.Text && notify)
         {
             if (!editor.Secure) NotifyAccessibilityChanged();
             TextChanged?.Invoke(this, Text);
         }
+        if (notify && previous != current && editor.Selection == current)
+        {
+            SelectionChanged?.Invoke(this);
+            if (previous.Caret != current.Caret && editor.Selection == current) CaretChanged?.Invoke(this);
+        }
+        if (notify && rejection.HasValue) TextRejected?.Invoke(this, rejection.Value);
         if (!syncBeforeNotify) SyncNativeTextInputState();
     }
 
-    private UiRect InnerRect => new(Padding.Left, Padding.Top,
-        Math.Max(0f, Bounds.Width - Padding.Horizontal), Math.Max(0f, Bounds.Height - Padding.Vertical));
+    private UiRect InnerRect => new(Padding.Left + PrefixWidth, Padding.Top,
+        Math.Max(0f, Bounds.Width - Padding.Horizontal - PrefixWidth - SuffixWidth), Math.Max(0f, Bounds.Height - Padding.Vertical));
 
     private DictionaryLineBreaks DictionaryBreaks =>
         DictionaryLineBreaks.Resolve(Font, Services?.DictionaryBreaks);
 
     private TextEditorLayout PrepareLayout()
     {
-        view.Prepare(editor, Font, InnerRect, DictionaryBreaks);
+        view.Prepare(editor, Font, InnerRect, DictionaryBreaks, TextAlignment, TextWrapping == UiTextWrapping.Wrap);
         return view;
     }
 
@@ -312,7 +332,15 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
     protected internal override void CollectLayoutFonts(Action<Font> collect) => collect(Font);
 
     protected override UiSize MeasureSelf(UiSize availableSize)
-        => Layout.MeasureControl(availableSize, GetNaturalSize());
+    {
+        var size = Layout.MeasureControl(availableSize, GetNaturalSize());
+        if (!AutoHeight || Layout.Height.HasValue) return size;
+        float width = Math.Max(1, size.Width - Padding.Horizontal - PrefixWidth - SuffixWidth);
+        int lines = view.MeasureLines(editor, Font, width, DictionaryBreaks, TextAlignment, TextWrapping == UiTextWrapping.Wrap);
+        int min = Math.Max(1, minLines);
+        lines = Math.Clamp(lines, min, maxLines == 0 ? int.MaxValue : Math.Max(min, maxLines));
+        return Layout.MeasureControl(availableSize, new(size.Width, lines * (Font?.LayoutHeight ?? 18f) + Padding.Vertical));
+    }
 
     protected override void ArrangeChildren()
     {

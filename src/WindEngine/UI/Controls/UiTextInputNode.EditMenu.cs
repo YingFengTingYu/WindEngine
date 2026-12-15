@@ -16,8 +16,9 @@ public partial class UiTextInputNode
         return command switch
         {
             EditCommand.SelectAll => Text.Length != 0,
+            EditCommand.Cut when IsReadOnly => false,
             EditCommand.Copy or EditCommand.Cut => PasswordChar == '\0' && HasSelection && Services?.TextClipboard != null,
-            EditCommand.Paste => Services?.TextClipboard != null,
+            EditCommand.Paste => !IsReadOnly && Services?.TextClipboard != null,
             _ => false
         };
     }
@@ -59,7 +60,7 @@ public partial class UiTextInputNode
     {
         if (pendingPaste is not { } paste || !paste.Read.IsCompletedSuccessfully) return;
         pendingPaste = null;
-        if (!string.IsNullOrEmpty(paste.Read.Result) && IsFocused && !IsComposing &&
+        if (!string.IsNullOrEmpty(paste.Read.Result) && !IsReadOnly && IsFocused && !IsComposing &&
             ReferenceEquals(ActiveTextInput, paste.Clipboard) && paste.Selection.Matches(editor))
             InsertText(paste.Read.Result);
     }
@@ -67,16 +68,16 @@ public partial class UiTextInputNode
     private void CutSelection(IClipboardHandler clipboard)
     {
         string selected = GetSelectedText();
+        var original = editor.Snapshot;
         if (clipboard is IAsyncClipboardHandler asyncClipboard)
         {
-            var original = editor.Snapshot;
             pendingCut = (WriteClipboardAsync(asyncClipboard, selected), original, asyncClipboard);
             CompletePendingCut();
         }
         else
         {
             clipboard.SetClipboardText(selected);
-            ApplyChange(editor.DeleteSelection());
+            if (CanCut && original.Matches(editor)) ApplyChange(editor.DeleteSelection());
         }
     }
 
@@ -96,7 +97,7 @@ public partial class UiTextInputNode
     {
         if (pendingCut is not { } cut || !cut.Write.IsCompletedSuccessfully) return;
         pendingCut = null;
-        if (cut.Write.Result && IsFocused && !IsComposing && ReferenceEquals(ActiveTextInput, cut.Clipboard) &&
+        if (cut.Write.Result && !IsReadOnly && IsFocused && !IsComposing && ReferenceEquals(ActiveTextInput, cut.Clipboard) &&
             cut.Selection.Matches(editor))
         {
             ApplyChange(editor.DeleteSelection());

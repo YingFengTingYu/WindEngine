@@ -55,7 +55,7 @@ public sealed class UiNumericInputNode : UiPanelNode
     public UiNumericInputNode()
     {
         Layout = UiLayoutSpec.Size(160, 32);
-        Editor = Add(new NumberEditor(this));
+        Editor = Add(new NumberEditor(this) { KeyboardType = TextKeyboardType.Decimal });
         DecreaseButton = Add(new UiMenuButtonNode { Text = "−", Activated = _ => StepBy(-1) });
         IncreaseButton = Add(new UiMenuButtonNode { Text = "+", Activated = _ => StepBy(1) });
         Editor.Submitted += (_, _) => Commit();

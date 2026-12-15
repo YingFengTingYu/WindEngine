@@ -1,4 +1,5 @@
 using WindEngine.Input;
+using WindEngine.UI.Controls;
 using WindEngine.Text;
 using WindEngine.Text.HitTesting;
 using WindEngine.Text.Unicode;
@@ -20,7 +21,30 @@ internal sealed class TextEditorState
     internal int MaxLength { get; private set; } = int.MaxValue;
     internal char PasswordChar { get; private set; }
     internal bool Secure => PasswordChar != '\0';
-    private TextInputPolicy Policy => new(Multiline, MaxLength);
+    internal bool RevealPassword { get; set; }
+    internal SingleLineBreakMode BreakMode { get; set; }
+    internal int MaxGraphemes { get; private set; } = int.MaxValue;
+    internal Predicate<string> InputFilter { get; set; }
+    internal TextRejection? Rejection { get; private set; }
+    internal bool CanUndo => !Composition.Active && history.CanUndo;
+    internal bool CanRedo => !Composition.Active && history.CanRedo;
+    internal void ClearHistory() => history.Clear();
+    internal void BreakTyping() => history.BreakTyping();
+    private TextInputPolicy Policy => new(Multiline, MaxLength, BreakMode);
+
+    internal TextRejection? TakeRejection()
+    {
+        var reason = Rejection;
+        Rejection = null;
+        return reason;
+    }
+
+    internal TextEditChange SetMaxGraphemes(int limit)
+    {
+        MaxGraphemes = limit;
+        history.Clear();
+        return SetText(Text);
+    }
 
     internal TextEditChange SetMaxLength(int limit)
     {
@@ -50,7 +74,7 @@ internal sealed class TextEditorState
 
     internal TextEditChange SetText(string value)
     {
-        string accepted = Policy.Accept(value);
+        string accepted = Accept(value, 0, Text.Length);
         if (Text == accepted) return TextEditChange.None;
         history.Clear();
         SetDocument(accepted);
@@ -69,14 +93,18 @@ internal sealed class TextEditorState
 
     private TextEditChange Select(TextSelection next)
     {
+        history.BreakTyping();
         if (Selection == next) return TextEditChange.None;
         Selection = next;
         Composition = default;
         return TextEditChange.Selection;
     }
 
-    internal void Compose(TextCompositionEventArgs input) =>
+    internal void Compose(TextCompositionEventArgs input)
+    {
+        history.BreakTyping();
         Composition = TextComposition.Create(Text, Selection, Policy, input);
+    }
 
     internal TextEditChange CancelComposition()
     {
@@ -85,13 +113,16 @@ internal sealed class TextEditorState
         return TextEditChange.Composition;
     }
 
-    internal TextEditChange Insert(string value)
+    internal TextEditChange Insert(string value, bool typing = false)
     {
         int start = Selection.Start, end = Selection.End;
         string accepted = Accept(value, start, end);
         if (accepted.Length == 0) return TextEditChange.None;
-        Replace(start, end, accepted);
-        Selection = TextSelection.Collapsed(new(navigation.Clamp(start + accepted.Length), TextAffinity.Upstream));
+        var change = Replace(start, end, accepted, typing);
+        if (change == Replacement.Rejected) return CancelComposition();
+        var next = TextSelection.Collapsed(new(navigation.Clamp(start + accepted.Length), TextAffinity.Upstream));
+        if (change == Replacement.Unchanged) return next == Selection ? CancelComposition() : Select(next);
+        Selection = next;
         return TextEditChange.Text;
     }
 
@@ -109,20 +140,75 @@ internal sealed class TextEditorState
     private TextEditChange DeleteRange(int start, int end)
     {
         if (start == end) return TextEditChange.None;
-        Replace(start, end, string.Empty);
+        if (Replace(start, end, string.Empty) != Replacement.Changed) return TextEditChange.None;
         Selection = TextSelection.Collapsed(new(navigation.Clamp(start)));
         return TextEditChange.Text;
     }
 
-    private string Accept(string value, int start, int end) => Policy.Accept(value, Text.Length - (end - start));
+    private string Accept(string value, int start, int end)
+    {
+        value ??= string.Empty;
+        string accepted = Policy.Accept(value, Text.Length - (end - start), out var reason);
+        Rejection = reason;
 
-    private bool Replace(int start, int end, string accepted, bool skipUnchanged = false)
+        // Count the resulting document, since inserting a mark may extend the previous grapheme.
+        if (MaxGraphemes == int.MaxValue || accepted.Length == 0) return accepted;
+        string candidate = start == 0 && end == Text.Length ? accepted :
+            BclCompat.Concat(Text.AsSpan(0, start), accepted.AsSpan(), Text.AsSpan(end));
+        int count = 0, suffix = start + accepted.Length, tail = 0;
+        foreach (var (offset, _) in UnicodeBreaks.Elements(candidate))
+        {
+            count++;
+            if (offset >= suffix) tail++;
+        }
+        if (count <= MaxGraphemes) return accepted;
+        Rejection = TextRejection.GraphemeLimit;
+        int keep = Math.Max(0, MaxGraphemes - tail);
+        int cut = UnicodeBreaks.Elements(candidate).Skip(keep).First().Start;
+        return accepted[..Math.Clamp(cut - start, 0, accepted.Length)];
+    }
+
+    private enum Replacement { Unchanged, Changed, Rejected }
+
+    private Replacement Replace(int start, int end, string accepted, bool typing = false)
     {
         string next = BclCompat.Concat(Text.AsSpan(0, start), accepted.AsSpan(), Text.AsSpan(end));
-        if (skipUnchanged && next == Text) return false;
-        if (!Secure) history.Record(Snapshot);
+        if (next == Text) return Replacement.Unchanged;
+        // A deletion can also split a cluster, for example when removing a joiner.
+        if (MaxGraphemes != int.MaxValue && UnicodeBreaks.Elements(next).Skip(MaxGraphemes).Any())
+        {
+            Rejection = TextRejection.GraphemeLimit;
+            return Replacement.Rejected;
+        }
+        if (InputFilter != null && !InputFilter(next))
+        {
+            Rejection = TextRejection.Filter;
+            return Replacement.Rejected;
+        }
+        if (!Secure)
+            history.Record(Snapshot, typing && !Composition.Active && Selection.IsEmpty &&
+                start == end && start == Selection.Caret.Offset && accepted.Length > 0 &&
+                !char.IsWhiteSpace(accepted, 0) && UnicodeBreaks.GraphemeLength(accepted) == accepted.Length);
         SetDocument(next);
-        return true;
+        return Replacement.Changed;
+    }
+
+    internal TextEditChange DropSelection(int target, bool copy)
+    {
+        int start = Selection.Start, end = Selection.End;
+        if (Secure || Composition.Active || start == end || target >= start && target <= end) return TextEditChange.None;
+        string selected = Text[start..end];
+        string rest = copy ? Text : Text.Remove(start, end - start);
+        if (copy && selected.Length > MaxLength - Text.Length)
+        {
+            Rejection = TextRejection.LengthLimit;
+            return TextEditChange.None;
+        }
+        if (!copy && target > end) target -= selected.Length;
+        var change = Replace(0, Text.Length, rest.Insert(target, selected));
+        if (change != Replacement.Changed) return TextEditChange.None;
+        Selection = navigation.Clamp(new(new(target), new(target + selected.Length)));
+        return TextEditChange.Text;
     }
 
     private void SetDocument(string text)
@@ -138,6 +224,7 @@ internal sealed class TextEditorState
     private bool Restore(bool undo)
     {
         if (Composition.Active || Secure) return false;
+        history.BreakTyping();
         bool restored = undo ? history.Undo(Snapshot, out var saved) : history.Redo(Snapshot, out saved);
         if (!restored) return false;
         SetDocument(saved.Text);
@@ -163,7 +250,10 @@ internal sealed class TextEditorState
         string accepted = Accept(edit.Text, start, end);
         if (edit.Text.Length > 0 && accepted.Length == 0) return CancelComposition();
 
-        bool changed = Replace(start, end, accepted, skipUnchanged: true);
+        bool typing = edit.SelectionAnchor == edit.SelectionCaret && edit.SelectionCaret == start + accepted.Length;
+        var replacement = Replace(start, end, accepted, typing);
+        if (replacement == Replacement.Rejected) return CancelComposition();
+        bool changed = replacement == Replacement.Changed;
         int Map(int index)
         {
             if (requestedStart != start || requestedEnd != end)
@@ -179,6 +269,7 @@ internal sealed class TextEditorState
 
         var next = NativeSelection(Map(edit.SelectionAnchor), Map(edit.SelectionCaret), changed);
         if (!changed && next == Selection) return CancelComposition();
+        if (!changed) history.BreakTyping();
         Selection = next;
         Composition = default;
         return changed ? TextEditChange.Text : TextEditChange.Selection;

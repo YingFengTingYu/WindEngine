@@ -14,6 +14,9 @@ public partial class UiTextInputNode
     private (UiPointerKind Kind, int Id)? draggingPointer;
     private (string Text, TextCaret Start, TextCaret End)? draggedWord;
     private UiPoint? dragPosition;
+    private bool pressingClear;
+    private (TextSnapshot Original, TextCaret Hit, UiPoint Origin)? movingSelection;
+    private TextCaret? dropCaret;
     private double nextSelectionScroll;
     private bool IsWordDrag => draggedWord is { } word && ReferenceEquals(word.Text, Text);
 
@@ -37,9 +40,21 @@ public partial class UiTextInputNode
                 EndPointerSelection();
                 draggingPointer = pointer;
                 UiPoint downPoint = AbsoluteToLocal(e.Position);
+                if (ShowClear && ClearBounds.Contains(downPoint))
+                {
+                    pressingClear = true;
+                    return true;
+                }
                 var pointerCaret = GetPointerCaret(downPoint, preferContainingCell: e.ClickCount == 2);
                 bool clearedComposition = ClearComposition(true);
-                if (e.ClickCount >= 3)
+                if (DragSelectionEnabled && e.Kind == UiPointerKind.Mouse && !e.GainedFocus && !IsReadOnly &&
+                    !editor.Secure && !clearedComposition && !IsShiftDown() && e.ClickCount < 2 && HasSelection &&
+                    pointerCaret.Offset >= editor.Selection.Start && pointerCaret.Offset <= editor.Selection.End)
+                {
+                    movingSelection = (editor.Snapshot, pointerCaret, downPoint);
+                    return true;
+                }
+                if (e.ClickCount >= 3 || e.GainedFocus && SelectAllOnFocus)
                 {
                     SetSelection(0, Text.Length);
                 }
@@ -68,6 +83,17 @@ public partial class UiTextInputNode
 
                 return true;
             case UiPointerPhase.Move when draggingPointer == pointer:
+                if (pressingClear) return true;
+                if (movingSelection is { } move)
+                {
+                    var local = AbsoluteToLocal(e.Position);
+                    if (Math.Abs(local.X - move.Origin.X) + Math.Abs(local.Y - move.Origin.Y) >= 3)
+                    {
+                        dropCaret = GetPointerCaret(ClampDragHit(local));
+                        InvalidateVisual();
+                    }
+                    return true;
+                }
                 dragPosition = e.Position;
                 UiPoint movePoint = ClampDragHit(AbsoluteToLocal(e.Position));
                 var dragCaret = GetPointerCaret(movePoint, preferContainingCell: IsWordDrag);
@@ -76,6 +102,23 @@ public partial class UiTextInputNode
                 if (cancelledPreedit) SyncNativeTextInputState();
                 return true;
             case UiPointerPhase.Up when draggingPointer == pointer:
+                if (pressingClear)
+                {
+                    EndPointerSelection();
+                    if (ShowClear && ClearBounds.Contains(AbsoluteToLocal(e.Position))) Clear();
+                    return true;
+                }
+                if (movingSelection is { } drag)
+                {
+                    var target = dropCaret;
+                    EndPointerSelection();
+                    if (drag.Original.Matches(editor) && !IsReadOnly && !editor.Secure && !IsComposing)
+                    {
+                        if (target.HasValue) ApplyChange(editor.DropSelection(target.Value.Offset, IsControlDown()));
+                        else SetSelection(drag.Hit, drag.Hit);
+                    }
+                    return true;
+                }
                 bool showTouchMenu = e.Kind == UiPointerKind.Touch && dragPosition.HasValue && HasSelection;
                 EndPointerSelection();
                 if (showTouchMenu) inputRouter.ShowTouchSelectionMenu(this);
@@ -104,6 +147,10 @@ public partial class UiTextInputNode
 
     private void EndPointerSelection()
     {
+        if (dropCaret.HasValue) InvalidateVisual();
+        pressingClear = false;
+        movingSelection = null;
+        dropCaret = null;
         draggingPointer = null;
         draggedWord = null;
         dragPosition = null;
@@ -119,6 +166,7 @@ public partial class UiTextInputNode
     internal override void UpdateTime(double now)
     {
         base.UpdateTime(now);
+        UpdateBlink(now);
         if (!IsFocused || IsComposing || Font == null || dragPosition is not { } position) return;
         var inner = InnerRect;
         if (inner.Width <= 0 || inner.Height <= 0) return;

@@ -408,17 +408,61 @@ namespace WindEngine.Platforms.Android.Input
             long sessionId = 0;
             long connectionId = 0;
             TextInputState context = textInputHandler == null ? TextInputState.CreateEmpty() : textInputHandler.BeginInputConnection(out sessionId, out connectionId);
-            outAttrs.InputType = context.Multiline ? InputTypes.ClassText | InputTypes.TextFlagMultiLine : InputTypes.ClassText;
-            outAttrs.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen;
+            var options = context.Options;
+            outAttrs.InputType = GetInputType(context);
+            var action = options.ReturnKeyType switch
+            {
+                TextReturnKeyType.Search => ImeAction.Search,
+                TextReturnKeyType.Send => ImeAction.Send,
+                TextReturnKeyType.Go => ImeAction.Go,
+                TextReturnKeyType.Next => ImeAction.Next,
+                TextReturnKeyType.Done => ImeAction.Done,
+                TextReturnKeyType.Return => ImeAction.None,
+                _ => context.Multiline && !options.SubmitOnEnter ? ImeAction.None : ImeAction.Done
+            };
+            outAttrs.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen | (ImeFlags)action;
+            if (context.IsSecure && OperatingSystem.IsAndroidVersionAtLeast(26))
+                outAttrs.ImeOptions |= ImeFlags.NoPersonalizedLearning;
             outAttrs.InitialSelStart = context.SelectionAnchor;
             outAttrs.InitialSelEnd = context.SelectionCaret;
-            if (OperatingSystem.IsAndroidVersionAtLeast(30))
+            if (!context.IsSecure && OperatingSystem.IsAndroidVersionAtLeast(30))
             {
                 outAttrs.SetInitialSurroundingText(context.Text);
             }
 
             return new EngineInputConnection(this, context, sessionId, connectionId);
         }
+
+        internal static InputTypes GetInputType(TextInputState state)
+        {
+            var options = state.Options;
+            if (state.IsSecure)
+                return options.KeyboardType == TextKeyboardType.Number
+                    ? InputTypes.ClassNumber | InputTypes.NumberVariationPassword
+                    : InputTypes.ClassText | InputTypes.TextVariationPassword | InputTypes.TextFlagNoSuggestions;
+
+            switch (options.KeyboardType)
+            {
+                case TextKeyboardType.Number: return InputTypes.ClassNumber | InputTypes.NumberFlagSigned;
+                case TextKeyboardType.Decimal: return InputTypes.ClassNumber | InputTypes.NumberFlagDecimal | InputTypes.NumberFlagSigned;
+                case TextKeyboardType.Phone: return InputTypes.ClassPhone;
+            }
+
+            var type = InputTypes.ClassText;
+            if (options.KeyboardType == TextKeyboardType.Email) type |= InputTypes.TextVariationEmailAddress;
+            if (options.KeyboardType == TextKeyboardType.Url) type |= InputTypes.TextVariationUri;
+            if (state.Multiline && !options.SubmitOnEnter) type |= InputTypes.TextFlagMultiLine;
+            if (options.AutoCapitalize == true) type |= InputTypes.TextFlagCapSentences;
+            if (options.Suggestions == false) type |= InputTypes.TextFlagNoSuggestions;
+            else if (options.AutoCorrect == true) type |= InputTypes.TextFlagAutoCorrect;
+            return type;
+        }
+
+        internal void DispatchImeAction(long sessionId, long connectionId) =>
+            GetApplication()?.DispatchImeAction(sessionId, connectionId);
+
+        internal void DispatchRejectedLineBreak(long sessionId, long connectionId) =>
+            GetApplication()?.DispatchRejectedLineBreak(sessionId, connectionId);
 
         private void StartRenderingOnRenderThread()
         {

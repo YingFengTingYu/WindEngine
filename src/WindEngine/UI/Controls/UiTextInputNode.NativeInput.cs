@@ -28,20 +28,27 @@ public partial class UiTextInputNode
         {
             IsSecure = PasswordChar != '\0',
             IsComposing = this.IsComposing,
+            Options = options,
             GeometryReference = nativeGeometry ??= new(this)
         };
     }
 
     internal TextInputState ApplyTextInputEdit(TextInputEdit edit)
     {
+        if (IsReadOnly) return GetTextInputState();
         characterInput.Reset();
-        ApplyChange(editor.ApplyNativeEdit(edit));
+        if (Multiline && SubmitOnEnter && !(AcceptsShiftEnter && IsShiftDown()) &&
+            edit.Kind == TextInputEditKind.ReplaceRange && edit.Text is "\r" or "\n" or "\r\n")
+        {
+            if (!enterKeyHeld) Submit();
+        }
+        else ApplyChange(editor.ApplyNativeEdit(edit));
         return GetTextInputState();
     }
 
     internal void ApplyTextComposition(TextCompositionEventArgs composition)
     {
-        if (composition == null) return;
+        if (composition == null || IsReadOnly) return;
         characterInput.Reset();
         editor.Compose(composition);
         if (IsComposing)
@@ -55,7 +62,12 @@ public partial class UiTextInputNode
     private bool ClearComposition(bool invalidate)
     {
         if (editor.CancelComposition() == TextEditChange.None) return false;
-        if (invalidate) InvalidateVisual();
+        if (invalidate)
+        {
+            ResetBlink();
+            if (AutoHeight) InvalidateMeasure();
+            else InvalidateVisual();
+        }
         return true;
     }
 
@@ -70,14 +82,15 @@ public partial class UiTextInputNode
 
     internal void CommitTextInput(string value)
     {
+        if (IsReadOnly) return;
         characterInput.Reset();
-        if (!Multiline && value is "\r" or "\n")
+        if (value is "\r" or "\n" or "\r\n")
         {
-            if (!IsComposing && !enterKeyHeld) Submitted?.Invoke(this, Text);
+            if (!IsComposing && !enterKeyHeld) HandleEnter();
             return;
         }
-        ClearComposition(true);
-        InsertText(value);
+        bool committedComposition = ClearComposition(true);
+        InsertText(value, typing: !committedComposition);
         SyncNativeTextInputState();
     }
 
@@ -86,7 +99,13 @@ public partial class UiTextInputNode
         base.OnFocusChanged(focused);
         characterInput.Reset();
         enterKeyHeld = false;
-        if (focused) Services?.TextSession.Select(this);
+        ResetBlink();
+        editor.BreakTyping();
+        if (focused)
+        {
+            if (SelectAllOnFocus) SelectAll();
+            if (IsFocused) Services?.TextSession.Select(this);
+        }
         else if (Session != null) Session.Release(this);
         else EndTextSession();
         InvalidateVisual();

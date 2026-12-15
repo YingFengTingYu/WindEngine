@@ -237,7 +237,7 @@ namespace WindEngine.Platforms.iOS.Input
             int session = inputSession;
             if (nativeSession != session) return false;
 
-            if (replacementText != "\n" || (state.Multiline && sender.MarkedTextRange is not { IsEmpty: false }))
+            if (replacementText != "\n" || (state.Multiline && !state.Options.SubmitOnEnter && sender.MarkedTextRange is not { IsEmpty: false }))
             {
                 nativeChanges.ProposeReplacement(sender.Text ?? string.Empty, (long)range.Location, (long)range.Length, replacementText);
                 return true;
@@ -251,7 +251,7 @@ namespace WindEngine.Platforms.iOS.Input
             }
 
             TextInput(this, new TextInputReceivedEventArgs('\r'));
-            if (IsCurrentSession(session)) StopTextInput();
+            if (IsCurrentSession(session) && !state.Multiline && state.Options.ReturnKeyType != TextReturnKeyType.Send) StopTextInput();
             return false;
         }
 
@@ -265,19 +265,17 @@ namespace WindEngine.Platforms.iOS.Input
             applyingContext = true;
             try
             {
-                var returnKey = inputState.Multiline ? UIReturnKeyType.Default : UIReturnKeyType.Done;
-                bool returnKeyChanged = textView.ReturnKeyType != returnKey;
+                bool keyboardChanged = AppleKeyboardOptions.Apply(textView, inputState);
                 bool secureChanged = textView.SecureTextEntry != inputState.IsSecure;
                 bool hasMarkedText = textView.MarkedTextRange is { IsEmpty: false };
                 if (hasMarkedText) textView.UnmarkText();
-                if (returnKeyChanged) textView.ReturnKeyType = returnKey;
                 if (secureChanged) textView.SecureTextEntry = inputState.IsSecure;
                 if (hasMarkedText || secureChanged || textView.Text != inputState.Text)
                 {
                     nativeChanges.Reset();
                     textView.Text = inputState.Text;
                 }
-                if ((returnKeyChanged || secureChanged) && textView.IsFirstResponder) textView.ReloadInputViews();
+                if ((keyboardChanged || secureChanged) && textView.IsFirstResponder) textView.ReloadInputViews();
 
                 var selection = new NSRange(inputState.SelectionStart, inputState.SelectionEnd - inputState.SelectionStart);
                 if (!textView.SelectedRange.Equals(selection))

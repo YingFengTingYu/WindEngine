@@ -18,7 +18,8 @@ public partial class UiTextInputNode
     {
         // The IME owns navigation until it commits or cancels the preedit.
         if (IsComposing && key is KeyCode.Return or KeyCode.Up or KeyCode.Down or
-            KeyCode.Left or KeyCode.Right or KeyCode.Home or KeyCode.End)
+            KeyCode.Left or KeyCode.Right or KeyCode.Home or KeyCode.End or KeyCode.Prior or KeyCode.Next or
+            KeyCode.Back or KeyCode.Delete or KeyCode.Tab)
         {
             if (key == KeyCode.Return) enterKeyHeld = true;
             return true;
@@ -66,9 +67,12 @@ public partial class UiTextInputNode
             case KeyCode.Delete:
                 DeleteInDirection(1, control);
                 return true;
+            case KeyCode.Tab when AcceptsTab && !IsReadOnly && !IsShiftDown() && !control:
+                InsertText("\t");
+                return true;
             case KeyCode.Return:
                 enterKeyHeld = true;
-                Submitted?.Invoke(this, Text);
+                HandleEnter();
                 return true;
             case KeyCode.Space:
                 return true;
@@ -79,10 +83,11 @@ public partial class UiTextInputNode
 
     protected internal override bool OnTextInput(UiInputRouter inputRouter, TextCharacter character)
     {
+        if (IsReadOnly) return true;
         char value = character;
         if (char.IsSurrogate(value))
         {
-            if (characterInput.Append(value) is { } text) InsertText(text);
+            if (characterInput.Append(value) is { } text) InsertText(text, typing: true);
             return true;
         }
 
@@ -109,8 +114,8 @@ public partial class UiTextInputNode
         {
             if (!IsComposing && !enterKeyHeld)
             {
-                if (Multiline) InsertText(value.ToString());
-                else if (value is '\r' or '\n') Submitted?.Invoke(this, Text);
+                if (value is '\r' or '\n') HandleEnter();
+                else if (Multiline) InsertText(value.ToString());
             }
             return true;
         }
@@ -126,7 +131,7 @@ public partial class UiTextInputNode
             return false;
         }
 
-        InsertText(value.ToString());
+        InsertText(value.ToString(), typing: true);
         return true;
     }
 
@@ -134,11 +139,25 @@ public partial class UiTextInputNode
     {
         if (command == UiCommand.Activate)
         {
-            Submitted?.Invoke(this, Text);
+            Submit();
             return true;
         }
 
         return base.OnCommand(inputRouter, command);
+    }
+
+    private void HandleEnter()
+    {
+        if (IsReadOnly || IsComposing) return;
+        if (Multiline && (!SubmitOnEnter || AcceptsShiftEnter && IsShiftDown())) InsertText("\n");
+        else Submit();
+    }
+
+    private void Submit()
+    {
+        if (IsComposing || IsReadOnly) return;
+        editor.BreakTyping();
+        if (Validate()) Submitted?.Invoke(this, Text);
     }
 
     protected internal override bool OnKeyUp(UiInputRouter router, KeyCode key)
@@ -147,8 +166,10 @@ public partial class UiTextInputNode
         return base.OnKeyUp(router, key);
     }
 
-    private void DeleteInDirection(int direction, bool byWord = false) =>
-        ApplyChange(editor.Delete(direction, byWord ? DictionaryBreaks : null));
+    private void DeleteInDirection(int direction, bool byWord = false)
+    {
+        if (!IsReadOnly && !IsComposing) ApplyChange(editor.Delete(direction, byWord ? DictionaryBreaks : null));
+    }
 
     private void MoveHorizontally(int direction, bool byWord)
     {
@@ -163,13 +184,7 @@ public partial class UiTextInputNode
 
     private bool HandleMultilineKey(KeyCode key)
     {
-        if (key == KeyCode.Return)
-        {
-            enterKeyHeld = true;
-            InsertText("\n");
-            return true;
-        }
-        if (key is not (KeyCode.Up or KeyCode.Down or KeyCode.Home or KeyCode.End)) return false;
+        if (key is not (KeyCode.Up or KeyCode.Down or KeyCode.Home or KeyCode.End or KeyCode.Prior or KeyCode.Next)) return false;
         var layout = PrepareLayout();
         var (next, column) = VisualNavigation.ByLine(layout, key, IsControlDown());
         SetSelection(IsShiftDown() ? SelectionAnchor : next, next);

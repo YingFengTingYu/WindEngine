@@ -1,6 +1,7 @@
 using WindEngine.Platforms.Android.Input;
 using WindEngine.Input;
 using WindEngine.Platforms.Android;
+using Android.Text;
 
 internal sealed class AndroidImeTests : IAndroidImeSink
 {
@@ -8,6 +9,23 @@ internal sealed class AndroidImeTests : IAndroidImeSink
     private readonly List<string> events = [];
 
     private AndroidImeTests() => batch = new AndroidImeBatch(this, "", 0, 0);
+
+    public static void KeyboardOptions()
+    {
+        static InputTypes Flags(TextKeyboardType keyboard, bool secure = false) =>
+            EngineSurfaceView.GetInputType(new TextInputState("", 0, 0, 100, default, default)
+            {
+                IsSecure = secure, Options = new(KeyboardType: keyboard, AutoCorrect: true, Suggestions: true)
+            });
+        if (Flags(TextKeyboardType.Email, secure: true) !=
+            (InputTypes.ClassText | InputTypes.TextVariationPassword | InputTypes.TextFlagNoSuggestions))
+            throw new Exception("Password state must override language and email hints.");
+        if (Flags(TextKeyboardType.Number, secure: true) != (InputTypes.ClassNumber | InputTypes.NumberVariationPassword))
+            throw new Exception("PIN keyboard lost the password variation.");
+        if (!Flags(TextKeyboardType.Decimal).HasFlag(InputTypes.NumberFlagDecimal) ||
+            !Flags(TextKeyboardType.Email).HasFlag(InputTypes.TextVariationEmailAddress))
+            throw new Exception("Keyboard type not mapped.");
+    }
 
     public static void QueuedMultilinePastes()
     {

@@ -12,8 +12,9 @@ public partial class UiTextInputNode
         var bounds = GetAbsoluteBounds().ToRect();
         g.SetColor(Enabled ? FillColor : DisabledColor);
         g.FillRect(bounds);
-        g.SetColor(IsFocused ? FocusColor : BorderColor);
+        g.SetColor(HasError ? ErrorColor : IsFocused ? FocusColor : BorderColor);
         g.DrawRectInside(bounds);
+        DrawDecorations(g);
         if (Font == null) return;
 
         var layout = PrepareLayout();
@@ -24,9 +25,34 @@ public partial class UiTextInputNode
             bool placeholder = layout.Display.Text.Length == 0 && Placeholder.Length > 0;
             if (Multiline) DrawMultiline(clipped, layout, placeholder);
             else DrawSingleLine(clipped, layout, placeholder);
-            if (IsFocused && !editor.Composition.HasSelection)
+            if (dropCaret.HasValue)
+                UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(layout.EndpointBounds(dropCaret.Value)), CursorColor);
+            else if (IsFocused && !IsReadOnly && !caretHidden && !editor.Composition.HasSelection)
                 UiImageDrawing.FillRectMatrix(clipped, LocalToAbsolute(layout.CaretRect), CursorColor);
         }
+    }
+
+    private void DrawDecorations(DrawingContext g)
+    {
+        if (PrefixIcon == null && SuffixIcon == null && !ShowClear) return;
+        using var scope = g.Borrow();
+        var clipped = scope.Graphics;
+        clipped.ClipRect(GetAbsoluteBounds().ToFRect());
+        var right = ClearBounds;
+        if (PrefixIcon != null)
+            UiImageDrawing.DrawImage(clipped, PrefixIcon, null,
+                LocalToAbsolute(new UiRect(Padding.Left, right.Y, IconSize, IconSize)), Color.White);
+        if (SuffixIcon != null)
+            UiImageDrawing.DrawImage(clipped, SuffixIcon, null,
+                LocalToAbsolute(new UiRect(right.X - (ShowClear ? IconSize + 4 : 0), right.Y, IconSize, IconSize)), Color.White);
+        if (!ShowClear) return;
+        var box = LocalToAbsolute(right);
+        int inset = (int)(IconSize * .25f);
+        int x = (int)box.Left + inset, y = (int)box.Top + inset;
+        int endX = (int)box.Right - inset, endY = (int)box.Bottom - inset;
+        clipped.SetColor(TextColor);
+        clipped.DrawLine(x, y, endX, endY);
+        clipped.DrawLine(endX, y, x, endY);
     }
 
     private void DrawSingleLine(DrawingContext g, TextEditorLayout layout, bool placeholder)
@@ -38,7 +64,8 @@ public partial class UiTextInputNode
         {
             var run = placeholder ? layout.PlaceholderLine(Font, Placeholder) : layout.Single;
             float baseline = inner.Y + ((inner.Height + Font.LayoutAscent) * 0.5f) - 2f;
-            DrawText(g, run, placeholder ? PlaceholderColor : TextColor, new UiPoint(line.Left, baseline));
+            float left = placeholder ? inner.X + layout.AlignmentOffset(run) : line.Left;
+            DrawText(g, run, placeholder ? PlaceholderColor : TextColor, new UiPoint(left, baseline));
         }
         DrawComposition(g, layout.Display, line, inner.Bottom - 1);
     }
@@ -67,8 +94,7 @@ public partial class UiTextInputNode
     {
         if (!IsFocused || !HasSelection || IsComposing) return;
         var range = editor.Selection;
-        DrawInterval(g, display, line, range.Start, range.End, top, height,
-            new Color(FocusColor.Red, FocusColor.Green, FocusColor.Blue, 96));
+        DrawInterval(g, display, line, range.Start, range.End, top, height, SelectionColor);
     }
 
     private void DrawComposition(DrawingContext g, TextDisplay display, TextEditorLayout.Line line, float bottom)

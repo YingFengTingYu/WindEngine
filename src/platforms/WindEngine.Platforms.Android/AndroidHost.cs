@@ -307,6 +307,26 @@ namespace WindEngine.Platforms.Android
             return key != KeyCode.Unknown;
         }
 
+        internal void DispatchRejectedLineBreak(long sessionId, long connectionId)
+        {
+            if (disposed) return;
+            PostOnGlThread(() =>
+            {
+                if (textInputHandler.IsCurrentInputConnection(sessionId, connectionId))
+                    Application?.UI.GetFocusedTextInput()?.ReportRejectedLineBreak();
+            });
+        }
+
+        internal void DispatchImeAction(long sessionId, long connectionId)
+        {
+            if (disposed) return;
+            PostOnGlThread(() =>
+            {
+                if (textInputHandler.IsCurrentInputConnection(sessionId, connectionId))
+                    textInputHandler.OnTextInput("\r");
+            });
+        }
+
         public void DispatchTextInput(string text)
         {
             if (disposed || string.IsNullOrEmpty(text))

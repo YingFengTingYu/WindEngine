@@ -77,7 +77,9 @@ namespace WindEngine.Platforms.Web
         void DispatchWebGPUCompute(int pipeline, int bindings, int x, int y, int z);
         void DeleteWebGPUComputeObject(int kind, int id);
         void FlushWebGPU();
-        void SetTextInputEnabled(bool enabled, string text, int anchor, int caret, int maxLength, int x, int y, int width, int height, bool multiline);
+        void SetTextInputEnabled(bool enabled, string text, int anchor, int caret, int maxLength, int x, int y, int width, int height, bool multiline,
+            bool secure, string inputMode, string enterKeyHint, int autoCorrect, int autoCapitalize, int suggestions,
+            bool submitOnEnter);
         string GetCacheDirectory();
         void RestoreCacheFolder(string name, int id);
         string ReadSetting(string key);

@@ -19,7 +19,7 @@ using WindEngine.UI.Layout;
 using WindEngine.UI.Overlays;
 using WindEngine.UI.Scrolling;
 
-internal static class UiEditingTests
+internal static partial class UiEditingTests
 {
     internal static void RadioGroup()
     {
@@ -2318,6 +2318,9 @@ internal static class UiEditingTests
             field.SetSelection(3, 2);
             Check(Pixel(50, 16) != unselected && Pixel(49, 16) == unselected,
                 "A fractional selection paints the pixel inside its shaped bounds.");
+            field.SelectionColor = Color.Transparent;
+            Check(Pixel(50, 16) == unselected, "Selection color was ignored.");
+            field.SelectionColor = new(255, 0, 0, 96);
 
             field.SetSelection(2, 3);
             field.CursorColor = new(0, 255, 0);
@@ -2347,6 +2350,17 @@ internal static class UiEditingTests
                     UiPointerButton.Primary, UiPointerPhase.Up, 0, true));
                 Check(field.CursorIndex == 0 && field.SelectionStart == 0, "That same visible pixel hits the shaped character.");
             }
+            field.ScaleX = 1;
+            field.Multiline = false;
+            field.Arrange(new(0, 0, 90, 40));
+            field.CursorColor = Color.White;
+            field.CaretBlinkInterval = TimeSpan.FromMilliseconds(500);
+            field.UpdateTime(1);
+            int shown = Pixel(20, 15);
+            field.UpdateTime(1.6);
+            Check(Pixel(20, 15) != shown, "The blink interval did not hide the caret.");
+            field.CaretBlinkInterval = TimeSpan.Zero;
+            Check(Pixel(20, 15) == shown, "Disabling blinking must restore a visible caret.");
         }
         finally
         {

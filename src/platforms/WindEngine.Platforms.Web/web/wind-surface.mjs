@@ -16,6 +16,9 @@ export function createBrowserSurface(getWasmHeapU8) {
     let inputHost = null;
     let inputListenerRemovers = [];
     let textInputElement = null;
+    let plainEditor = null;
+    let passwordEditor = null;
+    let keyboardOptions = {};
     let imeElement = null;
     let textInputEnabled = false;
     let textCompositionActive = false;
@@ -1241,10 +1244,10 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         inputListenerRemovers = [];
-        if (textInputElement) {
-            textInputElement.remove();
-            textInputElement = null;
-        }
+        plainEditor?.remove();
+        passwordEditor?.remove();
+        plainEditor = passwordEditor = textInputElement = null;
+        keyboardOptions = {};
         if (imeElement) {
             imeElement.remove();
             imeElement = null;
@@ -1290,13 +1293,21 @@ export function createBrowserSurface(getWasmHeapU8) {
     }
 
     function addTextInputListener(type, handler, options) {
-        textInputElement.addEventListener(type, handler, options);
-        inputListenerRemovers.push(() => textInputElement?.removeEventListener(type, handler, options));
+        for (const element of [plainEditor, passwordEditor]) {
+            const dispatch = event => {
+                if (textInputElement === element && textInputEnabled) handler(event);
+            };
+            element.addEventListener(type, dispatch, options);
+            inputListenerRemovers.push(() => element.removeEventListener(type, dispatch, options));
+        }
     }
 
     function addImeListener(type, handler, options) {
-        imeElement.addEventListener(type, handler, options);
-        inputListenerRemovers.push(() => imeElement?.removeEventListener(type, handler, options));
+        const dispatch = event => {
+            if (!keyboardOptions.secure) handler(event);
+        };
+        imeElement.addEventListener(type, dispatch, options);
+        inputListenerRemovers.push(() => imeElement?.removeEventListener(type, dispatch, options));
     }
 
     function getFullScreenElement() {
@@ -2175,7 +2186,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         const shortcut = String(event.key || '').toLowerCase();
-        if (shortcut === 'a' || shortcut === 'c' || shortcut === 'x' || (textInputState?.multiline && (shortcut === 'z' || shortcut === 'y'))) {
+        if (shortcut === 'a' || shortcut === 'c' || shortcut === 'x' || (textInputState && (shortcut === 'z' || shortcut === 'y'))) {
             clipboardPasteRequest = null;
             event.preventDefault();
             inputHost
@@ -2252,8 +2263,9 @@ export function createBrowserSurface(getWasmHeapU8) {
             return;
         }
 
-        textInputElement.enterKeyHint = textInputState.multiline ? 'enter' : 'done';
-        if (textInputElement.value !== textInputState.text) textInputElement.value = textInputState.text;
+        // Password inputs strip line endings. Preserve offsets in multiline documents.
+        const value = nativeInputValue();
+        if (textInputElement.value !== value) textInputElement.value = value;
         const start = Math.min(textInputState.anchor, textInputState.caret);
         const end = Math.max(textInputState.anchor, textInputState.caret);
         const direction = textInputState.anchor > textInputState.caret ? 'backward' : 'forward';
@@ -2261,6 +2273,25 @@ export function createBrowserSurface(getWasmHeapU8) {
             (start !== end && textInputElement.selectionDirection !== direction)) {
             textInputElement.setSelectionRange(start, end, direction);
         }
+    }
+
+    function nativeInputValue() {
+        return keyboardOptions.secure ? textInputState.text.replace(/\n/g, ' ') : textInputState.text;
+    }
+
+    function configureKeyboard(state) {
+        const { secure, inputMode, enterKeyHint, autoCapitalize, autoCorrect, suggestions } = state;
+        keyboardOptions = { secure, submitOnEnter: state.submitOnEnter };
+        textInputElement.inputMode = inputMode || 'text';
+        textInputElement.enterKeyHint = enterKeyHint || (state.multiline ? 'enter' : 'done');
+        const hint = (name, option, enabled, disabled) => {
+            if (!secure && (option == null || option < 0)) textInputElement.removeAttribute?.(name);
+            else textInputElement.setAttribute(name, !secure && option ? enabled : disabled);
+        };
+        hint('autocorrect', autoCorrect, 'on', 'off');
+        hint('autocapitalize', autoCapitalize, 'sentences', 'none');
+        hint('spellcheck', suggestions, 'true', 'false');
+        hint('autocomplete', suggestions, 'on', 'off');
     }
 
     function getTextInputElementSelection(text) {
@@ -2292,7 +2323,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         const text = textInputElement.value;
-        const previous = textInputState.text;
+        const previous = nativeInputValue();
         const selection = getTextInputElementSelection(text);
         const anchor = selection.anchor;
         const caret = selection.caret;
@@ -2347,7 +2378,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     function focusTextInputElement(respectAccessibilityFocus = false) {
         if (respectAccessibilityFocus && document.activeElement?.closest('[data-wind-accessibility]')) return;
         const useVirtualKeyboard = 'ontouchstart' in window;
-        const target = useVirtualKeyboard ? textInputElement : imeElement;
+        const target = useVirtualKeyboard || keyboardOptions.secure ? textInputElement : imeElement;
         if (!target) {
             return;
         }
@@ -2367,8 +2398,10 @@ export function createBrowserSurface(getWasmHeapU8) {
     function setTextInputEnabled(enabled, state) {
         const wasEnabled = textInputEnabled;
         textInputEnabled = enabled === true;
-        if (wasEnabled !== textInputEnabled) {
+        const switchEditor = textInputEnabled && !!state?.secure !== !!keyboardOptions.secure;
+        if (wasEnabled !== textInputEnabled || switchEditor) {
             textInputSession++;
+            textCompositionActive = false;
             pendingTextCompositionEnd = null;
             textInputPressedKeys.clear();
             clipboardPasteRequest = null;
@@ -2379,13 +2412,22 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         if (textInputEnabled) {
+            if (switchEditor) {
+                const previous = textInputElement;
+                textInputElement = state.secure ? passwordEditor : plainEditor;
+                keyboardOptions = { secure: state.secure };
+                previous.style.display = 'none';
+                previous.value = '';
+                imeElement.innerHTML = '';
+            }
+            configureKeyboard(state);
             positionImeElement(state);
-            textInputElement.style.display = 'ontouchstart' in window ? 'block' : 'none';
+            textInputElement.style.display = 'ontouchstart' in window || state.secure ? 'block' : 'none';
             if (!textCompositionActive && !pendingTextCompositionEnd) {
                 applyStateToTextInputElement();
             }
-            imeElement.style.display = 'block';
-            if (!wasEnabled) {
+            imeElement.style.display = state.secure ? 'none' : 'block';
+            if (!wasEnabled || switchEditor) {
                 focusTextInputElement(true);
                 // Switching editors may leave the keyboard open without a geometry event.
                 requestSurfaceSizeRefresh();
@@ -2396,6 +2438,8 @@ export function createBrowserSurface(getWasmHeapU8) {
             imeElement.style.display = 'none';
             textInputElement.style.display = 'none';
             textInputElement.value = '';
+            textInputElement = plainEditor;
+            keyboardOptions = {};
             reportedTextInputOcclusion = 0;
             try {
                 navigator.virtualKeyboard?.hide();
@@ -2405,7 +2449,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     }
 
     function attachTextInputElement() {
-        textInputElement = document.createElement('textarea');
+        textInputElement = plainEditor = document.createElement('textarea');
         textInputElement.rows = 1;
         textInputElement.tabIndex = -1;
         textInputElement.setAttribute('aria-label', 'Game text input');
@@ -2425,6 +2469,13 @@ export function createBrowserSurface(getWasmHeapU8) {
             outline: 'none',
             background: 'transparent',
         });
+        passwordEditor = document.createElement('input');
+        passwordEditor.type = 'password';
+        passwordEditor.tabIndex = -1;
+        passwordEditor.setAttribute('aria-label', 'Game password input');
+        passwordEditor.style.cssText = plainEditor.style.cssText;
+        for (const action of ['copy', 'cut', 'dragstart']) passwordEditor.addEventListener(action, event => event.preventDefault());
+        stage.insertAdjacentElement('beforebegin', passwordEditor);
         stage.insertAdjacentElement('beforebegin', textInputElement);
 
         imeElement = document.createElement('div');
@@ -2577,7 +2628,7 @@ export function createBrowserSurface(getWasmHeapU8) {
             window.setTimeout(() => finishTextComposition(pending), 0);
         });
         addTextInputListener('beforeinput', (event) => {
-            if (!textInputEnabled || textInputState?.multiline ||
+            if (!textInputEnabled || (textInputState?.multiline && !keyboardOptions.submitOnEnter && !keyboardOptions.secure) ||
                 (event.inputType !== 'insertLineBreak' && event.inputType !== 'insertParagraph')) return;
             if (textCompositionActive || event.isComposing) {
                 if (textareaComposition?.session === textInputSession) textareaComposition.lineBreak = true;
@@ -2645,8 +2696,8 @@ export function createBrowserSurface(getWasmHeapU8) {
             if (handleTextCommandShortcut(event)) {
                 return;
             }
-            if (event.key === 'Enter' && textInputState?.multiline) return; // The native textarea emits the edit.
-            if (event.key === 'Enter' || event.key === 'Tab' || event.key === 'Escape') {
+            if (event.key === 'Enter' && textInputState?.multiline && !keyboardOptions.submitOnEnter && !keyboardOptions.secure) return;
+            if (event.key === 'Enter' || event.key === 'Tab' || event.key === 'Escape' || event.key === 'Shift') {
                 handleTextKeyDown(event);
             }
         });

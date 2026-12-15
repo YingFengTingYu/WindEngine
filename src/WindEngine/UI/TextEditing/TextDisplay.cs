@@ -19,9 +19,10 @@ internal sealed class TextDisplay
     {
         var composition = editor.Composition;
         string preview = composition.Preview ?? editor.Text;
-        if (mask != editor.PasswordChar || !ReferenceEquals(source, preview))
+        char nextMask = editor.RevealPassword ? '\0' : editor.PasswordChar;
+        if (mask != nextMask || !ReferenceEquals(source, preview))
         {
-            mask = editor.PasswordChar;
+            mask = nextMask;
             source = preview;
             boundaries = mask == '\0' ? null : [.. UnicodeBreaks.Starts(source), source.Length];
             Text = boundaries == null ? source : string.Create(boundaries.Length - 1, this, static (span, display) =>

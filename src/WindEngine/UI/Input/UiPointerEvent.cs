@@ -7,6 +7,7 @@ namespace WindEngine.UI.Input
     {
         /// <summary>Original host identifier for touch. PointerId is unique among concurrent touches.</summary>
         public long TouchId { get; init; } = PointerId;
+        internal bool GainedFocus { get; init; }
         public int ClickCount { get; init; }
         public double TimestampSeconds { get; init; }
         public int HorizontalWheelDelta { get; init; }

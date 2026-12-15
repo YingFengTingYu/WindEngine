@@ -1,4 +1,5 @@
 using WindEngine.Input;
+using WindEngine.UI.TextEditing;
 using global::Android.Content.PM;
 using global::Android.Content;
 using global::Android.Content.Res;
@@ -28,6 +29,8 @@ namespace WindEngine.Platforms.Android.Input
         private AndroidImeEnter enterKey;
         private AndroidImeEnter numpadEnterKey;
         private readonly bool multiline;
+        private readonly bool secure;
+        private readonly TextInputPolicy policy;
         public EngineInputConnection(EngineSurfaceView targetView, TextInputState context, long sessionId, long connectionId) : base(targetView, true)
         {
             owner = targetView;
@@ -38,10 +41,8 @@ namespace WindEngine.Platforms.Android.Input
             editable.Append(context.Text);
             Selection.SetSelection(editable, context.SelectionAnchor, context.SelectionCaret);
             multiline = context.Multiline;
-            var filters = new List<IInputFilter>();
-            if (!multiline) filters.Add(new SingleLineFilter());
-            if (context.MaxLength < int.MaxValue) filters.Add(new InputFilterLengthFilter(context.MaxLength));
-            editable.SetFilters(filters.ToArray());
+            secure = context.IsSecure;
+            policy = new(multiline, int.MaxValue, context.Options.SingleLineBreakMode);
         }
 
         public override IEditable Editable => editable;
@@ -65,13 +66,40 @@ namespace WindEngine.Platforms.Android.Input
             if (!string.IsNullOrEmpty(value))
             {
                 using Java.Lang.String paste = new(value);
-                return CommitText(paste, 1);
+                return CommitReplacement(paste, 1);
             }
 
             return true;
         }
 
         public override bool CommitText(ICharSequence text, int newCursorPosition)
+        {
+            if (!multiline && !HasComposition() && text?.ToString() is "\n" or "\r" or "\r\n")
+                return PerformEditorAction(ImeAction.Done);
+            return CommitReplacement(text, newCursorPosition);
+        }
+
+        private bool CommitReplacement(ICharSequence text, int newCursorPosition)
+        {
+            // A second paste can arrive in the same batch. Normalize each paste before
+            // Android positions the cursor, without turning a rejected paste into deletion.
+            if (!multiline && text != null)
+            {
+                string raw = text.ToString();
+                string accepted = policy.Normalize(raw);
+                if (accepted != raw)
+                {
+                    if (policy.BreakMode == SingleLineBreakMode.FirstLine)
+                        owner.DispatchRejectedLineBreak(sessionId, connectionId);
+                    if (accepted.Length == 0) return true;
+                    using var normalized = new Java.Lang.String(accepted);
+                    return CommitNative(normalized, newCursorPosition);
+                }
+            }
+            return CommitNative(text, newCursorPosition);
+        }
+
+        private bool CommitNative(ICharSequence text, int newCursorPosition)
         {
             bool result = base.CommitText(text, newCursorPosition);
             QueueCommittedState();
@@ -403,15 +431,22 @@ namespace WindEngine.Platforms.Android.Input
             }
         }
 
-        // Filter the native replacement before Android positions the cursor. A
-        // second paste can arrive before the game acknowledges the first one.
-        private sealed class SingleLineFilter : Java.Lang.Object, IInputFilter
+        public override bool PerformEditorAction(ImeAction actionCode)
         {
-            public ICharSequence FilterFormatted(ICharSequence source, int start, int end, ISpanned destination, int destinationStart, int destinationEnd)
-            {
-                int length = TextInputState.GetSingleLineLength(source.ToString().AsSpan(start, end - start));
-                return length == end - start ? null : source.SubSequenceFormatted(start, start + length);
-            }
+            if (!HasComposition()) owner.DispatchImeAction(sessionId, connectionId);
+            return true;
         }
+
+        public override ICharSequence GetSelectedTextFormatted(GetTextFlags flags) =>
+            secure ? null : base.GetSelectedTextFormatted(flags);
+
+        public override ICharSequence GetTextBeforeCursorFormatted(int length, GetTextFlags flags) =>
+            secure ? new Java.Lang.String("") : base.GetTextBeforeCursorFormatted(length, flags);
+
+        public override ICharSequence GetTextAfterCursorFormatted(int length, GetTextFlags flags) =>
+            secure ? new Java.Lang.String("") : base.GetTextAfterCursorFormatted(length, flags);
+
+        public override SurroundingText GetSurroundingText(int beforeLength, int afterLength, int flags) =>
+            secure || !OperatingSystem.IsAndroidVersionAtLeast(31) ? null : base.GetSurroundingText(beforeLength, afterLength, flags);
     }
 }

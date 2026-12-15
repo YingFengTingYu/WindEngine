@@ -31,6 +31,7 @@ internal sealed class BrowserAccessibility(Application app, IBrowserBridge bridg
                 json.WriteString("value", node.Info.Value);
                 if (node.Info.Checked is bool selected) json.WriteBoolean("checked", selected);
                 json.WriteBoolean("password", node.Info.Password);
+                json.WriteBoolean("readOnly", !node.Actions.HasFlag(AccessibilityAction.SetText));
                 json.WriteBoolean("enabled", node.Enabled);
                 json.WriteBoolean("focusable", node.Focusable);
                 json.WriteBoolean("invoke", node.Actions.HasFlag(AccessibilityAction.Invoke));

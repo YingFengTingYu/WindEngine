@@ -64,6 +64,17 @@ namespace WindEngine.Input
         (TextInputRectangle Rectangle, int End)? FirstRectangle(int start, int end);
     }
 
+    public enum TextKeyboardType { Text, Number, Decimal, Phone, Email, Url }
+    public enum TextReturnKeyType { Default, Done, Next, Go, Search, Send, Return }
+    public enum SingleLineBreakMode { FirstLine, Space, Remove }
+
+    /// <summary>Host hints. Null language options preserve the platform defaults.</summary>
+    public readonly record struct TextInputOptions(
+        TextKeyboardType KeyboardType = TextKeyboardType.Text,
+        TextReturnKeyType ReturnKeyType = TextReturnKeyType.Default,
+        bool? AutoCorrect = null, bool? AutoCapitalize = null, bool? Suggestions = null,
+        bool SubmitOnEnter = false, bool AcceptsShiftEnter = false, SingleLineBreakMode SingleLineBreakMode = default);
+
     public readonly record struct TextInputRectangle(int X, int Y, int Width, int Height);
     public sealed class TextInputState
     {
@@ -89,6 +100,7 @@ namespace WindEngine.Input
         public int MaxLength { get; }
         public bool Multiline { get; }
         public bool IsSecure { get; init; }
+        public TextInputOptions Options { get; init; }
         internal bool IsComposing { get; init; }
         internal WeakReference<ITextInputGeometry> GeometryReference { get; init; }
         internal ITextInputGeometry Geometry =>

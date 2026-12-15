@@ -15,10 +15,12 @@ internal sealed class TextEditorLayout
     private static readonly Font emptyFont = new EmptyFont();
     private readonly TextRunCache singleLine = new();
     private readonly TextRunCache placeholderLine = new();
-    private readonly record struct BlockKey(Font Font, string Text, float Width, int Metrics, DictionaryLineBreaks Breaks);
+    private readonly record struct BlockKey(Font Font, string Text, float Width, int Metrics, DictionaryLineBreaks Breaks,
+        TextAlignment Alignment, bool Wrap);
     private BlockKey key;
     private (BlockKey Key, TextLayout Layout) placeholder;
     private float offsetX;
+    private TextAlignment alignment;
     private int scrolledRow;
     private float rowOffset;
     private (TextCaret Caret, float Y, float Height)? lastVisibleCaret;
@@ -31,7 +33,15 @@ internal sealed class TextEditorLayout
     internal float LineHeight { get; private set; }
     internal TextLayout Block { get; private set; }
     internal PreparedTextRun Single { get; private set; }
-    internal float SingleLeft => Inner.X - offsetX;
+    internal float SingleLeft => Inner.X - offsetX + AlignmentOffset(Single);
+
+    internal float AlignmentOffset(PreparedTextRun line)
+    {
+        if (alignment is not (TextAlignment.Center or TextAlignment.Right)) return 0;
+        float width = line == null ? 0 : Math.Max(line.Width, line.HitMap.RightmostCaretX) - Math.Min(0, line.HitMap.VisualLeft);
+        float space = Math.Max(0, Inner.Width - 1 - width);
+        return alignment == TextAlignment.Center ? space / 2 : space;
+    }
     private float ViewHeight => Math.Max(1, Inner.Height);
     private float MaxScrollY => Math.Max(0, Block.Lines[^1].Top + LineHeight - ViewHeight);
 
@@ -42,8 +52,10 @@ internal sealed class TextEditorLayout
         PreferredColumn = null;
     }
 
-    internal void Prepare(TextEditorState editor, Font font, UiRect inner, DictionaryLineBreaks dictionary)
+    internal void Prepare(TextEditorState editor, Font font, UiRect inner, DictionaryLineBreaks dictionary,
+        TextAlignment textAlignment, bool wrap)
     {
+        alignment = textAlignment;
         Display.Update(editor);
         Inner = inner;
         LineHeight = Math.Max(1, font?.LayoutHeight ?? 18);
@@ -57,19 +69,33 @@ internal sealed class TextEditorLayout
         }
 
         Single = null;
-        var next = new BlockKey(font, Display.Text, Math.Max(1, inner.Width), font?.MetricsVersion ?? 0, dictionary);
+        PrepareBlock(font, inner.Width, dictionary, textAlignment, wrap);
+        CaretRect = MultilineCaretRect();
+    }
+
+    internal int MeasureLines(TextEditorState editor, Font font, float width, DictionaryLineBreaks dictionary,
+        TextAlignment textAlignment, bool wrap)
+    {
+        Display.Update(editor);
+        LineHeight = Math.Max(1, font?.LayoutHeight ?? 18);
+        PrepareBlock(font, width, dictionary, textAlignment, wrap);
+        return Block.Lines.Count;
+    }
+
+    private void PrepareBlock(Font font, float width, DictionaryLineBreaks dictionary, TextAlignment textAlignment, bool wrap)
+    {
+        var next = new BlockKey(font, Display.Text, Math.Max(1, width), font?.MetricsVersion ?? 0, dictionary, textAlignment, wrap);
         if (Block == null || next != key)
         {
             PreferredColumn = null;
             Block = LayoutBlock(next);
             key = next;
         }
-        CaretRect = MultilineCaretRect();
     }
 
     private TextLayout LayoutBlock(BlockKey spec) =>
-        ParagraphComposer.Layout(spec.Font ?? emptyFont, spec.Text, spec.Width, true, int.MaxValue,
-            TextAlignment.Left, TextTrimming.None, LineHeight, editable: true, dictionaryBreaks: spec.Breaks);
+        ParagraphComposer.Layout(spec.Font ?? emptyFont, spec.Text, spec.Width, spec.Wrap, int.MaxValue,
+            spec.Alignment, TextTrimming.None, LineHeight, editable: true, dictionaryBreaks: spec.Breaks);
 
     internal PreparedTextRun PlaceholderLine(Font font, string text) => placeholderLine.Get(font, text);
 
@@ -124,7 +150,7 @@ internal sealed class TextEditorLayout
     }
 
     internal float RowOffset(TextLayout layout, int row) =>
-        row == scrolledRow ? rowOffset : Math.Min(0, layout.Lines[row].HitMap.VisualLeft);
+        layout == Block && row == scrolledRow ? rowOffset : Math.Min(0, layout.Lines[row].HitMap.VisualLeft);
 
     internal readonly record struct Line(TextHitMap Map, int Start, int End, float Left, float Top, float Height, TextInterval? Break);
 

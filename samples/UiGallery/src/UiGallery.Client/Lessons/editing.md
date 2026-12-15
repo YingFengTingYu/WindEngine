@@ -8,6 +8,22 @@
 
 <!-- code: UiTextInputNode -->
 
+玩家名称限制为 16 个字素。把带有家庭 emoji 的长名字粘贴进去，看看超限提示。点右侧的清空按钮，再按 Ctrl+Z 恢复。在多行备注中选中一段文字后可以拖动它，按住 Ctrl 拖动可复制。
+
+聊天栏可将换行和发送分开。高度由内容决定时，记得给布局留出自动测量的空间。
+
+```csharp
+var chat = new UiTextInputNode
+{
+    Font = font, Layout = new UiLayoutSpec { Width = 320 },
+    Multiline = true, MinLines = 1, MaxLines = 5,
+    SubmitOnEnter = true, AcceptsShiftEnter = true,
+    ReturnKeyType = WindEngine.Input.TextReturnKeyType.Send
+};
+```
+
+在 `Submitted` 中处理发送。输入法选词时，键盘 Enter 和手柄确认都不会提交半成品。
+
 ## 让数字框和滑块共用音量
 
 把下面两个片段按顺序放进同一方法。先确定上下限和初值，再连接回调。`UiNumericInputNode.Value` 是 `decimal`，`UiSliderNode.Value` 是 `double`，在两端交换数据时显式转换。

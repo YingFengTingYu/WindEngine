@@ -2,6 +2,55 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInputSurface } from './input-surface.mjs';
 
+test('secure fields use the native password element and discard stale plain-editor input', t => {
+    const calls = [];
+    const { surface, input, password } = createInputSurface(t, {
+        invokeMethod(name, ...args) {
+            calls.push([name, ...args]);
+            return { text: 'pass!', selectionAnchor: 5, selectionCaret: 5 };
+        },
+        async invokeMethodAsync() {},
+    }, { ontouchstart: null });
+    surface.setTextInputEnabled(true, { text: 'old', inputMode: 'email', autoCorrect: 0, enterKeyHint: 'next' });
+    assert.equal(input.inputMode, 'email');
+    assert.equal(input.enterKeyHint, 'next');
+    assert.equal(input.attributes.get('autocorrect'), 'off');
+    surface.setTextInputEnabled(true, { text: 'pass', secure: true, suggestions: 1 });
+    assert.equal(input.value, '');
+    assert.equal(password.type, 'password');
+    assert.equal(password.value, 'pass');
+    assert.equal(password.attributes.get('spellcheck'), 'false');
+    assert.equal(password.dispatchEvent(new Event('copy', { cancelable: true })), false);
+    input.dispatchEvent(new Event('input'));
+    assert.deepEqual(calls, []);
+    password.value = 'pass!';
+    password.setSelectionRange(5, 5);
+    password.dispatchEvent(new Event('input'));
+    assert.deepEqual(calls, [['DispatchTextEdit', 4, 4, '!', 5, 5]]);
+    assert.equal(input.value, '');
+    surface.setTextInputEnabled(false);
+    assert.equal(password.value, '');
+    surface.setTextInputEnabled(true, { text: 'new' });
+    assert.equal(input.attributes.has('autocorrect'), false);
+    assert.equal(input.enterKeyHint, 'done');
+});
+
+test('a chat return key sends once while a notes field lets the textarea insert line breaks', t => {
+    const events = [];
+    const { surface, input } = createInputSurface(t, {
+        async invokeMethodAsync(name, ...args) {
+            if (name === 'DispatchTextInput') events.push(args);
+        },
+    }, { ontouchstart: null });
+    const enter = () => Object.assign(new Event('beforeinput', { cancelable: true }), { inputType: 'insertLineBreak' });
+    surface.setTextInputEnabled(true, { text: 'a', multiline: true, submitOnEnter: true, enterKeyHint: 'send' });
+    assert.equal(input.enterKeyHint, 'send');
+    assert.equal(input.dispatchEvent(enter()), false);
+    surface.setTextInputEnabled(true, { text: 'a', multiline: true });
+    assert.equal(input.dispatchEvent(enter()), true);
+    assert.deepEqual(events, [['\r']]);
+});
+
 test('a dismissed keyboard only reopens for a primary press on the active editor', t => {
     const hits = [];
     const touches = [];

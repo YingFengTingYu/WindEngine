@@ -168,12 +168,16 @@ namespace WindEngine.Samples.UiGallery
             Heading(panel, "文本输入", 18, 10, 390);
             var player = panel.Add(new UiTextInputNode
             {
-                Font = bodyFont, Placeholder = "输入玩家名称并按 Enter", AccessibleName = "玩家名称", Layout = Place(18, 55, 684, 46)
+                Font = bodyFont, Placeholder = "输入玩家名称并按 Enter（最多 16 个字）", AccessibleName = "玩家名称",
+                MaxGraphemes = 16, ClearButtonEnabled = true, SelectAllOnFocus = true,
+                CaretBlinkInterval = TimeSpan.FromMilliseconds(500), Layout = Place(18, 55, 684, 46)
             });
             player.Submitted += (_, value) => Report("TextInput", value);
+            player.TextRejected += (_, reason) => Report("TextInput", reason == TextRejection.GraphemeLimit
+                ? "玩家名称最多 16 个字" : "玩家名称只接受一行");
             var notes = panel.Add(new UiTextInputNode
             {
-                Font = bodyFont, Multiline = true, Placeholder = "在这里输入多行备注",
+                Font = bodyFont, Multiline = true, DragSelectionEnabled = true, Placeholder = "在这里输入多行备注",
                 Text = "这里可以输入中文、选择文字和换行。\n试试鼠标拖选或 Ctrl+Z。", Layout = Place(18, 116, 684, 94)
             });
             notes.TextChanged += (_, value) => Report("TextInput.Multiline", $"UTF-16 长度 {value.Length}");

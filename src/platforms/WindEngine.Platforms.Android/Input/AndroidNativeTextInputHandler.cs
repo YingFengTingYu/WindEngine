@@ -84,10 +84,12 @@ namespace WindEngine.Platforms.Android.Input
                 }
 
                 state ??= TextInputState.CreateEmpty();
+                bool optionsChanged = state.IsSecure != textInputState.IsSecure || state.Options != textInputState.Options ||
+                                      state.Multiline != textInputState.Multiline;
                 bool editorChanged = state.Text != textInputState.Text || state.SelectionAnchor != textInputState.SelectionAnchor ||
-                                     state.SelectionCaret != textInputState.SelectionCaret || state.MaxLength != textInputState.MaxLength || state.Multiline != textInputState.Multiline;
+                                     state.SelectionCaret != textInputState.SelectionCaret || state.MaxLength != textInputState.MaxLength;
                 textInputState = state;
-                if (!editorChanged || nativeCallbackDepth != 0)
+                if (!optionsChanged && (!editorChanged || nativeCallbackDepth != 0))
                 {
                     return;
                 }
@@ -263,6 +265,7 @@ namespace WindEngine.Platforms.Android.Input
             {
                 Enabled = false;
                 sessionId = ++textInputSessionId;
+                textInputState = TextInputState.CreateEmpty();
             }
 
             View target = view;

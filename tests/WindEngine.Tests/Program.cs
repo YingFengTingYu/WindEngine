@@ -296,6 +296,10 @@ Run("Exclusive radio options and directional navigation", UiEditingTests.RadioGr
 Run("Headless text editing preserves graphemes, history and secure boundaries", TextEditorStateTests.Editing);
 Run("Headless native edits preserve offset mapping, affinity and composition", TextEditorStateTests.NativeInput);
 Run("Text input publishes one settled selection per committed edit", TextEditorStateTests.Notifications);
+Run("Editor options keep read-only, secure and clipboard state consistent", UiEditingTests.EditorOptions);
+Run("Editor options preserve selection, validation, limits and undo boundaries", UiEditingTests.EditorPolicies);
+Run("Chat editing separates submission, preedit and layout constraints", UiEditingTests.ChatEditing);
+Run("Editor options align pointer hits, clear buttons and selection drops", UiEditingTests.EditorPointerOptions);
 Run("Multiline editing, soft wraps, native composition and undo", UiEditingTests.Multiline);
 Run("Double-click uses Unicode words and whole graphemes", UiEditingTests.UnicodeWordSelection);
 Run("Double-click uses the visible word at overlapping glyph cells", UiEditingTests.DoubleClickOverlappingWords);

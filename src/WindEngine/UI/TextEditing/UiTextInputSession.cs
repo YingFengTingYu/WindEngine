@@ -29,12 +29,21 @@ internal sealed class UiTextInputSession(UiServices services)
 
         owner = node;
         node.Session = this;
+        if (node.IsReadOnly) return;
         services.BeginTextInputCapture();
         if (request != revision || services.TextInput is not { } input) return;
         var state = node.GetTextInputState();
         if (request != revision) return;
         handler = input;
         input.StartTextInput(last = state);
+    }
+
+    internal void Refresh(UiTextInputNode node)
+    {
+        if (owner != node) return;
+        int request = revision;
+        Select(null);
+        if (revision == request + 1) Select(node);
     }
 
     internal void Release(UiTextInputNode node)
@@ -55,7 +64,7 @@ internal sealed class UiTextInputSession(UiServices services)
         if (owner != node) return;
         if (last is { } prior && prior.CaretRectangle == state.CaretRectangle && prior.ControlRectangle == state.ControlRectangle &&
             prior.SelectionAnchor == state.SelectionAnchor && prior.SelectionCaret == state.SelectionCaret && prior.Multiline == state.Multiline &&
-            prior.MaxLength == state.MaxLength && prior.IsSecure == state.IsSecure &&
+            prior.Options == state.Options && prior.MaxLength == state.MaxLength && prior.IsSecure == state.IsSecure &&
             prior.IsComposing == state.IsComposing && prior.Text == state.Text) return;
         last = state;
         input.UpdateTextInputState(state);

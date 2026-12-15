@@ -85,7 +85,7 @@ internal sealed class UiAccessibilityTree
                 if (node is UiToggleNode) actions |= AccessibilityAction.Toggle;
                 else if (CanInvoke(node, info.Role)) actions |= AccessibilityAction.Invoke;
                 if (node is UiSliderNode) actions |= AccessibilityAction.SetRangeValue;
-                if (node is UiTextInputNode && !info.Password) actions |= AccessibilityAction.SetText;
+                if (node is UiTextInputNode { IsReadOnly: false } && !info.Password) actions |= AccessibilityAction.SetText;
                 if (scroll != null) actions |= AccessibilityAction.ScrollIntoView;
                 if (inputFocus == node) focus = identity.Id;
                 nextTargets.Add(identity.Id, new(root, node, revision));
@@ -144,9 +144,8 @@ internal sealed class UiAccessibilityTree
                     return AccessibilityActionResult.InvalidArgument;
                 slider.SetValue(number);
                 return AccessibilityActionResult.Applied;
-            case AccessibilityAction.SetText when node is UiTextInputNode { PasswordChar: '\0' } input && !input.GetAccessibilityInfo().Password:
-                input.SetText(text, true);
-                return AccessibilityActionResult.Applied;
+            case AccessibilityAction.SetText when node is UiTextInputNode { IsReadOnly: false, PasswordChar: '\0' } input && !input.GetAccessibilityInfo().Password:
+                return input.ReplaceAll(text) ? AccessibilityActionResult.Applied : AccessibilityActionResult.InvalidArgument;
             case AccessibilityAction.ScrollIntoView:
                 for (UiNode ancestor = node.Parent; ancestor != null; ancestor = ancestor.Parent)
                     if (ancestor is UiScrollViewNode scroll) scroll.BringIntoView(node);

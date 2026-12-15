@@ -20,6 +20,7 @@ public sealed class TestRunner : Instrumentation
         int passed = 0;
         int failed = 0;
 
+        Run("Keyboard flags and secure editor overrides", AndroidImeTests.KeyboardOptions);
         Run("Multiline paste followed immediately by another paste", AndroidImeTests.QueuedMultilinePastes);
         Run("Repeated pastes, selection echoes and composing batches", AndroidImeTests.RepeatedPaste);
         Run("Reopen committed words in their original range", AndroidImeTests.ReopenCommittedWord);

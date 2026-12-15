@@ -33,7 +33,10 @@ public sealed class UiSearchComboBoxNode : UiComboBoxNode
         {
             this.combo = combo;
             FillColor = combo.NormalColor;
-            query = Add(new QueryEditor(this) { Font = combo.Font, Placeholder = combo.SearchPlaceholder });
+            query = Add(new QueryEditor(this)
+            {
+                Font = combo.Font, Placeholder = combo.SearchPlaceholder, ReturnKeyType = TextReturnKeyType.Search
+            });
             results = Add(new UiVirtualListNode { ItemHeight = UiListNode.ItemHeight });
             empty = Add(new UiLabelNode { Font = combo.Font, Text = combo.NoResultsText });
             Navigation.DefaultFocus = query;

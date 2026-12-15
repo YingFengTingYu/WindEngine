@@ -318,6 +318,7 @@ internal static class HostFeatureTests
         var panel = new UiPanelNode();
         panel.Add(new UiLabelNode { Text = "Volume" });
         var toggle = panel.Add(new UiToggleNode { Text = "Mute" });
+        var readOnly = panel.Add(new UiTextInputNode { IsReadOnly = true, AccessibleName = "Code", Text = "123" });
         var password = panel.Add(new UiTextInputNode { PasswordChar = '*', Text = "secret",
             AccessibilityInfoProvider = () => new("Password", AccessibilityRole.TextInput, "secret", Details: "secret") });
         var list = panel.Add(new UiVirtualListNode { Layout = UiLayoutSpec.Absolute(0, 0, 120, 50) });
@@ -336,6 +337,10 @@ internal static class HostFeatureTests
         var mute = initial.Nodes[initial.Focus];
         Check(mute.Info.Name == "Mute" && mute.Enabled);
         var protectedEdit = initial.Nodes.Values.Single(node => node.Info.Name == "Password");
+        var code = initial.Nodes.Values.Single(node => node.Info.Name == "Code");
+        Check(!code.Actions.HasFlag(AccessibilityAction.SetText) && code.Info.Value == "123");
+        Check(tree.Perform(app.UI, code.Id, AccessibilityAction.SetText, 0, "456") == AccessibilityActionResult.Unsupported);
+        Check(readOnly.Text == "123");
         Check(protectedEdit.Info is { Password: true, Value: null, Details: null } &&
             !protectedEdit.Actions.HasFlag(AccessibilityAction.SetText));
         Check(tree.Perform(app.UI, protectedEdit.Id, AccessibilityAction.SetText, 0, "different") == AccessibilityActionResult.Unsupported);

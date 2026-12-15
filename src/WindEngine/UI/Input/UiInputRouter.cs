@@ -148,7 +148,12 @@ public sealed class UiInputRouter
 
         var capture = captures.Begin(target, e);
         UiNode focusTarget = focus.FindFocusableAncestor(target);
-        if (focusTarget?.FocusOnPointerDown == true) SetFocus(focusTarget, false);
+        if (focusTarget?.FocusOnPointerDown == true)
+        {
+            bool gaining = focusTarget != FocusedNode;
+            SetFocus(focusTarget, false);
+            if (gaining && FocusedNode == target) e = e with { GainedFocus = true };
+        }
         if (!captures.IsCurrent((e.Kind, e.PointerId), capture)) return true;
         drag.BeginDragPress(target, e);
         return DispatchCaptured(capture, e);

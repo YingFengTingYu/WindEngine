@@ -67,6 +67,7 @@ namespace WindEngine.Platforms.Web
             VirtualKeyboardHeight = 0;
             sessionVersion++;
             EditingRevision++;
+            state = TextInputState.CreateEmpty();
             setTextInputEnabled(false, state);
         }
 
@@ -95,7 +96,8 @@ namespace WindEngine.Platforms.Web
         private void StoreState(TextInputState next)
         {
             if (state.Text != next.Text || state.SelectionAnchor != next.SelectionAnchor ||
-                state.SelectionCaret != next.SelectionCaret || state.Multiline != next.Multiline || state.MaxLength != next.MaxLength)
+                state.SelectionCaret != next.SelectionCaret || state.Multiline != next.Multiline ||
+                state.IsSecure != next.IsSecure || state.Options != next.Options || state.MaxLength != next.MaxLength)
             {
                 EditingRevision++;
             }

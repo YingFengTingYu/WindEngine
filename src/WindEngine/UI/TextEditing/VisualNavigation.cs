@@ -51,10 +51,13 @@ internal static class VisualNavigation
         int row = layout.GetLineIndex(displayCaret);
         float column = view.PreferredColumn ?? layout.GetCaretPosition(displayCaret).X - view.RowOffset(layout, row);
         TextCaret next;
-        bool vertical = key is KeyCode.Up or KeyCode.Down;
+        bool page = key is KeyCode.Prior or KeyCode.Next;
+        bool vertical = page || key is KeyCode.Up or KeyCode.Down;
         if (vertical)
         {
-            int targetRow = row + (key == KeyCode.Up ? -1 : 1);
+            int step = page ? Math.Max(1, (int)(view.Inner.Height / view.LineHeight)) : 1;
+            int targetRow = row + (key is KeyCode.Up or KeyCode.Prior ? -step : step);
+            if (page) targetRow = Math.Clamp(targetRow, 0, layout.Lines.Count - 1);
             next = (uint)targetRow < layout.Lines.Count
                 ? layout.HitTestCaret(column + view.RowOffset(layout, targetRow), layout.Lines[targetRow].Top)
                 : displayCaret;

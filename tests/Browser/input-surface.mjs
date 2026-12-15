@@ -7,7 +7,9 @@ export function createInputSurface(t, host, windowOptions = {}) {
         getBoundingClientRect: () => rect,
         appendChild() {},
         insertAdjacentElement() {},
-        setAttribute() {},
+        attributes: new Map(),
+        setAttribute(key, value) { this.attributes.set(key, value); },
+        removeAttribute(key) { this.attributes.delete(key); },
         setSelectionRange(start, end, direction) {
             Object.assign(this, { selectionStart: start, selectionEnd: end, selectionDirection: direction });
         },
@@ -24,11 +26,14 @@ export function createInputSurface(t, host, windowOptions = {}) {
     for (const [key, value] of Object.entries({ window, document })) {
         Object.defineProperty(globalThis, key, { configurable: true, value });
     }
-    let input, ime;
+    let input, ime, password;
     const surface = createBrowserSurface(() => {});
     const stage = element();
     stage.appendChild = value => { ime ??= value; };
-    stage.insertAdjacentElement = (_, value) => { input = value; };
+    stage.insertAdjacentElement = (_, value) => {
+        if (value.type === 'password') password = value;
+        else input = value;
+    };
     t.after(() => {
         surface.dispose();
         delete globalThis.window;
@@ -36,5 +41,5 @@ export function createInputSurface(t, host, windowOptions = {}) {
     });
     const canvas = element();
     surface.initialize(canvas, stage, host, true);
-    return { surface, input, ime, window, canvas };
+    return { surface, input, ime, password, window, canvas };
 }

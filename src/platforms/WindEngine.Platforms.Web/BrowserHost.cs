@@ -64,7 +64,7 @@ namespace WindEngine.Platforms.Web
             BackBufferWidth = Options.Width;
             BackBufferHeight = Options.Height;
             this.input = new(bridge.SetGamepadMotors, bridge.GetGamepadControls);
-            this.textInput = new((enabled, state) => bridge.SetTextInputEnabled(enabled, state.Text, state.SelectionAnchor, state.SelectionCaret, state.MaxLength, state.CaretRectangle.X, state.CaretRectangle.Y, state.CaretRectangle.Width, state.CaretRectangle.Height, state.Multiline), bridge.SetClipboardText, interaction.WriteClipboardAsync, interaction.ReadClipboardAsync);
+            this.textInput = new(SetTextInputEnabled, bridge.SetClipboardText, interaction.WriteClipboardAsync, interaction.ReadClipboardAsync);
             try
             {
                 this.backend = (drivers ?? BrowserGraphicsDrivers.CreateDefault()).Create(this, bridge, Options.GraphicsBackend);
@@ -273,6 +273,35 @@ namespace WindEngine.Platforms.Web
         public void ResetInput() => this.input.ResetInput();
         public void ClearPointerInput() => this.input.ClearPointerState();
         public void ClearKeyboardInput() => this.input.ClearKeys();
+        private void SetTextInputEnabled(bool enabled, TextInputState state)
+        {
+            static int Hint(bool? value) => value == null ? -1 : value.Value ? 1 : 0;
+            var options = state.Options;
+            string mode = options.KeyboardType switch
+            {
+                TextKeyboardType.Number => "numeric",
+                TextKeyboardType.Decimal => "decimal",
+                TextKeyboardType.Phone => "tel",
+                TextKeyboardType.Email => "email",
+                TextKeyboardType.Url => "url",
+                _ => "text"
+            };
+            string action = options.ReturnKeyType switch
+            {
+                TextReturnKeyType.Return => "enter",
+                TextReturnKeyType.Go => "go",
+                TextReturnKeyType.Search => "search",
+                TextReturnKeyType.Send => "send",
+                TextReturnKeyType.Next => "next",
+                TextReturnKeyType.Done => "done",
+                _ => state.Multiline && !options.SubmitOnEnter ? "enter" : "done"
+            };
+            var caret = state.CaretRectangle;
+            bridge.SetTextInputEnabled(enabled, enabled ? state.Text : string.Empty, state.SelectionAnchor, state.SelectionCaret,
+                state.MaxLength, caret.X, caret.Y, caret.Width, caret.Height, state.Multiline, state.IsSecure, mode, action,
+                Hint(options.AutoCorrect), Hint(options.AutoCapitalize), Hint(options.Suggestions), options.SubmitOnEnter);
+        }
+
         public void DispatchTextInputShortcut(int keyCode)
         {
             if (keyCode > 0 && keyCode < 255)

@@ -73,3 +73,13 @@ dotnet run --project tests/WindEngine.Tests -c Release -- --font-profile
 使用标准 `InputDispatcher` 时，按 `InputEvent.HandledByUI` 处理当前事件。自行投递触摸时使用 `HandleTouchBegan(touch, inside)`，已捕获的越界移动、结束和取消仍需投递。每轮 UI 触摸的首指为主指，先抬起时其他手指保持原标记。所有触点结束或取消后开始下一轮。
 
 `ui.TryGetTouch(touch.IdEnt, out var state)` 按完整的 64 位宿主 ID 查询。`false` 表示 UI 未接管。`state.IsBlocked` 表示被遮罩拦截，此时没有接收根和控件。正常路由时 `Root` 是所属根，`CapturedNode` 是当前捕获控件或拖放源，可能为空。`LogicalPosition` 是宿主传入的逻辑坐标，`RootPosition` 是最近一次派发到根的坐标。`UiPointerEvent.TouchId` 保留原 ID，`PointerId` 是本次接触期间稳定的 int 编号，可查询 `root.InputRouter.ActiveTouchPositions`。独立调用 `UiRoot.TouchBegan` 的触点由该根单独管理，同一触摸只投递一次。
+
+## 手柄导航和提示
+
+给页面或弹窗设置 `GamepadCommandRequested`，返回 true 表示已处理当前 `GamepadCommand`。只有活动范围接收命令。配置 `GamepadAnalogRequested` 后，左摇杆交给该回调连续处理。右摇杆优先触发可用的 `GamepadRightStickActionTarget` 一次，否则翻动 `GamepadScrollTarget`，两者都不会切换焦点。手柄切换、重连或切页后需先回中。
+
+`GamepadShortcut` 是绘制用的 `GamepadHint`。可设置 `GamepadShortcutProvider` 动态返回提示或 null。实际按键逻辑写在命令回调里。`GamepadHintBounds` 提供根内坐标，滚动裁剪、位置和大小由渲染器及 `GamepadHintPlacement`、`GamepadHintIconSize` 控制。图标表和文字字体从 `ui.Services.GamepadButtons` 与 `HintFont` 取得。可用 `ui.DrawGamepadHintStrip` 绘制独立提示栏。
+
+`ui.LastInputMethod` 区分指针、键盘、实体手柄和键盘模拟手柄。使用 `GamepadHintsVisible`、`GamepadHintsUseKeyboard` 和 `GamepadHintType` 查询绘制状态。标准分发会自动更新这些状态。宿主自行处理事件时，可调用 `NotifyPointerInput`、`NotifyKeyboardInput`、`RememberGamepadInput`、`ForgetGamepadInput` 和 `RefreshGamepadFocus`。编辑器持有焦点时不会将模拟手柄按键再发给页面。
+
+为相关控件的 `Navigation.Group` 共享一个 `UiNavigationGroup`，用 `Contains` 判断归属。进入子组时父组也会记住焦点。设置 `LastFocusedNode` 可指定组内目标，赋 null 可清除该组的记忆。

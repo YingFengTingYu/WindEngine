@@ -12,37 +12,6 @@ using WindEngine.UI.Scrolling;
 
 namespace WindEngine.UI.Input
 {
-    // 素材的单元格已经按逻辑键位排列，包括 Nintendo 与横握 Joy-Con。
-    internal enum GamepadGlyph
-    {
-        Confirm = 0,
-        Back = 1,
-        Action = 2,
-        Alternate = 3,
-        RightStickUp = 14,
-        RightStick = 16,
-        RightStickDown = 18,
-        LeftTrigger = 21,
-        RightTrigger = 22,
-        LeftShoulder = 23,
-        RightShoulder = 24,
-        View = 25,
-        Menu = 26,
-        DPad = 28,
-        LeftStick = 29
-    }
-
-    internal readonly record struct GamepadHintSource(InputGamePadType Type, bool Keyboard = false);
-    internal readonly record struct GamepadHint(GamepadGlyph Glyph, string TextKey = null, GamepadGlyph? SecondGlyph = null, GamepadHintSource? FirstSource = null, GamepadHintSource? SecondSource = null);
-    internal enum GamepadHintPlacement
-    {
-        Auto,
-        Top,
-        Bottom,
-        Left,
-        Right
-    }
-
     internal sealed partial class GamepadHintRenderer
     {
         internal const int IconSize = 26;
@@ -72,7 +41,7 @@ namespace WindEngine.UI.Input
 
         private int GetWidth(GamepadHint hint, Font font, int iconSize = IconSize, bool keyboard = false)
         {
-            return GetHintGlyphsWidth(hint, this.services.HintFont, iconSize, keyboard) + (hint.TextKey == null ? 0 : 4 + (int)Math.Ceiling(hintText.Get(font, this.services.Localization.Translate(hint.TextKey)).Width));
+            return GetHintGlyphsWidth(hint, this.services.HintFont, iconSize, keyboard) + (hint.TextKey == null || font == null ? 0 : 4 + (int)Math.Ceiling(hintText.Get(font, this.services.Localization.Translate(hint.TextKey)).Width));
         }
 
         internal int GetHintGlyphsWidth(GamepadHint hint, Font keyFont, int iconSize = IconSize, bool keyboard = false)

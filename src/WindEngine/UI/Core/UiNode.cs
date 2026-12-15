@@ -225,22 +225,22 @@ namespace WindEngine.UI.Core
         public Action<UiActionContext> Activated { get; set; }
         public Func<UiActionContext, UiCommand, bool> CommandRequested { get; set; }
         // 当前页面可解释 Start、功能键等手柄动作；模态作用域会独占自己的回调。
-        internal Func<UiInputRouter, GamepadCommand, bool> GamepadCommandRequested { get; set; }
-        internal Func<InputGamePadState, double, bool> GamepadAnalogRequested { get; set; }
+        public Func<UiInputRouter, GamepadCommand, bool> GamepadCommandRequested { get; set; }
+        public Func<InputGamePadState, double, bool> GamepadAnalogRequested { get; set; }
         // 右摇杆可直接翻动当前页面指定的滚动区，无需转移焦点。
-        internal UiScrollViewNode GamepadScrollTarget { get; set; }
+        public UiScrollViewNode GamepadScrollTarget { get; set; }
         // 此按钮可用时，右摇杆优先激活按钮一次，不执行滚动或长按连发。
-        internal UiNode GamepadRightStickActionTarget { get; set; }
+        public UiNode GamepadRightStickActionTarget { get; set; }
         // 仅用于绘制，不占布局、不参与命中，也不改变命令绑定。
-        internal GamepadHint? GamepadShortcut { get; set; }
-        internal Func<GamepadHint?> GamepadShortcutProvider { get; set; }
-        internal Func<bool> GamepadHintsEnabled { get; set; }
-        internal Func<UiRect> GamepadHintBounds { get; set; }
-        internal int GamepadHintIconSize { get; set; } = GamepadHintRenderer.IconSize;
-        internal GamepadHintPlacement GamepadHintPlacement { get; set; } = GamepadHintPlacement.Auto;
-        internal bool GamepadShowFocusHint { get; set; } = true;
+        public GamepadHint? GamepadShortcut { get; set; }
+        public Func<GamepadHint?> GamepadShortcutProvider { get; set; }
+        public Func<bool> GamepadHintsEnabled { get; set; }
+        public Func<UiRect> GamepadHintBounds { get; set; }
+        public int GamepadHintIconSize { get; set; } = GamepadHintRenderer.IconSize;
+        public GamepadHintPlacement GamepadHintPlacement { get; set; } = GamepadHintPlacement.Auto;
+        public bool GamepadShowFocusHint { get; set; } = true;
 
-        internal GamepadHint? GetGamepadShortcut() => GamepadShortcutProvider != null ? GamepadShortcutProvider() : GamepadShortcut;
+        public GamepadHint? GetGamepadShortcut() => GamepadShortcutProvider != null ? GamepadShortcutProvider() : GamepadShortcut;
         public event Action<UiNode, bool> FocusChanged;
         public event Action<UiNode, bool> HoverChanged;
         public event Action<UiNode, UiPointerEvent> PointerEventReceived;

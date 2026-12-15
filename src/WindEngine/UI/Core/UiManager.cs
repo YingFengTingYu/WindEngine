@@ -19,16 +19,16 @@ namespace WindEngine.UI.Core
         private readonly UiPointerRouter pointers;
         private readonly UiGamepadNavigator gamepad;
 
-        internal void NotifyPointerInput()
+        public void NotifyPointerInput()
         {
             this.focus.Selected?.CancelKeyRepeat();
-            ForgetGamepadInput();
+            this.gamepad.ForgetGamepadInput(UiInputMethod.Pointer);
             this.focus.SetFocusVisible(false);
         }
 
-        internal void NotifyKeyboardInput()
+        public void NotifyKeyboardInput()
         {
-            ForgetGamepadInput();
+            this.gamepad.ForgetGamepadInput(UiInputMethod.Keyboard);
             this.focus.SetFocusVisible(true);
         }
 
@@ -288,14 +288,23 @@ namespace WindEngine.UI.Core
 
         public bool HasGamepadContext => GetInputContext().Page != null;
         public bool HasModalInputScope => GetInputContext().Modal != null;
-        internal bool IsGamepadInputActive => this.gamepad.IsGamepadInputActive;
-        internal bool IsNavigationRepeat => this.gamepad.IsNavigationRepeat;
+        public UiInputMethod LastInputMethod => this.gamepad.LastInputMethod;
+        public bool IsGamepadInputActive => this.gamepad.IsGamepadInputActive;
+        public bool IsNavigationRepeat => this.gamepad.IsNavigationRepeat;
         public bool IsGamepadScopeActive(UiNode node) => node != null && GetInputContext().ActiveScope == node;
-        internal void RememberGamepadInput(InputGamePadState state) => this.gamepad.RememberGamepadInput(state);
-        internal void ForgetGamepadInput() => this.gamepad.ForgetGamepadInput();
-        internal void RefreshGamepadFocus() => this.gamepad.RefreshGamepadFocus();
+        public void RememberGamepadInput(InputGamePadState state) => this.gamepad.RememberGamepadInput(state);
+        public void ForgetGamepadInput() => this.gamepad.ForgetGamepadInput();
+        public void RefreshGamepadFocus() => this.gamepad.RefreshGamepadFocus();
         public void ResetGamepadInput() => this.gamepad.ResetGamepadInput();
-        public void HandleGamepadState(InputGamePadState state, double timeSeconds) => this.gamepad.HandleGamepadState(state, timeSeconds);
+        public void HandleGamepadState(InputGamePadState state, double timeSeconds)
+        {
+            if (state.IsKeyboard && GetFocusedTextInput() != null)
+            {
+                NotifyKeyboardInput();
+                return;
+            }
+            this.gamepad.HandleGamepadState(state, timeSeconds);
+        }
 
         public bool HandleKeyDown(KeyCode key)
         {

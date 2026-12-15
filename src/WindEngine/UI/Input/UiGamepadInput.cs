@@ -1,6 +1,5 @@
 using WindEngine.Input;
 using WindEngine.UI.Core;
-using WindEngine.UI.Scrolling;
 
 namespace WindEngine.UI.Input
 {
@@ -17,7 +16,7 @@ namespace WindEngine.UI.Input
             this.scrollInput.Reset();
         }
 
-        internal UiCommand? UpdateScrollCommand(InputGamePadState state, double timeSeconds, UiScrollViewNode scrollTarget)
+        internal UiCommand? UpdateScrollCommand(InputGamePadState state, double timeSeconds, UiNode scrollTarget)
         {
             // 复用导航的死区、连发和切换上下文后回中规则，仅使用右摇杆纵轴。
             InputGamePadState scrollState = new(state.DeviceId, InputGamePadButtons.None, new InputPoint(0f, state.RightStick.Y))

@@ -674,6 +674,12 @@ internal static class UiEditingTests
         var field = panel.Add(new UiTextInputNode { Font = font });
         ui.ScreenInputRouter.SetFocus(field);
         keyboard.PublishComposition(new("wen", 3, 0));
+        var keyboardPad = new InputGamePadState(1, InputGamePadButtons.None, default) { IsKeyboard = true };
+        int shortcuts = 0;
+        ui.ScreenRoot.RootNode.GamepadCommandRequested = (_, _) => { shortcuts++; return true; };
+        ui.HandleGamepadState(keyboardPad, 0);
+        ui.HandleGamepadState(keyboardPad with { Buttons = InputGamePadButtons.A }, 1);
+        Check(shortcuts == 0 && !ui.IsGamepadInputActive, "A simulated controller consumed IME confirmation.");
         var snapshot = ui.GetInputContext();
         Check(snapshot.IsComposing && snapshot.TextInput == field && snapshot.FocusedNode == field &&
             field.IsComposing && ui.GetAccessibilityFocus().Focus == field,

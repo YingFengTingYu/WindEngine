@@ -11,19 +11,21 @@ internal sealed class UiGamepadNavigator(UiRootFocus focus)
     internal InputGamePadType HintType { get; private set; }
     internal bool HintKeyboard { get; private set; }
 
-    internal bool IsGamepadInputActive { get; private set; }
+    internal UiInputMethod LastInputMethod { get; private set; }
+    internal bool IsGamepadInputActive => LastInputMethod is UiInputMethod.Gamepad or UiInputMethod.KeyboardGamepad;
 
     internal void RememberGamepadInput(InputGamePadState state)
     {
         focus.Selected?.CancelKeyRepeat();
-        IsGamepadInputActive = true;
+        LastInputMethod = state.IsKeyboard ? UiInputMethod.KeyboardGamepad : UiInputMethod.Gamepad;
         HintType = state.DisplayType;
         HintKeyboard = state.IsKeyboard;
     }
 
-    internal void ForgetGamepadInput()
+    internal void ForgetGamepadInput(UiInputMethod next = UiInputMethod.None)
     {
-        IsGamepadInputActive = false;
+        if (next != UiInputMethod.None || IsGamepadInputActive) LastInputMethod = next;
+        HintKeyboard = false;
         ResetGamepadInput();
     }
 
@@ -59,7 +61,6 @@ internal sealed class UiGamepadNavigator(UiRootFocus focus)
             return;
         }
 
-        HintType = state.DisplayType;
         UiRoot root = focus.GetFocusedRoot();
         // 同一根中的模态层也属于新的输入上下文，长按不能跨过弹窗。
         UiNode scope = root?.InputRouter.ActiveScope;
@@ -68,7 +69,8 @@ internal sealed class UiGamepadNavigator(UiRootFocus focus)
         bool analogHandled = handlesAnalog && gamepadInput.IsReady && scope.GamepadAnalogRequested(state, timeSeconds);
         IsNavigationRepeat = gamepadInput.IsRepeat;
         UiScrollViewNode scrollTarget = GetGamepadTarget(scope, scope?.GamepadScrollTarget);
-        UiCommand? scrollCommand = gamepadInput.UpdateScrollCommand(state, timeSeconds, scrollTarget);
+        UiNode actionTarget = GetGamepadTarget(scope, scope?.GamepadRightStickActionTarget);
+        UiCommand? scrollCommand = gamepadInput.UpdateScrollCommand(state, timeSeconds, actionTarget ?? scrollTarget);
         if (gamepadCommand.HasValue || scrollCommand.HasValue || analogHandled)
         {
             RememberGamepadInput(state);
@@ -79,7 +81,7 @@ internal sealed class UiGamepadNavigator(UiRootFocus focus)
         RefreshGamepadFocus(root, scope);
         if (!gamepadCommand.HasValue && scrollCommand.HasValue)
         {
-            UiNode actionTarget = GetGamepadTarget(scope, scope?.GamepadRightStickActionTarget);
+            if (focus.Selected != root || root?.InputRouter.ActiveScope != scope) return;
             if (actionTarget != null)
             {
                 if (!gamepadInput.IsScrollRepeat)
@@ -100,10 +102,12 @@ internal sealed class UiGamepadNavigator(UiRootFocus focus)
         }
 
         UiInputRouter router = root.InputRouter;
-        if (scope.GamepadCommandRequested?.Invoke(router, gamepadCommand.Value) == true || !command.HasValue)
+        if (focus.Selected != root || router.ActiveScope != scope) return;
+        if (scope.GamepadCommandRequested is { } handle)
         {
-            return;
+            if (handle(router, gamepadCommand.Value) || focus.Selected != root || router.ActiveScope != scope) return;
         }
+        if (!command.HasValue) return;
 
         // 无可聚焦节点时仍把返回/翻页交给当前页面，不能掉进屏幕容器的其他页面。
         if (router.FocusedNode == null)

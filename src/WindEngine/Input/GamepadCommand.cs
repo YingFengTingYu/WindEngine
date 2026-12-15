@@ -1,6 +1,6 @@
 namespace WindEngine.Input
 {
-    internal enum GamepadCommand
+    public enum GamepadCommand
     {
         Activate,
         Back,

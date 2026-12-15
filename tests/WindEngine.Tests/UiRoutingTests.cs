@@ -7,6 +7,7 @@ using WindEngine.UI.Input;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Layout;
 using WindEngine.UI.Overlays;
+using WindEngine.UI.Scrolling;
 
 internal static class UiRoutingTests
 {
@@ -141,6 +142,78 @@ internal static class UiRoutingTests
             "An opaque miss claimed a node or passed the contact through.");
         ui.HandleTouchEnded(touch);
         Check(!ui.TryGetTouch(touch.IdEnt, out _), "Released blocker contact remained visible.");
+    }
+
+    internal static void GamepadBindings()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        var page = new UiPanelNode();
+        var first = page.Add(new UiButtonNode());
+        var action = page.Add(new UiButtonNode());
+        var scroll = page.Add(new UiScrollViewNode { Layout = UiLayoutSpec.Size(80, 40) });
+        scroll.Add(new UiPanelNode { Layout = UiLayoutSpec.Size(80, 400) });
+        var layer = page.Add(new UiModalLayerNode());
+        var group = new UiNavigationGroup();
+        first.Navigation.Group = new UiNavigationGroup(group);
+        using var handle = ui.AddRoot(page);
+        handle.Root.UpdateViewport(160, 120);
+        handle.FocusDefault();
+        Check(group.Contains(first) && !group.Contains(action) && group.LastFocusedNode == first, "Parent group did not remember focus.");
+        group.LastFocusedNode = null;
+        Check(group.LastFocusedNode == null && first.Navigation.Group.LastFocusedNode == first, "Clearing parent memory cleared its child.");
+
+        int actions = 0, shortcuts = 0, analog = 0;
+        action.Activated = _ => actions++;
+        page.GamepadRightStickActionTarget = action;
+        page.GamepadCommandRequested = (_, cmd) =>
+        {
+            if (cmd != GamepadCommand.AlternateAction) return false;
+            shortcuts++;
+            return true;
+        };
+        page.GamepadAnalogRequested = (state, _) =>
+        {
+            if (state.LeftStick.X == 0) return false;
+            analog++;
+            return true;
+        };
+        action.GamepadShortcutProvider = () => shortcuts == 0 ? new GamepadHint(GamepadGlyph.Alternate) : null;
+        Check(action.GetGamepadShortcut()?.Glyph == GamepadGlyph.Alternate, "Dynamic shortcut unavailable.");
+        var neutral = new InputGamePadState(1, InputGamePadButtons.None, default);
+        var down = neutral with { RightStick = new InputPoint(0, -1) };
+        var shortcut = neutral with { Buttons = InputGamePadButtons.Y };
+        ui.HandleGamepadState(neutral, 0);
+        ui.HandleGamepadState(down, 1);
+        ui.HandleGamepadState(down, 2);
+        Check(actions == 1 && handle.InputRouter.FocusedNode == first, "Right stick needs no scroll target and must not repeat the action.");
+        action.Enabled = false;
+        page.GamepadScrollTarget = scroll;
+        ui.HandleGamepadState(neutral, 3);
+        ui.HandleGamepadState(down, 4);
+        Check(scroll.ScrollY > 0 && handle.InputRouter.FocusedNode == first, "Scrolling stole focus or ignored its target.");
+        ui.HandleGamepadState(neutral with { LeftStick = new InputPoint(1, 0) }, 5);
+        ui.HandleGamepadState(shortcut, 6);
+        Check(analog == 1 && shortcuts == 1 && action.GetGamepadShortcut() == null && ui.GamepadHintsVisible &&
+            ui.LastInputMethod == UiInputMethod.Gamepad, "Scope did not receive the shortcut or analog state.");
+        layer.PushModal(handle.InputRouter, new UiButtonNode());
+        ui.HandleGamepadState(neutral, 7);
+        ui.HandleGamepadState(shortcut, 8);
+        Check(shortcuts == 1 && ui.HasModalInputScope, "The parent shortcut fired through a modal.");
+        layer.PopTopModal(handle.InputRouter);
+        ui.HandleGamepadState(default, 9);
+        ui.HandleGamepadState(shortcut, 10);
+        Check(shortcuts == 1 && !ui.GamepadHintsVisible, "Reconnect repeated a held command.");
+        ui.KeyboardGamepadHintsEnabled = true;
+        ui.HandleGamepadState(neutral with { IsKeyboard = true }, 11);
+        ui.HandleGamepadState(shortcut with { IsKeyboard = true }, 12);
+        Check(shortcuts == 2 && ui.GamepadHintsUseKeyboard && ui.LastInputMethod == UiInputMethod.KeyboardGamepad,
+            "Keyboard hints did not follow the active input method.");
+        ui.NotifyPointerInput();
+        Check(!ui.GamepadHintsVisible && !ui.GamepadHintsUseKeyboard && ui.LastInputMethod == UiInputMethod.Pointer,
+            "Pointer input retained keyboard hints.");
     }
 
     internal static void Detach()

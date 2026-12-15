@@ -11,9 +11,24 @@ namespace WindEngine.UI.Input
         }
 
         public UiNavigationGroup Parent { get; }
-        internal UiNode LastFocusedNode { get; set; }
+        /// <summary>Set to null to forget the saved destination. Restoring focus also checks reachability.</summary>
+        public UiNode LastFocusedNode
+        {
+            get => lastFocusedNode;
+            set
+            {
+                if (value != null && !Contains(value))
+                {
+                    throw new ArgumentException("The node does not belong to this navigation group.", nameof(value));
+                }
 
-        internal bool Contains(UiNode node)
+                lastFocusedNode = value;
+            }
+        }
+
+        private UiNode lastFocusedNode;
+
+        public bool Contains(UiNode node)
         {
             for (UiNavigationGroup group = node?.Navigation.Group; group != null; group = group.Parent)
             {

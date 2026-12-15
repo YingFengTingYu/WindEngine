@@ -9,6 +9,42 @@ using WindEngine.UI.Overlays;
 
 internal static class UiRoutingTests
 {
+    internal static void ModalCommands()
+    {
+        using var driver = new HeadlessGraphicsDriver(new TestHost());
+        using var app = new TestApp(driver);
+        app.Initialize();
+        var ui = app.UI;
+        int background = 0;
+        var page = new UiPanelNode { CommandRequested = (_, _) => { background++; return true; } };
+        page.KeyDownReceived += (_, _) => background++;
+        var first = page.Add(new UiButtonNode());
+        var layer = page.Add(new UiModalLayerNode());
+        using var front = ui.AddScreenNode(page, null, null, _ => background++, null, null, null, null);
+        front.FocusDefault();
+        var router = front.InputRouter;
+        var dialog = new UiPanelNode();
+        var confirm = dialog.Add(new UiButtonNode());
+        layer.PushModal(router, dialog);
+        var neutral = new InputGamePadState(1, InputGamePadButtons.None, default);
+        ui.HandleGamepadState(neutral, 0);
+        ui.HandleGamepadState(neutral with { RightTrigger = 1 }, 1);
+        Check(ui.HandleKeyDown(KeyCode.Next), "The host received a modal page key.");
+        ui.HandleKeyUp(KeyCode.Next);
+        Check(router.HandleCommand(UiCommand.PageDown) && background == 0 && router.FocusedNode == confirm,
+            "A shortcut escaped from the focused dialog.");
+
+        layer.PushModal(router, new UiPanelNode());
+        Check(router.HandleCommand(UiCommand.PageDown) && background == 0, "An empty dialog leaked PageDown.");
+        Check(ui.HandleBackButtonPress() && router.FocusedNode == confirm, "Back did not close only the top dialog.");
+        Check(ui.HandleKeyDown(KeyCode.Escape) && !layer.HasModal && router.FocusedNode == first && background == 0,
+            "Cancel did not restore focus without reaching the page.");
+
+        first.CommandRequested = (_, _) => { layer.PushModal(router, dialog); return false; };
+        Check(router.HandleCommand(UiCommand.PageDown) && background == 0 && router.FocusedNode == confirm,
+            "A callback opened a dialog but the old command continued to bubble.");
+    }
+
     internal static void Detach()
     {
         using var driver = new HeadlessGraphicsDriver(new TestHost());

@@ -527,6 +527,7 @@ void RunGraphics2D()
 
 void RunUiRouting()
 {
+    Run("Modal boundaries contain keyboard and gamepad commands and allow dismissal", UiRoutingTests.ModalCommands);
     Run("Screen and root registrations survive callbacks, closure and reuse", UiRoutingTests.RegistrationLifetime);
     Run("Direct ScreenRoot controls receive native composition and committed text", UiEditingTests.DirectScreenInput);
     Run("Only the active root owns native composition and caret geometry", UiEditingTests.CrossRootTextInput);

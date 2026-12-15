@@ -43,8 +43,13 @@ public sealed class UiInputRouter
     internal Func<bool> RequestTextFocus { get; set; }
     internal Func<UiNode> PageProvider { get; set; }
     internal UiNode Page => PageProvider == null ? RootNode : PageProvider();
+    internal UiNode Modal => UiInputScope.FindModal(Page);
     internal UiNode ActiveScope => focus.ActiveScope;
-    internal UiNode GetValidFocus() => focus.GetValidFocus();
+    internal UiNode GetValidFocus()
+    {
+        var node = focus.GetValidFocus();
+        return node != null && Modal is { } modal && !modal.ContainsNode(node) ? null : node;
+    }
     internal void OnFocusChanged() => drag.FocusChanged();
     internal bool IsInputReachable(UiNode node) => UiInputScope.IsReachable(RootNode, node);
     internal IReadOnlyDictionary<int, UiPoint> ActiveTouchPositions => captures.ActiveTouchPositions;
@@ -186,9 +191,15 @@ public sealed class UiInputRouter
     {
         SetFocusVisible(true);
         if (drag.HandleDragCommand(command) || popups.HandleCommand(command)) return true;
+        var modal = Modal;
         var target = GetValidFocus();
         if (target?.RouteCommand(this, command) == true) return true;
+        if (modal != Modal) return true;
+        return DispatchCommand(command, navigationScope, target) || modal != null;
+    }
 
+    private bool DispatchCommand(UiCommand command, UiNode navigationScope, UiNode target)
+    {
         switch (command)
         {
             case UiCommand.MoveLeft:
@@ -215,18 +226,18 @@ public sealed class UiInputRouter
     {
         SetFocusVisible(true);
         if (popups.HandleKeyDown(key)) return true;
-        return (GetValidFocus() ?? RootNode).RouteKeyDown(this, key);
+        return (GetValidFocus() ?? Modal ?? RootNode).RouteKeyDown(this, key);
     }
 
     public bool HandleKeyUp(KeyCode key)
     {
         SetFocusVisible(true);
-        return (GetValidFocus() ?? RootNode).RouteKeyUp(this, key);
+        return (GetValidFocus() ?? Modal ?? RootNode).RouteKeyUp(this, key);
     }
 
     public bool HandleTextInput(TextCharacter character)
     {
         SetFocusVisible(true);
-        return (GetValidFocus() ?? RootNode).RouteTextInput(this, character);
+        return (GetValidFocus() ?? Modal ?? RootNode).RouteTextInput(this, character);
     }
 }

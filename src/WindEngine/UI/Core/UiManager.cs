@@ -305,7 +305,7 @@ namespace WindEngine.UI.Core
                 return false;
             }
 
-            if (root == ScreenRoot && root.InputRouter.GetValidFocus() is not UiTextInputNode)
+            if (root == ScreenRoot && root.InputRouter.Modal == null && root.InputRouter.GetValidFocus() is not UiTextInputNode)
             {
                 var registration = screens.Focused;
                 registration?.KeyDownReceived?.Invoke(key);
@@ -339,7 +339,7 @@ namespace WindEngine.UI.Core
                 return false;
             }
 
-            if (root == ScreenRoot && root.InputRouter.GetValidFocus() is not UiTextInputNode)
+            if (root == ScreenRoot && root.InputRouter.Modal == null && root.InputRouter.GetValidFocus() is not UiTextInputNode)
             {
                 var registration = screens.Focused;
                 registration?.KeyCharReceived?.Invoke(character);

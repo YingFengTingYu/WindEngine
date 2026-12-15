@@ -586,15 +586,21 @@ namespace WindEngine.UI.Core
 
         internal bool RouteCommand(UiInputRouter inputRouter, UiCommand command)
         {
-            UiNode current = this;
-            while (current != null)
+            UiNode modal = inputRouter.Modal;
+            if (modal != null && !modal.ContainsNode(this)) return false;
+            for (UiNode current = this; current != null; current = current.Parent)
             {
-                if (current.OnCommand(inputRouter, command))
+                if (current.OnCommand(inputRouter, command) || modal != inputRouter.Modal)
                 {
                     return true;
                 }
 
-                current = current.Parent;
+                if (current == modal)
+                {
+                    // The owning layer handles dismissal, but other commands stop at the dialog.
+                    return command is UiCommand.Back or UiCommand.Cancel &&
+                        current.Parent is UiModalLayerNode layer && layer.OnCommand(inputRouter, command);
+                }
             }
 
             return false;
@@ -602,6 +608,7 @@ namespace WindEngine.UI.Core
 
         internal bool RouteKeyDown(UiInputRouter inputRouter, KeyCode key)
         {
+            UiNode modal = inputRouter.Modal;
             UiNode current = this;
             while (current != null)
             {
@@ -611,6 +618,8 @@ namespace WindEngine.UI.Core
                     return true;
                 }
 
+                if (modal != inputRouter.Modal) return true;
+                if (current == modal) break;
                 current = current.Parent;
             }
 
@@ -619,6 +628,7 @@ namespace WindEngine.UI.Core
 
         internal bool RouteKeyUp(UiInputRouter inputRouter, KeyCode key)
         {
+            UiNode modal = inputRouter.Modal;
             UiNode current = this;
             while (current != null)
             {
@@ -628,6 +638,8 @@ namespace WindEngine.UI.Core
                     return true;
                 }
 
+                if (modal != inputRouter.Modal) return true;
+                if (current == modal) break;
                 current = current.Parent;
             }
 
@@ -636,6 +648,7 @@ namespace WindEngine.UI.Core
 
         internal bool RouteTextInput(UiInputRouter inputRouter, TextCharacter character)
         {
+            UiNode modal = inputRouter.Modal;
             UiNode current = this;
             while (current != null)
             {
@@ -645,6 +658,8 @@ namespace WindEngine.UI.Core
                     return true;
                 }
 
+                if (modal != inputRouter.Modal) return true;
+                if (current == modal) break;
                 current = current.Parent;
             }
 

@@ -56,8 +56,9 @@ internal sealed class UiKeyboardRouter(UiRoot root)
         }
 
         var registration = root.Registration;
-        root.RaiseKeyDown(key);
-        if (registration != root.Registration) return true;
+        var modal = InputRouter.Modal;
+        if (modal == null) root.RaiseKeyDown(key);
+        if (registration != root.Registration || modal != InputRouter.Modal) return true;
         bool handled = InputRouter.HandleKeyDown(key);
         UpdateHeldRepeatKey(key, handled);
         if (!handled && command.HasValue)
@@ -71,7 +72,7 @@ internal sealed class UiKeyboardRouter(UiRoot root)
             }
         }
 
-        return handled;
+        return handled || modal != null;
     }
 
     internal void KeyUp(KeyCode key)
@@ -103,7 +104,7 @@ internal sealed class UiKeyboardRouter(UiRoot root)
         }
 
         var registration = root.Registration;
-        root.RaiseKeyChar(character);
+        if (InputRouter.Modal == null) root.RaiseKeyChar(character);
         if (registration == root.Registration) InputRouter.HandleTextInput(character);
     }
 

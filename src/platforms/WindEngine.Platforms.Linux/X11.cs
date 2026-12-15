@@ -52,6 +52,23 @@ internal static unsafe partial class X11
         int x, int y, out int resultX, out int resultY, out nuint child);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int XDisplayWidth(nint display, int screen);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int XDisplayHeight(nint display, int screen);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SizeHints
+    {
+        internal nint Flags;
+        internal int X, Y;
+        private fixed int Remaining[15];
+    }
+
+    internal static void SetStartupPosition(nint display, nuint window, int x, int y)
+    {
+        SizeHints hints = new() { Flags = 1 << 2, X = x, Y = y }; // PPosition
+        XSetWMNormalHints(display, window, &hints);
+    }
+
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    private static extern void XSetWMNormalHints(nint display, nuint window, SizeHints* hints);
+
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern nuint XCreateSimpleWindow(nint display, nuint parent, int x, int y, uint width, uint height, uint borderWidth, nuint border, nuint background);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int XSelectInput(nint display, nuint window, nint mask);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] internal static extern int XMapWindow(nint display, nuint window);

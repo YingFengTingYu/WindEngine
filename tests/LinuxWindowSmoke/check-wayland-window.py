@@ -6,6 +6,23 @@ import sys
 import tempfile
 
 args = sys.argv[1:]
+if args[0] == "--displays":
+    _, fixture, *client = args
+    for name, expectation in (("fixture-2x", "--display-second"), ("unplugged-output", "--display-missing")):
+        server_socket, client_socket = socket.socketpair()
+        with server_socket, client_socket, subprocess.Popen(
+                [fixture, str(server_socket.fileno()), expectation], pass_fds=(server_socket.fileno(),)) as server:
+            server_socket.close()
+            try:
+                env = dict(os.environ, WAYLAND_SOCKET=str(client_socket.fileno()))
+                subprocess.run([*client, "--wayland-display", name], env=env,
+                               pass_fds=(client_socket.fileno(),), check=True, timeout=12)
+                if server.wait(timeout=5):
+                    raise RuntimeError("Wayland output fixture failed")
+            finally:
+                if server.poll() is None:
+                    server.terminate()
+    sys.exit(0)
 desktop_gl = args[0] in ("--gl", "--host-gl")
 auto_vulkan = args[0] == "--host-auto-vk"
 vulkan = args[0] == "--host-vk"

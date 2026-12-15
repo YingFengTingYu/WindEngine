@@ -32,8 +32,16 @@ internal sealed unsafe partial class WaylandWindow
         public readonly uint Name = name;
         public int Width, Height, Transform, Scale = 1;
         public int PendingWidth, PendingHeight, PendingTransform, PendingScale = 1;
-        public void Commit() => (Width, Height, Transform, Scale) =
-            (PendingWidth, PendingHeight, PendingTransform, PendingScale);
+        public int Refresh, PendingRefresh;
+        public string Label, Description, PendingLabel, PendingDescription;
+        public readonly HashSet<LinuxDisplayMode> Modes = new();
+        public IReadOnlyList<LinuxDisplayMode> SnapshotModes = Array.Empty<LinuxDisplayMode>();
+        public void Commit()
+        {
+            (Width, Height, Transform, Scale, Refresh, Label, Description) =
+                (PendingWidth, PendingHeight, PendingTransform, PendingScale, PendingRefresh, PendingLabel, PendingDescription);
+            if (SnapshotModes.Count != Modes.Count) SnapshotModes = Array.AsReadOnly(Modes.ToArray());
+        }
     }
 
     private static readonly nint* OutputListener = Listener(
@@ -41,8 +49,8 @@ internal sealed unsafe partial class WaylandWindow
         OutputModeAddress,
         OutputDoneAddress,
         OutputScaleAddress,
-        IgnoreOutputLabelAddress,
-        IgnoreOutputLabelAddress);
+        OutputNameThunk.Address,
+        OutputDescriptionThunk.Address);
     // wl_surface is currently bound at <= v4. The only events at this version are enter/leave.
     private static readonly nint* WlSurfaceListener = Listener(
         SurfaceEnterOutputAddress,
@@ -71,6 +79,22 @@ internal sealed unsafe partial class WaylandWindow
         }
         if (changed) ChooseOutput();
     }
+
+    internal IReadOnlyList<LinuxDisplay> GetDisplays() =>
+        Array.AsReadOnly(outputs.Values.Where(item => item.Width > 0 && item.Height > 0)
+            .OrderBy(item => item.Name)
+            .Select(item => new LinuxDisplay(item.Label, item.Description, null, null,
+                new(item.Width, item.Height, RefreshHz(item.Refresh)), null, item.SnapshotModes)).ToArray());
+
+    private nint FindOutput(string name)
+    {
+        foreach (var (proxy, output) in outputs)
+            if (outputGlobals.ContainsKey(output.Name) && string.Equals(output.Label, name, StringComparison.Ordinal))
+                return proxy;
+        return 0;
+    }
+
+    private static double? RefreshHz(int millihertz) => millihertz > 0 ? millihertz / 1000.0 : null;
 
     private void ChooseOutput()
     {
@@ -220,19 +244,30 @@ internal sealed unsafe partial class WaylandWindow
     private static void OutputMode(nint handle, nint proxy, uint flags, int width, int height, int refresh)
     {
         var owner = Owner(handle);
-        if ((flags & 1) == 0 || width <= 0 || height <= 0 || !owner.outputs.TryGetValue(proxy, out var output)) return;
-        (output.PendingWidth, output.PendingHeight) = (width, height);
+        if (width <= 0 || height <= 0 || !owner.outputs.TryGetValue(proxy, out var output)) return;
+        if (output.Modes.Count < 1024) output.Modes.Add(new(width, height, RefreshHz(refresh)));
+        if ((flags & 1) != 0)
+            (output.PendingWidth, output.PendingHeight, output.PendingRefresh) = (width, height, refresh);
         if (wl_proxy_get_version(proxy) < 2) { output.Commit(); owner.ChooseOutput(); }
     }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void IgnoreOutputLabelCallback(nint handle, nint proxy, nint label);
-    private static nint IgnoreOutputLabelAddress => IgnoreOutputLabelThunk.Address;
-    private static class IgnoreOutputLabelThunk
+    private delegate void OutputLabelCallback(nint handle, nint proxy, nint label);
+    private static class OutputNameThunk
     {
-        private static readonly IgnoreOutputLabelCallback Handler = IgnoreOutputLabel;
+        private static readonly OutputLabelCallback Handler = static (handle, proxy, label) =>
+        {
+            if (Owner(handle).outputs.TryGetValue(proxy, out var item)) item.PendingLabel = Marshal.PtrToStringUTF8(label);
+        };
         internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
     }
-    private static void IgnoreOutputLabel(nint handle, nint proxy, nint label) { }
+    private static class OutputDescriptionThunk
+    {
+        private static readonly OutputLabelCallback Handler = static (handle, proxy, label) =>
+        {
+            if (Owner(handle).outputs.TryGetValue(proxy, out var item)) item.PendingDescription = Marshal.PtrToStringUTF8(label);
+        };
+        internal static readonly nint Address = Marshal.GetFunctionPointerForDelegate(Handler);
+    }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void OutputScaleCallback(nint handle, nint proxy, int scale);
     private static nint OutputScaleAddress => OutputScaleThunk.Address;

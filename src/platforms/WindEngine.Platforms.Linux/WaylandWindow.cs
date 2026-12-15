@@ -159,7 +159,26 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
             CreateAppearanceExtensions();
             SendString(2, options.Title);
             SendString(3, options.ApplicationId);
-            if (options.StartFullScreen) SetFullScreen(true);
+            if (options.StartFullScreen)
+            {
+                nint target = 0;
+                if (!string.IsNullOrEmpty(options.StartupDisplayName))
+                {
+                    RefreshOutputs();
+                    synced = false;
+                    sync = New(display, 0, Protocol.Callback, 1);
+                    Listen(sync, SyncListener);
+                    var elapsed = Stopwatch.StartNew();
+                    while (!synced)
+                    {
+                        int remaining = 250 - (int)elapsed.ElapsedMilliseconds;
+                        if (remaining <= 0) break;
+                        Pump(remaining);
+                    }
+                    if (synced) target = FindOutput(options.StartupDisplayName);
+                }
+                RequestFullScreen(true, target);
+            }
             _ = MarshalRequest(surface, 6); // First commit has no buffer.
             WaitUntil(() => Configured || CloseRequested, "initial Wayland window configure");
             if (!Configured) throw new InvalidOperationException("The Wayland compositor closed the window before configuring it.");
@@ -172,11 +191,10 @@ internal sealed unsafe partial class WaylandWindow : IDisposable
         }
     }
 
-    public void SetFullScreen(bool enabled)
-    {
-        nint output = 0; // Null lets the compositor select the output.
-        _ = MarshalRequest(toplevel, enabled ? 11u : 12u, enabled ? &output : null);
-    }
+    public void SetFullScreen(bool enabled) => RequestFullScreen(enabled, 0);
+
+    private void RequestFullScreen(bool enabled, nint output)
+        => _ = MarshalRequest(toplevel, enabled ? 11u : 12u, enabled ? &output : null);
 
     // Prepare/read/cancel must be paired even if poll times out or fails. This also keeps
     // the main queue safe when a graphics driver has its own Wayland queues.

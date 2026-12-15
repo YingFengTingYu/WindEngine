@@ -31,6 +31,8 @@ public sealed record LinuxWindowOptions
     public LinuxWindowSystem WindowSystem { get; init; }
     public GraphicsBackend Backend { get; init; } = GraphicsBackend.Auto;
     public bool StartFullScreen { get; init; }
+    /// <summary>Optional session output name for startup fullscreen. A missing name uses the default output.</summary>
+    public string StartupDisplayName { get; init; }
     public bool AllowGles2Fallback { get; init; } = true;
     public bool EnableAudio { get; init; } = true;
     public bool EnableMicrophone { get; init; } = true;
@@ -124,8 +126,14 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         root = X11.XRootWindow(display, screen);
         width = nativeWidth = options.Width;
         height = nativeHeight = options.Height;
-        window = X11.XCreateSimpleWindow(display, root, 0, 0, (uint)width, (uint)height, 0, 0, 0);
+        var preferred = options.StartFullScreen && !string.IsNullOrEmpty(options.StartupDisplayName)
+            ? X11Displays.Enumerate(display, root, screen).FirstOrDefault(item =>
+                string.Equals(item.DeviceName, options.StartupDisplayName, StringComparison.Ordinal))
+            : null;
+        window = X11.XCreateSimpleWindow(display, root, preferred?.X ?? 0, preferred?.Y ?? 0,
+            (uint)width, (uint)height, 0, 0, 0);
         if (window == 0) throw new InvalidOperationException("Cannot create an X11 window.");
+        if (preferred is { X: int x, Y: int y }) X11.SetStartupPosition(display, window, x, y);
         monitors = new X11Monitors(display, root, window, screen);
         wmProtocols = X11.XInternAtom(display, "WM_PROTOCOLS", 0);
         wmDelete = X11.XInternAtom(display, "WM_DELETE_WINDOW", 0);
@@ -376,6 +384,14 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         X11.XResizeWindow(display, window, (uint)width, (uint)height);
         X11.XFlush(display);
     }
+    /// <summary>Gets a snapshot of active outputs on the running host thread.</summary>
+    public IReadOnlyList<LinuxDisplay> GetDisplays()
+    {
+        VerifyOwner();
+        if (wayland != null) return wayland.GetDisplays();
+        return display == 0 ? Array.Empty<LinuxDisplay>() : X11Displays.Enumerate(display, root, screen);
+    }
+
     public void SetFullScreen(bool fullScreen)
     {
         VerifyOwner();

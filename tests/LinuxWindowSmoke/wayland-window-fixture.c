@@ -30,6 +30,7 @@ static int typing_stage;
 static struct wl_resource *fractional_scale;
 static int32_t viewport_width, viewport_height;
 static struct wl_resource *normal_output, *scaled_output;
+static bool display_test, expects_second;
 static int current_scale = 1, scaled_frames;
 static bool scaled_pointer_sent;
 static struct wl_resource *pending_buffer, *frame_callback;
@@ -412,9 +413,10 @@ static void scale_bind(struct wl_client *c, void *data, uint32_t version, uint32
     if (large) scaled_output = out; else normal_output = out;
     wl_output_send_geometry(out, large ? 1280 : 0, 0, 300, 150, WL_OUTPUT_SUBPIXEL_UNKNOWN,
         "WindEngine", "Fixture", large ? WL_OUTPUT_TRANSFORM_90 : WL_OUTPUT_TRANSFORM_NORMAL);
-    wl_output_send_mode(out, WL_OUTPUT_MODE_CURRENT, large ? 1920 : 1280, large ? 1080 : 800, 60000);
+    wl_output_send_mode(out, WL_OUTPUT_MODE_CURRENT, large ? 1920 : 1280, large ? 1080 : 800, display_test ? (large ? 59940 : 0) : 60000);
     wl_output_send_scale(out, large ? 2 : 1);
     wl_output_send_name(out, large ? "fixture-2x" : "fixture-1x");
+    wl_output_send_description(out, large ? "Fixture output 2" : "Fixture output 1");
     wl_output_send_done(out);
 }
 
@@ -854,7 +856,14 @@ static void set_app_id(struct wl_client *c, struct wl_resource *res, const char 
     (void)c; (void)res; assert(!strcmp(value, "org.windengine.smoke")); app_id = true;
 }
 static void set_fullscreen(struct wl_client *c, struct wl_resource *res, struct wl_resource *output) {
-    (void)c; (void)res; assert(!output && !requested_fullscreen); requested_fullscreen = true;
+    (void)c; (void)res;
+    assert(!requested_fullscreen);
+    if (display_test) {
+        assert(normal_output && scaled_output);
+        assert(output == (expects_second ? scaled_output : NULL));
+        puts(expects_second ? "PASS compositor: fullscreen targeted output 2" : "PASS compositor: missing name used default");
+    } else assert(!output);
+    requested_fullscreen = true;
 }
 static void unset_fullscreen(struct wl_client *c, struct wl_resource *res) {
     (void)c; (void)res; assert(requested_fullscreen && !ever_unset && phase >= 1); ever_unset = true;
@@ -941,7 +950,13 @@ int main(int argc, char **argv) {
         assert(typing_timer); wl_event_source_timer_update(typing_timer, 20);
     }
     rendering = clipboard_test || ime_test || scale_test || typing_test || host_test || (argc == 3 && !strcmp(argv[2], "--egl"));
-    if (argc == 2 || rendering) assert(wl_global_create(display, &xdg_wm_base_interface, 1, NULL, bind_shell));
+    display_test = argc == 3 && (!strcmp(argv[2], "--display-second") || !strcmp(argv[2], "--display-missing"));
+    expects_second = display_test && !strcmp(argv[2], "--display-second");
+    if (display_test) {
+        assert(wl_global_create(display, &wl_output_interface, 4, NULL, scale_bind));
+        assert(wl_global_create(display, &wl_output_interface, 4, &display_test, scale_bind));
+    }
+    if (argc == 2 || rendering || display_test) assert(wl_global_create(display, &xdg_wm_base_interface, 1, NULL, bind_shell));
     if (rendering) assert(wl_display_init_shm(display) == 0);
     if (host_test || clipboard_test || ime_test || scale_test || typing_test) assert(wl_global_create(display, &wl_seat_interface, 8, NULL, bind_seat));
     assert(wl_client_create(display, atoi(argv[1])));

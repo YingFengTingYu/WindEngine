@@ -135,7 +135,7 @@ if (args is ["--wayland-host"] or ["--wayland-host-gl"] or ["--wayland-host-vk"]
     return;
 }
 
-if (args is ["--wayland-window-smoke"] or ["--wayland-no-shell"] or ["--wayland-egl-smoke"] or ["--wayland-gl-smoke"])
+if (args is ["--wayland-window-smoke"] or ["--wayland-no-shell"] or ["--wayland-egl-smoke"] or ["--wayland-gl-smoke"] or ["--wayland-display", _])
 {
     bool missingShell = args[0] == "--wayland-no-shell";
     try
@@ -143,8 +143,21 @@ if (args is ["--wayland-window-smoke"] or ["--wayland-no-shell"] or ["--wayland-
         using var window = new WaylandWindow(new LinuxWindowOptions
         {
             Title = "WindEngine 窗口", ApplicationId = "org.windengine.smoke",
-            Width = 320, Height = 200, StartFullScreen = true
+            Width = 320, Height = 200, StartFullScreen = true,
+            StartupDisplayName = args is ["--wayland-display", var name] ? name : null
         });
+        if (args is ["--wayland-display", _])
+        {
+            var displays = window.GetDisplays();
+            var scaled = displays.Single(item => item.DeviceName == "fixture-2x");
+            var normal = displays.Single(item => item.DeviceName == "fixture-1x");
+            if (displays.Count != 2 || scaled.Description != "Fixture output 2" ||
+                scaled.CurrentMode != new LinuxDisplayMode(1920, 1080, 59.94) ||
+                normal.CurrentMode.RefreshRate != null || scaled.X != null || scaled.Y != null ||
+                scaled.IsPrimary != null || !scaled.Modes.Contains(scaled.CurrentMode))
+                throw new InvalidOperationException("Wayland output metadata did not match the two advertised outputs.");
+            Console.WriteLine("PASS client: two output names, exact 59.94 Hz, unknown refresh and non-global coordinates");
+        }
         if (missingShell || !window.Configured || !window.FullScreen || !window.Activated ||
             window.Width != 320 || window.Height != 200)
             throw new InvalidOperationException("Invalid initial configure or size fallback.");

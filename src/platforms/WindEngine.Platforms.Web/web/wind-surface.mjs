@@ -1631,7 +1631,7 @@ export function createBrowserSurface(getWasmHeapU8) {
     }
 
     let reportedTextInputOcclusion = 0;
-    function reportTextInputOcclusion() {
+    function measureTextInputOcclusion() {
         const viewport = window.visualViewport;
         let occlusion = 0;
         if (textInputEnabled) {
@@ -1650,6 +1650,11 @@ export function createBrowserSurface(getWasmHeapU8) {
             }
             if (rect.height > 0) occlusion = Math.round(clamp(rect.bottom - keyboardTop, 0, rect.height) * surfaceHeight / rect.height);
         }
+        return occlusion;
+    }
+
+    function reportTextInputOcclusion() {
+        const occlusion = measureTextInputOcclusion();
         if (reportedTextInputOcclusion === occlusion || !inputHost) return;
         reportedTextInputOcclusion = occlusion;
         inputHost.invokeMethodAsync('UpdateTextInputOcclusion', occlusion).catch(() => {});
@@ -2763,7 +2768,15 @@ export function createBrowserSurface(getWasmHeapU8) {
                 } else if (event.button === 0 && event.isPrimary !== false) {
                     // A dismissed keyboard can leave its editor focused. Only a direct hit may reopen it.
                     const point = mapPointer(event);
-                    if (inputHost.invokeMethod('HitTestFocusedTextInput', point.x, point.y)) focusTextInputElement();
+                    if (inputHost.invokeMethod('HitTestFocusedTextInput', point.x, point.y)) {
+                        focusTextInputElement();
+                    } else if (event.pointerType === 'touch' &&
+                        (document.activeElement === textInputElement || document.activeElement === imeElement) &&
+                        measureTextInputOcclusion() === 0) {
+                        // Android Back can hide the IME without blurring its editor. Chromium can show it
+                        // again on touchend. Release DOM focus only, keeping the engine's selection intact.
+                        canvas.focus({ preventScroll: true });
+                    }
                 }
             } catch {}
             try {

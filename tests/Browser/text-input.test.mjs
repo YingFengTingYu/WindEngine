@@ -38,6 +38,48 @@ test('a dismissed keyboard only reopens for a primary press on the active editor
     assert.deepEqual(hits, [['HitTestFocusedTextInput', 380, 200], ['HitTestFocusedTextInput', 100, 200]]);
 });
 
+test('Android touchend cannot revive a dismissed keyboard when the textarea kept focus', t => {
+    const keyboard = Object.assign(new EventTarget(), {
+        boundingRect: { height: 0 },
+        show() { shows++; },
+    });
+    let shows = 0;
+    let refresh;
+    t.mock.method(globalThis, 'navigator', () => ({ virtualKeyboard: keyboard }), { getter: true });
+    const { surface, input, canvas } = createInputSurface(t, {
+        invokeMethod: (name, x) => name === 'HitTestFocusedTextInput' && x === 100,
+        async invokeMethodAsync() {},
+    }, { ontouchstart: null, requestAnimationFrame(callback) { refresh = callback; return 0; } });
+    surface.audio.unlock = () => {};
+    for (const element of [canvas, input]) element.focus = () => { document.activeElement = element; };
+    function tap(clientX) {
+        for (const type of ['pointerdown', 'pointerup', 'touchend']) {
+            canvas.dispatchEvent(Object.assign(new Event(type, { cancelable: true }),
+                { pointerType: 'touch', pointerId: 1, clientX, clientY: 200, button: 0, isPrimary: true }));
+        }
+    }
+
+    surface.setTextInputEnabled(true, { text: 'draft', selectionCaret: 3, selectionAnchor: 3 });
+    keyboard.boundingRect = { left: 0, right: 800, top: 400, bottom: 600, height: 200 };
+    refresh();
+    tap(300);
+    assert.equal(document.activeElement, input, 'A visible keyboard stays available while interacting with the canvas');
+
+    // Android Back can close the IME without a blur. The next tap may precede the pending animation frame.
+    keyboard.boundingRect = { height: 0 };
+    keyboard.dispatchEvent(new Event('geometrychange'));
+    assert.equal(document.activeElement, input);
+    tap(300);
+    assert.equal(document.activeElement, canvas, 'Chromium must not see a focused editable on touchend');
+    refresh();
+    tap(300);
+    assert.equal(shows, 1);
+    tap(100);
+    assert.equal(document.activeElement, input);
+    assert.equal(shows, 2);
+    assert.deepEqual([input.value, input.selectionStart, input.selectionEnd], ['draft', 3, 3]);
+});
+
 test('keyboard coverage follows the visible canvas in drawable pixels across editor switches', t => {
     const heights = [];
     const viewport = Object.assign(new EventTarget(), { scale: 1, offsetTop: 20, height: 250 });

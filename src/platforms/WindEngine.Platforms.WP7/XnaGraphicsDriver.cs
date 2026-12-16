@@ -82,6 +82,7 @@ namespace WindEngine.Platforms.WP7
                 if (drawMode == Replace) state = BlendState.Opaque;
                 else if (drawMode == (int)DrawMode.Normal || drawMode == (int)DrawMode.Additive)
                     state = BlendState.AlphaBlend;
+                else if (drawMode == (int)DrawMode.SourceAlphaDestinationAlpha) state = owner.destinationAlpha;
                 else if (drawMode == (int)DrawMode.Multiply) state = owner.multiply;
                 else if (drawMode == (int)DrawMode.Screen) state = owner.screen;
                 else throw new NotSupportedException("Unsupported XNA draw mode " + drawMode);
@@ -101,7 +102,9 @@ namespace WindEngine.Platforms.WP7
                 var mapping = Context.GetTargetTransform(CurrentTargets);
                 for (int i = 0; i < numTriangles; i++)
                 {
-                    if (owner.count == owner.batch.Length) owner.FlushDraws();
+                    // This RGB equation reads destination alpha. Finish both passes of every
+                    // triangle before a potentially overlapping triangle can read the target.
+                    if (owner.count == owner.batch.Length || state == owner.destinationAlpha) owner.FlushDraws();
                     ref var triangle = ref vertices[i];
                     for (int j = 0; j < 3; j++)
                     {
@@ -145,6 +148,8 @@ namespace WindEngine.Platforms.WP7
             };
 
         private const ColorWriteChannels Rgb = ColorWriteChannels.Red | ColorWriteChannels.Green | ColorWriteChannels.Blue;
+        private readonly BlendState destinationAlpha = Channels(Blend.One, Blend.DestinationAlpha, Rgb);
+        private readonly BlendState squaredAlpha = Channels(Blend.SourceAlpha, Blend.DestinationAlpha, ColorWriteChannels.Alpha);
         private readonly BlendState multiply = Channels(Blend.DestinationColor, Blend.InverseSourceAlpha, Rgb);
         private readonly BlendState overAlpha = Channels(Blend.One, Blend.InverseSourceAlpha, ColorWriteChannels.Alpha);
         private readonly BlendState screen = new BlendState
@@ -304,6 +309,7 @@ namespace WindEngine.Platforms.WP7
             if ((rasterizerMode != RenderRasterizerMode.Default && rasterizerMode != RenderRasterizerMode.Scissor) ||
                 (sortMode != RenderSortMode.Deferred && sortMode != RenderSortMode.Immediate) ||
                 (drawMode != (int)DrawMode.Normal && drawMode != (int)DrawMode.Additive &&
+                    drawMode != (int)DrawMode.SourceAlphaDestinationAlpha &&
                     drawMode != (int)DrawMode.Multiply && drawMode != (int)DrawMode.Screen))
                 throw new NotSupportedException("Unsupported XNA frame state.");
             scissorFrame = rasterizerMode == RenderRasterizerMode.Scissor;
@@ -325,10 +331,10 @@ namespace WindEngine.Platforms.WP7
             effect.Texture = texture;
             effect.CurrentTechnique.Passes[0].Apply();
             graphics.DrawUserPrimitives(PrimitiveType.TriangleList, batch, 0, count / 3);
-            if (blending == multiply)
+            if (blending == multiply || blending == destinationAlpha)
             {
                 // Multiply RGB never reads destination alpha, so whole batches can share this pass.
-                graphics.BlendState = overAlpha;
+                graphics.BlendState = blending == multiply ? overAlpha : squaredAlpha;
                 graphics.DrawUserPrimitives(PrimitiveType.TriangleList, batch, 0, count / 3);
             }
             count = 0;
@@ -351,6 +357,8 @@ namespace WindEngine.Platforms.WP7
             screen.Dispose();
             multiply.Dispose();
             overAlpha.Dispose();
+            destinationAlpha.Dispose();
+            squaredAlpha.Dispose();
             scissor.Dispose();
             foreach (var image in new List<Surface>(images)) image.Dispose();
         }

@@ -5,6 +5,8 @@
         <_LegacyPlatform>$(MSBuildThisFileDirectory)WindEngine.Platforms.Windows.Legacy.csproj</_LegacyPlatform>
         <_LegacyRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../'))</_LegacyRoot>
         <_LegacyStage>$(_LegacyRoot)artifacts/windows-legacy</_LegacyStage>
+        <!-- WindEngine.Build consumes these settings when its NuGet targets are imported. -->
+        <WindEngineAppIconPlatform Condition="'$(WindEngineAppIconPlatform)' == ''">windows</WindEngineAppIconPlatform>
         <!-- Keep mouse coordinates and the D3D9 back buffer in device pixels on high DPI desktops. -->
         <ApplicationManifest Condition="'$(OutputType)' == 'WinExe' and '$(ApplicationManifest)' == '' and '$(NoWin32Manifest)' != 'true'">$(MSBuildThisFileDirectory)Windows.Legacy.manifest</ApplicationManifest>
         <!-- Only the conversion inputs use Release. Debug emits a shared Span temporary in ClipTriangles. -->
@@ -39,6 +41,12 @@
         <None Include="$(MSBuildThisFileDirectory)Support/LICENSE.DotNet.txt"
               Link="licenses/DotNet/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
+    <Target Name="CheckLegacyIconBuilder" BeforeTargets="PrepareForBuild"
+            Condition="'$(DesignTimeBuild)' != 'true' and '$(OutputType)' != 'Library' and
+                       '$(WindEngineAppIconSource)$(WindEngineAppIconBackground)$(WindEngineAppIconForeground)' != ''">
+        <Error Condition="'$(_WindHasAppIcon)' != 'true' or '$(ApplicationIcon)' == ''"
+               Text="Reference WindEngine.Build to compile WindEngineAppIcon inputs into the Windows executable." />
+    </Target>
     <Target Name="BuildWindowsLegacyLibraries" BeforeTargets="ResolveAssemblyReferences"
             Condition="'$(DesignTimeBuild)' != 'true' and '$(MSBuildProjectFullPath)' == '$(_LegacyPlatform)'">
         <Error Condition="'$(OS)' != 'Windows_NT'" Text="The Windows.Legacy backend requires Windows with .NET Framework 3.5." />

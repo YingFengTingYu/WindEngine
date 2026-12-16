@@ -60,6 +60,10 @@ static class Program
 
 在同一 STA 线程上创建窗口并运行。可以在 `Initialize` 中通过 `host.Context` 创建纹理、加载资源，在 `Shutdown` 中释放它们。固定步长更新使用 `FrameScheduler`，每次更新末尾清除未消费的输入事件。需要捕获短按时在 `UpdateFrame` 中轮询 `TryDequeueInputEvent`。窗口失焦时释放按键并产生重置事件。调用 `Exit()` 会在当前回调结束后请求关闭。
 
+## 应用图标
+
+入口项目通过 `PackageReference` 引用对应版本的 `WindEngine.Build`，并设置 `PrivateAssets="all"`。设置 `WindEngineAppIconSource` 指向一张图片，或同时提供 `WindEngineAppIconBackground` 和 `WindEngineAppIconForeground`。在这些设置之后导入 `Windows.Legacy.targets`，平台默认选择 `windows`。WindPack 在构建时生成多尺寸 ICO，编译器把图标嵌入 EXE。窗口默认使用 EXE 图标，本地应用无需另带 ICO。若要覆盖图标，可设置窗体的 `Icon` 属性并自行管理替换图标的生命周期。
+
 ## 运行引擎应用
 
 继承 `WindEngine.App.Application` 的游戏可以直接把构造函数交给宿主。下面的 `MyGame` 代表自己的游戏类，构造函数接收 `AppHostServices` 并调用基类构造函数。

@@ -21,6 +21,7 @@ namespace WindEngine.Platforms.Windows.Legacy
         private readonly WindowTextInput textInput = new();
         private readonly System.Windows.Forms.Timer timer = new() { Interval = 1 };
         private readonly Stopwatch clock = new();
+        private readonly Icon executableIcon;
         private readonly FrameScheduler scheduler;
         private readonly int logicalWidth, logicalHeight;
         private Func<AppHostServices, GameApplication> factory;
@@ -43,6 +44,14 @@ namespace WindEngine.Platforms.Windows.Legacy
             if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
             Text = title;
+            // Use the executable's icon (including WindPack's multi-size ICO) by default.
+            // A caller can still set Form.Icon and retains ownership of that replacement.
+            string executable = System.Windows.Forms.Application.ExecutablePath;
+            if (!executable.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                executableIcon = System.Drawing.Icon.ExtractAssociatedIcon(executable);
+                if (executableIcon != null) Icon = executableIcon;
+            }
             logicalWidth = width;
             logicalHeight = height;
             AutoScaleMode = AutoScaleMode.None;
@@ -397,7 +406,8 @@ namespace WindEngine.Platforms.Windows.Legacy
                 ReleaseGraphics();
                 timer.Dispose();
             }
-            base.Dispose(disposing);
+            try { base.Dispose(disposing); }
+            finally { if (disposing) executableIcon?.Dispose(); }
         }
     }
 }

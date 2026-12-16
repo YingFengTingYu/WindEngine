@@ -42,6 +42,8 @@ internal static class Program
 
         host.Initialize += () =>
         {
+            Check(host.Icon != null && SendMessage(host.WindowHandle, 0x7f, (IntPtr)1, IntPtr.Zero) != IntPtr.Zero,
+                "Executable icon was not assigned to the window");
             var driver = host.Context.GraphicsDriver;
             Check(driver is D3D9GraphicsDriver && host.IsRenderThread, "Expected D3D9 on the STA thread");
             tile = driver.CreateImage(4, 4);

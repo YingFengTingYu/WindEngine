@@ -5,7 +5,9 @@
     </PropertyGroup>
     <Import Project="$(_WindPhoneRoot)build/AssetFiles.targets" Condition="'$(WindEngineAssetFilesImported)' != 'true'" />
     <ItemGroup>
-        <None Include="$(_WindPhoneRoot)assets/compiled/*.catalog;$(_WindPhoneRoot)assets/compiled/*.bundle"
+        <!-- A complete game output can already contain the engine and its shared bundles. -->
+        <None Condition="'$(WindEnginePhoneAssets)' == '' or !Exists('$(WindEnginePhoneAssets)/engine.catalog')"
+              Include="$(_WindPhoneRoot)assets/compiled/*.catalog;$(_WindPhoneRoot)assets/compiled/*.bundle"
               Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <None Condition="'$(WindEnginePhoneAssets)' != ''"
               Include="$(WindEnginePhoneAssets)/*.catalog;$(WindEnginePhoneAssets)/*.bundle"

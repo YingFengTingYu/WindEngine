@@ -63,6 +63,17 @@ if ($IconSource) {
     try { & $makeIcons -Destination $stage -Source "$stage.master.png" }
     finally { Remove-Item -LiteralPath "$stage.master.png" }
 }
+# The smoke package is fully offline. Read its catalogs with the same Core used by WindPack.
+$null = [Reflection.Assembly]::LoadFrom("$root/tools/WindEngine.Pack/bin/Release/net10.0/WindEngine.dll")
+foreach ($catalog in Get-ChildItem -LiteralPath "$stage/wind-assets" -Filter '*.catalog') {
+    $source = $catalog.OpenRead()
+    try { $data = [WindEngine.Assets.Catalog.AssetMetadata]::ReadCatalog($source) }
+    finally { $source.Dispose() }
+    foreach ($item in $data.Bundles) {
+        $file = [IO.FileInfo]::new("$stage/wind-assets/$($item.Hash).bundle")
+        if (!$file.Exists -or $file.Length -ne $item.Length) { throw "Missing or truncated bundle $file for $catalog" }
+    }
+}
 # Keep incremental builds comparable even when the icons and stream are generated again.
 $archive = [IO.Compression.ZipFile]::Open("$stage.xap", [IO.Compression.ZipArchiveMode]::Create)
 try {

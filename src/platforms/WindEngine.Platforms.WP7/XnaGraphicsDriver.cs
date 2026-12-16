@@ -12,7 +12,7 @@ using Targets = WindEngine.Graphics.Rendering.RenderTargetBinding;
 namespace WindEngine.Platforms.WP7
 {
     /// <summary>WindEngine 2D triangle batches submitted directly to the XNA 4 Reach device.</summary>
-    public sealed partial class XnaGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IMultisampleRenderTargetDriver
+    public sealed partial class XnaGraphicsDriver : PhoneMeshDriver, IGraphicsDriver, IMultisampleRenderTargetDriver
     {
         private sealed class Surface : DeviceImage
         {
@@ -48,6 +48,8 @@ namespace WindEngine.Platforms.WP7
                 owner.graphics.SetRenderTarget(next);
                 owner.target = next;
             }
+
+            internal void CheckSample(Image image) => ValidateSample(image);
 
             public override void Clear(Color color)
             {
@@ -260,7 +262,7 @@ namespace WindEngine.Platforms.WP7
         {
             ValidateReachSize(width, height);
             return new Surface(this, new RenderTarget2D(graphics, width, height, false,
-                SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents));
+                SurfaceFormat.Color, DepthFormat.Depth16, 0, RenderTargetUsage.PreserveContents));
         }
 
         DeviceImage IMultisampleRenderTargetDriver.TryCreateMultisampleRenderTarget(int width, int height)
@@ -374,6 +376,7 @@ namespace WindEngine.Platforms.WP7
             count = 0;
             if (target != null) graphics.SetRenderTarget(null);
             graphics.Textures[0] = null;
+            ReleaseMeshes();
             effect.Dispose();
             screen.Dispose();
             multiply.Dispose();

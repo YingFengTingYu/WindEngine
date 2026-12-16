@@ -72,6 +72,7 @@ namespace WindEngine.Platforms.WP7
             manager = new GraphicsDeviceManager(this)
             {
                 GraphicsProfile = GraphicsProfile.Reach,
+                PreferredDepthStencilFormat = DepthFormat.Depth16,
                 PreferredBackBufferWidth = 800,
                 PreferredBackBufferHeight = 480,
                 SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight,

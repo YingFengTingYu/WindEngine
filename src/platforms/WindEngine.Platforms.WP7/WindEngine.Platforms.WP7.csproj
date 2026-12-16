@@ -5,6 +5,7 @@
         <ILBackportProfile>Core.wp7.json</ILBackportProfile>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Remove="Backport/**/*.cs" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" ReferenceOutputAssembly="false"
                           BuildReference="false" SkipGetTargetFrameworkProperties="true" />
     </ItemGroup>

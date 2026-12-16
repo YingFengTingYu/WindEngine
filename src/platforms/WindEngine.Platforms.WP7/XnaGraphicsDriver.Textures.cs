@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Textures;
 using WindEngine.Textures.Layout;
+using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Platforms.WP7
 {
@@ -26,8 +27,50 @@ namespace WindEngine.Platforms.WP7
         private static SurfaceFormat? FormatFor(string encoding) => encoding switch
         {
             "rgba8888" => SurfaceFormat.Color,
+            // WindEngine names packed words high bit first. XNA names channels in memory order.
+            "rgb565" => SurfaceFormat.Bgr565,
+            "argb4444" => SurfaceFormat.Bgra4444,
+            "argb1555" => SurfaceFormat.Bgra5551,
             _ => null
         };
+
+        private static void ReadPacked(Texture2D texture, Rect region, int[] pixels)
+        {
+            string encoding = texture.Format switch
+            {
+                SurfaceFormat.Bgr565 => "rgb565",
+                SurfaceFormat.Bgra4444 => "argb4444",
+                SurfaceFormat.Bgra5551 => "argb1555",
+                _ => throw new NotSupportedException("This texture cannot be read as RGBA.")
+            };
+            int size = region.Width * region.Height;
+            var bytes = new byte[size * 2];
+            texture.GetData(0, Area(region), bytes, 0, bytes.Length);
+            var rgba = new byte[size * 4];
+            PixelConverter.DecodePackedPixels(encoding, new ReadOnlySpan<byte>(bytes), new Span<byte>(rgba));
+            System.Buffer.BlockCopy(rgba, 0, pixels, 0, rgba.Length);
+        }
+
+        // Mutable images can receive arbitrary RGBA edits, including alpha on a 565 texture.
+        private Texture2D Promote(Surface surface, Rect region)
+        {
+            var old = surface.Texture;
+            int width = old.Width, height = old.Height;
+            var next = new Texture2D(graphics, width, height, false, SurfaceFormat.Color);
+            try
+            {
+                if (region.Width != width || region.Height != height)
+                {
+                    var pixels = new int[width * height];
+                    ReadDeviceImage(surface, new Rect(0, 0, width, height), pixels);
+                    next.SetData(pixels);
+                }
+            }
+            catch { next.Dispose(); throw; }
+            surface.Texture = next;
+            old.Dispose();
+            return next;
+        }
 
         public bool SupportsAssetTexture(string encoding, IList<AssetMip> mips)
         {

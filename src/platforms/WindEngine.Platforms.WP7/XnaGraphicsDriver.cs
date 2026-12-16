@@ -16,7 +16,7 @@ namespace WindEngine.Platforms.WP7
     {
         private sealed class Surface : DeviceImage
         {
-            internal readonly Texture2D Texture;
+            internal Texture2D Texture;
             internal Surface(XnaGraphicsDriver owner, Texture2D texture)
                 : base(owner, texture.Width, texture.Height, texture is RenderTarget2D)
             {
@@ -196,11 +196,22 @@ namespace WindEngine.Platforms.WP7
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
             ValidateReachSize(width, height);
-            if (format != PixelFormat.kPixelFormat_RGB565) throw new NotSupportedException(format.ToString());
+            SurfaceFormat native = format switch
+            {
+                PixelFormat.kPixelFormat_RGB565 => SurfaceFormat.Bgr565,
+                PixelFormat.kPixelFormat_RGBA4444 => SurfaceFormat.Bgra4444,
+                PixelFormat.kPixelFormat_RGBA5551 => SurfaceFormat.Bgra5551,
+                _ => throw new NotSupportedException(format.ToString())
+            };
             if (pixels.Length < width * height) throw new ArgumentException(nameof(pixels));
-            var result = CreateImage(width, height);
-            try { SetImageData(result, null, pixels.ToArray()); return result; }
-            catch { result.Dispose(); throw; }
+            var words = pixels.Slice(0, width * height).ToArray();
+            int shift = native == SurfaceFormat.Bgra4444 ? 4 : native == SurfaceFormat.Bgra5551 ? 1 : 0;
+            if (shift != 0)
+                for (int i = 0; i < words.Length; i++)
+                    words[i] = (ushort)((words[i] >> shift) | (words[i] << (16 - shift)));
+            var resource = new Texture2D(graphics, width, height, false, native);
+            try { resource.SetData(words); return new Surface(this, resource); }
+            catch { resource.Dispose(); throw; }
         }
 
         public DeviceImage CreateRenderTarget(int width, int height)
@@ -223,13 +234,16 @@ namespace WindEngine.Platforms.WP7
         {
             int length = checked(region.Width * region.Height);
             var pixels = data.Length >= length ? data : new int[length];
-            ForTransfer(image).GetData(0, Area(region), pixels, 0, length);
+            var resource = ForTransfer(image);
+            if (resource.Format == SurfaceFormat.Color) resource.GetData(0, Area(region), pixels, 0, length);
+            else ReadPacked(resource, region, pixels);
             if (pixels != data) Array.Copy(pixels, data, data.Length);
         }
 
         protected override void WriteDeviceImage(DeviceImage image, Rect region, Array data)
         {
             var resource = ForTransfer(image);
+            if (resource.Format != SurfaceFormat.Color) resource = Promote((Surface)image, region);
             if (data is int[] packed)
                 resource.SetData(0, Area(region), packed, 0, region.Width * region.Height);
             else

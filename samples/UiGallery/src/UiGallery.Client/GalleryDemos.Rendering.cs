@@ -202,7 +202,7 @@ internal sealed partial class GalleryDemos
             g.DrawLine(bounds.X + 12, y, bounds.X + bounds.Width - 12, y);
             g.DrawLine(x, bounds.Y + 12, x, bounds.Y + bounds.Height - 12);
             g.SetColor(new Color(88, 155, 163));
-            g.DrawRectInside(new Rect(x - 64, y - 64, 128, 128));
+            g.DrawRect(new Rect(x - 64, y - 64, 128, 128));
             var transform = Transform2D.Identity;
             transform.Scale(.53f, .53f);
             transform.RotateDeg((float)angle.Value);

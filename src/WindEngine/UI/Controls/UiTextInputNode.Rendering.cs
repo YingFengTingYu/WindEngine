@@ -13,7 +13,7 @@ public partial class UiTextInputNode
         g.SetColor(Enabled ? FillColor : DisabledColor);
         g.FillRect(bounds);
         g.SetColor(HasError ? ErrorColor : IsFocused ? FocusColor : BorderColor);
-        g.DrawRectInside(bounds);
+        g.DrawRect(bounds);
         DrawDecorations(g);
         if (Font == null) return;
 

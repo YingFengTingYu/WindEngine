@@ -358,7 +358,7 @@ namespace WindEngine.UI.Controls
             }
 
             g.SetColor(IsFocusVisible ? FocusColor : new Color(24, 30, 38, 255));
-            g.DrawRectInside(bounds.ToRect());
+            g.DrawRect(bounds.ToRect());
             var run = GetTextRun();
             if (run == null)
             {

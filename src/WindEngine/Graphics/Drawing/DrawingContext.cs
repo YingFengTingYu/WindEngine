@@ -143,28 +143,15 @@ namespace WindEngine.Graphics.Drawing
         public void FillRect(Rect rect) =>
             Primitives.FillRect(rect);
 
-        /// <summary>Draws a rectangle outline with inclusive right and bottom edges.</summary>
-        /// <remarks>
-        /// The outermost column is <c>x + width</c> and the outermost row is <c>y + height</c>.
-        /// To outline an area of <c>w</c> by <c>h</c> pixels from the same origin,
-        /// pass <c>w - 1</c> and <c>h - 1</c> as <paramref name="width"/> and <paramref name="height"/>.
-        /// </remarks>
+        /// <summary>Draws a one-pixel outline inside the same bounds as <see cref="FillRect(int, int, int, int)"/>.</summary>
+        /// <remarks>The last column is <c>x + width - 1</c> and the last row is <c>y + height - 1</c>.</remarks>
         public void DrawRect(int x, int y, int width, int height) =>
             Primitives.DrawRect(x, y, width, height);
 
-        /// <summary>Draws an outline through the inclusive right and bottom edges of <paramref name="rect"/>.</summary>
-        /// <remarks>
-        /// The right edge is at <c>rect.X + rect.Width</c> and the bottom edge is at <c>rect.Y + rect.Height</c>.
-        /// Use <see cref="DrawRectInside(Rect)"/> to outline the same area as <see cref="FillRect(Rect)"/>.
-        /// </remarks>
+        /// <summary>Draws a one-pixel outline inside the same bounds as <see cref="FillRect(Rect)"/>.</summary>
+        /// <remarks>Empty rectangles are skipped. Each border pixel is drawn once.</remarks>
         public void DrawRect(Rect rect) =>
             Primitives.DrawRect(rect);
-
-        /// <summary>Draws an outline within the pixel bounds used by <see cref="FillRect(Rect)"/>.</summary>
-        /// <param name="bounds">The area to outline, with width and height given as pixel counts.</param>
-        /// <remarks>Empty bounds are skipped. An area one pixel wide or high is filled once.</remarks>
-        public void DrawRectInside(Rect bounds) =>
-            Primitives.DrawRectInside(bounds);
 
         public void ClearRect(int x, int y, int width, int height) =>
             Primitives.ClearRect(x, y, width, height);

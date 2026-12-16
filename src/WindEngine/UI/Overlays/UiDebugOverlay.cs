@@ -57,7 +57,7 @@ namespace WindEngine.UI.Overlays
             }
 
             g.SetColor(color);
-            g.DrawRectInside(rect);
+            g.DrawRect(rect);
         }
 
         private static void DrawLabel(DrawingContext g, Font font, UiNode node, UiRect bounds)

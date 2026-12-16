@@ -332,14 +332,14 @@ namespace WindEngine.UI.Scrolling
                 g.SetColor(ThumbColor);
                 g.FillRect(thumbRect.ToRect());
                 g.SetColor(IsFocusVisible || IsHovered || this.isDragging ? FocusColor : BorderColor);
-                g.DrawRectInside(thumbRect.ToRect());
+                g.DrawRect(thumbRect.ToRect());
             }
 
             if (IsFocusVisible)
             {
                 UiRect bounds = GetAbsoluteBounds();
                 g.SetColor(FocusColor);
-                g.DrawRectInside(bounds.ToRect());
+                g.DrawRect(bounds.ToRect());
             }
         }
 

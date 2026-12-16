@@ -15,7 +15,7 @@
 
 | 要查的 API | 预览与重载 |
 | --- | --- |
-| `Clear`、`ClearRect`、`FillRect`、`DrawRect`、`DrawRectInside`、`DrawLine`、`PolyFill` | [图元与清除](graphics-shapes)。区域调用可接收分开的整数参数或 `Rect`，其中 `DrawRectInside` 只接收 `Rect` |
+| `Clear`、`ClearRect`、`FillRect`、`DrawRect`、`DrawLine`、`PolyFill` | [图元与清除](graphics-shapes)。`ClearRect`、`FillRect` 和 `DrawRect` 都可接收分开的整数参数或 `Rect` |
 | `DrawImage`、`DrawImageF`、`DrawImageMirror`、`DrawImageRotatedF`、`DrawImageCel`、`DrawImageBox` | [贴图、图集与九宫格](graphics-images)。分别比较原尺寸、`srcRect`、`destRect`、翻转、旋转中心、线性帧号和行列 |
 | `BltMatrix`、`DrawImageMatrix`、`DrawImageTransform`、`DrawImageTransformHelper`、`Translate`、`SetScale`、`PushTransform`、`PopTransform` | [平移、缩放与矩阵](graphics-transforms)。`Translate` 支持整数与浮点参数 |
 | `DrawTriangleTex`、`DrawTrianglesTex`、`DrawTexturedQuad` | [贴图三角形与四边形](graphics-mesh-2d)。数组、Span 和显式绘制参数在该课说明 |

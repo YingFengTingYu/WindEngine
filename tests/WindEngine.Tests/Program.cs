@@ -515,6 +515,7 @@ Console.WriteLine($"PASS: {passed} scenarios on {System.Runtime.InteropServices.
 void RunGraphics2D()
 {
     Run("Ordered clipped command geometry, state, UVs and matrices", GraphicsDrawingTests.Commands);
+    Run("Rectangle outlines cover each border pixel once within the fill bounds", GraphicsDrawingTests.RectangleOutlines);
     Run("CPU buffers, device locks, nested atlas uploads and invalidation", ImageTransferTests.Run);
     Run("Locked upload rescaling rolls back and retries on the same texture", ImageTransferTests.ScaleAndRetry);
     Run("Image frame sequences recompute independently of explicit maps and delays", ImageTransferTests.Animation);

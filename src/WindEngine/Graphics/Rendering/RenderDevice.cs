@@ -285,12 +285,22 @@ namespace WindEngine.Graphics.Rendering
         public abstract void Clear(Color color);
         public abstract void ClearRect(Rect rect);
         public abstract void FillRect(Rect rect, Color color, int drawMode);
+        /// <summary>Draws a one-pixel outline inside the bounds of <paramref name="rect"/>.</summary>
         public virtual void DrawRect(Rect rect, Color color, int drawMode)
         {
-            FillRect(new Rect(rect.X, rect.Y, rect.Width + 1, 1), color, drawMode);
-            FillRect(new Rect(rect.X, rect.Y + rect.Height, rect.Width + 1, 1), color, drawMode);
-            FillRect(new Rect(rect.X, rect.Y + 1, 1, rect.Height - 1), color, drawMode);
-            FillRect(new Rect(rect.X + rect.Width, rect.Y + 1, 1, rect.Height - 1), color, drawMode);
+            if (rect.IsEmpty())
+                return;
+
+            if (rect.Width <= 2 || rect.Height <= 2)
+            {
+                FillRect(rect, color, drawMode);
+                return;
+            }
+
+            FillRect(new Rect(rect.X, rect.Y, rect.Width, 1), color, drawMode);
+            FillRect(new Rect(rect.X, rect.Y + rect.Height - 1, rect.Width, 1), color, drawMode);
+            FillRect(new Rect(rect.X, rect.Y + 1, 1, rect.Height - 2), color, drawMode);
+            FillRect(new Rect(rect.X + rect.Width - 1, rect.Y + 1, 1, rect.Height - 2), color, drawMode);
         }
         public abstract void DrawLine(double startX, double startY, double endX, double endY, Color color, int drawMode, bool antiAlias);
         public abstract void Blt(Image image, int x, int y, Rect srcRect, Color color, int drawMode);

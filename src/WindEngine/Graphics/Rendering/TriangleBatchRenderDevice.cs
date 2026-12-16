@@ -19,13 +19,6 @@ internal abstract class TriangleBatchRenderDevice : RenderDevice
         Span<TriVertex> quad = stackalloc TriVertex[4] { new(x0, y0), new(x1, y0), new(x0, y1), new(x1, y1) };
         SubmitTexturedQuad(null, quad, color, mode, 0, 0, true);
     }
-    public override void DrawRect(Rect r, Color c, int mode)
-    {
-        Solid(new Rect(r.X, r.Y, r.Width + 1, 1), c, mode);
-        Solid(new Rect(r.X, r.Y + r.Height, r.Width + 1, 1), c, mode);
-        Solid(new Rect(r.X, r.Y + 1, 1, r.Height - 1), c, mode);
-        Solid(new Rect(r.X + r.Width, r.Y + 1, 1, r.Height - 1), c, mode);
-    }
     public override void DrawLine(double x0, double y0, double x1, double y1, Color color, int mode, bool antiAlias)
     {
         float dx = (float)(x1 - x0), dy = (float)(y1 - y0), length = MathF.Sqrt(dx * dx + dy * dy);

@@ -40,7 +40,7 @@ internal sealed partial record GraphicsLab
         Example(nameof(DrawingContext.WriteString), "文本区域宽度", (g, frame) =>
         {
             int width = 145 + (int)(frame.Amount * 275);
-            g.DrawRectInside(new Rect(22, 62, width, 51));
+            g.DrawRect(new Rect(22, 62, width, 51));
             g.WriteString("居中 ^FFBF5B^ 信标 ^oldclr^", 22, 96, width, justification: 0);
         }),
         Example(nameof(DrawingContext.DrawStringColor), "水平位置", (g, frame) =>
@@ -53,7 +53,7 @@ internal sealed partial record GraphicsLab
         {
             int width = 120 + (int)(frame.Amount * 300);
             int height = g.GetWordWrappedHeight(width, Paragraph);
-            g.DrawRectInside(new Rect(20, 18, width, height));
+            g.DrawRect(new Rect(20, 18, width, height));
             g.WriteWordWrapped(new Rect(20, 18, width, height), Paragraph);
             g.SetFont(frame.SmallFont);
             g.DrawString($"{width} × {height} px", 24, 217);
@@ -142,7 +142,7 @@ internal sealed partial record GraphicsLab
         Example(nameof(DrawingContext.SetClipRect), "裁剪框水平位置", (g, frame) =>
         {
             var clip = new Rect(26 + (int)(frame.Amount * 245), 41, 170, 141);
-            g.DrawRectInside(clip);
+            g.DrawRect(clip);
             g.SetClipRect(clip);
             g.DrawImage(frame.Texture, 55, 75, 370, 88);
         }),
@@ -151,9 +151,9 @@ internal sealed partial record GraphicsLab
             var first = new Rect(123, 20, 222, 181);
             var second = new Rect(20 + (int)(frame.Amount * 267), 60, 170, 140);
             g.SetColor(Mint);
-            g.DrawRectInside(first);
+            g.DrawRect(first);
             g.SetColor(Gold);
-            g.DrawRectInside(second);
+            g.DrawRect(second);
             g.SetClipRect(first);
             g.ClipRect(second);
             g.DrawImage(frame.Texture, 42, 51, 386, 135);
@@ -161,7 +161,7 @@ internal sealed partial record GraphicsLab
         Example(nameof(DrawingContext.ClearClipRect), "右半段解除裁剪", (g, frame) =>
         {
             var clip = new Rect(145, 45, 190, 104);
-            g.DrawRectInside(clip);
+            g.DrawRect(clip);
             g.SetClipRect(clip);
             if (frame.Amount >= .5f)
                 g.ClearClipRect();

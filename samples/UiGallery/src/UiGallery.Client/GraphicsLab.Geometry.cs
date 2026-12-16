@@ -18,14 +18,6 @@ internal sealed partial record GraphicsLab
             g.SetColor(Gold);
             g.DrawRect(rectangle);
         }),
-        Example(nameof(DrawingContext.DrawRectInside), "矩形宽度", (g, frame) =>
-        {
-            var rectangle = frame.Centered(40 + (int)(frame.Amount * 310), 92);
-            g.SetColor(new Color(42, 96, 91));
-            g.FillRect(rectangle);
-            g.SetColor(Mint);
-            g.DrawRectInside(rectangle);
-        }),
         Example(nameof(DrawingContext.DrawLine), "终点高度", (g, frame) =>
             g.DrawLine(50, MidY, Width - 50, 20 + (int)(frame.Amount * 190))),
         Example(nameof(DrawingContext.PolyFill), "顶点凹入程度", (g, frame) =>
@@ -70,7 +62,7 @@ internal sealed partial record GraphicsLab
     [
         Example(nameof(DrawingContext.Translate), "水平位移", (g, frame) =>
         {
-            g.DrawRectInside(new Rect(50, 70, 72, 72));
+            g.DrawRect(new Rect(50, 70, 72, 72));
             g.Translate(frame.Amount * 300, 0f);
             g.DrawImage(frame.Texture, 50, 70);
         }),

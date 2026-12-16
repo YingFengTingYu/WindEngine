@@ -21,13 +21,6 @@ public sealed class CommandRecorder : RenderDevice
         [new(rect.X, rect.Y), new(rect.X + rect.Width, rect.Y + rect.Height)], Color.Transparent, 0, 0, 0, false, true);
     public override void FillRect(Rect r, Color color, int mode) =>
         FillRect(new FRect(r.X, r.Y, r.Width, r.Height), color, mode);
-    public override void DrawRect(Rect r, Color color, int mode)
-    {
-        FillRect(new Rect(r.X, r.Y, r.Width + 1, 1), color, mode);
-        FillRect(new Rect(r.X, r.Y + r.Height, r.Width + 1, 1), color, mode);
-        FillRect(new Rect(r.X, r.Y + 1, 1, r.Height - 1), color, mode);
-        FillRect(new Rect(r.X + r.Width, r.Y + 1, 1, r.Height - 1), color, mode);
-    }
     public override void DrawLine(double x, double y, double endX, double endY, Color color, int mode, bool antiAlias) =>
         Record(null, [new((float)x, (float)y), new((float)endX, (float)endY)], color, mode, 0, 0, true);
     public override void Blt(Image image, int x, int y, Rect src, Color color, int mode) =>

@@ -1,10 +1,10 @@
 ## 在一个目标上画图
 
-`FillRect` 填充像素区域，`DrawRect` 的右边和下边落在 `x + width` 与 `y + height`，`DrawRectInside` 把描边收进 `FillRect` 对应的像素区域。需要把边框和填充叠在同一区域时，选 `DrawRectInside`。
+`FillRect` 填充整个矩形，`DrawRect` 沿矩形内侧画一圈 1 像素宽的边框。给填充加边框时，先调用 `FillRect`，再换颜色，用同一个 `Rect` 调用 `DrawRect`。
 
-试着把 `Rect(10, 20, 4, 3)` 画在 1 倍画布上。填充会占据横向 10 到 13、纵向 20 到 22。`DrawRect` 的最右列会到 14，最下行到 23。做一格贴一格的棋盘时，多出来的那一行一列就可能压到邻格。
+在 1 倍画布上，`Rect(10, 20, 4, 3)` 占据横向 10 到 13、纵向 20 到 22 的区域。边框的最右列是 13，最下行是 22。空矩形会跳过，宽或高只有 1 像素时，整条线只画一次。
 
-<!-- graphics: FillRect, DrawRect, DrawRectInside -->
+<!-- graphics: FillRect, DrawRect -->
 
 `DrawLine` 接收两个整数端点。`PolyFill` 按数组顺序连接顶点。凸多边形可以传 `convex: true`，凹多边形走扫描转换。传入的 `numVertices` 只计算数组中要使用的部分。在 `PolyFill` 的预览里从左向右拖动，可以把底边推成凹口。
 

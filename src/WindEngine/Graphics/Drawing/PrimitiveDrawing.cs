@@ -25,42 +25,26 @@ namespace WindEngine.Graphics.Drawing
             FillRect(rect.X, rect.Y, rect.Width, rect.Height);
         }
 
-        /// <summary>Draws a rectangle outline with inclusive right and bottom edges.</summary>
-        /// <remarks>
-        /// The outermost column is <c>x + width</c> and the outermost row is <c>y + height</c>.
-        /// To outline an area of <c>w</c> by <c>h</c> pixels from the same origin,
-        /// pass <c>w - 1</c> and <c>h - 1</c> as <paramref name="width"/> and <paramref name="height"/>.
-        /// </remarks>
         public void DrawRect(int x, int y, int width, int height)
         {
-            FillRect(x, y, width + 1, 1);
-            FillRect(x, y + height, width + 1, 1);
-            FillRect(x, y + 1, 1, height - 1);
-            FillRect(x + width, y + 1, 1, height - 1);
+            if (width <= 0 || height <= 0)
+                return;
+
+            if (width <= 2 || height <= 2)
+            {
+                FillRect(x, y, width, height);
+                return;
+            }
+
+            FillRect(x, y, width, 1);
+            FillRect(x, y + height - 1, width, 1);
+            FillRect(x, y + 1, 1, height - 2);
+            FillRect(x + width - 1, y + 1, 1, height - 2);
         }
 
-        /// <summary>Draws an outline through the inclusive right and bottom edges of <paramref name="rect"/>.</summary>
-        /// <remarks>
-        /// The right edge is at <c>rect.X + rect.Width</c> and the bottom edge is at <c>rect.Y + rect.Height</c>.
-        /// Use <see cref="DrawRectInside(Rect)"/> to outline the same area as <see cref="FillRect(Rect)"/>.
-        /// </remarks>
         public void DrawRect(Rect rect)
         {
             DrawRect(rect.X, rect.Y, rect.Width, rect.Height);
-        }
-
-        /// <summary>Draws an outline within the pixel bounds used by <see cref="FillRect(Rect)"/>.</summary>
-        /// <param name="bounds">The area to outline, with width and height given as pixel counts.</param>
-        /// <remarks>Empty bounds are skipped. An area one pixel wide or high is filled once.</remarks>
-        public void DrawRectInside(Rect bounds)
-        {
-            if (bounds.IsEmpty())
-                return;
-
-            if (bounds.Width == 1 || bounds.Height == 1)
-                FillRect(bounds);
-            else
-                DrawRect(bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
         }
 
         public void ClearRect(int x, int y, int width, int height)

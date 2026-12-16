@@ -150,7 +150,7 @@ namespace WindEngine.UI.Containers
             if (DrawBorder && BorderColor.Alpha > 0)
             {
                 g.SetColor(BorderColor);
-                g.DrawRectInside(bounds.ToRect());
+                g.DrawRect(bounds.ToRect());
             }
         }
 

@@ -377,7 +377,7 @@ namespace WindEngine.UI.Controls
             g.SetColor(!Enabled ? DisabledColor : IsHovered || pressedPointer.HasValue ? HoverColor : FillColor);
             g.FillRect(boxRect.ToRect());
             g.SetColor(IsFocusVisible ? FocusColor : BorderColor);
-            g.DrawRectInside(boxRect.ToRect());
+            g.DrawRect(boxRect.ToRect());
             if (IsChecked)
             {
                 DrawCheck(g, localBoxRect);

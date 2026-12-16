@@ -51,6 +51,43 @@ internal static class GraphicsDrawingTests
         Check(driver.ReadArgb(target).All(p => p == 0));
     }
 
+    public static void RectangleOutlines()
+    {
+        var driver = TestGraphics.Create(new TestHost(8, 8));
+        using var render = new RenderContext(driver);
+        using var scope = render.BorrowGraphics();
+        DrawingContext g = scope.Graphics;
+        g.SetColor(new Color(255, 255, 255, 128));
+
+        foreach (var (width, height) in new[] { (4, 3), (2, 4), (4, 2), (1, 4), (4, 1), (1, 1), (0, 4), (4, 0), (-1, 3), (3, -1) })
+        {
+            Rect rect = new(2, 2, width, height);
+            g.Clear(Color.Transparent);
+            g.DrawRect(rect);
+            CheckOutline(rect);
+            g.Clear(Color.Transparent);
+            g.DrawRect(rect.X, rect.Y, width, height);
+            CheckOutline(rect);
+            g.Clear(Color.Transparent);
+            g.RenderDevice.DrawRect(rect, g.Color, (int)g.DrawMode);
+            CheckOutline(rect);
+        }
+
+        void CheckOutline(Rect rect)
+        {
+            Rect interior = new Rect(rect).Inflate(-1, -1);
+            var pixels = driver.ReadFrame();
+            for (int y = 0; y < 8; y++)
+            for (int x = 0; x < 8; x++)
+            {
+                bool border = rect.Contains(x, y) && !interior.Contains(x, y);
+                int alpha = pixels[y * 8 + x] >>> 24;
+                if (alpha != (border ? 128 : 0))
+                    throw new InvalidOperationException($"Outline {rect} at ({x}, {y}) has alpha {alpha}.");
+            }
+        }
+    }
+
     public static void PolygonParity()
     {
         var driver = TestGraphics.Create(new TestHost());
@@ -121,7 +158,7 @@ internal static class GraphicsDrawingTests
         g.SetScale(2, 1, 14, 11);
         g.DrawImage(sprite, 14, 11, new Rect(1, 0, 4, 5));
         g.SetColor(new Color(100, 200, 80, 128));
-        g.DrawRectInside(new Rect(0, 17, 23, 4));
+        g.DrawRect(new Rect(0, 17, 23, 4));
         g.DrawLine(-6, 19, 26, 28);
         g.ClearRect(1, 17, 3, 2);
         g.Translate(.5f, .5f);

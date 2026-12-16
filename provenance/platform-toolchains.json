@@ -1,6 +1,6 @@
 {
     "switch": {
-        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx.git",
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx_old.git",
         "commit": "2fac67549650a080379267f7315963eff13d0634",
         "framework": "10.0.11",
         "requirements": [
@@ -12,7 +12,7 @@
         ]
     },
     "iosLegacy": {
-        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx.git",
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx_old.git",
         "commit": "95a842d2303b9dc768d97a455b90c23558c7d330",
         "sdk": "iPhoneOS9.3.sdk",
         "deploymentTarget": "7.0",
@@ -42,7 +42,7 @@
         ]
     },
     "visionOS": {
-        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx.git",
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx_old.git",
         "branch": "codex/visionos",
         "commit": "4782643f670134e334814f7e8db61fb4657c6432",
         "framework": "11.0.0",

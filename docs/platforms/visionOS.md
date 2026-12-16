@@ -12,7 +12,7 @@ visionOS 使用的输入、音频、无障碍、系统交互和原生语音源�
 
 ```sh
 git clone --single-branch --branch codex/visionos --depth 1 \
-  https://github.com/YingFengTingYu/NativeAOT_libnx.git ../NativeAOT_libnx
+  https://github.com/YingFengTingYu/NativeAOT_libnx_old.git ../NativeAOT_libnx
 python3 ../NativeAOT_libnx/ports/apple/build.py
 xcrun simctl list devices available
 export VISION_SIM='<Apple Vision Pro 模拟器 UDID>'
@@ -20,7 +20,7 @@ xcrun simctl bootstatus "$VISION_SIM" -b
 python3 ../NativeAOT_libnx/ports/visionos/smoke.py --device "$VISION_SIM"
 ```
 
-[运行时移植说明](https://github.com/YingFengTingYu/NativeAOT_libnx/blob/4782643f670134e334814f7e8db61fb4657c6432/ports/visionos/README.md) 介绍了两个目标和独立测试。运行时从源代码构建 ILCompiler、CoreLib、GC 和原生系统库，并复用 .NET 11 iOS ARM64 框架包中的其余托管 IL。它使用自己的发布流程，不需要向系统 .NET SDK 注册工作负载或 RID。请保留 `net11.0` 框架名，通过 `WindVisionTarget` 选平台。
+[运行时移植说明](https://github.com/YingFengTingYu/NativeAOT_libnx_old/blob/4782643f670134e334814f7e8db61fb4657c6432/ports/visionos/README.md) 介绍了两个目标和独立测试。运行时从源代码构建 ILCompiler、CoreLib、GC 和原生系统库，并复用 .NET 11 iOS ARM64 框架包中的其余托管 IL。它使用自己的发布流程，不需要向系统 .NET SDK 注册工作负载或 RID。请保留 `net11.0` 框架名，通过 `WindVisionTarget` 选平台。
 
 ## 启动示例
 

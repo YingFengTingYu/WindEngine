@@ -81,7 +81,7 @@
     }
   ],
   "libnxRuntime": {
-    "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx",
+    "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx_old",
     "commit": "2fac67549650a080379267f7315963eff13d0634"
   }
 }

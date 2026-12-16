@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.GamerServices;
 using WindEngine.App;
@@ -7,8 +8,28 @@ using WindEngine.Input;
 namespace WindEngine.Platforms.WP7
 {
     // The phone Guide owns a modal editor and returns a whole string, including an empty one.
-    internal sealed class PhoneTextInput : ITextInputEditHandler, ISoftwareKeyboardHandler
+    internal sealed class PhoneTextInput : ITextInputEditHandler, ISoftwareKeyboardHandler, IAsyncClipboardHandler
     {
+        // Phone 7.1 forbids Clipboard.GetText. Retain in-game paste even if the shell denies a write.
+        private string localText = string.Empty;
+        public string GetClipboardText() => localText;
+        public void SetClipboardText(string text) => TrySetClipboardTextAsync(text);
+
+        public Task<bool> TrySetClipboardTextAsync(string text)
+        {
+            localText = text ?? string.Empty;
+            try
+            {
+                System.Windows.Clipboard.SetText(localText);
+                return Task.FromResult(true);
+            }
+            catch (Exception e) when (e is System.Security.SecurityException or InvalidOperationException or NotSupportedException)
+            {
+                // Cut must not delete the selection when the system rejected the write.
+                return Task.FromResult(false);
+            }
+        }
+
         private TextInputState state;
         private bool requested;
         private int session;

@@ -4,6 +4,25 @@ This experimental platform builds as `wp71` against the phone SDK assemblies. `X
 
 The platform compiles directly against Windows Phone 7.1 references with unsafe code disabled. It references the ordinary Core project as a build input and sets `<ILBackportTarget>wp7</ILBackportTarget>`. ILBackport builds the unmodified .NET 10 library under the host's intermediate directory, resolves its dependencies from restore and converts the assembly. Only the converted copy grants this XNA host access to internal drawing APIs. The phone driver reads triangle vertices through the generated indexed accessor.
 
+## Hosting an application
+
+Use `XnaGame` for a drawing callback, or derive from `XnaApplicationGame` to run an existing `WindEngine.App.Application`. Set the XAP entry point to your public game class and pass the supplied services to the application constructor.
+
+```csharp
+using WindEngine.App;
+using WindEngine.Platforms.WP7;
+
+public sealed class PhoneGame : XnaApplicationGame
+{
+    protected override Application CreateApplication(AppHostServices services)
+        => new MyApplication(services);
+}
+```
+
+`XnaHost` owns the graphics device, input and presentation. The application owns its render context and runs one `Tick` per active XNA draw. The host forwards activation changes, exits on Back or an application exit request, and disposes the application before releasing audio and graphics.
+
+The application receives `TitleContainer.OpenStream` for packaged resources, the current UI language, isolated storage for user data and settings, and two game-thread PCM queues for effects and music. Include the catalogs and bundles under `wind-assets/` in the XAP. Background preparation and scheduled PCM output are unavailable. `Core.wp7.json` exports the inline array layout of `InputGamePadFrame` for separately converted input consumers.
+
 ## Build on Windows
 
 Install PowerShell 7 and the .NET 10 SDK. Supply the Windows Phone 7.1 SDK reference assemblies, including the XNA 4 phone libraries, in one directory. See `Phone.props` for the required files.

@@ -9,8 +9,45 @@ using WindEngine.Input;
 
 namespace WindEngine.Platforms.WP7
 {
+    /// <summary>A drawing-only game. The host owns the render context and opens each frame.</summary>
+    public abstract class XnaGame : XnaHost
+    {
+        public RenderContext Context { get; private set; }
+
+        protected virtual void LoadGraphics() { }
+        protected virtual void UnloadGraphics() { }
+        protected abstract void DrawGame(DrawingContext graphics);
+
+        protected sealed override void LoadGame(XnaGraphicsDriver driver)
+        {
+            Context = new RenderContext(driver);
+            LoadGraphics();
+        }
+
+        protected sealed override void DrawFrame(TimeSpan elapsed)
+        {
+            var driver = Context.GraphicsDriver;
+            var screen = Context.BorrowGraphics();
+            try
+            {
+                driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+                try { DrawGame(screen.Graphics); }
+                finally { driver.EndFrame(); }
+            }
+            finally { screen.Dispose(); }
+        }
+
+        protected sealed override void UnloadGame()
+        {
+            var context = Context;
+            if (context == null) return;
+            try { UnloadGraphics(); }
+            finally { Context = null; context.Dispose(); }
+        }
+    }
+
     /// <summary>XNA owns the device, back buffer, frame clock and presentation.</summary>
-    public abstract class XnaGame : Game, IGraphicsDriverHost
+    public abstract class XnaHost : Game, IGraphicsDriverHost
     {
         private readonly GraphicsDeviceManager manager;
         private readonly PhoneInput input = new();
@@ -18,7 +55,9 @@ namespace WindEngine.Platforms.WP7
         private int threadId;
         private bool accepting;
 
-        protected XnaGame()
+        private XnaGraphicsDriver driver;
+
+        protected XnaHost()
         {
             manager = new GraphicsDeviceManager(this)
             {
@@ -31,7 +70,6 @@ namespace WindEngine.Platforms.WP7
             TargetElapsedTime = TimeSpan.FromTicks(333333);
         }
 
-        public RenderContext Context { get; private set; }
         public IInputSource Input => input;
         public IntPtr WindowHandle => IntPtr.Zero;
         public int BackBufferWidth => GraphicsDevice.PresentationParameters.BackBufferWidth;
@@ -43,26 +81,24 @@ namespace WindEngine.Platforms.WP7
         public bool IsFullScreen => manager.IsFullScreen;
         public bool VerticalSync => manager.SynchronizeWithVerticalRetrace;
 
-        protected virtual void LoadGraphics() { }
-        protected virtual void UnloadGraphics() { }
+        protected abstract void LoadGame(XnaGraphicsDriver driver);
+        protected abstract void UnloadGame();
         protected abstract void UpdateGame(TimeSpan elapsed, bool backPressed);
-        protected abstract void DrawGame(DrawingContext graphics);
+        protected abstract void DrawFrame(TimeSpan elapsed);
 
         protected sealed override void LoadContent()
         {
             base.LoadContent();
             threadId = Thread.CurrentThread.ManagedThreadId;
-            var driver = new XnaGraphicsDriver(GraphicsDevice, this);
             try
             {
-                Context = new RenderContext(driver);
+                driver = new XnaGraphicsDriver(GraphicsDevice, this);
                 lock (pending) accepting = true;
-                LoadGraphics();
+                LoadGame(driver);
             }
             catch
             {
-                if (Context == null) driver.Dispose();
-                else Release();
+                Release();
                 throw;
             }
         }
@@ -76,15 +112,7 @@ namespace WindEngine.Platforms.WP7
 
         protected sealed override void Draw(GameTime gameTime)
         {
-            var driver = Context.GraphicsDriver;
-            var screen = Context.BorrowGraphics();
-            try
-            {
-                driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
-                try { DrawGame(screen.Graphics); }
-                finally { driver.EndFrame(); }
-            }
-            finally { screen.Dispose(); }
+            DrawFrame(gameTime.ElapsedGameTime);
             base.Draw(gameTime);
         }
 
@@ -98,7 +126,7 @@ namespace WindEngine.Platforms.WP7
 
         protected override void OnActivated(object sender, EventArgs args)
         {
-            lock (pending) accepting = Context != null;
+            lock (pending) accepting = driver != null;
             base.OnActivated(sender, args);
         }
 
@@ -163,14 +191,13 @@ namespace WindEngine.Platforms.WP7
         {
             lock (pending) accepting = false;
             Drain();
-            if (Context == null) return;
-            try { UnloadGraphics(); }
+            var current = driver;
+            driver = null;
+            try { if (current != null) UnloadGame(); }
             finally
             {
-                var context = Context;
-                Context = null;
-                context.Dispose();
-                threadId = 0;
+                try { current?.Dispose(); }
+                finally { threadId = 0; }
             }
         }
 

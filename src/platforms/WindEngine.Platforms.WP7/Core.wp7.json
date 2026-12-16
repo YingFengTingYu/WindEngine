@@ -1,0 +1,4 @@
+{
+    "Target": "wp7",
+    "ExportInlineArrays": [ "WindEngine.Input.InputGamePadFrame" ]
+}

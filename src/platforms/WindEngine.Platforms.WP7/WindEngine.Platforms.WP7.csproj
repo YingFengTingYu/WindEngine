@@ -2,6 +2,7 @@
     <Import Project="Phone.props" />
     <PropertyGroup>
         <ILBackportTarget>wp7</ILBackportTarget>
+        <ILBackportProfile>Core.wp7.json</ILBackportProfile>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" ReferenceOutputAssembly="false"

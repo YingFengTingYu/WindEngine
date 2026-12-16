@@ -13,6 +13,9 @@ namespace WindEngine.Platforms.WP7
         private XnaAudioDevice audio;
         private PhoneTextInput keyboard;
         private PhoneInteraction interaction;
+#if WP7_PHONE_SERVICES
+        private App.Services.SystemNotifications notifications;
+#endif
 
         protected abstract Application CreateApplication(AppHostServices services);
 
@@ -27,6 +30,9 @@ namespace WindEngine.Platforms.WP7
             {
                 OpenResourceFile = TitleContainer.OpenStream,
                 Interaction = interaction.Create(),
+#if WP7_PHONE_SERVICES
+                Notifications = notifications = PhoneReminders.Create(),
+#endif
                 OpenMicrophoneAsync = PhoneMicrophone.OpenAsync,
                 Storage = new GameStorage(saves, null, null),
                 SystemLanguageProvider = () => CultureInfo.CurrentUICulture.Name,
@@ -34,6 +40,9 @@ namespace WindEngine.Platforms.WP7
             };
             application = AppHostServices.Create(CreateApplication, services);
             application.Resize(BackBufferWidth, BackBufferHeight, BackBufferWidth, BackBufferHeight);
+#if WP7_PHONE_SERVICES
+            PhoneReminders.Activate(notifications, LaunchParameters);
+#endif
             application.Initialize();
         }
 
@@ -68,6 +77,9 @@ namespace WindEngine.Platforms.WP7
         protected override void OnActivated(object sender, EventArgs args)
         {
             base.OnActivated(sender, args);
+#if WP7_PHONE_SERVICES
+            PhoneReminders.Activate(notifications, LaunchParameters);
+#endif
             application?.SetActive(true);
         }
 
@@ -78,6 +90,9 @@ namespace WindEngine.Platforms.WP7
             var current = application;
             application = null;
             keyboard = null;
+#if WP7_PHONE_SERVICES
+            notifications = null;
+#endif
             try { current?.Dispose(); }
             finally
             {

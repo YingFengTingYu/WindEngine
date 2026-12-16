@@ -43,6 +43,11 @@ namespace WindEngine.Platforms.WP7
         protected sealed override void DrawFrame(TimeSpan elapsed)
         {
             if (!IsActive) return;
+            // XNA can rotate or reset the device inside ApplyChanges. Resize outside engine callbacks.
+            int width = BackBufferWidth, height = BackBufferHeight;
+            if (width <= 0 || height <= 0) return;
+            if (application.Viewport.PixelWidth != width || application.Viewport.PixelHeight != height)
+                application.Resize(width, height, width, height);
             application.Tick(elapsed);
             if (application.ExitRequested) Exit();
         }

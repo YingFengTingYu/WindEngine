@@ -1,6 +1,9 @@
 param(
     [string]$PhoneRefs = $env:WP71ReferenceAssemblies,
-    [string]$Assets
+    [string]$Assets,
+    [string]$IconSource,
+    [string]$IconBackground,
+    [string]$IconForeground
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -37,9 +40,17 @@ $tool = "$package/tools/net10.0/ILBackport.dll"
 dotnet $tool verify $stage $PhoneRefs @names
 if ($LASTEXITCODE) { throw 'Invalid WP7 SDK reference or unsafe IL' }
 
-# Generate the two static launcher icons on the build machine.
-Add-Type -AssemblyName System.Drawing
-foreach ($size in 62, 173) {
+$makeIcons = "$root/src/platforms/WindEngine.Platforms.WP7/New-PhoneIcons.ps1"
+if ($IconSource -and ($IconBackground -or $IconForeground)) { throw 'Supply a single icon or two layers.' }
+if ($IconSource) {
+    & $makeIcons -Destination $stage -Source $IconSource
+} elseif ($IconBackground -or $IconForeground) {
+    if (!$IconBackground -or !$IconForeground) { throw 'Both icon layers are required.' }
+    & $makeIcons -Destination $stage -Background $IconBackground -Foreground $IconForeground
+} else {
+    # Provide a generated master for the smoke test when no game artwork is supplied.
+    Add-Type -AssemblyName System.Drawing
+    $size = 1024
     $bitmap = [System.Drawing.Bitmap]::new($size, $size)
     $g = [System.Drawing.Graphics]::FromImage($bitmap)
     try {
@@ -49,9 +60,10 @@ foreach ($size in 62, 173) {
             $g.FillRectangle([System.Drawing.Brushes]::Turquoise, [float](($i * 15 + 15) * $size / 100),
                 [float](($size-$h)/2), [float]($size/10), [float]$h)
         }
-        $name = if ($size -eq 62) { 'Icon' } else { 'Background' }
-        $bitmap.Save("$stage/$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Save("$stage.master.png", [System.Drawing.Imaging.ImageFormat]::Png)
     } finally { $g.Dispose(); $bitmap.Dispose() }
+    try { & $makeIcons -Destination $stage -Source "$stage.master.png" }
+    finally { Remove-Item -LiteralPath "$stage.master.png" }
 }
 # Keep incremental builds comparable even when the icons and stream are generated again.
 $archive = [IO.Compression.ZipFile]::Open("$stage.xap", [IO.Compression.ZipArchiveMode]::Create)

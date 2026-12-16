@@ -246,6 +246,23 @@ internal static class Program
             text.StopTextInput();
             SendMessage(window.WindowHandle, 0x102, (IntPtr)'!', (IntPtr)1);
             Check(received == "A中\uD83D\uDE00", "Committed UTF-16, control filtering and focus");
+            var handler = (WindowTextInput)text;
+            string preedit = "";
+            int cursor = -1;
+            text.TextComposition += (_, e) => { preedit = e.Text; cursor = e.SelectionStart; };
+            text.StartTextInput(new TextInputState("", 0, 0, 20, default, new TextInputRectangle(12, 8, 2, 20)));
+            SendMessage(window.WindowHandle, 0x10d, IntPtr.Zero, IntPtr.Zero);
+            Check(handler.IsComposing, "WM_IME_STARTCOMPOSITION");
+            handler.ApplyIme(null, "zhong", 3);
+            Check(preedit == "zhong" && cursor == 3 && received == "A中\uD83D\uDE00", "Preedit should not commit");
+            handler.ApplyIme("中", "wen", 3);
+            Check(preedit == "wen" && cursor == 3, "Commit and continue composing");
+            SendMessage(window.WindowHandle, 0x10e, IntPtr.Zero, IntPtr.Zero);
+            Check(!handler.IsComposing && preedit.Length == 0, "End composition");
+            SendMessage(window.WindowHandle, 0x286, (IntPtr)'文', IntPtr.Zero);
+            Check(received == "A中\uD83D\uDE00中文", "IME must commit once");
+            text.StopTextInput();
+            Console.WriteLine("PASS simulated IME preedit, commit, cancellation and WM_IME_CHAR");
             Cursor.SetSystem(MouseCursorType.Link);
         }
 

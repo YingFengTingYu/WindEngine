@@ -6,25 +6,31 @@ using WindEngine.Input;
 
 namespace WindEngine.Platforms.Windows.Legacy
 {
-    // WinForms supplies committed UTF-16 characters. Editing shortcuts stay
+    // WinForms supplies committed UTF-16 characters, IMM supplies preedit. Editing shortcuts stay
     // on the ordered keyboard path so Ctrl+A, Backspace and Enter fire once.
-    internal sealed class WindowTextInput : ITextInputHandler, IAsyncClipboardHandler
+    internal sealed partial class WindowTextInput : ITextInputHandler, IAsyncClipboardHandler
     {
         private Utf16TextInput decoder;
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight => 0;
         public event EventHandler<TextInputReceivedEventArgs> TextInput;
-        // No preedit was started, so there is no composition to end on blur.
-        // A synthetic cancellation here would re-enter focus selection mid-transfer.
-        public event EventHandler<TextCompositionEventArgs> TextComposition { add { } remove { } }
+        public event EventHandler<TextCompositionEventArgs> TextComposition;
 
         public void StartTextInput(TextInputState state)
         {
             decoder.Reset();
+            IsComposing = false;
             Enabled = true;
+            UpdateTextInputState(state);
         }
 
-        public void UpdateTextInputState(TextInputState state) { }
+        public void UpdateTextInputState(TextInputState state)
+        {
+            var caret = state?.CaretRectangle ?? default;
+            candidateX = Math.Max(0, caret.X);
+            candidateY = Math.Max(0, caret.Y + caret.Height);
+            if (Enabled) PositionIme();
+        }
 
         public void StopTextInput()
         {
@@ -32,7 +38,14 @@ namespace WindEngine.Platforms.Windows.Legacy
             Reset();
         }
 
-        internal void Reset() => decoder.Reset();
+        internal void Reset()
+        {
+            decoder.Reset();
+            // A synthetic cancellation without preedit would re-enter focus selection.
+            if (!IsComposing) return;
+            IsComposing = false;
+            TextComposition?.Invoke(this, new TextCompositionEventArgs(string.Empty, 0, 0));
+        }
 
         internal void Commit(char character)
         {

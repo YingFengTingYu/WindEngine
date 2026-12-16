@@ -295,11 +295,13 @@ namespace WindEngine.Platforms.Windows.Legacy
         {
             base.OnHandleCreated(e);
             input.Touchscreen.Attach(Handle);
+            textInput.Attach(Handle);
         }
 
         protected override void OnHandleDestroyed(EventArgs e)
         {
             input.Touchscreen.Detach();
+            textInput.Attach(IntPtr.Zero);
             base.OnHandleDestroyed(e);
         }
 
@@ -307,6 +309,15 @@ namespace WindEngine.Platforms.Windows.Legacy
         {
             if (message.Msg == 0x1f) input.Touchscreen.Cancel(); // WM_CANCELMODE
             if (input.Touchscreen.Handle(this, ref message, active)) return;
+            if (message.Msg is 0x10d or 0x10e or 0x10f or 0x281 or 0x286)
+            {
+                try
+                {
+                    if (message.Msg != 0x281) app?.Input.FlushPendingEvents();
+                    if (textInput.HandleIme(ref message)) return;
+                }
+                catch (Exception error) { Fail(error); return; }
+            }
             base.WndProc(ref message);
         }
 
@@ -314,14 +325,20 @@ namespace WindEngine.Platforms.Windows.Legacy
         protected override void OnKeyPress(KeyPressEventArgs e)
         {
             base.OnKeyPress(e);
-            if (e.Handled || !textInput.Enabled) return;
-            try { textInput.Commit(e.KeyChar); e.Handled = true; }
+            if (e.Handled) return;
+            try
+            {
+                app?.Input.FlushPendingEvents();
+                if (!textInput.Enabled) return;
+                textInput.Commit(e.KeyChar);
+                e.Handled = true;
+            }
             catch (Exception error) { Fail(error); }
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            input.Key(e.KeyCode, true);
+            if (!textInput.IsComposing) input.Key(e.KeyCode, true);
             base.OnKeyDown(e);
         }
 

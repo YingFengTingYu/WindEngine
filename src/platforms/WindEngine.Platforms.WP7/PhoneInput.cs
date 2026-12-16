@@ -69,6 +69,16 @@ namespace WindEngine.Platforms.WP7
             return edge;
         }
 
+        internal bool TouchDown
+        {
+            get
+            {
+                foreach (var touch in touches)
+                    if (touch.State is InputTouchState.Pressed or InputTouchState.Moved) return true;
+                return false;
+            }
+        }
+
         public IList<InputTouch> GetTouchState() => touches;
         public int? MaximumTouchCount => TouchPanel.GetCapabilities().MaximumTouchCount;
         public void DiscardPendingInput()

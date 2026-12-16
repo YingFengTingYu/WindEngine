@@ -30,6 +30,9 @@ namespace WindEngine.Platforms.WP7
             }
         }
 
+        private readonly PhoneInput input;
+        internal PhoneTextInput(PhoneInput input) { this.input = input; }
+
         private TextInputState state;
         private bool requested;
         private int session;
@@ -46,7 +49,8 @@ namespace WindEngine.Platforms.WP7
         {
             session++;
             state = value;
-            requested = true;
+            // Let selection drags and cancelled taps finish without opening a modal Guide.
+            requested = !input.TouchDown;
         }
 
         public void UpdateTextInputState(TextInputState value) => state = value;
@@ -68,7 +72,7 @@ namespace WindEngine.Platforms.WP7
             if (!requested || Showing || Guide.IsVisible) return;
             requested = false;
             var before = state;
-            if (before == null || before.MaxLength == 0 || before.Text.IndexOf('\0') >= 0) return;
+            if (before == null || before.MaxLength == 0 || before.Text.Length > before.MaxLength || before.Text.IndexOf('\0') >= 0) return;
             int generation = session;
             Showing = true;
             try
@@ -77,7 +81,7 @@ namespace WindEngine.Platforms.WP7
                 {
                     string answer = null;
                     try { answer = Guide.EndShowKeyboardInput(result); }
-                    catch (InvalidOperationException) { }
+                    catch (Exception e) when (e is not OutOfMemoryException) { }
                     finally
                     {
                         // The Guide deactivates the game. Only deliver edits on a resumed game tick.
@@ -88,13 +92,14 @@ namespace WindEngine.Platforms.WP7
             catch (GuideAlreadyVisibleException) { Showing = false; requested = true; }
             catch (ArgumentException) { Showing = false; }
             catch (NotSupportedException) { Showing = false; }
+            catch (InvalidOperationException) { Showing = false; }
         }
 
         private void Finish(int generation, TextInputState before, string answer)
         {
             Showing = false;
             if (answer == null || generation != session || state == null || before.Text != state.Text ||
-                before.IsSecure != state.IsSecure || state.MaxLength == 0) return;
+                before.IsSecure != state.IsSecure || before.Multiline != state.Multiline || state.MaxLength == 0) return;
             string value = TextInputState.TruncateUtf16(answer, state.MaxLength);
             if (value == before.Text || (answer.Length != 0 && value.Length == 0)) return;
             var edit = new TextInputEditEventArgs(TextInputEdit.ReplaceRange(0, before.Text.Length,

@@ -27,7 +27,7 @@ namespace WindEngine.Platforms.WP7
             ((PhoneInput)Input).QueueEvents = true;
             var saves = new PhoneUserData();
             audio = new XnaAudioDevice();
-            keyboard = new PhoneTextInput();
+            keyboard = new PhoneTextInput((PhoneInput)Input);
             interaction = new PhoneInteraction();
             var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { }, keyboard, audio)
             {

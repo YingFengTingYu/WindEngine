@@ -12,6 +12,9 @@ namespace WindEngine.Platforms.WP7
         {
             internal readonly TaskCompletionSource<bool> Result = new();
             internal string Title, Body;
+#if WP7_PHONE_SERVICES
+            internal Uri Url;
+#endif
         }
 
         private readonly Queue<Message> pending = new();
@@ -23,15 +26,18 @@ namespace WindEngine.Platforms.WP7
         internal SystemInteraction Create() => new(
             () => Task.FromException<PickedFile>(new PlatformNotSupportedException("WP7 has no general file picker.")),
             (_, _) => Task.FromException<bool>(new PlatformNotSupportedException("WP7 has no general file exporter.")),
+#if WP7_PHONE_SERVICES
+            url => Enqueue(new Message { Url = url }),
+#else
             _ => Task.FromResult(false),
-            (title, error) => Enqueue(title, error.Message));
+#endif
+            (title, error) => Enqueue(new Message { Title = title, Body = error.Message }));
 
-        private Task Enqueue(string title, string body)
+        private Task<bool> Enqueue(Message message)
         {
             lock (pending)
             {
-                if (closed) return Task.FromException(new ObjectDisposedException(nameof(PhoneInteraction)));
-                var message = new Message { Title = title, Body = body };
+                if (closed) return Task.FromResult(false);
                 pending.Enqueue(message);
                 return message.Result.Task;
             }
@@ -49,6 +55,18 @@ namespace WindEngine.Platforms.WP7
                 current = pending.Dequeue();
             }
             var message = current;
+#if WP7_PHONE_SERVICES
+            if (message.Url != null)
+            {
+                try
+                {
+                    new Microsoft.Phone.Tasks.WebBrowserTask { Uri = message.Url }.Show();
+                    message.Result.TrySetResult(true);
+                }
+                catch (Exception error) when (error is not OutOfMemoryException) { message.Result.TrySetResult(false); }
+                return true;
+            }
+#endif
             try
             {
                 Guide.BeginShowMessageBox(message.Title, message.Body, new[] { "OK" }, 0, MessageBoxIcon.Error, result =>

@@ -12,7 +12,7 @@ $PhoneRefs = (Resolve-Path $PhoneRefs).Path
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $dest = "$root/artifacts/wp7"
 $stage = (New-Item -ItemType Directory -Path "$dest/package-$([guid]::NewGuid().ToString('N'))").FullName
-$properties = @("-p:PhoneRefs=$PhoneRefs", "-p:WindEnginePhoneStage=$stage")
+$properties = @("-p:PhoneRefs=$PhoneRefs", "-p:WindEngineWP7PhoneServices=true", "-p:WindEnginePhoneStage=$stage")
 if ($Assets) { $properties += "-p:WindEnginePhoneAssets=$((Resolve-Path -LiteralPath $Assets).Path)" }
 dotnet build "$PSScriptRoot/WP7Smoke.csproj" -c Release @properties '-t:Build;WindEngineStagePhoneContent'
 if ($LASTEXITCODE) { throw 'WP7.1 build failed' }
@@ -36,9 +36,7 @@ $names = foreach ($item in $manifest.Deployment.'Deployment.Parts'.AssemblyPart)
 $package = dotnet msbuild "$PSScriptRoot/WP7Smoke.csproj" "-p:PhoneRefs=$PhoneRefs" -getProperty:PkgILBackport_Build
 if ($LASTEXITCODE -or !$package) { throw 'ILBackport.Build restore failed' }
 Copy-Item "$package/LICENSE","$package/tools/wp7/LICENSE.SharpZipLib.txt","$package/tools/wp7/THIRD-PARTY.wp7.txt" $stage
-$tool = "$package/tools/net10.0/ILBackport.dll"
-dotnet $tool verify $stage $PhoneRefs @names
-if ($LASTEXITCODE) { throw 'Invalid WP7 SDK reference or unsafe IL' }
+& "$root/src/platforms/WindEngine.Platforms.WP7/Test-PhoneAssemblies.ps1" -Package $package -Directory $stage -PhoneRefs $PhoneRefs -Names $names
 
 $makeIcons = "$root/src/platforms/WindEngine.Platforms.WP7/New-PhoneIcons.ps1"
 if ($IconSource -and ($IconBackground -or $IconForeground)) { throw 'Supply a single icon or two layers.' }

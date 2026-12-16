@@ -9,7 +9,7 @@ using Xna = Microsoft.Xna.Framework;
 
 namespace WindEngine.Platforms.WP7
 {
-    public sealed partial class XnaGraphicsDriver
+    public sealed partial class XnaGraphicsDriver : IDynamicMeshDevice
     {
         private readonly HashSet<Mesh> meshes = new();
         private AlphaTestEffect meshEffect;
@@ -25,7 +25,15 @@ namespace WindEngine.Platforms.WP7
             internal readonly XnaGraphicsDriver Owner;
             internal readonly List<Part> Parts = new();
 
-            internal Mesh(XnaGraphicsDriver owner) { Owner = owner; }
+            internal readonly int VertexCount;
+            internal readonly bool Dynamic;
+
+            internal Mesh(XnaGraphicsDriver owner, int count, bool dynamic)
+            {
+                Owner = owner;
+                VertexCount = count;
+                Dynamic = dynamic;
+            }
 
             public void Dispose()
             {
@@ -40,14 +48,19 @@ namespace WindEngine.Platforms.WP7
             internal VertexBuffer Buffer;
             internal IndexBuffer Indices;
             private readonly VertexPositionColorTexture[] original;
+            private readonly int[] sourceIndices;
             private Xna.Vector4 region;
             private bool premultiply;
             private float alpha = -1;
 
-            internal Part(GraphicsDevice device, ReadOnlySpan<MeshVertex3D> vertices,
-                List<int> mapping, ushort[] indices)
+            internal void Update(ReadOnlySpan<MeshVertex3D> vertices)
             {
-                original = new VertexPositionColorTexture[mapping.Count];
+                CopyVertices(vertices, sourceIndices);
+                alpha = -1;
+            }
+
+            private void CopyVertices(ReadOnlySpan<MeshVertex3D> vertices, IList<int> mapping)
+            {
                 for (int i = 0; i < original.Length; i++)
                 {
                     var v = vertices[mapping[i]];
@@ -56,11 +69,21 @@ namespace WindEngine.Platforms.WP7
                         new Xna.Color(v.Color.X, v.Color.Y, v.Color.Z, v.Color.W),
                         new Xna.Vector2(v.TexCoord.X, v.TexCoord.Y));
                 }
+            }
+
+            internal Part(GraphicsDevice device, ReadOnlySpan<MeshVertex3D> vertices,
+                List<int> mapping, ushort[] indices, bool dynamic)
+            {
+                if (dynamic) sourceIndices = mapping.ToArray();
+                original = new VertexPositionColorTexture[mapping.Count];
+                CopyVertices(vertices, mapping);
                 try
                 {
                     Indices = new IndexBuffer(device, IndexElementSize.SixteenBits, indices.Length, BufferUsage.WriteOnly);
                     Indices.SetData(indices);
-                    Buffer = new VertexBuffer(device, typeof(VertexPositionColorTexture), original.Length, BufferUsage.WriteOnly);
+                    Buffer = dynamic
+                        ? new DynamicVertexBuffer(device, typeof(VertexPositionColorTexture), original.Length, BufferUsage.WriteOnly)
+                        : new VertexBuffer(device, typeof(VertexPositionColorTexture), original.Length, BufferUsage.WriteOnly);
                     Prepare(new Xna.Vector4(0, 0, 1, 1), 1, false);
                 }
                 catch { Dispose(); throw; }
@@ -86,7 +109,9 @@ namespace WindEngine.Platforms.WP7
                         data[i] = v;
                     }
                 }
-                Buffer.SetData(data);
+                if (Buffer is DynamicVertexBuffer dynamic)
+                    dynamic.SetData(data, 0, data.Length, SetDataOptions.Discard);
+                else Buffer.SetData(data);
                 region = uv;
                 alpha = opacity;
                 premultiply = blend;
@@ -114,11 +139,25 @@ namespace WindEngine.Platforms.WP7
             return result;
         }
 
-        public override IStaticMesh CreateMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices)
+        public override IStaticMesh CreateMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices) =>
+            CreateGeometry(vertices, indices, false);
+
+        public IStaticMesh CreateDynamicMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices) =>
+            CreateGeometry(vertices, indices, true);
+
+        public void UpdateMeshVertices(IStaticMesh mesh, ReadOnlySpan<MeshVertex3D> vertices)
+        {
+            var geometry = GetMesh(mesh);
+            if (!geometry.Dynamic) throw new ArgumentException("Expected a dynamic mesh.", nameof(mesh));
+            if (vertices.Length != geometry.VertexCount) throw new ArgumentException("Vertex count changed.", nameof(vertices));
+            foreach (var part in geometry.Parts) part.Update(vertices);
+        }
+
+        private IStaticMesh CreateGeometry(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices, bool dynamic)
         {
             CheckMeshThread();
             MeshVertex3D.Validate(vertices, indices);
-            var mesh = new Mesh(this);
+            var mesh = new Mesh(this, vertices.Length, dynamic);
             meshes.Add(mesh);
             try
             {
@@ -141,7 +180,7 @@ namespace WindEngine.Platforms.WP7
                         }
                         local[i] = slot;
                     }
-                    mesh.Parts.Add(new Part(graphics, vertices, mapping, local));
+                    mesh.Parts.Add(new Part(graphics, vertices, mapping, local, dynamic));
                 }
                 return mesh;
             }

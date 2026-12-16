@@ -55,8 +55,26 @@ namespace WindEngine.Platforms.WP7
                 owner.graphics.Clear(ToColor(color));
             }
 
+            protected override bool TrySubmitScissoredQuad(Image texture, Span<TriangleVertices> triangles,
+                FRect clip, Color color, int drawMode, bool blend)
+            {
+                // Round only in native pixels. Fractional transforms, cameras and MSAA use Core clipping.
+                var map = Context.GetTargetTransform(CurrentTargets);
+                if ((map.HasValue && map.Value != RenderTargetTransform.Identity) ||
+                    (Context.GetTargetCamera(CurrentTargets) ?? owner.camera).HasValue ||
+                    (owner.target?.MultiSampleCount ?? owner.graphics.PresentationParameters.MultiSampleCount) > 1)
+                    return false;
+                var bounds = PixelBounds(clip).Intersection(new Rect(0, 0, owner.ViewportWidth, owner.ViewportHeight));
+                if (!bounds.IsEmpty()) Submit(texture, triangles, 2, color, drawMode, 0, 0, blend, Area(bounds));
+                return true;
+            }
+
             protected override void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles,
-                Color color, int drawMode, float tx, float ty, bool blend)
+                Color color, int drawMode, float tx, float ty, bool blend) =>
+                Submit(texture, vertices, numTriangles, color, drawMode, tx, ty, blend, null);
+
+            private void Submit(Image texture, Span<TriangleVertices> vertices, int numTriangles,
+                Color color, int drawMode, float tx, float ty, bool blend, Xna.Rectangle? clip)
             {
                 ValidateSample(texture);
                 Texture2D source = owner.TextureOf(texture ?? Context.WhiteImage);
@@ -68,12 +86,13 @@ namespace WindEngine.Platforms.WP7
                 else throw new NotSupportedException("Unsupported XNA draw mode " + drawMode);
 
                 var sampler = blend ? SamplerState.LinearClamp : SamplerState.PointClamp;
-                if (owner.texture != source || owner.blending != state || owner.sampling != sampler)
+                if (owner.texture != source || owner.blending != state || owner.sampling != sampler || owner.clip != clip)
                 {
                     owner.FlushDraws();
                     owner.texture = source;
                     owner.blending = state;
                     owner.sampling = sampler;
+                    owner.clip = clip;
                 }
                 bool additive = drawMode == (int)DrawMode.Additive;
                 var tint = Tint(color.Red, color.Green, color.Blue, color.Alpha, additive);
@@ -122,6 +141,9 @@ namespace WindEngine.Platforms.WP7
             // The alpha component of InverseSourceColor already equals 1 - source alpha.
             AlphaDestinationBlend = Blend.InverseSourceColor
         };
+        private readonly RasterizerState scissor = new RasterizerState { CullMode = CullMode.None, ScissorTestEnable = true };
+        private Xna.Rectangle? clip;
+        private bool scissorFrame;
         private readonly HashSet<Surface> images = new();
         private readonly VertexPositionColorTexture[] batch = new VertexPositionColorTexture[1536];
         private Texture2D texture;
@@ -265,11 +287,12 @@ namespace WindEngine.Platforms.WP7
         public void BeginFrame(int drawMode, RenderSortMode sortMode, RenderRasterizerMode rasterizerMode, Transform2D? transform)
         {
             if (disposed) throw new ObjectDisposedException(nameof(XnaGraphicsDriver));
-            if (rasterizerMode != RenderRasterizerMode.Default ||
+            if ((rasterizerMode != RenderRasterizerMode.Default && rasterizerMode != RenderRasterizerMode.Scissor) ||
                 (sortMode != RenderSortMode.Deferred && sortMode != RenderSortMode.Immediate) ||
                 (drawMode != (int)DrawMode.Normal && drawMode != (int)DrawMode.Additive &&
                     drawMode != (int)DrawMode.Screen))
                 throw new NotSupportedException("Unsupported XNA frame state.");
+            scissorFrame = rasterizerMode == RenderRasterizerMode.Scissor;
             immediate = sortMode == RenderSortMode.Immediate;
             camera = transform;
             Context.SpriteBatchBegan = true;
@@ -280,7 +303,9 @@ namespace WindEngine.Platforms.WP7
             if (count == 0) return;
             graphics.BlendState = blending;
             graphics.DepthStencilState = DepthStencilState.None;
-            graphics.RasterizerState = RasterizerState.CullNone;
+            bool clipped = clip.HasValue || scissorFrame;
+            graphics.RasterizerState = clipped ? scissor : RasterizerState.CullNone;
+            if (clipped) graphics.ScissorRectangle = clip ?? graphics.Viewport.Bounds;
             graphics.SamplerStates[0] = sampling;
             effect.Projection = Xna.Matrix.CreateOrthographicOffCenter(0, ViewportWidth, ViewportHeight, 0, 0, 1);
             effect.Texture = texture;
@@ -304,6 +329,7 @@ namespace WindEngine.Platforms.WP7
             graphics.Textures[0] = null;
             effect.Dispose();
             screen.Dispose();
+            scissor.Dispose();
             foreach (var image in new List<Surface>(images)) image.Dispose();
         }
     }

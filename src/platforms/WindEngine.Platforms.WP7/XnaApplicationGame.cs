@@ -12,6 +12,7 @@ namespace WindEngine.Platforms.WP7
         private Application application;
         private XnaAudioDevice audio;
         private PhoneTextInput keyboard;
+        private PhoneInteraction interaction;
 
         protected abstract Application CreateApplication(AppHostServices services);
 
@@ -21,9 +22,11 @@ namespace WindEngine.Platforms.WP7
             var saves = new PhoneUserData();
             audio = new XnaAudioDevice();
             keyboard = new PhoneTextInput();
+            interaction = new PhoneInteraction();
             var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { }, keyboard, audio)
             {
                 OpenResourceFile = TitleContainer.OpenStream,
+                Interaction = interaction.Create(),
                 OpenMicrophoneAsync = PhoneMicrophone.OpenAsync,
                 Storage = new GameStorage(saves, null, null),
                 SystemLanguageProvider = () => CultureInfo.CurrentUICulture.Name,
@@ -36,7 +39,7 @@ namespace WindEngine.Platforms.WP7
 
         protected override void UpdateGame(TimeSpan elapsed, bool backPressed)
         {
-            if (!backPressed || keyboard.Showing) return;
+            if (!backPressed || keyboard.Showing || interaction.Showing) return;
             using (application.Loop.Enter())
             {
                 if (!application.UI.HandleBackButtonPress()) Exit();
@@ -53,7 +56,7 @@ namespace WindEngine.Platforms.WP7
                 application.Resize(width, height, width, height);
             application.Tick(elapsed);
             if (application.ExitRequested) Exit();
-            else if (IsActive) keyboard.Pump(application.Loop);
+            else if (IsActive && !keyboard.Showing && !interaction.Pump()) keyboard.Pump(application.Loop);
         }
 
         protected override void OnDeactivated(object sender, EventArgs args)
@@ -78,6 +81,8 @@ namespace WindEngine.Platforms.WP7
             try { current?.Dispose(); }
             finally
             {
+                interaction?.Dispose();
+                interaction = null;
                 audio?.Dispose();
                 audio = null;
             }

@@ -72,11 +72,13 @@ namespace WindEngine.Platforms.Windows.Legacy
         public IList<InputTouch> GetTouchState() => NoTouches;
         private static readonly InputTouch[] NoTouches = new InputTouch[0];
         public System.Numerics.Vector3? GetGravity() => null;
-        public InputGamePadFrame GetGamePads() => default;
+        internal XInputPads Pads { get; } = new();
+        public InputGamePadFrame GetGamePads() => Pads.Poll();
         public int? ActiveGamepadId => null;
-        public bool SupportsGamepadVibration => false;
+        public bool SupportsGamepadVibration => Pads.Available;
         public float DefaultVibrationStrength => 0.5f;
-        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => default;
-        public bool SetGamepadVibration(int deviceId, float leftMotor, float rightMotor, TimeSpan duration) => false;
+        public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) => Pads.Capabilities(state);
+        public bool SetGamepadVibration(int deviceId, float leftMotor, float rightMotor, TimeSpan duration) =>
+            Pads.Vibrate(deviceId, leftMotor, rightMotor, duration);
     }
 }

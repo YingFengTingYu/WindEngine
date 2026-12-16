@@ -31,6 +31,47 @@ internal static class Program
         Check(w == 3 && h == 2 && pixels[5] == unchecked((int)0xff243251), "PNG readback");
     }
 
+    private static void TestGamepads()
+    {
+        using var native = new XInputPads();
+        native.Poll();
+        Console.WriteLine("XInput library loaded: {0}", native.Available);
+        bool attached = true;
+        var sample = new XInputPads.State { Buttons = 0x1c00, LX = short.MinValue, RY = short.MaxValue, RT = 255 };
+        uint Read(int slot, out XInputPads.State state)
+        {
+            state = sample;
+            return attached && slot == 2 ? 0u : 1167u;
+        }
+        using var stopped = new ManualResetEvent(false);
+        XInputPads.Motors last = default;
+        uint Write(int slot, ref XInputPads.Motors motors)
+        {
+            if (slot != 2) return 1167;
+            last = motors;
+            if (last.Low == 0 && last.High == 0) stopped.Set();
+            return 0;
+        }
+        using var pads = new XInputPads(Read, Write);
+        var frame = pads.Poll();
+        var state = sample.Decode(2);
+        Check(state.DeviceId == 3 && state.Buttons == InputGamePadButtons.A && state.LeftStick.X == -1 &&
+            state.RightStick.Y == 1 && state.RightTrigger == 1, "XInput mapping");
+        Check(pads.Capabilities(state).IsConnected && !pads.Vibrate(1, 1, 1, TimeSpan.FromSeconds(1)), "XInput slots");
+        Check(pads.Vibrate(3, 1, 0.5f, TimeSpan.FromSeconds(2)) &&
+            last.Low == 65535 && last.High == 32768, "Motor amplitudes");
+        pads.SetActive(false);
+        Check(stopped.WaitOne(0) && !pads.Capabilities(state).IsConnected, "Focus loss should stop vibration");
+        pads.SetActive(true);
+        pads.Poll();
+        stopped.Reset();
+        Check(pads.Vibrate(3, 1, 1, TimeSpan.FromMilliseconds(40)) && stopped.WaitOne(1500), "Motor timeout");
+        attached = false;
+        pads.Poll();
+        Check(!pads.Capabilities(state).IsConnected, "Unplug");
+        Console.WriteLine("PASS simulated XInput slot, sticks, triggers, motor stop and detach");
+    }
+
     private static void TestWindow()
     {
         using var host = new WindowsLegacyHost("WindEngine Windows.Legacy", 480, 288);
@@ -219,6 +260,7 @@ internal static class Program
             Console.WriteLine("CLR {0}, {1} bit", Environment.Version, IntPtr.Size * 8);
             Check(Environment.Version.Major == 2 && (args.Length == 0 || int.Parse(args[0]) == IntPtr.Size * 8), "Runtime");
             Decode();
+            TestGamepads();
             TestWindow();
             TestFailure();
             TestApplication();

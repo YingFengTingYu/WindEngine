@@ -351,12 +351,14 @@ namespace WindEngine.Platforms.Windows.Legacy
         protected override void OnActivated(EventArgs e)
         {
             active = true;
+            input.Pads.SetActive(true);
             base.OnActivated(e);
         }
 
         protected override void OnDeactivate(EventArgs e)
         {
             active = false;
+            input.Pads.SetActive(false);
             buttons = MouseButtons.None;
             input.Reset(true);
             textInput.Reset();
@@ -404,6 +406,7 @@ namespace WindEngine.Platforms.Windows.Legacy
             if (disposing)
             {
                 ReleaseGraphics();
+                input.Pads.Dispose();
                 timer.Dispose();
             }
             try { base.Dispose(disposing); }

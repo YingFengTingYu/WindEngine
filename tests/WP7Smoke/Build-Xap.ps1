@@ -1,5 +1,6 @@
 param(
-    [string]$PhoneRefs = $env:WP71ReferenceAssemblies
+    [string]$PhoneRefs = $env:WP71ReferenceAssemblies,
+    [string]$Assets
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -8,15 +9,21 @@ $PhoneRefs = (Resolve-Path $PhoneRefs).Path
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $dest = "$root/artifacts/wp7"
 $stage = (New-Item -ItemType Directory -Path "$dest/package-$([guid]::NewGuid().ToString('N'))").FullName
-dotnet build "$PSScriptRoot/WP7Smoke.csproj" -c Release "-p:PhoneRefs=$PhoneRefs"
+$properties = @("-p:PhoneRefs=$PhoneRefs", "-p:WindEnginePhoneStage=$stage")
+if ($Assets) { $properties += "-p:WindEnginePhoneAssets=$((Resolve-Path -LiteralPath $Assets).Path)" }
+dotnet build "$PSScriptRoot/WP7Smoke.csproj" -c Release @properties '-t:Build;WindEngineStagePhoneContent'
 if ($LASTEXITCODE) { throw 'WP7.1 build failed' }
 # AppManifest.xml is the SDK template name. The XAP loader reads AppManifest.xaml.
 Copy-Item "$PSScriptRoot/AppManifest.xml" "$stage/AppManifest.xaml"
 Copy-Item "$PSScriptRoot/WMAppManifest.xml" -Destination $stage
 Copy-Item "$root/licenses/components/Markdig/license.txt" "$stage/LICENSE.Markdig.txt"
 Copy-Item "$root/licenses/components/NLayer/LICENSE.NLayer.txt" $stage
-$assets = New-Item -Type Directory "$stage/wind-assets"
-[IO.File]::WriteAllBytes("$($assets.FullName)/stream.bin", [byte[]](3, 17, 29, 41))
+foreach ($bundle in Get-ChildItem -LiteralPath "$stage/wind-assets" -Filter '*.bundle') {
+    if ((Get-FileHash -LiteralPath $bundle.FullName).Hash -ne $bundle.BaseName) { throw "Invalid bundle $bundle" }
+}
+Copy-Item -LiteralPath "$root/licenses/components/Noto" -Destination "$stage/Noto" -Recurse
+Copy-Item -LiteralPath "$root/licenses/components/Unifont" -Destination "$stage/Unifont" -Recurse
+[IO.File]::WriteAllBytes("$stage/wind-assets/stream.bin", [byte[]](3, 17, 29, 41))
 $manifest = [xml](Get-Content "$stage/AppManifest.xaml" -Raw)
 $names = foreach ($item in $manifest.Deployment.'Deployment.Parts'.AssemblyPart) {
     $file = $item.Source

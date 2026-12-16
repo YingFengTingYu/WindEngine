@@ -1,0 +1,23 @@
+<Project>
+    <!-- Import in the XAP entry project. ILBackport lowers assemblies, not the Core content items. -->
+    <PropertyGroup>
+        <_WindPhoneRoot>$(MSBuildThisFileDirectory)../../../</_WindPhoneRoot>
+    </PropertyGroup>
+    <Import Project="$(_WindPhoneRoot)build/AssetFiles.targets" Condition="'$(WindEngineAssetFilesImported)' != 'true'" />
+    <ItemGroup>
+        <None Include="$(_WindPhoneRoot)assets/compiled/*.catalog;$(_WindPhoneRoot)assets/compiled/*.bundle"
+              Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <None Condition="'$(WindEnginePhoneAssets)' != ''"
+              Include="$(WindEnginePhoneAssets)/*.catalog;$(WindEnginePhoneAssets)/*.bundle"
+              Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Target Name="WindEngineStagePhoneContent" DependsOnTargets="WindEngineCollectAssetFiles">
+        <Error Condition="'$(WindEnginePhoneStage)' == ''" Text="Supply the staging directory for a new XAP." />
+        <Error Condition="'$(WindEnginePhoneAssets)' != '' and !Exists('$(WindEnginePhoneAssets)')"
+               Text="Missing phone asset directory: $(WindEnginePhoneAssets)" />
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WindAssetFile.TargetPath)', '^wind-assets[/\\][a-zA-Z0-9_.-]+$'))"
+               Text="Expected a flat wind-assets logical name: %(_WindAssetFile.TargetPath)" />
+        <Copy SourceFiles="@(_WindAssetFile)" DestinationFiles="@(_WindAssetFile->'$(WindEnginePhoneStage)/%(TargetPath)')" />
+        <Error Condition="!Exists('$(WindEnginePhoneStage)/wind-assets/engine.catalog')" Text="Missing engine.catalog." />
+    </Target>
+</Project>

@@ -3,4 +3,5 @@
     <ItemGroup>
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.WP7/WindEngine.Platforms.WP7.csproj" />
     </ItemGroup>
+    <Import Project="../../src/platforms/WindEngine.Platforms.WP7/PhoneContent.targets" />
 </Project>

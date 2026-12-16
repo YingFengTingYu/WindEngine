@@ -11,7 +11,11 @@ namespace WindEngine.Platforms.WP7
     {
         private static readonly InputTouch[] Empty = new InputTouch[0];
         private InputTouch[] touches = Empty;
+        private readonly Queue<InputEvent> events = new();
         private bool held;
+
+        // Drawing-only games poll snapshots and may never drain an event queue.
+        internal bool QueueEvents { get; set; }
 
         internal bool Poll()
         {
@@ -32,6 +36,7 @@ namespace WindEngine.Platforms.WP7
                     _ => InputTouchState.Invalid
                 };
                 touches[i] = new InputTouch(current.Id, point, prior, known, state);
+                if (QueueEvents) events.Enqueue(InputEvent.Touch(touches[i]));
             }
             bool pressed = GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed;
             bool edge = pressed && !held;
@@ -41,11 +46,21 @@ namespace WindEngine.Platforms.WP7
 
         public IList<InputTouch> GetTouchState() => touches;
         public int? MaximumTouchCount => TouchPanel.GetCapabilities().MaximumTouchCount;
-        public void DiscardPendingInput() { touches = Empty; held = false; }
+        public void DiscardPendingInput()
+        {
+            touches = Empty;
+            events.Clear();
+            held = false;
+        }
         public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
         public InputMouseState GetMouseState() => default;
-        public bool SupportsOrderedInput => false;
-        public bool TryDequeueInputEvent(out InputEvent item) { item = default; return false; }
+        public bool SupportsOrderedInput => QueueEvents;
+        public bool TryDequeueInputEvent(out InputEvent item)
+        {
+            if (events.Count == 0) { item = default; return false; }
+            item = events.Dequeue();
+            return true;
+        }
         public bool TryDequeueMouseState(out InputMouseState state) { state = default; return false; }
         public System.Numerics.Vector3? GetGravity() => null;
         public InputGamePadFrame GetGamePads() => default;

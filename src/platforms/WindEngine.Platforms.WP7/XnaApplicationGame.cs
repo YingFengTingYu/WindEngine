@@ -16,6 +16,7 @@ namespace WindEngine.Platforms.WP7
 
         protected sealed override void LoadGame(XnaGraphicsDriver driver)
         {
+            ((PhoneInput)Input).QueueEvents = true;
             var saves = new PhoneUserData();
             audio = new XnaAudioDevice();
             var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { }, Audio: audio)
@@ -60,6 +61,8 @@ namespace WindEngine.Platforms.WP7
 
         protected sealed override void UnloadGame()
         {
+            ((PhoneInput)Input).QueueEvents = false;
+            Input.DiscardPendingInput();
             var current = application;
             application = null;
             try { current?.Dispose(); }

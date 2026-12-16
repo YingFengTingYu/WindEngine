@@ -5,6 +5,9 @@
     <AssemblyPart x:Name="WindEngine.Platforms.WP7" Source="WindEngine.Platforms.WP7.dll" />
     <AssemblyPart x:Name="WindEngine" Source="WindEngine.dll" />
     <AssemblyPart x:Name="Legacy" Source="Legacy.dll" />
+    <AssemblyPart x:Name="Markdig" Source="Markdig.dll" />
+    <AssemblyPart x:Name="NLayer" Source="NLayer.dll" />
+    <AssemblyPart x:Name="ILBackport.PhoneJson" Source="ILBackport.PhoneJson.dll" />
     <AssemblyPart x:Name="StbImageSharp" Source="StbImageSharp.dll" />
     <AssemblyPart x:Name="ILBackport.Png" Source="ILBackport.Png.dll" />
     <AssemblyPart x:Name="StbTrueTypeSharp" Source="StbTrueTypeSharp.dll" />

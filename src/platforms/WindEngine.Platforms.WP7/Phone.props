@@ -17,15 +17,11 @@
         <TargetFrameworkRootPath>$(PhoneRefs)</TargetFrameworkRootPath>
         <_TargetFrameworkDirectories>$(PhoneRefs)</_TargetFrameworkDirectories>
         <_FullFrameworkReferenceAssemblyPaths>$(PhoneRefs)</_FullFrameworkReferenceAssemblyPaths>
-        <PhoneStage>$(WindEngineRoot)artifacts/wp7</PhoneStage>
-        <PhoneLib>$(PhoneStage)/phone</PhoneLib>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="ILBackport.Build" Version="[0.1.0-preview.2]" GeneratePathProperty="true" PrivateAssets="all" ExcludeAssets="all" />
-        <_PhoneSystem Include="mscorlib;System;System.Core;System.Xml;System.Xml.Linq;System.Windows;Microsoft.Xna.Framework;Microsoft.Xna.Framework.Game;Microsoft.Xna.Framework.Graphics;Microsoft.Xna.Framework.Input.Touch" />
+        <PackageReference Include="ILBackport.Build" Version="[0.1.0-preview.22]" GeneratePathProperty="true" PrivateAssets="all" />
+        <_PhoneSystem Include="mscorlib;System;System.Core;System.Net;System.Xml;System.Xml.Linq;System.Windows;Microsoft.Xna.Framework;Microsoft.Xna.Framework.Game;Microsoft.Xna.Framework.Graphics;Microsoft.Xna.Framework.Input.Touch" />
         <Reference Include="@(_PhoneSystem->'$(PhoneRefs)/%(Identity).dll')" Private="false" />
-        <_PhoneLibraries Include="WindEngine;Legacy;ILBackport.Png;ILBackport.Zstd;StbTrueTypeSharp;ICSharpCode.SharpZipLib;StbImageSharp" />
-        <Reference Include="@(_PhoneLibraries->'$(PhoneLib)/%(Identity).dll')" Private="true" />
     </ItemGroup>
     <Target Name="CheckPhoneSdk" BeforeTargets="PrepareForBuild">
         <Error Condition="'$(PhoneRefs)' == ''" Text="Set PhoneRefs or WP71ReferenceAssemblies to the directory containing Windows Phone 7.1 reference assemblies." />

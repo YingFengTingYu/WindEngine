@@ -2,11 +2,13 @@
 
 This experimental platform builds as `wp71` against the phone SDK assemblies. `XnaGame` owns the game loop, Reach graphics device, render context and phone input. The same DLL contains `XnaGraphicsDriver`. Its device takes WindEngine triangle batches, binds XNA textures or a single render target, and submits `VertexPositionColorTexture` vertices through `BasicEffect` and `DrawUserPrimitives`.
 
-The platform compiles directly against Windows Phone 7.1 references with unsafe code disabled. The build creates a separate .NET 10 Core input under `artifacts/wp7/modern`, with `WindEngineWP7` enabled for the stream and geometry adaptations. The ILBackport CLI converts the subset specified by `Core.json`. Its phone runtime provides managed arrays and checked byte offsets for supported pointer operations, including calls across the font library boundary.
+The platform compiles directly against Windows Phone 7.1 references with unsafe code disabled. It references the ordinary Core project as a build input and sets `<ILBackportTarget>wp7</ILBackportTarget>`. ILBackport builds the unmodified .NET 10 library under the host's intermediate directory, resolves its dependencies from restore and converts the assembly. Only the converted copy grants this XNA host access to internal drawing APIs. The phone driver reads triangle vertices through the generated indexed accessor.
 
 ## Build on Windows
 
-Install PowerShell 7 and the .NET 10 SDK. Supply the Windows Phone 7.1 SDK reference assemblies, including the XNA 4 phone libraries, in one directory. See `Phone.props` for the required files. The project restores [ILBackport.Build 0.1.0-preview.2](https://www.nuget.org/packages/ILBackport.Build/0.1.0-preview.2) as a private build dependency from NuGet. No ILBackport checkout is needed.
+Install PowerShell 7 and the .NET 10 SDK. Supply the Windows Phone 7.1 SDK reference assemblies, including the XNA 4 phone libraries, in one directory. See `Phone.props` for the required files.
+
+The project restores [ILBackport.Build 0.1.0-preview.22](https://www.nuget.org/packages/ILBackport.Build/0.1.0-preview.22) from NuGet as a private build dependency. You can build directly from this checkout with the phone SDK references. The WP7 target resolves the Core dependencies from NuGet restore and checks that the resulting assemblies are safe for the phone.
 
 Run this from the WindEngine root, replacing the reference path with your SDK directory.
 
@@ -14,17 +16,20 @@ Run this from the WindEngine root, replacing the reference path with your SDK di
 pwsh ./tests/WP7Smoke/Build-Xap.ps1 -PhoneRefs 'C:\sdk\wp71\refs'
 ```
 
-You can also set `WP71ReferenceAssemblies` in the environment. The script checks all nine application assemblies against the phone references, copies runtime license notices and writes `artifacts/wp7/WP7Smoke.xap`. The project is opt-in and independent of desktop graphics backends.
+You can also set `WP71ReferenceAssemblies` in the environment. The script checks all twelve application assemblies against the phone references, copies runtime license notices and writes `artifacts/wp7/WP7Smoke.xap`. The project is opt-in and independent of desktop graphics backends.
+
+The script packages the SDK template `AppManifest.xml` as `AppManifest.xaml` so WPR can read the entry point directly. It sorts entries and fixes ZIP timestamps. Building twice with the same inputs should print `ILBackport cached WP7` on the second run and yield the same XAP hash. To review managed signature changes, check `OmittedMembers` and `SpanReturns` in the platform project's `obj/Release/wp71/ilbackport/phone/WindEngine.dll.report.json`.
 
 ## What is covered
 
-* For synchronous catalog reads, pass `TitleContainer.OpenStream` to `ResourceManager`, register `BinaryResourceLoader` and mount the catalog by logical name. Include the original catalog and hash-named bundles under `wind-assets/` in the XAP. This build requires a stream factory and seekable input. It has no default desktop filesystem lookup. The smoke game itself uses a generated texture.
+* For synchronous catalog reads, pass `TitleContainer.OpenStream` to `ResourceManager` or assign it to `AppHostServices.OpenResourceFile`. Register `BinaryResourceLoader` and mount the catalog by logical name. Include the original catalog and hash-named bundles under `wind-assets/` in the XAP. The smoke game checks independent cursors on two packaged streams before drawing a generated texture.
+* With a stream provider the engine skips desktop directory discovery. For hosts with an accessible filesystem, the converted library can also use an explicit `ILBackport.PhonePaths.BaseDirectory`. Archive reads borrow the seekable stream, lock it, read at the requested offset and restore its position. Setting a path does not grant file permissions.
 * For text, register `FontAssetLoader` on the same resource manager and mount `engine.catalog` as `engine`. Use `new FontCatalog(context, resources)`, call `SetCulture` and create a font with `Create(14)`. `DrawingContext.DrawStringMatrix` uses the engine's font selection, shaping and glyph atlas. The converted TrueType library supplies glyph coverage. XNA draws the textured triangles. Dispose the font catalog before the resource manager. Supply the catalog and matching bundles in your own app.
 * Landscape 800 × 480, XNA update and draw, TouchPanel snapshots, and Back edges.
 * WindEngine `DrawingContext`, textured and solid triangles, one off-screen target, premultiplied alpha, texture transfers and presentation. The driver supports normal, additive and screen blending. The sample tests normal blending.
 * The smoke test uses a generated 4 × 4 texture, a 320 × 192 panel, a translucent overlay, moving bars, and a white touch marker. It reads seven single texels twice for assertions. Readbacks do not feed rendering.
 
-The smoke game checks graphics and input only. The profile omits the full application host, font style JSON conversion, general archive deployment and audio. The packaged decoders support selected formats. Color and SVG font coverage needs separate validation. Custom effects, compute, multiple color targets, hardware scissor state and several blend modes are unsupported.
+Conversion checks the whole Core assembly. The verified phone DLL list, compatibility reports and cache record are in the platform project's `obj/Release/wp71/ilbackport/phone` directory. The tool analyzes allocation, pinning and alias patterns. The bundled phone JSON, image and font libraries have limited API coverage. The smoke game covers the XNA host, input and packaged streams. It does not test every Core API, audio output, archive deployment or color and SVG fonts. Custom effects, compute, multiple color targets, hardware scissor state and several blend modes are unsupported.
 
 ## WPR check
 
@@ -36,6 +41,6 @@ The sample records `Beacon.txt` in the application’s isolated storage. Give th
 pwsh ./tests/WP7Smoke/Test-WprResult.ps1 -WprData $wprData
 ```
 
-The checker compares the XAP SHA256 and nine DLLs with WPR's saved originals before checking both pixel sets, frame progression, motion and Back. WPR patches assemblies for its Windows compatibility runtime. This check does not establish compatibility with the original phone runtime.
+The checker validates the packaged entry point and assembly list, then compares the XAP SHA256 and twelve DLLs with WPR's saved originals before checking the stream result, both pixel sets, frame progression, motion and Back. WPR patches assemblies for its Windows compatibility runtime. This check does not establish compatibility with the original phone runtime.
 
 On Windows, WPR 0.2.21 reported an assembly load context unload failure after returning to the launcher. A second start in the same process still rendered, but input stopped responding. Restart WPR between runs. The original Microsoft emulator and phone hardware remain untested.

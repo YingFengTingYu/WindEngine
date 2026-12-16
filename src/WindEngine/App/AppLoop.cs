@@ -23,8 +23,7 @@ namespace WindEngine.App
         internal static AppLoop Current =>
             System.Threading.SynchronizationContext.Current is AppSynchronizationContext context && context.Loop.CheckAccess()
                 ? context.Loop : null;
-        private IDisposable attachedApplication;
-        internal Application Application => (Application)attachedApplication;
+        internal Application Application { get; private set; }
         public AppSynchronizationContext SynchronizationContext { get; }
         internal bool InCallback => inCallback;
         internal bool IsPumping => pumping || notifyingOwner;
@@ -91,19 +90,19 @@ namespace WindEngine.App
         {
             VerifyAccess();
             BclCompat.ThrowIfDisposed(stopping, this);
-            if (attachedApplication != null)
+            if (Application != null)
                 throw new InvalidOperationException("An AppLoop belongs to exactly one application.");
         }
 
         internal void Attach(Application application)
         {
             VerifyAvailable();
-            attachedApplication = application;
+            Application = application;
         }
 
         internal void Detach()
         {
-            attachedApplication = null;
+            Application = null;
             Volatile.Write(ref disposed, true);
             lifetime.Dispose();
         }
@@ -259,9 +258,9 @@ namespace WindEngine.App
             }
 
             try { failures.ThrowIfFailed("Application loop callbacks failed."); }
-            catch (Exception error) when (attachedApplication != null)
+            catch (Exception error) when (Application != null)
             {
-                throw DisposalBatch.Preserve(error, attachedApplication.Dispose);
+                throw DisposalBatch.Preserve(error, Application.Dispose);
             }
             return executed;
         }
@@ -358,9 +357,9 @@ namespace WindEngine.App
         {
             VerifyAccess();
             if (IsDisposed) return;
-            if (attachedApplication != null)
+            if (Application != null)
             {
-                attachedApplication.Dispose();
+                Application.Dispose();
                 return;
             }
             if (stopping) return;

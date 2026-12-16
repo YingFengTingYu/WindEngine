@@ -33,7 +33,7 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         {
             BclCompat.ThrowIfDisposed(closed, this);
             if (!entries.TryGetValue(name, out var entry)) throw new FileNotFoundException("Content entry not found.", name);
-#if NETSTANDARD2_1 || WINDENGINE_WP7
+#if NETSTANDARD2_1
             var view = new AssetReadStream(source, entry.Offset, entry.Length, Release);
 #else
             var view = new AssetReadStream(source.SafeFileHandle, entry.Offset, entry.Length, Release);

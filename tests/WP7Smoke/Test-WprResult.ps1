@@ -12,7 +12,16 @@ if ($metadata.Sha256 -ne $hash) { throw "WPR imported a different XAP: $($metada
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Xap).Path)
 try {
     $assemblies = @($zip.Entries | Where-Object FullName -like '*.dll')
-    if ($assemblies.Count -ne 9) { throw 'Unexpected assembly set' }
+    if ($assemblies.Count -ne 12) { throw 'Unexpected assembly set' }
+    $manifest = $zip.GetEntry('AppManifest.xaml')
+    if (!$manifest) { throw 'WPR would have to synthesize the application entry point' }
+    $reader = [IO.StreamReader]::new($manifest.Open())
+    try { $deployment = ([xml]$reader.ReadToEnd()).Deployment }
+    finally { $reader.Dispose() }
+    if ($deployment.EntryPointAssembly -cne 'WP7Smoke' -or $deployment.EntryPointType -cne 'WP7Smoke.BeaconGame' -or
+        (Compare-Object $assemblies.Name $deployment.'Deployment.Parts'.AssemblyPart.Source -CaseSensitive)) {
+        throw 'XAP manifest and application assemblies disagree'
+    }
     foreach ($assembly in $assemblies) {
         $inputStream = $assembly.Open()
         try { $expected = (Get-FileHash -InputStream $inputStream).Hash }
@@ -29,7 +38,8 @@ if ($report.LastWriteTimeUtc -lt ([DateTimeOffset]$metadata.InstalledAt).UtcDate
     throw 'Beacon report predates this installation'
 }
 $rows = @(Get-Content -LiteralPath $report.FullName)
-if ($rows.Count -ne 3) { throw 'Missing pixel checks' }
+if ($rows.Count -ne 4 -or $rows[0] -ne 'stream=ok') { throw 'Missing stream or pixel checks' }
+$rows = $rows[1..3]
 $lastFrame = 0
 foreach ($i in 0,1) {
     if ($rows[$i] -notmatch '^frame=(\d+) update=(\d+)(( [0-9A-F]{8}){7})$' -or
@@ -54,4 +64,4 @@ if ($rows[2] -notmatch '^updates=(\d+) draws=(\d+) touches=(\d+) left=(\d+) righ
     throw "Expected motion across the screen followed by Back: $($rows[2])"
 }
 $rows
-"PASS WPR source XAP $hash, 9 assemblies, 14 pixels, touch and Back"
+"PASS WPR source XAP $hash, 12 assemblies, independent asset streams, 14 pixels, touch and Back"

@@ -48,7 +48,7 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 从 dev.94 或更早版本迁移时，把 SDL 的 NuGet 引用和 `using` 改为 `WindEngine.Hosts.SDL2`。`SdlHost`、`SdlWindowOptions` 和 `WindEngineSdlStatic` 用法保持不变。源码引用见 [Hello.SDL2](samples/Hello/hosts/Hello.SDL2/Hello.SDL2.csproj)。
 
-仓库内提供实验性的 [Windows Phone 7.1 XNA 宿主](src/platforms/WindEngine.Platforms.WP7/README.md)。它使用 ILBackport.Build 从 .NET 10 核心库转换出手机端所需的 2D 绘制、资源和字体功能。构建 [WP7Smoke](tests/WP7Smoke) 需要手机 SDK 引用程序集。该宿主尚未发布为独立平台包。
+仓库内提供实验性的 [Windows Phone 7.1 XNA 宿主](src/platforms/WindEngine.Platforms.WP7/README.md)。平台项目通过 `ILBackportTarget=wp7` 自动转换常规 .NET 10 核心库及其依赖，直接用 XNA 绘制。构建 [WP7Smoke](tests/WP7Smoke) 需要手机 SDK 引用程序集和支持 WP7 自动转换的 ILBackport.Build。该宿主尚未发布为独立平台包。
 
 Unity 和 Godot 的独立仓库各自维护宿主、示例、着色器和发布脚本。构建示例时，在同一父目录克隆 WindEngine 和所需的平台仓库。
 

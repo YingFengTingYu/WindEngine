@@ -85,7 +85,7 @@ namespace WindEngine.Platforms.WP7
                     ref var triangle = ref vertices[i];
                     for (int j = 0; j < 3; j++)
                     {
-                        var v = PhoneGeometry.Vertex(ref triangle, j);
+                        var v = triangle.AsReadOnlySpan(j);
                         float x = v.X + tx, y = v.Y + ty;
                         if (transform.HasValue)
                         {

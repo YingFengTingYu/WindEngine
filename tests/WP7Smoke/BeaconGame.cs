@@ -5,6 +5,7 @@ using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Input;
 using WindEngine.Platforms.WP7;
+using WindEngine.Resources;
 
 namespace WP7Smoke
 {
@@ -18,6 +19,15 @@ namespace WP7Smoke
 
         protected override void LoadGraphics()
         {
+            using (var resources = new ResourceManager(Microsoft.Xna.Framework.TitleContainer.OpenStream))
+            using (var a = resources.InstalledAssets.OpenRead("stream.bin"))
+            using (var b = resources.InstalledAssets.OpenRead("stream.bin"))
+            {
+                a.Seek(-2, SeekOrigin.End);
+                if (a.ReadByte() != 29 || b.ReadByte() != 3 || a.ReadByte() != 41 || a.ReadByte() != -1)
+                    throw new IOException("Packaged resource cursors are not independent.");
+                results += "stream=ok\n";
+            }
             var driver = Context.GraphicsDriver;
             lights = driver.CreateImage(4, 4);
             int[] texels = new int[16];

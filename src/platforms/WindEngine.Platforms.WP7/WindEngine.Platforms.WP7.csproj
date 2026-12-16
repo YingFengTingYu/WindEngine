@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <Import Project="Phone.props" />
+    <PropertyGroup>
+        <ILBackportTarget>wp7</ILBackportTarget>
+    </PropertyGroup>
     <ItemGroup>
-        <Compile Remove="Core/**/*.cs" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" ReferenceOutputAssembly="false"
+                          BuildReference="false" SkipGetTargetFrameworkProperties="true" />
     </ItemGroup>
-    <Target Name="BuildPhoneCore" BeforeTargets="ResolveAssemblyReferences" Condition="'$(DesignTimeBuild)' != 'true'">
-        <Exec StdOutEncoding="UTF-8" StdErrEncoding="UTF-8"
-              Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)Build-Core.ps1&quot; -PackageRoot &quot;$(PkgILBackport_Build)&quot; -PhoneRefs &quot;$(PhoneRefs)&quot; -Stage &quot;$(PhoneStage)&quot;" />
-    </Target>
 </Project>

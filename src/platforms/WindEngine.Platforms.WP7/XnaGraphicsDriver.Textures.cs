@@ -72,14 +72,28 @@ namespace WindEngine.Platforms.WP7
             return next;
         }
 
+        private static bool PowerOfTwo(int n) => (n & (n - 1)) == 0;
+
         public bool SupportsAssetTexture(string encoding, IList<AssetMip> mips)
         {
-            if (mips == null || mips.Count != 1 || !FormatFor(encoding).HasValue) return false;
+            if (mips == null || mips.Count == 0 || !FormatFor(encoding).HasValue) return false;
             var top = mips[0];
             if (top == null || top.Width < 1 || top.Height < 1 || top.Width > ReachLimit || top.Height > ReachLimit)
                 return false;
-            return top.RowPitch == TextureLayout.Pitch(encoding, top.Width) &&
-                top.Length == TextureLayout.ByteCount(encoding, top.Width, top.Height) && top.Offset >= 0;
+            if (mips.Count > 1 && (!PowerOfTwo(top.Width) || !PowerOfTwo(top.Height))) return false;
+            int w = top.Width, h = top.Height;
+            for (int level = 0; level < mips.Count; level++)
+            {
+                var mip = mips[level];
+                if (mip == null || mip.Width != w || mip.Height != h || mip.Offset < 0 ||
+                    mip.RowPitch != TextureLayout.Pitch(encoding, w) ||
+                    mip.Length != TextureLayout.ByteCount(encoding, w, h)) return false;
+                if (w == 1 && h == 1) return level == mips.Count - 1;
+                w = Math.Max(1, w / 2);
+                h = Math.Max(1, h / 2);
+            }
+            // XNA allocates a complete pyramid or just the base level.
+            return mips.Count == 1;
         }
 
         public DeviceImage CreateAssetTexture(string encoding, IList<AssetMip> mips, ReadOnlyMemory<byte> data)
@@ -87,10 +101,10 @@ namespace WindEngine.Platforms.WP7
             if (disposed) throw new ObjectDisposedException(nameof(XnaGraphicsDriver));
             if (!SupportsAssetTexture(encoding, mips)) throw new NotSupportedException("Invalid Reach texture layout: " + encoding);
             var top = mips[0];
-            var texture = new Texture2D(graphics, top.Width, top.Height, false, FormatFor(encoding).Value);
+            var texture = new Texture2D(graphics, top.Width, top.Height, mips.Count > 1, FormatFor(encoding).Value);
             try
             {
-                UploadLevel(texture, 0, top, data);
+                for (int i = 0; i < mips.Count; i++) UploadLevel(texture, i, mips[i], data);
                 return new Surface(this, texture);
             }
             catch { texture.Dispose(); throw; }

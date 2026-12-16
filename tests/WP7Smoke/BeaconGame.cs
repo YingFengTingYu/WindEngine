@@ -5,7 +5,6 @@ using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Input;
 using WindEngine.Platforms.WP7;
-using WindEngine.Resources;
 
 namespace WP7Smoke
 {
@@ -71,6 +70,11 @@ namespace WP7Smoke
 
         protected override void DrawGame(DrawingContext screen)
         {
+            if (draws == 0)
+            {
+                GraphicsChecks.Run(Context);
+                results += "graphics=ok\n";
+            }
             var scope = Context.BorrowGraphics(panel);
             try
             {

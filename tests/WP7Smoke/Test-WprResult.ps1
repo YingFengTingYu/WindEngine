@@ -38,8 +38,11 @@ if ($report.LastWriteTimeUtc -lt ([DateTimeOffset]$metadata.InstalledAt).UtcDate
     throw 'Beacon report predates this installation'
 }
 $rows = @(Get-Content -LiteralPath $report.FullName)
-if ($rows.Count -ne 4 -or $rows[0] -ne 'stream=ok') { throw 'Missing stream or pixel checks' }
-$rows = $rows[1..3]
+if ($rows.Count -ne 6 -or $rows[0] -ne 'stream=ok' -or
+    $rows -notcontains 'worker=ok' -or $rows -notcontains 'graphics=ok') {
+    throw 'Missing packaged stream, worker or graphics checks'
+}
+$rows = @($rows | Where-Object { $_ -notmatch '^(stream|worker|graphics)=ok$' })
 $lastFrame = 0
 foreach ($i in 0,1) {
     if ($rows[$i] -notmatch '^frame=(\d+) update=(\d+)(( [0-9A-F]{8}){7})$' -or

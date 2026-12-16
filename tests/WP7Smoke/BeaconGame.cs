@@ -20,7 +20,7 @@ namespace WP7Smoke
 
         protected override void LoadGraphics()
         {
-            var assets = new PhoneAssetStorage();
+            using var assets = new PhoneAssetStorage();
             using (var a = assets.OpenRead("stream.bin"))
             using (var b = assets.OpenRead("stream.bin"))
             {
@@ -30,7 +30,8 @@ namespace WP7Smoke
                 results += "stream=ok\n";
                 workerRead = System.Threading.Tasks.Task.Run(() =>
                 {
-                    using var stream = assets.OpenRead("stream.bin");
+                    using var workerAssets = new PhoneAssetStorage();
+                    using var stream = workerAssets.OpenRead("stream.bin");
                     return stream.ReadByte();
                 });
             }

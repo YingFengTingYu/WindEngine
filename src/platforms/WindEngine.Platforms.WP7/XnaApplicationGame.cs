@@ -103,6 +103,8 @@ namespace WindEngine.Platforms.WP7
             {
                 interaction?.Dispose();
                 interaction = null;
+                Assets?.Dispose();
+                Assets = null;
                 audio?.Dispose();
                 audio = null;
             }

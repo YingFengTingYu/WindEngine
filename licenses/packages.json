@@ -555,7 +555,7 @@
                 "SDL-Input"
             ]
         },
-        "WindEngine.Platforms.SDL": {
+        "WindEngine.Hosts.SDL2": {
             "components": [
                 "SDL"
             ]

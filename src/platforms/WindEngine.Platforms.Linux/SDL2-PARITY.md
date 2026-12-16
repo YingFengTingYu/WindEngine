@@ -1,6 +1,6 @@
 # Native Linux parity with the existing SDL2 host
 
-Baseline: Linux-visible branches in `WindEngine.Platforms.SDL` at `018ee89`.
+Baseline: Linux-visible branches of the SDL2 host at `018ee89`.
 Do not port Windows/macOS-only services. The native runtime package does not
 include SDL, GLFW, an IM daemon, or extra .so files. System integrations may
 be unavailable in headless/minimal sessions; probe them and report absence

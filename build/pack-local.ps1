@@ -1,17 +1,25 @@
 param(
     [string]$Configuration = 'Release',
     [string]$Version,
-    [string[]]$Platforms = @('Windows', 'SDL', 'Linux', 'FreeBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'OpenHarmony'),
+    [string[]]$Platforms = @(),
+    [ValidateSet('SDL2')][string[]]$Hosts = @(),
     [switch]$IncludeHotfixILRuntime
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
-# Keep the existing package set available to .NET 10 build hosts.
-if (!$PSBoundParameters.ContainsKey('Platforms') -and [int]((dotnet --version).Split('.')[0]) -ge 11) {
-    $Platforms += 'visionOS'
-    # The libnx workload is installed into its own Windows SDK root.
-    $sdkRoot = Split-Path (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
-    if (Test-Path "$sdkRoot/packs/NativeAOT.Libnx.Sdk") { $Platforms += 'Switch' }
+# Selecting either group explicitly skips the defaults for both groups.
+if (!$PSBoundParameters.ContainsKey('Platforms') -and !$PSBoundParameters.ContainsKey('Hosts')) {
+    $Platforms = @('Windows', 'Linux', 'FreeBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'OpenHarmony')
+    $Hosts = @('SDL2')
+    if ([int]((dotnet --version).Split('.')[0]) -ge 11) {
+        $Platforms += 'visionOS'
+        # The libnx workload is installed into its own Windows SDK root.
+        $sdkRoot = Split-Path (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
+        if (Test-Path "$sdkRoot/packs/NativeAOT.Libnx.Sdk") { $Platforms += 'Switch' }
+    }
+}
+if ('SDL' -in $Platforms -or 'SDL2' -in $Platforms) {
+    throw 'SDL2 is a host. Use -Hosts SDL2 and include only native platforms in -Platforms.'
 }
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
@@ -27,6 +35,9 @@ if (@($Platforms | Where-Object { $_ -in 'iOS', 'tvOS', 'MacCatalyst', 'macOS' }
 }
 foreach ($platform in $Platforms) {
     $projects += "src/platforms/WindEngine.Platforms.$platform/WindEngine.Platforms.$platform.csproj"
+}
+if ('SDL2' -in $Hosts) {
+    $projects += 'src/hosts/WindEngine.Hosts.SDL2/WindEngine.Hosts.SDL2.csproj'
 }
 $projects += 'tests/WindEngine.Testing/WindEngine.Testing.csproj'
 $projects += 'src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj'

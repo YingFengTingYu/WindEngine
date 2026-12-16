@@ -54,7 +54,7 @@
         <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-Controller-List-License.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-Controller-List-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-License.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.SDL'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Hosts.SDL2'">
         <None Include="$(WindEngineRoot)licenses/components/SDL/LICENSE.txt" Pack="true" PackagePath="licenses/SDL/" Link="licenses/SDL/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Switch'">

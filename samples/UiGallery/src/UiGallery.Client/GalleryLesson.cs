@@ -36,19 +36,21 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
         begin += heading.Length;
         int end = markdown.IndexOf("\n## ", begin, StringComparison.Ordinal);
         return $"### 图形后端与宿主\n\n{Detail}\n\n从 Beacon 根目录开始。入口项目放在 " +
-            "`platforms/`，引用 `../../src/Beacon.Client/Beacon.Client.csproj`，并加入 `Beacon.slnx`。" +
+            $"`{EntryDirectory}/`，引用 `../../src/Beacon.Client/Beacon.Client.csproj`，并加入 `Beacon.slnx`。" +
             "引擎包版本沿用根目录的 `Directory.Build.props`。从仓库示例复制入口时，让应用工厂创建 `Beacon.Client.FirstGame`。\n\n" +
             UseStarterProjectPaths(markdown[begin..(end < 0 ? markdown.Length : end)].Trim());
     }
 
-    private static string UseStarterProjectPaths(string markdown)
+    private string EntryDirectory => Section == "SDL2" ? "hosts" : "platforms";
+
+    private string UseStarterProjectPaths(string markdown)
     {
-        const string platformProject = @"Game\.(iOS\.Legacy|OpenHarmony|MacCatalyst|Windows|Android|Switch|macOS|tvOS|iOS|Uwp|SDL|Web)";
+        const string platformProject = @"Game\.(iOS\.Legacy|OpenHarmony|MacCatalyst|Windows|Android|Switch|macOS|tvOS|iOS|Uwp|SDL2|Web)";
         return Regex.Replace(
-                Regex.Replace(markdown, $@"(?<![\w./]){platformProject}(?=[/\s\u0060])", "platforms/Beacon.$1"),
+                Regex.Replace(markdown, $@"(?<![\w./]){platformProject}(?=[/\s\u0060])", $"{EntryDirectory}/Beacon.$1"),
                 platformProject, "Beacon.$1")
-            .Replace("$PWD/Beacon.", "$PWD/platforms/Beacon.", StringComparison.Ordinal)
-            .Replace("chmod +x platforms/Beacon.SDL", "chmod +x Beacon.SDL", StringComparison.Ordinal)
+            .Replace("$PWD/Beacon.", $"$PWD/{EntryDirectory}/Beacon.", StringComparison.Ordinal)
+            .Replace("chmod +x hosts/Beacon.SDL2", "chmod +x Beacon.SDL2", StringComparison.Ordinal)
             .Replace("../Game.Core/Game.Core.csproj", "../../src/Beacon.Client/Beacon.Client.csproj", StringComparison.Ordinal)
             .Replace("Game.Core", "Beacon.Client", StringComparison.Ordinal)
             .Replace("GameApp", "FirstGame", StringComparison.Ordinal)
@@ -129,7 +131,7 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             });
             host.Run(services => new FirstGame(services));
             """));
-        yield return Platform("sdl", "SDL", desktop, "SDL", "OpenGL、OpenGL ES、Vulkan",
+        yield return Platform("sdl2", "SDL2", desktop, "SDL2", "OpenGL、OpenGL ES、Vulkan",
             "SDL2 桌面窗口，适用于 Windows、Linux、macOS。检查目标系统的图形驱动、原生库和 libc。");
         yield return Platform("uwp", "UWP", desktop, "UWP", "Direct3D 11 / 12",
             "系统管理 CoreWindow，游戏处理可见性和尺寸变化。交付按清单签名的 MSIX。");

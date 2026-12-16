@@ -2,7 +2,7 @@
 
 WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。核心包、OpenGL、Spine、Tracker 音乐、Cocos 粒子、模型库以及模组 SDK 和 Lua、JavaScript 后端均支持 .NET 8 和 .NET 10。[visionOS 平台包](docs/platforms/visionOS.md) 使用 .NET 11 NativeAOT，其他平台包和资源构建工具面向 .NET 10。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
 
-`WindEngine.App.Application` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，平台入口引用对应的 `WindEngine.Platforms.*`。
+`WindEngine.App.Application` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，入口项目引用对应的 `WindEngine.Platforms.*` 或 `WindEngine.Hosts.*`。
 
 ## 内容
 
@@ -27,8 +27,8 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 
 ```powershell
 dotnet run --project tests/WindEngine.Tests -p:NuGetAudit=false
-# 仅构建本机需要的 NuGet 包；省略 Platforms 时构建全部平台包。
-./build/pack-local.ps1 -Platforms @('Windows','SDL','Web')
+# 同时选择原生平台与第三方宿主。两项都省略时构建默认集合。
+./build/pack-local.ps1 -Platforms @('Windows','Linux','Web') -Hosts SDL2
 ./build/verify-license-packages.ps1
 ./build/verify-packages.ps1
 ./build/verify-resource-pipeline.ps1
@@ -42,11 +42,15 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 `Hello.Windows` 和 `Hello.Resources` 是纯 NuGet 消费示例。其他示例使用仓库内的项目引用。把示例用作自己的游戏入口时，将项目引用换成相应的 `PackageReference`，删除指向本仓库的手动 `.props/.targets` 导入。包会通过 `buildTransitive` 提供发布目标。
 
-## 可选平台宿主
+## 原生平台与第三方宿主
+
+原生平台入口位于 [src/platforms](src/platforms)，使用 `WindEngine.Platforms.*`。跨平台的 [SDL2 宿主](src/hosts/WindEngine.Hosts.SDL2) 位于 `src/hosts`，使用 `WindEngine.Hosts.SDL2`。只需要该宿主时运行 `./build/pack-local.ps1 -Hosts SDL2`。
+
+从 dev.94 或更早版本迁移时，把 SDL 的 NuGet 引用和 `using` 改为 `WindEngine.Hosts.SDL2`。`SdlHost`、`SdlWindowOptions` 和 `WindEngineSdlStatic` 用法保持不变。源码引用见 [Hello.SDL2](samples/Hello/hosts/Hello.SDL2/Hello.SDL2.csproj)。
 
 仓库内提供实验性的 [Windows Phone 7.1 XNA 宿主](src/platforms/WindEngine.Platforms.WP7/README.md)。它使用 ILBackport.Build 从 .NET 10 核心库转换出手机端所需的 2D 绘制、资源和字体功能。构建 [WP7Smoke](tests/WP7Smoke) 需要手机 SDK 引用程序集。该宿主尚未发布为独立平台包。
 
-平台仓库各自维护宿主、示例、着色器和发布脚本。构建示例时，在同一父目录克隆 WindEngine 和所需的平台仓库。
+Unity 和 Godot 的独立仓库各自维护宿主、示例、着色器和发布脚本。构建示例时，在同一父目录克隆 WindEngine 和所需的平台仓库。
 
 - Unity Windows x64 Player。[WindEngine.Platforms.Unity](https://github.com/YingFengTingYu/WindEngine.Platforms.Unity)
 - Godot .NET Windows x64 Player。[WindEngine.Platforms.Godot](https://github.com/YingFengTingYu/WindEngine.Platforms.Godot)

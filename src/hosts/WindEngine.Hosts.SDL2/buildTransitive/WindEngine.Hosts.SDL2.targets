@@ -1,0 +1,62 @@
+<Project>
+    <PropertyGroup>
+        <_WindEngineSdlStaticRequested Condition="'$(WindEngineSdlStatic)' == 'true' Or '$(WindEngineSdlStaticLibrary)' != ''">true</_WindEngineSdlStaticRequested>
+        <_WindEngineSdlStaticEnabled Condition="'$(_WindEngineSdlStaticRequested)' == 'true' And '$(PublishAot)' == 'true'">true</_WindEngineSdlStaticEnabled>
+        <_WindEngineSdlStaticWindows Condition="$(RuntimeIdentifier.StartsWith('win-'))">true</_WindEngineSdlStaticWindows>
+        <_WindEngineSdlStaticUnix Condition="$(RuntimeIdentifier.StartsWith('linux-')) Or $(RuntimeIdentifier.StartsWith('osx-'))">true</_WindEngineSdlStaticUnix>
+        <_WindEngineSdlUsesElfLld Condition="'$(WindPublishRoot)' != '' And $(WindPublishTarget.StartsWith('linux-'))">true</_WindEngineSdlUsesElfLld>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
+        <_WindEngineSdlStaticArchiveName Condition="'$(_WindEngineSdlStaticWindows)' == 'true'">WindEngineSDL2.lib</_WindEngineSdlStaticArchiveName>
+        <_WindEngineSdlStaticArchiveName Condition="'$(_WindEngineSdlStaticUnix)' == 'true'">libWindEngineSDL2.a</_WindEngineSdlStaticArchiveName>
+        <_WindEngineSdlStaticArchive Condition="'$(WindEngineSdlStaticLibrary)' == '' And '$(_WindEngineSdlStaticArchiveName)' != ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../runtimes/$(RuntimeIdentifier)/static/$(_WindEngineSdlStaticArchiveName)'))</_WindEngineSdlStaticArchive>
+        <_WindEngineSdlStaticArchive Condition="'$(WindEngineSdlStaticLibrary)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(WindEngineSdlStaticLibrary)'))</_WindEngineSdlStaticArchive>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+        <ProjectReference Update="@(ProjectReference->WithMetadataValue('Filename', 'WindEngine.Hosts.SDL2'))"
+                          AdditionalProperties="%(ProjectReference.AdditionalProperties);WindEngineSdlRuntimeIdentifier=$(RuntimeIdentifier)" />
+    </ItemGroup>
+    <Target Name="WindEngineRemoveSdlPackageNativeLibrary" AfterTargets="ResolvePackageAssets" BeforeTargets="_HandlePackageFileConflicts" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
+        <ItemGroup>
+            <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.NuGetPackageId)' == 'WindEngine.Hosts.SDL2'" />
+        </ItemGroup>
+    </Target>
+    <Target Name="WindEngineRemoveSdlProjectNativeLibrary" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'SDL2.dll' Or '%(Filename)%(Extension)' == 'libSDL2-2.0.so' Or '%(Filename)%(Extension)' == 'libSDL2-2.0.dylib'" />
+        </ItemGroup>
+    </Target>
+    <ItemGroup Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
+        <DirectPInvoke Include="SDL2" />
+        <NativeLibrary Include="$(_WindEngineSdlStaticArchive)" />
+        <SdkNativeLibrary Condition="'$(_WindEngineSdlStaticWindows)' == 'true'" Include="gdi32.lib;winmm.lib;imm32.lib;uuid.lib;setupapi.lib;shell32.lib;dinput8.lib" />
+    </ItemGroup>
+    <Target Name="WindEngineValidateSdlStaticLibrary" BeforeTargets="PrepareForPublish;ComputeIlcCompileInputs" Condition="'$(_WindEngineSdlStaticRequested)' == 'true'">
+        <Error Condition="'$(PublishAot)' != 'true'" Text="SDL2 static linking requires PublishAot=true." />
+        <Error Condition="'$(_WindEngineSdlStaticWindows)' != 'true' And '$(_WindEngineSdlStaticUnix)' != 'true'" Text="SDL2 static linking requires a Windows, Linux, or macOS runtime identifier. The requested RuntimeIdentifier was '$(RuntimeIdentifier)'." />
+        <Error Condition="'$(WindEngineSdlStaticLibrary)' == '' And !Exists('$(_WindEngineSdlStaticArchive)')" Text="No bundled SDL2 static archive is available for '$(RuntimeIdentifier)'. Set WindEngineSdlStaticLibrary to a compatible archive to publish with static SDL2." />
+        <Error Condition="!Exists('$(_WindEngineSdlStaticArchive)')" Text="SDL2 static archive not found: $(_WindEngineSdlStaticArchive)" />
+        <Error Condition="'$(_WindEngineSdlStaticUnix)' == 'true' And !Exists('$(_WindEngineSdlStaticArchive).link')" Text="SDL2 linker arguments not found: $(_WindEngineSdlStaticArchive).link" />
+    </Target>
+    <Target Name="WindEngineAddSdlStaticUnixDependencies" AfterTargets="SetupOSSpecificProps" DependsOnTargets="WindEngineValidateSdlStaticLibrary" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true' And '$(_WindEngineSdlStaticUnix)' == 'true'">
+        <ReadLinesFromFile File="$(_WindEngineSdlStaticArchive).link">
+            <Output TaskParameter="Lines" ItemName="_WindEngineSdlStaticLinkArgs" />
+        </ReadLinesFromFile>
+        <ItemGroup Condition="'$(_WindEngineSdlUsesElfLld)' != 'true'">
+            <LinkerArg Remove="$(_WindEngineSdlStaticArchive)" />
+            <LinkerArg Include="&quot;$(_WindEngineSdlStaticArchive)&quot;;@(_WindEngineSdlStaticLinkArgs)" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(_WindEngineSdlUsesElfLld)' == 'true'">
+            <!-- The Windows-to-Linux SDK supplies these libraries and invokes ld.lld directly. -->
+            <_WindEngineSdlStaticLinkArgs Remove="-pthread;-lpthread;-lm;-ldl;-lrt" />
+            <WindLldArg Include="%(_WindEngineSdlStaticLinkArgs.Identity)"
+                        Condition="!$([System.String]::Copy('%(_WindEngineSdlStaticLinkArgs.Identity)').StartsWith('-Wl,'))" />
+            <WindLldArg Include="$([System.String]::Copy('%(_WindEngineSdlStaticLinkArgs.Identity)').Substring(4).Replace(',', ';'))"
+                        Condition="$([System.String]::Copy('%(_WindEngineSdlStaticLinkArgs.Identity)').StartsWith('-Wl,'))" />
+        </ItemGroup>
+    </Target>
+    <Import Project="../tools/windows-publish/SelectLinuxSdk.targets"
+            Condition="Exists('$(MSBuildThisFileDirectory)../tools/windows-publish/SelectLinuxSdk.targets')" />
+    <Import Project="../../../../tools/WindEngine.Publish/Platform/SelectLinuxSdk.targets"
+            Condition="!Exists('$(MSBuildThisFileDirectory)../tools/windows-publish/SelectLinuxSdk.targets')" />
+</Project>

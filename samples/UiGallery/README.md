@@ -32,6 +32,7 @@ if ($starter.Project.PropertyGroup.WindEngineVersion.InnerText -ne $engine) {
 ```powershell
 dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -- Direct3D11 0 home
 dotnet run --project samples/UiGallery/platforms/UiGallery.Windows -- Direct3D11 0 compute
+dotnet run --project samples/UiGallery/hosts/UiGallery.SDL2 -- OpenGL 0 platform-sdl2
 ```
 
 参数依次是图形后端、帧数和课程 ID。帧数用 `0` 时可持续操作。可用 `start-2d`、`start-3d`、`models`、`audio` 等 ID 直达课程。

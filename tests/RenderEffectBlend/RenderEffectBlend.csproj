@@ -20,7 +20,7 @@
     </ItemGroup>
     <Import Condition="'$(WindEngineTestTarget)' == 'visionos'" Project="../../src/platforms/WindEngine.Platforms.visionOS/buildTransitive/WindEngine.Platforms.visionOS.targets" />
     <ItemGroup Condition="'$(WindEngineTestTarget)' != 'visionos' and '$(TargetFramework)' != 'net10.0-macos' and '$(TargetFramework)' != 'net10.0-ios'">
-        <ProjectReference Include="../../src/platforms/WindEngine.Platforms.SDL/WindEngine.Platforms.SDL.csproj" />
+        <ProjectReference Include="../../src/hosts/WindEngine.Hosts.SDL2/WindEngine.Hosts.SDL2.csproj" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
         <Compile Remove="GraphicsHost.cs" />

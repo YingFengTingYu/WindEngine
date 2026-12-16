@@ -1,6 +1,6 @@
 # Windows NativeAOT 发布 SDK
 
-在 Windows x64 上发布 Linux 游戏时，`WindEngine.Platforms.Linux` 和 `WindEngine.Platforms.SDL` 都会按 `-r` 选择配套的 `WindEngine.Publish.<目标>`。原生 Linux 宿主使用系统提供的 X11 或 Wayland 以及图形库。只有 SDL 宿主需要 SDL。已有显式 SDK 引用的项目继续使用自己选择的版本。Switch 入口使用 [.NET 11 libnx 工作负载](../../docs/platforms/OpenHarmony与Switch.md#switch)。
+在 Windows x64 上发布 Linux 游戏时，`WindEngine.Platforms.Linux` 和 `WindEngine.Hosts.SDL2` 都会按 `-r` 选择配套的 `WindEngine.Publish.<目标>`。原生 Linux 宿主使用系统提供的 X11 或 Wayland 以及图形库。SDL2 宿主包随附对应的 SDL2 库。已有显式 SDK 引用的项目继续使用自己选择的版本。Switch 入口使用 [.NET 11 libnx 工作负载](../../docs/platforms/OpenHarmony与Switch.md#switch)。
 
 | 目标 | 托管与原生输入 | 发布产物 |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Linux 采用 Windows ILC 及 ELF LLD 23.1.6。社区目标包内附目标 framew
 
 ## 在独立游戏或 CI 中发布
 
-Windows x64 主机安装 .NET SDK 11 和 .NET 10 Runtime 后，可以调用同一入口发布原生 Linux 或 SDL 游戏。包源目录要包含游戏依赖的 WindEngine 包、对应版本的发布 SDK，以及社区架构首次还原需要的 runtime packs。
+Windows x64 主机安装 .NET SDK 11 和 .NET 10 Runtime 后，可以调用同一入口发布原生 Linux 或 SDL2 游戏。包源目录要包含游戏依赖的 WindEngine 包、对应版本的发布 SDK，以及社区架构首次还原需要的 runtime packs。
 
 ```powershell
 $engine = 'D:/repos/WindEngine'
@@ -77,7 +77,7 @@ cmake --build "$stage/jit-build" --parallel 8 --target clrjit_unix_riscv64_x64 c
 
 ## 验证范围
 
-在 Windows 上运行 `./build/verify-platform-publish.ps1 -PackageFeed <包源目录>` 会在临时目录为八个目标分别创建只有一个平台包引用的独立游戏项目。验证脚本通过公共发布入口还原 SDK，校验 ELF 架构，并检查游戏的发布后处理只执行一次。可用 `-Target linux-musl-arm64` 验证单个目标。默认测试 SDL 平台包，传入 `-Platform Linux` 可验证原生 Linux 包，并检查输出目录中没有 SDL 动态库。
+在 Windows 上运行 `./build/verify-platform-publish.ps1 -PackageFeed <包源目录>` 会在临时目录为八个目标分别创建只有一个平台包或宿主包引用的独立游戏项目。验证脚本通过公共发布入口还原 SDK，校验 ELF 架构，并检查游戏的发布后处理只执行一次。可用 `-Target linux-musl-arm64` 验证单个目标。默认使用 `-Backend SDL2` 验证宿主包，并检查输出目录中有 SDL2 动态库。用 `-Backend Linux` 验证原生 Linux 包，检查输出目录中没有 SDL 动态库。
 
 0.1.0-dev.58 在 Windows x64 SDK 11.0.100 上通过上述八个目标的首次发布。独立 SDL 示例的 ELF 和 SDL 库均通过下述 ABI 检查。
 

@@ -1,6 +1,6 @@
 # Hello
 
-`platforms/` 放各平台入口，`src/Hello.Client/` 放共用的 Application 和循环探针，`assets/` 放资源清单及字体样式。资源构建、热更新、粒子和模组等专项示例在 `examples/`。
+`platforms/` 放原生平台入口，`hosts/` 放第三方宿主入口，`src/Hello.Client/` 放共用的 Application 和循环探针，`assets/` 放资源清单及字体样式。资源构建、热更新、粒子和模组等专项示例在 `examples/`。
 
 ## Windows Native AOT
 
@@ -18,6 +18,14 @@ dotnet publish $helloProject -c Release -r win-x86 -o artifacts/hello/win-x86
 Release 的 `win-x86` 版本通过 YY-Thunks 和 VC-LTL 针对 Windows XP 5.1 链接，运行时可选 Direct3D9。发布时一起分发 EXE、`Game.content` 和 `licenses/`。
 
 Web、旧版 iOS、OpenHarmony 和 Switch 使用各自的 Native AOT 工具链。各平台发布入口见 [平台包与发布](../../docs/平台包与发布.md)。
+
+### SDL2 桌面宿主
+
+```powershell
+dotnet run --project samples/Hello/hosts/Hello.SDL2 -- OpenGL 60
+```
+
+[Hello.SDL2](hosts/Hello.SDL2) 使用 `WindEngine.Hosts.SDL2`。动态库和 NativeAOT 静态链接选项见 [SDL2 发布说明](../../docs/platforms/桌面与UWP.md#sdl2)。
 
 ### 原生 Linux（X11 / OpenGL ES）
 

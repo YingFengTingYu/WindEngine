@@ -26,7 +26,7 @@ docker buildx build --output type=local,dest=artifacts/native/uam -f build/nativ
 
 ## SDL 2 动态库
 
-各架构的 SDL 2 动态库随 [WindEngine.Platforms.SDL](../../src/platforms/WindEngine.Platforms.SDL/runtimes) 分发。Windows x86、x64 和 macOS 取自 [SDL 2.32.10 官方发布](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10)。更新时先核对官方归档的 SHA-256，再将下列文件放入对应的 `runtimes/<RID>/native/`。
+各架构的 SDL 2 动态库随 [WindEngine.Hosts.SDL2](../../src/hosts/WindEngine.Hosts.SDL2/runtimes) 分发。Windows x86、x64 和 macOS 取自 [SDL 2.32.10 官方发布](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10)。更新时先核对官方归档的 SHA-256，再将下列文件放入对应的 `runtimes/<RID>/native/`。
 
 | RID | 归档内的文件 | 归档 SHA-256 |
 | --- | --- | --- |
@@ -51,15 +51,15 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --output typ
 
 ## SDL 2 静态链接（NativeAOT）
 
-预编译的 SDL 2 静态库保存在 `runtimes/<RID>/static/`，也随 `WindEngine.Platforms.SDL` NuGet 包分发。仓库目前提供 Windows x86、x64、ARM64，macOS ARM64、x64，Linux glibc x64、ARM64、ARMv7，以及 Linux musl x64、ARM64。Linux RISC-V 64 和 LoongArch64 同时提供 glibc 和 musl 两种版本。使用 `WindEngineSdlStatic=true` 发布 NativeAOT 应用时，MSBuild 根据目标 RID 选择静态库。发布仍需对应的 NativeAOT 工具链。默认使用动态库。
+预编译的 SDL 2 静态库保存在 `runtimes/<RID>/static/`，也随 `WindEngine.Hosts.SDL2` NuGet 包分发。仓库目前提供 Windows x86、x64、ARM64，macOS ARM64、x64，Linux glibc x64、ARM64、ARMv7，以及 Linux musl x64、ARM64。Linux RISC-V 64 和 LoongArch64 同时提供 glibc 和 musl 两种版本。使用 `WindEngineSdlStatic=true` 发布 NativeAOT 应用时，MSBuild 根据目标 RID 选择静态库。发布仍需对应的 NativeAOT 工具链。默认使用动态库。
 
 ```powershell
-dotnet publish samples/Hello/platforms/Hello.SDL -c Release -r win-x64 -p:PublishAot=true -p:WindEngineSdlStatic=true
+dotnet publish samples/Hello/hosts/Hello.SDL2 -c Release -r win-x64 -p:PublishAot=true -p:WindEngineSdlStatic=true
 ```
 
-通过 NuGet 引用 SDL 平台包时，发布设置会自动导入。通过 `ProjectReference` 引用源码时，参考 [Hello.SDL](../../samples/Hello/platforms/Hello.SDL/Hello.SDL.csproj) 导入 `WindEngine.Platforms.SDL.targets`。
+通过 NuGet 引用 SDL2 宿主包时，发布设置会自动导入。通过 `ProjectReference` 引用源码时，参考 [Hello.SDL2](../../samples/Hello/hosts/Hello.SDL2/Hello.SDL2.csproj) 导入 `WindEngine.Hosts.SDL2.targets`。
 
-可通过 `-p:WindEngineSdlStaticLibrary=<路径>` 指定自备静态库。Linux 的静态库须匹配目标架构和 libc ABI。Linux 和 macOS 的 `.a` 与记录系统链接参数的 `.a.link` 须放在同一目录。RISC-V 64 和 LoongArch64 使用 [WindEngine 的 Linux NativeAOT 工具链](../../tools/WindEngine.Publish/README.md)，静态链接参数可传给 [publish-linux.sh](../../src/platforms/WindEngine.Platforms.SDL/native/publish-linux.sh)。
+可通过 `-p:WindEngineSdlStaticLibrary=<路径>` 指定自备静态库。Linux 的静态库须匹配目标架构和 libc ABI。Linux 和 macOS 的 `.a` 与记录系统链接参数的 `.a.link` 须放在同一目录。RISC-V 64 和 LoongArch64 使用 [WindEngine 的 Linux NativeAOT 工具链](../../tools/WindEngine.Publish/README.md)，静态链接参数可传给 [publish-linux.sh](../../src/hosts/WindEngine.Hosts.SDL2/native/publish-linux.sh)。
 
 ### 更新预编译静态库
 
@@ -70,7 +70,7 @@ Windows 需要安装 Visual Studio 的 C++ 工具链和 Windows SDK。各架构�
 ```powershell
 cmake -S build/native/sdl2 -B artifacts/native/sdl2-win-x64 -A x64
 cmake --build artifacts/native/sdl2-win-x64 --config Release --target SDL2-static
-cmake --install artifacts/native/sdl2-win-x64 --config Release --prefix src/platforms/WindEngine.Platforms.SDL/runtimes/win-x64/static
+cmake --install artifacts/native/sdl2-win-x64 --config Release --prefix src/hosts/WindEngine.Hosts.SDL2/runtimes/win-x64/static
 ```
 
 Linux 使用 Docker 导出 `.a` 和 `.a.link`。两种 libc 分别以 Ubuntu 18.04（glibc 2.27）和 Alpine 3.17（musl 1.2.3）为构建基线，并检查 X11、Wayland、OpenGL 和 Vulkan。
@@ -108,4 +108,4 @@ cmake --install artifacts/native/sdl2-osx-arm64 --prefix artifacts/native/sdl2-s
 docker buildx build --platform linux/amd64,linux/arm64 --output type=local,dest=artifacts/native/sdl2 -f build/native/Dockerfile.sdl2-musl build/native
 ```
 
-用 `linux_amd64/libSDL2-2.0.so` 和 `linux_arm64/libSDL2-2.0.so` 分别更新 [SDL 原生库目录](../../src/platforms/WindEngine.Platforms.SDL/runtimes) 中 `linux-musl-x64/native/` 和 `linux-musl-arm64/native/` 下的对应文件。
+用 `linux_amd64/libSDL2-2.0.so` 和 `linux_arm64/libSDL2-2.0.so` 分别更新 [SDL 原生库目录](../../src/hosts/WindEngine.Hosts.SDL2/runtimes) 中 `linux-musl-x64/native/` 和 `linux-musl-arm64/native/` 下的对应文件。

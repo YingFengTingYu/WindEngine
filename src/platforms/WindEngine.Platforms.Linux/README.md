@@ -8,7 +8,7 @@ OpenGL ES renderer, and handles keyboard, mouse, wheel, resize, focus and
 window close. Fullscreen is requested through EWMH when the window manager
 advertises support. Application data and cache use XDG locations.
 
-This project does not reference `WindEngine.Platforms.SDL`, link its host
+This project does not reference `WindEngine.Hosts.SDL2`, link its host
 sources, or bundle native libraries. X11 remains the default; XWayland also
 works through `DISPLAY`. On X11, EGL uses the system X11 and EGL libraries.
 GLES requests version 3 first and can fall back to 2; desktop OpenGL needs a

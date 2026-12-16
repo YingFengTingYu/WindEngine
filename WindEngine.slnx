@@ -23,13 +23,15 @@
         <Project Path="src/platforms/WindEngine.Platforms.MacCatalyst/WindEngine.Platforms.MacCatalyst.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.macOS/WindEngine.Platforms.macOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.OpenHarmony/WindEngine.Platforms.OpenHarmony.csproj" />
-        <Project Path="src/platforms/WindEngine.Platforms.SDL/WindEngine.Platforms.SDL.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Switch/WindEngine.Platforms.Switch.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.tvOS/WindEngine.Platforms.tvOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.visionOS/WindEngine.Platforms.visionOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Uwp/WindEngine.Platforms.Uwp.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
+    </Folder>
+    <Folder Name="/Hosts/">
+        <Project Path="src/hosts/WindEngine.Hosts.SDL2/WindEngine.Hosts.SDL2.csproj" />
     </Folder>
     <Folder Name="/Animation/">
         <Project Path="src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj" />
@@ -65,6 +67,6 @@
         <Project Path="tests/WindEngine.Testing/WindEngine.Testing.csproj" />
         <Project Path="tests/WindEngine.Tests/WindEngine.Tests.csproj" />
         <Project Path="tests/WindEngine.Tests.Android/WindEngine.Tests.Android.csproj" />
-        <Project Path="tests/WindEngine.Tests.SDL/WindEngine.Tests.SDL.csproj" />
+        <Project Path="tests/WindEngine.Tests.SDL2/WindEngine.Tests.SDL2.csproj" />
     </Folder>
 </Solution>

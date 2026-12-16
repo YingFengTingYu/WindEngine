@@ -3,12 +3,15 @@ param(
     [ValidateSet('linux-x64','linux-arm64','linux-riscv64','linux-loongarch64','linux-musl-x64','linux-musl-arm64','linux-musl-riscv64','linux-musl-loongarch64')]
     [string[]]$Target = @('linux-x64','linux-arm64','linux-riscv64','linux-loongarch64','linux-musl-x64','linux-musl-arm64','linux-musl-riscv64','linux-musl-loongarch64'),
     [string]$PackageFeed = "$PSScriptRoot/../artifacts/packages",
-    [ValidateSet('SDL','Linux')][string]$Platform = 'SDL'
+    [Alias('Platform')][ValidateSet('SDL2','Linux')][string]$Backend = 'SDL2'
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $version = ([xml](Get-Content "$repo/Directory.Build.props" -Raw)).Project.PropertyGroup.Version
-$hostType = if ($Platform -eq 'Linux') { 'LinuxHost' } else { 'SdlHost' }
+$package, $hostType = switch ($Backend) {
+    'Linux' { 'WindEngine.Platforms.Linux', 'LinuxHost' }
+    'SDL2'  { 'WindEngine.Hosts.SDL2', 'SdlHost' }
+}
 $root = Join-Path ([IO.Path]::GetTempPath()) ("platform-consumer-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $root | Out-Null
 $previousPackages = $env:NUGET_PACKAGES
@@ -30,12 +33,12 @@ try {
         @"
     <Project Sdk="Microsoft.NET.Sdk">
       <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
-      <ItemGroup><PackageReference Include="WindEngine.Platforms.$Platform" Version="$version" /></ItemGroup>
+      <ItemGroup><PackageReference Include="$package" Version="$version" /></ItemGroup>
       <ItemGroup><None Update="probe.txt" TargetPath="wind-assets/probe.txt" CopyToOutputDirectory="Always" /></ItemGroup>
     </Project>
 "@ | Set-Content "$game/Game.csproj"
         'WindEngine package consumer' | Set-Content "$game/probe.txt"
-        "System.Console.WriteLine(typeof(WindEngine.Platforms.$Platform.$hostType).FullName);" | Set-Content "$game/Program.cs"
+        "System.Console.WriteLine(typeof($package.$hostType).FullName);" | Set-Content "$game/Program.cs"
         & "$PSScriptRoot/publish-nativeaot.ps1" -Project "$game/Game.csproj" -Target $rid -PackageFeed $PackageFeed -OutputDirectory "$game/published"
         $binary = 'Game'
         $stream = [IO.File]::OpenRead("$game/published/$binary")
@@ -47,10 +50,13 @@ try {
             if (Test-Path "$game/published/Game.dll") { throw "$rid published a managed application." }
         } finally { $stream.Dispose() }
         if (@(Get-Content "$game/publish-hooks.txt").Count -ne 1) { throw "$rid ran Publish hooks more than once." }
-        if ($Platform -eq 'Linux' -and (Get-ChildItem "$game/published" -Recurse -File -Filter '*SDL*.so*')) {
+        if ($Backend -eq 'Linux' -and (Get-ChildItem "$game/published" -Recurse -File -Filter '*SDL*.so*')) {
             throw "$rid unexpectedly bundled an SDL library."
         }
-        Write-Output "$Platform $rid verified"
+        if ($Backend -eq 'SDL2' -and !(Test-Path -LiteralPath "$game/published/libSDL2-2.0.so" -PathType Leaf)) {
+            throw "$rid did not publish the SDL2 shared library."
+        }
+        Write-Output "$Backend $rid verified"
     }
 } finally {
     $env:NUGET_PACKAGES = $previousPackages

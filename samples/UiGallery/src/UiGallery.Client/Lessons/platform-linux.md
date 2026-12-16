@@ -1,6 +1,6 @@
 ## 先确认图形会话
 
-Linux 原生宿主直接连接系统的 X11 或 Wayland。要沿用跨平台的 SDL2 窗口，按 [SDL 入口](platform-sdl) 操作。这一课使用 `WindEngine.Platforms.Linux`。
+Linux 原生宿主直接连接系统的 X11 或 Wayland。要沿用跨平台的 SDL2 窗口，按 [SDL2 入口](platform-sdl2) 操作。这一课使用 `WindEngine.Platforms.Linux`。
 
 先在有桌面会话的 Linux 机器上，从 **WindEngine 仓库根目录** 运行对应的 Hello 示例。第一条用 X11，第二条显式选择 Wayland。关闭窗口后再试另一条。
 

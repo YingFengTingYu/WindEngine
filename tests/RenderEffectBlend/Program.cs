@@ -24,8 +24,8 @@ if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
     bool capture = requestedApi == "SdlCapture";
     if (capture) Environment.SetEnvironmentVariable("SDL_AUDIODRIVER", "dummy");
     var api = capture ? GraphicsBackend.OpenGLES : Enum.Parse<GraphicsBackend>(requestedApi);
-    var options = new WindEngine.Platforms.SDL.SdlWindowOptions("SDL2 render test", Path.GetTempPath(), 64, 32, Backend: api, EnableAudio: false);
-    using var sdl = new WindEngine.Platforms.SDL.SdlHost(options);
+    var options = new WindEngine.Hosts.SDL2.SdlWindowOptions("SDL2 render test", Path.GetTempPath(), 64, 32, Backend: api, EnableAudio: false);
+    using var sdl = new WindEngine.Hosts.SDL2.SdlHost(options);
     sdl.Run(services => capture ? new CaptureProbe(services) : new ProbeApp(services, checks));
     return;
 }

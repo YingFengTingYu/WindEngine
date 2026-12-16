@@ -32,7 +32,11 @@ namespace WindEngine.Platforms.WP7
 
         protected override void UpdateGame(TimeSpan elapsed, bool backPressed)
         {
-            if (backPressed) Exit();
+            if (!backPressed) return;
+            using (application.Loop.Enter())
+            {
+                if (!application.UI.HandleBackButtonPress()) Exit();
+            }
         }
 
         protected sealed override void DrawFrame(TimeSpan elapsed)

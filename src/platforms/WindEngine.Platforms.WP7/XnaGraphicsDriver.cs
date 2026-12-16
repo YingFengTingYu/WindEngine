@@ -12,7 +12,7 @@ using Targets = WindEngine.Graphics.Rendering.RenderTargetBinding;
 namespace WindEngine.Platforms.WP7
 {
     /// <summary>WindEngine 2D triangle batches submitted directly to the XNA 4 Reach device.</summary>
-    public sealed partial class XnaGraphicsDriver : GraphicsImageAccess, IGraphicsDriver
+    public sealed partial class XnaGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IMultisampleRenderTargetDriver
     {
         private sealed class Surface : DeviceImage
         {
@@ -261,6 +261,27 @@ namespace WindEngine.Platforms.WP7
             ValidateReachSize(width, height);
             return new Surface(this, new RenderTarget2D(graphics, width, height, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents));
+        }
+
+        DeviceImage IMultisampleRenderTargetDriver.TryCreateMultisampleRenderTarget(int width, int height)
+        {
+            ValidateReachSize(width, height);
+            const int samples = IMultisampleRenderTargetDriver.SampleCount;
+            // The XNA runtime may negotiate fewer samples or a different color format.
+            if (!graphics.Adapter.QueryRenderTargetFormat(GraphicsProfile.Reach, SurfaceFormat.Color, DepthFormat.Depth16,
+                samples, out var color, out var depth, out int actual) ||
+                color != SurfaceFormat.Color || depth == DepthFormat.None || actual != samples) return null;
+            RenderTarget2D result;
+            try
+            {
+                result = new RenderTarget2D(graphics, width, height, false, color, depth,
+                    samples, RenderTargetUsage.PreserveContents);
+            }
+            catch (NotSupportedException) { return null; }
+            if (result.MultiSampleCount == samples && result.DepthStencilFormat != DepthFormat.None && result.Format == color)
+                return new Surface(this, result);
+            result.Dispose();
+            return null;
         }
 
         private Texture2D ForTransfer(DeviceImage image)

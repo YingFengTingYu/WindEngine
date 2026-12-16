@@ -270,17 +270,18 @@ namespace WindEngine.Platforms.WP7
             ValidateReachSize(width, height);
             const int samples = IMultisampleRenderTargetDriver.SampleCount;
             // The XNA runtime may negotiate fewer samples or a different color format.
-            if (!graphics.Adapter.QueryRenderTargetFormat(GraphicsProfile.Reach, SurfaceFormat.Color, DepthFormat.Depth16,
-                samples, out var color, out var depth, out int actual) ||
-                color != SurfaceFormat.Color || depth == DepthFormat.None || actual != samples) return null;
             RenderTarget2D result;
             try
             {
+                if (!graphics.Adapter.QueryRenderTargetFormat(GraphicsProfile.Reach, SurfaceFormat.Color, DepthFormat.Depth16,
+                    samples, out var color, out var depth, out int actual) ||
+                    color != SurfaceFormat.Color || depth == DepthFormat.None || actual != samples) return null;
                 result = new RenderTarget2D(graphics, width, height, false, color, depth,
                     samples, RenderTargetUsage.PreserveContents);
             }
             catch (NotSupportedException) { return null; }
-            if (result.MultiSampleCount == samples && result.DepthStencilFormat != DepthFormat.None && result.Format == color)
+            catch (ArgumentException) { return null; }
+            if (result.MultiSampleCount == samples && result.DepthStencilFormat != DepthFormat.None && result.Format == SurfaceFormat.Color)
                 return new Surface(this, result);
             result.Dispose();
             return null;

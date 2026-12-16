@@ -119,7 +119,8 @@ namespace WindEngine.Platforms.WP7
             ColorSourceBlend = Blend.One,
             ColorDestinationBlend = Blend.InverseSourceColor,
             AlphaSourceBlend = Blend.One,
-            AlphaDestinationBlend = Blend.InverseSourceAlpha
+            // The alpha component of InverseSourceColor already equals 1 - source alpha.
+            AlphaDestinationBlend = Blend.InverseSourceColor
         };
         private readonly HashSet<Surface> images = new();
         private readonly VertexPositionColorTexture[] batch = new VertexPositionColorTexture[1536];

@@ -291,6 +291,25 @@ namespace WindEngine.Platforms.Windows.Legacy
             last = clock.Elapsed;
         }
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            input.Touchscreen.Attach(Handle);
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            input.Touchscreen.Detach();
+            base.OnHandleDestroyed(e);
+        }
+
+        protected override void WndProc(ref Message message)
+        {
+            if (message.Msg == 0x1f) input.Touchscreen.Cancel(); // WM_CANCELMODE
+            if (input.Touchscreen.Handle(this, ref message, active)) return;
+            base.WndProc(ref message);
+        }
+
         protected override bool IsInputKey(Keys keyData) => true;
         protected override void OnKeyPress(KeyPressEventArgs e)
         {

@@ -12,6 +12,9 @@ namespace WindEngine.Platforms.Windows.Legacy
         private readonly Queue<InputEvent> events = new();
         private InputKeyboardState keyboard = InputKeyboardState.Empty;
         private InputMouseState mouse;
+        internal WindowInput() { Touchscreen = new WindowTouch(this); }
+        internal WindowTouch Touchscreen { get; }
+        internal void Touch(InputTouch touch) => events.Enqueue(InputEvent.Touch(touch));
 
         public bool SupportsOrderedInput => true;
         public InputKeyboardState GetKeyboardState() => keyboard;
@@ -57,6 +60,7 @@ namespace WindEngine.Platforms.Windows.Legacy
                 keys.Clear();
                 keyboard = InputKeyboardState.Empty;
                 events.Clear();
+                Touchscreen.Cancel();
             }
             mouse = new InputMouseState(new InputPoint(-1, -1), default, default, mouse.ScrollWheelValue);
             events.Enqueue(new InputEvent
@@ -68,9 +72,8 @@ namespace WindEngine.Platforms.Windows.Legacy
         }
 
         public bool TryDequeueMouseState(out InputMouseState state) { state = default; return false; }
-        public int? MaximumTouchCount => 0;
-        public IList<InputTouch> GetTouchState() => NoTouches;
-        private static readonly InputTouch[] NoTouches = new InputTouch[0];
+        public int? MaximumTouchCount => Touchscreen.Maximum;
+        public IList<InputTouch> GetTouchState() => Touchscreen.Snapshot();
         public System.Numerics.Vector3? GetGravity() => null;
         internal XInputPads Pads { get; } = new();
         public InputGamePadFrame GetGamePads() => Pads.Poll();

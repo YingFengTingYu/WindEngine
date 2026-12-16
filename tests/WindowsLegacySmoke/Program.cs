@@ -72,6 +72,42 @@ internal static class Program
         Console.WriteLine("PASS simulated XInput slot, sticks, triggers, motor stop and detach");
     }
 
+    private static void TestTouches(WindowsLegacyHost window)
+    {
+        var input = (WindowInput)window.Input;
+        var touch = input.Touchscreen;
+        var origin = new System.Drawing.Point(-100, 20);
+        var size = new System.Drawing.Size(480, 288);
+        void Send(uint id, uint flags, int x) => touch.Process(new WindowTouch.Contact
+            { Id = id, Flags = flags, X = (origin.X + x) * 100, Y = (origin.Y + 33) * 100 }, origin, size);
+        InputTouch Next(InputTouchState state)
+        {
+            Check(input.TryDequeueInputEvent(out var item) && item.Kind == InputEventKind.Touch &&
+                item.TouchState.State == state, "Touch order");
+            return item.TouchState;
+        }
+        Check(Marshal.SizeOf(typeof(WindowTouch.Contact)) == (IntPtr.Size == 8 ? 48 : 40), "TOUCHINPUT ABI");
+        Check(WindowTouch.FromTouch(0xff5157a1) && !WindowTouch.FromTouch(0xff515700) &&
+            !WindowTouch.FromTouch(0), "Touch promotion, pen and real mouse");
+        input.DiscardPendingInput();
+        Send(0, 2, 16);
+        Send(9, 2, 27);
+        Send(0, 1, 46);
+        int first = Next(InputTouchState.Pressed).Id;
+        int second = Next(InputTouchState.Pressed).Id;
+        var move = Next(InputTouchState.Moved);
+        Check(first != second && move.Id == first && move.HasPreviousPosition &&
+            move.PreviousPosition.X == 16 && move.Position.X == 46 && move.Position.Y == 33 &&
+            input.GetTouchState().Count == 2, "Two contacts and client coordinates");
+        Send(0, 4, 80);
+        Check(Next(InputTouchState.Released).Id == first && input.GetTouchState().Count == 1, "Touch up");
+        SendMessage(window.WindowHandle, 0x1f, IntPtr.Zero, IntPtr.Zero);
+        Send(9, 1, 33);
+        Check(Next(InputTouchState.Invalid).Id == second && input.GetTouchState().Count == 0 &&
+            !input.TryDequeueInputEvent(out _), "Cancelled contacts must not restart");
+        Console.WriteLine("PASS simulated multi-touch and WM_CANCELMODE, hardware maximum {0}", input.MaximumTouchCount);
+    }
+
     private static void TestWindow()
     {
         using var host = new WindowsLegacyHost("WindEngine Windows.Legacy", 480, 288);
@@ -103,6 +139,7 @@ internal static class Program
             Check(step > TimeSpan.Zero && ++updates < 360, "Update timeout");
             if (updates == 1)
             {
+                TestTouches(host);
                 var input = host.Input;
                 input.DiscardPendingInput();
                 // Only address this window. Do not move the user's cursor or send global keys.

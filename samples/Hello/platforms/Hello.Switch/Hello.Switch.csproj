@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0-libnx</TargetFramework>
+        <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
-        <WindSwitchTitle>WindEngine</WindSwitchTitle>
-        <WindSwitchPackageVersion>0.1.0</WindSwitchPackageVersion>
+        <LibnxTitle>WindEngine</LibnxTitle>
+        <LibnxVersion>0.1.0</LibnxVersion>
     </PropertyGroup>
-    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.props" />
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/WindEngine.Platforms.Switch.csproj" />
         <ProjectReference Include="../../src/Hello.Client/Hello.Client.csproj" />

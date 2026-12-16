@@ -19,16 +19,4 @@
     <IlcSdkPath>$(IlcFrameworkNativePath)</IlcSdkPath>
     <IlcFrameworkPath>$(_WindRuntime)lib/net10.0/</IlcFrameworkPath>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(WindPublishTarget)' == 'switch-arm64'">
-    <NativeLib>Static</NativeLib>
-    <IlcExportUnmanagedEntrypoints>true</IlcExportUnmanagedEntrypoints>
-    <ServerGarbageCollection>false</ServerGarbageCollection>
-    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
-    <EventSourceSupport>false</EventSourceSupport>
-    <IlcResilient>false</IlcResilient>
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <LibnxJitPath>$(WindPublishRoot)host/clrjit_universal_arm64_x64.dll</LibnxJitPath>
-    <LibnxLoopGcPolls>true</LibnxLoopGcPolls>
-    <LibnxDirectPInvokeList>$(WindPublishRoot)runtime/interop/directpinvoke.txt</LibnxDirectPInvokeList>
-  </PropertyGroup>
 </Project>

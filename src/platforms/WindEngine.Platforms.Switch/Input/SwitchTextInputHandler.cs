@@ -3,12 +3,11 @@ using WindEngine;
 
 namespace WindEngine.Platforms.Switch.Input
 {
-    internal sealed class SwitchTextInputHandler(Func<string, int, bool, bool, string> showKeyboard = null)
+    internal sealed class SwitchTextInputHandler(Func<string, int, bool, bool, string> showKeyboard)
         : ITextInputEditHandler, ISoftwareKeyboardHandler, IClipboardHandler
     {
         // libnx reserves 0x1f4 bytes for the initial UTF-16 text, including its terminator.
         private const int MaxKeyboardLength = 0x1f4 / sizeof(char) - 1;
-        private readonly Func<string, int, bool, bool, string> showKeyboard = showKeyboard ?? SwitchNative.ShowKeyboard;
         private TextInputState state;
         private string clipboard = string.Empty;
         private bool pending;

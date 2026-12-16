@@ -1,29 +1,52 @@
 <Project>
     <PropertyGroup>
+        <WindSwitchNativeRoot>$(MSBuildThisFileDirectory)../native/</WindSwitchNativeRoot>
         <WindSwitchUserSaveBytes Condition="'$(WindSwitchUserSaveBytes)' == ''">1048576</WindSwitchUserSaveBytes>
         <WindSwitchUserSaveJournalBytes Condition="'$(WindSwitchUserSaveJournalBytes)' == ''">1048576</WindSwitchUserSaveJournalBytes>
-        <WindSwitchPackageFormat Condition="'$(WindSwitchPackageFormat)' == ''">Nro</WindSwitchPackageFormat>
-        <WindSwitchNativeRoot>$(MSBuildThisFileDirectory)../native/</WindSwitchNativeRoot>
-        <WindSwitchTitle Condition="'$(WindSwitchTitle)' == ''">$(AssemblyName)</WindSwitchTitle>
-        <WindSwitchAuthor Condition="'$(WindSwitchAuthor)' == ''">$(Authors)</WindSwitchAuthor>
-        <WindSwitchPackageVersion Condition="'$(WindSwitchPackageVersion)' == ''">$(Version)</WindSwitchPackageVersion>
-        <WindSwitchOutput Condition="'$(WindSwitchOutput)' == ''">$(MSBuildProjectDirectory)/$(OutputPath)switch</WindSwitchOutput>
     </PropertyGroup>
-    <Import Project="$(LibnxRuntimeRoot)/ports/libnx/Libnx.NativeAOT.targets" Condition="'$(WindSwitchPublish)' == 'true' And Exists('$(LibnxRuntimeRoot)/ports/libnx/Libnx.NativeAOT.targets')" />
-    <Import Project="$(LibnxRuntimeRoot)/ports/libnx/Libnx.PartialNativeLibraries.targets" Condition="'$(WindSwitchPublish)' == 'true' And Exists('$(LibnxRuntimeRoot)/ports/libnx/Libnx.PartialNativeLibraries.targets')" />
-    <Target Name="ValidateWindSwitchToolchain" BeforeTargets="Build" Condition="'$(WindSwitchPublish)' == 'true'">
-        <Error Condition="!Exists('$(LibnxRuntimeRoot)/ports/libnx/Libnx.NativeAOT.targets')" Text="Set LibnxRuntimeRoot to the prepared NativeAOT_libnx runtime. See WindEngine platform documentation for the pinned revision." />
-    </Target>
-    <Target Name="WindSwitchPackage" DependsOnTargets="ValidateWindSwitchToolchain;Build;_ComputeResolvedCopyLocalPublishAssets;_ComputeAssembliesToCompileToNative;IlcCompile" Condition="'$(WindSwitchPublish)' == 'true'">
+    <ItemGroup Condition="'$(WindSwitchApplicationId)' != ''">
+        <RuntimeHostConfigurationOption Include="WindSwitchApplicationId" Value="$(WindSwitchApplicationId)" />
+    </ItemGroup>
+
+    <!-- The workload owns the executable, bootstrapper, toolchain and NRO/NSP packaging.
+         Add just the renderer and the independent mbedTLS trust verifier to its GCC link. -->
+    <Target Name="WindSwitchNativeLibraries" BeforeTargets="LinkNative" DependsOnTargets="IlcCompile"
+            Condition="'$(TargetPlatformIdentifier)' == 'libnx' And '$(OutputType)' == 'Exe'">
+        <PropertyGroup>
+            <LibnxRomFs Condition="'$(LibnxRomFs)' == ''">$(TargetDir)wind-assets</LibnxRomFs>
+            <_WindKit>$([System.IO.Path]::GetFullPath('$(LibnxSdkRoot)devkitpro'))</_WindKit>
+            <_WindGcc>$(_WindKit)/devkitA64/bin/aarch64-none-elf-gcc.exe</_WindGcc>
+            <_WindObjects>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)wind-switch'))</_WindObjects>
+            <_WindFlags>-O2 -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -ftls-model=local-exec -fPIE -ffunction-sections -fdata-sections -D__SWITCH__ -I&quot;$(_WindKit)/libnx/include&quot; -I&quot;$(_WindKit)/portlibs/switch/include&quot;</_WindFlags>
+        </PropertyGroup>
+        <Error Condition="!Exists('$(_WindGcc)')" Text="Install the Windows .NET 11 libnx workload." />
+        <Error Condition="!Exists('$(WindDeko3dNativeRoot)Native/deko3d.c')" Text="WindEngine.Graphics.Deko3d native sources are missing." />
+        <MakeDir Directories="$(_WindObjects);$(LibnxRomFs)" />
+        <GetFileHash Files="$(WindSwitchNativeRoot)cacert.pem" Algorithm="SHA256">
+            <Output TaskParameter="Hash" PropertyName="_WindCaHash" />
+        </GetFileHash>
+        <PropertyGroup>
+            <_WindCaLock>$([System.IO.File]::ReadAllText('$(WindSwitchNativeRoot)ca-bundle.lock.json'))</_WindCaLock>
+        </PropertyGroup>
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_WindCaLock)', '(?i)&quot;sha256&quot;\s*:\s*&quot;$(_WindCaHash)&quot;'))" Text="The Switch CA bundle does not match its pinned SHA-256." />
+        <Exec Command="&quot;$(_WindGcc)&quot; $(_WindFlags) -c &quot;$(WindDeko3dNativeRoot)Native/deko3d.c&quot; -o &quot;$(_WindObjects)/deko3d.o&quot;" />
+        <Exec Command="&quot;$(_WindGcc)&quot; $(_WindFlags) -c &quot;$(WindSwitchNativeRoot)tls_verify.c&quot; -o &quot;$(_WindObjects)/tls_verify.o&quot;" />
+        <Exec Command="&quot;$(_WindGcc)&quot; -c &quot;$(WindSwitchNativeRoot)ca-bundle.S&quot; -Xassembler -I -Xassembler &quot;$(WindSwitchNativeRoot).&quot; -o &quot;$(_WindObjects)/ca-bundle.o&quot;" />
         <ItemGroup>
-            <_WindSwitchObject Include="$(IntermediateOutputPath)native/$(AssemblyName).o" />
+            <_WindLinkInput Include="$(NativeObject);$(_WindObjects)/deko3d.o;$(_WindObjects)/tls_verify.o;$(_WindObjects)/ca-bundle.o" />
+            <_WindLinkInput Update="@(_WindLinkInput)" GccPath="$([System.String]::Copy('%(FullPath)').Replace('\', '/'))" />
         </ItemGroup>
-        <Error Condition="!Exists('@(_WindSwitchObject)')" Text="NativeAOT object was not produced: @(_WindSwitchObject)" />
-        <Exec Command="bash &quot;$(WindSwitchNativeRoot)package.sh&quot; &quot;$(LibnxRuntimeRoot)&quot; &quot;@(_WindSwitchObject-&gt;'%(FullPath)')&quot; &quot;$(WindDeko3dNativeRoot)&quot; &quot;$(WindSwitchOutput)&quot; &quot;$(WindSwitchTitle)&quot; &quot;$(WindSwitchAuthor)&quot; &quot;$(WindSwitchPackageVersion)&quot; &quot;$(WindSwitchIcon)&quot; &quot;$(TargetDir)wind-assets&quot; &quot;$(WindSwitchApplicationId)&quot; &quot;$(WindSwitchUserSaveBytes)&quot; &quot;$(WindSwitchUserSaveJournalBytes)&quot; &quot;$(WindSwitchPackageFormat)&quot; &quot;$(WindSwitchKeysPath)&quot; &quot;$(WindSwitchNspPacker)&quot;" />
+        <!-- GCC accepts a response file wherever the SDK passes a single object. -->
+        <WriteLinesToFile File="$(_WindObjects)/link.rsp" Overwrite="true"
+                          Lines="@(_WindLinkInput->'&quot;%(GccPath)&quot;')" />
+        <PropertyGroup>
+            <_WindManagedObject>$(NativeObject)</_WindManagedObject>
+            <NativeObject>@$(_WindObjects)/link.rsp</NativeObject>
+        </PropertyGroup>
     </Target>
-    <PropertyGroup Condition="'$(OS)' == 'Windows_NT' And '$(WindPublishRoot)' == '' And '$(WindSwitchPublish)' != 'true' And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'linux-arm64')">
-        <_WindPlatformPublishTarget>switch-arm64</_WindPlatformPublishTarget>
-        <_WindPlatformPublishDir>$(MSBuildThisFileDirectory)../tools/windows-publish/</_WindPlatformPublishDir>
-        <AfterMicrosoftNETSdkTargets Condition="Exists('$(_WindPlatformPublishDir)Dispatch.targets')">$(AfterMicrosoftNETSdkTargets);$(_WindPlatformPublishDir)Dispatch.targets</AfterMicrosoftNETSdkTargets>
-    </PropertyGroup>
+    <Target Name="WindSwitchRestoreNativeObject" AfterTargets="LinkNative" Condition="'$(_WindManagedObject)' != ''">
+        <PropertyGroup>
+            <NativeObject>$(_WindManagedObject)</NativeObject>
+        </PropertyGroup>
+    </Target>
 </Project>

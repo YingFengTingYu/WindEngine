@@ -44,14 +44,10 @@ namespace WindEngine.Platforms.Switch.Input
         private uint previousMouseButtons;
         private uint ignoredMouseButtons;
         private int consumedWheelValue;
-        public SwitchInputSource() : this((id, ms, low, high) => SwitchNative.SetMotors(id, ms, low, high) == 0, TimeProvider.System)
-        {
-        }
-
         internal SwitchInputSource(Action<int, int> vibrate, TimeProvider timeProvider)
             : this((id, ms, low, high) => { vibrate(id, ms); return true; }, timeProvider) { }
 
-        private SwitchInputSource(Func<int, int, float, float, bool> vibrate, TimeProvider timeProvider)
+        internal SwitchInputSource(Func<int, int, float, float, bool> vibrate, TimeProvider timeProvider)
         {
             this.vibrate = vibrate;
             this.timeProvider = timeProvider;
@@ -60,29 +56,19 @@ namespace WindEngine.Platforms.Switch.Input
         public int? MaximumTouchCount => 16;
         private GravityFilter gravity;
         private ulong gravitySampleNumber;
-        private bool gravityActive;
 
         public System.Numerics.Vector3? GetGravity() => gravity.Value;
 
-        internal void UpdateGravity(bool active, double timestamp)
+        internal void UpdateGravity((System.Numerics.Vector3 Acceleration, ulong Sample)? reading, double timestamp)
         {
-            if (!active)
-            {
-                if (gravityActive) SwitchNative.StopDeviceGravity();
-                gravityActive = false;
-                gravity = default;
-                return;
-            }
-
-            gravityActive = true;
-            if (SwitchNative.ReadDeviceGravity(out float x, out float y, out float z, out ulong sampleNumber) == 0)
+            if (reading is not { } value)
             {
                 gravity = default;
             }
-            else if (!gravity.Value.HasValue || sampleNumber != gravitySampleNumber)
+            else if (!gravity.Value.HasValue || value.Sample != gravitySampleNumber)
             {
-                gravitySampleNumber = sampleNumber;
-                gravity.Update(new System.Numerics.Vector3(x, y, z) * InputDispatcher.StandardGravity, timestamp, fused: false);
+                gravitySampleNumber = value.Sample;
+                gravity.Update(value.Acceleration * InputDispatcher.StandardGravity, timestamp, fused: false);
             }
         }
 

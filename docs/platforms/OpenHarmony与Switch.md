@@ -41,55 +41,74 @@ hdc install Game.OpenHarmony/Harmony/entry/build/default/outputs/default/entry-d
 
 ### 最低版本
 
-Switch 端还没有在真机上验证出统一的最低 Horizon OS 固件版本。当前发布针对仓库固定的 libnx 和渲染库。发布前在打算支持的最老固件上启动生成的 NRO 或 NSP，分别测图形、音频和存档，再填入自己的最低版本。使用系统 TLS 路径时，TLS 1.3 从 11.0.0 起。[工具链与现有验证记录](../../tools/WindEngine.Publish/README.md#验证范围)
+Switch 端还没有在真机上验证出统一的最低 Horizon OS 固件版本。当前发布针对仓库固定的 libnx 和渲染库。发布前在打算支持的最老固件上启动生成的 NRO 或 NSP，分别测图形、音频和存档，再填入自己的最低版本。使用系统 TLS 路径时，TLS 1.3 从 11.0.0 起。[工具链版本与校验值](../../provenance/platform-toolchains.json)
 
-### 创建与发布
+### 安装与发布
 
-**创建。** 新建 `Game.Switch`，用 `net10.0`、`OutputType=Library`，引用 `WindEngine.Platforms.Switch` 与共享项目。入口由原生宿主调用，导出 `wind_switch_main`。下面的路径供开发时存储日志或测试数据，改成游戏自己的目录。
+Windows x64 需要 PowerShell 7、.NET SDK 11.0.1xx x64 和支持 zstd 的 tar.exe。下载 [libnx 预编译工作负载](https://github.com/YingFengTingYu/NativeAOT_libnx/releases/download/v11.0.1-preview.3/NativeAOT.Libnx.Workload.win-x64.zip)。安装脚本创建独立的 .NET CLI，首次运行联网获取并校验开发工具。构建引擎、游戏和 NRO 均无需 Docker。
+
+```powershell
+$zip = './NativeAOT.Libnx.Workload.win-x64.zip'
+if ((Get-FileHash $zip).Hash -ne 'a1566a8582c919d5a12be3d7d88d219ff31e2e4b8ab4e2e99cf315d4c174e056') {
+    throw 'Workload SHA-256 mismatch'
+}
+Expand-Archive $zip -DestinationPath ./libnx-kit
+./libnx-kit/install-workload.ps1 -Root D:/libnx/dotnet
+. D:/libnx/dotnet/activate.ps1
+dotnet workload list
+```
+
+以后每次打开 PowerShell 只需运行 `. D:/libnx/dotnet/activate.ps1`。若使用引擎源码提供本地包源，在 WindEngine 根目录运行 `./build/pack-local.ps1 -Platforms Switch`。
+
+创建 `Game.Switch` 项目，引用同版本的引擎平台包和游戏共享项目。工作负载自动选择 libnx 平台版本、绑定和 NativeAOT 发布目标。
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-libnx</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LibnxTitle>My Game</LibnxTitle>
+    <LibnxAuthor>Game Studio</LibnxAuthor>
+    <LibnxVersion>1.0.0</LibnxVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WindEngine.Platforms.Switch" Version="0.1.0-dev.93" />
+    <ProjectReference Include="../Game.Core/Game.Core.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+工作负载从 `11.0.1-preview.3` 起允许项目在 `PropertyGroup` 中设置托管堆。默认 `LibnxGcRegionSizeMiB` 为 512，控制整个 GC 堆的虚拟地址范围。可选的 `LibnxGcHeapHardLimitMiB` 限制 GC 提交量，不能超过地址范围。两项都用十进制正整数，以 MiB 为单位。图形、系统和其他原生开销需另留空间。
+
+例如，有大量长驻托管音频数据时可以执行以下命令。GC 会按需提交，启动时不会直接占用 1 GiB 物理内存。
+
+```powershell
+dotnet publish ./Game.Switch -c Release -p:LibnxGcRegionSizeMiB=1024 -p:LibnxGcHeapHardLimitMiB=768
+```
+
+在 `Program.cs` 中创建宿主即可。生命周期、输入、音频、账号存档和 TLS 服务通过 SDK 的 `Libnx.Nx` 调用。平台包将 Deko3D 渲染器与 mbedTLS 验证器交给工作负载的链接器。
 
 ```csharp
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Game.Core;
 using WindEngine.Platforms.Switch;
 
-public static class SwitchEntry
-{
-    [UnmanagedCallersOnly(EntryPoint = "wind_switch_main", CallConvs = [typeof(CallConvCdecl)])]
-    public static int Run()
-    {
-        using var host = new SwitchHost(
-            services => new GameApp(services),
-            new SwitchHostOptions("sdmc:/switch/game") { SaveMode = SwitchSaveMode.DevelopmentSd });
-        host.Run();
-        return 0;
-    }
-}
+using var host = new SwitchHost(
+    services => new GameApp(services),
+    new SwitchHostOptions("sdmc:/switch/game") { SaveMode = SwitchSaveMode.DevelopmentSd });
+host.Run();
 ```
-
-在游戏项目设置 `WindSwitchTitle`、`WindSwitchAuthor`、`WindSwitchPackageVersion` 和可选的 `WindSwitchIcon`。按账号存档发布时，使用 `SwitchSaveMode.Account`，并设置应用 ID、存档容量及 journal 属性。参考 [示例入口](../../samples/Hello/platforms/Hello.Switch/Program.cs)、[宿主选项](../../src/platforms/WindEngine.Platforms.Switch/SwitchHostOptions.cs)与[打包目标](../../src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.targets)。
-
-**Windows x64 发布。** NuGet 源提供 `WindEngine.Platforms.Switch` 和配套的 `WindEngine.Publish.switch-arm64` 发布 SDK。由入口项目选择 SDK 并生成 NRO。
 
 ```powershell
 dotnet publish Game.Switch/Game.Switch.csproj -c Release -o dist/switch
 ```
 
-输出为 `dist/switch/Game.Switch.nro`，文件名取自 `AssemblyName`。
+输出为 `dist/switch/Game.Switch.nro`。工作负载将 `wind-assets` 下的目录和 bundle 嵌入 RomFS。可以通过 `LibnxIcon` 指定 JPEG 图标，或使用 WindEngine.Build 的 Switch 图标生成流程。参考[示例入口](../../samples/Hello/platforms/Hello.Switch/Program.cs)、[宿主选项](../../src/platforms/WindEngine.Platforms.Switch/SwitchHostOptions.cs)与[链接目标](../../src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.targets)。
 
-**Linux 发布。** 安装 devkitPro/libnx、Mesa EGL/OpenGL、deko3d。设置 `DEVKITPRO`，准备与[工具链记录](../../provenance/platform-toolchains.json)对应的 libnx NativeAOT checkout 与构建载荷。项目使用下面的 MSBuild 目标。
+### NSP 与账号存档
 
-```sh
-dotnet msbuild Game.Switch/Game.Switch.csproj -restore -t:WindSwitchPackage \
-  -p:Configuration=Release -p:WindSwitchPublish=true \
-  -p:LibnxRuntimeRoot=/path/to/libnx-runtime -p:WindSwitchOutput="$PWD/dist/switch"
-```
+发布 NSP 时加上 `-p:LibnxFormat=Nsp`、`-p:WindSwitchApplicationId=<项目的 Title ID>` 和 `-p:WindSwitchKeysPath=<本地 prod.keys 的绝对路径>`。安装 hacBrewPack 并加入 PATH，或用 `WindSwitchNspPacker` 指定工具路径。密钥保留在项目和 RomFS 目录之外。此路径尚未完成安装和启动验证。
 
-Linux 脚本输出 `dist/switch/application.nro`。两条发布流程都将 `wind-assets` 嵌入只读 RomFS，应用运行时通过目录定位 bundle。
-
-**选用 NSP。** 不指定 `WindSwitchPackageFormat` 时生成 NRO。发布完整自制应用时，在 Windows 的 `dotnet publish` 或 Linux 的 `WindSwitchPackage` 命令上加 `-p:WindSwitchPackageFormat=Nsp`、`-p:WindSwitchApplicationId=<项目的 Title ID>` 和 `-p:WindSwitchKeysPath=<本地 prod.keys 的绝对路径>`。Title ID 使用 `01` 开头、`0000` 结尾的 16 位十六进制应用 ID，并在更新时沿用。安装 hacBrewPack 并加入 PATH，也可用 `WindSwitchNspPacker` 指定工具路径。
-
-NSP 将 NSO、应用元数据和资源封成可从 HOME 启动的完整自制应用。封包工具直接读取调用方提供的明文 keyset 文件。keyset 放在项目和游戏 RomFS 之外。两条发布路径分别生成 `<AssemblyName>.nsp` 和 `application.nsp`，使用支持自制应用的环境安装验收。
+账号存档使用 `SwitchSaveMode.Account`，运行中的应用 ID 必须与 `WindSwitchApplicationId` 相同。ID 为 16 位十六进制，开头是 `01`，结尾是 `0000`。存档容量 `WindSwitchUserSaveBytes` 和日志容量 `WindSwitchUserSaveJournalBytes` 默认为各 1 MiB，需为 16 KiB 的正整数倍。
 
 **HTTPS。** 资源下载默认使用宿主的 HTTPS 客户端。调用 `Storage.OpenContentAsync` 时可省略 `client` 参数。应用自己的 API 请求可以通过 `SwitchHttp.CreateClient()` 创建独立客户端。传输使用 HTTP/1.1、libnx TLS 和域名校验，并用固定的 Mozilla 根证书包和 Mbed TLS 独立校验证书链。可传入 `allowAutoRedirect: false` 关闭跟随跳转。
 

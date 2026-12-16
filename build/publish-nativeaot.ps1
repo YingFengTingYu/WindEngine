@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)][string]$Project,
     [Parameter(Mandatory)][ValidateSet('linux-x64','linux-arm64','linux-riscv64','linux-loongarch64',
-        'linux-musl-x64','linux-musl-arm64','linux-musl-riscv64','linux-musl-loongarch64','switch-arm64')]
+        'linux-musl-x64','linux-musl-arm64','linux-musl-riscv64','linux-musl-loongarch64')]
     [string]$Target,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [Parameter(ParameterSetName = 'Config')][string]$NuGetConfig = $env:RestoreConfigFile,
@@ -17,11 +17,7 @@ if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchite
 $projectFile = (Resolve-Path -LiteralPath $Project).Path
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $arguments = @('publish', $projectFile, '-c', 'Release', '--disable-build-servers', '-o', $output)
-if ($Target -eq 'switch-arm64') {
-    $arguments += '-p:WindSwitchPackageFormat=Nro'
-} else {
-    $arguments += @('-r', $Target, '--self-contained', '-p:WindEnginePublishContentArchive=true')
-}
+$arguments += @('-r', $Target, '--self-contained', '-p:WindEnginePublishContentArchive=true')
 if ($ArtifactsPath) { $arguments += @('--artifacts-path', [IO.Path]::GetFullPath($ArtifactsPath)) }
 
 $generated = $null

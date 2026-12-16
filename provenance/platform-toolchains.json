@@ -1,10 +1,12 @@
 {
     "switch": {
-        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx_old.git",
-        "commit": "2fac67549650a080379267f7315963eff13d0634",
-        "framework": "10.0.11",
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx.git",
+        "commit": "335f06958a4568b5a98b74fffd9fa287991b8b6d",
+        "workload": "https://github.com/YingFengTingYu/NativeAOT_libnx/releases/download/v11.0.1-preview.3/NativeAOT.Libnx.Workload.win-x64.zip",
+        "sha256": "a1566a8582c919d5a12be3d7d88d219ff31e2e4b8ab4e2e99cf315d4c174e056",
+        "framework": "11.0.1",
         "requirements": [
-            "prepared libnx runtime artifacts",
+            "Windows x64, .NET 11 SDK and NativeAOT.Libnx.Sdk 11.0.1-preview.3",
             "devkitPro/devkitA64",
             "libnx",
             "Mesa EGL/OpenGL",

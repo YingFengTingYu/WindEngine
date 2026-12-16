@@ -9,4 +9,4 @@
 #define WIND_TLS_NOT_AUTHENTICATED MAKERESULT(Module_Libnx, 4005)
 #define WIND_TLS_CLOCK_INVALID MAKERESULT(Module_Libnx, 4006)
 
-Result wind_nx_verify_server_chain(const void *certificate_buffer, u32 size, u32 certificate_count, const char *hostname);
+Result wind_nx_verify_server_chain(const void *const *certificates, const u32 *sizes, u32 certificate_count, const char *hostname);

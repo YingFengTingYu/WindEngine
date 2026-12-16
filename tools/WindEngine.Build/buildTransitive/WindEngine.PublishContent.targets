@@ -2,7 +2,7 @@
     <PropertyGroup>
         <_WindDesktopContentSupported Condition="
             ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and
-            '$(WindUwpPublish)' != 'true' and '$(WindSwitchPublish)' != 'true' and '$(WindOpenHarmonyPublish)' != 'true' and
+            '$(WindUwpPublish)' != 'true' and '$(WindOpenHarmonyPublish)' != 'true' and
             ('$(TargetPlatformIdentifier)' == '' or '$(TargetPlatformIdentifier)' == 'Windows') and
             ('$(RuntimeIdentifier)' == '' or $([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^(win([0-9.]+)?|linux)-')))">true</_WindDesktopContentSupported>
         <!-- A RID-less, platform-neutral application can also run on macOS. -->

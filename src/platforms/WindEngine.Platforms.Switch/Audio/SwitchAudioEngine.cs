@@ -1,6 +1,6 @@
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Mixing;
-using WindEngine;
+using static Libnx.Nx;
 using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.Switch.Audio
@@ -20,10 +20,11 @@ namespace WindEngine.Platforms.Switch.Audio
         private readonly bool diagnostics;
         private SwitchAudioEngine()
         {
-            diagnostics = SwitchNative.DiagnosticsEnabled() != 0;
-            Check(Open(diagnostics ? 1 : 0), "open");
+            diagnostics = SwitchNative.Diagnostics;
+            Check(audoutInitialize(), "initialize");
             try
             {
+                Open();
                 music = new BufferedPcmBus(MixFormat, FramesPerBuffer, FramesPerBuffer * 6, FramesPerBuffer * 12, true);
                 worker = new Thread(MixLoop)
                 {
@@ -83,7 +84,9 @@ namespace WindEngine.Platforms.Switch.Audio
 
         internal void LogStats()
         {
-            Stats(out ulong submitted, out ulong released, out ulong nonzero);
+            long submitted = Volatile.Read(ref submittedFrames);
+            long released = Volatile.Read(ref releasedFrames);
+            long nonzero = Volatile.Read(ref nonzeroFrames);
             Console.WriteLine($"[WIND-NX] audio.frames submitted={submitted} released={released} nonzero={nonzero}");
         }
 
@@ -93,13 +96,15 @@ namespace WindEngine.Platforms.Switch.Audio
             {
                 while (!stopping)
                 {
-                    Check(Acquire(out int index, out short* samples), "acquire");
-                    if (samples == null)
-                    {
-                        continue;
-                    }
-
-                    Span<short> output = new(samples, FramesPerBuffer * 2);
+                    Libnx.AudioOutBuffer* buffer = null;
+                    uint count;
+                    uint result = audoutWaitPlayFinish(&buffer, &count, 20_000_000);
+                    if (result == KERNELRESULT(KernelError_TimedOut)) continue;
+                    Check(result, "acquire");
+                    if (count == 0 || buffer == null) continue;
+                    if ((ulong)(buffer - buffers) >= BufferCount) throw new IOException("Unexpected audout buffer.");
+                    Interlocked.Add(ref releasedFrames, FramesPerBuffer);
+                    Span<short> output = new(buffer->buffer, FramesPerBuffer * 2);
                     Array.Clear(mix);
                     if (active && !stopping)
                     {
@@ -107,7 +112,8 @@ namespace WindEngine.Platforms.Switch.Audio
                     }
 
                     limiter.ConvertToPcm16(mix, output, FramesPerBuffer);
-                    Check(Submit(index), "submit");
+                    if (output.ContainsAnyExcept((short)0)) Interlocked.Add(ref nonzeroFrames, FramesPerBuffer);
+                    Submit(buffer);
                 }
             }
             catch (Exception exception)
@@ -140,15 +146,45 @@ namespace WindEngine.Platforms.Switch.Audio
             }
         }
 
-        [DllImport("__Internal", EntryPoint = "wind_nx_audio_open")]
-        private static extern uint Open(int diagnostics);
-        [DllImport("__Internal", EntryPoint = "wind_nx_audio_acquire")]
-        private static extern uint Acquire(out int index, out short* samples);
-        [DllImport("__Internal", EntryPoint = "wind_nx_audio_submit")]
-        private static extern uint Submit(int index);
-        [DllImport("__Internal", EntryPoint = "wind_nx_audio_close")]
-        private static extern void Close();
-        [DllImport("__Internal", EntryPoint = "wind_nx_audio_stats")]
-        private static extern void Stats(out ulong submitted, out ulong released, out ulong nonzero);
+        private const int BufferCount = 3;
+        private Libnx.AudioOutBuffer* buffers;
+        private long submittedFrames, releasedFrames, nonzeroFrames;
+
+        private void Open()
+        {
+            if (audoutGetSampleRate() != 48000 || audoutGetChannelCount() != 2 ||
+                audoutGetPcmFormat() != Libnx.PcmFormat.PcmFormat_Int16)
+                throw new IOException("Expected 48 kHz stereo PCM16 from audout.");
+
+            // Both the descriptors and the page-aligned PCM storage are retained by Horizon.
+            buffers = (Libnx.AudioOutBuffer*)NativeMemory.AllocZeroed(BufferCount, (nuint)sizeof(Libnx.AudioOutBuffer));
+            for (int i = 0; i < BufferCount; i++)
+            {
+                var buffer = buffers + i;
+                buffer->buffer = NativeMemory.AlignedAlloc(0x1000, 0x1000);
+                buffer->buffer_size = 0x1000;
+                buffer->data_size = FramesPerBuffer * 2 * sizeof(short);
+                NativeMemory.Clear(buffer->buffer, 0x1000);
+                Submit(buffer);
+            }
+            Check(audoutStartAudioOut(), "start");
+        }
+
+        private void Submit(Libnx.AudioOutBuffer* buffer)
+        {
+            armDCacheFlush(buffer->buffer, (nuint)buffer->buffer_size);
+            Check(audoutAppendAudioOutBuffer(buffer), "submit");
+            Interlocked.Add(ref submittedFrames, FramesPerBuffer);
+        }
+
+        private void Close()
+        {
+            audoutStopAudioOut();
+            audoutExit();
+            if (buffers == null) return;
+            for (int i = 0; i < BufferCount; i++) NativeMemory.AlignedFree(buffers[i].buffer);
+            NativeMemory.Free(buffers);
+            buffers = null;
+        }
     }
 }

@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0-libnx</TargetFramework>
+        <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
-        <WindSwitchTitle>WindEngine Compute Test</WindSwitchTitle>
+        <LibnxTitle>WindEngine Compute Test</LibnxTitle>
     </PropertyGroup>
-    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.props" />
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/WindEngine.Platforms.Switch.csproj" />
         <Compile Include="../RenderEffectBlend/ComputeReadback.cs" Link="ComputeReadback.cs" />

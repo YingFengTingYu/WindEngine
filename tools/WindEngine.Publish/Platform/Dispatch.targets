@@ -7,7 +7,6 @@
          With an explicit restore config, download the SDK through NuGet using the same sources as the game. -->
     <PropertyGroup Condition="'$(RestoreConfigFile)' != ''">
       <_WindSdkVersion>$(WindPublishSdkVersion)</_WindSdkVersion>
-      <_WindSdkVersion Condition="'$(_WindPlatformPublishTarget)' == 'switch-arm64'">$(WindPublishSwitchSdkVersion)</_WindSdkVersion>
       <_WindSdkId>WindEngine.Publish.$(_WindPlatformPublishTarget)</_WindSdkId>
       <_WindSdkRestoreDir>$(MSBuildProjectExtensionsPath)WindPublish/$(_WindPlatformPublishTarget)/sdk-restore/</_WindSdkRestoreDir>
       <_WindSdkProps>$(NuGetPackageRoot)/$(_WindSdkId.ToLowerInvariant())/$(_WindSdkVersion.ToLowerInvariant())/Sdk/Sdk.props</_WindSdkProps>

@@ -66,7 +66,7 @@
 
     <Target Name="WindEngineIncludeAppIcon" DependsOnTargets="_WindEngineReadAppIconOutputs"
         Condition="'$(_WindHasAppIcon)' == 'true' and '$(DesignTimeBuild)' != 'true'"
-        BeforeTargets="PrepareForBuild;_ComputeAndroidResourcePaths;_CollectBundleResources;_CompileImageAssets;_CoreCompileImageAssets;LinkNative;WindSwitchPackage;WindUwpPackage;WindLegacyIOSPackage">
+        BeforeTargets="PrepareForBuild;_ComputeAndroidResourcePaths;_CollectBundleResources;_CompileImageAssets;_CoreCompileImageAssets;LinkNative;WindUwpPackage;WindLegacyIOSPackage">
         <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'windows'">
             <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="WindEngine.AppIcon.ico" />
         </ItemGroup>

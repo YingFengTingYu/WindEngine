@@ -1,7 +1,7 @@
 param(
     [string]$Configuration = 'Release',
     [string]$Version,
-    [string[]]$Platforms = @('Windows', 'SDL', 'Linux', 'FreeBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'Switch', 'OpenHarmony'),
+    [string[]]$Platforms = @('Windows', 'SDL', 'Linux', 'FreeBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'OpenHarmony'),
     [switch]$IncludeHotfixILRuntime
 )
 $ErrorActionPreference = 'Stop'
@@ -9,6 +9,9 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 # Keep the existing package set available to .NET 10 build hosts.
 if (!$PSBoundParameters.ContainsKey('Platforms') -and [int]((dotnet --version).Split('.')[0]) -ge 11) {
     $Platforms += 'visionOS'
+    # The libnx workload is installed into its own Windows SDK root.
+    $sdkRoot = Split-Path (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
+    if (Test-Path "$sdkRoot/packs/NativeAOT.Libnx.Sdk") { $Platforms += 'Switch' }
 }
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version

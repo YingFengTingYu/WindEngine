@@ -16,8 +16,8 @@ namespace WindEngine.Platforms.Switch
 {
     public sealed class SwitchHost : IGraphicsDriverHost, IDisposable
     {
-        private readonly SwitchInputSource input = new();
-        private readonly SwitchTextInputHandler textInput = new();
+        private readonly SwitchInputSource input = new(SwitchNative.SetMotors, TimeProvider.System);
+        private readonly SwitchTextInputHandler textInput = new(SwitchNative.ShowKeyboard);
         private readonly SwitchGraphicsBackend backend;
         private readonly SwitchAudioEngine audio;
         private readonly HttpClient contentHttpClient;
@@ -27,6 +27,7 @@ namespace WindEngine.Platforms.Switch
         private SoftwareCursor cursor;
         private readonly SwitchAccountUserData accountSave;
         private bool disposed;
+        private readonly SwitchSession session;
         public Application Application { get; private set; }
         public SwitchHostOptions Options { get; }
         public nint WindowHandle => 0;
@@ -56,9 +57,10 @@ namespace WindEngine.Platforms.Switch
             // The runtime PAL maps POSIX absolute paths onto the SD card.
             string storageDirectory = options.StorageDirectory.StartsWith("sdmc:/", StringComparison.Ordinal)
                 ? options.StorageDirectory[5..] : options.StorageDirectory;
-            Directory.CreateDirectory(storageDirectory);
             try
             {
+                session = new SwitchSession();
+                Directory.CreateDirectory(storageDirectory);
                 GameUserData user = options.SaveMode switch
                 {
                     SwitchSaveMode.Account => accountSave = new SwitchAccountUserData(),
@@ -140,7 +142,7 @@ namespace WindEngine.Platforms.Switch
                 Application.SetActive(focused);
                 this.audio?.SetActive(focused);
                 double current = timer.Elapsed.TotalSeconds;
-                if (Options.EnableGravity) this.input.UpdateGravity(focused, current);
+                if (Options.EnableGravity) this.input.UpdateGravity(SwitchNative.ReadGravity(focused), current);
                 bool drawn = Application.Tick(TimeSpan.FromSeconds(Math.Max(0, current - previous)));
                 if (Application.IsDisposed) break;
                 previous = current;
@@ -209,7 +211,7 @@ namespace WindEngine.Platforms.Switch
         private void ResetAppletInput()
         {
             SwitchNative.ResetInput();
-            if (Options.EnableGravity) this.input.UpdateGravity(false, 0);
+            if (Options.EnableGravity) this.input.UpdateGravity(null, 0);
             this.input.SuppressUntilReleased();
             Application.Input.Reset();
         }
@@ -281,6 +283,7 @@ namespace WindEngine.Platforms.Switch
             cleanup.Run(() => this.audio?.Dispose());
             cleanup.Run(() => this.backend?.Dispose());
             cleanup.Dispose(this.accountSave);
+            cleanup.Dispose(session);
             cleanup.ThrowIfFailed("Platform host cleanup failed.");
         }
     }

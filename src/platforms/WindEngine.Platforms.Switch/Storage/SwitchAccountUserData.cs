@@ -1,74 +1,131 @@
+using System.Globalization;
+using System.Text;
 using WindEngine.App.Storage;
-using System.Runtime.InteropServices;
+using static Libnx.Nx;
+using NX = Libnx;
 
 namespace WindEngine.Platforms.Switch.Storage;
 
-internal sealed class SwitchAccountUserData : GameUserData, IDisposable
+internal sealed unsafe class SwitchAccountUserData : GameUserData, IDisposable
 {
+    // Horizon filesystem module 2, descriptions 1 (missing) and 2 (already exists).
+    private static readonly uint PathNotFound = MAKERESULT(2, 1);
+    private static readonly uint PathAlreadyExists = MAKERESULT(2, 2);
     private readonly Lock gate = new();
+    private NX.FsFileSystem save;
     private bool failed, closed;
-
-    [DllImport("__Internal", EntryPoint = "wind_nx_mount_user_save")]
-    private static extern uint Mount();
-    [DllImport("__Internal", EntryPoint = "wind_nx_commit_user_save")]
-    private static extern uint Commit();
-    [DllImport("__Internal", EntryPoint = "wind_nx_unmount_user_save")]
-    private static extern void Unmount();
-
-    [DllImport("__Internal", EntryPoint = "wind_nx_user_save_length")]
-    private static extern int GetLength([MarshalAs(UnmanagedType.LPUTF8Str)] string path, out long length);
-    [DllImport("__Internal", EntryPoint = "wind_nx_read_user_save")]
-    private static extern unsafe int ReadFile([MarshalAs(UnmanagedType.LPUTF8Str)] string path, byte* bytes, nuint size);
-    [DllImport("__Internal", EntryPoint = "wind_nx_write_user_save")]
-    private static extern unsafe int WriteFile([MarshalAs(UnmanagedType.LPUTF8Str)] string path, byte* bytes, nuint size);
 
     internal SwitchAccountUserData()
     {
-        uint error = Mount();
-        if (error != 0) throw new IOException($"Cannot mount the game's account save (0x{error:X8}).");
-    }
+        ulong program;
+        Check(svcGetInfo(&program, InfoType_ProgramId, CUR_PROCESS_HANDLE, 0), "program ID");
+        if (!ulong.TryParse(AppContext.GetData("WindSwitchApplicationId") as string, NumberStyles.HexNumber,
+                CultureInfo.InvariantCulture, out ulong applicationId) || applicationId == 0 || program != applicationId)
+            throw new IOException("Account saves require the configured application ID to match the running title.");
 
-    public override unsafe byte[] Read(string name)
-    {
-        ValidateName(name);
-        lock (gate)
+        Check(accountInitialize(NX.AccountServiceType.AccountServiceType_Application), "initialize");
+        try
         {
-            CheckAvailable();
-            string path = "save:/userdata/" + name;
-            int status = GetLength(path, out long length);
-            if (status == 1) return null;
-            if (status != 0) throw new IOException($"Account save lookup failed ({status}).");
-            var bytes = new byte[checked((int)length)];
-            fixed (byte* data = bytes) status = ReadFile(path, data, (nuint)bytes.Length);
-            if (status != 0) throw new IOException($"Account save read failed ({status}).");
-            return bytes;
+            NX.AccountUid user;
+            Check(accountGetPreselectedUser(&user), "select user");
+            if (accountUidIsValid(&user) == 0) throw new IOException("No account selected.");
+            // IApplicationFunctions::EnsureSaveData uses this title's NACP sizes on first run.
+            Check(serviceDispatchInOut(appletGetServiceSession_Functions(), 20, user, out ulong _), "ensure");
+            fixed (NX.FsFileSystem* fs = &save) Check(fsOpen_SaveData(fs, program, user), "open");
         }
+        finally { accountExit(); }
     }
 
-    public override unsafe void Write(string name, ReadOnlySpan<byte> bytes)
+    private static byte[] GetPath(string name)
     {
         ValidateName(name);
+        string path = "/userdata/" + name;
+        if (Encoding.UTF8.GetByteCount(path) >= FS_MAX_PATH) throw new PathTooLongException();
+        // libnx passes a complete FsPath over IPC.
+        byte[] buffer = new byte[FS_MAX_PATH];
+        Encoding.UTF8.GetBytes(path, buffer);
+        return buffer;
+    }
+
+    public override byte[] Read(string name)
+    {
+        byte[] path = GetPath(name);
         lock (gate)
         {
             CheckAvailable();
-            string path = "save:/userdata/" + name;
+            NX.FsFile file;
+            fixed (NX.FsFileSystem* fs = &save)
+            fixed (byte* p = path)
+            {
+                uint status = fsFsOpenFile(fs, p, FsOpenMode_Read, &file);
+                if (R_VALUE(status) == PathNotFound) return null;
+                Check(status, "lookup");
+            }
             try
             {
-                // Horizon journals the entire mount. Close write handles before committing.
-                int status;
-                fixed (byte* data = bytes) status = WriteFile(path, data, (nuint)bytes.Length);
-                if (status != 0) throw new IOException($"Account save write failed ({status}).");
-                uint error = Commit();
-                if (error != 0) throw new IOException($"Account save commit failed (0x{error:X8}).");
+                long length;
+                Check(fsFileGetSize(&file, &length), "size");
+                var bytes = new byte[checked((int)length)];
+                if (length != 0)
+                {
+                    ulong read;
+                    fixed (byte* data = bytes)
+                        Check(fsFileRead(&file, 0, data, (ulong)length, FsReadOption_None, &read), "read");
+                    if (read != (ulong)length) throw new EndOfStreamException();
+                }
+                return bytes;
             }
-            catch
+            finally { fsFileClose(&file); }
+        }
+    }
+
+    public override void Write(string name, ReadOnlySpan<byte> bytes)
+    {
+        byte[] path = GetPath(name);
+        lock (gate)
+        {
+            CheckAvailable();
+            fixed (NX.FsFileSystem* fs = &save)
+            fixed (byte* p = path)
             {
-                // A later commit must never publish the partial transaction. Unmount without committing.
-                failed = true;
-                Unmount();
-                throw;
+                try
+                {
+                    for (int i = 1; p[i] != 0; i++)
+                    {
+                        if (p[i] != '/') continue;
+                        p[i] = 0;
+                        uint status = fsFsCreateDirectory(fs, p);
+                        p[i] = (byte)'/';
+                        if (R_VALUE(status) != PathAlreadyExists) Check(status, "create directory");
+                    }
+                    uint created = fsFsCreateFile(fs, p, bytes.Length, 0);
+                    if (R_VALUE(created) != PathAlreadyExists) Check(created, "create");
+                    NX.FsFile file;
+                    Check(fsFsOpenFile(fs, p, FsOpenMode_Write, &file), "open");
+                    try
+                    {
+                        if (created != 0) Check(fsFileSetSize(&file, bytes.Length), "resize");
+                        if (!bytes.IsEmpty)
+                            fixed (byte* data = bytes)
+                                Check(fsFileWrite(&file, 0, data, (ulong)bytes.Length, FsWriteOption_Flush), "write");
+                    }
+                    finally { fsFileClose(&file); }
+                    Check(fsFsCommit(fs), "commit");
+                }
+                catch
+                {
+                    // Never allow a later commit to publish a partial transaction.
+                    failed = true;
+                    fsFsClose(fs);
+                    throw;
+                }
             }
         }
+    }
+
+    private static void Check(uint result, string operation)
+    {
+        if (result != 0) throw new IOException($"Account save {operation} failed (0x{result:X8}).");
     }
 
     private void CheckAvailable()
@@ -81,7 +138,8 @@ internal sealed class SwitchAccountUserData : GameUserData, IDisposable
     {
         lock (gate)
         {
-            if (!closed && !failed) Unmount();
+            if (!closed && !failed)
+                fixed (NX.FsFileSystem* fs = &save) fsFsClose(fs);
             closed = true;
         }
     }

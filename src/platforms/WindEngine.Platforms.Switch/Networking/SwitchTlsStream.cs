@@ -1,3 +1,6 @@
+using static Libnx.Nx;
+using System.Text;
+using NX = Libnx;
 using System.Buffers;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -31,7 +34,7 @@ namespace WindEngine.Platforms.Switch
                 while (true)
                 {
                     token.ThrowIfCancellationRequested();
-                    uint result = Handshake(connection.DangerousGetHandle());
+                    uint result = connection.Handshake();
                     GC.KeepAlive(connection);
                     if (result != WouldBlock) { Check(result, "handshake"); return stream; }
                     await Task.Delay(10, token).ConfigureAwait(false);
@@ -115,7 +118,7 @@ namespace WindEngine.Platforms.Switch
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 using MemoryHandle pinned = buffer.Pin();
-                uint result = NativeRead(connection.DangerousGetHandle(), pinned.Pointer, (uint)buffer.Length, out count);
+                uint result = connection.Read(pinned.Pointer, (uint)buffer.Length, out count);
                 GC.KeepAlive(connection);
                 return result;
             }
@@ -127,7 +130,7 @@ namespace WindEngine.Platforms.Switch
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 using MemoryHandle pinned = buffer.Pin();
-                uint result = NativeWrite(connection.DangerousGetHandle(), pinned.Pointer, (uint)buffer.Length, out count);
+                uint result = connection.Write(pinned.Pointer, (uint)buffer.Length, out count);
                 GC.KeepAlive(connection);
                 return result;
             }
@@ -154,41 +157,136 @@ namespace WindEngine.Platforms.Switch
 
         // Own both resources together: close libnx SSL before releasing the Socket descriptor.
         // SafeHandle also closes them when a caller abandons a response.
-        private sealed class TlsConnection : SafeHandle
+        private sealed unsafe class TlsConnection : SafeHandle
         {
+            private struct State
+            {
+                public NX.SslContext Context;
+                public NX.SslConnection Connection;
+                public int ReturnedFd;
+            }
+
+            private const int CertificateCapacity = 64 * 1024;
             private readonly Socket socket;
+            private readonly byte[] hostname;
+            private byte[] response = new byte[CertificateCapacity];
+            private byte[] chain;
+            private uint certificates;
+            private bool authenticated;
+            private State* Native => (State*)handle;
 
             internal TlsConnection(Socket socket, string host) : base(0, ownsHandle: true)
             {
                 this.socket = socket;
-                Check(Open(checked((int)socket.Handle), host, out nint value), "initialize");
-                SetHandle(value);
+                hostname = Encoding.UTF8.GetBytes(host + '\0');
+                if (hostname.Length is < 2 or > 256 || host.Contains('\0')) throw new ArgumentException("Invalid TLS host.");
+                SetHandle((nint)NativeMemory.AllocZeroed((nuint)sizeof(State)));
+                Native->ReturnedFd = -1;
+                try
+                {
+                    Check(sslInitialize(4), "initialize");
+                    initialized = true;
+                    uint versions = SslVersion_TlsV12;
+                    if (hosversionAtLeast(11, 0, 0) != 0) versions |= SslVersion_TlsV13;
+                    Check(sslCreateContext(&Native->Context, versions), "create context");
+                    var connection = &Native->Connection;
+                    Check(sslContextCreateConnection(&Native->Context, connection), "create connection");
+                    Check(sslConnectionSetOption(connection, NX.SslOptionType.SslOptionType_DoNotCloseSocket, 1), "keep socket");
+                    Native->ReturnedFd = socketSslConnectionSetSocketDescriptor(connection, checked((int)socket.Handle));
+                    // libnx sets ENOENT when the service returns no duplicate descriptor.
+                    if (Native->ReturnedFd < 0 && SystemNative_GetErrNo() != 2)
+                        throw new IOException($"SSL socket setup failed (0x{socketGetLastResult():X8}).");
+                    fixed (byte* name = hostname)
+                        Check(sslConnectionSetHostName(connection, name, (uint)hostname.Length - 1), "host name");
+                    Check(sslConnectionSetVerifyOption(connection,
+                        SslVerifyOption_PeerCa | SslVerifyOption_HostName | SslVerifyOption_DateCheck), "verification");
+                    Check(sslConnectionSetOption(connection, NX.SslOptionType.SslOptionType_GetServerCertChain, 1), "certificate chain");
+                    Check(sslConnectionSetIoMode(connection, NX.SslIoMode.SslIoMode_NonBlocking), "nonblocking mode");
+                }
+                catch
+                {
+                    Dispose();
+                    throw;
+                }
             }
 
+            private readonly bool initialized;
             public override bool IsInvalid => handle == 0;
 
             protected override bool ReleaseHandle()
             {
-                try { SwitchTlsStream.Close(handle); }
-                finally { socket.Dispose(); }
+                if (Native->ReturnedFd >= 0) close(Native->ReturnedFd);
+                if (serviceIsActive(&Native->Connection.s) != 0) sslConnectionClose(&Native->Connection);
+                if (serviceIsActive(&Native->Context.s) != 0) sslContextClose(&Native->Context);
+                NativeMemory.Free(Native);
+                if (initialized) sslExit();
+                socket.Dispose();
                 return true;
             }
+
+            internal uint Handshake()
+            {
+                uint size = 0, count = 0;
+                uint result;
+                fixed (byte* buffer = response)
+                    result = sslConnectionDoHandshake(&Native->Connection, &size, &count, buffer, CertificateCapacity);
+                // Nonblocking SSL can deliver certificates before the final successful call.
+                if (size != 0)
+                {
+                    if (size > CertificateCapacity || count is 0 or > 32) throw new IOException("Invalid TLS certificate chain.");
+                    var received = response.AsSpan(0, (int)size);
+                    if (chain != null && (count != certificates || !received.SequenceEqual(chain)))
+                        throw new IOException("TLS certificate chain changed during negotiation.");
+                    chain ??= received.ToArray();
+                    certificates = count;
+                }
+                if (result != 0) return result;
+                if (chain == null || chain.Length < sizeof(NX.SslServerCertDetailHeader) + certificates * sizeof(NX.SslServerCertDetailEntry))
+                    throw new IOException("Missing TLS certificate chain.");
+
+                fixed (byte* buffer = chain, name = hostname)
+                {
+                    if (((NX.SslServerCertDetailHeader*)buffer)->cert_total != certificates)
+                        throw new IOException("Invalid TLS certificate count.");
+                    void** certs = stackalloc void*[(int)certificates];
+                    uint* sizes = stackalloc uint[(int)certificates];
+                    for (uint i = 0; i < certificates; i++)
+                    {
+                        Check(sslConnectionGetServerCertDetail(buffer, (uint)chain.Length, i, certs + i, sizes + i), "certificate");
+                        nuint offset = (nuint)certs[i] - (nuint)buffer;
+                        if (sizes[i] == 0 || offset >= (nuint)chain.Length || sizes[i] > (nuint)chain.Length - offset)
+                            throw new IOException("Invalid TLS certificate bounds.");
+                    }
+                    // The portlibs mbedTLS build lacks threading support.
+                    lock (verificationGate) Check(VerifyChain(certs, sizes, certificates, name), "certificate verification");
+                }
+                authenticated = true;
+                response = chain = null;
+                return 0;
+            }
+
+            internal uint Read(void* buffer, uint size, out uint count)
+            {
+                if (!authenticated) throw new IOException("Unauthenticated TLS read.");
+                fixed (uint* read = &count) return sslConnectionRead(&Native->Connection, buffer, size, read);
+            }
+
+            internal uint Write(void* buffer, uint size, out uint count)
+            {
+                if (!authenticated) throw new IOException("Unauthenticated TLS write.");
+                fixed (uint* written = &count) return sslConnectionWrite(&Native->Connection, buffer, size, written);
+            }
+
+            private static readonly Lock verificationGate = new();
+            [DllImport("__Internal", EntryPoint = "wind_nx_verify_server_chain")]
+            private static extern uint VerifyChain(void** certs, uint* sizes, uint count, byte* host);
+            [DllImport("__Internal")] private static extern int SystemNative_GetErrNo();
+            [DllImport("__Internal")] private static extern int close(int fd);
         }
 
         private static void Check(uint result, string operation)
         {
-            if (result != 0) { throw new IOException($"libnx TLS {operation} failed: 0x{result:X8}."); }
+            if (result != 0) throw new IOException($"libnx TLS {operation} failed: 0x{result:X8}.");
         }
-
-        [DllImport("__Internal", EntryPoint = "wind_nx_tls_open")]
-        private static extern uint Open(int fd, [MarshalAs(UnmanagedType.LPUTF8Str)] string hostname, out nint connection);
-        [DllImport("__Internal", EntryPoint = "wind_nx_tls_close")]
-        private static extern void Close(nint connection);
-        [DllImport("__Internal", EntryPoint = "wind_nx_tls_handshake")]
-        private static extern uint Handshake(nint connection);
-        [DllImport("__Internal", EntryPoint = "wind_nx_tls_read")]
-        private static extern unsafe uint NativeRead(nint connection, void* buffer, uint size, out uint read);
-        [DllImport("__Internal", EntryPoint = "wind_nx_tls_write")]
-        private static extern unsafe uint NativeWrite(nint connection, void* buffer, uint size, out uint written);
     }
 }

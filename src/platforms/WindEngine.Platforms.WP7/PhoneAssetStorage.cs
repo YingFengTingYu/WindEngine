@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.IsolatedStorage;
 using System.Net.Http;
@@ -6,6 +7,8 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
+using WindEngine.Assets;
+using WindEngine.Assets.Bundles;
 using WindEngine.Assets.Catalog;
 using WindEngine.Assets.Storage;
 
@@ -18,7 +21,7 @@ namespace WindEngine.Platforms.WP7
         private static readonly object titleGate = new();
         private readonly LooseAssetStorage installed = new(name => OpenTitle("wind-assets/" + name));
         private readonly object gate = new();
-        private readonly SemaphoreSlim download = new(1, 1);
+        private static readonly SemaphoreSlim download = new(1, 1);
         private IsolatedStorageFile store;
         private HttpClient client;
         private bool disposed;
@@ -45,7 +48,32 @@ namespace WindEngine.Platforms.WP7
             return installed.OpenRead(name);
         }
 
-        /// <summary>Ensure one bundle from a trusted catalog is present. The caller selects dependencies.</summary>
+        /// <summary>Prepare a game's bundle dependencies, including imports hosted under the same directory.</summary>
+        public async Task PrepareAsync(AssetPackage package, IEnumerable<string> requested, Uri directory,
+            CancellationToken cancellation = default, IEnumerable<AssetPackage> imports = null)
+        {
+            if (package == null) throw new ArgumentNullException(nameof(package));
+            if (requested == null) throw new ArgumentNullException(nameof(requested));
+            cancellation.ThrowIfCancellationRequested();
+            var graph = new AssetBundleGraph(package.Catalog);
+            var packages = new Dictionary<string, AssetBundleGraph> { { package.Name, graph } };
+            if (imports != null)
+                foreach (var other in imports) packages.Add(other.Name, new AssetBundleGraph(other.Catalog));
+
+            // Resolve the whole graph before starting any network operations.
+            var pending = new List<AssetBundleInfo>();
+            var hashes = new HashSet<string>();
+            foreach (var item in AssetBundleGraph.Closure(graph, requested, g => g,
+                (_, name) => packages.TryGetValue(name, out var dependency) ? dependency : null))
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (hashes.Add(item.Item2.Hash)) pending.Add(item.Item2);
+            }
+            foreach (var bundle in pending)
+                await PrepareAsync(bundle, directory, cancellation).ConfigureAwait(false);
+        }
+
+        /// <summary>Ensure one bundle from a trusted catalog is present.</summary>
         public async Task PrepareAsync(AssetBundleInfo bundle, Uri directory, CancellationToken cancellation = default)
         {
             if (bundle == null) throw new ArgumentNullException(nameof(bundle));

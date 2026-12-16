@@ -56,7 +56,9 @@ namespace WindEngine.Platforms.WP7
             if (!backPressed || keyboard.Showing || interaction.Showing) return;
             using (application.Loop.Enter())
             {
-                if (!application.UI.HandleBackButtonPress()) Exit();
+                // Touch and key events from this update can open or dismiss a screen.
+                application.Input.FlushPendingEvents();
+                if (application.ExitRequested || !application.UI.HandleBackButtonPress()) Exit();
             }
         }
 

@@ -1,12 +1,6 @@
 # Windows Phone 7.1 and XNA 4
 
-This experimental platform builds as `wp71` against the phone SDK assemblies. `XnaGame` owns the game loop, Reach graphics device, render context and phone input. The same DLL contains `XnaGraphicsDriver`. Its device takes WindEngine triangle batches, binds XNA textures or a single render target, and submits `VertexPositionColorTexture` vertices through `BasicEffect` and `DrawUserPrimitives`.
-
-The platform compiles directly against Windows Phone 7.1 references with unsafe code disabled. It references the ordinary Core project as a build input and sets `<ILBackportTarget>wp7</ILBackportTarget>`. ILBackport builds the unmodified .NET 10 library under the host's intermediate directory, resolves its dependencies from restore and converts the assembly. Only the converted copy grants this XNA host access to internal drawing APIs. The phone driver reads triangle vertices through the generated indexed accessor.
-
-## Hosting an application
-
-Use `XnaGame` for a drawing callback, or derive from `XnaApplicationGame` to run an existing `WindEngine.App.Application`. Set the XAP entry point to your public game class and pass the supplied services to the application constructor.
+This experimental `wp71` backend targets the phone SDK and XNA 4 Reach. Use `XnaGame` for a drawing callback or `XnaApplicationGame` for a WindEngine application. Set the XAP entry point to your public game class.
 
 ```csharp
 using WindEngine.App;
@@ -19,36 +13,46 @@ public sealed class PhoneGame : XnaApplicationGame
 }
 ```
 
-`XnaHost` owns the graphics device, input and presentation. The application owns its render context and runs one `Tick` per active XNA draw. The host forwards activation changes, exits on Back or an application exit request, and disposes the application before releasing audio and graphics.
+## Build and package on Windows
 
-The application receives `TitleContainer.OpenStream` for packaged resources, the current UI language, isolated storage for user data and settings, and two game-thread PCM queues for effects and music. Include the catalogs and bundles under `wind-assets/` in the XAP. Background preparation and scheduled PCM output are unavailable. `Core.wp7.json` exports the inline array layout of `InputGamePadFrame` for separately converted input consumers.
-
-## Build on Windows
-
-Install PowerShell 7 and the .NET 10 SDK. Supply the Windows Phone 7.1 SDK reference assemblies, including the XNA 4 phone libraries, in one directory. See `Phone.props` for the required files.
-
-The project restores [ILBackport.Build 0.1.0-preview.22](https://www.nuget.org/packages/ILBackport.Build/0.1.0-preview.22) from NuGet as a private build dependency. You can build directly from this checkout with the phone SDK references. The WP7 target resolves the Core dependencies from NuGet restore and checks that the resulting assemblies are safe for the phone.
-
-Run this from the WindEngine root, replacing the reference path with your SDK directory.
+Install PowerShell 7.6 or later and the .NET 10 SDK. Put the WP7.1 SDK and phone XNA reference assemblies in one directory. The full smoke build also needs Microsoft.Phone and Microsoft.Devices.Sensors.
 
 ```powershell
 pwsh ./tests/WP7Smoke/Build-Xap.ps1 -PhoneRefs 'C:\sdk\wp71\refs'
 ```
 
-You can also set `WP71ReferenceAssemblies` in the environment. The script checks all twelve application assemblies against the phone references, copies runtime license notices and writes `artifacts/wp7/WP7Smoke.xap`. The project is opt-in and independent of desktop graphics backends.
+Alternatively set `WP71ReferenceAssemblies`. The script produces `artifacts/wp7/WP7Smoke.xap` with twelve application assemblies, the original license notices, an XNA entry point in `AppManifest.xaml`, engine resources and two icons. It fixes ZIP timestamps and entry order for repeatable builds.
 
-The script packages the SDK template `AppManifest.xml` as `AppManifest.xaml` so WPR can read the entry point directly. It sorts entries and fixes ZIP timestamps. Building twice with the same inputs should print `ILBackport cached WP7` on the second run and yield the same XAP hash. To review managed signature changes, check `OmittedMembers` and `SpanReturns` in the platform project's `obj/Release/wp71/ilbackport/phone/WindEngine.dll.report.json`.
+* Import `Phone.props` and reference the platform project from your entry project. ILBackport.Build 0.1.0-preview.22 converts the .NET 10 Core and its dependencies under `obj/Release/wp71/ilbackport/phone`. The converted Core grants the host internal access. Only the WP7 conversion input includes `Backport/PhoneMeshDriver.cs`, which implements the read-only matrix interface methods before ILBackport removes their C# markers. Other Core builds omit that file.
+* For gravity, browser tasks and system reminders, build the project graph with `-p:WindEngineWP7PhoneServices=true`. The smoke packaging script passes this flag. Existing projects that use the stock ILBackport verifier can keep the default build without those three services. The stock verifier CLI omits two phone libraries. For the expanded build run `Test-PhoneAssemblies.ps1` as shown in the packaging script. It invokes the pinned package's verifier with the framework references from `Phone.props`. Keep the SDK DLLs out of the XAP.
+* Import `PhoneContent.targets` in the entry project and run `WindEngineStagePhoneContent` with a fresh `WindEnginePhoneStage` directory. The target uses the shared asset collection step. The smoke script accepts `-Assets` pointing to a flat directory of catalogs and bundles. If it contains `engine.catalog` it supplies the complete installation. Otherwise the engine files come from `assets/compiled`. The offline smoke build checks hashes and the presence and length of every listed bundle. Include any game-specific license notices in your own XAP.
+* Pass `-IconSource` or both `-IconBackground` and `-IconForeground` to the smoke script. `New-PhoneIcons.ps1` invokes WindPack and scales its composite to `Icon.png` (62 × 62) and `Background.png` (173 × 173). The default smoke icon uses generated artwork.
 
-## What is covered
+## Application services
 
-* For synchronous catalog reads, pass `TitleContainer.OpenStream` to `ResourceManager` or assign it to `AppHostServices.OpenResourceFile`. Register `BinaryResourceLoader` and mount the catalog by logical name. Include the original catalog and hash-named bundles under `wind-assets/` in the XAP. The smoke game checks independent cursors on two packaged streams before drawing a generated texture.
-* With a stream provider the engine skips desktop directory discovery. For hosts with an accessible filesystem, the converted library can also use an explicit `ILBackport.PhonePaths.BaseDirectory`. Archive reads borrow the seekable stream, lock it, read at the requested offset and restore its position. Setting a path does not grant file permissions.
-* For text, register `FontAssetLoader` on the same resource manager and mount `engine.catalog` as `engine`. Use `new FontCatalog(context, resources)`, call `SetCulture` and create a font with `Create(14)`. `DrawingContext.DrawStringMatrix` uses the engine's font selection, shaping and glyph atlas. The converted TrueType library supplies glyph coverage. XNA draws the textured triangles. Dispose the font catalog before the resource manager. Supply the catalog and matching bundles in your own app.
-* Landscape 800 × 480, XNA update and draw, TouchPanel snapshots, and Back edges.
-* WindEngine `DrawingContext`, textured and solid triangles, one off-screen target, premultiplied alpha, texture transfers and presentation. The driver supports normal, additive and screen blending. The sample tests normal blending.
-* The smoke test uses a generated 4 × 4 texture, a 320 × 192 panel, a translucent overlay, moving bars, and a white touch marker. It reads seven single texels twice for assertions. Readbacks do not feed rendering.
+The host runs one application tick per active draw. XNA updates queue touch and physical key changes for ordered delivery. Drawing-only games can poll snapshots. Back first reaches the current UI, then exits if unhandled. Both landscape orientations are enabled by default. Set `SupportedOrientations` before startup or call the graphics driver's `ApplyScreenChanges()` after a runtime change. The application receives actual back-buffer size changes before ticking.
 
-Conversion checks the whole Core assembly. The verified phone DLL list, compatibility reports and cache record are in the platform project's `obj/Release/wp71/ilbackport/phone` directory. The tool analyzes allocation, pinning and alias patterns. The bundled phone JSON, image and font libraries have limited API coverage. The smoke game covers the XNA host, input and packaged streams. It does not test every Core API, audio output, archive deployment or color and SVG fonts. Custom effects, compute, multiple color targets, hardware scissor state and several blend modes are unsupported.
+* The Guide keyboard edits a whole string. A cancelled or stale reply leaves the field alone. Exception messages and external links share a game-thread queue with the keyboard. System clipboard writes are best effort. Paste reads the app's local copy because WP7 blocks system clipboard reads.
+* Declare `ID_CAP_MICROPHONE` for foreground mono PCM capture. Audio playback uses two game-thread PCM queues. Scheduled PCM output is unavailable.
+* With phone services enabled, set `EnableGravity = true` and declare `ID_CAP_SENSORS`. The host prefers Motion, falls back to the accelerometer, rotates readings into screen space and releases sensors on deactivation.
+* External links use `WebBrowserTask`. System reminders use the reserved `WindEngine.` name prefix. Replacing the list preserves unrelated actions. The system can reject a request, for example when out of slots. The host consumes the `windReminder` payload when the shell supplies it in XNA launch parameters. Test both cold launch and resume on the target device.
+
+## Assets and rendering
+
+Keep catalogs and hash-named bundles directly under `wind-assets/` in the XAP. The XAP is the distribution unit. No inner `Game.content` archive is required. `PhoneAssetStorage` opens independent seekable streams. `EnableBackgroundPreparation` defaults to true and can be disabled before startup. GPU uploads stay on the game thread.
+
+For optional on-demand bundles, declare `ID_CAP_NETWORKING` and use the host's `Assets` storage. Mount trusted catalogs from the XAP, then await `Assets.PrepareAsync(package, bundleNames, directory, cancellation, imports)` before loading the resources. The HTTP(S) directory must end in a slash and serve the requested and imported bundles by hash. The host resolves dependencies, skips installed files and publishes verified downloads in isolated storage. Catalog updates, eviction and a general filesystem texture cache remain outside this adapter.
+
+For fonts, register `FontAssetLoader`, mount `engine.catalog` as `engine`, and construct `FontCatalog(context, resources)`. Call `SetCulture` and `Create(14)`. Dispose the font catalog before the resource manager.
+
+* The driver supports one color target, premultiplied normal, additive, screen, multiply and source/destination alpha blending. Reach uses channel masks and extra passes for the last two. Axis-aligned, single-sample textured quads can use hardware scissoring. Transformed clips use Core geometry clipping.
+* Textures are limited to 2048 pixels per axis. Native uploads include RGBA8888, RGB565, ARGB4444, ARGB1555 and BC1/2/3. Mip chains must be complete and power-of-two. Compressed base levels must also align to 4 × 4 blocks. Unsupported layouts use Core fallback. Editing a packed mutable texture promotes it to RGBA.
+* Scene targets request 4× MSAA when enabled and fall back to 1×. The back buffer and ordinary targets allocate 16-bit depth. Static and dynamic unlit meshes use local 16-bit indices, one transform per draw, and opaque, masked or depth-tested blended materials. Full power-of-two textures wrap. Atlas regions and non-power-of-two textures clamp. The driver provides mesh rendering independently of the optional Models assembly.
+* Custom shaders, compute, multiple color attachments, hardware instancing and GPU skinning are unavailable.
+
+## Smoke coverage
+
+The smoke game checks two independent XAP cursors and a worker read. First-frame pixel assertions cover blends with translucent destinations and overlapping triangles, clip edges, packed textures and partial edits, mip layout, BC sampling, depth, dynamic meshes and scene readback. It then animates a 320 × 192 panel and checks seven texels at two points. These readbacks never feed presentation. The smoke game does not open the microphone, launch a browser or schedule a reminder.
 
 ## WPR check
 
@@ -60,6 +64,6 @@ The sample records `Beacon.txt` in the application’s isolated storage. Give th
 pwsh ./tests/WP7Smoke/Test-WprResult.ps1 -WprData $wprData
 ```
 
-The checker validates the packaged entry point and assembly list, then compares the XAP SHA256 and twelve DLLs with WPR's saved originals before checking the stream result, both pixel sets, frame progression, motion and Back. WPR patches assemblies for its Windows compatibility runtime. This check does not establish compatibility with the original phone runtime.
+The checker validates the packaged entry point and assembly list, then compares the XAP SHA256 and twelve DLLs with WPR's saved originals before checking stream and graphics results, both pixel sets, frame progression, motion and Back. WPR patches assemblies for its Windows compatibility runtime. This check does not establish compatibility with the original phone runtime.
 
 On Windows, WPR 0.2.21 reported an assembly load context unload failure after returning to the launcher. A second start in the same process still rendered, but input stopped responding. Restart WPR between runs. The original Microsoft emulator and phone hardware remain untested.

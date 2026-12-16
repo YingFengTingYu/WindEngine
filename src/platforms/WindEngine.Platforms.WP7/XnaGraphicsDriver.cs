@@ -12,7 +12,7 @@ using Targets = WindEngine.Graphics.Rendering.RenderTargetBinding;
 namespace WindEngine.Platforms.WP7
 {
     /// <summary>WindEngine 2D triangle batches submitted directly to the XNA 4 Reach device.</summary>
-    public sealed class XnaGraphicsDriver : GraphicsImageAccess, IGraphicsDriver
+    public sealed partial class XnaGraphicsDriver : GraphicsImageAccess, IGraphicsDriver
     {
         private sealed class Surface : DeviceImage
         {
@@ -159,7 +159,7 @@ namespace WindEngine.Platforms.WP7
 
         public void SetPreferredBackBufferSize(int width, int height)
         {
-            ValidateSize(width, height);
+            ValidateReachSize(width, height);
             PreferredBackBufferWidth = width;
             PreferredBackBufferHeight = height;
         }
@@ -189,13 +189,13 @@ namespace WindEngine.Platforms.WP7
 
         public override DeviceImage CreateImage(int width, int height)
         {
-            ValidateSize(width, height);
+            ValidateReachSize(width, height);
             return new Surface(this, new Texture2D(graphics, width, height, false, SurfaceFormat.Color));
         }
 
         public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
         {
-            ValidateSize(width, height);
+            ValidateReachSize(width, height);
             if (format != PixelFormat.kPixelFormat_RGB565) throw new NotSupportedException(format.ToString());
             if (pixels.Length < width * height) throw new ArgumentException(nameof(pixels));
             var result = CreateImage(width, height);
@@ -205,7 +205,7 @@ namespace WindEngine.Platforms.WP7
 
         public DeviceImage CreateRenderTarget(int width, int height)
         {
-            ValidateSize(width, height);
+            ValidateReachSize(width, height);
             return new Surface(this, new RenderTarget2D(graphics, width, height, false,
                 SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents));
         }

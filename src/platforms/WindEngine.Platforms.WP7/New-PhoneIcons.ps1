@@ -8,7 +8,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $project = "$PSScriptRoot/../../../tools/WindEngine.Pack"
-$inputs = if ($PSCmdlet.ParameterSetName -eq 'Layers') { '--layers', $Background, $Foreground } else { $Source }
+[string[]]$inputs = if ($PSCmdlet.ParameterSetName -eq 'Layers') { '--layers', $Background, $Foreground } else { $Source }
 $temp = New-Item -ItemType Directory -Path ([IO.Path]::Combine([IO.Path]::GetTempPath(), [IO.Path]::GetRandomFileName()))
 try {
     dotnet run --project "$project/WindEngine.Pack.csproj" -c Release -- app-icon @inputs $temp.FullName png master

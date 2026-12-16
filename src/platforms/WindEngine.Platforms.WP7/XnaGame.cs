@@ -56,6 +56,16 @@ namespace WindEngine.Platforms.WP7
         private bool accepting;
 
         private XnaGraphicsDriver driver;
+#if WP7_PHONE_SERVICES
+        private readonly PhoneGravity gravity = new();
+        public bool EnableGravity { get; set; }
+
+        private void ResetGravity()
+        {
+            gravity.Reset();
+            input.Gravity = null;
+        }
+#endif
 
         protected XnaHost()
         {
@@ -132,7 +142,14 @@ namespace WindEngine.Platforms.WP7
         protected sealed override void Update(GameTime gameTime)
         {
             Drain();
-            if (IsActive) UpdateGame(gameTime.ElapsedGameTime, input.Poll());
+            if (IsActive)
+            {
+#if WP7_PHONE_SERVICES
+                if (EnableGravity) input.Gravity = gravity.Read(Window.CurrentOrientation);
+                else ResetGravity();
+#endif
+                UpdateGame(gameTime.ElapsedGameTime, input.Poll());
+            }
             base.Update(gameTime);
         }
 
@@ -144,6 +161,9 @@ namespace WindEngine.Platforms.WP7
 
         protected override void OnDeactivated(object sender, EventArgs args)
         {
+#if WP7_PHONE_SERVICES
+            ResetGravity();
+#endif
             lock (pending) accepting = false;
             Drain();
             input.DiscardPendingInput();
@@ -215,6 +235,9 @@ namespace WindEngine.Platforms.WP7
 
         private void Release()
         {
+#if WP7_PHONE_SERVICES
+            ResetGravity();
+#endif
             lock (pending) accepting = false;
             Drain();
             var current = driver;

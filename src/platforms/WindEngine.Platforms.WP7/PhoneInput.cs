@@ -78,6 +78,7 @@ namespace WindEngine.Platforms.WP7
             keys = default;
             keyboard = InputKeyboardState.Empty;
             held = false;
+            Gravity = null;
         }
         public InputKeyboardState GetKeyboardState() => keyboard;
         public InputMouseState GetMouseState() => default;
@@ -89,7 +90,8 @@ namespace WindEngine.Platforms.WP7
             return true;
         }
         public bool TryDequeueMouseState(out InputMouseState state) { state = default; return false; }
-        public System.Numerics.Vector3? GetGravity() => null;
+        internal System.Numerics.Vector3? Gravity { get; set; }
+        public System.Numerics.Vector3? GetGravity() => Gravity;
         public InputGamePadFrame GetGamePads() => default;
         public int? ActiveGamepadId => null;
         public bool SupportsGamepadVibration => false;

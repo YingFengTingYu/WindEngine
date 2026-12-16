@@ -4,6 +4,7 @@
     <IconPath IsRelative="true" IsResource="false">Icon.png</IconPath>
     <Capabilities>
       <Capability Name="ID_CAP_MICROPHONE" />
+      <Capability Name="ID_CAP_SENSORS" />
     </Capabilities>
     <Tasks><DefaultTask Name="_default" /></Tasks>
     <Tokens>

@@ -17,6 +17,9 @@ namespace WindEngine.Platforms.WP7
         private App.Services.SystemNotifications notifications;
 #endif
 
+        public bool EnableBackgroundPreparation { get; set; } = true;
+        protected PhoneAssetStorage Assets { get; private set; }
+
         protected abstract Application CreateApplication(AppHostServices services);
 
         protected sealed override void LoadGame(XnaGraphicsDriver driver)
@@ -28,7 +31,9 @@ namespace WindEngine.Platforms.WP7
             interaction = new PhoneInteraction();
             var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { }, keyboard, audio)
             {
-                OpenResourceFile = TitleContainer.OpenStream,
+                OpenResourceFile = PhoneAssetStorage.OpenTitle,
+                ResourceFilesWorkerSafe = true,
+                InstalledAssets = Assets = new PhoneAssetStorage(),
                 Interaction = interaction.Create(),
 #if WP7_PHONE_SERVICES
                 Notifications = notifications = PhoneReminders.Create(),
@@ -36,7 +41,7 @@ namespace WindEngine.Platforms.WP7
                 OpenMicrophoneAsync = PhoneMicrophone.OpenAsync,
                 Storage = new GameStorage(saves, null, null),
                 SystemLanguageProvider = () => CultureInfo.CurrentUICulture.Name,
-                SupportsBackgroundPreparation = false
+                SupportsBackgroundPreparation = EnableBackgroundPreparation
             };
             application = AppHostServices.Create(CreateApplication, services);
             application.Resize(BackBufferWidth, BackBufferHeight, BackBufferWidth, BackBufferHeight);

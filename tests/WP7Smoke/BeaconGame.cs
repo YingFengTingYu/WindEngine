@@ -16,17 +16,23 @@ namespace WP7Smoke
         private int offset, updates, draws, touches, samples;
         private int left = 160, right = 160;
         private string results = "";
+        private System.Threading.Tasks.Task<int> workerRead;
 
         protected override void LoadGraphics()
         {
-            using (var resources = new ResourceManager(Microsoft.Xna.Framework.TitleContainer.OpenStream))
-            using (var a = resources.InstalledAssets.OpenRead("stream.bin"))
-            using (var b = resources.InstalledAssets.OpenRead("stream.bin"))
+            var assets = new PhoneAssetStorage();
+            using (var a = assets.OpenRead("stream.bin"))
+            using (var b = assets.OpenRead("stream.bin"))
             {
                 a.Seek(-2, SeekOrigin.End);
                 if (a.ReadByte() != 29 || b.ReadByte() != 3 || a.ReadByte() != 41 || a.ReadByte() != -1)
                     throw new IOException("Packaged resource cursors are not independent.");
                 results += "stream=ok\n";
+                workerRead = System.Threading.Tasks.Task.Run(() =>
+                {
+                    using var stream = assets.OpenRead("stream.bin");
+                    return stream.ReadByte();
+                });
             }
             var driver = Context.GraphicsDriver;
             lights = driver.CreateImage(4, 4);
@@ -41,6 +47,12 @@ namespace WP7Smoke
         protected override void UpdateGame(TimeSpan elapsed, bool backPressed)
         {
             if (backPressed) { Save(true); Exit(); return; }
+            if (workerRead != null && workerRead.IsCompleted)
+            {
+                if (workerRead.Result != 3) throw new IOException("Worker asset read failed.");
+                workerRead = null;
+                results += "worker=ok\n";
+            }
             var points = Input.GetTouchState();
             for (int i = 0; i < points.Count; i++)
             {

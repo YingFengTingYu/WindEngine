@@ -19,6 +19,21 @@ The Auto renderer tries a supported saved preference first, then GLES,
 desktop OpenGL and Vulkan. Explicit backend choices are strict. The host
 does not switch to SDL or silently switch between X11 and Wayland.
 
+## Cross-publish from Windows x64
+
+For an executable that references the `WindEngine.Platforms.Linux` NuGet
+package, put the matching `WindEngine.Publish.<RID>` SDK in the package
+feed. The platform package selects the SDK from the requested Linux RID.
+
+```powershell
+dotnet publish Game.Linux -c Release -r linux-x64 -o dist/linux-x64
+```
+
+The SDK produces a NativeAOT executable for glibc or musl on x64, ARM64,
+RISC-V64 or LoongArch64. The target desktop supplies the window system and
+graphics libraries. See the [publish SDK guide](https://github.com/YingFengTingYu/WindEngine/blob/main/tools/WindEngine.Publish/README.md)
+for the toolchain and additional community runtime packs.
+
 ## Run the sample
 
 From the repository root, in an X11 session:

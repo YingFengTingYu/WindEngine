@@ -1,24 +1,24 @@
 # Windows NativeAOT 发布 SDK
 
-Windows x64 上发布 SDL/Linux 时，`WindEngine.Platforms.SDL` 按 `-r` 选择配套的 `WindEngine.Publish.<目标>`。已有显式 SDK 引用的项目继续使用自己选择的版本。Switch 入口使用 [.NET 11 libnx 工作负载](../../docs/platforms/OpenHarmony与Switch.md#switch)。
+在 Windows x64 上发布 Linux 游戏时，`WindEngine.Platforms.Linux` 和 `WindEngine.Platforms.SDL` 都会按 `-r` 选择配套的 `WindEngine.Publish.<目标>`。原生 Linux 宿主使用系统提供的 X11 或 Wayland 以及图形库。只有 SDL 宿主需要 SDL。已有显式 SDK 引用的项目继续使用自己选择的版本。Switch 入口使用 [.NET 11 libnx 工作负载](../../docs/platforms/OpenHarmony与Switch.md#switch)。
 
 | 目标 | 托管与原生输入 | 发布产物 |
 | --- | --- | --- |
-| linux-x64、linux-arm64 | .NET 10.0.15 官方 NativeAOT，Ubuntu 18.04 glibc 链接库 | 动态链接 ELF 和 SDL |
-| linux-musl-x64、linux-musl-arm64 | .NET 10.0.15 官方 NativeAOT，Alpine 3.17 musl 1.2.3 | 动态链接 ELF 和 SDL |
-| linux-riscv64、linux-musl-riscv64 | filipnavara 10.0.109 社区 SDK 中的 10.0.9 目标 pack，Bootlin RV64GC/LP64D | 动态链接 ELF 和 SDL |
-| linux-loongarch64、linux-musl-loongarch64 | Loongson 10.0.110 社区 SDK 中的 10.0.10 目标 pack，LoongArch LP64D 链接库 | 动态链接 ELF 和 SDL |
+| linux-x64、linux-arm64 | .NET 10.0.15 官方 NativeAOT，Ubuntu 18.04 glibc 链接库 | 动态链接 ELF |
+| linux-musl-x64、linux-musl-arm64 | .NET 10.0.15 官方 NativeAOT，Alpine 3.17 musl 1.2.3 | 动态链接 ELF |
+| linux-riscv64、linux-musl-riscv64 | filipnavara 10.0.109 社区 SDK 中的 10.0.9 目标 pack，Bootlin RV64GC/LP64D | 动态链接 ELF |
+| linux-loongarch64、linux-musl-loongarch64 | Loongson 10.0.110 社区 SDK 中的 10.0.10 目标 pack，LoongArch LP64D 链接库 | 动态链接 ELF |
 
 Linux 采用 Windows ILC 及 ELF LLD 23.1.6。社区目标包内附目标 framework、runtime 和 Windows 主机 JIT；游戏开发机通过 NuGet 获得微软的对应版本 ILC。glibc 龙芯运行时需要 OpenSSL 3 链接库。GNU 与 musl 的启动对象和动态加载器各自独立。游戏的附加原生静态库通过 `NativeLibrary` 传入；直接给 LLD 的选项使用 `WindLldArg`。
 
 ## 在独立游戏或 CI 中发布
 
-Windows x64 主机安装 .NET SDK 11 和 .NET 10 Runtime 后，可以调用同一入口发布 SDL/Linux 游戏。包源目录要包含游戏依赖的 WindEngine 包、对应版本的发布 SDK，以及社区架构首次还原需要的 runtime packs。
+Windows x64 主机安装 .NET SDK 11 和 .NET 10 Runtime 后，可以调用同一入口发布原生 Linux 或 SDL 游戏。包源目录要包含游戏依赖的 WindEngine 包、对应版本的发布 SDK，以及社区架构首次还原需要的 runtime packs。
 
 ```powershell
 $engine = 'D:/repos/WindEngine'
 $feed = "$engine/artifacts/packages"
-& "$engine/build/publish-nativeaot.ps1" -Project ./Game.SDL/Game.SDL.csproj -Target linux-musl-riscv64 -PackageFeed $feed -OutputDirectory ./dist/linux-musl-riscv64
+& "$engine/build/publish-nativeaot.ps1" -Project ./Game.Linux/Game.Linux.csproj -Target linux-musl-riscv64 -PackageFeed $feed -OutputDirectory ./dist/linux-musl-riscv64
 ```
 
 `-PackageFeed` 为本次发布生成 NuGet 源和社区包映射。如果游戏还使用私有源，可以传 `-NuGetConfig <完整配置文件>`。平台包在显式指定 `RestoreConfigFile` 时也使用该配置还原发布 SDK。省略这两个参数时沿用游戏自己的 NuGet 配置。可传 `-ArtifactsPath` 指定中间文件目录。
@@ -77,7 +77,7 @@ cmake --build "$stage/jit-build" --parallel 8 --target clrjit_unix_riscv64_x64 c
 
 ## 验证范围
 
-在 Windows 上运行 `./build/verify-platform-publish.ps1 -PackageFeed <包源目录>` 会在临时目录为八个目标分别创建只有一个平台包引用的独立游戏项目。验证脚本通过公共发布入口还原 SDK，校验 ELF 架构，并检查游戏的发布后处理只执行一次。可用 `-Target linux-musl-arm64` 验证单个目标。
+在 Windows 上运行 `./build/verify-platform-publish.ps1 -PackageFeed <包源目录>` 会在临时目录为八个目标分别创建只有一个平台包引用的独立游戏项目。验证脚本通过公共发布入口还原 SDK，校验 ELF 架构，并检查游戏的发布后处理只执行一次。可用 `-Target linux-musl-arm64` 验证单个目标。默认测试 SDL 平台包，传入 `-Platform Linux` 可验证原生 Linux 包，并检查输出目录中没有 SDL 动态库。
 
 0.1.0-dev.58 在 Windows x64 SDK 11.0.100 上通过上述八个目标的首次发布。独立 SDL 示例的 ELF 和 SDL 库均通过下述 ABI 检查。
 

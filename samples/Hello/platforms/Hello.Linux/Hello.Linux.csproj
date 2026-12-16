@@ -8,4 +8,5 @@
         <ProjectReference Include="../../src/Hello.Client/Hello.Client.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Linux/WindEngine.Platforms.Linux.csproj" />
     </ItemGroup>
+    <Import Project="$(WindEngineRoot)tools/WindEngine.Publish/Platform/SelectLinuxSdk.targets" />
 </Project>

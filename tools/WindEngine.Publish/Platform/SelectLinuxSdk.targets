@@ -1,0 +1,13 @@
+<Project>
+  <!-- Also cover references added later by the game's Directory.Build.targets. -->
+  <ItemDefinitionGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^linux-(musl-)?(riscv64|loongarch64)$'))">
+    <ProjectReference>
+      <GlobalPropertiesToRemove>%(GlobalPropertiesToRemove);PublishAot;RuntimeIdentifier;SelfContained</GlobalPropertiesToRemove>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+  <PropertyGroup Condition="'$(OS)' == 'Windows_NT' And '$(WindPublishRoot)' == '' And '$(_WindPlatformPublishTarget)' == '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And $([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^linux-(musl-)?(x64|arm64|riscv64|loongarch64)$'))">
+    <_WindPlatformPublishTarget>$(RuntimeIdentifier)</_WindPlatformPublishTarget>
+    <_WindPlatformPublishDir>$(MSBuildThisFileDirectory)</_WindPlatformPublishDir>
+    <AfterMicrosoftNETSdkTargets>$(AfterMicrosoftNETSdkTargets);$(_WindPlatformPublishDir)Dispatch.targets</AfterMicrosoftNETSdkTargets>
+  </PropertyGroup>
+</Project>

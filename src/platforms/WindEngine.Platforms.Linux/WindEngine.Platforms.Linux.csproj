@@ -6,9 +6,11 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
     </PropertyGroup>
     <ItemGroup>
-        <None Remove="README.md;SDL2-PARITY.md" />
+        <None Remove="README.md;SDL2-PARITY.md;buildTransitive/*.targets" />
         <None Include="README.md" Pack="true" PackagePath="README.md" />
         <None Include="SDL2-PARITY.md" Pack="true" PackagePath="SDL2-PARITY.md" />
+        <None Include="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+        <None Include="../../../tools/WindEngine.Publish/Platform/*" Pack="true" PackagePath="tools/windows-publish/%(Filename)%(Extension)" />
         <InternalsVisibleTo Include="LinuxWindowSmoke" />
         <InternalsVisibleTo Include="LinuxPortableSmoke" />
         <Using Include="WindEngine.Compatibility" />

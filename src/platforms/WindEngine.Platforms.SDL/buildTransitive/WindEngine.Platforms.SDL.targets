@@ -16,9 +16,6 @@
         <ProjectReference Update="@(ProjectReference->WithMetadataValue('Filename', 'WindEngine.Platforms.SDL'))"
                           AdditionalProperties="%(ProjectReference.AdditionalProperties);WindEngineSdlRuntimeIdentifier=$(RuntimeIdentifier)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-loongarch64' Or '$(RuntimeIdentifier)' == 'linux-musl-loongarch64' Or '$(RuntimeIdentifier)' == 'linux-riscv64' Or '$(RuntimeIdentifier)' == 'linux-musl-riscv64'">
-        <ProjectReference Update="@(ProjectReference)" GlobalPropertiesToRemove="%(ProjectReference.GlobalPropertiesToRemove);PublishAot;RuntimeIdentifier;SelfContained" />
-    </ItemGroup>
     <Target Name="WindEngineRemoveSdlPackageNativeLibrary" AfterTargets="ResolvePackageAssets" BeforeTargets="_HandlePackageFileConflicts" Condition="'$(_WindEngineSdlStaticEnabled)' == 'true'">
         <ItemGroup>
             <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.NuGetPackageId)' == 'WindEngine.Platforms.SDL'" />
@@ -58,9 +55,8 @@
                         Condition="$([System.String]::Copy('%(_WindEngineSdlStaticLinkArgs.Identity)').StartsWith('-Wl,'))" />
         </ItemGroup>
     </Target>
-    <PropertyGroup Condition="'$(OS)' == 'Windows_NT' And '$(WindPublishRoot)' == '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And $([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^linux-(musl-)?(x64|arm64|riscv64|loongarch64)$'))">
-        <_WindPlatformPublishTarget>$(RuntimeIdentifier)</_WindPlatformPublishTarget>
-        <_WindPlatformPublishDir>$(MSBuildThisFileDirectory)../tools/windows-publish/</_WindPlatformPublishDir>
-        <AfterMicrosoftNETSdkTargets Condition="Exists('$(_WindPlatformPublishDir)Dispatch.targets')">$(AfterMicrosoftNETSdkTargets);$(_WindPlatformPublishDir)Dispatch.targets</AfterMicrosoftNETSdkTargets>
-    </PropertyGroup>
+    <Import Project="../tools/windows-publish/SelectLinuxSdk.targets"
+            Condition="Exists('$(MSBuildThisFileDirectory)../tools/windows-publish/SelectLinuxSdk.targets')" />
+    <Import Project="../../../../tools/WindEngine.Publish/Platform/SelectLinuxSdk.targets"
+            Condition="!Exists('$(MSBuildThisFileDirectory)../tools/windows-publish/SelectLinuxSdk.targets')" />
 </Project>

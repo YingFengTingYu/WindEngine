@@ -82,6 +82,7 @@ namespace WindEngine.Platforms.WP7
                 if (drawMode == Replace) state = BlendState.Opaque;
                 else if (drawMode == (int)DrawMode.Normal || drawMode == (int)DrawMode.Additive)
                     state = BlendState.AlphaBlend;
+                else if (drawMode == (int)DrawMode.Multiply) state = owner.multiply;
                 else if (drawMode == (int)DrawMode.Screen) state = owner.screen;
                 else throw new NotSupportedException("Unsupported XNA draw mode " + drawMode);
 
@@ -133,6 +134,19 @@ namespace WindEngine.Platforms.WP7
         private readonly GraphicsDevice graphics;
         private readonly IGraphicsDriverHost host;
         private readonly BasicEffect effect;
+        // Reach requires identical RGB and alpha factors. Use channel masks when the
+        // engine's equations differ, keeping destination alpha intact during the RGB pass.
+        private static BlendState Channels(Blend source, Blend destination, ColorWriteChannels channels) =>
+            new BlendState
+            {
+                ColorSourceBlend = source, AlphaSourceBlend = source,
+                ColorDestinationBlend = destination, AlphaDestinationBlend = destination,
+                ColorWriteChannels = channels
+            };
+
+        private const ColorWriteChannels Rgb = ColorWriteChannels.Red | ColorWriteChannels.Green | ColorWriteChannels.Blue;
+        private readonly BlendState multiply = Channels(Blend.DestinationColor, Blend.InverseSourceAlpha, Rgb);
+        private readonly BlendState overAlpha = Channels(Blend.One, Blend.InverseSourceAlpha, ColorWriteChannels.Alpha);
         private readonly BlendState screen = new BlendState
         {
             ColorSourceBlend = Blend.One,
@@ -290,7 +304,7 @@ namespace WindEngine.Platforms.WP7
             if ((rasterizerMode != RenderRasterizerMode.Default && rasterizerMode != RenderRasterizerMode.Scissor) ||
                 (sortMode != RenderSortMode.Deferred && sortMode != RenderSortMode.Immediate) ||
                 (drawMode != (int)DrawMode.Normal && drawMode != (int)DrawMode.Additive &&
-                    drawMode != (int)DrawMode.Screen))
+                    drawMode != (int)DrawMode.Multiply && drawMode != (int)DrawMode.Screen))
                 throw new NotSupportedException("Unsupported XNA frame state.");
             scissorFrame = rasterizerMode == RenderRasterizerMode.Scissor;
             immediate = sortMode == RenderSortMode.Immediate;
@@ -311,6 +325,12 @@ namespace WindEngine.Platforms.WP7
             effect.Texture = texture;
             effect.CurrentTechnique.Passes[0].Apply();
             graphics.DrawUserPrimitives(PrimitiveType.TriangleList, batch, 0, count / 3);
+            if (blending == multiply)
+            {
+                // Multiply RGB never reads destination alpha, so whole batches can share this pass.
+                graphics.BlendState = overAlpha;
+                graphics.DrawUserPrimitives(PrimitiveType.TriangleList, batch, 0, count / 3);
+            }
             count = 0;
         }
 
@@ -329,6 +349,8 @@ namespace WindEngine.Platforms.WP7
             graphics.Textures[0] = null;
             effect.Dispose();
             screen.Dispose();
+            multiply.Dispose();
+            overAlpha.Dispose();
             scissor.Dispose();
             foreach (var image in new List<Surface>(images)) image.Dispose();
         }

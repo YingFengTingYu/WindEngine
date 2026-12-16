@@ -70,6 +70,32 @@ namespace WindEngine.Platforms.WP7
             TargetElapsedTime = TimeSpan.FromTicks(333333);
         }
 
+        /// <summary>Set before startup, or call ApplyScreenChanges after changing this at runtime.</summary>
+        public RenderDisplayOrientation SupportedOrientations
+        {
+            get
+            {
+                var value = manager.SupportedOrientations;
+                var result = RenderDisplayOrientation.Default;
+                if ((value & DisplayOrientation.LandscapeLeft) != 0) result |= RenderDisplayOrientation.LandscapeLeft;
+                if ((value & DisplayOrientation.LandscapeRight) != 0) result |= RenderDisplayOrientation.LandscapeRight;
+                if ((value & DisplayOrientation.Portrait) != 0) result |= RenderDisplayOrientation.Portrait;
+                return result;
+            }
+            set
+            {
+                const RenderDisplayOrientation landscape = RenderDisplayOrientation.LandscapeLeft | RenderDisplayOrientation.LandscapeRight;
+                if ((value & ~(landscape | RenderDisplayOrientation.Portrait)) != 0)
+                    throw new NotSupportedException("WP7 supports upright portrait and both landscape orientations.");
+                if (value == RenderDisplayOrientation.Default) value = landscape;
+                var next = DisplayOrientation.Default;
+                if ((value & RenderDisplayOrientation.LandscapeLeft) != 0) next |= DisplayOrientation.LandscapeLeft;
+                if ((value & RenderDisplayOrientation.LandscapeRight) != 0) next |= DisplayOrientation.LandscapeRight;
+                if ((value & RenderDisplayOrientation.Portrait) != 0) next |= DisplayOrientation.Portrait;
+                manager.SupportedOrientations = next;
+            }
+        }
+
         public IInputSource Input => input;
         public IntPtr WindowHandle => IntPtr.Zero;
         public int BackBufferWidth => GraphicsDevice.PresentationParameters.BackBufferWidth;

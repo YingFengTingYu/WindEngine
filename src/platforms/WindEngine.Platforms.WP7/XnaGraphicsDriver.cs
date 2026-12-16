@@ -172,9 +172,9 @@ namespace WindEngine.Platforms.WP7
         }
         public void SetSupportedOrientations(RenderDisplayOrientation orientations)
         {
-            if (orientations != RenderDisplayOrientation.Default && orientations !=
-                (RenderDisplayOrientation.LandscapeLeft | RenderDisplayOrientation.LandscapeRight))
-                throw new NotSupportedException("The phone host uses landscape orientation.");
+            if (host is XnaHost phone) phone.SupportedOrientations = orientations;
+            else if (orientations != RenderDisplayOrientation.Default)
+                throw new NotSupportedException("The graphics host does not expose XNA orientation settings.");
         }
 
         private static Xna.Color ToColor(Color c) => new Xna.Color(c.Red, c.Green, c.Blue, c.Alpha);

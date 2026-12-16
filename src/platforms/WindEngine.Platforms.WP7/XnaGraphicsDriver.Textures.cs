@@ -31,6 +31,9 @@ namespace WindEngine.Platforms.WP7
             "rgb565" => SurfaceFormat.Bgr565,
             "argb4444" => SurfaceFormat.Bgra4444,
             "argb1555" => SurfaceFormat.Bgra5551,
+            "bc1" => SurfaceFormat.Dxt1,
+            "bc2" => SurfaceFormat.Dxt3,
+            "bc3" => SurfaceFormat.Dxt5,
             _ => null
         };
 
@@ -80,7 +83,9 @@ namespace WindEngine.Platforms.WP7
             var top = mips[0];
             if (top == null || top.Width < 1 || top.Height < 1 || top.Width > ReachLimit || top.Height > ReachLimit)
                 return false;
-            if (mips.Count > 1 && (!PowerOfTwo(top.Width) || !PowerOfTwo(top.Height))) return false;
+            bool compressed = encoding is "bc1" or "bc2" or "bc3";
+            if (compressed && ((top.Width | top.Height) & 3) != 0) return false;
+            if ((compressed || mips.Count > 1) && (!PowerOfTwo(top.Width) || !PowerOfTwo(top.Height))) return false;
             int w = top.Width, h = top.Height;
             for (int level = 0; level < mips.Count; level++)
             {

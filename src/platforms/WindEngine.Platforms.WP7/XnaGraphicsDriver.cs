@@ -243,6 +243,8 @@ namespace WindEngine.Platforms.WP7
         protected override void WriteDeviceImage(DeviceImage image, Rect region, Array data)
         {
             var resource = ForTransfer(image);
+            if (resource.Format is SurfaceFormat.Dxt1 or SurfaceFormat.Dxt3 or SurfaceFormat.Dxt5)
+                throw new NotSupportedException("Block-compressed assets are immutable.");
             if (resource.Format != SurfaceFormat.Color) resource = Promote((Surface)image, region);
             if (data is int[] packed)
                 resource.SetData(0, Area(region), packed, 0, region.Width * region.Height);

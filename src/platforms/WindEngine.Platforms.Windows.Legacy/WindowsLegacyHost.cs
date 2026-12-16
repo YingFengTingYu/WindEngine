@@ -19,6 +19,7 @@ namespace WindEngine.Platforms.Windows.Legacy
         private readonly int threadId = Thread.CurrentThread.ManagedThreadId;
         private readonly WindowInput input = new();
         private readonly WindowTextInput textInput = new();
+        private readonly WindowCursor cursors = new();
         private readonly System.Windows.Forms.Timer timer = new() { Interval = 1 };
         private readonly Stopwatch clock = new();
         private readonly Icon executableIcon;
@@ -174,6 +175,7 @@ namespace WindEngine.Platforms.Windows.Legacy
                     var services = new AppHostServices(driver, input, new UserDataRegistry(storage.UserData), SetCursor, textInput, audio)
                     {
                         Storage = storage,
+                        Interaction = WindowInteraction.Create(this),
                         SystemLanguageProvider = () => Thread.CurrentThread.CurrentUICulture.Name
                     };
                     app = AppHostServices.Create(factory, services);
@@ -192,8 +194,7 @@ namespace WindEngine.Platforms.Windows.Legacy
 
         private void SetCursor(CursorRequest request)
         {
-            Cursor = request.Type == MouseCursorType.Link ? Cursors.Hand :
-                request.Type == MouseCursorType.Text ? Cursors.IBeam : Cursors.Default;
+            InvokeOnRenderThread(() => cursors.Apply(this, request));
         }
 
         private void FinishFrame()
@@ -446,7 +447,14 @@ namespace WindEngine.Platforms.Windows.Legacy
                 timer.Dispose();
             }
             try { base.Dispose(disposing); }
-            finally { if (disposing) executableIcon?.Dispose(); }
+            finally
+            {
+                if (disposing)
+                {
+                    cursors.Dispose();
+                    executableIcon?.Dispose();
+                }
+            }
         }
     }
 }

@@ -31,6 +31,26 @@ internal static class Program
         Check(w == 3 && h == 2 && pixels[5] == unchecked((int)0xff243251), "PNG readback");
     }
 
+    private static void TestFileTransfer()
+    {
+        string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "保存-" + Guid.NewGuid() + ".bin");
+        try
+        {
+            using var source = new MemoryStream(new byte[] { 99, 7, 8, 9 });
+            source.Position = 1;
+            Check(!WindowInteraction.Save(null, source).Result && WindowInteraction.Pick(null).Result == null &&
+                source.Position == 1, "File dialog cancellation");
+            File.WriteAllText(path, "replace this file");
+            Check(WindowInteraction.Save(path, source).Result && source.CanRead, "Save file and keep source open");
+            var picked = WindowInteraction.Pick(path).Result;
+            using var contents = picked.Content;
+            Check(picked.Name == Path.GetFileName(path) && contents.Length == 3 && contents.ReadByte() == 7,
+                "Picked file name, position and content");
+            Console.WriteLine("PASS file transfer, overwrite and cancellation without interactive dialogs");
+        }
+        finally { File.Delete(path); }
+    }
+
     private static void TestGamepads()
     {
         using var native = new XInputPads();
@@ -220,6 +240,7 @@ internal static class Program
     {
         private readonly WindowsLegacyHost window;
         private readonly ITextInputHandler text;
+        private readonly Action<CursorRequest> setCursor;
         private readonly object device;
         private readonly System.Diagnostics.Stopwatch clock = new();
         private long initialFrames;
@@ -230,6 +251,8 @@ internal static class Program
         {
             this.window = window;
             text = services.TextInput;
+            setCursor = services.SetCursor;
+            Check(services.Interaction != null, "Missing native interactions");
             device = services.Audio;
             RunWhenInactive = true;
         }
@@ -263,7 +286,19 @@ internal static class Program
             Check(received == "A中\uD83D\uDE00中文", "IME must commit once");
             text.StopTextInput();
             Console.WriteLine("PASS simulated IME preedit, commit, cancellation and WM_IME_CHAR");
+            using var image = new System.Drawing.Bitmap(8, 8);
+            image.SetPixel(2, 2, System.Drawing.Color.Red);
+            using var png = new MemoryStream();
+            image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            var cursorRequest = new CursorRequest(MouseCursorType.Link, new ReadOnlyMemory<byte>(png.ToArray()), 32, 32, 5, 8);
+            setCursor(cursorRequest);
+            var handle = window.Cursor.Handle;
+            Check(window.Cursor.HotSpot.X == 5 && window.Cursor.HotSpot.Y == 8, "Custom PNG cursor hotspot");
+            setCursor(cursorRequest);
+            Check(window.Cursor.Handle == handle, "Unchanged cursor should keep its handle");
             Cursor.SetSystem(MouseCursorType.Link);
+            Check(window.Cursor == System.Windows.Forms.Cursors.Hand, "Return to system cursor");
+            Console.WriteLine("PASS custom cursor hotspot, reuse and system fallback");
         }
 
         protected override void OnUpdate(TimeSpan elapsed)
@@ -314,6 +349,7 @@ internal static class Program
             Console.WriteLine("CLR {0}, {1} bit", Environment.Version, IntPtr.Size * 8);
             Check(Environment.Version.Major == 2 && (args.Length == 0 || int.Parse(args[0]) == IntPtr.Size * 8), "Runtime");
             Decode();
+            TestFileTransfer();
             TestGamepads();
             TestWindow();
             TestFailure();

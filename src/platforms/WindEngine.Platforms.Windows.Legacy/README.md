@@ -90,7 +90,9 @@ static class Program
 
 默认使用系统 waveOut 输出 44.1 kHz 立体声 PCM。引擎负责后台解码、混音与限幅。打开设备失败或输出线程故障会向宿主报告错误。无音频设备时用 `window.Run(factory, storage, enableAudio: false)`，游戏须支持 `Audio` 为空。普通 `Run()` 绘图模式不打开设备。
 
-窗口支持键鼠、已提交的 UTF-16 字符、文本剪贴板和系统光标。WinExe 默认使用系统 DPI 感知清单，项目可通过 `ApplicationManifest` 覆盖。应用设置使用存档目录下的 `userdata/settings.json`。引擎资源会复制到 `wind-assets`。使用现代 WindPack 构建游戏资源，把 catalog 和相应的 bundle 一同部署到该目录。
+窗口支持键鼠、文本剪贴板、系统光标和带热点的自定义 PNG 光标。WinExe 默认使用系统 DPI 感知清单，项目可通过 `ApplicationManifest` 覆盖。通过 `Application.Interaction` 使用系统打开与另存为对话框、打开 HTTP(S) 链接和显示异常。对话框由宿主窗口持有，文件保存沿用引擎的临时文件替换流程。应用设置使用存档目录下的 `userdata/settings.json`。
+
+构建时从 `wind-assets` 读取引擎和游戏的 catalog 与 bundle。入口项目使用 `WindEngine.Build` 发布桌面内容时，可将这些资源合并到 `Game.content`。运行时优先从 EXE 旁的归档读取，测试新版资源时应避免在开发目录残留旧的归档。
 
 ## 接入已有的 .NET 10 游戏
 

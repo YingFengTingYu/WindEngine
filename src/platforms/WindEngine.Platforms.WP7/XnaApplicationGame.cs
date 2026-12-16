@@ -11,6 +11,7 @@ namespace WindEngine.Platforms.WP7
     {
         private Application application;
         private XnaAudioDevice audio;
+        private PhoneTextInput keyboard;
 
         protected abstract Application CreateApplication(AppHostServices services);
 
@@ -19,7 +20,8 @@ namespace WindEngine.Platforms.WP7
             ((PhoneInput)Input).QueueEvents = true;
             var saves = new PhoneUserData();
             audio = new XnaAudioDevice();
-            var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { }, Audio: audio)
+            keyboard = new PhoneTextInput();
+            var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { }, keyboard, audio)
             {
                 OpenResourceFile = TitleContainer.OpenStream,
                 Storage = new GameStorage(saves, null, null),
@@ -33,7 +35,7 @@ namespace WindEngine.Platforms.WP7
 
         protected override void UpdateGame(TimeSpan elapsed, bool backPressed)
         {
-            if (!backPressed) return;
+            if (!backPressed || keyboard.Showing) return;
             using (application.Loop.Enter())
             {
                 if (!application.UI.HandleBackButtonPress()) Exit();
@@ -50,6 +52,7 @@ namespace WindEngine.Platforms.WP7
                 application.Resize(width, height, width, height);
             application.Tick(elapsed);
             if (application.ExitRequested) Exit();
+            else if (IsActive) keyboard.Pump(application.Loop);
         }
 
         protected override void OnDeactivated(object sender, EventArgs args)
@@ -70,6 +73,7 @@ namespace WindEngine.Platforms.WP7
             Input.DiscardPendingInput();
             var current = application;
             application = null;
+            keyboard = null;
             try { current?.Dispose(); }
             finally
             {

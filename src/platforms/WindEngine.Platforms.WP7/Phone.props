@@ -20,7 +20,7 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="ILBackport.Build" Version="[0.1.0-preview.22]" GeneratePathProperty="true" PrivateAssets="all" />
-        <_PhoneSystem Include="mscorlib;System;System.Core;System.Net;System.Xml;System.Xml.Linq;System.Windows;Microsoft.Xna.Framework;Microsoft.Xna.Framework.Game;Microsoft.Xna.Framework.Graphics;Microsoft.Xna.Framework.Input.Touch" />
+        <_PhoneSystem Include="mscorlib;System;System.Core;System.Net;System.Xml;System.Xml.Linq;System.Windows;Microsoft.Xna.Framework;Microsoft.Xna.Framework.Game;Microsoft.Xna.Framework.GamerServices;Microsoft.Xna.Framework.Graphics;Microsoft.Xna.Framework.Input.Touch" />
         <Reference Include="@(_PhoneSystem->'$(PhoneRefs)/%(Identity).dll')" Private="false" />
     </ItemGroup>
     <Target Name="CheckPhoneSdk" BeforeTargets="PrepareForBuild">

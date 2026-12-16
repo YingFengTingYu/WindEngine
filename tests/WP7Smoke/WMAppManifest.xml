@@ -2,7 +2,9 @@
 <Deployment xmlns="http://schemas.microsoft.com/windowsphone/2009/deployment" AppPlatformVersion="7.1">
   <App xmlns="" ProductID="{940EA66E-E503-4B97-BE53-2E8DD082991E}" Title="WindEngine" RuntimeType="XNA" Version="1.0.0.0" Genre="Apps.Normal" Author="WindEngine" Description="XNA rendering test" Publisher="WindEngine">
     <IconPath IsRelative="true" IsResource="false">Icon.png</IconPath>
-    <Capabilities />
+    <Capabilities>
+      <Capability Name="ID_CAP_MICROPHONE" />
+    </Capabilities>
     <Tasks><DefaultTask Name="_default" /></Tasks>
     <Tokens>
       <PrimaryToken TokenID="BeaconToken" TaskName="_default">

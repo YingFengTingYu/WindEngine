@@ -24,6 +24,7 @@ namespace WindEngine.Platforms.WP7
             var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { }, keyboard, audio)
             {
                 OpenResourceFile = TitleContainer.OpenStream,
+                OpenMicrophoneAsync = PhoneMicrophone.OpenAsync,
                 Storage = new GameStorage(saves, null, null),
                 SystemLanguageProvider = () => CultureInfo.CurrentUICulture.Name,
                 SupportsBackgroundPreparation = false

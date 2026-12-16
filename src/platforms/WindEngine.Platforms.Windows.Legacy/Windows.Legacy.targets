@@ -1,0 +1,59 @@
+<Project>
+    <!-- Import from a net35 application. The platform is the only project reference.
+         Modern libraries are built separately so their TFMs never enter the CLR 2 graph. -->
+    <PropertyGroup>
+        <_LegacyPlatform>$(MSBuildThisFileDirectory)WindEngine.Platforms.Windows.Legacy.csproj</_LegacyPlatform>
+        <_LegacyRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../'))</_LegacyRoot>
+        <_LegacyStage>$(_LegacyRoot)artifacts/windows-legacy</_LegacyStage>
+        <!-- Keep mouse coordinates and the D3D9 back buffer in device pixels on high DPI desktops. -->
+        <ApplicationManifest Condition="'$(OutputType)' == 'WinExe' and '$(ApplicationManifest)' == '' and '$(NoWin32Manifest)' != 'true'">$(MSBuildThisFileDirectory)Windows.Legacy.manifest</ApplicationManifest>
+        <!-- Only the conversion inputs use Release. Debug emits a shared Span temporary in ClipTriangles. -->
+        <_LegacySupport>$(_LegacyStage)/bin/ILBackport.Desktop/release/ILBackport.Desktop.dll</_LegacySupport>
+        <WindEngineLegacyLibraries>$(_LegacyStage)/bin/WindEngine.Graphics.Direct3D9/ilbackport/release/net35/WindEngine.Graphics.Direct3D9</WindEngineLegacyLibraries>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(_LegacyPlatform)" Condition="'$(MSBuildProjectFullPath)' != '$(_LegacyPlatform)'" />
+        <None Include="$(_LegacyRoot)assets/compiled/*.catalog;$(_LegacyRoot)assets/compiled/*.bundle"
+              Condition="'$(MSBuildProjectFullPath)' == '$(_LegacyPlatform)'"
+              Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <Reference Include="WindEngine" HintPath="$(WindEngineLegacyLibraries)/WindEngine.dll" Private="true" />
+        <Reference Include="WindEngine.Graphics.Direct3D9" HintPath="$(WindEngineLegacyLibraries)/WindEngine.Graphics.Direct3D9.dll" Private="true" />
+        <Reference Include="ILBackport.Desktop" HintPath="$(WindEngineLegacyLibraries)/ILBackport.Desktop.dll" Private="true" />
+        <Reference Include="ZstdSharp" HintPath="$(WindEngineLegacyLibraries)/ZstdSharp.dll" Private="true" />
+        <Reference Include="StbImageSharp" HintPath="$(WindEngineLegacyLibraries)/StbImageSharp.dll" Private="true" />
+        <Reference Include="StbTrueTypeSharp" HintPath="$(WindEngineLegacyLibraries)/StbTrueTypeSharp.dll" Private="true" />
+        <Reference Include="Legacy" HintPath="$(WindEngineLegacyLibraries)/Legacy.dll" Private="true" />
+        <Reference Include="Markdig" HintPath="$(WindEngineLegacyLibraries)/Markdig.dll" Private="true" />
+        <Reference Include="NLayer" HintPath="$(WindEngineLegacyLibraries)/NLayer.dll" Private="true" />
+        <Reference Include="System.Memory" HintPath="$(WindEngineLegacyLibraries)/System.Memory.dll" Private="true" />
+        <Reference Include="System.Text.Json" HintPath="$(WindEngineLegacyLibraries)/System.Text.Json.dll" Private="true" />
+        <Reference Include="System.Text.Encodings.Web" HintPath="$(WindEngineLegacyLibraries)/System.Text.Encodings.Web.dll" Private="true" />
+        <Reference Include="System.IO.Pipelines" HintPath="$(WindEngineLegacyLibraries)/System.IO.Pipelines.dll" Private="true" />
+        <Reference Include="Microsoft.Bcl.AsyncInterfaces" HintPath="$(WindEngineLegacyLibraries)/Microsoft.Bcl.AsyncInterfaces.dll" Private="true" />
+        <Reference Include="System.Windows.Forms" />
+        <Reference Include="System.Drawing" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(MSBuildProjectFullPath)' == '$(_LegacyPlatform)'">
+        <None Include="$(MSBuildThisFileDirectory)Support/LICENSE.ILBackport.txt"
+              Link="licenses/ILBackport/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="$(MSBuildThisFileDirectory)Support/LICENSE.DotNet.txt"
+              Link="licenses/DotNet/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Target Name="BuildWindowsLegacyLibraries" BeforeTargets="ResolveAssemblyReferences"
+            Condition="'$(DesignTimeBuild)' != 'true' and '$(MSBuildProjectFullPath)' == '$(_LegacyPlatform)'">
+        <Error Condition="'$(OS)' != 'Windows_NT'" Text="The Windows.Legacy backend requires Windows with .NET Framework 3.5." />
+        <Exec WorkingDirectory="$(_LegacyRoot)" StdOutEncoding="UTF-8" StdErrEncoding="UTF-8"
+              Command="dotnet build &quot;$(MSBuildThisFileDirectory)Support/ILBackport.Desktop.csproj&quot; -c Release --artifacts-path &quot;$(_LegacyStage)&quot;" />
+        <Exec WorkingDirectory="$(_LegacyRoot)" StdOutEncoding="UTF-8" StdErrEncoding="UTF-8"
+              Command="dotnet build src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj -c Release -t:Build,RequireWindowsLegacyConverter --artifacts-path &quot;$(_LegacyStage)&quot; &quot;-p:CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileDirectory)Backport/Convert.targets&quot; &quot;-p:WindEngineLegacySupport=$(_LegacySupport)&quot;" />
+        <Error Condition="!Exists('$(WindEngineLegacyLibraries)/build.json')" Text="The converted Direct3D9 output manifest is missing." />
+        <Error Condition="!Exists('$(_LegacyStage)/bin/WindEngine/release_net10.0/licenses/Noto/NotoSansCJK-OFL.txt')" Text="Missing Core license notices." />
+        <ItemGroup>
+            <_CoreNotice Include="$(_LegacyStage)/bin/WindEngine/release_net10.0/licenses/**/*" />
+            <None Include="@(_CoreNotice)" Link="licenses/%(_CoreNotice.RecursiveDir)%(_CoreNotice.Filename)%(_CoreNotice.Extension)"
+                  CopyToOutputDirectory="PreserveNewest" />
+            <None Include="$(NuGetPackageRoot)system.text.json/10.0.16/THIRD-PARTY-NOTICES.TXT"
+                  Link="licenses/DotNet/THIRD-PARTY-NOTICES.TXT" CopyToOutputDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
+</Project>

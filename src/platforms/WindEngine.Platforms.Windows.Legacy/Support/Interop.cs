@@ -1,0 +1,31 @@
+using System;
+using System.Runtime.InteropServices;
+
+// Separate desktop-only support library. No unmanaged bridge is installed.
+namespace ILBackport.Desktop
+{
+    public static class SystemLibrary
+    {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        static extern IntPtr LoadLibraryW(string path);
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, ExactSpelling = true)]
+        static extern IntPtr GetProcAddress(IntPtr module, string symbol);
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        static extern bool FreeLibrary(IntPtr module);
+
+        public static bool TryLoad(string name, out IntPtr module)
+        {
+            if (name != "d3d9.dll") throw new NotSupportedException(name);
+            module = LoadLibraryW(System.IO.Path.Combine(Environment.SystemDirectory, name));
+            return module != IntPtr.Zero;
+        }
+
+        public static bool TryGetExport(IntPtr module, string name, out IntPtr address)
+        {
+            address = GetProcAddress(module, name);
+            return address != IntPtr.Zero;
+        }
+
+        public static void Free(IntPtr module) { FreeLibrary(module); }
+    }
+}

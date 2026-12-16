@@ -1,0 +1,52 @@
+<Project>
+    <!-- Only the isolated modern build requested by Windows.Legacy imports this file. -->
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'WindEngine' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D9'">
+        <ILBackportTarget>net35</ILBackportTarget>
+        <ILBackportAllowUnsafe>true</ILBackportAllowUnsafe>
+        <!-- Deploy the same notices as Core, including packaged fonts (build/Licenses.targets). -->
+        <_WindOwnNoticeCopyMode Condition="'$(MSBuildProjectName)' == 'WindEngine'">PreserveNewest</_WindOwnNoticeCopyMode>
+        <ILBackportProfile Condition="'$(MSBuildProjectName)' == 'WindEngine'">$(MSBuildThisFileDirectory)Core.json</ILBackportProfile>
+        <ILBackportProfile Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D9'">$(MSBuildThisFileDirectory)D3D9.json</ILBackportProfile>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(ILBackportTarget)' == 'net35'">
+        <PackageReference Include="ILBackport.Build" Version="[0.1.0-preview.22]" PrivateAssets="all" GeneratePathProperty="true" />
+        <ILBackportSupport Include="$(WindEngineLegacySupport)" Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D9'" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine' and '$(TargetFramework)' == 'net10.0'">
+        <InternalsVisibleTo Include="WindEngine.Platforms.Windows.Legacy" />
+        <!-- Restore the desktop IL separately, without replacing the net10 reference assemblies. -->
+        <PackageDownload Include="System.Text.Json;System.IO.Pipelines;System.Text.Encodings.Web;Microsoft.Bcl.AsyncInterfaces" Version="[10.0.16]" />
+        <PackageDownload Include="System.Memory" Version="[4.6.3]" />
+    </ItemGroup>
+    <Target Name="ConvertLegacyDependencies" BeforeTargets="ILBackportConvert"
+            Condition="'$(MSBuildProjectName)' == 'WindEngine' and '$(TargetFramework)' == 'net10.0' and '$(DesignTimeBuild)' != 'true'">
+        <PropertyGroup>
+            <_Input>$(IntermediateOutputPath)legacy-input</_Input>
+            <_Out>$(IntermediateOutputPath)ilbackport/legacy-input/net35</_Out>
+            <_Profiles>$(PkgILBackport_Build)/tools/profiles</_Profiles>
+            <_Memory>--support=&quot;$(_Out)/System.Memory/System.Memory.dll&quot;</_Memory>
+        </PropertyGroup>
+        <ItemGroup>
+            <_Managed Include="@(ReferencePath)" Condition="'%(Filename)' == 'StbTrueTypeSharp' or '%(Filename)' == 'StbImageSharp' or '%(Filename)' == 'NLayer'" />
+            <_Library Include="@(_Managed)" Profile="$(MSBuildThisFileDirectory)Libraries.json" />
+            <_Zstd Include="@(ReferencePath)" Condition="'%(Filename)' == 'ZstdSharp' and '%(NuGetPackageId)' == 'ZstdSharp.Port' and '%(NuGetPackageVersion)' == '0.8.8'" />
+            <_Library Include="@(_Zstd)" Profile="$(_Profiles)/zstdsharp.net35.json" />
+            <_Library Include="$(NuGetPackageRoot)markdig/1.6.0/lib/net462/Markdig.dll" Profile="$(_Profiles)/markdig.net35.json" />
+            <_Library Include="$(NuGetPackageRoot)system.memory/4.6.3/lib/net462/System.Memory.dll" Profile="$(_Profiles)/json-net35/memory.json" />
+            <_Library Include="$(NuGetPackageRoot)system.text.encodings.web/10.0.16/lib/net462/System.Text.Encodings.Web.dll;$(NuGetPackageRoot)microsoft.bcl.asyncinterfaces/10.0.16/lib/net462/Microsoft.Bcl.AsyncInterfaces.dll"
+                      Profile="$(_Profiles)/json-net35/enc.json" />
+            <_Library Include="$(NuGetPackageRoot)system.io.pipelines/10.0.16/lib/net462/System.IO.Pipelines.dll"
+                      Profile="$(_Profiles)/json-net35/pipe.json" Arguments="$(_Memory)" />
+            <_Library Include="$(NuGetPackageRoot)system.text.json/10.0.16/lib/net462/System.Text.Json.dll"
+                      Profile="$(_Profiles)/json-net35/serializer.json"
+                      Arguments="$(_Memory) --support=&quot;$(_Out)/System.Text.Encodings.Web/System.Text.Encodings.Web.dll&quot; --support=&quot;$(_Out)/Microsoft.Bcl.AsyncInterfaces/Microsoft.Bcl.AsyncInterfaces.dll&quot; --support=&quot;$(_Out)/System.IO.Pipelines/System.IO.Pipelines.dll&quot;" />
+            <ILBackportSupport Include="@(_Library->'$(_Out)/%(Filename)/%(Filename).dll')" />
+        </ItemGroup>
+        <Error Condition="'@(_Managed->Count())' != '3'" Text="Expected StbTrueTypeSharp, StbImageSharp and NLayer from the Core restore." />
+        <Error Condition="'@(_Zstd->Count())' != '1'" Text="Expected ZstdSharp.Port 0.8.8 from the Core restore. Validate the hardware guards and JIT profile before changing versions." />
+        <Copy SourceFiles="@(_Library)" DestinationFolder="$(_Input)" SkipUnchangedFiles="true" />
+        <Exec Command="dotnet &quot;$(PkgILBackport_Build)/tools/net10.0/ILBackport.dll&quot; build35 &quot;$(_Input)/%(_Library.Filename).dll&quot; &quot;%(_Library.Profile)&quot; &quot;$(ILBackportClrDir)&quot; &quot;$(ILBackportRefDir)&quot; %(_Library.Arguments)" />
+    </Target>
+    <Target Name="RequireWindowsLegacyConverter" AfterTargets="Build" DependsOnTargets="ILBackportConvert"
+            Condition="'$(ILBackportTarget)' == 'net35' and '$(TargetFramework)' != '' and '$(DesignTimeBuild)' != 'true'" />
+</Project>

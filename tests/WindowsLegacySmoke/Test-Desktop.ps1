@@ -1,0 +1,35 @@
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$root = (Resolve-Path "$PSScriptRoot/../..").Path
+foreach ($arch in 'x86', 'x64') {
+    # Keep the two PE entry points in distinct intermediate and output directories.
+    $stage = "$root/artifacts/windows-legacy/smoke-$arch"
+    dotnet build "$PSScriptRoot/WindowsLegacySmoke.csproj" -c Release "-p:PlatformTarget=$arch" --artifacts-path $stage
+    if ($LASTEXITCODE) { throw "Windows.Legacy build failed for $arch" }
+    $dir = "$stage/bin/WindowsLegacySmoke/release"
+    foreach ($name in 'WindEngine', 'WindEngine.Graphics.Direct3D9', 'WindEngine.Platforms.Windows.Legacy',
+        'ILBackport.Desktop', 'Legacy', 'ZstdSharp', 'StbImageSharp', 'StbTrueTypeSharp',
+        'NLayer', 'Markdig', 'System.Text.Json', 'System.Text.Encodings.Web', 'Microsoft.Bcl.AsyncInterfaces',
+        'System.Memory', 'System.IO.Pipelines') {
+        $file = Join-Path $dir "$name.dll"
+        if (!(Test-Path -LiteralPath $file)) { throw "Missing $file" }
+        $stream = [IO.File]::OpenRead($file)
+        try {
+            $reader = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+            try {
+                $headers = $reader.PEHeaders
+                if ($headers.CoffHeader.Machine -ne 'I386' -or ($headers.CorHeader.Flags -band 2)) {
+                    throw "Expected an AnyCPU assembly at $file"
+                }
+            } finally { $reader.Dispose() }
+        } finally { $stream.Dispose() }
+    }
+    if (Test-Path -LiteralPath "$dir/ILBackport.Zstd.dll") { throw 'Unexpected legacy Zstd substitute' }
+    foreach ($file in 'wind-assets/engine.catalog', 'licenses/DotNet/THIRD-PARTY-NOTICES.TXT',
+        'licenses/ZstdSharp/LICENSE', 'licenses/Noto/NotoSansCJK-OFL.txt', 'licenses/ILBackport/LICENSE.txt') {
+        if (!(Test-Path -LiteralPath "$dir/$file")) { throw "Missing $file" }
+    }
+    $bits = if ($arch -eq 'x86') { 32 } else { 64 }
+    & "$dir/WindowsLegacySmoke.exe" $bits
+    if ($LASTEXITCODE) { throw "Windows.Legacy smoke failed for $arch" }
+}

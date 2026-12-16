@@ -1,0 +1,44 @@
+{
+  "Target": "net35",
+  "Types": {
+    "System.Collections.Generic.IReadOnlyList`1": "System.Collections.Generic.IList`1",
+    "System.Collections.Generic.IReadOnlyCollection`1": "System.Collections.Generic.ICollection`1",
+    "System.Collections.Generic.IReadOnlyDictionary`2": "System.Collections.Generic.IDictionary`2",
+    "System.Globalization.CultureNotFoundException": "System.ArgumentException",
+    "Microsoft.Win32.SafeHandles.SafeFileHandle": "ILBackport.PositionedReader"
+  },
+  "AllowUnsafe": true,
+  "ExportInlineArrays": [
+    "WindEngine.Graphics.Geometry.TriangleVertices",
+    "WindEngine.Input.InputGamePadFrame",
+    "WindEngine.Graphics.Rendering.RenderEffectParameterSnapshot"
+  ],
+  "DropAttributes": [
+    "System.Runtime.CompilerServices.CallerArgumentExpressionAttribute"
+  ],
+  "References": [
+    "StbTrueTypeSharp",
+    "StbImageSharp",
+    "ZstdSharp",
+    "System.Memory",
+    "System.IO.Pipelines",
+    "Microsoft.Bcl.AsyncInterfaces",
+    "System.Text.Encodings.Web",
+    "System.Text.Json",
+    "Markdig",
+    "NLayer"
+  ],
+  "FrameworkReferences": [
+    "System.Drawing"
+  ],
+  "DesktopInterop": true,
+  "NativeImports": [
+    "kernel32.dll!FlushFileBuffers"
+  ],
+  "LowerSpanReturns": true,
+  "InferNativeInlineBorrows": true,
+  "RoundSingles": [
+    "System.Void WindEngine.Textures.Basis.Uastc.UastcBlock::DetermineBasisBc7SharedPBits(System.Int32,System.Int32,System.ReadOnlySpan`1<System.Single>,System.ReadOnlySpan`1<System.Single>,WindEngine.Textures.Basis.Uastc.UastcBlock/Bc7Color&,WindEngine.Textures.Basis.Uastc.UastcBlock/Bc7Color&,System.Byte&)",
+    "System.Void WindEngine.Textures.Basis.Uastc.UastcBlock::DetermineBasisBc7UniquePBits(System.Int32,System.Int32,System.ReadOnlySpan`1<System.Single>,System.ReadOnlySpan`1<System.Single>,WindEngine.Textures.Basis.Uastc.UastcBlock/Bc7Color&,WindEngine.Textures.Basis.Uastc.UastcBlock/Bc7Color&,System.Byte&,System.Byte&)"
+  ]
+}

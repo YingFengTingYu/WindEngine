@@ -1,0 +1,403 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Threading;
+using System.Windows.Forms;
+using WindEngine.App;
+using WindEngine.App.Storage;
+using GameApplication = WindEngine.App.Application;
+using WindEngine.Graphics.Direct3D9;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Input;
+
+namespace WindEngine.Platforms.Windows.Legacy
+{
+    /// <summary>Single-window WinForms host. All callbacks run on its STA render thread.</summary>
+    public sealed class WindowsLegacyHost : Form, IGraphicsDriverHost
+    {
+        private readonly int threadId = Thread.CurrentThread.ManagedThreadId;
+        private readonly WindowInput input = new();
+        private readonly WindowTextInput textInput = new();
+        private readonly System.Windows.Forms.Timer timer = new() { Interval = 1 };
+        private readonly Stopwatch clock = new();
+        private readonly FrameScheduler scheduler;
+        private readonly int logicalWidth, logicalHeight;
+        private Func<AppHostServices, GameApplication> factory;
+        private GameStorage storage;
+        private GameApplication app;
+        private WaveOutAudio audio;
+        private bool enableAudio;
+        private bool active = true;
+        private D3D9GraphicsDriver driver;
+        private TimeSpan last;
+        private MouseButtons buttons;
+        private Rectangle windowedBounds;
+        private FormWindowState windowedState;
+        private FormBorderStyle windowedBorder;
+        private Exception failure;
+        private bool resizing, sizeChanged, inFrame, exiting, started;
+
+        public WindowsLegacyHost(string title, int width, int height, int updatesPerSecond = 60, bool verticalSync = true)
+        {
+            if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
+            if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
+            Text = title;
+            logicalWidth = width;
+            logicalHeight = height;
+            AutoScaleMode = AutoScaleMode.None;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(width, height);
+            KeyPreview = true;
+            VerticalSync = verticalSync;
+            scheduler = new FrameScheduler(updatesPerSecond);
+            SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint, true);
+            timer.Tick += Tick;
+        }
+
+        public event Action Initialize;
+        public event Action<TimeSpan> UpdateFrame;
+        public event Action<DrawingContext> DrawFrame;
+        public event Action Shutdown;
+        /// <summary>Runs after drawing, before Present discards the D3D9 back buffer.</summary>
+        public event Action BeforePresent;
+
+        public RenderContext Context { get; private set; }
+        public IInputSource Input => input;
+        public double Interpolation => (app?.Frames ?? scheduler).Interpolation;
+        public long PresentedFrames { get; private set; }
+        public IntPtr WindowHandle => Handle;
+        public int BackBufferWidth => ClientSize.Width;
+        public int BackBufferHeight => ClientSize.Height;
+        public int DisplayWidth => Screen.FromControl(this).Bounds.Width;
+        public int DisplayHeight => Screen.FromControl(this).Bounds.Height;
+        public bool CanToggleFullScreen => true;
+        public bool IsFullScreen { get; private set; }
+        public bool VerticalSync { get; }
+        public bool IsRenderThread => Thread.CurrentThread.ManagedThreadId == threadId;
+
+        public void InvokeOnRenderThread(Action action)
+        {
+            if (IsRenderThread) action();
+            else Invoke(action);
+        }
+
+        public T InvokeOnRenderThread<T>(Func<T> action) => IsRenderThread ? action() : (T)Invoke(action);
+
+        public void SetPreferredWindowSize(int width, int height)
+        {
+            if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
+            if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
+            if (!IsFullScreen) ClientSize = new Size(width, height);
+        }
+
+        public void ToggleFullScreen() => SetFullScreen(!IsFullScreen);
+
+        public void SetFullScreen(bool fullScreen)
+        {
+            if (fullScreen == IsFullScreen) return;
+            IsFullScreen = fullScreen;
+            if (fullScreen)
+            {
+                var monitor = Screen.FromControl(this).Bounds;
+                windowedState = WindowState;
+                windowedBorder = FormBorderStyle;
+                windowedBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                WindowState = FormWindowState.Normal;
+                FormBorderStyle = FormBorderStyle.None;
+                Bounds = monitor;
+            }
+            else
+            {
+                FormBorderStyle = windowedBorder;
+                Bounds = windowedBounds;
+                WindowState = windowedState;
+            }
+        }
+
+        public void Run() => RunWindow(null, null, false);
+
+        /// <summary>Run an engine application. Its own scheduler and render context own the frame.</summary>
+        public void Run(Func<AppHostServices, GameApplication> createApp, GameStorage gameStorage, bool enableAudio = true)
+        {
+            if (createApp == null) throw new ArgumentNullException(nameof(createApp));
+            if (gameStorage == null) throw new ArgumentNullException(nameof(gameStorage));
+            if (UpdateFrame != null || DrawFrame != null)
+                throw new InvalidOperationException("An application supplies its own update and draw callbacks.");
+            RunWindow(createApp, gameStorage, enableAudio);
+        }
+
+        private void RunWindow(Func<AppHostServices, GameApplication> createApp, GameStorage gameStorage, bool enableAudio)
+        {
+            if (!IsRenderThread || Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
+                throw new InvalidOperationException("Create and run the host on the same STA thread.");
+            if (started || IsDisposed) throw new InvalidOperationException("Create a new host for each run.");
+            started = true;
+            factory = createApp;
+            storage = gameStorage;
+            this.enableAudio = enableAudio;
+            try { System.Windows.Forms.Application.Run(this); }
+            finally { ReleaseGraphics(); }
+            if (failure != null) throw new InvalidOperationException("Windows.Legacy callback failed.", failure);
+        }
+
+        /// <summary>Request a normal close after the current callback returns.</summary>
+        public void Exit()
+        {
+            if (exiting || IsDisposed) return;
+            exiting = true;
+            if (!inFrame) BeginInvoke(new Action(Close));
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (IsDisposed || exiting) return;
+            inFrame = true;
+            try
+            {
+                driver = new D3D9GraphicsDriver(this);
+                sizeChanged = false;
+                if (factory == null) Context = new RenderContext(driver);
+                else
+                {
+                    if (enableAudio) audio = new WaveOutAudio();
+                    var services = new AppHostServices(driver, input, new UserDataRegistry(storage.UserData), SetCursor, textInput, audio)
+                    {
+                        Storage = storage,
+                        SystemLanguageProvider = () => Thread.CurrentThread.CurrentUICulture.Name
+                    };
+                    app = AppHostServices.Create(factory, services);
+                    Context = app.Render;
+                    app.Resize(BackBufferWidth, BackBufferHeight, logicalWidth, logicalHeight);
+                    if (!app.IsDisposed && !app.ExitRequested) app.Initialize();
+                    if (app.IsDisposed || app.ExitRequested) { Exit(); return; }
+                }
+                Initialize?.Invoke();
+                clock.Start();
+                if (!IsDisposed) timer.Start();
+            }
+            catch (Exception error) { Fail(error); }
+            finally { FinishFrame(); }
+        }
+
+        private void SetCursor(CursorRequest request)
+        {
+            Cursor = request.Type == MouseCursorType.Link ? Cursors.Hand :
+                request.Type == MouseCursorType.Text ? Cursors.IBeam : Cursors.Default;
+        }
+
+        private void FinishFrame()
+        {
+            inFrame = false;
+            if (exiting && !IsDisposed) BeginInvoke(new Action(Close));
+        }
+
+        private void Fail(Exception error)
+        {
+            failure = error;
+            timer.Stop();
+            Exit();
+        }
+
+        private void Tick(object sender, EventArgs e)
+        {
+            if (exiting || inFrame || IsDisposed) return;
+            inFrame = true;
+            try
+            {
+                var now = clock.Elapsed;
+                audio?.CheckOutput();
+                var elapsed = now - last;
+                last = now;
+                if (app != null)
+                {
+                    if (app.IsDisposed || app.ExitRequested) { Exit(); return; }
+                    app.SetActive(active && WindowState != FormWindowState.Minimized);
+                    if (app.IsDisposed || app.ExitRequested) { Exit(); return; }
+                }
+                if (resizing || WindowState == FormWindowState.Minimized || ClientSize.Width < 1 || ClientSize.Height < 1)
+                {
+                    scheduler.Reset();
+                    return;
+                }
+                if (app == null) scheduler.Advance(elapsed, Update);
+                if (exiting || IsDisposed) return;
+                if (sizeChanged)
+                {
+                    sizeChanged = false;
+                    driver.OnClientSizeChanged();
+                    app?.Resize(BackBufferWidth, BackBufferHeight, logicalWidth, logicalHeight);
+                }
+                if (app != null)
+                {
+                    if (app.IsDisposed || app.ExitRequested) { Exit(); return; }
+                    bool drawn = app.Tick(elapsed);
+                    if (app.IsDisposed || app.ExitRequested) Exit();
+                    if (!drawn || app.IsDisposed) return;
+                }
+                else
+                {
+                    var screen = Context.BorrowGraphics();
+                    try
+                    {
+                        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+                        try { DrawFrame?.Invoke(screen.Graphics); }
+                        finally { driver.EndFrame(); }
+                    }
+                    finally { screen.Dispose(); }
+                }
+                BeforePresent?.Invoke();
+                if (IsDisposed || app?.IsDisposed == true) return;
+                driver.Present();
+                PresentedFrames++;
+            }
+            catch (Exception error) { Fail(error); }
+            finally { FinishFrame(); }
+        }
+
+        private void Update(TimeSpan step)
+        {
+            if (exiting) return;
+            UpdateFrame?.Invoke(step);
+            input.DiscardPendingInput();
+        }
+
+        protected override void OnClientSizeChanged(EventArgs e)
+        {
+            base.OnClientSizeChanged(e);
+            sizeChanged = true;
+        }
+
+        protected override void OnResizeBegin(EventArgs e)
+        {
+            resizing = true;
+            base.OnResizeBegin(e);
+        }
+
+        protected override void OnResizeEnd(EventArgs e)
+        {
+            base.OnResizeEnd(e);
+            resizing = false;
+            last = clock.Elapsed;
+        }
+
+        protected override bool IsInputKey(Keys keyData) => true;
+        protected override void OnKeyPress(KeyPressEventArgs e)
+        {
+            base.OnKeyPress(e);
+            if (e.Handled || !textInput.Enabled) return;
+            try { textInput.Commit(e.KeyChar); e.Handled = true; }
+            catch (Exception error) { Fail(error); }
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            input.Key(e.KeyCode, true);
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnKeyUp(KeyEventArgs e)
+        {
+            input.Key(e.KeyCode, false);
+            base.OnKeyUp(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            buttons |= e.Button;
+            input.Pointer(e, buttons);
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            buttons &= ~e.Button;
+            input.Pointer(e, buttons);
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            input.Pointer(e, buttons);
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            input.Pointer(e, buttons);
+            base.OnMouseWheel(e);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            if (!Capture && buttons != MouseButtons.None)
+            {
+                buttons = MouseButtons.None;
+                input.Reset(false);
+            }
+            base.OnMouseCaptureChanged(e);
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            active = true;
+            base.OnActivated(e);
+        }
+
+        protected override void OnDeactivate(EventArgs e)
+        {
+            active = false;
+            buttons = MouseButtons.None;
+            input.Reset(true);
+            textInput.Reset();
+            base.OnDeactivate(e);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            // A callback may pump messages. Let the driver finish the frame before
+            // invoking closing handlers or releasing the swap chain.
+            if (inFrame) { e.Cancel = true; Exit(); return; }
+            base.OnFormClosing(e);
+            if (e.Cancel && failure == null && app?.ExitRequested != true) { exiting = false; return; }
+            e.Cancel = false;
+            exiting = true;
+            timer.Stop();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            ReleaseGraphics();
+            base.OnFormClosed(e);
+        }
+
+        private void ReleaseGraphics()
+        {
+            if (driver == null) return;
+            timer.Stop();
+            try
+            {
+                var cleanup = new DisposalBatch();
+                if (Context != null && Shutdown != null) cleanup.Run(Shutdown);
+                if (app != null) cleanup.Dispose(app);
+                else if (Context != null) cleanup.Dispose(Context);
+                else cleanup.Dispose(driver);
+                cleanup.Dispose(audio);
+                cleanup.ThrowIfFailed();
+            }
+            catch (Exception error) { failure ??= error; }
+            finally { Context = null; app = null; driver = null; factory = null; storage = null; audio = null; }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                ReleaseGraphics();
+                timer.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+}

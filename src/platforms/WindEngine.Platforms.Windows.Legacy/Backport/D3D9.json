@@ -1,0 +1,20 @@
+{
+  "Target": "net35",
+  "References": [
+    "WindEngine",
+    "ILBackport.Desktop"
+  ],
+  "DesktopInterop": true,
+  "Types": {
+    "System.Collections.Generic.IReadOnlyList`1": "System.Collections.Generic.IList`1",
+    "System.Collections.Generic.IReadOnlyCollection`1": "System.Collections.Generic.ICollection`1",
+    "System.Collections.Generic.IReadOnlyDictionary`2": "System.Collections.Generic.IDictionary`2",
+    "System.Globalization.CultureNotFoundException": "System.ArgumentException",
+    "Microsoft.Win32.SafeHandles.SafeFileHandle": "ILBackport.PositionedReader",
+    "System.Runtime.InteropServices.NativeLibrary": "ILBackport.Desktop.SystemLibrary"
+  },
+  "DropAttributes": [
+    "System.Runtime.Versioning.TargetPlatformAttribute",
+    "System.Runtime.Versioning.SupportedOSPlatformAttribute"
+  ]
+}

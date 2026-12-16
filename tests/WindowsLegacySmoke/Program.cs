@@ -1,0 +1,228 @@
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using WindEngine.App;
+using WindEngine.App.Storage;
+using WindEngine.Graphics.Direct3D9;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Imaging;
+using WindEngine.Input;
+using WindEngine.Platforms.Windows.Legacy;
+
+internal static class Program
+{
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr key, IntPtr flags);
+
+    private static void Check(bool condition, string reason)
+    {
+        if (!condition) throw new InvalidOperationException(reason);
+    }
+
+    // Produce a small PNG independently of the engine decoder.
+    private static void Decode()
+    {
+        using var image = new System.Drawing.Bitmap(3, 2);
+        using var data = new MemoryStream();
+        image.SetPixel(2, 1, System.Drawing.Color.FromArgb(255, 36, 50, 81));
+        image.Save(data, System.Drawing.Imaging.ImageFormat.Png);
+        Check(ImagePixels.TryDecode(data.ToArray(), out int w, out int h, out var pixels, out string error), error);
+        Check(w == 3 && h == 2 && pixels[5] == unchecked((int)0xff243251), "PNG readback");
+    }
+
+    private static void TestWindow()
+    {
+        using var host = new WindowsLegacyHost("WindEngine Windows.Legacy", 480, 288);
+        DeviceImage tile = null, panel = null;
+        int shutdown = 0, updates = 0;
+        int renderThread = Thread.CurrentThread.ManagedThreadId;
+        int invoked = 0;
+        bool resized = false, canceled = false;
+
+        host.Initialize += () =>
+        {
+            var driver = host.Context.GraphicsDriver;
+            Check(driver is D3D9GraphicsDriver && host.IsRenderThread, "Expected D3D9 on the STA thread");
+            tile = driver.CreateImage(4, 4);
+            panel = driver.CreateRenderTarget(320, 192);
+            int[] pixels = new int[16];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = unchecked((int)0xff2040e0);
+            driver.SetImageData(tile, pixels);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                int id = host.InvokeOnRenderThread(() => Thread.CurrentThread.ManagedThreadId);
+                Interlocked.Exchange(ref invoked, id);
+            });
+        };
+        host.UpdateFrame += step =>
+        {
+            Check(step > TimeSpan.Zero && ++updates < 360, "Update timeout");
+            if (updates == 1)
+            {
+                var input = host.Input;
+                input.DiscardPendingInput();
+                // Only address this window. Do not move the user's cursor or send global keys.
+                var window = host.WindowHandle;
+                SendMessage(window, 0x100, (IntPtr)37, (IntPtr)1);
+                SendMessage(window, 0x100, (IntPtr)37, (IntPtr)1);
+                SendMessage(window, 0x200, IntPtr.Zero, (IntPtr)((21 << 16) | 12));
+                SendMessage(window, 0x101, (IntPtr)37, (IntPtr)unchecked((int)0xc0000001));
+                Check(input.TryDequeueInputEvent(out var down) && down.Kind == InputEventKind.Keyboard &&
+                    !down.KeyboardState.IsKeyUp(KeyCode.Left), "Missing left down");
+                Check(input.TryDequeueInputEvent(out var pointer) && pointer.Kind == InputEventKind.Mouse &&
+                    pointer.MouseState.Position.X == 12 && pointer.MouseState.Position.Y == 21, "Pointer order");
+                Check(input.TryDequeueInputEvent(out var up) && up.Kind == InputEventKind.Keyboard &&
+                    up.KeyboardState.IsKeyUp(KeyCode.Left) && !input.TryDequeueInputEvent(out _), "Key repeat or release");
+            }
+            if (!resized && host.PresentedFrames >= 2)
+            {
+                host.SetPreferredWindowSize(640, 384);
+                resized = true;
+            }
+            if (host.PresentedFrames < 6 || Interlocked.CompareExchange(ref invoked, 0, 0) != renderThread) return;
+            Check(host.Context.ScreenWidth == 640 && host.Context.ScreenHeight == 384, "Resize");
+            int[] frame = new int[320 * 192];
+            host.Context.GraphicsDriver.GetImageData(panel, frame);
+            int background = frame[4 * 320 + 4], textured = frame[32 * 320 + 32], mixed = frame[60 * 320 + 60];
+            Check((background & 0xffffff) == 0x302010 && (textured & 0xffffff) == 0x2040e0, "Texture upload");
+            Check(Math.Abs((mixed & 255) - 120) <= 1 && ((mixed >> 8) & 255) == 64 &&
+                Math.Abs(((mixed >> 16) & 255) - 128) <= 1, "Alpha blending");
+            host.Exit();
+        };
+        host.DrawFrame += screen =>
+        {
+            var scope = host.Context.BorrowGraphics(panel);
+            try
+            {
+                var graphics = scope.Graphics;
+                graphics.Clear(new Color(16, 32, 48));
+                graphics.DrawImage(tile, 16, 16, 160, 160);
+                graphics.Color = new Color(16, 64, 224, 128);
+                graphics.FillRect(48, 48, 240, 96);
+            }
+            finally { scope.Dispose(); }
+            screen.Clear(Color.Black);
+            screen.DrawImage(panel, 0, 0, host.BackBufferWidth, host.BackBufferHeight);
+        };
+        host.FormClosing += (_, e) =>
+        {
+            if (!canceled) e.Cancel = canceled = true;
+        };
+        host.Shutdown += () =>
+        {
+            panel?.Dispose();
+            tile?.Dispose();
+            shutdown++;
+        };
+        host.Run();
+        Check(shutdown == 1 && host.Context == null && canceled && resized && host.PresentedFrames >= 6, "Shutdown");
+        Console.WriteLine("D3D9 presents={0} updates={1}", host.PresentedFrames, updates);
+    }
+
+    private static void TestFailure()
+    {
+        using var host = new WindowsLegacyHost("Callback failure test", 320, 192);
+        var expected = new ApplicationException("draw failure");
+        int shutdown = 0;
+        host.DrawFrame += _ => throw expected;
+        host.Shutdown += () => shutdown++;
+        try { host.Run(); }
+        catch (InvalidOperationException error) when (error.InnerException == expected)
+        {
+            Check(shutdown == 1 && host.Context == null, "Resource cleanup on failure");
+            return;
+        }
+        throw new InvalidOperationException("Missing callback exception");
+    }
+
+    private sealed class TestApp : Application
+    {
+        private readonly WindowsLegacyHost window;
+        private readonly ITextInputHandler text;
+        private readonly object device;
+        private readonly System.Diagnostics.Stopwatch clock = new();
+        private long initialFrames;
+        private long CompletedFrames => (long)device.GetType().GetProperty("CompletedFrames",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(device, null);
+        internal int Disposed, Drawn, Updates;
+        internal TestApp(AppHostServices services, WindowsLegacyHost window) : base(services)
+        {
+            this.window = window;
+            text = services.TextInput;
+            device = services.Audio;
+            RunWhenInactive = true;
+        }
+
+        protected override void OnInitialize()
+        {
+            Check(Viewport.PixelWidth == 320 && Viewport.PixelHeight == 192, "Initial viewport");
+            Check(!string.IsNullOrEmpty(GetSystemLanguage()), "UI language");
+            Registry.SetString("name", "菜单");
+            string received = "";
+            text.TextInput += (_, e) => received += e.Text;
+            text.StartTextInput(new TextInputState("", 0, 0, 20, default, default));
+            foreach (char c in "A\b中\uD83D\uDE00") SendMessage(window.WindowHandle, 0x102, (IntPtr)c, (IntPtr)1);
+            text.StopTextInput();
+            SendMessage(window.WindowHandle, 0x102, (IntPtr)'!', (IntPtr)1);
+            Check(received == "A中\uD83D\uDE00", "Committed UTF-16, control filtering and focus");
+            Cursor.SetSystem(MouseCursorType.Link);
+        }
+
+        protected override void OnUpdate(TimeSpan elapsed)
+        {
+            Check(Current == this && ++Updates < 240, "Application update");
+            if (Updates == 1) window.SetPreferredWindowSize(480, 288);
+            if (Drawn <= 3 || Viewport.PixelWidth != 480 || Viewport.PixelHeight != 288) return;
+            if (!clock.IsRunning)
+            {
+                initialFrames = CompletedFrames;
+                clock.Start();
+            }
+            if (clock.ElapsedMilliseconds < 2000) return;
+            double rate = (CompletedFrames - initialFrames) / clock.Elapsed.TotalSeconds;
+            Console.WriteLine("waveOut completed {0:F0} PCM frames/s", rate);
+            Check(rate > 44100 * 0.9 && rate < 44100 * 1.1, "Unexpected waveOut rate");
+            RequestExit();
+        }
+
+        protected override void OnDraw(DrawingContext graphics, double interpolation)
+        {
+            Check(window.Context == Render && Render.GraphicsDriver is D3D9GraphicsDriver, "Application context");
+            graphics.Clear(new Color(6, 12, 18));
+            Drawn++;
+        }
+
+        protected override void OnDispose() => Disposed++;
+    }
+
+    private static void TestApplication()
+    {
+        var storage = GameStorage.InDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "run-" + Guid.NewGuid()));
+        using var host = new WindowsLegacyHost("Application", 320, 192);
+        TestApp app = null;
+        int reads = 0;
+        host.BeforePresent += () => reads++;
+        host.Run(services => app = new TestApp(services, host), storage);
+        Check(app.Disposed == 1 && host.Context == null && app.Drawn == reads && reads == host.PresentedFrames, "Application shutdown");
+        Check(new UserDataRegistry(storage.UserData).GetString("name") == "菜单", "Settings reload");
+        Console.WriteLine("PASS Application, UTF-16 text, viewport resize, registry JSON and disposal");
+    }
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        try
+        {
+            Console.WriteLine("CLR {0}, {1} bit", Environment.Version, IntPtr.Size * 8);
+            Check(Environment.Version.Major == 2 && (args.Length == 0 || int.Parse(args[0]) == IntPtr.Size * 8), "Runtime");
+            Decode();
+            TestWindow();
+            TestFailure();
+            TestApplication();
+            Console.WriteLine("PASS PNG, input, render thread, resize, texture, blend, readback and shutdown");
+            return 0;
+        }
+        catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+}

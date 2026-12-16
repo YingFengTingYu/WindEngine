@@ -13,12 +13,37 @@ namespace WindEngine.Platforms.WP7
         private InputTouch[] touches = Empty;
         private readonly Queue<InputEvent> events = new();
         private bool held;
+        private KeyboardState keys;
+        private InputKeyboardState keyboard = InputKeyboardState.Empty;
+
+        private void PollKeyboard()
+        {
+            var next = Keyboard.GetState();
+            if (keys == next) return;
+            keys = next;
+            var pressed = next.GetPressedKeys();
+            var mapped = new KeyCode[pressed.Length];
+            for (int i = 0; i < pressed.Length; i++)
+            {
+                // Both APIs use virtual key values. Collapse modifiers for UI shortcuts.
+                mapped[i] = pressed[i] switch
+                {
+                    Keys.LeftControl or Keys.RightControl => KeyCode.Control,
+                    Keys.LeftAlt or Keys.RightAlt => KeyCode.Menu,
+                    Keys.LeftShift or Keys.RightShift => KeyCode.Shift,
+                    _ => (KeyCode)(int)pressed[i]
+                };
+            }
+            keyboard = mapped.Length == 0 ? InputKeyboardState.Empty : new InputKeyboardState(mapped);
+            if (QueueEvents) events.Enqueue(InputEvent.Keyboard(keyboard));
+        }
 
         // Drawing-only games poll snapshots and may never drain an event queue.
         internal bool QueueEvents { get; set; }
 
         internal bool Poll()
         {
+            PollKeyboard();
             var samples = TouchPanel.GetState();
             if (touches.Length != samples.Count)
                 touches = samples.Count == 0 ? Empty : new InputTouch[samples.Count];
@@ -50,9 +75,11 @@ namespace WindEngine.Platforms.WP7
         {
             touches = Empty;
             events.Clear();
+            keys = default;
+            keyboard = InputKeyboardState.Empty;
             held = false;
         }
-        public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
+        public InputKeyboardState GetKeyboardState() => keyboard;
         public InputMouseState GetMouseState() => default;
         public bool SupportsOrderedInput => QueueEvents;
         public bool TryDequeueInputEvent(out InputEvent item)

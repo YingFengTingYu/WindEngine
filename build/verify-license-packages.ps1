@@ -13,7 +13,7 @@ $specialFrameworks = @{
     'WindEngine.Graphics.Gxm' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Vita.Homebrew' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Switch.Homebrew' = 'net11\.0-libnx(?:\d+(?:\.\d+)*)?'
-    'WindEngine.Platforms.visionOS' = 'net11\.0'
+    'WindEngine.Platforms.visionOS' = 'net11\.0(?:-visionos(?:\d+(?:\.\d+)*)?)?'
     'WindEngine.Platforms.Tizen' = 'net8\.0-tizen10\.0'
 }
 $manifest = Get-Content (Join-Path $repoRoot 'licenses/packages.json') -Raw | ConvertFrom-Json -AsHashtable

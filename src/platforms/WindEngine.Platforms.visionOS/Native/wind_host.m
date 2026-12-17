@@ -330,6 +330,18 @@ UIView *WindVisionGameView(void)
 }
 @end
 
+// The workload runs UIApplication.Main and selects WindScene from Info.plist.
+void WindVisionConfigure(const WindCallbacks *value, int fps)
+{
+    callbacks = *value;
+    frameRate = fps;
+    @autoreleasepool
+    {
+        WindVisionPrepareNotifications();
+    }
+}
+
+// Only the standalone publisher needs its own application delegate.
 @interface WindDelegate : UIResponder <UIApplicationDelegate>
 @end
 

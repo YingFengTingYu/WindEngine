@@ -20,8 +20,6 @@ def run(*args):
 
 def copy_notices(args, destination):
     destination.mkdir()
-    for name in ['LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT']:
-        shutil.copy2(args.runtime / name, destination / ('dotnet-runtime-' + name))
 
     # A project reference exposes the source manifest, a NuGet reference ships its own notices.
     assets = json.loads(args.dependencies.read_text(encoding='utf-8-sig'))
@@ -48,18 +46,42 @@ def copy_notices(args, destination):
                     target = destination / component
                     target.mkdir(exist_ok=True)
                     shutil.copy2(manifest.parents[1] / notice['file'], target)
-    if (args.assembly.parent / 'licenses').is_dir():
+    if not args.sdk_resources and (args.assembly.parent / 'licenses').is_dir():
         shutil.copytree(args.assembly.parent / 'licenses', destination, dirs_exist_ok=True)
+
+
+def compile_icons(args, resources, partial, minimum):
+    platform = 'xros' if args.rid == 'visionos-arm64' else 'xrsimulator'
+    run('xcrun', '--sdk', platform, 'actool', '--compile', resources, '--platform', platform,
+        '--target-device', 'vision', '--output-format', 'human-readable-text',
+        '--minimum-deployment-target', minimum,
+        '--app-icon', args.icon_name, '--output-partial-info-plist', partial, args.icons)
+    if not (resources / 'Assets.car').is_file():
+        raise ValueError('actool did not produce Assets.car.')
+    return plistlib.loads(partial.read_bytes())
+
+
+def sdk_resources(args):
+    # The SDK owns the bundle, runtime notices, NativeAOT link and signing.
+    resources = args.output / 'resources'
+    resources.mkdir(parents=True)
+    copy_notices(args, resources / 'licenses')
+    info = plistlib.loads(args.info.read_bytes()) if args.info else {}
+    if args.icons:
+        info.update(compile_icons(args, resources, args.output / 'icons.plist', args.minimum))
+    (args.output / 'Info.plist').write_bytes(plistlib.dumps(info))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('assembly', type=Path)
     parser.add_argument('--dependencies', type=Path, required=True)
-    parser.add_argument('--runtime', type=Path, required=True)
+    parser.add_argument('--sdk-resources', action='store_true')
+    parser.add_argument('--minimum')
+    parser.add_argument('--runtime', type=Path)
     parser.add_argument('--rid', choices=['visionos-arm64', 'visionossimulator-arm64'], required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--id', required=True)
+    parser.add_argument('--id')
     parser.add_argument('--title')
     parser.add_argument('--icons', type=Path)
     parser.add_argument('--icon-name')
@@ -72,6 +94,12 @@ def main():
     parser.add_argument('--entitlements', type=Path)
     parser.add_argument('--localized-info', type=Path, action='append', default=[])
     args = parser.parse_args()
+    if args.sdk_resources:
+        if not args.minimum:
+            parser.error('Specify --minimum for workload resources.')
+        return sdk_resources(args)
+    if not args.runtime or not args.id:
+        parser.error('Standalone packaging requires --runtime and --id.')
     device = args.rid == 'visionos-arm64'
     if not re.fullmatch(r'[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+', args.id):
         parser.error('Invalid ApplicationId.')
@@ -92,6 +120,10 @@ def main():
     for framework in FRAMEWORKS:
         command.extend(['--framework', framework])
     run(*command)
+    build = subprocess.check_output(['xcrun', 'vtool', '-show-build', binary], text=True)
+    minimum = re.findall(r'\bminos\s+(\d+(?:\.\d+)+)', build)
+    if len(minimum) != 1:
+        raise ValueError(f'Expected a single Mach-O deployment target in {binary}')
 
     info = plistlib.loads(args.info.read_bytes()) if args.info else {}
     info.update({
@@ -104,7 +136,7 @@ def main():
         'CFBundleShortVersionString': args.version or '1.0',
         'CFBundleVersion': args.build or '1',
         'CFBundleSupportedPlatforms': ['XROS' if device else 'XRSimulator'],
-        'MinimumOSVersion': '1.0',
+        'MinimumOSVersion': minimum[0],
         'UIDeviceFamily': [7],
         'UIApplicationSceneManifest': {
             'UIApplicationSupportsMultipleScenes': False,
@@ -123,14 +155,7 @@ def main():
                 parser.error(f'Duplicate localized InfoPlist: {destination}')
             shutil.copyfile(strings, destination)
         if args.icons:
-            platform = 'xros' if device else 'xrsimulator'
-            partial = Path(tmp) / 'icons.plist'
-            run('xcrun', '--sdk', platform, 'actool', '--compile', bundle, '--platform', platform,
-                '--target-device', 'vision', '--minimum-deployment-target', info['MinimumOSVersion'],
-                '--app-icon', args.icon_name, '--output-partial-info-plist', partial, args.icons)
-            info.update(plistlib.loads(partial.read_bytes()))
-            if not (bundle / 'Assets.car').is_file():
-                parser.error('actool did not produce Assets.car.')
+            info.update(compile_icons(args, bundle, Path(tmp) / 'icons.plist', minimum[0]))
         (bundle / 'Info.plist').write_bytes(plistlib.dumps(info))
         shutil.copy2(binary, bundle / executable)
         assets = bundle / 'wind-assets'
@@ -141,6 +166,8 @@ def main():
                 parser.error(f'Invalid or duplicate resource: {target}')
             shutil.copy2(source, path)
         copy_notices(args, bundle / 'licenses')
+        for name in ['LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT']:
+            shutil.copy2(args.runtime / name, bundle / 'licenses' / ('dotnet-runtime-' + name))
         signing = ['codesign', '--force', '--sign', args.sign]
         if args.profile:
             shutil.copy2(args.profile, bundle / 'embedded.mobileprovision')

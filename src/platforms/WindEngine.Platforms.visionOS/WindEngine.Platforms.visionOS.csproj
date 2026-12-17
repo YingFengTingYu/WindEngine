@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="$(WindEngineRoot)build/VisionOS.props" />
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
         <Nullable>annotations</Nullable>
         <DefineConstants>$(DefineConstants);VISIONOS</DefineConstants>
         <MetalSource>../../graphics/WindEngine.Graphics.Metal</MetalSource>

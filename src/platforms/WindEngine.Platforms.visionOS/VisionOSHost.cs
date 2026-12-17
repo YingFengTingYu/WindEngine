@@ -80,7 +80,12 @@ namespace WindEngine.Platforms.visionOS
                     ShouldChangeText = &ShouldChangeText,
                     Audio = options.EnableAudio ? &Audio : null
                 };
+#if WIND_VISION_SDK
+                Native.WindVisionConfigure(&callbacks, options.MaxFramesPerSecond);
+                int result = UIKit.UIApplication.Main();
+#else
                 int result = Native.WindVisionRun(&callbacks, options.MaxFramesPerSecond);
+#endif
                 return failure == null ? result : 1;
             }
             finally
@@ -99,7 +104,11 @@ namespace WindEngine.Platforms.visionOS
             graphics = new MetalGraphicsDriver(this, device);
             loop = new AppLoop(Native.WindVisionWake);
             string home = Marshal.PtrToStringUTF8(Native.WindVisionHome())!;
+#if WIND_VISION_SDK
+            string bundle = Foundation.NSBundle.MainBundle.ResourcePath ?? throw new IOException("Missing application resources.");
+#else
             string bundle = Marshal.PtrToStringUTF8(Native.WindVisionBundle())!;
+#endif
             string data = Path.Combine(home, "Library", "Application Support");
             GameStorage storage = GameStorage.FromRoots(data, Path.Combine(home, "Library", "Caches"), data);
             Directory.CreateDirectory(storage.ContentDirectory);
@@ -117,7 +126,11 @@ namespace WindEngine.Platforms.visionOS
                 OpenMicrophoneAsync = LegacyMicrophone.OpenAsync,
                 Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput),
                 Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application!).Create(Native.OpenUrl, Native.ShowException),
+#if WIND_VISION_SDK
+                SystemLanguageProvider = () => Foundation.NSLocale.PreferredLanguages.FirstOrDefault(),
+#else
                 SystemLanguageProvider = () => Marshal.PtrToStringUTF8(Native.WindVisionLanguage()),
+#endif
                 ResourceFilesWorkerSafe = true,
                 OpenResourceFile = path => File.OpenRead(Path.Combine(bundle, path))
             });

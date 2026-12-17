@@ -1,0 +1,10 @@
+<Project>
+    <PropertyGroup>
+        <!-- The workload auto-imports its TFM before the project is evaluated. -->
+        <WindVisionUseSdk Condition="'$(WindVisionUseSdk)' == '' and '$(WindVisionTarget)' == '' and ('$(NativeAOTVisionOSTargetFramework)' != '' or $(RuntimeIdentifier.StartsWith('visionos')))">true</WindVisionUseSdk>
+        <TargetFramework>net11.0</TargetFramework>
+        <TargetFramework Condition="'$(WindVisionUseSdk)' == 'true'">$(TargetFramework)-visionos</TargetFramework>
+        <TargetFramework Condition="'$(WindVisionUseSdk)' == 'true' and '$(NativeAOTVisionOSTargetFramework)' != ''">$(NativeAOTVisionOSTargetFramework)</TargetFramework>
+        <DefineConstants Condition="'$(WindVisionUseSdk)' == 'true'">$(DefineConstants);WIND_VISION_SDK</DefineConstants>
+    </PropertyGroup>
+</Project>

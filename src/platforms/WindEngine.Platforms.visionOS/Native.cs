@@ -85,13 +85,19 @@ namespace WindEngine.Platforms.visionOS
             string id, double due, string title, string body, string payload);
         [DllImport("__Internal")] private static extern unsafe void WindVisionOpenUrl(string url, nint context, delegate* unmanaged<nint, int, void> complete);
         [DllImport("__Internal")] private static extern void WindVisionShowException(string title, string message);
+#if WIND_VISION_SDK
+        [DllImport("__Internal")] internal static extern unsafe void WindVisionConfigure(Callbacks* callbacks, int fps);
+#else
         [DllImport("__Internal")] internal static extern unsafe int WindVisionRun(Callbacks* callbacks, int fps);
+#endif
         [DllImport("__Internal")] internal static extern void WindVisionWake();
         [DllImport("__Internal")] internal static extern void WindVisionStop();
         [DllImport("__Internal")] internal static extern nint WindVisionWindow();
         [DllImport("__Internal")] internal static extern nint WindVisionHome();
+#if !WIND_VISION_SDK
         [DllImport("__Internal")] internal static extern nint WindVisionBundle();
         [DllImport("__Internal")] internal static extern nint WindVisionLanguage();
+#endif
         [DllImport("__Internal")] internal static extern int WindVisionExcludeBackup(string directory);
     }
 }

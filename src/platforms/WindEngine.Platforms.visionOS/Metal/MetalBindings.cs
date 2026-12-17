@@ -31,9 +31,13 @@ namespace WindEngine.Graphics.Metal
 
     internal static class NSThread
     {
+#if WIND_VISION_SDK
+        public static bool IsMain => UIKit.MainThread.IsMainThread;
+#else
         [DllImport("__Internal")]
         private static extern int WindMetalIsMain();
         public static bool IsMain => WindMetalIsMain() != 0;
+#endif
     }
 
     internal sealed class IMTLDevice(nint value) : MetalHandle(value)

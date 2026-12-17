@@ -6,13 +6,12 @@
         <TargetFramework Condition="$([MSBuild]::IsOSPlatform('OSX')) or '$(WindEngineAppleTarget)' == 'net10.0-macos'">net10.0-macos</TargetFramework>
         <TargetFramework Condition="'$(WindEngineAppleTarget)' == 'net10.0-ios'">net10.0-ios</TargetFramework>
         <ApplicationId Condition="'$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">org.windengine.tests.rendereffectblend</ApplicationId>
-        <TargetFramework Condition="'$(WindEngineTestTarget)' == 'visionos'">net11.0</TargetFramework>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
+    <Import Project="$(WindEngineRoot)build/VisionOS.props" Condition="'$(WindEngineTestTarget)' == 'visionos'" />
     <PropertyGroup Condition="'$(WindEngineTestTarget)' == 'visionos'">
         <ApplicationId>org.windengine.tests.rendereffectblend</ApplicationId>
         <DefineConstants>$(DefineConstants);VISIONOS</DefineConstants>
-        <WindVisionRuntimeRoot Condition="'$(WindVisionRuntimeRoot)' == ''">$(WindEngineRoot)../NativeAOT_libnx</WindVisionRuntimeRoot>
     </PropertyGroup>
     <ItemGroup Condition="'$(WindEngineTestTarget)' == 'visionos'">
         <Compile Remove="GraphicsHost.cs" />

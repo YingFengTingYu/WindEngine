@@ -22,6 +22,12 @@
     <ItemGroup>
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />
     </ItemGroup>
+    <!-- BasisUniversal.Native also marks every RID asset as Content. PackTool already owns them. -->
+    <Target Name="WindEngineExcludeDuplicateToolContent" BeforeTargets="_GetPackageFiles">
+        <ItemGroup>
+            <Content Update="@(Content)" Pack="false" Condition="'%(Content.DefiningProjectName)' == 'BasisUniversal.Native'" />
+        </ItemGroup>
+    </Target>
     <Target Name="WindEngineKeepToolLicensesAtPackageRoot" AfterTargets="PackTool">
         <ItemGroup>
             <TfmSpecificPackageFile Remove="$(PublishDir)licenses/**/*" />

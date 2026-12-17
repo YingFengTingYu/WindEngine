@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-libnx</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/UiGallery.Client/UiGallery.Client.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/WindEngine.Platforms.Switch.Homebrew.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/buildTransitive/WindEngine.Graphics.Deko3d.targets" />
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/buildTransitive/WindEngine.Platforms.Switch.Homebrew.targets" />
+    <PropertyGroup>
+        <WindSwitchNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/Native/</WindSwitchNativeRoot>
+        <WindDeko3dNativeRoot>$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/</WindDeko3dNativeRoot>
+    </PropertyGroup>
+    <PropertyGroup>
+        <WindEngineAppPlatform>switch</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
+</Project>

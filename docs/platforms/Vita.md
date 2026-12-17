@@ -1,6 +1,6 @@
 # PlayStation Vita
 
-WindEngine.Platforms.Vita 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0-vita。图形包只依赖引擎核心和 Vita 工作负载，平台包默认引用 GXM，并可注册其他图形驱动。SDK 使用与 NativeAOT_libnx 同起点的 [NativeAOT_vita](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita)。
+WindEngine.Platforms.Vita.Homebrew 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0-vita。图形包只依赖引擎核心和 Vita 工作负载，平台包默认引用 GXM，并可注册其他图形驱动。SDK 使用与 NativeAOT_libnx 同起点的 [NativeAOT_vita](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita)。
 
 ## 在 Windows x64 项目中使用
 
@@ -8,7 +8,7 @@ WindEngine.Platforms.Vita 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0
 
 1. 在 Windows x64 安装 .NET SDK 11.0.101。按[安装说明](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita) 校验并执行预发行版的 `./install-vita.ps1 -System`。新终端用 `dotnet new vita` 创建项目，设置自己的 VitaTitleId。
 2. 版本跟随仓库的 `Directory.Build.props`，与其他平台共用同一版本，不追加平台后缀。在引擎仓库执行 `./build/pack-local.ps1 -Platforms Vita`，把 `artifacts/packages` 加到项目 NuGet 源。四个包使用相同版本号，保留 `.nupkg` 格式。
-3. 引用同版本 WindEngine.Build 和 WindEngine.Platforms.Vita。按 [Flipside](https://github.com/YingFengTingYu/FlipsideReloaded/tree/codex/vita/platforms/Flipside.Vita) 的方式使用 VitaHost。图形层也可独立引用 WindEngine.Graphics.Gxm。
+3. 引用同版本 WindEngine.Build 和 WindEngine.Platforms.Vita.Homebrew。按 [Flipside](https://github.com/YingFengTingYu/FlipsideReloaded/tree/main/platforms/Flipside.Vita.Homebrew) 的方式使用 VitaHost。图形层也可独立引用 WindEngine.Graphics.Gxm。
 4. 将 WindFX 的 Slang 源码和描述放在资源清单旁。项目使用 WindResource 包含清单。见下方的自动编译示例。
 5. `dotnet publish -c Release` 输出 bin/Release/net11.0-vita/publish 下的 VPK。使用 `dotnet run -c Release "-p:Vita3KPath=$exe"` 安装启动。
 
@@ -39,7 +39,7 @@ WindEngine.Platforms.Vita 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0
 - 音频默认没有测试计数。需要观察 PCM 的程序可订阅 VitaHostOptions.AudioSubmitted。回调运行于音频线程，数据只在本次调用中有效。
 - 使用共享 net10.0 资源项目时将原先的 `WindEngineVitaEffects=true` 改成 `WindEngineEffectTarget=gxm`，仅从 Vita 项目传入。直接使用 net11.0-vita 的应用可省略该属性。WindPack 的 `bundle` 命令保留 `--effect-target gxm` 选项。
 
-以下带平台后缀的版本仅记录移植期间的历史测试。新构建统一使用仓库版本。
+从 dev.99 起，NuGet 引用和 `using` 均使用 `WindEngine.Platforms.Vita.Homebrew`。以下带平台版本后缀的测试记录保留了当时的项目名和路径。新构建请使用仓库版本和文首的示例。
 
 ## 源码工作区
 
@@ -48,7 +48,7 @@ WindEngine.Platforms.Vita 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0
 $env:NUGET_PACKAGES = "$HOME/.nuget/packages"
 $env:DisableTransitiveFrameworkReferenceDownloads = 'true'
 New-Item -ItemType Directory -Force artifacts/packages | Out-Null
-dotnet build src/platforms/WindEngine.Platforms.Vita -c Release
+dotnet build src/platforms/WindEngine.Platforms.Vita.Homebrew -c Release
 ```
 
 初始项目引用与两份内嵌 GXP 在 2026-12-17 01:01 验证通过，两个包当时尚无 C# 源码，出现 CS2008。着色器来源和许可见 [Shaders](../../src/graphics/WindEngine.Graphics.Gxm/Shaders/README.md)。
@@ -123,7 +123,7 @@ GXM API 版本为 1。外部 GXP 使用 Shaders 下示例的 aPosition、aTexcoo
 
 ## Hello 和游戏复验
 
-`dotnet publish samples/Hello/platforms/Hello.Vita -c Release` 使用共用 Hello.Client。WIND00003 的交互 VPK 在 Vita3K 全新安装后读取引擎目录并创建 Vulkan 着色器，12 秒后进程仍正常，已安装 eboot SHA-256 与发布目录上游的链接结果一致。此次观察到模拟器提示某帧场景数超过预分配，Vita3K 会追加命令缓冲；实机需继续核对首次字形上传的场景数。
+`dotnet publish samples/Hello/platforms/Hello.Vita.Homebrew -c Release` 使用共用 Hello.Client。WIND00003 的交互 VPK 在 Vita3K 全新安装后读取引擎目录并创建 Vulkan 着色器，12 秒后进程仍正常，已安装 eboot SHA-256 与发布目录上游的链接结果一致。此次观察到模拟器提示某帧场景数超过预分配，Vita3K 会追加命令缓冲；实机需继续核对首次字形上传的场景数。
 
 最终 Flipside 在 Vita3K 完成 2660 帧固定输入、胜负与得分校验、返回标题、非静音音频和 960×544 后缓冲检查。交互包单独安装运行。详见 [Flipside 验证说明](https://github.com/YingFengTingYu/FlipsideReloaded/tree/codex/vita/platforms/Flipside.Vita)。旧版只验证了 GXM 精灵绘制。游戏专用 RaceSpriteEffects.slang 的移植和独立效果校验记录在下文。
 
@@ -323,7 +323,7 @@ dotnet publish platforms/Flipside.Vita -c Release "-p:WindEngineVersion=$v"
 2026-12-17 从 `f4b46ab5` 对比到 `aa40d371`。运行 `dotnet run --project tests/WindEngine.Tests -c Release`，.NET 10.0.16 上 382 个场景通过。共享测试包含输入适配和构建工具，不能代替各平台设备验证。对统一解决方案中的 Vita 平台包单独执行下列诊断，不改系统安装。
 
 ```powershell
-$project = 'src/platforms/WindEngine.Platforms.Vita/WindEngine.Platforms.Vita.csproj'
+$project = 'src/platforms/WindEngine.Platforms.Vita.Homebrew/WindEngine.Platforms.Vita.Homebrew.csproj'
 dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier
 dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier -p:MSBuildEnableWorkloadResolver=false
 ```

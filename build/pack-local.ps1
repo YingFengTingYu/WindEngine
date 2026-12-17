@@ -32,9 +32,13 @@ $feed = Join-Path $repoRoot 'artifacts/packages'
 New-Item -ItemType Directory -Path $feed -Force | Out-Null
 $projects = @('src/WindEngine/WindEngine.csproj')
 $backends = @('Direct3D9', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'WebGPU', 'Deko3d')
-$vitaOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'Vita' -and !$Hosts.Count
+# Accept both the short platform selectors and the full Homebrew project suffixes.
+$Platforms = @($Platforms | ForEach-Object {
+    if ($_ -in 'Switch', 'Vita') { "$_.Homebrew" } else { $_ }
+} | Select-Object -Unique)
+$vitaOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'Vita.Homebrew' -and !$Hosts.Count
 if ($vitaOnly) { $backends = @() }
-if ('Vita' -in $Platforms) { $backends += 'Gxm' }
+if ('Vita.Homebrew' -in $Platforms) { $backends += 'Gxm' }
 foreach ($backend in $backends) {
     $projects += "src/graphics/WindEngine.Graphics.$backend/WindEngine.Graphics.$backend.csproj"
 }

@@ -11,8 +11,8 @@ $classicMonoPlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot
 # Workload TFMs can contain the normalized SDK platform version (e.g. vita1.0).
 $specialFrameworks = @{
     'WindEngine.Graphics.Gxm' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
-    'WindEngine.Platforms.Vita' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
-    'WindEngine.Platforms.Switch' = 'net11\.0-libnx(?:\d+(?:\.\d+)*)?'
+    'WindEngine.Platforms.Vita.Homebrew' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
+    'WindEngine.Platforms.Switch.Homebrew' = 'net11\.0-libnx(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.visionOS' = 'net11\.0'
     'WindEngine.Platforms.Tizen' = 'net8\.0-tizen10\.0'
 }
@@ -62,6 +62,9 @@ foreach ($package in $packages) {
             if ($assemblies.Count -ne 1 -or $assemblies[0].FullName -cnotmatch $pattern) {
                 throw "Unexpected framework or missing assembly in $name (expected $pattern)"
             }
+        }
+        if ($name -like 'WindEngine.Platforms.*.Homebrew' -and !$archive.GetEntry("buildTransitive/$name.targets")) {
+            throw "Missing buildTransitive/$name.targets in $name."
         }
         if ($name -in $multiTargetPackages) {
             foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {

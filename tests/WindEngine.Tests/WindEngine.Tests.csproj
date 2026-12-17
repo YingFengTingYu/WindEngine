@@ -7,9 +7,9 @@
     <ItemGroup>
         <Compile Include="../../src/platforms/WindEngine.Platforms.Android/Audio/AndroidMusicPcmBus.cs" Link="AndroidMusicPcmBus.cs" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Uwp/UwpTextComposition.cs" Link="UwpTextComposition.cs" />
-        <Compile Include="../../src/platforms/WindEngine.Platforms.Switch/Input/SwitchInputSource.cs" Link="Switch/SwitchInputSource.cs" />
-        <Compile Include="../../src/platforms/WindEngine.Platforms.Switch/Input/SwitchTextInputHandler.cs" Link="Switch/SwitchTextInputHandler.cs" />
-        <Compile Include="../../src/platforms/WindEngine.Platforms.Switch/Native/InputSnapshot.cs" Link="Switch/InputSnapshot.cs" />
+        <Compile Include="../../src/platforms/WindEngine.Platforms.Switch.Homebrew/Input/SwitchInputSource.cs" Link="Switch/SwitchInputSource.cs" />
+        <Compile Include="../../src/platforms/WindEngine.Platforms.Switch.Homebrew/Input/SwitchTextInputHandler.cs" Link="Switch/SwitchTextInputHandler.cs" />
+        <Compile Include="../../src/platforms/WindEngine.Platforms.Switch.Homebrew/Native/InputSnapshot.cs" Link="Switch/InputSnapshot.cs" />
         <ProjectReference Include="../WindEngine.Testing/WindEngine.Testing.csproj" />
         <ProjectReference Include="../../src/video/WindEngine.Video.Managed/WindEngine.Video.Managed.csproj" />
         <None Update="Fixtures/basis-selection.json" CopyToOutputDirectory="PreserveNewest" />

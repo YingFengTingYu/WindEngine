@@ -8,7 +8,7 @@ using WindEngine.App.Storage;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Gxm;
 using WindEngine.Graphics.Rendering;
-using WindEngine.Platforms.Vita;
+using WindEngine.Platforms.Vita.Homebrew;
 
 try
 {

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-vita</TargetFramework>
+        <Description>WindEngine host and device services for PS Vita homebrew using VitaSDK.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Gxm/WindEngine.Graphics.Gxm.csproj" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+</Project>

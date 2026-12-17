@@ -12,7 +12,7 @@
 | WindEngine.Platforms.Windows | 移植的 SDL 手柄代码和数据库 |
 | WindEngine.Hosts.SDL2 | SDL2 原生载荷 |
 | WindEngine.Platforms.Web | 浏览器宿主使用的 Bootsharp |
-| WindEngine.Platforms.Switch | libnx、Mesa、Nouveau |
+| WindEngine.Platforms.Switch.Homebrew | libnx、Mesa、Nouveau |
 | WindEngine.Graphics.Deko3d | deko3d |
 | WindEngine.Animation.Spine | Spine Runtime |
 | WindEngine.Particles.Cocos | Cocos2d-x 3.6 粒子算法的 MIT 许可和原文件版权声明 |

@@ -46,6 +46,8 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 原生平台入口位于 [src/platforms](src/platforms)，使用 `WindEngine.Platforms.*`。跨平台的 [SDL2 宿主](src/hosts/WindEngine.Hosts.SDL2) 位于 `src/hosts`，使用 `WindEngine.Hosts.SDL2`。只需要该宿主时运行 `./build/pack-local.ps1 -Hosts SDL2`。
 
+从 dev.99 起，[Switch](docs/platforms/OpenHarmony与Switch.md#switch) 和 [PS Vita](docs/platforms/Vita.md) 的自制软件平台包分别使用 `WindEngine.Platforms.Switch.Homebrew` 和 `WindEngine.Platforms.Vita.Homebrew`。升级时同步修改 NuGet 引用和 C# 的 `using`。Deko3d 和 Gxm 图形包名称不变。
+
 从 dev.94 或更早版本迁移时，把 SDL 的 NuGet 引用和 `using` 改为 `WindEngine.Hosts.SDL2`。从 dev.96 起，NativeAOT 发布在有对应静态库时默认静态链接 SDL2。需要动态链接时设置 `WindEngineSdlStatic=false`。源码引用见 [Hello.SDL2](samples/Hello/hosts/Hello.SDL2/Hello.SDL2.csproj)。
 
 实验性的 [Windows.Legacy](src/platforms/WindEngine.Platforms.Windows.Legacy/README.md) 面向 .NET Framework 3.5，使用 WinForms 窗口、Direct3D9 绘图和 waveOut 音频。构建时自动转换原版 Core、Direct3D9 和依赖。可在 Windows 上运行 [x86 和 x64 窗口测试](tests/WindowsLegacySmoke/Test-Desktop.ps1)。

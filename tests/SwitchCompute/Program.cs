@@ -2,7 +2,7 @@ using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using WindEngine;
-using WindEngine.Platforms.Switch;
+using WindEngine.Platforms.Switch.Homebrew;
 
 internal static class Program
 {

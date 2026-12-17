@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-libnx</TargetFramework>
+        <Description>WindEngine host and device services for Nintendo Switch homebrew using libnx.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Deko3d/WindEngine.Graphics.Deko3d.csproj" />
+        <None Update="Native/*" Pack="true" PackagePath="native/%(Filename)%(Extension)" />
+        <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+</Project>

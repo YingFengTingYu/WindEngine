@@ -1,7 +1,7 @@
-using WindEngine.Platforms.Switch.Input;
+using WindEngine.Platforms.Switch.Homebrew.Input;
 using WindEngine.Input;
 using WindEngine;
-using WindEngine.Platforms.Switch;
+using WindEngine.Platforms.Switch.Homebrew;
 
 internal static class SwitchTextInputTests
 {

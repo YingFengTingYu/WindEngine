@@ -116,7 +116,7 @@
             "buildHost": "openharmony sdk + custom toolchain"
         },
         {
-            "id": "switch",
+            "id": "switch-homebrew",
             "framework": "net11.0-libnx",
             "backends": [
                 "Deko3d",
@@ -185,7 +185,7 @@
             "buildHost": "Samsung.Tizen.Sdk"
         },
         {
-            "id": "vita",
+            "id": "vita-homebrew",
             "framework": "net11.0-vita",
             "backends": [
                 "Gxm"

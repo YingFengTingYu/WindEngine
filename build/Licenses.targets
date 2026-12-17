@@ -60,7 +60,7 @@
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Hosts.SDL2'">
         <None Include="$(WindEngineRoot)licenses/components/SDL/LICENSE.txt" Pack="true" PackagePath="licenses/SDL/" Link="licenses/SDL/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
-    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Switch'">
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Switch.Homebrew'">
         <None Include="$(WindEngineRoot)licenses/components/Switch/MbedTLS-LICENSE.txt" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/MbedTLS-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Switch/Mozilla-CA-MPL-2.0.txt" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/Mozilla-CA-MPL-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Switch/LICENSE.Mesa.html" Pack="true" PackagePath="licenses/Switch/" Link="licenses/Switch/LICENSE.Mesa.html" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

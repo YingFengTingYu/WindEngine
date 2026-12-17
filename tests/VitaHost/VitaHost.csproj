@@ -7,7 +7,7 @@
         <VitaNativeHeapMiB>48</VitaNativeHeapMiB>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Vita/WindEngine.Platforms.Vita.csproj" />
+        <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Vita.Homebrew/WindEngine.Platforms.Vita.Homebrew.csproj" />
     </ItemGroup>
-    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Vita/buildTransitive/WindEngine.Platforms.Vita.targets" />
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Vita.Homebrew/buildTransitive/WindEngine.Platforms.Vita.Homebrew.targets" />
 </Project>

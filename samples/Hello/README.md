@@ -7,11 +7,11 @@
 安装 [NativeAOT_vita](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita/ports/vita) 工作负载。在仓库根目录运行下面的命令，Vita 入口与其他平台共用 Hello.Client 的多语言字体示例。
 
 ```powershell
-dotnet publish samples/Hello/platforms/Hello.Vita -c Release
-dotnet run --project samples/Hello/platforms/Hello.Vita -c Release "-p:Vita3KPath=$exe"
+dotnet publish samples/Hello/platforms/Hello.Vita.Homebrew -c Release
+dotnet run --project samples/Hello/platforms/Hello.Vita.Homebrew -c Release "-p:Vita3KPath=$exe"
 ```
 
-将 `$exe` 设为独立便携 Vita3K 的完整路径。安装包位于 `samples/Hello/platforms/Hello.Vita/bin/Release/net11.0-vita/publish/Hello.Vita.vpk`。源码构建和本地 NuGet 用法见 [Vita](../../docs/platforms/Vita.md)。
+将 `$exe` 设为独立便携 Vita3K 的完整路径。安装包位于 `samples/Hello/platforms/Hello.Vita.Homebrew/bin/Release/net11.0-vita/publish/Hello.Vita.Homebrew.vpk`。源码构建和本地 NuGet 用法见 [Vita](../../docs/platforms/Vita.md)。
 
 ## Windows Native AOT
 

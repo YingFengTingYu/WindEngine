@@ -6,14 +6,14 @@
         <LibnxTitle>WindEngine Compute Test</LibnxTitle>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/WindEngine.Platforms.Switch.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/WindEngine.Platforms.Switch.Homebrew.csproj" />
         <Compile Include="../RenderEffectBlend/ComputeReadback.cs" Link="ComputeReadback.cs" />
         <EmbeddedResource Include="../RenderEffectBlend/Compute.windfx" LogicalName="Compute.windfx" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/buildTransitive/WindEngine.Graphics.Deko3d.targets" />
-    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.targets" />
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/buildTransitive/WindEngine.Platforms.Switch.Homebrew.targets" />
     <PropertyGroup>
-        <WindSwitchNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/Native/</WindSwitchNativeRoot>
+        <WindSwitchNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/Native/</WindSwitchNativeRoot>
         <WindDeko3dNativeRoot>$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/</WindDeko3dNativeRoot>
     </PropertyGroup>
 </Project>

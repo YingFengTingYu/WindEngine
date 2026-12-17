@@ -1,7 +1,7 @@
 using System;
 using Vita;
 using WindEngine.Input;
-using WindEngine.Platforms.Vita;
+using WindEngine.Platforms.Vita.Homebrew;
 
 internal static class InputChecks
 {

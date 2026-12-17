@@ -60,7 +60,7 @@ dotnet workload list
 
 以后每次打开 PowerShell 只需运行 `. D:/libnx/dotnet/activate.ps1`。若使用引擎源码提供本地包源，在 WindEngine 根目录运行 `./build/pack-local.ps1 -Platforms Switch`。
 
-创建 `Game.Switch` 项目，引用同版本的引擎平台包和游戏共享项目。工作负载自动选择 libnx 平台版本、绑定和 NativeAOT 发布目标。
+创建 `Game.Switch.Homebrew` 项目，引用同版本的引擎平台包和游戏共享项目。工作负载自动选择 libnx 平台版本、绑定和 NativeAOT 发布目标。
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -72,7 +72,7 @@ dotnet workload list
     <LibnxVersion>1.0.0</LibnxVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WindEngine.Platforms.Switch" Version="0.1.0-dev.93" />
+    <PackageReference Include="WindEngine.Platforms.Switch.Homebrew" Version="0.1.0-dev.99" />
     <ProjectReference Include="../Game.Core/Game.Core.csproj" />
   </ItemGroup>
 </Project>
@@ -83,14 +83,14 @@ dotnet workload list
 例如，有大量长驻托管音频数据时可以执行以下命令。GC 会按需提交，启动时不会直接占用 1 GiB 物理内存。
 
 ```powershell
-dotnet publish ./Game.Switch -c Release -p:LibnxGcRegionSizeMiB=1024 -p:LibnxGcHeapHardLimitMiB=768
+dotnet publish ./Game.Switch.Homebrew -c Release -p:LibnxGcRegionSizeMiB=1024 -p:LibnxGcHeapHardLimitMiB=768
 ```
 
 在 `Program.cs` 中创建宿主即可。生命周期、输入、音频、账号存档和 TLS 服务通过 SDK 的 `Libnx.Nx` 调用。平台包将 Deko3D 渲染器与 mbedTLS 验证器交给工作负载的链接器。
 
 ```csharp
 using Game.Core;
-using WindEngine.Platforms.Switch;
+using WindEngine.Platforms.Switch.Homebrew;
 
 using var host = new SwitchHost(
     services => new GameApp(services),
@@ -99,10 +99,10 @@ host.Run();
 ```
 
 ```powershell
-dotnet publish Game.Switch/Game.Switch.csproj -c Release -o dist/switch
+dotnet publish Game.Switch.Homebrew/Game.Switch.Homebrew.csproj -c Release -o dist/switch
 ```
 
-输出为 `dist/switch/Game.Switch.nro`。工作负载将 `wind-assets` 下的目录和 bundle 嵌入 RomFS。可以通过 `LibnxIcon` 指定 JPEG 图标，或使用 WindEngine.Build 的 Switch 图标生成流程。参考[示例入口](../../samples/Hello/platforms/Hello.Switch/Program.cs)、[宿主选项](../../src/platforms/WindEngine.Platforms.Switch/SwitchHostOptions.cs)与[链接目标](../../src/platforms/WindEngine.Platforms.Switch/buildTransitive/WindEngine.Platforms.Switch.targets)。
+输出为 `dist/switch/Game.Switch.Homebrew.nro`。工作负载将 `wind-assets` 下的目录和 bundle 嵌入 RomFS。可以通过 `LibnxIcon` 指定 JPEG 图标，或使用 WindEngine.Build 的 Switch 图标生成流程。参考[示例入口](../../samples/Hello/platforms/Hello.Switch.Homebrew/Program.cs)、[宿主选项](../../src/platforms/WindEngine.Platforms.Switch.Homebrew/SwitchHostOptions.cs)与[链接目标](../../src/platforms/WindEngine.Platforms.Switch.Homebrew/buildTransitive/WindEngine.Platforms.Switch.Homebrew.targets)。
 
 ### NSP 与账号存档
 

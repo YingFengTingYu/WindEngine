@@ -579,7 +579,7 @@
                 "SDL"
             ]
         },
-        "WindEngine.Platforms.Switch": {
+        "WindEngine.Platforms.Switch.Homebrew": {
             "components": [
                 "Switch"
             ]

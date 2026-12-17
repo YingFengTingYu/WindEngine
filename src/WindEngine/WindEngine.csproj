@@ -38,8 +38,8 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.OpenBSD" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Linux" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Haiku" />
-        <InternalsVisibleTo Include="WindEngine.Platforms.Switch" />
-        <InternalsVisibleTo Include="WindEngine.Platforms.Vita" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.Switch.Homebrew" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.Vita.Homebrew" />
         <InternalsVisibleTo Include="WindEngine.Graphics.Gxm" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Uwp" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Unity" />

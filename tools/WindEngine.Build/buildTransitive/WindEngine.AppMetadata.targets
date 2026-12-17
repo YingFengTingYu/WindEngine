@@ -67,6 +67,7 @@
         <PropertyGroup>
             <_ApplicationLabel Condition="'@(_WindAndroidTitle)' != ''">@string/wind_app_title</_ApplicationLabel>
             <_WindGeneratedUwpManifest Condition="'$(WindEngineAppPlatform)' == 'uwp'">$(_WindAppDir)Package.appxmanifest</_WindGeneratedUwpManifest>
+            <_WindUwpTitleList Condition="'$(WindEngineAppPlatform)' == 'uwp' and '@(WindEngineAppTitle)' != ''">$(_WindAppDir)uwp.list</_WindUwpTitleList>
             <_WindGeneratedLegacyInfoPlist Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(_WindAppDir)Info.plist</_WindGeneratedLegacyInfoPlist>
             <TizenManifestFile Condition="'$(WindEngineAppPlatform)' == 'tizen'">$(_WindAppDir)tizen-manifest.xml</TizenManifestFile>
             <WindEngineWebIndex Condition="'$(WindEngineAppPlatform)' == 'web'">$(_WindAppDir)index.html</WindEngineWebIndex>

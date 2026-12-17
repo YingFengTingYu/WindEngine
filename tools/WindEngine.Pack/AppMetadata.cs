@@ -149,9 +149,42 @@ internal static class AppMetadata
                 var identity = element.Element(ns + "Identity");
                 identity.SetAttributeValue("Name", id);
                 identity.SetAttributeValue("Version", fields["fourPartVersion"]);
-                element.Element(ns + "Properties").Element(ns + "DisplayName").Value = title;
+                string displayName = title;
+                if (titles.Count > 0)
+                {
+                    displayName = "ms-resource:WindEngineTitle";
+                    // MakePRI drops the language qualifier for bare zh. Emit both script families.
+                    if (titles.Remove("zh", out string chinese))
+                    {
+                        titles.TryAdd("zh-Hans", chinese);
+                        titles.TryAdd("zh-Hant", chinese);
+                    }
+                    var resources = element.Element(ns + "Resources");
+                    if (resources == null)
+                    {
+                        resources = new XElement(ns + "Resources");
+                        element.Element(ns + "Applications").AddBeforeSelf(resources);
+                    }
+                    var languages = resources.Elements(ns + "Resource")
+                        .Select(r => (string)r.Attribute("Language")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    foreach (var tag in titles.Keys)
+                        if (languages.Add(tag)) resources.Add(new XElement(ns + "Resource", new XAttribute("Language", tag)));
+
+                    // Keep the default distinct from the user's translations, even when en is translated.
+                    titles.TryAdd("und", title);
+                    foreach (var (tag, text) in titles)
+                        Save($"lang-{tag}/Resources.resw", new XElement("root",
+                            new XElement("data", new XAttribute("name", "WindEngineTitle"),
+                                new XAttribute(XNamespace.Xml + "space", "preserve"), new XElement("value", text))).ToString());
+                    Save("uwp.list", string.Join("\n", titles.Keys.Select(tag => $"lang-{tag}/Resources.resw")));
+                }
+                element.Element(ns + "Properties").Element(ns + "DisplayName").Value = displayName;
                 var app = element.Element(ns + "Applications").Elements(ns + "Application").First();
-                app.Elements().First(e => e.Name.LocalName == "VisualElements").SetAttributeValue("DisplayName", title);
+                var visual = app.Elements().First(e => e.Name.LocalName == "VisualElements");
+                visual.SetAttributeValue("DisplayName", displayName);
+                if (titles.Count > 0)
+                    foreach (var tile in visual.Elements().Where(e => e.Name.LocalName == "DefaultTile" && e.Attribute("ShortName") != null))
+                        tile.SetAttributeValue("ShortName", displayName);
                 Save("Package.appxmanifest", document.ToString());
                 break;
             case "wp7":

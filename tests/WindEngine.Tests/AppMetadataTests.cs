@@ -13,31 +13,41 @@ internal static class AppMetadataTests
             const string title = "A & B = <游戏>";
             const string id = "org.example.sample";
             const string guid = "{C2B3F35B-3E5D-4F94-8E36-23198E096647}";
-            void Generate(string platform, string template)
+            void Generate(string platform, string template, bool translated = true)
             {
                 File.WriteAllText(FileAt("template"), template);
                 File.WriteAllLines(FileAt("settings"), [
                     $"platform={platform}", $"title={title}", $"id={id}", "version=2.3.4", "build=7",
                     "fourPartVersion=2.3.4.5", "code=True", $"template={FileAt("template")}",
-                    "title.zh=标题 & 测试", "title.en-GB=Game UK",
+                    .. translated ? new[] { "title.zh=标题 & 测试", "title.en-GB=Game UK" } : Array.Empty<string>(),
                     "icon=logo", $"productId={guid}", "tizenAppId=org.example.sample.tv"
                 ]);
                 AppMetadata.Generate(FileAt("settings"));
                 if (File.ReadAllText(FileAt("template")) != template) throw new Exception("Source template changed.");
             }
 
-            Generate("Uwp", """
+            const string package = """
                 <Package xmlns="urn:test" xmlns:uap="urn:uap"><Identity Publisher="CN=Test"/>
-                <Properties><DisplayName/></Properties><Applications><Application>
-                <uap:VisualElements/></Application></Applications></Package>
-                """);
+                <Properties><DisplayName/></Properties><Resources><Resource Language="en-GB"/></Resources>
+                <Applications><Application><uap:VisualElements><uap:DefaultTile ShortName="Old"/></uap:VisualElements>
+                </Application></Applications></Package>
+                """;
+            Generate("Uwp", package);
             XNamespace ns = "urn:test";
             var uwp = XElement.Load(FileAt("Package.appxmanifest"));
             var identity = uwp.Element(ns + "Identity");
+            const string resource = "ms-resource:WindEngineTitle";
+            string Label(string tag) => XElement.Load(FileAt($"lang-{tag}/Resources.resw")).Element("data").Element("value").Value;
             if ((string)identity.Attribute("Name") != id || (string)identity.Attribute("Version") != "2.3.4.5" ||
-                (string)identity.Attribute("Publisher") != "CN=Test" || uwp.Descendants(ns + "DisplayName").Single().Value != title ||
-                (string)uwp.Descendants(XName.Get("VisualElements", "urn:uap")).Single().Attribute("DisplayName") != title)
+                (string)identity.Attribute("Publisher") != "CN=Test" || uwp.Descendants(ns + "DisplayName").Single().Value != resource ||
+                (string)uwp.Descendants(XName.Get("VisualElements", "urn:uap")).Single().Attribute("DisplayName") != resource ||
+                (string)uwp.Descendants(XName.Get("DefaultTile", "urn:uap")).Single().Attribute("ShortName") != resource ||
+                uwp.Descendants(ns + "Resource").Count() != 3 || File.ReadAllLines(FileAt("uwp.list")).Length != 4 ||
+                Label("zh-Hans") != "标题 & 测试" || Label("zh-Hant") != "标题 & 测试" || Label("en-GB") != "Game UK" || Label("und") != title)
                 throw new Exception("Unexpected UWP identity or title.");
+            Generate("uwp", package, translated: false);
+            if (XElement.Load(FileAt("Package.appxmanifest")).Descendants(ns + "DisplayName").Single().Value != title)
+                throw new Exception("Untranslated UWP title must stay literal.");
 
             Generate("wp7", "<Deployment><App><Tokens><Title/></Tokens></App></Deployment>");
             var phone = XElement.Load(FileAt("WMAppManifest.xml")).Element("App");

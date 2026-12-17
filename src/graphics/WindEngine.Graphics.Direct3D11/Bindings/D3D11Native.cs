@@ -264,6 +264,15 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
             return hresult;
         }
 
+        public static bool SupportsFullNpot(this ComPtr<ID3D11Device> device)
+        {
+            // ID3D11Device::CheckFeatureSupport, D3D11_FEATURE_DATA_D3D9_OPTIONS contains one BOOL.
+            const uint d3d9Options = 7;
+            int supported = 0;
+            var check = (delegate* unmanaged[Stdcall]<ID3D11Device*, uint, void*, uint, int>)GetVTable(device)[33];
+            return check(device.Handle, d3d9Options, &supported, sizeof(int)) >= 0 && supported != 0;
+        }
+
         public static int CheckFormatSupport(this ComPtr<ID3D11Device> device, Format format, ref uint support)
         {
             fixed (uint* supportPointer = &support)

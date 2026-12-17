@@ -32,6 +32,12 @@ if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
 }
 #endif
 #if WINDOWS
+if (requestedApi == "Direct3D11" && args.Contains("--fl9"))
+{
+    using var downlevelHost = new GraphicsHost();
+    D3D11Level9Readback.Run(downlevelHost, RunMeshChecks);
+    return;
+}
 if (requestedApi is "OpenGL" or "Vulkan")
 {
     var requested = Enum.Parse<GraphicsBackend>(args[0]);
@@ -173,6 +179,12 @@ static void RunChecks(RenderContext context)
         driver.GetImageData(second, output);
         if (output.Any(pixel => (uint)pixel != 0xffffffff)) throw new Exception("Clearing a named texture left stale samples.");
     }
+    RunMeshChecks(context);
+}
+
+static void RunMeshChecks(RenderContext context)
+{
+    var driver = context.GraphicsDriver;
     if (driver is IStaticMeshDevice meshDevice)
     {
         float[] points = [-.38f, -.6f, .5f, .38f, -.6f, .5f, 0f, .6f, .5f];
@@ -234,7 +246,9 @@ static void RunChecks(RenderContext context)
         driver.SetImageData(translucent, [unchecked((int)0x80000080)]);
         CheckLighting(new(translucent, System.Numerics.Vector4.One, MeshAlphaMode.Blend), MeshLighting3D.Unlit, 0xff000080);
         CheckLighting(MeshMaterial3D.Default, new(default, System.Numerics.Vector3.UnitX, System.Numerics.Vector3.UnitZ), 0xff0000ff);
-        CheckLighting(new(texture, System.Numerics.Vector4.One), MeshLighting3D.Unlit with
+        using var black = driver.CreateImage(1, 1);
+        driver.SetImageData(black, [unchecked((int)0xff000000)]);
+        CheckLighting(new(black, System.Numerics.Vector4.One), MeshLighting3D.Unlit with
         {
             Fog = new(System.Numerics.Vector3.UnitY, new(0, 0, -10), 0, 2)
         }, 0xff00ff00);

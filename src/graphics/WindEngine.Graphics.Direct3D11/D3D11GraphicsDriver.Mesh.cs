@@ -27,12 +27,18 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
     private nuint appliedDepthView;
 
     // Matches the 16 KiB MeshPalette cbuffer in Mesh.hlsl.
-    public int MaxSkinJoints => 256;
-    public int MaxInstancesPerDraw => 256;
+    public int MaxSkinJoints => Level9 ? 0 : 256;
+    public int MaxInstancesPerDraw => Level9 ? 1 : 256;
     private ComPtr<ID3D11VertexShader> instanceShader;
 
     public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
     {
+        if (Level9)
+        {
+            foreach (ref readonly var world in worlds)
+                DrawMesh(mesh, world * viewProjection, texture, tint, alphaCutoff);
+            return;
+        }
         while (!worlds.IsEmpty)
         {
             int count = Math.Min(MaxInstancesPerDraw, worlds.Length);
@@ -45,6 +51,7 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
         ReadOnlySpan<MeshSkinWeights> weights, int jointCount)
     {
         CheckMeshThread();
+        if (Level9) throw new NotSupportedException("D3D11 GPU skinning requires feature level 10.0 or higher.");
         MeshSkinWeights.Validate(vertices, indices, weights, jointCount, MaxSkinJoints);
         return UploadMesh(vertices, indices, false, weights, jointCount);
     }
@@ -69,6 +76,29 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
         NativeMesh mesh = new(this, checked((uint)indices.Length), dynamic ? vertices.Length : 0, jointCount);
         try
         {
+            if (selectedFeatureLevel == D3DFeatureLevel.Level91)
+            {
+                // FL 9.1 has only 16-bit indices. Preserve triangle order for wider meshes
+                // by expanding just those meshes and retaining the mapping for dynamic updates.
+                if (vertices.Length > ushort.MaxValue)
+                {
+                    if (dynamic) mesh.ExpandedIndices = indices.ToArray();
+                    else
+                    {
+                        var expanded = new MeshVertex3D[indices.Length];
+                        ExpandVertices(vertices, indices, expanded);
+                        vertices = expanded;
+                    }
+                }
+                else
+                {
+                    var narrow = new ushort[indices.Length];
+                    for (int i = 0; i < indices.Length; i++) narrow[i] = (ushort)indices[i];
+                    mesh.Indices = CreateImmutableBuffer<ushort>(narrow, BindFlag.IndexBuffer);
+                }
+            }
+            else mesh.Indices = CreateImmutableBuffer(indices, BindFlag.IndexBuffer);
+
             if (jointCount != 0)
             {
                 EnsureSkinnedPipeline();
@@ -78,11 +108,11 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
             }
             else if (dynamic)
             {
-                CreateDynamicBuffer(checked((uint)vertices.Length * (uint)sizeof(MeshVertex3D)), BindFlag.VertexBuffer, out mesh.Vertices);
+                int count = mesh.ExpandedIndices?.Length ?? vertices.Length;
+                CreateDynamicBuffer(checked((uint)count * (uint)sizeof(MeshVertex3D)), BindFlag.VertexBuffer, out mesh.Vertices);
                 UpdateMeshVertices(mesh, vertices);
             }
             else mesh.Vertices = CreateImmutableBuffer(vertices, BindFlag.VertexBuffer);
-            mesh.Indices = CreateImmutableBuffer(indices, BindFlag.IndexBuffer);
             ownedMeshes.Add(mesh);
             return mesh;
         }
@@ -91,6 +121,11 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
             mesh.Release();
             throw;
         }
+    }
+
+    private static void ExpandVertices(ReadOnlySpan<MeshVertex3D> source, ReadOnlySpan<uint> indices, Span<MeshVertex3D> destination)
+    {
+        for (int i = 0; i < indices.Length; i++) destination[i] = source[(int)indices[i]];
     }
 
     public void UpdateMeshVertices(IStaticMesh mesh, ReadOnlySpan<MeshVertex3D> vertices)
@@ -103,6 +138,14 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
         if (vertices.Length != geometry.DynamicVertexCount)
             throw new ArgumentException("Updated vertex count must match the original mesh.", nameof(vertices));
         // Discard lets earlier draws keep the old buffer contents while this draw uses the next pose.
+        if (geometry.ExpandedIndices is { } indices)
+        {
+            MappedSubresource mapped = default;
+            Check(deviceContext.Map(geometry.Vertices, 0, Bindings.Map.WriteDiscard, 0, ref mapped));
+            try { ExpandVertices(vertices, indices, new Span<MeshVertex3D>(mapped.PData, indices.Length)); }
+            finally { deviceContext.Unmap(geometry.Vertices, 0); }
+            return;
+        }
         int offset = 0;
         UploadDynamicBuffer(geometry.Vertices, ref offset, vertices.Length, vertices);
     }
@@ -157,6 +200,14 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
 
         TextureRegion region = GetTextureRegion(texture, source);
         bool atlas = region.OffsetX != 0 || region.OffsetY != 0 || region.ScaleX != 1 || region.ScaleY != 1;
+        if (!fullNpot)
+        {
+            // Repeat in the shader when NPOT samplers are restricted to clamp.
+            bool clamp = !int.IsPow2(source.Width) || !int.IsPow2(source.Height);
+            atlas |= clamp;
+            if (clamp) deviceContext.PSSetSamplers(0, 1, ref samplerState);
+            else deviceContext.PSSetSamplers(0, 1, ref meshSampler);
+        }
         MeshConstants constants = new()
         {
             WorldViewProjection = worldViewProjection,
@@ -199,7 +250,18 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
             palette.CopyTo(new Span<Matrix4x4>(mapped.PData, palette.Length));
             deviceContext.Unmap(skinPalette, 0);
         }
-        if (instances.IsEmpty) deviceContext.DrawIndexed(geometry.IndexCount, 0, 0);
+        if (Level9)
+        {
+            // Keep each triangle list within D3D_FL9_*_IA_PRIMITIVE_MAX_COUNT.
+            uint maxIndices = selectedFeatureLevel == D3DFeatureLevel.Level91 ? 65535u * 3 : 1048575u * 3;
+            for (uint start = 0; start < geometry.IndexCount; start += maxIndices)
+            {
+                uint count = Math.Min(geometry.IndexCount - start, maxIndices);
+                if (HasHandle(geometry.Indices)) deviceContext.DrawIndexed(count, start, 0);
+                else deviceContext.Draw(count, start);
+            }
+        }
+        else if (instances.IsEmpty) deviceContext.DrawIndexed(geometry.IndexCount, 0, 0);
         else
         {
             deviceContext.DrawIndexedInstanced(geometry.IndexCount, (uint)instances.Length);
@@ -234,7 +296,9 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
         {
             uint stride = (uint)(skinned ? sizeof(SkinnedVertex) : sizeof(MeshVertex3D)), offset = 0;
             deviceContext.IASetVertexBuffers(0, 1, ref mesh.Vertices, ref stride, ref offset);
-            deviceContext.IASetIndexBuffer(mesh.Indices, DxgiFormat.FormatR32Uint, 0);
+            if (HasHandle(mesh.Indices))
+                deviceContext.IASetIndexBuffer(mesh.Indices, selectedFeatureLevel == D3DFeatureLevel.Level91
+                    ? DxgiFormat.FormatR16Uint : DxgiFormat.FormatR32Uint, 0);
             boundMesh = mesh;
         }
     }
@@ -243,19 +307,21 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
     {
         if (currentContext != RenderDevice.CurrentTargets)
             throw new InvalidOperationException("Static meshes require a D3D11 render target.");
-        if (currentContext.IsScreen)
+        if (currentContext.IsScreen && OffscreenBuffer == null)
             return EnsureDepthView(ref screenDepthView, backBuffer);
-        var target = GetTexture(currentContext.Image);
+        var target = GetTexture(currentContext.IsScreen ? OffscreenBuffer : currentContext.Image);
         if (target.Owner != this || !target.IsRenderTarget || target.IsDisposed)
             throw new InvalidOperationException("Static meshes require a live render target from this graphics device.");
         return EnsureDepthView(ref target.DepthView, HasHandle(target.MultisampleTexture) ? target.MultisampleTexture : target.Texture);
     }
 
+    private DxgiFormat DepthFormat => Level9 ? DxgiFormat.FormatD16Unorm : DxgiFormat.FormatD32Float;
+
     private ComPtr<ID3D11DepthStencilView> EnsureDepthView(ref ComPtr<ID3D11DepthStencilView> view, ComPtr<ID3D11Texture2D> target)
     {
         if (HasHandle(view)) return view;
         Texture2DDesc description = target.GetDescription();
-        description.Format = DxgiFormat.FormatD32Float;
+        description.Format = DepthFormat;
         description.MipLevels = 1;
         description.ArraySize = 1;
         description.Usage = Usage.Default;
@@ -276,8 +342,8 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
     private void EnsureMeshPipeline()
     {
         if (HasHandle(meshConstants)) return;
-        var vs = D3D11MeshShaderBytecode.MeshVertexShader;
-        var ps = D3D11MeshShaderBytecode.MeshPixelShader;
+        var vs = Level9 ? D3D11MeshShaderBytecodeLevel91.MeshVertexShader : D3D11MeshShaderBytecode.MeshVertexShader;
+        var ps = Level9 ? D3D11MeshShaderBytecodeLevel91.MeshPixelShader : D3D11MeshShaderBytecode.MeshPixelShader;
         try
         {
             fixed (byte* vertex = vs, pixel = ps, position = "POSITION\0"u8, uv = "TEXCOORD\0"u8, normal = "NORMAL\0"u8, color = "COLOR\0"u8)
@@ -299,7 +365,7 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
                 AddressW = TextureAddressMode.Wrap,
-                ComparisonFunc = ComparisonFunc.Always,
+                ComparisonFunc = Level9 ? ComparisonFunc.Never : ComparisonFunc.Always,
                 MaxAnisotropy = 1,
                 MaxLOD = float.MaxValue
             };
@@ -440,6 +506,7 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
         public readonly int DynamicVertexCount = dynamicVertexCount;
         public readonly D3D11GraphicsDriver Owner = owner;
         public readonly uint IndexCount = indexCount;
+        public uint[] ExpandedIndices;
         public ComPtr<ID3D11Buffer> Vertices;
         public ComPtr<ID3D11Buffer> Indices;
 

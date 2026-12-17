@@ -14,7 +14,9 @@ namespace WindEngine.Build
             {
                 ("Direct3D11", "D3D11ShaderBytecode", "5_0", "Batch"),
                 ("Direct3D11", "D3D11ShaderBytecodeSm4", "4_0", "Batch"),
+                ("Direct3D11", "D3D11ShaderBytecodeLevel91", "4_0_level_9_1", "Batch"),
                 ("Direct3D11", "D3D11MeshShaderBytecode", "4_0", "Mesh"),
+                ("Direct3D11", "D3D11MeshShaderBytecodeLevel91", "4_0_level_9_1", "Mesh"),
                 ("Direct3D9", "D3D9MeshShaderBytecode", "2_0", "Mesh"),
                 ("Direct3D12", "D3D12ShaderBytecode", "5_0", "Batch"),
                 ("Direct3D12", "D3D12MeshShaderBytecode", "5_0", "Mesh")
@@ -32,10 +34,13 @@ namespace WindEngine.Build
                     ("vs", "VSMain", shader + "VertexShader"),
                     ("ps", "PSMain", shader + "PixelShader")
                 ];
-                if (shader == "Mesh")
+                if (profile == "4_0_level_9_1")
+                    source = "#define WIND_LEVEL_9 1\n" + source;
+                else if (shader == "Mesh")
+                {
                     stages.Add(("vs", "VSSkinned", "SkinnedVertexShader"));
-                if (shader == "Mesh")
                     stages.Add(("vs", "VSInstanced", "InstancedVertexShader"));
+                }
                 foreach ((string stage, string entry, string name) in stages)
                 {
                     ShaderFlags flags = ShaderFlags.OptimizationLevel3 | ShaderFlags.PackMatrixRowMajor;

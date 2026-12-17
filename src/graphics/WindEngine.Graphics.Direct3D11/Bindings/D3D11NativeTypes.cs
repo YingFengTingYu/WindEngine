@@ -14,6 +14,7 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
         FormatR32G32Float = 16,
         FormatR8G8B8A8Unorm = 28,
         FormatD32Float = 40,
+        FormatD16Unorm = 55,
         FormatR32Uint = 42,
         FormatR16Uint = 57,
         FormatBC1Unorm = 71,
@@ -54,6 +55,9 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
 
     internal enum D3DFeatureLevel
     {
+        Level91 = 0x9100,
+        Level92 = 0x9200,
+        Level93 = 0x9300,
         Level100 = 0xA000,
         Level101 = 0xA100,
         Level110 = 0xB000
@@ -64,6 +68,7 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
     {
         Texture2D = 0x20,
         ShaderSample = 0x200,
+        Mip = 0x1000,
         MultisampleResolve = 0x40000
     }
 
@@ -166,6 +171,7 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
 
     internal enum ComparisonFunc
     {
+        Never = 1,
         Always = 8
     }
 

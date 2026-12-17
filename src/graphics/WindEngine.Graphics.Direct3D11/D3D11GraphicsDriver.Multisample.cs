@@ -27,7 +27,7 @@ public sealed unsafe partial class D3D11GraphicsDriver
         if (this.device.CheckFormatSupport(format, ref support) < 0 ||
             ((FormatSupport)support & FormatSupport.MultisampleResolve) == 0 ||
             !SupportsMultisampling(format, samples) ||
-            !SupportsMultisampling(DxgiFormat.FormatD32Float, samples))
+            !SupportsMultisampling(DepthFormat, samples))
             return null;
 
         var description = new Texture2DDesc
@@ -62,7 +62,9 @@ public sealed unsafe partial class D3D11GraphicsDriver
             this.ownedTextures.Add(resolved);
             return image;
         }
-        catch (Exception error) when (error.HResult == unchecked((int)0x887a0004)) // DXGI_ERROR_UNSUPPORTED
+        // Some 10Level9 drivers advertise the sample count but reject the attachment combination.
+        catch (Exception error) when (error.HResult == unchecked((int)0x887a0004) ||
+            Level9 && error.HResult == unchecked((int)0x80070057)) // DXGI_ERROR_UNSUPPORTED or E_INVALIDARG
         {
             resolved?.ReleaseNativeResources();
             return null;

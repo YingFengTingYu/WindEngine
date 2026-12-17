@@ -15,6 +15,13 @@ internal static class LegacyReadback
             (layout != new TextureAllocation(FeatureSupport.Emulated, 8, 4) ||
              caps.Geometry.Submission != GeometrySubmission.UserPrimitives || caps.Geometry.MaxPrimitivesPerBatch != 1))
             throw new Exception("D3D9 compatibility limits were ignored.");
+        VerifyDrawing(context);
+    }
+
+    public static void VerifyDrawing(RenderContext context)
+    {
+        var driver = context.GraphicsDriver;
+        var caps = context.Capabilities;
         Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend}: {caps.Geometry}, {caps.Textures}, {caps.Targets}");
         using var image = driver.CreateImage(5, 3);
         int[] pattern = Enumerable.Range(0, 15).Select(i => unchecked((int)0xff000000) | i * 0x101010).ToArray();
@@ -31,6 +38,7 @@ internal static class LegacyReadback
         driver.FlushDraws();
         if (target != null)
         {
+            Console.WriteLine($"Scene samples {target.RequestedSampleCount} -> {target.ActualSampleCount}");
             driver.GetImageData(target, pixels);
             if (!pixels.SequenceEqual(pattern)) throw new Exception("NPOT sample mismatch: " + string.Join(",", pixels));
             using var second = driver.CreateRenderTarget(5, 3);

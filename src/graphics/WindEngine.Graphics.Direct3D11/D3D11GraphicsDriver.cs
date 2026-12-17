@@ -30,7 +30,7 @@ namespace WindEngine.Graphics.Direct3D11
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -86,6 +86,7 @@ namespace WindEngine.Graphics.Direct3D11
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
         private D3DFeatureLevel selectedFeatureLevel;
+        private bool fullNpot;
         private bool supportsBc7Textures;
         private bool commonPipelineStateBound;
         private nuint appliedVertexShader;
@@ -149,15 +150,33 @@ namespace WindEngine.Graphics.Direct3D11
         public int PreferredBackBufferHeight { get; private set; } = 600;
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
-        public bool SupportsRenderEffects => HasHandle(this.batchPixelShader);
-        public int MaxAssetTextureWidth => selectedFeatureLevel >= D3DFeatureLevel.Level110 ? 16384 : 8192;
+        private bool Level9 => selectedFeatureLevel < D3DFeatureLevel.Level100;
+        GraphicsProfile IGraphicsProfileSource.Profile => new(
+            fullNpot ? FeatureSupport.Native : FeatureSupport.Limited,
+            ShaderPipeline: true, MaxPrimitivesPerBatch: MaxIndices / 3);
+        public bool SupportsRenderEffects => !Level9 && HasHandle(this.batchPixelShader);
+        public int MaxAssetTextureWidth => selectedFeatureLevel switch
+        {
+            D3DFeatureLevel.Level91 or D3DFeatureLevel.Level92 => 2048,
+            D3DFeatureLevel.Level93 => 4096,
+            D3DFeatureLevel.Level100 or D3DFeatureLevel.Level101 => 8192,
+            _ => 16384
+        };
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
-        public int MaxColorTargets => 8;
+        public int MaxColorTargets => selectedFeatureLevel switch
+        {
+            D3DFeatureLevel.Level91 or D3DFeatureLevel.Level92 => 1,
+            D3DFeatureLevel.Level93 => 4,
+            _ => 8
+        };
         private Image[] effectTextures = [];
         internal uint EffectFeatureVersion => selectedFeatureLevel switch
         {
             D3DFeatureLevel.Level110 => 1100,
             D3DFeatureLevel.Level101 => 1010,
+            D3DFeatureLevel.Level93 => 930,
+            D3DFeatureLevel.Level92 => 920,
+            D3DFeatureLevel.Level91 => 910,
             _ => 1000
         };
         public string SelectedFeatureLevel => FormatFeatureLevel(this.selectedFeatureLevel);
@@ -244,10 +263,17 @@ namespace WindEngine.Graphics.Direct3D11
 
         public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
         {
+            if (mips.Count == 0) return false;
+            var first = mips[0];
+            if (first.Width < 1 || first.Height < 1 || first.Width > MaxAssetTextureWidth || first.Height > MaxAssetTextureHeight)
+                return false;
+            bool mipmapped = mips.Count > 1;
+            if (!fullNpot && mipmapped && (!int.IsPow2(first.Width) || !int.IsPow2(first.Height)))
+                return false;
             var format = AssetFormat(encoding);
             if (format == default || encoding.StartsWith("bc", StringComparison.Ordinal) &&
-                (mips[0].Width % 4 != 0 || mips[0].Height % 4 != 0)) return false;
-            return host.IsRenderThread ? SupportsTextureFormat(format) : InvokeOnD3D11Thread(() => SupportsTextureFormat(format));
+                (first.Width % 4 != 0 || first.Height % 4 != 0)) return false;
+            return host.IsRenderThread ? SupportsTextureFormat(format, mipmapped) : InvokeOnD3D11Thread(() => SupportsTextureFormat(format, mipmapped));
         }
 
         public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
@@ -727,7 +753,10 @@ namespace WindEngine.Graphics.Direct3D11
                 "11" or "11_0" or "fl11" or "fl11_0" => D3DFeatureLevel.Level110,
                 "10_1" or "fl10_1" => D3DFeatureLevel.Level101,
                 "10" or "10_0" or "fl10" or "fl10_0" => D3DFeatureLevel.Level100,
-                _ => throw new InvalidOperationException($"Unsupported PVZ_D3D11_MAX_FEATURE_LEVEL value '{configuredLevel}'. Use 11_0, 10_1, or 10_0.")
+                "9_3" or "fl9_3" => D3DFeatureLevel.Level93,
+                "9_2" or "fl9_2" => D3DFeatureLevel.Level92,
+                "9_1" or "fl9_1" => D3DFeatureLevel.Level91,
+                _ => throw new InvalidOperationException($"Unsupported PVZ_D3D11_MAX_FEATURE_LEVEL value '{configuredLevel}'. Use 11_0, 10_1, 10_0, 9_3, 9_2, or 9_1.")
             };
         }
 
@@ -738,11 +767,14 @@ namespace WindEngine.Graphics.Direct3D11
                 D3DFeatureLevel.Level110 => "11.0",
                 D3DFeatureLevel.Level101 => "10.1",
                 D3DFeatureLevel.Level100 => "10.0",
+                D3DFeatureLevel.Level93 => "9.3",
+                D3DFeatureLevel.Level92 => "9.2",
+                D3DFeatureLevel.Level91 => "9.1",
                 _ => $"0x{(uint)featureLevel:X4}"
             };
         }
 
-        private bool SupportsTextureFormat(DxgiFormat format)
+        private bool SupportsTextureFormat(DxgiFormat format, bool mipmapped = false)
         {
             uint support = 0;
             if (this.device.CheckFormatSupport(format, ref support) < 0)
@@ -751,6 +783,7 @@ namespace WindEngine.Graphics.Direct3D11
             }
 
             FormatSupport requiredSupport = FormatSupport.Texture2D | FormatSupport.ShaderSample;
+            if (mipmapped) requiredSupport |= FormatSupport.Mip;
             return ((FormatSupport)support & requiredSupport) == requiredSupport;
         }
 
@@ -772,19 +805,19 @@ namespace WindEngine.Graphics.Direct3D11
         private void CreateDeviceResources(nint coreWindow, bool useWarp)
         {
             D3DFeatureLevel maximumFeatureLevel = GetMaximumFeatureLevel();
-            D3DFeatureLevel* featureLevels = stackalloc D3DFeatureLevel[3];
+            // CoreWindow cannot fall back to the Win32 D3D9 driver. Preserve the desktop minimum
+            // unless an explicit diagnostic cap requests the downlevel pipeline.
+            bool allowLevel9 = coreWindow != 0 || maximumFeatureLevel < D3DFeatureLevel.Level100;
+            ReadOnlySpan<D3DFeatureLevel> candidates =
+            [
+                D3DFeatureLevel.Level110, D3DFeatureLevel.Level101, D3DFeatureLevel.Level100,
+                D3DFeatureLevel.Level93, D3DFeatureLevel.Level92, D3DFeatureLevel.Level91
+            ];
+            D3DFeatureLevel* featureLevels = stackalloc D3DFeatureLevel[candidates.Length];
             uint featureLevelCount = 0;
-            if (maximumFeatureLevel >= D3DFeatureLevel.Level110)
-            {
-                featureLevels[featureLevelCount++] = D3DFeatureLevel.Level110;
-            }
-
-            if (maximumFeatureLevel >= D3DFeatureLevel.Level101)
-            {
-                featureLevels[featureLevelCount++] = D3DFeatureLevel.Level101;
-            }
-
-            featureLevels[featureLevelCount++] = D3DFeatureLevel.Level100;
+            foreach (var level in candidates)
+                if (level <= maximumFeatureLevel && (allowLevel9 || level >= D3DFeatureLevel.Level100))
+                    featureLevels[featureLevelCount++] = level;
             IDXGISwapChain* nativeSwapChain = null;
             ID3D11Device* nativeDevice = null;
             ID3D11DeviceContext* nativeContext = null;
@@ -827,8 +860,9 @@ namespace WindEngine.Graphics.Direct3D11
             }
 
             this.selectedFeatureLevel = createdFeatureLevel;
+            fullNpot = !Level9 || device.SupportsFullNpot();
             this.supportsBc7Textures = SupportsTextureFormat(DxgiFormat.FormatBC7Unorm);
-            Debug.Log(DebugType.Info, $"[D3D11] Created {(useWarp ? "WARP" : "hardware")} device at feature level {SelectedFeatureLevel}; shaders={(this.selectedFeatureLevel >= D3DFeatureLevel.Level110 ? "SM5" : "SM4")}; BC7={this.supportsBc7Textures}.");
+            Debug.Log(DebugType.Info, $"[D3D11] Created {(useWarp ? "WARP" : "hardware")} device at feature level {SelectedFeatureLevel}; shaders={(this.selectedFeatureLevel >= D3DFeatureLevel.Level110 ? "SM5" : Level9 ? "SM4 level_9_1" : "SM4")}; BC7={this.supportsBc7Textures}.");
             if (HasHandle(swapChain)) CreateBackBufferView();
             else OffscreenBuffer = CreateRenderTarget(Math.Max(1, BackBufferWidth), Math.Max(1, BackBufferHeight));
             CreatePipelineResources();
@@ -860,6 +894,12 @@ namespace WindEngine.Graphics.Direct3D11
             {
                 batchVsBytes = D3D11ShaderBytecode.BatchVertexShader.ToArray();
                 batchPsBytes = D3D11ShaderBytecode.BatchPixelShader.ToArray();
+            }
+            else if (Level9)
+            {
+                // The level_9_1 batch pair runs on all three 10Level9 feature levels.
+                batchVsBytes = D3D11ShaderBytecodeLevel91.BatchVertexShader;
+                batchPsBytes = D3D11ShaderBytecodeLevel91.BatchPixelShader;
             }
             else
             {
@@ -963,7 +1003,7 @@ namespace WindEngine.Graphics.Direct3D11
                 AddressU = TextureAddressMode.Clamp,
                 AddressV = TextureAddressMode.Clamp,
                 AddressW = TextureAddressMode.Clamp,
-                ComparisonFunc = ComparisonFunc.Always,
+                ComparisonFunc = Level9 ? ComparisonFunc.Never : ComparisonFunc.Always,
                 MaxAnisotropy = 1,
                 MinLOD = 0,
                 MaxLOD = float.MaxValue
@@ -995,6 +1035,8 @@ namespace WindEngine.Graphics.Direct3D11
 
         private D3D11Texture CreateTextureResource(int width, int height, DxgiFormat format, bool renderTarget, bool compressed, int mipCount = 1, SubresourceData* initial = null, bool resolveDestination = false, bool storage = false)
         {
+            if (width > MaxAssetTextureWidth || height > MaxAssetTextureHeight)
+                throw new NotSupportedException($"D3D11 FL {SelectedFeatureLevel} cannot allocate a {width}x{height} texture.");
             bool createRenderView = renderTarget && !resolveDestination;
             Texture2DDesc description = new()
             {

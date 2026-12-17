@@ -41,6 +41,7 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
 #else
     public GraphicsHost()
     {
+        if (Environment.GetCommandLineArgs().Contains("--offscreen")) return;
         WindowHandle = CreateWindowExW(0, "STATIC", "RenderEffectBlend", 0x80000000, 0, 0,
             DisplayWidth, DisplayHeight, 0, 0, 0, 0);
         if (WindowHandle == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -64,7 +65,10 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
         null or "DIRECT3D9" => new D3D9GraphicsDriver(this),
         var backend => throw new ArgumentException($"Unknown graphics backend {backend}.")
     };
-    public void Dispose() => DestroyWindow(WindowHandle);
+    public void Dispose()
+    {
+        if (WindowHandle != 0) DestroyWindow(WindowHandle);
+    }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern nint CreateWindowExW(uint exStyle, string className, string title, uint style,

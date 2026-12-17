@@ -43,7 +43,12 @@ float4 PSMain(PixelInput input) : SV_Target
     {
         // Atlas pages have no periodic gutter or isolated mip chain for arbitrary image views.
         float2 local = clamp(frac(input.TexCoord) * UvOffsetScale.zw, Sampling.yz, UvOffsetScale.zw - Sampling.yz);
+#ifdef WIND_LEVEL_9
+        // Downlevel pixel shaders lack SampleLevel. Bias the atlas sample to its base level.
+        texel = SourceTexture.SampleBias(SourceSampler, UvOffsetScale.xy + local, -16.0);
+#else
         texel = SourceTexture.SampleLevel(SourceSampler, UvOffsetScale.xy + local, 0);
+#endif
     }
     else
     {

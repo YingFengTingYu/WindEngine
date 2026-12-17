@@ -29,6 +29,7 @@
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D12/WindEngine.Graphics.Direct3D12.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D11/WindEngine.Graphics.Direct3D11.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D8/WindEngine.Graphics.Direct3D8.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">

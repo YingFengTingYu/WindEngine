@@ -82,7 +82,7 @@ public sealed class GraphicsMemory
         {
             "gxm" => 80L,
             "xna" => 32L,
-            "d3d9" or "opengles" or "webgl" => 128L,
+            "d3d8" or "d3d9" or "opengles" or "webgl" => 128L,
             _ => 256L
         }) << 20;
         RefreshDeviceMemory();

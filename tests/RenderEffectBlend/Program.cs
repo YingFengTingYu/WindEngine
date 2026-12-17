@@ -32,14 +32,20 @@ if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
 }
 #endif
 #if WINDOWS
+if (requestedApi == "Direct3D8" && args.Contains("--process"))
+{
+    D3D8Readback.CheckProcess();
+    return;
+}
 if (requestedApi == "Direct3D11" && args.Contains("--fl9"))
 {
     using var downlevelHost = new GraphicsHost();
     D3D11Level9Readback.Run(downlevelHost, RunMeshChecks);
     return;
 }
-if (requestedApi is "OpenGL" or "Vulkan")
+if (requestedApi is "OpenGL" or "Vulkan" || requestedApi == "Direct3D8" && args.Contains("--host"))
 {
+    if (requestedApi == "Direct3D8" && args.Length == 2) checks = LegacyReadback.VerifyDrawing;
     var requested = Enum.Parse<GraphicsBackend>(args[0]);
     var options = new WindEngine.Platforms.Windows.WindowOptions("Render effect test", Path.GetTempPath(), 64, 32, Backend: requested, EnableAudio: false);
     using var windows = new WindEngine.Platforms.Windows.WindowsHost(options);
@@ -50,6 +56,14 @@ if (requestedApi is "OpenGL" or "Vulkan")
 #if WINDOWS || MACOS || IOS
 using var host = new GraphicsHost();
 using var standalone = new RenderContext(host.CreateDriver());
+#if WINDOWS
+if (standalone.GraphicsDriver is WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver &&
+    args.Skip(1).All(a => a is "--legacy" or "--16bit" or "--no-targets"))
+{
+    D3D8Readback.Run(standalone, host, args.Contains("--legacy"), args.Contains("--16bit"), args.Contains("--no-targets"));
+    return;
+}
+#endif
 checks(standalone);
 #endif
 

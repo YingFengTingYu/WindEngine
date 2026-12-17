@@ -15,6 +15,11 @@ namespace ILBackport.Desktop
 
         public static bool TryLoad(string name, out IntPtr module)
         {
+            if (name == System.IO.Path.Combine(Environment.SystemDirectory, "d3d8.dll"))
+            {
+                module = LoadLibraryW(name);
+                return module != IntPtr.Zero;
+            }
             if (name != "d3d9.dll" && name != "xinput1_4.dll" && name != "xinput1_3.dll" && name != "xinput9_1_0.dll")
                 throw new NotSupportedException(name);
             module = LoadLibraryW(System.IO.Path.Combine(Environment.SystemDirectory, name));

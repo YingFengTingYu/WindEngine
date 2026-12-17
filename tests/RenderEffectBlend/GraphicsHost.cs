@@ -4,6 +4,7 @@ using WindEngine.Graphics.Metal;
 #else
 using WindEngine.Graphics.Direct3D11;
 using WindEngine.Graphics.Direct3D12;
+using WindEngine.Graphics.Direct3D8;
 using WindEngine.Graphics.Direct3D9;
 #endif
 using WindEngine.Graphics.Rendering;
@@ -48,7 +49,7 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     }
 
     public nint WindowHandle { get; }
-    public int BackBufferWidth => DisplayWidth;
+    public int BackBufferWidth { get; set; } = 64;
     public int BackBufferHeight => DisplayHeight;
     public bool IsRenderThread => true;
     public void InvokeOnRenderThread(Action action) => action();
@@ -57,6 +58,7 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     {
         "DIRECT3D11" => new D3D11GraphicsDriver(this, 0, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
         "DIRECT3D12" => new D3D12GraphicsDriver(this),
+        "DIRECT3D8" => CreateD3D8(Environment.GetCommandLineArgs()),
         "DIRECT3D9" when Environment.GetCommandLineArgs().Contains("--legacy") =>
             new D3D9GraphicsDriver(this, new D3D9CompatibilityOptions
             {
@@ -65,6 +67,15 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
         null or "DIRECT3D9" => new D3D9GraphicsDriver(this),
         var backend => throw new ArgumentException($"Unknown graphics backend {backend}.")
     };
+    private D3D8GraphicsDriver CreateD3D8(string[] args)
+    {
+        bool legacy = args.Contains("--legacy");
+        return new D3D8GraphicsDriver(this, new D3D8CompatibilityOptions
+        {
+            ForcePowerOfTwo = legacy, DisableVertexBuffers = legacy, DisableRenderTargets = args.Contains("--no-targets"),
+            MaxPrimitivesPerBatch = legacy ? 1 : int.MaxValue, Force16BitTextures = args.Contains("--16bit")
+        });
+    }
     public void Dispose()
     {
         if (WindowHandle != 0) DestroyWindow(WindowHandle);

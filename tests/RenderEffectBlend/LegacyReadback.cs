@@ -11,10 +11,10 @@ internal static class LegacyReadback
         if (!caps.Pipeline.FixedFunction || caps.Pipeline.RenderEffects || caps.Mesh.StaticMesh)
             throw new Exception("Expected a fixed-function 2D device.");
         var layout = caps.QueryTexture(5, 3);
-        if (driver.RenderDevice.RenderEffectBackend == "d3d9" &&
+        if (driver.RenderDevice.RenderEffectBackend is "d3d9" or "d3d8" &&
             (layout != new TextureAllocation(FeatureSupport.Emulated, 8, 4) ||
              caps.Geometry.Submission != GeometrySubmission.UserPrimitives || caps.Geometry.MaxPrimitivesPerBatch != 1))
-            throw new Exception("D3D9 compatibility limits were ignored.");
+            throw new Exception("Direct3D compatibility limits were ignored.");
         VerifyDrawing(context);
     }
 

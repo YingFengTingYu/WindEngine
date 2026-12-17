@@ -7,11 +7,12 @@
         <_LegacyStage>$(_LegacyRoot)artifacts/windows-legacy</_LegacyStage>
         <!-- WindEngine.Build consumes these settings when its NuGet targets are imported. -->
         <WindEngineAppIconPlatform Condition="'$(WindEngineAppIconPlatform)' == ''">windows</WindEngineAppIconPlatform>
-        <!-- Keep mouse coordinates and the D3D9 back buffer in device pixels on high DPI desktops. -->
+        <!-- Keep mouse coordinates and the Direct3D back buffer in device pixels on high DPI desktops. -->
         <ApplicationManifest Condition="'$(OutputType)' == 'WinExe' and '$(ApplicationManifest)' == '' and '$(NoWin32Manifest)' != 'true'">$(MSBuildThisFileDirectory)Windows.Legacy.manifest</ApplicationManifest>
         <!-- Only the conversion inputs use Release. Debug emits a shared Span temporary in ClipTriangles. -->
         <_LegacySupport>$(_LegacyStage)/bin/ILBackport.Desktop/release/ILBackport.Desktop.dll</_LegacySupport>
         <WindEngineLegacyLibraries>$(_LegacyStage)/bin/WindEngine.Graphics.Direct3D9/ilbackport/release/net35/WindEngine.Graphics.Direct3D9</WindEngineLegacyLibraries>
+        <WindEngineLegacyD3D8Libraries>$(_LegacyStage)/bin/WindEngine.Graphics.Direct3D8/ilbackport/release/net35/WindEngine.Graphics.Direct3D8</WindEngineLegacyD3D8Libraries>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="$(_LegacyPlatform)" Condition="'$(MSBuildProjectFullPath)' != '$(_LegacyPlatform)'" />
@@ -20,6 +21,7 @@
               Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Reference Include="WindEngine" HintPath="$(WindEngineLegacyLibraries)/WindEngine.dll" Private="true" />
         <Reference Include="WindEngine.Graphics.Direct3D9" HintPath="$(WindEngineLegacyLibraries)/WindEngine.Graphics.Direct3D9.dll" Private="true" />
+        <Reference Include="WindEngine.Graphics.Direct3D8" HintPath="$(WindEngineLegacyD3D8Libraries)/WindEngine.Graphics.Direct3D8.dll" Private="true" />
         <Reference Include="ILBackport.Desktop" HintPath="$(WindEngineLegacyLibraries)/ILBackport.Desktop.dll" Private="true" />
         <Reference Include="ZstdSharp" HintPath="$(WindEngineLegacyLibraries)/ZstdSharp.dll" Private="true" />
         <Reference Include="StbImageSharp" HintPath="$(WindEngineLegacyLibraries)/StbImageSharp.dll" Private="true" />
@@ -52,9 +54,12 @@
         <Error Condition="'$(OS)' != 'Windows_NT'" Text="The Windows.Legacy backend requires Windows with .NET Framework 3.5." />
         <Exec WorkingDirectory="$(_LegacyRoot)" StdOutEncoding="UTF-8" StdErrEncoding="UTF-8"
               Command="dotnet build &quot;$(MSBuildThisFileDirectory)Support/ILBackport.Desktop.csproj&quot; -c Release --artifacts-path &quot;$(_LegacyStage)&quot;" />
+        <ItemGroup>
+            <_LegacyRenderer Include="WindEngine.Graphics.Direct3D9;WindEngine.Graphics.Direct3D8" />
+        </ItemGroup>
         <Exec WorkingDirectory="$(_LegacyRoot)" StdOutEncoding="UTF-8" StdErrEncoding="UTF-8"
-              Command="dotnet build src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj -c Release -t:Build,RequireWindowsLegacyConverter --artifacts-path &quot;$(_LegacyStage)&quot; &quot;-p:CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileDirectory)Backport/Convert.targets&quot; &quot;-p:WindEngineLegacySupport=$(_LegacySupport)&quot;" />
-        <Error Condition="!Exists('$(WindEngineLegacyLibraries)/build.json')" Text="The converted Direct3D9 output manifest is missing." />
+              Command="dotnet build src/graphics/%(_LegacyRenderer.Identity)/%(_LegacyRenderer.Identity).csproj -c Release -t:Build,RequireWindowsLegacyConverter --artifacts-path &quot;$(_LegacyStage)&quot; &quot;-p:CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileDirectory)Backport/Convert.targets&quot; &quot;-p:WindEngineLegacySupport=$(_LegacySupport)&quot;" />
+        <Error Condition="!Exists('$(_LegacyStage)/bin/%(_LegacyRenderer.Identity)/ilbackport/release/net35/%(_LegacyRenderer.Identity)/build.json')" Text="The converted %(_LegacyRenderer.Identity) output manifest is missing." />
         <Error Condition="!Exists('$(_LegacyStage)/bin/WindEngine/release_net10.0/licenses/Noto/NotoSansCJK-OFL.txt')" Text="Missing Core license notices." />
         <ItemGroup>
             <_CoreNotice Include="$(_LegacyStage)/bin/WindEngine/release_net10.0/licenses/**/*" />

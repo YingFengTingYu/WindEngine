@@ -43,15 +43,15 @@ internal static class TextureReadback
                 driver.GetImageData(output, pixels);
                 Check(pixels, fixture, target);
 #if WINDOWS
-                if (driver is WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver)
+                if (driver is WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver or WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver)
                 {
-                    // D3D9 also exposes locked, pitched BC rows to the CPU decoder.
+                    // Both drivers expose locked, pitched BC rows to the CPU decoder.
                     driver.GetImageData(texture, pixels);
                     Check(pixels, fixture, target);
                     var prefix = new int[6];
                     driver.GetImageData(texture, prefix);
                     if (!prefix.AsSpan().SequenceEqual(pixels.AsSpan(0, 6)))
-                        throw new Exception("D3D9 partial readback changed the pixel order.");
+                        throw new Exception("Direct3D partial readback changed the pixel order.");
 
                     // A partial edit promotes the compressed texture. Untouched texels must survive.
                     int[] edited = new int[32];
@@ -59,7 +59,7 @@ internal static class TextureReadback
                     driver.SetImageData(texture, new Rect(1, 0, 1, 1), new[] { pixels[1] });
                     driver.GetImageData(texture, edited);
                     if (!pixels.AsSpan().SequenceEqual(edited))
-                        throw new Exception("D3D9 promotion changed pixels outside the edit.");
+                        throw new Exception("Direct3D promotion changed pixels outside the edit.");
                 }
 #endif
                 Console.WriteLine($"PASS {fixture} -> {target}, native upload and readback");

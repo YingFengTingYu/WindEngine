@@ -13,6 +13,7 @@ namespace WindEngine.Graphics.Rendering
         WebGPU,
         Direct3D11,
         Deko3d,
-        Gxm
+        Gxm,
+        Direct3D8
     }
 }

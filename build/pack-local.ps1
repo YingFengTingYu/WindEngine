@@ -34,7 +34,7 @@ if (!$Version) {
 $feed = Join-Path $repoRoot 'artifacts/packages'
 New-Item -ItemType Directory -Path $feed -Force | Out-Null
 $projects = @('src/WindEngine/WindEngine.csproj')
-$backends = @('Direct3D9', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'WebGPU', 'Deko3d')
+$backends = @('Direct3D8', 'Direct3D9', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'WebGPU', 'Deko3d')
 # Accept both the short platform selectors and the full Homebrew project suffixes.
 $Platforms = @($Platforms | ForEach-Object {
     if ($_ -in 'Switch', 'Vita') { "$_.Homebrew" } else { $_ }

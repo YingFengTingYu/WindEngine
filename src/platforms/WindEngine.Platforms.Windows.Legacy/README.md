@@ -1,6 +1,15 @@
 # Windows.Legacy
 
-这个实验宿主面向 Windows 上的 .NET Framework 3.5。WinForms 负责窗口、键鼠和消息循环，WindEngine 自带的 Direct3D9 驱动负责纹理、混合、渲染目标和呈现。宿主编译成 AnyCPU，应用程序选择 x86 或 x64。
+这个实验宿主面向 Windows 上的 .NET Framework 3.5。WinForms 负责窗口、键鼠和消息循环，默认用 Direct3D9 绘制。宿主编译成 AnyCPU，应用程序选择 x86 或 x64。
+
+[Direct3D8 固定管线 2D](../../../docs/wiki/图形后端.md#windenginegraphicsdirect3d8) 仅支持 x86 进程。将应用编译为 x86 后，可以用下面的构造函数选择它。传入 `GraphicsBackend.Auto` 时，x86 宿主会先尝试 Direct3D9，初始化失败再试 Direct3D8。x64 进程显式指定 Direct3D8 时，构造函数抛出 `PlatformNotSupportedException`。
+
+```csharp
+using WindEngine.Graphics.Rendering;
+using WindEngine.Platforms.Windows.Legacy;
+
+using var host = new WindowsLegacyHost("Game", 800, 600, GraphicsBackend.Direct3D8);
+```
 
 ## 从源码构建
 
@@ -100,13 +109,13 @@ static class Program
 
 ## 转换范围
 
-- 构建只在隔离的 `artifacts/windows-legacy` 目录启用降级。先生成桌面互操作辅助库，再构建 .NET 10 Core 和 Direct3D9。用还原得到的 StbImageSharp 和 StbTrueTypeSharp 原版 DLL 执行转换。应用只引用 net35 产物。常规引擎构建不会导入这些转换设置。
+- 构建只在隔离的 `artifacts/windows-legacy` 目录启用降级。先生成桌面互操作辅助库，再构建 .NET 10 Core、Direct3D9 和 Direct3D8。用还原得到的 StbImageSharp 和 StbTrueTypeSharp 原版 DLL 执行转换。应用只引用 net35 产物。常规引擎构建不会导入这些转换设置。
 - 即使应用和宿主选择 Debug，隔离的转换输入和辅助库仍使用 Release。Debug 下 `ClipTriangles` 复用了 Span 临时变量，当前降级器无法证明这种内联数组访问可以安全地改写。
 - Core 包含应用框架、资源、字体、纹理解码、Markdown 和音频。`ResourceManager` 通过降级的 ZstdSharp.Port 0.8.8 读取原版目录和 bundle。桌面转换直接采用现代构建还原的 net9.0 DLL，按 CLR 2 的能力保留标量路径。现代程序仍运行原版硬件加速路径。更新包版本时要复核编码方法的 CLR 2 x64 JIT 优化例外。
 - 构建转换 NLayer、Markdig、System.Text.Json 和 System.IO.Pipelines 等原库。后两者保留 net462 版本的全部方法，System.Memory 4.6.3 保留共享类型以外的公开 API 及其依赖。Span、Memory 等共享类型由 Legacy.dll 提供。已验证 JSON DOM、源生成元数据、简单对象反射序列化、异步流和管道往返。其他反射场景和自定义转换器仍需逐项测试。
 - `InferNativeInlineBorrows` 按 IL 自动检查同步借用。转换报告的 `InlineBorrows` 列出借用点、追踪的调用参数和返回的别名。借用链中出现无法验证的地址保存或外部调用时构建失败。
 - Core 启用 `LowerSpanReturns`。降级后的 56 个内联数组方法和一个通用只读视图方法保留名称，返回托管引用，长度通过 out 参数传出。现代调用方随库转换时可使用已验证的下标、切片、长度、判空及直接转交模式。直接编写 net35 代码可用 `ref var first = ref vertices.AsSpan(out int length)`，只读版返回 `ref readonly`。这些方法的二进制签名有变化。局部变量逃逸、未经验证的转交和裸指针捕获会导致转换失败。
-- CLR 2 保留受支持的原生指针、栈分配和 Direct3D9 COM 调用。仅使用可信输入和匹配版本的辅助库。桌面支持代码处理系统 d3d9.dll 的装载，带行距的回读使用引擎原版解码器。
+- CLR 2 保留受支持的原生指针、栈分配和 Direct3D COM 调用。仅使用可信输入和匹配版本的辅助库。桌面支持代码从系统目录装载所选的 `d3d9.dll` 或 `d3d8.dll`，带行距的回读使用引擎原版解码器。
 - 支持最多四个 XInput 手柄，使用系统目录中的 XInput 1.4、1.3 或 9.1.0。保持设备槽位，断开或失焦时停止震动。没有 XInput 时仍可用键鼠。未接入 DirectInput 和厂商 HID 驱动。
 - 在支持 `WM_TOUCH` 的系统上接收多点触摸并过滤触摸产生的兼容鼠标消息。注册失败时保留系统的鼠标模拟。
 - 文本输入使用 IMM32 读取预编辑与上屏文本，按引擎提供的光标位置请求候选窗定位。输入法可能自行选择显示位置。窗口测试用合成消息和模拟预编辑数据检查事件顺序，未覆盖具体输入法的候选窗。

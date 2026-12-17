@@ -7,7 +7,7 @@ foreach ($arch in 'x86', 'x64') {
     dotnet build "$PSScriptRoot/WindowsLegacySmoke.csproj" -c Release "-p:PlatformTarget=$arch" --artifacts-path $stage
     if ($LASTEXITCODE) { throw "Windows.Legacy build failed for $arch" }
     $dir = "$stage/bin/WindowsLegacySmoke/release"
-    foreach ($name in 'WindEngine', 'WindEngine.Graphics.Direct3D9', 'WindEngine.Platforms.Windows.Legacy',
+    foreach ($name in 'WindEngine', 'WindEngine.Graphics.Direct3D8', 'WindEngine.Graphics.Direct3D9', 'WindEngine.Platforms.Windows.Legacy',
         'ILBackport.Desktop', 'Legacy', 'ZstdSharp', 'StbImageSharp', 'StbTrueTypeSharp',
         'NLayer', 'Markdig', 'System.Text.Json', 'System.Text.Encodings.Web', 'Microsoft.Bcl.AsyncInterfaces',
         'System.Memory', 'System.IO.Pipelines') {
@@ -30,6 +30,11 @@ foreach ($arch in 'x86', 'x64') {
         if (!(Test-Path -LiteralPath "$dir/$file")) { throw "Missing $file" }
     }
     $bits = if ($arch -eq 'x86') { 32 } else { 64 }
-    & "$dir/WindowsLegacySmoke.exe" $bits
+    $probeArgs = @($bits)
+    $system32 = if ([Environment]::Is64BitOperatingSystem) { "SysWOW64" } else { "System32" }
+    if ($arch -eq 'x86' -and (Test-Path -LiteralPath "$env:WINDIR/$system32/d3d8.dll")) {
+        $probeArgs += '--d3d8'
+    }
+    & "$dir/WindowsLegacySmoke.exe" @probeArgs
     if ($LASTEXITCODE) { throw "Windows.Legacy smoke failed for $arch" }
 }

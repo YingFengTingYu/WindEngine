@@ -4,7 +4,9 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using WindEngine.App;
 using WindEngine.App.Storage;
+using WindEngine.Graphics.Direct3D8;
 using WindEngine.Graphics.Direct3D9;
+using WindEngine.Graphics.Rendering;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Input;
@@ -128,9 +130,20 @@ internal static class Program
         Console.WriteLine("PASS simulated multi-touch and WM_CANCELMODE, hardware maximum {0}", input.MaximumTouchCount);
     }
 
-    private static void TestWindow()
+    private static void TestD3D8ProcessGuard()
     {
-        using var host = new WindowsLegacyHost(WindEngine.Generated.AppInfo.Title, 480, 288);
+        try { using var host = new WindowsLegacyHost("D3D8 guard", 320, 192, GraphicsBackend.Direct3D8); }
+        catch (PlatformNotSupportedException)
+        {
+            Console.WriteLine("PASS Windows.Legacy rejects D3D8 before window creation on x64");
+            return;
+        }
+        throw new Exception("D3D8 accepted a 64-bit process.");
+    }
+
+    private static void TestWindow(GraphicsBackend backend)
+    {
+        using var host = new WindowsLegacyHost(WindEngine.Generated.AppInfo.Title, 480, 288, backend);
         DeviceImage tile = null, panel = null;
         int shutdown = 0, updates = 0;
         int renderThread = Thread.CurrentThread.ManagedThreadId;
@@ -142,7 +155,8 @@ internal static class Program
             Check(host.Icon != null && SendMessage(host.WindowHandle, 0x7f, (IntPtr)1, IntPtr.Zero) != IntPtr.Zero,
                 "Executable icon was not assigned to the window");
             var driver = host.Context.GraphicsDriver;
-            Check(driver is D3D9GraphicsDriver && host.IsRenderThread, "Expected D3D9 on the STA thread");
+            Check((backend == GraphicsBackend.Direct3D8 ? driver is D3D8GraphicsDriver : driver is D3D9GraphicsDriver)
+                && host.IsRenderThread, "Unexpected graphics driver or thread");
             tile = driver.CreateImage(4, 4);
             panel = driver.CreateRenderTarget(320, 192);
             int[] pixels = new int[16];
@@ -217,7 +231,7 @@ internal static class Program
         };
         host.Run();
         Check(shutdown == 1 && host.Context == null && canceled && resized && host.PresentedFrames >= 6, "Shutdown");
-        Console.WriteLine("D3D9 presents={0} updates={1}", host.PresentedFrames, updates);
+        Console.WriteLine("{0} presents={1} updates={2}", backend, host.PresentedFrames, updates);
     }
 
     private static void TestFailure()
@@ -351,7 +365,9 @@ internal static class Program
             Decode();
             TestFileTransfer();
             TestGamepads();
-            TestWindow();
+            TestWindow(GraphicsBackend.Direct3D9);
+            if (IntPtr.Size != 4) TestD3D8ProcessGuard();
+            else if (Array.IndexOf(args, "--d3d8") >= 0) TestWindow(GraphicsBackend.Direct3D8);
             TestFailure();
             TestApplication();
             Console.WriteLine("PASS PNG, input, render thread, resize, texture, blend, readback and shutdown");

@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using WindEngine.App;
 using WindEngine.App.Storage;
 using GameApplication = WindEngine.App.Application;
+using WindEngine.Graphics.Direct3D8;
 using WindEngine.Graphics.Direct3D9;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
@@ -31,7 +32,8 @@ namespace WindEngine.Platforms.Windows.Legacy
         private WaveOutAudio audio;
         private bool enableAudio;
         private bool active = true;
-        private D3D9GraphicsDriver driver;
+        private readonly GraphicsBackend backend;
+        private IGraphicsDriver driver;
         private TimeSpan last;
         private MouseButtons buttons;
         private Rectangle windowedBounds;
@@ -41,7 +43,16 @@ namespace WindEngine.Platforms.Windows.Legacy
         private bool resizing, sizeChanged, inFrame, exiting, started;
 
         public WindowsLegacyHost(string title, int width, int height, int updatesPerSecond = 60, bool verticalSync = true)
+            : this(title, width, height, GraphicsBackend.Direct3D9, updatesPerSecond, verticalSync) { }
+
+        public WindowsLegacyHost(string title, int width, int height, GraphicsBackend backend,
+            int updatesPerSecond = 60, bool verticalSync = true)
         {
+            if (backend is not (GraphicsBackend.Direct3D9 or GraphicsBackend.Direct3D8 or GraphicsBackend.Auto))
+                throw new NotSupportedException("Windows.Legacy supports Direct3D9 and Direct3D8.");
+            if (backend == GraphicsBackend.Direct3D8 && IntPtr.Size != 4)
+                throw new PlatformNotSupportedException("Direct3D 8 requires an x86 process.");
+            this.backend = backend;
             if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
             Text = title;
@@ -69,7 +80,7 @@ namespace WindEngine.Platforms.Windows.Legacy
         public event Action<TimeSpan> UpdateFrame;
         public event Action<DrawingContext> DrawFrame;
         public event Action Shutdown;
-        /// <summary>Runs after drawing, before Present discards the D3D9 back buffer.</summary>
+        /// <summary>Runs after drawing, before Present discards the Direct3D back buffer.</summary>
         public event Action BeforePresent;
 
         public RenderContext Context { get; private set; }
@@ -166,7 +177,7 @@ namespace WindEngine.Platforms.Windows.Legacy
             inFrame = true;
             try
             {
-                driver = new D3D9GraphicsDriver(this);
+                driver = CreateDriver();
                 sizeChanged = false;
                 if (factory == null) Context = new RenderContext(driver);
                 else
@@ -190,6 +201,21 @@ namespace WindEngine.Platforms.Windows.Legacy
             }
             catch (Exception error) { Fail(error); }
             finally { FinishFrame(); }
+        }
+
+        private IGraphicsDriver CreateDriver()
+        {
+            if (backend == GraphicsBackend.Direct3D8) return new D3D8GraphicsDriver(this);
+            try { return new D3D9GraphicsDriver(this); }
+            catch (Exception error) when (backend == GraphicsBackend.Auto && IntPtr.Size == 4)
+            {
+                try { return new D3D8GraphicsDriver(this); }
+                catch (Exception fallback)
+                {
+                    throw new InvalidOperationException("Direct3D9 failed: " + error.Message +
+                        ". Direct3D8 also failed: " + fallback.Message, fallback);
+                }
+            }
         }
 
         private void SetCursor(CursorRequest request)
@@ -236,7 +262,8 @@ namespace WindEngine.Platforms.Windows.Legacy
                 if (sizeChanged)
                 {
                     sizeChanged = false;
-                    driver.OnClientSizeChanged();
+                    if (driver is D3D8GraphicsDriver d8) d8.OnClientSizeChanged();
+                    else ((D3D9GraphicsDriver)driver).OnClientSizeChanged();
                     app?.Resize(BackBufferWidth, BackBufferHeight, logicalWidth, logicalHeight);
                 }
                 if (app != null)
@@ -259,7 +286,8 @@ namespace WindEngine.Platforms.Windows.Legacy
                 }
                 BeforePresent?.Invoke();
                 if (IsDisposed || app?.IsDisposed == true) return;
-                driver.Present();
+                if (driver is D3D8GraphicsDriver d8Driver) d8Driver.Present();
+                else ((D3D9GraphicsDriver)driver).Present();
                 PresentedFrames++;
             }
             catch (Exception error) { Fail(error); }

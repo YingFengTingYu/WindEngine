@@ -439,7 +439,17 @@ namespace WindEngine.Graphics.OpenGL.Bindings
             return value;
         }
 
-        public string GetStringS(StringName name) => Marshal.PtrToStringUTF8((nint)GetStringNative(name)) ?? string.Empty;
+        private static string ReadGlString(nint address)
+        {
+#if WINDENGINE_WINDOWS_LEGACY
+            // GL version and extension names are ASCII.
+            return Marshal.PtrToStringAnsi(address) ?? string.Empty;
+#else
+            return Marshal.PtrToStringUTF8(address) ?? string.Empty;
+#endif
+        }
+
+        public string GetStringS(StringName name) => ReadGlString((nint)GetStringNative(name));
         public bool IsExtensionPresent(string extension)
         {
             if (extensions == null)
@@ -454,7 +464,7 @@ namespace WindEngine.Graphics.OpenGL.Bindings
                     int count = GetInteger(GLEnum.NumExtensions);
                     for (uint i = 0; i < count; i++)
                     {
-                        extensions.Add(Marshal.PtrToStringUTF8((nint)GetStringIndexedNative(StringName.Extensions, i)) ?? string.Empty);
+                        extensions.Add(ReadGlString((nint)GetStringIndexedNative(StringName.Extensions, i)));
                     }
                 }
             }

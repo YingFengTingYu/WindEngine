@@ -471,9 +471,11 @@ namespace WindEngine.Graphics.OpenGL
                 .Require(width, height);
             uint textureId = this.gl.GenTexture();
             BindTexture2D(textureId);
-            this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureMinFilter, (int)GLEnum.Linear);
-            this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureMagFilter, (int)GLEnum.Linear);
-            int clamp = legacyClamp ? 0x2900 : (int)GLEnum.ClampToEdge;
+            // GL_CLAMP mixes the border color into linear samples, even on the 1x1 white texture.
+            int filter = (int)(legacyClamp ? GLEnum.Nearest : GLEnum.Linear);
+            this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureMinFilter, filter);
+            this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureMagFilter, filter);
+            int clamp = (int)(legacyClamp ? GLEnum.Clamp : GLEnum.ClampToEdge);
             this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureWrapS, clamp);
             this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureWrapT, clamp);
             this.gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
@@ -516,7 +518,7 @@ namespace WindEngine.Graphics.OpenGL
 
             return new OpenGLTexture(this, textureId, framebufferId, width, height, renderTarget)
             {
-                StoragePixels = (long)allocation.Width * allocation.Height,
+                MinFilter = filter, StoragePixels = (long)allocation.Width * allocation.Height,
                 IsStorage = storage, UScale = (float)width / allocation.Width, VScale = (float)height / allocation.Height,
                 Shadow = gl.HasFramebuffers ? null : new byte[checked(width * height * 4)]
             };
@@ -1254,7 +1256,11 @@ namespace WindEngine.Graphics.OpenGL
             }
 
             float* matrix = stackalloc float[16];
-#if NETSTANDARD2_1
+#if WINDENGINE_WINDOWS_LEGACY
+            // CLR 2 expands the Core inline array to fields. Only indexed access crosses assemblies.
+            Span<float> values = stackalloc float[RenderEffectParameterSnapshot.Capacity];
+            for (int i = 0; i < values.Length; i++) values[i] = constants[i];
+#elif NETSTANDARD2_1
             ReadOnlySpan<float> values = constants.AsReadOnlySpan();
 #else
             ReadOnlySpan<float> values = constants;

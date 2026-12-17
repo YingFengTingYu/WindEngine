@@ -8,6 +8,7 @@ using WindEngine.App.Storage;
 using GameApplication = WindEngine.App.Application;
 using WindEngine.Graphics.Direct3D8;
 using WindEngine.Graphics.Direct3D9;
+using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Input;
@@ -34,6 +35,8 @@ namespace WindEngine.Platforms.Windows.Legacy
         private bool active = true;
         private readonly GraphicsBackend backend;
         private IGraphicsDriver driver;
+        private WglContext wgl;
+        private Action resizeDriver, presentDriver;
         private TimeSpan last;
         private MouseButtons buttons;
         private Rectangle windowedBounds;
@@ -48,8 +51,8 @@ namespace WindEngine.Platforms.Windows.Legacy
         public WindowsLegacyHost(string title, int width, int height, GraphicsBackend backend,
             int updatesPerSecond = 60, bool verticalSync = true)
         {
-            if (backend is not (GraphicsBackend.Direct3D9 or GraphicsBackend.Direct3D8 or GraphicsBackend.Auto))
-                throw new NotSupportedException("Windows.Legacy supports Direct3D9 and Direct3D8.");
+            if (backend is not (GraphicsBackend.Direct3D9 or GraphicsBackend.Direct3D8 or GraphicsBackend.OpenGL or GraphicsBackend.Auto))
+                throw new NotSupportedException("Windows.Legacy supports Direct3D9, Direct3D8 and OpenGL.");
             if (backend == GraphicsBackend.Direct3D8 && IntPtr.Size != 4)
                 throw new PlatformNotSupportedException("Direct3D 8 requires an x86 process.");
             this.backend = backend;
@@ -76,11 +79,22 @@ namespace WindEngine.Platforms.Windows.Legacy
             timer.Tick += Tick;
         }
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var settings = base.CreateParams;
+                // WGL keeps the same DC and pixel format for the lifetime of the window.
+                if (backend is GraphicsBackend.OpenGL or GraphicsBackend.Auto) settings.ClassStyle |= 0x20; // CS_OWNDC
+                return settings;
+            }
+        }
+
         public event Action Initialize;
         public event Action<TimeSpan> UpdateFrame;
         public event Action<DrawingContext> DrawFrame;
         public event Action Shutdown;
-        /// <summary>Runs after drawing, before Present discards the Direct3D back buffer.</summary>
+        /// <summary>Runs after drawing, before the back buffer is presented.</summary>
         public event Action BeforePresent;
 
         public RenderContext Context { get; private set; }
@@ -205,17 +219,51 @@ namespace WindEngine.Platforms.Windows.Legacy
 
         private IGraphicsDriver CreateDriver()
         {
-            if (backend == GraphicsBackend.Direct3D8) return new D3D8GraphicsDriver(this);
-            try { return new D3D9GraphicsDriver(this); }
-            catch (Exception error) when (backend == GraphicsBackend.Auto && IntPtr.Size == 4)
+            if (backend != GraphicsBackend.Auto) return CreateDriver(backend);
+
+            string failures = "";
+            Exception lastError = null;
+            foreach (var candidate in new[] { GraphicsBackend.Direct3D9, GraphicsBackend.Direct3D8, GraphicsBackend.OpenGL })
             {
-                try { return new D3D8GraphicsDriver(this); }
-                catch (Exception fallback)
+                if (candidate == GraphicsBackend.Direct3D8 && IntPtr.Size != 4) continue;
+                try { return CreateDriver(candidate); }
+                catch (Exception error)
                 {
-                    throw new InvalidOperationException("Direct3D9 failed: " + error.Message +
-                        ". Direct3D8 also failed: " + fallback.Message, fallback);
+                    failures += candidate + ": " + error.Message + Environment.NewLine;
+                    lastError = error;
                 }
             }
+            throw new InvalidOperationException("No graphics backend could start. " + failures, lastError);
+        }
+
+        private IGraphicsDriver CreateDriver(GraphicsBackend selected)
+        {
+            if (selected == GraphicsBackend.Direct3D9)
+            {
+                var d9 = new D3D9GraphicsDriver(this);
+                resizeDriver = d9.OnClientSizeChanged;
+                presentDriver = d9.Present;
+                return d9;
+            }
+            if (selected == GraphicsBackend.Direct3D8)
+            {
+                var d8 = new D3D8GraphicsDriver(this);
+                resizeDriver = d8.OnClientSizeChanged;
+                presentDriver = d8.Present;
+                return d8;
+            }
+
+            var context = WglContext.Create(WindowHandle);
+            try
+            {
+                context.SetVerticalSync(VerticalSync);
+                var gl = new OpenGLGraphicsDriver(this, context.Gl);
+                resizeDriver = () => gl.OnDrawableSizeChanged();
+                presentDriver = context.SwapBuffers;
+                wgl = context;
+                return gl;
+            }
+            catch { context.Dispose(); throw; }
         }
 
         private void SetCursor(CursorRequest request)
@@ -242,6 +290,7 @@ namespace WindEngine.Platforms.Windows.Legacy
             inFrame = true;
             try
             {
+                wgl?.MakeCurrent();
                 var now = clock.Elapsed;
                 audio?.CheckOutput();
                 var elapsed = now - last;
@@ -262,8 +311,7 @@ namespace WindEngine.Platforms.Windows.Legacy
                 if (sizeChanged)
                 {
                     sizeChanged = false;
-                    if (driver is D3D8GraphicsDriver d8) d8.OnClientSizeChanged();
-                    else ((D3D9GraphicsDriver)driver).OnClientSizeChanged();
+                    resizeDriver();
                     app?.Resize(BackBufferWidth, BackBufferHeight, logicalWidth, logicalHeight);
                 }
                 if (app != null)
@@ -284,10 +332,11 @@ namespace WindEngine.Platforms.Windows.Legacy
                     }
                     finally { screen.Dispose(); }
                 }
+                // OpenGL queues batches until Present. Submit them before back-buffer readers run.
+                if (driver is OpenGLGraphicsDriver gl) gl.Present();
                 BeforePresent?.Invoke();
                 if (IsDisposed || app?.IsDisposed == true) return;
-                if (driver is D3D8GraphicsDriver d8Driver) d8Driver.Present();
-                else ((D3D9GraphicsDriver)driver).Present();
+                presentDriver();
                 PresentedFrames++;
             }
             catch (Exception error) { Fail(error); }
@@ -455,15 +504,27 @@ namespace WindEngine.Platforms.Windows.Legacy
             try
             {
                 var cleanup = new DisposalBatch();
+                if (wgl != null) cleanup.Run(wgl.MakeCurrent);
                 if (Context != null && Shutdown != null) cleanup.Run(Shutdown);
                 if (app != null) cleanup.Dispose(app);
                 else if (Context != null) cleanup.Dispose(Context);
                 else cleanup.Dispose(driver);
+                cleanup.Dispose(wgl);
                 cleanup.Dispose(audio);
                 cleanup.ThrowIfFailed();
             }
             catch (Exception error) { failure ??= error; }
-            finally { Context = null; app = null; driver = null; factory = null; storage = null; audio = null; }
+            finally
+            {
+                Context = null;
+                app = null;
+                driver = null;
+                resizeDriver = presentDriver = null;
+                wgl = null;
+                factory = null;
+                storage = null;
+                audio = null;
+            }
         }
 
         protected override void Dispose(bool disposing)

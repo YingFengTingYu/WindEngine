@@ -1,20 +1,24 @@
 <Project>
     <PropertyGroup>
-        <_LegacyDirect3D Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D9' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D8'">true</_LegacyDirect3D>
+        <_LegacyGraphics Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D9' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D8' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.OpenGL'">true</_LegacyGraphics>
     </PropertyGroup>
     <!-- Only the isolated modern build requested by Windows.Legacy imports this file. -->
-    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'WindEngine' or '$(_LegacyDirect3D)' == 'true'">
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'WindEngine' or '$(_LegacyGraphics)' == 'true'">
         <ILBackportTarget>net35</ILBackportTarget>
         <ILBackportAllowUnsafe>true</ILBackportAllowUnsafe>
-        <DefineConstants Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D8'">$(DefineConstants);WINDENGINE_WINDOWS_LEGACY</DefineConstants>
+        <DefineConstants Condition="'$(_LegacyGraphics)' == 'true'">$(DefineConstants);WINDENGINE_WINDOWS_LEGACY</DefineConstants>
         <!-- Deploy the same notices as Core, including packaged fonts (build/Licenses.targets). -->
         <_WindOwnNoticeCopyMode Condition="'$(MSBuildProjectName)' == 'WindEngine'">PreserveNewest</_WindOwnNoticeCopyMode>
         <ILBackportProfile Condition="'$(MSBuildProjectName)' == 'WindEngine'">$(MSBuildThisFileDirectory)Core.json</ILBackportProfile>
-        <ILBackportProfile Condition="'$(_LegacyDirect3D)' == 'true'">$(MSBuildThisFileDirectory)D3D9.json</ILBackportProfile>
+        <ILBackportProfile Condition="'$(_LegacyGraphics)' == 'true'">$(MSBuildThisFileDirectory)Graphics.json</ILBackportProfile>
     </PropertyGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.OpenGL'">
+        <!-- Windows.Legacy uses desktop WGL only. -->
+        <Compile Remove="WebGL/**/*.cs;EglNative.cs;OpenGLESGraphicsDriver.cs" />
+    </ItemGroup>
     <ItemGroup Condition="'$(ILBackportTarget)' == 'net35'">
         <PackageReference Include="ILBackport.Build" Version="[0.1.0-preview.22]" PrivateAssets="all" GeneratePathProperty="true" />
-        <ILBackportSupport Include="$(WindEngineLegacySupport)" Condition="'$(_LegacyDirect3D)' == 'true'" />
+        <ILBackportSupport Include="$(WindEngineLegacySupport)" Condition="'$(_LegacyGraphics)' == 'true'" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine' and '$(TargetFramework)' == 'net10.0'">
         <InternalsVisibleTo Include="WindEngine.Platforms.Windows.Legacy" />

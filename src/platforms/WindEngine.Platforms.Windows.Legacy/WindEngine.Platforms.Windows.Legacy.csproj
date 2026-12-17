@@ -4,11 +4,12 @@
         <!-- The executable selects bitness. Do not cache an x86-only host for a later x64 game. -->
         <PlatformTarget>AnyCPU</PlatformTarget>
         <ImplicitUsings>disable</ImplicitUsings>
-        <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
         <Compile Remove="Support/**/*.cs" />
+        <Compile Include="../WindEngine.Platforms.Windows/OpenGL/WglContext.cs" Link="OpenGL/WglContext.cs" />
         <InternalsVisibleTo Include="WindowsLegacySmoke" />
     </ItemGroup>
     <Import Project="Windows.Legacy.targets" />

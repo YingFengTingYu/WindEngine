@@ -6,10 +6,12 @@ using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Direct3D8;
 using WindEngine.Graphics.Direct3D9;
+using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Input;
+using WindEngine.Platforms.Windows;
 using WindEngine.Platforms.Windows.Legacy;
 
 internal static class Program
@@ -141,9 +143,46 @@ internal static class Program
         throw new Exception("D3D8 accepted a 64-bit process.");
     }
 
-    private static void TestWindow(GraphicsBackend backend)
+    [DllImport("opengl32.dll", ExactSpelling = true)]
+    private static extern void glReadPixels(int x, int y, int width, int height, uint format, uint type, out int pixel);
+
+    [DllImport("opengl32.dll", ExactSpelling = true)]
+    private static extern IntPtr wglGetCurrentContext();
+
+    [DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern int DescribePixelFormat(IntPtr dc, int index, uint size, out WglNative.PixelFormatDescriptor format);
+
+    // Select the Windows generic software implementation to exercise GL 1.1 without an ICD.
+    private static bool SelectGenericOpenGL(IntPtr window)
+    {
+        const uint generic = 0x40, accelerated = 0x1000;
+        const uint required = WglNative.DrawToWindow | WglNative.SupportOpenGL | WglNative.DoubleBuffer | generic;
+        IntPtr dc = WglNative.GetDC(window);
+        try
+        {
+            uint size = (uint)Marshal.SizeOf(typeof(WglNative.PixelFormatDescriptor));
+            int count = DescribePixelFormat(dc, 1, size, out _);
+            for (int i = 1; i <= count; i++)
+            {
+                if (DescribePixelFormat(dc, i, size, out var format) == 0 || format.ColorBits < 24 ||
+                    format.PixelType != WglNative.TypeRgba || (format.Flags & (required | accelerated)) != required)
+                    continue;
+                Check(WglNative.SetPixelFormat(dc, i, ref format), "Generic WGL pixel format");
+                return true;
+            }
+            return false;
+        }
+        finally { WglNative.ReleaseDC(window, dc); }
+    }
+
+    private static void TestWindow(GraphicsBackend backend, bool generic = false)
     {
         using var host = new WindowsLegacyHost(WindEngine.Generated.AppInfo.Title, 480, 288, backend);
+        if (generic && !SelectGenericOpenGL(host.WindowHandle))
+        {
+            Console.WriteLine("SKIP no double-buffered generic OpenGL format");
+            return;
+        }
         DeviceImage tile = null, panel = null;
         int shutdown = 0, updates = 0;
         int renderThread = Thread.CurrentThread.ManagedThreadId;
@@ -155,11 +194,31 @@ internal static class Program
             Check(host.Icon != null && SendMessage(host.WindowHandle, 0x7f, (IntPtr)1, IntPtr.Zero) != IntPtr.Zero,
                 "Executable icon was not assigned to the window");
             var driver = host.Context.GraphicsDriver;
-            Check((backend == GraphicsBackend.Direct3D8 ? driver is D3D8GraphicsDriver : driver is D3D9GraphicsDriver)
-                && host.IsRenderThread, "Unexpected graphics driver or thread");
-            tile = driver.CreateImage(4, 4);
-            panel = driver.CreateRenderTarget(320, 192);
-            int[] pixels = new int[16];
+            bool expected = backend switch
+            {
+                GraphicsBackend.Direct3D8 => driver is D3D8GraphicsDriver,
+                GraphicsBackend.Direct3D9 => driver is D3D9GraphicsDriver,
+                GraphicsBackend.OpenGL => driver is OpenGLGraphicsDriver,
+                _ => false
+            };
+            Check(expected && host.IsRenderThread, "Unexpected graphics driver or thread");
+            var caps = host.Context.Capabilities;
+            if (backend == GraphicsBackend.OpenGL)
+            {
+                Check(wglGetCurrentContext() != IntPtr.Zero, "Missing WGL context");
+                if (Environment.GetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION") == "1")
+                    Check(caps.Pipeline.FixedFunction && !caps.Pipeline.RenderEffects, "Expected fixed-function OpenGL");
+                if (generic)
+                    Check(driver.RenderDevice.RenderEffectApiVersion == 110 && caps.Pipeline.FixedFunction &&
+                        !caps.Targets.RenderToTexture && caps.Geometry.Submission == GeometrySubmission.ClientArrays &&
+                        caps.QueryTexture(5, 3).Support == FeatureSupport.Emulated, "Expected the Windows OpenGL 1.1 path");
+                Console.WriteLine("OpenGL API={0} fixed={1} targets={2}", driver.RenderDevice.RenderEffectApiVersion,
+                    caps.Pipeline.FixedFunction, caps.Targets.RenderToTexture);
+            }
+            tile = driver.CreateImage(5, 3);
+            if (caps.Targets.RenderToTexture) panel = driver.CreateRenderTarget(320, 192);
+            else Check(backend == GraphicsBackend.OpenGL, "Expected Direct3D render targets");
+            int[] pixels = new int[15];
             for (int i = 0; i < pixels.Length; i++) pixels[i] = unchecked((int)0xff2040e0);
             driver.SetImageData(tile, pixels);
             ThreadPool.QueueUserWorkItem(_ =>
@@ -196,14 +255,39 @@ internal static class Program
             }
             if (host.PresentedFrames < 6 || Interlocked.CompareExchange(ref invoked, 0, 0) != renderThread) return;
             Check(host.Context.ScreenWidth == 640 && host.Context.ScreenHeight == 384, "Resize");
-            int[] frame = new int[320 * 192];
-            host.Context.GraphicsDriver.GetImageData(panel, frame);
-            int background = frame[4 * 320 + 4], textured = frame[32 * 320 + 32], mixed = frame[60 * 320 + 60];
-            Check((background & 0xffffff) == 0x302010 && (textured & 0xffffff) == 0x2040e0, "Texture upload");
-            Check(Math.Abs((mixed & 255) - 120) <= 1 && ((mixed >> 8) & 255) == 64 &&
-                Math.Abs(((mixed >> 16) & 255) - 128) <= 1, "Alpha blending");
+            if (panel != null)
+            {
+                int[] frame = new int[320 * 192];
+                host.Context.GraphicsDriver.GetImageData(panel, frame);
+                CheckPixels(frame[4 * 320 + 4], frame[32 * 320 + 32], frame[60 * 320 + 60]);
+            }
             host.Exit();
         };
+
+        void CheckPixels(int background, int textured, int mixed)
+        {
+            Check((background & 0xffffff) == 0x302010 && (textured & 0xffffff) == 0x2040e0,
+                $"Texture upload: background={background:X8}, texture={textured:X8}, blend={mixed:X8}");
+            // The Windows GL 1.1 software path truncates blended components by up to one unit.
+            int greenTolerance = backend == GraphicsBackend.OpenGL ? 1 : 0;
+            Check(Math.Abs((mixed & 255) - 120) <= 1 && Math.Abs(((mixed >> 8) & 255) - 64) <= greenTolerance &&
+                Math.Abs(((mixed >> 16) & 255) - 128) <= 1, $"Alpha blending: pixel={mixed:X8}");
+        }
+
+        if (backend == GraphicsBackend.OpenGL)
+        {
+            host.BeforePresent += () =>
+            {
+                if (host.PresentedFrames < 4 || host.BackBufferWidth != 640) return;
+                int Sample(int p)
+                {
+                    if (panel != null) p *= 2;
+                    glReadPixels(p, host.BackBufferHeight - p - 1, 1, 1, 0x1908, 0x1401, out int pixel);
+                    return pixel;
+                }
+                CheckPixels(Sample(4), Sample(32), Sample(60));
+            };
+        }
         host.DrawFrame += screen =>
         {
             var scope = host.Context.BorrowGraphics(panel);
@@ -216,8 +300,11 @@ internal static class Program
                 graphics.FillRect(48, 48, 240, 96);
             }
             finally { scope.Dispose(); }
-            screen.Clear(Color.Black);
-            screen.DrawImage(panel, 0, 0, host.BackBufferWidth, host.BackBufferHeight);
+            if (panel != null)
+            {
+                screen.Clear(Color.Black);
+                screen.DrawImage(panel, 0, 0, host.BackBufferWidth, host.BackBufferHeight);
+            }
         };
         host.FormClosing += (_, e) =>
         {
@@ -231,6 +318,8 @@ internal static class Program
         };
         host.Run();
         Check(shutdown == 1 && host.Context == null && canceled && resized && host.PresentedFrames >= 6, "Shutdown");
+        if (backend == GraphicsBackend.OpenGL)
+            Check(wglGetCurrentContext() == IntPtr.Zero, "WGL context survived shutdown");
         Console.WriteLine("{0} presents={1} updates={2}", backend, host.PresentedFrames, updates);
     }
 
@@ -362,6 +451,11 @@ internal static class Program
         {
             Console.WriteLine("CLR {0}, {1} bit", Environment.Version, IntPtr.Size * 8);
             Check(Environment.Version.Major == 2 && (args.Length == 0 || int.Parse(args[0]) == IntPtr.Size * 8), "Runtime");
+            if (Array.IndexOf(args, "--opengl") >= 0)
+            {
+                TestWindow(GraphicsBackend.OpenGL, Array.IndexOf(args, "--generic") >= 0);
+                return 0;
+            }
             Decode();
             TestFileTransfer();
             TestGamepads();

@@ -13,6 +13,7 @@
         <_LegacySupport>$(_LegacyStage)/bin/ILBackport.Desktop/release/ILBackport.Desktop.dll</_LegacySupport>
         <WindEngineLegacyLibraries>$(_LegacyStage)/bin/WindEngine.Graphics.Direct3D9/ilbackport/release/net35/WindEngine.Graphics.Direct3D9</WindEngineLegacyLibraries>
         <WindEngineLegacyD3D8Libraries>$(_LegacyStage)/bin/WindEngine.Graphics.Direct3D8/ilbackport/release/net35/WindEngine.Graphics.Direct3D8</WindEngineLegacyD3D8Libraries>
+        <WindEngineLegacyOpenGLLibraries>$(_LegacyStage)/bin/WindEngine.Graphics.OpenGL/ilbackport/release_net10.0/net35/WindEngine.Graphics.OpenGL</WindEngineLegacyOpenGLLibraries>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="$(_LegacyPlatform)" Condition="'$(MSBuildProjectFullPath)' != '$(_LegacyPlatform)'" />
@@ -22,6 +23,7 @@
         <Reference Include="WindEngine" HintPath="$(WindEngineLegacyLibraries)/WindEngine.dll" Private="true" />
         <Reference Include="WindEngine.Graphics.Direct3D9" HintPath="$(WindEngineLegacyLibraries)/WindEngine.Graphics.Direct3D9.dll" Private="true" />
         <Reference Include="WindEngine.Graphics.Direct3D8" HintPath="$(WindEngineLegacyD3D8Libraries)/WindEngine.Graphics.Direct3D8.dll" Private="true" />
+        <Reference Include="WindEngine.Graphics.OpenGL" HintPath="$(WindEngineLegacyOpenGLLibraries)/WindEngine.Graphics.OpenGL.dll" Private="true" />
         <Reference Include="ILBackport.Desktop" HintPath="$(WindEngineLegacyLibraries)/ILBackport.Desktop.dll" Private="true" />
         <Reference Include="ZstdSharp" HintPath="$(WindEngineLegacyLibraries)/ZstdSharp.dll" Private="true" />
         <Reference Include="StbImageSharp" HintPath="$(WindEngineLegacyLibraries)/StbImageSharp.dll" Private="true" />
@@ -55,11 +57,20 @@
         <Exec WorkingDirectory="$(_LegacyRoot)" StdOutEncoding="UTF-8" StdErrEncoding="UTF-8"
               Command="dotnet build &quot;$(MSBuildThisFileDirectory)Support/ILBackport.Desktop.csproj&quot; -c Release --artifacts-path &quot;$(_LegacyStage)&quot;" />
         <ItemGroup>
-            <_LegacyRenderer Include="WindEngine.Graphics.Direct3D9;WindEngine.Graphics.Direct3D8" />
+            <_LegacyRenderer Include="WindEngine.Graphics.Direct3D9">
+                <ConvertedDir>$(WindEngineLegacyLibraries)</ConvertedDir>
+            </_LegacyRenderer>
+            <_LegacyRenderer Include="WindEngine.Graphics.Direct3D8">
+                <ConvertedDir>$(WindEngineLegacyD3D8Libraries)</ConvertedDir>
+            </_LegacyRenderer>
+            <_LegacyRenderer Include="WindEngine.Graphics.OpenGL">
+                <ConvertedDir>$(WindEngineLegacyOpenGLLibraries)</ConvertedDir>
+                <Framework>-f net10.0</Framework>
+            </_LegacyRenderer>
         </ItemGroup>
         <Exec WorkingDirectory="$(_LegacyRoot)" StdOutEncoding="UTF-8" StdErrEncoding="UTF-8"
-              Command="dotnet build src/graphics/%(_LegacyRenderer.Identity)/%(_LegacyRenderer.Identity).csproj -c Release -t:Build,RequireWindowsLegacyConverter --artifacts-path &quot;$(_LegacyStage)&quot; &quot;-p:CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileDirectory)Backport/Convert.targets&quot; &quot;-p:WindEngineLegacySupport=$(_LegacySupport)&quot;" />
-        <Error Condition="!Exists('$(_LegacyStage)/bin/%(_LegacyRenderer.Identity)/ilbackport/release/net35/%(_LegacyRenderer.Identity)/build.json')" Text="The converted %(_LegacyRenderer.Identity) output manifest is missing." />
+              Command="dotnet build src/graphics/%(_LegacyRenderer.Identity)/%(_LegacyRenderer.Identity).csproj -c Release %(_LegacyRenderer.Framework) -t:Build,RequireWindowsLegacyConverter --artifacts-path &quot;$(_LegacyStage)&quot; &quot;-p:CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileDirectory)Backport/Convert.targets&quot; &quot;-p:WindEngineLegacySupport=$(_LegacySupport)&quot;" />
+        <Error Condition="!Exists('%(_LegacyRenderer.ConvertedDir)/build.json')" Text="The converted %(_LegacyRenderer.Identity) output manifest is missing." />
         <Error Condition="!Exists('$(_LegacyStage)/bin/WindEngine/release_net10.0/licenses/Noto/NotoSansCJK-OFL.txt')" Text="Missing Core license notices." />
         <ItemGroup>
             <_CoreNotice Include="$(_LegacyStage)/bin/WindEngine/release_net10.0/licenses/**/*" />

@@ -27,10 +27,17 @@ public sealed unsafe partial class OpenGLApi
     private void LoadClientArrays()
     {
         enableArray = BindGlProc09(Resolve("glEnableClientState"));
+#if WINDENGINE_WINDOWS_LEGACY
+        positionPointer = BindWin32<ArrayPointer>(Resolve("glVertexPointer"));
+        colorPointer = BindWin32<ArrayPointer>(Resolve("glColorPointer"));
+        texturePointer = BindWin32<ArrayPointer>(Resolve("glTexCoordPointer"));
+        fixedBlend = BindWin32<BlendFunction>(Resolve("glBlendFunc"));
+#else
         positionPointer = Marshal.GetDelegateForFunctionPointer<ArrayPointer>(Resolve("glVertexPointer"));
         colorPointer = Marshal.GetDelegateForFunctionPointer<ArrayPointer>(Resolve("glColorPointer"));
         texturePointer = Marshal.GetDelegateForFunctionPointer<ArrayPointer>(Resolve("glTexCoordPointer"));
         fixedBlend = Marshal.GetDelegateForFunctionPointer<BlendFunction>(Resolve("glBlendFunc"));
+#endif
     }
 
     // The driver computes clip coordinates on the CPU. The default identity matrices,

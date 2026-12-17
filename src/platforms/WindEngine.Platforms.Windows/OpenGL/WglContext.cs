@@ -6,6 +6,10 @@ namespace WindEngine.Platforms.Windows
     using System.ComponentModel;
     using System.IO;
     using System.Runtime.InteropServices;
+    using System.Threading;
+#if NET35
+    using NativeLibrary = ILBackport.Desktop.SystemLibrary;
+#endif
 
     internal sealed unsafe class WglContext : IDisposable
     {
@@ -22,7 +26,7 @@ namespace WindEngine.Platforms.Windows
             this.deviceContext = deviceContext;
             this.renderingContext = renderingContext;
             this.openGLLibrary = openGLLibrary;
-            this.ownerThreadId = Environment.CurrentManagedThreadId;
+            this.ownerThreadId = Thread.CurrentThread.ManagedThreadId;
             Gl = ForceFixedFunction ? GL.GetFixedFunctionApi(GetProcAddress) : GL.GetApi(GetProcAddress);
             this.driverDescription = $"{Gl.GetStringS(StringName.Vendor)} / {Gl.GetStringS(StringName.Renderer)} / {Gl.GetStringS(StringName.Version)}";
         }
@@ -34,7 +38,7 @@ namespace WindEngine.Platforms.Windows
         {
             MakeCurrent();
             nint pointer = WglNative.GetProcAddress("wglSwapIntervalEXT");
-            if (pointer != 0 && pointer != 1 && pointer != 2 && pointer != 3 && pointer != -1)
+            if (!IsInvalidProcAddress(pointer))
             {
                 _ = ((delegate* unmanaged[Stdcall]<int, int>)pointer)(enabled ? 1 : 0);
             }
@@ -58,27 +62,31 @@ namespace WindEngine.Platforms.Windows
             IntPtr openGLLibrary = IntPtr.Zero;
             try
             {
-                WglNative.PixelFormatDescriptor descriptor = new()
+                // A window can already have a pixel format. SetPixelFormat can only run once.
+                if (WglNative.GetPixelFormat(deviceContext) == 0)
                 {
-                    Size = checked((ushort)Marshal.SizeOf<WglNative.PixelFormatDescriptor>()),
-                    Version = 1,
-                    Flags = WglNative.DrawToWindow | WglNative.SupportOpenGL | WglNative.DoubleBuffer,
-                    PixelType = WglNative.TypeRgba,
-                    ColorBits = 32,
-                    AlphaBits = 8,
-                    DepthBits = 24,
-                    StencilBits = 0,
-                    LayerType = WglNative.MainPlane
-                };
-                int pixelFormat = WglNative.ChoosePixelFormat(deviceContext, ref descriptor);
-                if (pixelFormat == 0)
-                {
-                    throw CreateWin32Exception("ChoosePixelFormat");
-                }
+                    WglNative.PixelFormatDescriptor descriptor = new()
+                    {
+                        Size = checked((ushort)sizeof(WglNative.PixelFormatDescriptor)),
+                        Version = 1,
+                        Flags = WglNative.DrawToWindow | WglNative.SupportOpenGL | WglNative.DoubleBuffer,
+                        PixelType = WglNative.TypeRgba,
+                        ColorBits = 32,
+                        AlphaBits = 8,
+                        DepthBits = 24,
+                        StencilBits = 0,
+                        LayerType = WglNative.MainPlane
+                    };
+                    int pixelFormat = WglNative.ChoosePixelFormat(deviceContext, ref descriptor);
+                    if (pixelFormat == 0)
+                    {
+                        throw CreateWin32Exception("ChoosePixelFormat");
+                    }
 
-                if (!WglNative.SetPixelFormat(deviceContext, pixelFormat, ref descriptor))
-                {
-                    throw CreateWin32Exception("SetPixelFormat");
+                    if (!WglNative.SetPixelFormat(deviceContext, pixelFormat, ref descriptor))
+                    {
+                        throw CreateWin32Exception("SetPixelFormat");
+                    }
                 }
 
                 bootstrapContext = WglNative.CreateContext(deviceContext);
@@ -95,7 +103,7 @@ namespace WindEngine.Platforms.Windows
                 IntPtr createContextAddress = WglNative.GetProcAddress("wglCreateContextAttribsARB");
                 if (!ForceFixedFunction && !IsInvalidProcAddress(createContextAddress))
                 {
-                    WglCreateContextAttribsArb createContext = Marshal.GetDelegateForFunctionPointer<WglCreateContextAttribsArb>(createContextAddress);
+                    var createContext = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int*, IntPtr>)createContextAddress;
                     int[] contextAttributes = [WglNative.ContextMajorVersionArb, 4, WglNative.ContextMinorVersionArb, 3, WglNative.ContextProfileMaskArb, WglNative.ContextCoreProfileBitArb, 0];
                     fixed (int* attributes = contextAttributes)
                     {
@@ -127,7 +135,8 @@ namespace WindEngine.Platforms.Windows
                     throw CreateWin32Exception("wglMakeCurrent(OpenGL Core)");
                 }
 
-                openGLLibrary = NativeLibrary.Load("opengl32.dll");
+                if (!NativeLibrary.TryLoad(Path.Combine(Environment.SystemDirectory, "opengl32.dll"), out openGLLibrary))
+                    throw new DllNotFoundException("System opengl32.dll is unavailable.");
                 return new WglContext(windowHandle, deviceContext, renderingContext, openGLLibrary);
             }
             catch
@@ -156,9 +165,9 @@ namespace WindEngine.Platforms.Windows
         public void MakeCurrent()
         {
             ThrowIfDisposed();
-            if (Environment.CurrentManagedThreadId != this.ownerThreadId)
+            if (Thread.CurrentThread.ManagedThreadId != this.ownerThreadId)
             {
-                throw new InvalidOperationException($"OpenGL context belongs to thread {this.ownerThreadId}, not thread {Environment.CurrentManagedThreadId}.");
+                throw new InvalidOperationException($"OpenGL context belongs to thread {this.ownerThreadId}, not thread {Thread.CurrentThread.ManagedThreadId}.");
             }
 
             IntPtr previousContext = WglNative.GetCurrentContext();
@@ -180,13 +189,17 @@ namespace WindEngine.Platforms.Windows
 
         private Win32Exception CreateBindingException(int error, IntPtr previousContext, IntPtr previousDc)
         {
+#if NET35
+            return new Win32Exception(error, $"OpenGL wglMakeCurrent failed on thread {ownerThreadId}. Driver: {driverDescription}");
+#else
             bool hasTransform = WglNative.GetWorldTransform(this.deviceContext, out WglNative.Transform transform);
             _ = WglNative.GetViewportOrgEx(this.deviceContext, out Win32Native.POINT viewportOrigin);
             _ = WglNative.GetWindowOrgEx(this.deviceContext, out Win32Native.POINT windowOrigin);
             _ = WglNative.GetViewportExtEx(this.deviceContext, out Win32Native.POINT viewportExtent);
             _ = WglNative.GetWindowExtEx(this.deviceContext, out Win32Native.POINT windowExtent);
             string transformText = hasTransform ? FormattableString.Invariant($"[{transform.M11},{transform.M12},{transform.M21},{transform.M22},{transform.Dx},{transform.Dy}]") : "unavailable";
-            return new Win32Exception(error, $"OpenGL wglMakeCurrent failed: {new Win32Exception(error).Message}\n" + $"Thread={Environment.CurrentManagedThreadId}, owner={this.ownerThreadId}; " + $"HWND=0x{this.windowHandle:X}, valid={WglNative.IsWindow(this.windowHandle)}; " + $"HDC=0x{this.deviceContext:X}, DC window=0x{WglNative.WindowFromDC(this.deviceContext):X}; " + $"HGLRC=0x{this.renderingContext:X}, previous=0x{previousContext:X}/0x{previousDc:X}.\n" + $"PixelFormat={Win32Native.GetPixelFormat(this.deviceContext)}, " + $"MapMode={WglNative.GetMapMode(this.deviceContext)}, GraphicsMode={WglNative.GetGraphicsMode(this.deviceContext)}, " + $"ViewportOrigin=({viewportOrigin.x},{viewportOrigin.y}), " + $"WindowOrigin=({windowOrigin.x},{windowOrigin.y}), " + $"ViewportExtent=({viewportExtent.x},{viewportExtent.y}), " + $"WindowExtent=({windowExtent.x},{windowExtent.y}), Transform={transformText}.\n" + $"Driver: {this.driverDescription}");
+            return new Win32Exception(error, $"OpenGL wglMakeCurrent failed: {new Win32Exception(error).Message}\n" + $"Thread={Thread.CurrentThread.ManagedThreadId}, owner={this.ownerThreadId}; " + $"HWND=0x{this.windowHandle:X}, valid={WglNative.IsWindow(this.windowHandle)}; " + $"HDC=0x{this.deviceContext:X}, DC window=0x{WglNative.WindowFromDC(this.deviceContext):X}; " + $"HGLRC=0x{this.renderingContext:X}, previous=0x{previousContext:X}/0x{previousDc:X}.\n" + $"PixelFormat={Win32Native.GetPixelFormat(this.deviceContext)}, " + $"MapMode={WglNative.GetMapMode(this.deviceContext)}, GraphicsMode={WglNative.GetGraphicsMode(this.deviceContext)}, " + $"ViewportOrigin=({viewportOrigin.x},{viewportOrigin.y}), " + $"WindowOrigin=({windowOrigin.x},{windowOrigin.y}), " + $"ViewportExtent=({viewportExtent.x},{viewportExtent.y}), " + $"WindowExtent=({windowExtent.x},{windowExtent.y}), Transform={transformText}.\n" + $"Driver: {this.driverDescription}");
+#endif
         }
 
         public void SwapBuffers()
@@ -246,8 +259,6 @@ namespace WindEngine.Platforms.Windows
             return address == IntPtr.Zero || address == new IntPtr(1) || address == new IntPtr(2) || address == new IntPtr(3) || address == new IntPtr(-1);
         }
 
-        [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)]
-        private unsafe delegate IntPtr WglCreateContextAttribsArb(IntPtr deviceContext, IntPtr shareContext, int* attributes);
         private static Win32Exception CreateWin32Exception(string operation)
         {
             return new Win32Exception(Marshal.GetLastWin32Error(), $"OpenGL {operation} failed.");
@@ -288,6 +299,7 @@ namespace WindEngine.Platforms.Windows
         public const int ContextMinorVersionArb = 0x2092;
         public const int ContextProfileMaskArb = 0x9126;
         public const int ContextCoreProfileBitArb = 0x00000001;
+#if !NET35
         [StructLayout(LayoutKind.Sequential)]
         public struct Transform
         {
@@ -317,6 +329,7 @@ namespace WindEngine.Platforms.Windows
         public static extern bool GetViewportExtEx(IntPtr deviceContext, out Win32Native.POINT extent);
         [DllImport("gdi32.dll")]
         public static extern bool GetWindowExtEx(IntPtr deviceContext, out Win32Native.POINT extent);
+#endif
         [DllImport("opengl32.dll", EntryPoint = "wglGetCurrentContext", ExactSpelling = true)]
         public static extern IntPtr GetCurrentContext();
         [DllImport("opengl32.dll", EntryPoint = "wglGetCurrentDC", ExactSpelling = true)]
@@ -356,6 +369,8 @@ namespace WindEngine.Platforms.Windows
         public static extern IntPtr GetDC(IntPtr windowHandle);
         [DllImport("user32.dll", SetLastError = true)]
         public static extern int ReleaseDC(IntPtr windowHandle, IntPtr deviceContext);
+        [DllImport("gdi32.dll", SetLastError = true)]
+        public static extern int GetPixelFormat(IntPtr deviceContext);
         [DllImport("gdi32.dll", SetLastError = true)]
         public static extern int ChoosePixelFormat(IntPtr deviceContext, ref PixelFormatDescriptor descriptor);
         [DllImport("gdi32.dll", SetLastError = true)]

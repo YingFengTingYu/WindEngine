@@ -7,7 +7,7 @@ foreach ($arch in 'x86', 'x64') {
     dotnet build "$PSScriptRoot/WindowsLegacySmoke.csproj" -c Release "-p:PlatformTarget=$arch" --artifacts-path $stage
     if ($LASTEXITCODE) { throw "Windows.Legacy build failed for $arch" }
     $dir = "$stage/bin/WindowsLegacySmoke/release"
-    foreach ($name in 'WindEngine', 'WindEngine.Graphics.Direct3D8', 'WindEngine.Graphics.Direct3D9', 'WindEngine.Platforms.Windows.Legacy',
+    foreach ($name in 'WindEngine', 'WindEngine.Graphics.Direct3D8', 'WindEngine.Graphics.Direct3D9', 'WindEngine.Graphics.OpenGL', 'WindEngine.Platforms.Windows.Legacy',
         'ILBackport.Desktop', 'Legacy', 'ZstdSharp', 'StbImageSharp', 'StbTrueTypeSharp',
         'NLayer', 'Markdig', 'System.Text.Json', 'System.Text.Encodings.Web', 'Microsoft.Bcl.AsyncInterfaces',
         'System.Memory', 'System.IO.Pipelines') {
@@ -37,4 +37,15 @@ foreach ($arch in 'x86', 'x64') {
     }
     & "$dir/WindowsLegacySmoke.exe" @probeArgs
     if ($LASTEXITCODE) { throw "Windows.Legacy smoke failed for $arch" }
+    $previous = $env:WINDENGINE_GL_FIXED_FUNCTION
+    try {
+        $env:WINDENGINE_GL_FIXED_FUNCTION = '0'
+        & "$dir/WindowsLegacySmoke.exe" $bits --opengl --generic
+        if ($LASTEXITCODE) { throw "Windows.Legacy OpenGL 1.1 failed for $arch" }
+        foreach ($fixed in '0', '1') {
+            $env:WINDENGINE_GL_FIXED_FUNCTION = $fixed
+            & "$dir/WindowsLegacySmoke.exe" $bits --opengl
+            if ($LASTEXITCODE) { throw "Windows.Legacy OpenGL failed for $arch (fixed=$fixed)" }
+        }
+    } finally { $env:WINDENGINE_GL_FIXED_FUNCTION = $previous }
 }

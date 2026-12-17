@@ -1,5 +1,5 @@
 // Signatures shared by OpenGLApi and OpenGLApi.Compute; preserve GL scalar widths and pointer types.
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || WINDENGINE_WINDOWS_LEGACY
 global using GlProc01 = global::WindEngine.Graphics.OpenGL.Bindings.GlProc01Delegate;
 global using GlProc02 = global::WindEngine.Graphics.OpenGL.Bindings.GlProc02Delegate;
 global using GlProc03 = global::WindEngine.Graphics.OpenGL.Bindings.GlProc03Delegate;
@@ -121,7 +121,7 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine.Graphics.OpenGL.Bindings;
 
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || WINDENGINE_WINDOWS_LEGACY
 internal unsafe delegate void GlProc01Delegate(uint a0, uint a1);
 internal unsafe delegate void GlProc02Delegate(GLEnum a0, uint a1);
 internal unsafe delegate void GlProc03Delegate(GLEnum a0, GLEnum a1, GLEnum a2, GLEnum a3);
@@ -183,7 +183,69 @@ internal unsafe delegate void GlProc57Delegate(GLEnum a0, uint a1, int* a2);
 
 public sealed unsafe partial class OpenGLApi
 {
-#if NETSTANDARD2_1
+#if WINDENGINE_WINDOWS_LEGACY
+    // The CLR 2 JIT needs the Winapi delegate ABI for GL calls, including byte arguments.
+    private static T BindWin32<T>(nint address) where T : Delegate =>
+        (T)Marshal.GetDelegateForFunctionPointer(address, typeof(T));
+
+    private static GlProc01 BindGlProc01(nint address) => BindWin32<GlProc01>(address);
+    private static GlProc02 BindGlProc02(nint address) => BindWin32<GlProc02>(address);
+    private static GlProc03 BindGlProc03(nint address) => BindWin32<GlProc03>(address);
+    private static GlProc04 BindGlProc04(nint address) => BindWin32<GlProc04>(address);
+    private static GlProc05 BindGlProc05(nint address) => BindWin32<GlProc05>(address);
+    private static GlProc06 BindGlProc06(nint address) => BindWin32<GlProc06>(address);
+    private static GlProc07 BindGlProc07(nint address) => BindWin32<GlProc07>(address);
+    private static GlProc08 BindGlProc08(nint address) => BindWin32<GlProc08>(address);
+    private static GlProc09 BindGlProc09(nint address) => BindWin32<GlProc09>(address);
+    private static GlProc10 BindGlProc10(nint address) => BindWin32<GlProc10>(address);
+    private static GlProc11 BindGlProc11(nint address) => BindWin32<GlProc11>(address);
+    private static GlProc12 BindGlProc12(nint address) => BindWin32<GlProc12>(address);
+    private static GlProc13 BindGlProc13(nint address) => BindWin32<GlProc13>(address);
+    private static GlProc14 BindGlProc14(nint address) => BindWin32<GlProc14>(address);
+    private static GlProc15 BindGlProc15(nint address) => BindWin32<GlProc15>(address);
+    private static GlProc16 BindGlProc16(nint address) => BindWin32<GlProc16>(address);
+    private static GlProc17 BindGlProc17(nint address) => BindWin32<GlProc17>(address);
+    private static GlProc18 BindGlProc18(nint address) => BindWin32<GlProc18>(address);
+    private static GlProc19 BindGlProc19(nint address) => BindWin32<GlProc19>(address);
+    private static GlProc20 BindGlProc20(nint address) => BindWin32<GlProc20>(address);
+    private static GlProc21 BindGlProc21(nint address) => BindWin32<GlProc21>(address);
+    private static GlProc22 BindGlProc22(nint address) => BindWin32<GlProc22>(address);
+    private static GlProc23 BindGlProc23(nint address) => BindWin32<GlProc23>(address);
+    private static GlProc24 BindGlProc24(nint address) => BindWin32<GlProc24>(address);
+    private static GlProc25 BindGlProc25(nint address) => BindWin32<GlProc25>(address);
+    private static GlProc26 BindGlProc26(nint address) => BindWin32<GlProc26>(address);
+    private static GlProc27 BindGlProc27(nint address) => BindWin32<GlProc27>(address);
+    private static GlProc28 BindGlProc28(nint address) => BindWin32<GlProc28>(address);
+    private static GlProc29 BindGlProc29(nint address) => BindWin32<GlProc29>(address);
+    private static GlProc30 BindGlProc30(nint address) => BindWin32<GlProc30>(address);
+    private static GlProc31 BindGlProc31(nint address) => BindWin32<GlProc31>(address);
+    private static GlProc32 BindGlProc32(nint address) => BindWin32<GlProc32>(address);
+    private static GlProc33 BindGlProc33(nint address) => BindWin32<GlProc33>(address);
+    private static GlProc34 BindGlProc34(nint address) => BindWin32<GlProc34>(address);
+    private static GlProc35 BindGlProc35(nint address) => BindWin32<GlProc35>(address);
+    private static GlProc36 BindGlProc36(nint address) => BindWin32<GlProc36>(address);
+    private static GlProc37 BindGlProc37(nint address) => BindWin32<GlProc37>(address);
+    private static GlProc38 BindGlProc38(nint address) => BindWin32<GlProc38>(address);
+    private static GlProc39 BindGlProc39(nint address) => BindWin32<GlProc39>(address);
+    private static GlProc40 BindGlProc40(nint address) => BindWin32<GlProc40>(address);
+    private static GlProc41 BindGlProc41(nint address) => BindWin32<GlProc41>(address);
+    private static GlProc42 BindGlProc42(nint address) => BindWin32<GlProc42>(address);
+    private static GlProc43 BindGlProc43(nint address) => BindWin32<GlProc43>(address);
+    private static GlProc44 BindGlProc44(nint address) => BindWin32<GlProc44>(address);
+    private static GlProc45 BindGlProc45(nint address) => BindWin32<GlProc45>(address);
+    private static GlProc46 BindGlProc46(nint address) => BindWin32<GlProc46>(address);
+    private static GlProc47 BindGlProc47(nint address) => BindWin32<GlProc47>(address);
+    private static GlProc48 BindGlProc48(nint address) => BindWin32<GlProc48>(address);
+    private static GlProc49 BindGlProc49(nint address) => BindWin32<GlProc49>(address);
+    private static GlProc50 BindGlProc50(nint address) => BindWin32<GlProc50>(address);
+    private static GlProc51 BindGlProc51(nint address) => BindWin32<GlProc51>(address);
+    private static GlProc52 BindGlProc52(nint address) => BindWin32<GlProc52>(address);
+    private static GlProc53 BindGlProc53(nint address) => BindWin32<GlProc53>(address);
+    private static GlProc54 BindGlProc54(nint address) => BindWin32<GlProc54>(address);
+    private static GlProc55 BindGlProc55(nint address) => BindWin32<GlProc55>(address);
+    private static GlProc56 BindGlProc56(nint address) => BindWin32<GlProc56>(address);
+    private static GlProc57 BindGlProc57(nint address) => BindWin32<GlProc57>(address);
+#elif NETSTANDARD2_1
     private static readonly bool UseStdcall = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
     // Each delegate retains the native marshalling delegate as its target.

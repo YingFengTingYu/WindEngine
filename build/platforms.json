@@ -199,7 +199,8 @@
             "framework": "net35",
             "backends": [
                 "Direct3D9",
-                "Direct3D8"
+                "Direct3D8",
+                "OpenGL"
             ],
             "artifact": "exe",
             "buildHost": "Windows + ILBackport",

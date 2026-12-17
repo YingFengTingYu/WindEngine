@@ -57,9 +57,11 @@ namespace WindEngine.Build
                     files.Png(name + ".png", flat, 1024);
                     break;
                 case "windows":
+                    files.Png(name + ".png", flat, 128);
                     files.Write(name + ".ico", path => WriteIco(path, flat));
                     break;
                 case "macos":
+                    files.Png(name + ".png", flat, 128);
                     files.Write(name + ".icns", path => WriteIcns(path, flat));
                     files.Text("AppIcon.plist", $"""<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIconFile</key><string>{name}.icns</string></dict></plist>""");
                     break;

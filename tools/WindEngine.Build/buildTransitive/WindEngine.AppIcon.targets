@@ -72,6 +72,9 @@
         <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'windows'">
             <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="WindEngine.AppIcon.ico" />
         </ItemGroup>
+        <ItemGroup Condition="'$(WindEngineAppPlatform)' == 'sdl2' and ('$(WindEngineAppIconPlatform)' == 'windows' or '$(WindEngineAppIconPlatform)' == 'macos')">
+            <EmbeddedResource Include="$(WindEngineAppIconOutput)/$(WindEngineAppIconName).png" LogicalName="WindEngine.AppIcon.png" />
+        </ItemGroup>
         <ItemGroup Condition="'$(_WindDesktopIcon)' == 'true'">
             <EmbeddedResource Include="$(WindEngineAppIconOutput)/share/icons/hicolor/128x128/apps/$(WindEngineAppIconName).png" LogicalName="WindEngine.AppIcon.png" />
         </ItemGroup>

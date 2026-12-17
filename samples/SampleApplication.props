@@ -5,8 +5,5 @@
         <WindEngineAppIconBackground Condition="'$(WindEngineAppIconSource)' == ''">$(MSBuildThisFileDirectory)artwork/$(SampleGame).png</WindEngineAppIconBackground>
         <WindEngineAppIconForeground Condition="'$(WindEngineAppIconSource)' == ''">$(MSBuildThisFileDirectory)artwork/Foreground.png</WindEngineAppIconForeground>
         <WindEngineGenerateAppInfo>true</WindEngineGenerateAppInfo>
-        <WindEngineAppPlatform Condition="'$(WindEngineAppPlatform)' == 'sdl2' and ($(RuntimeIdentifier.StartsWith('win-')) or ('$(RuntimeIdentifier)' == '' and '$(OS)' == 'Windows_NT'))">windows</WindEngineAppPlatform>
-        <WindEngineAppPlatform Condition="'$(WindEngineAppPlatform)' == 'sdl2' and ($(RuntimeIdentifier.StartsWith('osx-')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('OSX'))))">macos</WindEngineAppPlatform>
-        <WindEngineAppPlatform Condition="'$(WindEngineAppPlatform)' == 'sdl2'">linux</WindEngineAppPlatform>
     </PropertyGroup>
 </Project>

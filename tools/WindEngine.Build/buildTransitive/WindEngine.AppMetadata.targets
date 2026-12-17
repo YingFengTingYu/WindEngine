@@ -1,5 +1,11 @@
 <Project>
     <!-- Opt in at the entry project. A library that builds resource catalogs has no application identity. -->
+    <PropertyGroup Condition="'$(WindEngineAppPlatform)' == 'sdl2'">
+        <WindEngineAppIconPlatform Condition="'$(WindEngineAppIconPlatform)' == '' and ($(RuntimeIdentifier.StartsWith('win-')) or ('$(RuntimeIdentifier)' == '' and '$(OS)' == 'Windows_NT'))">windows</WindEngineAppIconPlatform>
+        <WindEngineAppIconPlatform Condition="'$(WindEngineAppIconPlatform)' == '' and ($(RuntimeIdentifier.StartsWith('osx-')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('OSX'))))">macos</WindEngineAppIconPlatform>
+        <WindEngineAppIconPlatform Condition="'$(WindEngineAppIconPlatform)' == ''">linux</WindEngineAppIconPlatform>
+        <WindEngineAppIconUseIconComposer>false</WindEngineAppIconUseIconComposer>
+    </PropertyGroup>
     <PropertyGroup Condition="'$(WindEngineAppPlatform)' != ''">
         <WindEngineAppIconPlatform Condition="'$(WindEngineAppIconPlatform)' == ''">$(WindEngineAppPlatform)</WindEngineAppIconPlatform>
         <ApplicationTitle Condition="'$(ApplicationTitle)' == ''">$(MSBuildProjectName)</ApplicationTitle>

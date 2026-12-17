@@ -61,6 +61,8 @@ internal static class AppIconTests
             }
 
             AppIconCompiler.Compile(null, FileAt("flat-mac"), "macos", name, background, foreground, flatApple: true);
+            foreach (string sdl in new[] { "windows", "flat-mac" })
+                CheckPixel(File.ReadAllBytes(FileAt($"{sdl}/app_icon.png")), 128, 128, [128, 0, 127, 255]);
             byte[] icns = File.ReadAllBytes(FileAt("flat-mac/app_icon.icns"));
             if (!icns.AsSpan().StartsWith("icns"u8))
                 throw new Exception("Missing ICNS header.");

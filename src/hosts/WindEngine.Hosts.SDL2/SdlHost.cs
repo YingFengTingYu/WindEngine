@@ -396,6 +396,7 @@ namespace WindEngine.Hosts.SDL2
                 throw new InvalidOperationException("SDL window creation failed: " + GetSdlError());
             }
 
+            WindEngine.App.DesktopAppIcon.Apply(SetIcon);
             windowMinimized = false;
             windowShown = false;
             inputSource.SetWindowSize(InitialWidth, InitialHeight, InitialWidth, InitialHeight);

@@ -85,4 +85,8 @@
             Condition="'$(WindEngineAppPlatform)' == 'switch' and '@(WindEngineAppTitle)' != '' and '$(LibnxFormat)' == 'Nro'">
         <Exec Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; nro-titles &quot;$(_WindAppDir)settings&quot; &quot;$(PublishDir)/$(TargetName).nro&quot;" />
     </Target>
+    <Target Name="WindEngineLocalizeVpk" AfterTargets="Publish" DependsOnTargets="WindEngineApplicationMetadata"
+            Condition="'$(WindEngineAppPlatform)' == 'vita' and '@(WindEngineAppTitle)' != ''">
+        <Exec Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; vpk-titles &quot;$(_WindAppDir)settings&quot; &quot;$(PublishDir)/$(TargetName).vpk&quot;" />
+    </Target>
 </Project>

@@ -119,6 +119,11 @@ namespace WindEngine.Build
                 try { PortableContent.Build(args[1],args[2],args.Length == 4 && args[3] == "startup"); return 0; }
                 catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
             }
+            if (args is ["vpk-titles", var vitaSettings, var vpkPath])
+            {
+                try { VitaTitles.Localize(vitaSettings, vpkPath); return 0; }
+                catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+            }
             if (args is ["nro-titles", var nroSettings, var nroPath])
             {
                 try { AppTitles.LocalizeNro(nroSettings, nroPath); return 0; }

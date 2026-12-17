@@ -6,6 +6,5 @@
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <EmbeddedResource Include="Shaders/*.gxp" LogicalName="Gxm.%(Filename)%(Extension)" />
-        <None Update="Shaders/LICENSE.txt" Pack="true" PackagePath="licenses/SDL/LICENSE.txt" />
     </ItemGroup>
 </Project>

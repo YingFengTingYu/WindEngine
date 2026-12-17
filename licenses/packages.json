@@ -156,6 +156,13 @@
                 "source": "provenance/fonts.json"
             }
         ],
+        "SDL-GXM": [
+            {
+                "file": "src/graphics/WindEngine.Graphics.Gxm/Shaders/LICENSE.txt",
+                "sha256": "e36997fe492c48e7ed873065cc3a694f38e8189a328d3709099ffdc9a8843f4c",
+                "source": "SDL 5f0346cbbcd6d7cc9a244713938b3131c0e99d99/src/render/vitagxm"
+            }
+        ],
         "SDL": [
             {
                 "file": "licenses/components/SDL/LICENSE.txt",
@@ -553,6 +560,11 @@
         "WindEngine.Platforms.Linux": {
             "components": [
                 "SDL-Input"
+            ]
+        },
+        "WindEngine.Graphics.Gxm": {
+            "components": [
+                "SDL-GXM"
             ]
         },
         "WindEngine.Hosts.SDL2": {

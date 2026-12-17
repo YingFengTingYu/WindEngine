@@ -130,7 +130,7 @@ internal static class Program
 
     private static void TestWindow()
     {
-        using var host = new WindowsLegacyHost("WindEngine Windows.Legacy", 480, 288);
+        using var host = new WindowsLegacyHost(WindEngine.Generated.AppInfo.Title, 480, 288);
         DeviceImage tile = null, panel = null;
         int shutdown = 0, updates = 0;
         int renderThread = Thread.CurrentThread.ManagedThreadId;

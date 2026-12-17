@@ -7,4 +7,12 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <Import Project="../../src/platforms/WindEngine.Platforms.Windows.Legacy/Windows.Legacy.targets" />
+    <PropertyGroup>
+        <WindEngineAppPlatform>windows</WindEngineAppPlatform>
+        <ApplicationTitle>WindEngine Windows.Legacy</ApplicationTitle>
+        <WindEngineGenerateAppInfo>true</WindEngineGenerateAppInfo>
+        <WindEngineAppIconBackground>$(WindEngineRoot)samples/artwork/Hello.png</WindEngineAppIconBackground>
+        <WindEngineAppIconForeground>$(WindEngineRoot)samples/artwork/Foreground.png</WindEngineAppIconForeground>
+    </PropertyGroup>
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

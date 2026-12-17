@@ -97,6 +97,9 @@ namespace WindEngine.Build
                         }
                         """);
                     break;
+                case "tizen":
+                    files.Png($"shared/res/{name}.png", flat, 117);
+                    break;
                 case "vita":
                     files.Write(name + ".png", path => WriteVitaIcon(path, ResizePixels(flat, 128, 128)));
                     break;

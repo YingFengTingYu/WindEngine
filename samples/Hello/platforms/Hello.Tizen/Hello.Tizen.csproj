@@ -10,5 +10,10 @@
         <ProjectReference Include="../../src/Hello.Client/Hello.Client.csproj" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Tizen/buildTransitive/WindEngine.Platforms.Tizen.targets" />
+    <PropertyGroup>
+        <WindEngineAppPlatform>tizen</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
     <Import Project="Sdk.targets" Sdk="Samsung.Tizen.Sdk" Version="10.0.131" />
 </Project>

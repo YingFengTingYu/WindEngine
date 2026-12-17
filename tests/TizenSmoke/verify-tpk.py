@@ -7,6 +7,8 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[2]
+game = ElementTree.parse(root / "samples/Hello/Application.props")
+shared = ElementTree.parse(root / "samples/SampleApplication.props")
 with ZipFile(sys.argv[1]) as tpk:
     bad = tpk.testzip()
     if bad:
@@ -23,6 +25,12 @@ with ZipFile(sys.argv[1]) as tpk:
     ns = "{http://tizen.org/ns/packages}"
     assert manifest.get("api-version") == "10.0" and manifest.find(f"{ns}profile").get("name") == "tv"
     assert manifest.find(f"{ns}ui-application").get("exec") == "Hello.Tizen.dll"
+    app = manifest.find(f"{ns}ui-application")
+    assert manifest.get("package") == app.get("appid") == game.findtext("PropertyGroup/ApplicationId")
+    assert manifest.get("version") == shared.findtext("PropertyGroup/ApplicationDisplayVersion")
+    assert app.findtext(f"{ns}label") == game.findtext("PropertyGroup/ApplicationTitle")
+    assert app.findtext(f"{ns}icon") == "app_icon.png"
+    assert tpk.read("shared/res/app_icon.png").startswith(b"\x89PNG\r\n\x1a\n")
     runtime = json.loads(tpk.read("bin/Hello.Tizen.runtimeconfig.json"))["runtimeOptions"]
     assert runtime["tfm"] == "net8.0"
     assert runtime["framework"] == {"name": "Microsoft.NETCore.App", "version": "8.0.0"}

@@ -4,7 +4,7 @@
 
 ```sh
 dotnet build samples/Hello/platforms/Hello.Tizen -c Release
-python3 tests/TizenSmoke/verify-tpk.py samples/Hello/platforms/Hello.Tizen/bin/Release/net8.0-tizen10.0/org.windengine.hello-1.0.0.tpk
+python3 tests/TizenSmoke/verify-tpk.py samples/Hello/platforms/Hello.Tizen/bin/Release/net8.0-tizen10.0/org.windengine.hello-0.1.0.tpk
 ```
 
 源码工程不进入默认解决方案构建。TPK 使用 SDK 默认测试证书；在电视上安装前按 [Samsung SDK 指南](https://developer.samsung.com/smarttv/develop/tizen-net-tv/getting-started/setting-up-development-environment.html) 选择设备证书和 TV Extension 10.0。根据设备限制可在应用入口设 `PreferredGlesVersion = 2`。不复制 TizenFX/TV 参考程序集；真机缺少 TV GamePad API 时退回 NUI 数字按键。没有可用的系统 EGL/GLES 时记录错误并退出，不回退到自带驱动。

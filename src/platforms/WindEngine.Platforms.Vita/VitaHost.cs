@@ -1,0 +1,258 @@
+using System.Diagnostics;
+using System.Net.Http;
+using System.Text;
+using WindEngine.App;
+using WindEngine.App.Storage;
+using WindEngine.Audio.Decoding;
+using WindEngine.Audio.Devices;
+using WindEngine.Graphics.Drawing;
+using WindEngine.Graphics.Rendering;
+using WindEngine.Input;
+using WindEngine.UI.Overlays;
+
+namespace WindEngine.Platforms.Vita;
+
+public sealed record VitaHostOptions
+{
+    public GraphicsBackend GraphicsBackend { get; init; } = GraphicsBackend.Auto;
+    public int LogicalWidth { get; init; } = 960;
+    public int LogicalHeight { get; init; } = 544;
+    public string StorageDirectory { get; init; }
+    public int SaveBytes { get; init; } = 2 * 1024 * 1024;
+    public bool EnableAudio { get; init; } = true;
+    /// <summary>Observes each accepted block on the audio thread. Samples are interleaved stereo
+    /// PCM16 at 48 kHz and are valid only during the callback. Do not block the audio thread.</summary>
+    public Action<ReadOnlySpan<short>> AudioSubmitted { get; init; }
+    public bool EnableExternalHid { get; init; }
+    public bool EnableGravity { get; init; }
+    /// <summary>Optional render-thread observer after EndFrame, before display swap.</summary>
+    public Action<IGraphicsDriver> BeforePresent { get; init; }
+    public bool EnableRearTouch { get; init; }
+}
+
+/// <summary>Single-window PS Vita host. Construct, run and dispose on the application thread.</summary>
+public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
+{
+    private readonly AppLoop loop = new();
+    private readonly AutoResetEvent wake = new(false);
+    private readonly VitaInput input;
+    private readonly VitaTextInput textInput = new();
+    private readonly VitaGraphicsBackend backend;
+    private readonly VitaAudio audio;
+    private readonly HttpClient http;
+    private readonly bool appUtil;
+    private bool active = true, disposed, started;
+    private SoftwareCursor cursor;
+    public Application Application { get; }
+    public IGraphicsDriver Graphics => backend.Driver;
+    public VitaHostOptions Options { get; }
+    public nint WindowHandle => 0;
+    public int DisplayWidth => BackBufferWidth;
+    public int DisplayHeight => BackBufferHeight;
+    public int BackBufferWidth => 960;
+    public int BackBufferHeight => 544;
+    public bool IsFullScreen => true;
+    public bool IsRenderThread => loop.CheckAccess();
+    public IReadOnlyList<InputTouch> RearTouches => input.RearTouches;
+
+    public VitaHost(Func<AppHostServices, Application> create, VitaHostOptions options = null,
+        IRegistry registry = null, MusicDecoderRegistry musicDecoders = null, VitaGraphicsDrivers drivers = null)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        Options = options ?? new();
+        try
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(Options.LogicalWidth);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(Options.LogicalHeight);
+            SceAppUtilInitParam init = default;
+            SceAppUtilBootParam boot = default;
+            appUtil = sceAppUtilInit(&init, &boot) >= 0;
+            string root = Options.StorageDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (string.IsNullOrEmpty(root)) root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetTempPath()));
+            if (string.IsNullOrEmpty(root)) throw new IOException("Missing Vita user directory");
+            Directory.CreateDirectory(root);
+            var user = new FixedSizeUserData(Path.Combine(root, "userdata", "save.bin"), Options.SaveBytes);
+            registry ??= new UserDataRegistry(user);
+            http = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+            var storage = new GameStorage(user, Path.Combine(root, "cache"), Path.Combine(root, "content"))
+            {
+                ContentHttpClient = http
+            };
+            loop.SetWakeCallback(() => wake.Set());
+            input = new VitaInput(Options.EnableGravity, Options.EnableRearTouch, Options.EnableExternalHid);
+            textInput.HasKeyboard = () => input.Hid?.KeyboardUsed == true;
+            backend = (drivers ?? VitaGraphicsDrivers.CreateDefault()).Create(this, Options.GraphicsBackend);
+            if (Options.EnableAudio) audio = new VitaAudio(Options.AudioSubmitted);
+            Application = AppHostServices.Create(create, new(Graphics, input, registry,
+                request => cursor?.Set(request), textInput, Audio: audio, MusicDecoders: musicDecoders, Loop: loop)
+            {
+                Storage = storage,
+                ResourceFilesWorkerSafe = true,
+                OpenResourceFile = OpenAsset,
+                SystemLanguageProvider = Language,
+                OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new VitaMicrophone()),
+                Interaction = new(
+                    () => FolderFileDialogs.PickAsync(Application, Path.Combine(root, "imports")),
+                    (name, source) => FolderFileDialogs.SaveAsync(Path.Combine(root, "exports"), name, source),
+                    uri => Task.FromResult(loop.Invoke(() => OpenUri(uri))),
+                    (title, error) =>
+                    {
+                        string report = $"{title}: {error}";
+                        Console.Error.WriteLine(report);
+                        File.WriteAllText(Path.Combine(root, "last-error.txt"), report);
+                        return Task.CompletedTask;
+                    })
+            });
+            cursor = new SoftwareCursor(Application.Render);
+            Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
+            Application.Cursor.Refresh();
+            Application.Initialize();
+        }
+        catch (Exception e)
+        {
+            var error = DisposalBatch.Preserve(e, Dispose);
+            if (ReferenceEquals(error, e)) throw;
+            throw error;
+        }
+    }
+
+    private static Stream OpenAsset(string path)
+    {
+        string relative = path.Replace('\\', '/');
+        if (relative.StartsWith('/') || relative.Contains(':') || Array.IndexOf(relative.Split('/'), "..") >= 0)
+            throw new IOException("Expected a package-relative asset name");
+        return File.OpenRead("/app0:/" + relative);
+    }
+
+    private bool OpenUri(Uri uri)
+    {
+        if (!uri.IsAbsoluteUri || uri.Scheme is not ("https" or "http")) return false;
+        fixed (byte* text = Encoding.UTF8.GetBytes(uri.AbsoluteUri + "\0"))
+            return sceAppMgrLaunchAppByUri(0, text) >= 0;
+    }
+
+    private string Language()
+    {
+        int language;
+        if (!appUtil || sceAppUtilSystemParamGetInt((uint)SceSystemParamId.SCE_SYSTEM_PARAM_ID_LANG, &language) < 0)
+            return "en-US";
+        return language switch
+        {
+            0 => "ja", 1 => "en-US", 2 => "fr", 3 => "es", 4 => "de", 5 => "it", 6 => "nl",
+            7 => "pt-PT", 8 => "ru", 9 => "ko", 10 => "zh-TW", 11 => "zh-CN", 12 => "fi",
+            13 => "sv", 14 => "da", 15 => "nb", 16 => "pl", 17 => "pt-BR", 18 => "en-GB",
+            19 => "tr", _ => "en-US"
+        };
+    }
+
+    private void SetActive(bool value)
+    {
+        if (value == active) return;
+        active = value;
+        if (audio != null) audio.Active = active;
+        Application.SetActive(active);
+        if (!active) input.SuppressUntilReleased();
+        Application.Input.Reset();
+        if (!active) Application.Registry.Flush();
+    }
+
+    private bool Poll()
+    {
+        SceAppMgrSystemEvent ev = default;
+        if (sceAppMgrReceiveSystemEvent(&ev) >= 0)
+        {
+            switch ((SceAppMgrSystemEventType)ev.systemEvent)
+            {
+                case SceAppMgrSystemEventType.SCE_APPMGR_SYSTEMEVENT_REQUEST_QUIT: return false;
+                case SceAppMgrSystemEventType.SCE_APPMGR_SYSTEMEVENT_ON_RESUME:
+                case SceAppMgrSystemEventType.SCE_APPMGR_SYSTEMEVENT_ON_ACTIVATE: SetActive(true); break;
+                case SceAppMgrSystemEventType.SCE_APPMGR_SYSTEMEVENT_ON_DEACTIVATE: SetActive(false); break;
+            }
+        }
+        input.Update(active);
+        return true;
+    }
+
+    public void Run()
+    {
+        loop.VerifyAccess();
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (started) throw new InvalidOperationException("Host already used.");
+        started = true;
+        bool startDown = false;
+        long last = Stopwatch.GetTimestamp();
+        while (!disposed && !Application.ExitRequested)
+        {
+            bool wasActive = active;
+            if (!Poll()) break;
+            var pads = input.GetGamePads();
+            bool start = (pads[0].Buttons & InputGamePadButtons.Start) != 0;
+            bool reopen = start && !startDown && textInput.Enabled;
+            startDown = start;
+            long now = Stopwatch.GetTimestamp();
+            bool drawn = Application.Tick(wasActive == active ? Stopwatch.GetElapsedTime(last, now) : TimeSpan.Zero);
+            last = now;
+            if (Application.IsDisposed) break;
+            input.Hid?.Pump(textInput, OnKeyRepeat);
+            if (drawn)
+            {
+                if (input.Hid?.MouseAvailable == true)
+                {
+                    var point = input.GetMouseState().Position;
+                    cursor.Draw(Application.Viewport.Transform.PixelsToLogical(point.X, point.Y));
+                }
+                Options.BeforePresent?.Invoke(Graphics);
+                backend.Present();
+            }
+            else
+            {
+                Application.Registry.Flush();
+                if (wake.WaitOne(16)) loop.Pump();
+            }
+            audio?.CheckHealth();
+            if (active && textInput.Enabled && !Application.ExitRequested)
+            {
+                if (reopen) ((ISoftwareKeyboardHandler)textInput).RequestSoftwareKeyboard(false);
+                bool running = true;
+                if (textInput.Pump(backend.PresentDialog, () => (running = Poll()) && active))
+                {
+                    if (!running) break;
+                    input.SuppressUntilReleased();
+                    Application.Input.Reset();
+                    last = Stopwatch.GetTimestamp();
+                }
+            }
+        }
+    }
+
+    private void OnKeyRepeat(KeyCode key)
+    {
+        using var scope = loop.Enter();
+        Application.UI.HandleKeyDown(key);
+    }
+
+    public void InvokeOnRenderThread(Action action) => loop.Invoke(action);
+    public T InvokeOnRenderThread<T>(Func<T> action) => loop.Invoke(action);
+    public void SetPreferredWindowSize(int width, int height) => Graphics.SetPreferredBackBufferSize(width, height);
+    public void SetFullScreen(bool fullScreen) => Graphics.SetFullScreen(fullScreen);
+    public void ToggleFullScreen() => Graphics.ToggleFullScreen();
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        loop.VerifyAccess();
+        disposed = true;
+        DisposalBatch cleanup = new();
+        textInput.StopTextInput();
+        cleanup.Dispose(cursor);
+        cleanup.Dispose(Application);
+        cleanup.Dispose(http);
+        cleanup.Dispose(loop);
+        cleanup.Dispose(wake);
+        cleanup.Dispose(audio);
+        cleanup.Dispose(input);
+        cleanup.Dispose(backend);
+        if (appUtil) sceAppUtilShutdown();
+        cleanup.ThrowIfFailed("Vita host cleanup failed");
+    }
+}

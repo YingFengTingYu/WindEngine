@@ -1,0 +1,66 @@
+using System;
+using Vita;
+using WindEngine.Input;
+using WindEngine.Platforms.Vita;
+
+internal static class InputChecks
+{
+    internal static void Run()
+    {
+        var raw = new SceCtrlData
+        {
+            lx = 128, ly = 128, rx = 128, ry = 128, lt = 128, rt = 255,
+            Buttons = (uint)(SceCtrlButtons.SCE_CTRL_CROSS | SceCtrlButtons.SCE_CTRL_L1)
+        };
+        var external = VitaInput.DecodePad(2, raw, true);
+        if (external.DisplayType != InputGamePadType.PlayStation ||
+            external.Buttons != (InputGamePadButtons.A | InputGamePadButtons.LeftShoulder) ||
+            external.RightTrigger != 1 || external.LeftTrigger < 0.5f)
+            throw new Exception("External controller decoding");
+        var pad = VitaInput.DecodePad(0, raw, false);
+        if (pad.DisplayType != InputGamePadType.PlayStation || pad.RightTrigger != 0)
+            throw new Exception("Built-in controller decoding");
+        bool blocked = true;
+        if (VitaInput.Filter(pad, ref blocked).Buttons != 0 || !blocked)
+            throw new Exception("Held IME button escaped");
+        VitaInput.Filter(default, ref blocked);
+        if (!blocked) throw new Exception("Missed sample treated as release");
+        VitaInput.Filter(pad with { Buttons = 0 }, ref blocked);
+        if (blocked || VitaInput.Filter(pad, ref blocked).Buttons == 0)
+            throw new Exception("Button after release lost");
+
+        var keyboard = new VitaHid();
+        var input = new VitaTextInput();
+        input.StartTextInput(new TextInputState("", 0, 0, 32, default, default));
+        string text = "";
+        int edits = 0;
+        input.TextInput += (_, e) => text += e.Text;
+        void Pump(long time)
+        {
+            keyboard.Repeat(time);
+            keyboard.Pump(input, key =>
+            {
+                if (key != KeyCode.Back) throw new Exception("Unexpected editing key");
+                edits++;
+            });
+        }
+        keyboard.ApplyKeys(0, [4], 0);
+        Pump(499);
+        if (text != "a") throw new Exception("Repeat too early");
+        Pump(500);
+        keyboard.ApplyKeys(2, [4], 510);
+        Pump(550);
+        keyboard.ApplyKeys(1, [4], 560);
+        Pump(600);
+        keyboard.ApplyKeys(0, [], 610);
+        Pump(700);
+        if (text != "aaA") throw new Exception("HID modifier or release");
+        keyboard.ApplyKeys(0, [42], 710);
+        Pump(1210);
+        Pump(5000);
+        keyboard.Discard();
+        Pump(6000);
+        if (edits != 2 || text != "aaA") throw new Exception("Editing repeat or reset");
+        Console.WriteLine("Vita input reports, release gate and key repeat OK");
+    }
+}

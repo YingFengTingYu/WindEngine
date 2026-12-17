@@ -1,0 +1,10 @@
+{
+    "Name": "Sample",
+    "Source": "Sample.slang",
+    "Parameters": [{"Name":"Gain", "Type":"Vector4"}],
+    "Techniques": [
+        {"Name":"Default", "Passes":[{"Name":"Tint", "VertexEntry":"VSMain","FragmentEntry":"PSMain"}]},
+        {"Name":"Loop", "Passes":[{"Name":"Dynamic", "VertexEntry":"VSMain","FragmentEntry":"PSLoop"}]}
+    ],
+    "Targets": [{"Backend":"gxm", "Format":"gxp", "Compiler":"slang-gxp", "CodeKind":"Binary"}]
+}

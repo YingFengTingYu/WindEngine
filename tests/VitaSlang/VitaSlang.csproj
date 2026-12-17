@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0-vita</TargetFramework>
+        <VitaTitleId>WIND00004</VitaTitleId>
+        <VitaTitle>WindFX Slang</VitaTitle>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Gxm/WindEngine.Graphics.Gxm.csproj" />
+        <VitaAsset Include="Sample.windfx" PackagePath="Sample.windfx" />
+    </ItemGroup>
+</Project>

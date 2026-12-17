@@ -2,6 +2,10 @@
     <Import Project="WindEngine.AppIcon.targets" />
     <Import Project="WindEngine.PublishContent.targets" />
     <PropertyGroup>
+        <WindEngineEffectTarget Condition="'$(WindEngineEffectTarget)' == '' and '$(TargetFramework)' != '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'vita'">gxm</WindEngineEffectTarget>
+        <_WindEffectArgs Condition="'$(WindEngineEffectTarget)' != ''">--effect-target $(WindEngineEffectTarget)</_WindEffectArgs>
+        <!-- The private Vita CLI only installs .NET 11. Keep the standard WindPack runtime policy elsewhere. -->
+        <_WindPackRuntimeArgs Condition="'$(WindEngineEffectTarget)' == 'gxm'"> exec --roll-forward Major</_WindPackRuntimeArgs>
         <_WindPackageProps>$(MSBuildThisFileDirectory)../templates/WindResourcePackage.props</_WindPackageProps>
         <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);WindEnginePackResourceFiles</TargetsForTfmSpecificContentInPackage>
         <WindEnginePackDll Condition="'$(WindEnginePackDll)' == ''">$(MSBuildThisFileDirectory)../tools/windpack/WindEngine.Pack.dll</WindEnginePackDll>
@@ -14,6 +18,7 @@
         </WindResource>
     </ItemDefinitionGroup>
     <Target Name="WindEnginePrepareResources" Condition="'@(WindResource)' != ''">
+        <Error Condition="'$(WindEngineEffectTarget)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineEffectTarget)', '^[a-zA-Z0-9_-]+$'))" Text="Invalid WindEngineEffectTarget name." />
         <ItemGroup>
             <_WindSource Include="%(WindResource.RootDir)%(WindResource.Directory)**/*" Exclude="**/bin/**;**/obj/**" />
             <_WindManifest Include="@(WindResource)">
@@ -28,7 +33,7 @@
         <RemoveDuplicates Inputs="@(_WindOutput)"><Output TaskParameter="Filtered" ItemName="_WindUniqueOutput" /></RemoveDuplicates>
         <Error Condition="'@(_WindOutput->Count())' != '@(_WindUniqueOutput->Count())'" Text="Catalog and generated code paths must be unique across manifests." />
         <MakeDir Directories="$(IntermediateOutputPath)wind/assets" />
-        <WriteLinesToFile File="$(IntermediateOutputPath)wind/inputs.list" Lines="@(WindResource->'%(FullPath)');@(_WindSource->'%(FullPath)');@(WindResourceInput->'%(FullPath)');@(WindResourcePlugin->'%(FullPath)');@(_WindCompiler->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <WriteLinesToFile File="$(IntermediateOutputPath)wind/inputs.list" Lines="$(_WindEffectArgs);@(WindResource->'%(FullPath)');@(_WindSource->'%(FullPath)');@(WindResourceInput->'%(FullPath)');@(WindResourcePlugin->'%(FullPath)');@(_WindCompiler->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
         <ReadLinesFromFile File="%(_WindManifest.Catalog).files" Condition="Exists('%(_WindManifest.Catalog).files')">
             <Output TaskParameter="Lines" ItemName="_WindPreviousName" />
         </ReadLinesFromFile>
@@ -40,7 +45,7 @@
     <Target Name="WindEngineCompileResources" DependsOnTargets="WindEnginePrepareResources" Condition="'@(WindResource)' != ''"
             Inputs="%(_WindManifest.FullPath);@(_WindSource);@(WindResourceInput);@(WindResourcePlugin);@(_WindCompiler);$(IntermediateOutputPath)wind/inputs.list"
             Outputs="%(_WindManifest.Catalog);%(_WindManifest.Catalog).files;%(_WindManifest.GeneratedCode)">
-        <Exec Command="&quot;$(WindEngineDotNet)&quot; &quot;$(WindEnginePackDll)&quot; bundle &quot;%(_WindManifest.FullPath)&quot; &quot;%(_WindManifest.Catalog)&quot; --code &quot;%(_WindManifest.GeneratedCode)&quot; @(WindResourcePlugin->'--plugin &quot;%(FullPath)&quot;', ' ')" />
+        <Exec Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; bundle &quot;%(_WindManifest.FullPath)&quot; &quot;%(_WindManifest.Catalog)&quot; --code &quot;%(_WindManifest.GeneratedCode)&quot; $(_WindEffectArgs) @(WindResourcePlugin->'--plugin &quot;%(FullPath)&quot;', ' ')" />
     </Target>
     <Target Name="WindEngineStageAssets" DependsOnTargets="WindEngineCompileResources" BeforeTargets="AssignTargetPaths;CoreCompile;GetCopyToOutputDirectoryItems" Condition="'@(WindResource)' != ''">
         <ReadLinesFromFile File="%(_WindManifest.Catalog).files"><Output TaskParameter="Lines" ItemName="_WindName" /></ReadLinesFromFile>

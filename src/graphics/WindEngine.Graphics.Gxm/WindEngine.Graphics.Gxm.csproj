@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-vita</TargetFramework>
+        <Description>WindEngine 2D driver using VitaSDK SceGxm.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <EmbeddedResource Include="Shaders/*.gxp" LogicalName="Gxm.%(Filename)%(Extension)" />
+        <None Update="Shaders/LICENSE.txt" Pack="true" PackagePath="licenses/SDL/LICENSE.txt" />
+    </ItemGroup>
+</Project>

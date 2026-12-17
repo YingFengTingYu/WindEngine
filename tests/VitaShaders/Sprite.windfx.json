@@ -1,0 +1,17 @@
+{
+  "Name": "Sprite",
+  "Parameters": [ { "Name": "tex", "Type": "Texture" } ],
+  "Targets": [
+    {
+      "Backend": "gxm",
+      "Format": "gxp",
+      "Compiler": "copy",
+      "CodeKind": "Binary",
+      "VertexSource": "../../src/graphics/WindEngine.Graphics.Gxm/Shaders/texture_v.gxp",
+      "FragmentSource": "../../src/graphics/WindEngine.Graphics.Gxm/Shaders/{entry}.gxp"
+    }
+  ],
+  "Techniques": [
+    { "Name": "Default", "Passes": [ { "Name": "Sprite", "VertexEntry": "texture_v", "FragmentEntry": "texture_f" } ] }
+  ]
+}

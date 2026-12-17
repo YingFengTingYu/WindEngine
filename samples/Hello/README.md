@@ -2,6 +2,17 @@
 
 `platforms/` 放原生平台入口，`hosts/` 放第三方宿主入口，`src/Hello.Client/` 放共用的 Application 和循环探针，`assets/` 放资源清单及字体样式。资源构建、热更新、粒子和模组等专项示例在 `examples/`。
 
+## PS Vita
+
+安装 [NativeAOT_vita](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita/ports/vita) 工作负载。在仓库根目录运行下面的命令，Vita 入口与其他平台共用 Hello.Client 的多语言字体示例。
+
+```powershell
+dotnet publish samples/Hello/platforms/Hello.Vita -c Release
+dotnet run --project samples/Hello/platforms/Hello.Vita -c Release "-p:Vita3KPath=$exe"
+```
+
+将 `$exe` 设为独立便携 Vita3K 的完整路径。安装包位于 `samples/Hello/platforms/Hello.Vita/bin/Release/net11.0-vita/publish/Hello.Vita.vpk`。源码构建和本地 NuGet 用法见 [Vita](../../docs/platforms/Vita.md)。
+
 ## Windows Native AOT
 
 在仓库根目录运行。先用 `./build/pack-local.ps1 -Platforms @('Windows')` 准备本地 NuGet 包。

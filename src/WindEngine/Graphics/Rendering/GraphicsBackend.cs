@@ -12,6 +12,7 @@ namespace WindEngine.Graphics.Rendering
         Vulkan,
         WebGPU,
         Direct3D11,
-        Deko3d
+        Deko3d,
+        Gxm
     }
 }

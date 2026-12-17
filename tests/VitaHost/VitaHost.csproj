@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-vita</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <VitaTitleId>WIND00002</VitaTitleId>
+        <VitaTitle>Wind Host Test</VitaTitle>
+        <VitaNativeHeapMiB>48</VitaNativeHeapMiB>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Vita/WindEngine.Platforms.Vita.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Vita/buildTransitive/WindEngine.Platforms.Vita.targets" />
+</Project>

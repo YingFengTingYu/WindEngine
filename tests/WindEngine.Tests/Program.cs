@@ -451,6 +451,8 @@ Run("Bounded spatial intersections", SpatialMediaTests.Bounds);
 Run("Music resources own decoder and playback lifetime", MusicLifetime);
 Run("Spine binary floats preserve big-endian values", SpineBinaryEndianTests.Run);
 Run("WindFX source hashes preserve their little-endian encoding", WindFxSourceHashTests.Run);
+Run("GXM USSE vector operations, sampling and register bounds", GxmEncodingTests.Instructions);
+Run("GXM USSE signed branch displacements", GxmEncodingTests.Branches);
 Run("Ogg page fields decode consistently on either byte order", OggEndianTests.Run);
 Run("Bundled MP3 decodes, seeks and loops through the default music registry", Mp3MusicTests.BundlePlayback);
 Run("Decoded tracker modules keep independent playback cursors and PCM", TrackerMusicTests.SharedPlayback);

@@ -8,6 +8,7 @@
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D11/WindEngine.Graphics.Direct3D11.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D12/WindEngine.Graphics.Direct3D12.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Gxm/WindEngine.Graphics.Gxm.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Vulkan/WindEngine.Graphics.Vulkan.csproj" />
@@ -27,6 +28,7 @@
         <Project Path="src/platforms/WindEngine.Platforms.tvOS/WindEngine.Platforms.tvOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.visionOS/WindEngine.Platforms.visionOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Uwp/WindEngine.Platforms.Uwp.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.Vita/WindEngine.Platforms.Vita.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Web/WindEngine.Platforms.Web.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
     </Folder>
@@ -64,6 +66,10 @@
         <Project Path="tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj" />
     </Folder>
     <Folder Name="/Tests/">
+        <Project Path="tests/VitaGxm/VitaGxm.csproj" />
+        <Project Path="tests/VitaHost/VitaHost.csproj" />
+        <Project Path="tests/VitaShaders/VitaShaders.csproj" />
+        <Project Path="tests/VitaSlang/VitaSlang.csproj" />
         <Project Path="tests/WindEngine.Testing/WindEngine.Testing.csproj" />
         <Project Path="tests/WindEngine.Tests/WindEngine.Tests.csproj" />
         <Project Path="tests/WindEngine.Tests.Android/WindEngine.Tests.Android.csproj" />

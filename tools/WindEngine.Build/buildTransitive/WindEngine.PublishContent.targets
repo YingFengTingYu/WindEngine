@@ -29,7 +29,7 @@
     <Target Name="_WindEngineBuildPublishArchive" DependsOnTargets="_WindEngineCollectArchiveInputs"
             Condition="'@(_WindArchiveInput)' != ''"
             Inputs="$(_WindArchiveList);@(_WindArchiveInput);$(WindEnginePackDll);$(MSBuildThisFileFullPath)" Outputs="$(_WindArchive)">
-        <Exec Command="&quot;$(WindEngineDotNet)&quot; &quot;$(WindEnginePackDll)&quot; publish-content &quot;$(_WindArchiveList)&quot; &quot;$(_WindArchive)&quot;" />
+        <Exec Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; publish-content &quot;$(_WindArchiveList)&quot; &quot;$(_WindArchive)&quot;" />
     </Target>
 
     <Target Name="WindEnginePublishContent" AfterTargets="ComputeResolvedFilesToPublishList"

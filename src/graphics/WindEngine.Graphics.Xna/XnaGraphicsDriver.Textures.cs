@@ -7,7 +7,7 @@ using WindEngine.Textures;
 using WindEngine.Textures.Layout;
 using WindEngine.Textures.Pixels;
 
-namespace WindEngine.Platforms.WP7
+namespace WindEngine.Graphics.Xna
 {
     public sealed partial class XnaGraphicsDriver : IAssetTextureDriver
     {

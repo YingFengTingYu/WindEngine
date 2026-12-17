@@ -6,7 +6,7 @@
         <Description>Independent cross-platform 2D application framework.</Description>
     </PropertyGroup>
     <ItemGroup>
-        <Compile Condition="'$(ILBackportTarget)' == 'wp7'" Include="../platforms/WindEngine.Platforms.WP7/Backport/PhoneMeshDriver.cs" Link="Backport/PhoneMeshDriver.cs" />
+        <Compile Condition="'$(ILBackportTarget)' != 'wp7'" Remove="Compatibility/WP7/**/*.cs" />
         <!-- WP7 gets its shell icons from the XAP and has no Assembly.GetEntryAssembly API. -->
         <Compile Condition="'$(ILBackportTarget)' == 'wp7'" Remove="App/DesktopAppIcon.cs" />
         <PackageReference Include="Markdig" Version="1.6.0" />

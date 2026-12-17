@@ -1,6 +1,23 @@
 {
     "schemaVersion": 1,
     "components": {
+        "ILBackport.WP7": [
+            {
+                "file": "licenses/components/ILBackport.WP7/LICENSE",
+                "sha256": "9c74bec772c9316dd6a9380a3e5b8e79c04a6cf7dcc0391f815cccca900a09e4",
+                "source": "ILBackport.Build 0.1.0-preview.22 / LICENSE"
+            },
+            {
+                "file": "licenses/components/ILBackport.WP7/LICENSE.SharpZipLib.txt",
+                "sha256": "d7fbbc16f871bf24fa5624c7eaf945054b778985f32676dcacba41fddca61133",
+                "source": "ILBackport.Build 0.1.0-preview.22 / tools/wp7/LICENSE.SharpZipLib.txt"
+            },
+            {
+                "file": "licenses/components/ILBackport.WP7/THIRD-PARTY.wp7.txt",
+                "sha256": "50c0a7ec1981ee2718bbc5655e76c93e618e59e667ef563fda87638675ee9893",
+                "source": "ILBackport.Build 0.1.0-preview.22 / tools/wp7/THIRD-PARTY.wp7.txt"
+            }
+        ],
         "Mono.Cecil": [
             {
                 "file": "licenses/components/Mono.Cecil/LICENSE.txt",
@@ -572,6 +589,14 @@
         "WindEngine.Graphics.Gxm": {
             "components": [
                 "SDL-GXM"
+            ]
+        },
+        "WindEngine.Graphics.Xna": {
+            "components": [
+                "ILBackport.WP7"
+            ],
+            "bundles": [
+                "WindEngine"
             ]
         },
         "WindEngine.Hosts.SDL2": {

@@ -3,6 +3,7 @@
   <Deployment.Parts>
     <AssemblyPart x:Name="WP7Smoke" Source="WP7Smoke.dll" />
     <AssemblyPart x:Name="WindEngine.Platforms.WP7" Source="WindEngine.Platforms.WP7.dll" />
+    <AssemblyPart x:Name="WindEngine.Graphics.Xna" Source="WindEngine.Graphics.Xna.dll" />
     <AssemblyPart x:Name="WindEngine" Source="WindEngine.dll" />
     <AssemblyPart x:Name="Legacy" Source="Legacy.dll" />
     <AssemblyPart x:Name="Markdig" Source="Markdig.dll" />

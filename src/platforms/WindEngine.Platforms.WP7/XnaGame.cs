@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
+using WindEngine.Graphics.Xna;
 using WindEngine.Input;
 
 namespace WindEngine.Platforms.WP7
@@ -47,7 +48,7 @@ namespace WindEngine.Platforms.WP7
     }
 
     /// <summary>XNA owns the device, back buffer, frame clock and presentation.</summary>
-    public abstract class XnaHost : Game, IGraphicsDriverHost
+    public abstract class XnaHost : Game, IGraphicsDriverHost, IXnaOrientationHost
     {
         private readonly GraphicsDeviceManager manager;
         private readonly PhoneInput input = new();

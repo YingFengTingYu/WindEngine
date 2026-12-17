@@ -6,11 +6,18 @@ using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using Xna = Microsoft.Xna.Framework;
 using Targets = WindEngine.Graphics.Rendering.RenderTargetBinding;
 
-namespace WindEngine.Platforms.WP7
+namespace WindEngine.Graphics.Xna
 {
+    using Xna = Microsoft.Xna.Framework;
+
+    /// <summary>Optional host support for changing the XNA device manager's orientations.</summary>
+    public interface IXnaOrientationHost
+    {
+        RenderDisplayOrientation SupportedOrientations { get; set; }
+    }
+
     /// <summary>WindEngine 2D triangle batches submitted directly to the XNA 4 Reach device.</summary>
     public sealed partial class XnaGraphicsDriver : PhoneMeshDriver, IGraphicsDriver, IMultisampleRenderTargetDriver
     {
@@ -216,7 +223,7 @@ namespace WindEngine.Platforms.WP7
         }
         public void SetSupportedOrientations(RenderDisplayOrientation orientations)
         {
-            if (host is XnaHost phone) phone.SupportedOrientations = orientations;
+            if (host is IXnaOrientationHost orientationHost) orientationHost.SupportedOrientations = orientations;
             else if (orientations != RenderDisplayOrientation.Default)
                 throw new NotSupportedException("The graphics host does not expose XNA orientation settings.");
         }

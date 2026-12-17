@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>wp71</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <RestoreSources>$(WindEngineRoot)artifacts/packages</RestoreSources>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="WindEngine.Graphics.Xna" Version="[$(Version)]" />
+        <Compile Include="../WP7Smoke/GraphicsChecks.cs" Link="GraphicsChecks.cs" />
+    </ItemGroup>
+</Project>

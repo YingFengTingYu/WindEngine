@@ -63,6 +63,17 @@ foreach ($package in $packages) {
                 throw "Unexpected framework or missing assembly in $name (expected $pattern)"
             }
         }
+        if ($name -eq 'WindEngine.Graphics.Xna') {
+            # The standalone phone package supplies every managed XAP dependency except the game and host.
+            $manifestPath = Join-Path $repoRoot 'tests/WP7Smoke/AppManifest.xml'
+            $parts = ([xml](Get-Content -LiteralPath $manifestPath -Raw)).Deployment.'Deployment.Parts'.AssemblyPart
+            $phoneLibraries = $parts.Source | Where-Object { $_ -notin 'WP7Smoke.dll', 'WindEngine.Platforms.WP7.dll' } |
+                ForEach-Object { "lib/wp71/$_" }
+            $dlls = @($archive.Entries.FullName | Where-Object { $_ -like '*.dll' })
+            if (!$archive.GetEntry("build/wp71/$name.props") -or (Compare-Object $phoneLibraries $dlls -CaseSensitive)) {
+                throw "Unexpected WP7 runtime or missing SDK settings in $name."
+            }
+        }
         if ($name -like 'WindEngine.Platforms.*.Homebrew' -and !$archive.GetEntry("buildTransitive/$name.targets")) {
             throw "Missing buildTransitive/$name.targets in $name."
         }

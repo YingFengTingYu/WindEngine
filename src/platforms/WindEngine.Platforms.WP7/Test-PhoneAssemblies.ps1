@@ -7,8 +7,9 @@ param(
     [Parameter(Mandatory)][string[]]$Names
 )
 $ErrorActionPreference = 'Stop'
-$items = ([xml](Get-Content "$PSScriptRoot/Phone.props" -Raw)).Project.ItemGroup
-$framework = $items._PhoneSystem.Include.Split(';') + $items._PhoneService.Include.Split(';')
+$sdk = ([xml](Get-Content "$PSScriptRoot/../../../build/WP7.props" -Raw)).Project.ItemGroup
+$hostItems = ([xml](Get-Content "$PSScriptRoot/Phone.props" -Raw)).Project.ItemGroup
+$framework = $sdk._PhoneSystem.Include.Split(';') + $hostItems._PhoneService.Include.Split(';')
 $tools = "$Package/tools/net10.0"
 $null = [Reflection.Assembly]::LoadFrom("$tools/Mono.Cecil.dll")
 $type = [Reflection.Assembly]::LoadFrom("$tools/ILBackport.dll").GetType('Target', $true)

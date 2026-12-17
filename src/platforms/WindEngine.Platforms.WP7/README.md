@@ -1,6 +1,8 @@
 # Windows Phone 7.1 and XNA 4
 
-This experimental `wp71` backend targets the phone SDK and XNA 4 Reach. Use `XnaGame` for a drawing callback or `XnaApplicationGame` for a WindEngine application. Set the XAP entry point to your public game class.
+This experimental `wp71` host uses [WindEngine.Graphics.Xna](../../graphics/WindEngine.Graphics.Xna/README.md) for XNA 4 Reach rendering. Use `XnaGame` for a drawing callback or `XnaApplicationGame` for a WindEngine application. Set the XAP entry point to your public game class.
+
+The host remains a source project. It references the graphics project automatically. If your code names `XnaGraphicsDriver`, import `WindEngine.Graphics.Xna`. Add `WindEngine.Graphics.Xna.dll` to existing XAP manifests. Games with their own XNA host can use the graphics package alone.
 
 ```csharp
 using WindEngine.App;
@@ -21,9 +23,9 @@ Install PowerShell 7.6 or later and the .NET 10 SDK. Put the WP7.1 SDK and phone
 pwsh ./tests/WP7Smoke/Build-Xap.ps1 -PhoneRefs 'C:\sdk\wp71\refs'
 ```
 
-Alternatively set `WP71ReferenceAssemblies`. The script produces `artifacts/wp7/WP7Smoke.xap` with twelve application assemblies, the original license notices, an XNA entry point in `AppManifest.xaml`, engine resources and two icons. It fixes ZIP timestamps and entry order for repeatable builds.
+Alternatively set `WP71ReferenceAssemblies`. The script produces `artifacts/wp7/WP7Smoke.xap` with the assemblies in [AppManifest.xml](../../../tests/WP7Smoke/AppManifest.xml), the original license notices, an XNA entry point in `AppManifest.xaml`, engine resources and two icons. It fixes ZIP timestamps and entry order for repeatable builds.
 
-* Import `Phone.props` and reference the platform project from your entry project. ILBackport.Build 0.1.0-preview.22 converts the .NET 10 Core and its dependencies under `obj/Release/wp71/ilbackport/phone`. The converted Core grants the host internal access. Only the WP7 conversion input includes `Backport/PhoneMeshDriver.cs`, which implements the read-only matrix interface methods before ILBackport removes their C# markers. Other Core builds omit that file.
+* Import `Phone.props` and reference the platform project from your entry project. The graphics project uses ILBackport.Build 0.1.0-preview.22 to convert the .NET 10 Core and its dependencies under its own `obj/Release/wp71/ilbackport/phone`. The converted Core grants internal access to both the graphics driver and the platform host. Only the WP7 conversion input includes [PhoneMeshDriver.cs](../../WindEngine/Compatibility/WP7/PhoneMeshDriver.cs), which implements the read-only matrix interface methods before ILBackport removes their C# markers.
 * For gravity, browser tasks and system reminders, build the project graph with `-p:WindEngineWP7PhoneServices=true`. The smoke packaging script passes this flag. Existing projects that use the stock ILBackport verifier can keep the default build without those three services. The stock verifier CLI omits two phone libraries. For the expanded build run `Test-PhoneAssemblies.ps1` as shown in the packaging script. It invokes the pinned package's verifier with the framework references from `Phone.props`. Keep the SDK DLLs out of the XAP.
 * Import `PhoneContent.targets` in the entry project and run `WindEngineStagePhoneContent` with a fresh `WindEnginePhoneStage` directory. The target uses the shared asset collection step. The smoke script accepts `-Assets` pointing to a flat directory of catalogs and bundles. If it contains `engine.catalog` it supplies the complete installation. Otherwise the engine files come from `assets/compiled`. The offline smoke build checks hashes and the presence and length of every listed bundle. Include any game-specific license notices in your own XAP.
 * Pass `-IconSource` or both `-IconBackground` and `-IconForeground` to the smoke script. The entry project uses WindEngine.Build to generate the manifest and both shell icons. The standalone `New-PhoneIcons.ps1` wrapper invokes the same WindPack wp7 target. The default smoke icon uses the sample artwork.
@@ -64,6 +66,6 @@ The sample records `Beacon.txt` in the application’s isolated storage. Give th
 pwsh ./tests/WP7Smoke/Test-WprResult.ps1 -WprData $wprData
 ```
 
-The checker validates the packaged entry point and assembly list, then compares the XAP SHA256 and twelve DLLs with WPR's saved originals before checking stream and graphics results, both pixel sets, frame progression, motion and Back. WPR patches assemblies for its Windows compatibility runtime. This check does not establish compatibility with the original phone runtime.
+The checker validates the packaged entry point and assembly list, then compares the XAP SHA256 and all packaged DLLs with WPR's saved originals before checking stream and graphics results, both pixel sets, frame progression, motion and Back. WPR patches assemblies for its Windows compatibility runtime. This check does not establish compatibility with the original phone runtime.
 
 On Windows, WPR 0.2.21 reported an assembly load context unload failure after returning to the launcher. A second start in the same process still rendered, but input stopped responding. Restart WPR between runs. The original Microsoft emulator and phone hardware remain untested.

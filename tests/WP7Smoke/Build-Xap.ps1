@@ -39,7 +39,7 @@ $names = foreach ($item in $manifest.Deployment.'Deployment.Parts'.AssemblyPart)
     Copy-Item "$PSScriptRoot/bin/Release/wp71/$file" $stage
     [IO.Path]::GetFileNameWithoutExtension($file)
 }
-$package = dotnet msbuild "$PSScriptRoot/WP7Smoke.csproj" "-p:PhoneRefs=$PhoneRefs" -getProperty:PkgILBackport_Build
+$package = dotnet msbuild "$root/src/graphics/WindEngine.Graphics.Xna/WindEngine.Graphics.Xna.csproj" "-p:PhoneRefs=$PhoneRefs" -getProperty:PkgILBackport_Build
 if ($LASTEXITCODE -or !$package) { throw 'ILBackport.Build restore failed' }
 Copy-Item "$package/LICENSE","$package/tools/wp7/LICENSE.SharpZipLib.txt","$package/tools/wp7/THIRD-PARTY.wp7.txt" $stage
 & "$root/src/platforms/WindEngine.Platforms.WP7/Test-PhoneAssemblies.ps1" -Package $package -Directory $stage -PhoneRefs $PhoneRefs -Names $names

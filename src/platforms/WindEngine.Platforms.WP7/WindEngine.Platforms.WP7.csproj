@@ -1,12 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <Import Project="Phone.props" />
-    <PropertyGroup>
-        <ILBackportTarget>wp7</ILBackportTarget>
-        <ILBackportProfile>Core.wp7.json</ILBackportProfile>
-    </PropertyGroup>
     <ItemGroup>
-        <Compile Remove="Backport/**/*.cs" />
-        <ProjectReference Include="../../WindEngine/WindEngine.csproj" ReferenceOutputAssembly="false"
-                          BuildReference="false" SkipGetTargetFrameworkProperties="true" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Xna/WindEngine.Graphics.Xna.csproj" />
     </ItemGroup>
 </Project>

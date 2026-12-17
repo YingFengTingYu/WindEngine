@@ -4,7 +4,7 @@ using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using WindEngine.Platforms.WP7;
+using WindEngine.Graphics.Xna;
 using WindEngine.Textures;
 using Vec3 = System.Numerics.Vector3;
 using Vec4 = System.Numerics.Vector4;

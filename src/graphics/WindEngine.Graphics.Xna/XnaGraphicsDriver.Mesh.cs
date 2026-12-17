@@ -5,10 +5,11 @@ using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using Matrix = System.Numerics.Matrix4x4;
 using Tint4 = System.Numerics.Vector4;
-using Xna = Microsoft.Xna.Framework;
 
-namespace WindEngine.Platforms.WP7
+namespace WindEngine.Graphics.Xna
 {
+    using Xna = Microsoft.Xna.Framework;
+
     public sealed partial class XnaGraphicsDriver : IDynamicMeshDevice
     {
         private readonly HashSet<Mesh> meshes = new();

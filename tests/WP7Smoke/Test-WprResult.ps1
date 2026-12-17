@@ -12,7 +12,8 @@ if ($metadata.Sha256 -ne $hash) { throw "WPR imported a different XAP: $($metada
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Xap).Path)
 try {
     $assemblies = @($zip.Entries | Where-Object FullName -like '*.dll')
-    if ($assemblies.Count -ne 12) { throw 'Unexpected assembly set' }
+    $expectedParts = ([xml](Get-Content -LiteralPath "$PSScriptRoot/AppManifest.xml" -Raw)).Deployment.'Deployment.Parts'.AssemblyPart
+    if (Compare-Object $assemblies.FullName $expectedParts.Source -CaseSensitive) { throw 'Unexpected assembly set' }
     $manifest = $zip.GetEntry('AppManifest.xaml')
     if (!$manifest) { throw 'WPR would have to synthesize the application entry point' }
     $reader = [IO.StreamReader]::new($manifest.Open())
@@ -67,4 +68,4 @@ if ($rows[2] -notmatch '^updates=(\d+) draws=(\d+) touches=(\d+) left=(\d+) righ
     throw "Expected motion across the screen followed by Back: $($rows[2])"
 }
 $rows
-"PASS WPR source XAP $hash, 12 assemblies, independent asset streams, 14 pixels, touch and Back"
+"PASS WPR source XAP $hash, $($assemblies.Count) assemblies, independent asset streams, 14 pixels, touch and Back"

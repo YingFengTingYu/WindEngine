@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="../../../build/WP7.props" />
+    <PropertyGroup>
+        <Description>WindEngine XNA 4 Reach graphics driver and converted WindEngine runtime for Windows Phone 7.1.</Description>
+        <ILBackportTarget>wp7</ILBackportTarget>
+        <ILBackportProfile>../../WindEngine/Compatibility/WP7/Core.wp7.json</ILBackportProfile>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackPhoneRuntime</TargetsForTfmSpecificBuildOutput>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Update="README.md" Pack="true" PackagePath="/" />
+        <PackageReference Include="ILBackport.Build" Version="[0.1.0-preview.22]" GeneratePathProperty="true" PrivateAssets="all" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" ReferenceOutputAssembly="false"
+                          BuildReference="false" SkipGetTargetFrameworkProperties="true" PrivateAssets="all" />
+        <None Include="../../../build/WP7.props" Pack="true" PackagePath="build/wp71/$(AssemblyName).props" />
+    </ItemGroup>
+    <!-- The regular WindEngine NuGet package has no wp71 assets. Ship only the verified phone closure. -->
+    <Target Name="PackPhoneRuntime">
+        <ReadLinesFromFile File="$(IntermediateOutputPath)ilbackport/phone/references.txt">
+            <Output TaskParameter="Lines" ItemName="_WindPhoneRuntime" />
+        </ReadLinesFromFile>
+        <Error Condition="'@(_WindPhoneRuntime)' == ''" Text="Build the XNA driver before packing the phone runtime." />
+        <ItemGroup>
+            <BuildOutputInPackage Include="@(_WindPhoneRuntime->'$(IntermediateOutputPath)ilbackport/phone/%(Identity)')" />
+        </ItemGroup>
+    </Target>
+</Project>

@@ -1,11 +1,10 @@
 using System;
 using System.Numerics;
 using WindEngine.Graphics.Imaging;
-using WindEngine.Graphics.Rendering;
 using Matrix = System.Numerics.Matrix4x4;
 using Tint4 = System.Numerics.Vector4;
 
-namespace WindEngine.Platforms.WP7;
+namespace WindEngine.Graphics.Rendering;
 
 // Compile only into the phone conversion input. ILBackport strips the readonly attribute
 // from 'in' parameters but keeps modreq(InAttribute). Implement those slots before lowering

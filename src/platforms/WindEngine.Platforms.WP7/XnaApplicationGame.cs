@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Xna.Framework;
 using WindEngine.App;
 using WindEngine.App.Storage;
+using WindEngine.Graphics.Xna;
 
 namespace WindEngine.Platforms.WP7
 {

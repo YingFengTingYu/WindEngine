@@ -14,6 +14,7 @@
 | WindEngine.Platforms.Web | 浏览器宿主使用的 Bootsharp |
 | WindEngine.Platforms.Switch.Homebrew | libnx、Mesa、Nouveau |
 | WindEngine.Graphics.Deko3d | deko3d |
+| WindEngine.Graphics.Xna | 内嵌的 WP7 版 WindEngine 核心库及其依赖、ILBackport 手机运行库和 SharpZipLib 声明 |
 | WindEngine.Animation.Spine | Spine Runtime |
 | WindEngine.Particles.Cocos | Cocos2d-x 3.6 粒子算法的 MIT 许可和原文件版权声明 |
 | WindEngine.Particles.Cocos.Build | Cocos plist 参数映射的 MIT 许可和原文件版权声明 |

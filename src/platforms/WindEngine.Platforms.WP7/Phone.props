@@ -1,35 +1,15 @@
 <Project>
+    <Import Project="../../../build/WP7.props" />
     <PropertyGroup>
-        <TargetFramework>wp71</TargetFramework>
-        <TargetFrameworkIdentifier>WindowsPhone</TargetFrameworkIdentifier>
-        <TargetFrameworkVersion>v7.1</TargetFrameworkVersion>
-        <ImplicitUsings>disable</ImplicitUsings>
-        <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
         <IsPackable>false</IsPackable>
-        <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
-        <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
-        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-        <NoStdLib>true</NoStdLib>
-        <NoStandardLibraries>true</NoStandardLibraries>
-        <DefineConstants>$(DefineConstants);WP7</DefineConstants>
-        <PhoneRefs Condition="'$(PhoneRefs)' == ''">$(WP71ReferenceAssemblies)</PhoneRefs>
         <!-- The stock ILBackport verify command only includes XNA and the base framework. -->
         <DefineConstants Condition="'$(WindEngineWP7PhoneServices)' == 'true'">$(DefineConstants);WP7_PHONE_SERVICES</DefineConstants>
-        <FrameworkPathOverride>$(PhoneRefs)</FrameworkPathOverride>
-        <TargetFrameworkRootPath>$(PhoneRefs)</TargetFrameworkRootPath>
-        <_TargetFrameworkDirectories>$(PhoneRefs)</_TargetFrameworkDirectories>
-        <_FullFrameworkReferenceAssemblyPaths>$(PhoneRefs)</_FullFrameworkReferenceAssemblyPaths>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="ILBackport.Build" Version="[0.1.0-preview.22]" GeneratePathProperty="true" PrivateAssets="all" />
-        <_PhoneSystem Include="mscorlib;System;System.Core;System.Net;System.Xml;System.Xml.Linq;System.Windows;Microsoft.Xna.Framework;Microsoft.Xna.Framework.Game;Microsoft.Xna.Framework.GamerServices;Microsoft.Xna.Framework.Graphics;Microsoft.Xna.Framework.Input.Touch" />
         <_PhoneService Include="Microsoft.Phone;Microsoft.Devices.Sensors" Condition="'$(WindEngineWP7PhoneServices)' == 'true'" />
         <Reference Include="@(_PhoneService->'$(PhoneRefs)/%(Identity).dll')" Private="false" />
-        <Reference Include="@(_PhoneSystem->'$(PhoneRefs)/%(Identity).dll')" Private="false" />
     </ItemGroup>
-    <Target Name="CheckPhoneSdk" BeforeTargets="PrepareForBuild">
-        <Error Condition="'$(PhoneRefs)' == ''" Text="Set PhoneRefs or WP71ReferenceAssemblies to the directory containing Windows Phone 7.1 reference assemblies." />
-        <Error Condition="!Exists('$(PhoneRefs)/%(_PhoneSystem.Identity).dll')" Text="Missing WP7.1 SDK reference $(PhoneRefs)/%(_PhoneSystem.Identity).dll. Set PhoneRefs to the 7.1 reference directory." />
+    <Target Name="CheckPhoneServices" BeforeTargets="PrepareForBuild">
         <Error Condition="'@(_PhoneService)' != '' and !Exists('$(PhoneRefs)/%(_PhoneService.Identity).dll')" Text="Missing SDK reference %(_PhoneService.Identity) for WP7 services." />
     </Target>
 </Project>

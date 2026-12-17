@@ -52,7 +52,7 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 实验性的 [Windows.Legacy](src/platforms/WindEngine.Platforms.Windows.Legacy/README.md) 面向 .NET Framework 3.5，使用 WinForms 窗口、Direct3D9 绘图和 waveOut 音频。构建时自动转换原版 Core、Direct3D9 和依赖。可在 Windows 上运行 [x86 和 x64 窗口测试](tests/WindowsLegacySmoke/Test-Desktop.ps1)。
 
-仓库内提供实验性的 [Windows Phone 7.1 XNA 宿主](src/platforms/WindEngine.Platforms.WP7/README.md)。平台项目通过 `ILBackportTarget=wp7` 自动转换常规 .NET 10 核心库及其依赖，直接用 XNA 绘制。构建 [WP7Smoke](tests/WP7Smoke) 需要手机 SDK 引用程序集和支持 WP7 自动转换的 ILBackport.Build。该宿主尚未发布为独立平台包。
+实验性的 [Windows Phone 7.1 宿主](src/platforms/WindEngine.Platforms.WP7/README.md) 从源码接入，自动引用 [WindEngine.Graphics.Xna](src/graphics/WindEngine.Graphics.Xna/README.md)。自有 XNA 4 Reach 宿主可以单独引用这个 `wp71` 图形包，包内包含转换后的核心库和运行依赖。构建图形包或 [WP7Smoke](tests/WP7Smoke) 需要手机 SDK 引用程序集和 ILBackport.Build。
 
 Unity 和 Godot 的独立仓库各自维护宿主、示例、着色器和发布脚本。构建示例时，在同一父目录克隆 WindEngine 和所需的平台仓库。
 

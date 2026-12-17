@@ -1,0 +1,28 @@
+<Project>
+    <PropertyGroup>
+        <TargetFramework>wp71</TargetFramework>
+        <TargetFrameworkIdentifier>WindowsPhone</TargetFrameworkIdentifier>
+        <TargetFrameworkVersion>v7.1</TargetFrameworkVersion>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+        <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+        <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+        <NoStdLib>true</NoStdLib>
+        <NoStandardLibraries>true</NoStandardLibraries>
+        <DefineConstants>$(DefineConstants);WP7</DefineConstants>
+        <PhoneRefs Condition="'$(PhoneRefs)' == ''">$(WP71ReferenceAssemblies)</PhoneRefs>
+        <FrameworkPathOverride>$(PhoneRefs)</FrameworkPathOverride>
+        <TargetFrameworkRootPath>$(PhoneRefs)</TargetFrameworkRootPath>
+        <_TargetFrameworkDirectories>$(PhoneRefs)</_TargetFrameworkDirectories>
+        <_FullFrameworkReferenceAssemblyPaths>$(PhoneRefs)</_FullFrameworkReferenceAssemblyPaths>
+    </PropertyGroup>
+    <ItemGroup>
+        <_PhoneSystem Include="mscorlib;System;System.Core;System.Net;System.Xml;System.Xml.Linq;System.Windows;Microsoft.Xna.Framework;Microsoft.Xna.Framework.Game;Microsoft.Xna.Framework.GamerServices;Microsoft.Xna.Framework.Graphics;Microsoft.Xna.Framework.Input.Touch" />
+        <Reference Include="@(_PhoneSystem->'$(PhoneRefs)/%(Identity).dll')" Private="false" />
+    </ItemGroup>
+    <Target Name="CheckPhoneSdk" BeforeTargets="PrepareForBuild">
+        <Error Condition="'$(PhoneRefs)' == ''" Text="Set PhoneRefs or WP71ReferenceAssemblies to the directory containing Windows Phone 7.1 reference assemblies." />
+        <Error Condition="!Exists('$(PhoneRefs)/%(_PhoneSystem.Identity).dll')" Text="Missing WP7.1 SDK reference $(PhoneRefs)/%(_PhoneSystem.Identity).dll. Set PhoneRefs to the 7.1 reference directory." />
+    </Target>
+</Project>

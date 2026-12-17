@@ -6,6 +6,6 @@ using WindEngine.Samples.ComputeShader;
 DesktopLaunch launch = DesktopLaunch.Parse(args, GraphicsBackend.Direct3D11, GraphicsBackend.Direct3D12,
     GraphicsBackend.Vulkan, GraphicsBackend.OpenGL);
 string storage = Path.Combine(WindowsHost.GetGameDataRoot("WindEngine"), "ComputeShader");
-using var host = new WindowsHost(new WindowOptions(ComputeApp.Title, storage, DesktopLaunch.Width, DesktopLaunch.Height,
+using var host = new WindowsHost(new WindowOptions(WindEngine.Generated.AppInfo.Title, storage, DesktopLaunch.Width, DesktopLaunch.Height,
     Backend: launch.Backend, EnableAudio: false));
 host.Run(launch.CreateApp);

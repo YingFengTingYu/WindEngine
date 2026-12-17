@@ -42,4 +42,8 @@
         <WriteLinesToFile File="$(NativeIntermediateOutputPath)LegacyWindowsAPIs.txt" Lines="@(_WindowsApi)"
                           Overwrite="true" WriteOnlyWhenDifferent="true" />
     </Target>
+    <PropertyGroup>
+        <WindEngineAppPlatform>windows</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
 </Project>

@@ -10,4 +10,9 @@
         <ProjectReference Include="../../src/UiGallery.Client/UiGallery.Client.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
     </ItemGroup>
+    <PropertyGroup>
+        <WindEngineAppPlatform>windows</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

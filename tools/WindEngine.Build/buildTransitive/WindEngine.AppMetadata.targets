@@ -81,4 +81,8 @@
             <FileWrites Include="$(_WindAppDir)*" Condition="'$(_WindMakeAppFiles)' == 'true'" />
         </ItemGroup>
     </Target>
+    <Target Name="WindEngineLocalizeNro" AfterTargets="Publish" DependsOnTargets="WindEngineApplicationMetadata"
+            Condition="'$(WindEngineAppPlatform)' == 'switch' and '@(WindEngineAppTitle)' != '' and '$(LibnxFormat)' == 'Nro'">
+        <Exec Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; nro-titles &quot;$(_WindAppDir)settings&quot; &quot;$(PublishDir)/$(TargetName).nro&quot;" />
+    </Target>
 </Project>

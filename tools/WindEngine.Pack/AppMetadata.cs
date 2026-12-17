@@ -8,10 +8,12 @@ namespace WindEngine.Build;
 // Inputs are MSBuild values, never shell fragments. Keep game-owned templates untouched.
 internal static class AppMetadata
 {
+    internal static Dictionary<string, string> Settings(string settings) =>
+        File.ReadLines(settings).Select(line => line.Split('=', 2)).ToDictionary(pair => pair[0], pair => pair[1]);
+
     internal static void Generate(string settings)
     {
-        var fields = File.ReadLines(settings).Select(line => line.Split('=', 2))
-            .ToDictionary(pair => pair[0], pair => pair[1]);
+        var fields = Settings(settings);
         string root = Path.GetDirectoryName(Path.GetFullPath(settings));
         string title = fields["title"], id = fields["id"], version = fields["version"], icon = fields["icon"];
         string platform = fields["platform"].ToLowerInvariant();

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -22,6 +23,49 @@ internal static class AppTitles
                 throw new InvalidDataException($"Duplicate title for language '{tag}'.");
         }
         return titles;
+    }
+
+    internal static string Lookup(Dictionary<string, string> titles, string locale)
+    {
+        if (titles.TryGetValue(locale, out var exact)) return exact;
+        if (locale is "zh-TW" or "zh-CN" &&
+            titles.TryGetValue(locale == "zh-CN" ? "zh-Hans" : "zh-Hant", out var script)) return script;
+        return titles.GetValueOrDefault(locale.Split('-')[0]);
+    }
+
+    // libnx nacp.c maps system languages to 16 UTF-8 name/author slots.
+    internal static void LocalizeNro(string settings, string package)
+    {
+        string[] locales = ["en-US", "en-GB", "ja", "fr", "de", "es-419", "es", "it", "nl", "fr-CA",
+            "pt-PT", "ru", "ko", "zh-TW", "zh-CN", "pt-BR"];
+        var titles = Read(AppMetadata.Settings(settings));
+        using var file = File.Open(package, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var reader = new BinaryReader(file);
+        file.Position = 0x10;
+        if (reader.ReadUInt32() != 0x304F524E) throw new InvalidDataException("Expected a libnx NRO.");
+        file.Position = 0x18;
+        long assets = reader.ReadUInt32();
+        file.Position = assets;
+        if (reader.ReadUInt32() != 0x54455341) throw new InvalidDataException("Missing NRO asset header.");
+        file.Position = assets + 24;
+        long nacp = checked(assets + reader.ReadInt64());
+        if (reader.ReadInt64() != 0x4000 || nacp < assets + 56 || nacp > file.Length - 0x4000)
+            throw new InvalidDataException("Invalid NRO control metadata.");
+        file.Position = nacp;
+        byte[] control = reader.ReadBytes(0x4000);
+        for (int i = 0; i < locales.Length; i++)
+        {
+            string text = Lookup(titles, locales[i]);
+            if (text == null) continue;
+            if (Encoding.UTF8.GetByteCount(text) >= 0x200)
+                throw new InvalidDataException($"Switch title too long for {locales[i]}.");
+            var name = control.AsSpan(i * 0x300, 0x200);
+            name.Clear();
+            Encoding.UTF8.GetBytes(text, name);
+            control[0x302C + i / 8] |= (byte)(1 << (i % 8)); // supported_language_flag
+        }
+        file.Position = nacp;
+        file.Write(control);
     }
 
     internal static string Source(string fallback, Dictionary<string, string> titles)

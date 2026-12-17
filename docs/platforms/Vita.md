@@ -4,13 +4,33 @@ WindEngine.Platforms.Vita 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0
 
 ## 在 Windows x64 项目中使用
 
-多线程应用请使用包含 [NativeAOT_vita 退出修复](https://github.com/YingFengTingYu/NativeAOT_vita/commit/d1f87bd5922642ab2430802c8b6381d9cd75ab0e) 的工具链。系统预发行包 11.0.1-dev.1 尚不包含此更改。可在当前终端将 `$env:VitaPortRoot` 指向已准备好运行库与工具链的修复版 `ports/vita`，继续由系统 dotnet 构建。
+以下步骤使用 [NativeAOT_vita 11.0.1-dev.2 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2)。该版本包含[多线程退出修复](https://github.com/YingFengTingYu/NativeAOT_vita/commit/d1f87bd5922642ab2430802c8b6381d9cd75ab0e)。从 dev.1 升级后请重新生成 VPK。
 
-1. 安装 NativeAOT_vita 的 .NET 11 workload 和 VitaSDK。用 `dotnet new vita` 创建项目，设置自己的 VitaTitleId。
-2. 在引擎仓库执行 `./build/pack-local.ps1 -Platforms Vita -Version 0.1.0-dev.95.vita.12`。把 artifacts/packages 加到项目 NuGet 源，或将配套四个 nupkg 解压到本地包源。
+1. 在 Windows x64 安装 .NET SDK 11.0.101。按[安装说明](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita) 校验并执行预发行版的 `./install-vita.ps1 -System`。新终端用 `dotnet new vita` 创建项目，设置自己的 VitaTitleId。
+2. 在引擎仓库执行 `./build/pack-local.ps1 -Platforms Vita -Version 0.1.0-dev.95.vita.16`，把 `artifacts/packages` 加到项目 NuGet 源。四个包使用相同版本号，保留 `.nupkg` 格式。
 3. 引用同版本 WindEngine.Build 和 WindEngine.Platforms.Vita。按 [Flipside](https://github.com/YingFengTingYu/FlipsideReloaded/tree/codex/vita/platforms/Flipside.Vita) 的方式使用 VitaHost。图形层也可独立引用 WindEngine.Graphics.Gxm。
 4. 将 WindFX 的 Slang 源码和描述放在资源清单旁。项目使用 WindResource 包含清单。见下方的自动编译示例。
 5. `dotnet publish -c Release` 输出 bin/Release/net11.0-vita/publish 下的 VPK。使用 `dotnet run -c Release "-p:Vita3KPath=$exe"` 安装启动。
+
+## 平台功能速查
+
+游戏创建 `VitaHost` 时通过 `VitaHostOptions` 选择需要的功能。下表中的 `host` 是应用线程上的宿主实例，`app` 是 `host.Application`。
+
+| 功能 | 启用方式 | 使用位置 |
+| --- | --- | --- |
+| 系统确认键 | 自动 | 内置菜单与提示图标跟随系统，游戏输入保持 × 为 A、○ 为 B。自绘菜单读取 `host.CircleConfirms` |
+| 电池 | 按需查询 | `host.GetBatteryState()` 查询主机，`host.GetControllerBattery(slot)` 查询外接手柄 |
+| 体感 | `EnableGravity`、`EnableMotion` 独立启用 | `app.Input.Gravity` 提供滤波重力，`host.Motion` 提供加速度、角速度和可空姿态 |
+| 触摸力度 | `EnableTouchForce`，背板还需 `EnableRearTouch` | `host.GetTouchForce(id, rear)` 仅报告当前接触的力度 |
+| 软键盘 | `EnableInlineKeyboard` | 支持光标和预编辑。密码框继续用系统弹窗 |
+| 异常报告 | 自动 | `await app.Interaction.ShowExceptionAsync(title, error)` 同时保留完整日志 |
+| 本地提醒 | `EnableNotifications` | 先检查 `app.Notifications.Delivery`。只能在进程存活期间调度 |
+| LiveArea | 注册 `LiveAreaActivated` | 启动和恢复时读取，应用负责校验参数 |
+| 前台防休眠 | 临时设置 `host.KeepAwake` | 长任务结束后恢复原值 |
+| 系统存档 | 显式调用 `host.SaveSlots` | 传统 `app.Storage.UserData` 和 Registry 保持原路径 |
+| 前后摄像头 | 显式调用 `host.OpenCamera` | 复用 I420 缓冲区，退出采集时 Dispose |
+
+[平台验证记录](#平台验证记录)列出复现命令、模拟器结果和待实机确认的行为。
 
 ## 从早期 Vita 包升级
 
@@ -306,9 +326,11 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier
 dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier -p:MSBuildEnableWorkloadResolver=false
 ```
 
-安装 Vita 工作负载并正常解析时退出 0，禁用工作负载解析时返回 NETSDK1139。后者模拟无法识别目标平台的情况，未做无 Vita 工作负载的整套 IDE 加载测试。当前按统一解决方案的约定保留无条件包含，使用者需安装工作负载或按需构建项目。发布版 SDK 应包含前述退出修复。
+安装 Vita 工作负载并正常解析时退出 0，禁用工作负载解析时返回 NETSDK1139。后者模拟无法识别目标平台的情况，未做无 Vita 工作负载的整套 IDE 加载测试。当前按统一解决方案的约定保留无条件包含，使用者需安装工作负载或按需构建项目。推荐使用上文的 11.0.1-dev.2。
 
 默认只有 GraphicsBackend.Gxm。支持 960×544 全屏横向显示、2D 精灵与三角形、离屏绘制和 WindFX 的 GXP 顶点与片元程序。当前只绑定单个颜色目标，未启用多重采样，启用 MSAA 请求时 RenderContext 会创建普通目标。Vita3K 中选择 Vulkan 只改变模拟器的宿主渲染。默认系统输入法提交最终文本，可选用内联键盘。剪贴板限应用内。实机系统事件、音频采集、传感器与外设仍需设备测试。
+
+## 平台验证记录
 
 ### Vita 系统确认键和手柄信息
 
@@ -355,3 +377,23 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 系统确认键同时影响内置 UI 导航与提示图标。映射仅在当前应用的 UI 服务内生效，保留默认键位、键盘、游戏手柄快照和回放数据。自绘提示可以查询 `host.CircleConfirms`。通用 IInputSource 和 InputDispatcher 与移植前相同。
 
 执行 `dotnet run --project tests/WindEngine.Tests -c Release`，.NET 10.0.16 通过 383 项。新增用例同时检查确认和返回图标、菜单操作、双键和组合键、键盘、Controller 和 GamepadsPolled。`dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 生成最终包时模拟器正被 FLIP00002 占用，等其退出后直接用 `& $exe --frontend sdl -z -l 1 tests/VitaHost/obj/Release/net11.0-vita/vita/verify/VitaHost.vpk` 重跑，核对安装的 eboot.bin 哈希及同一轮进出标记，WIND00002 退出 0，系统槽恢复 3 字节。
+
+### Flipside 完整回放
+
+WindEngine 在本地 main 构建。使用 11.0.1-dev.2 独立安装和 Vita3K 4661（1cc3d4b1a）。先在 WindEngine 根目录执行以下命令，`$exe` 是专用 portable Vita3K 可执行文件，`$flipside` 指向 [Flipside 的 Vita 检出目录](https://github.com/YingFengTingYu/FlipsideReloaded/tree/0f7bbc6)。按顺序使用同一模拟器配置。
+
+```powershell
+$v = '0.1.0-dev.95.vita.16'
+$feed = Join-Path $PWD 'artifacts/packages'
+./build/pack-local.ps1 -Platforms Vita -Version $v
+Push-Location $flipside
+try {
+    dotnet run --project platforms/Flipside.Vita -c Release `
+        "-p:RestoreAdditionalProjectSources=$feed" "-p:WindEngineVersion=$v" `
+        -p:FlipsideVitaReplay=true -p:VitaVerify=exit "-p:Vita3KPath=$exe"
+} finally {
+    Pop-Location
+}
+```
+
+首次用 `.vita.15` 验证游戏操作，调整菜单图标后用 `.vita.16` 再测。四个本地包与最终 NuGet 缓存的 SHA-256 一致。两轮 FLIP00002 都完成 2660 个逻辑步，winner=0、score=1331、checksum=239D3D68、fallback=0，返回标题并退出 0。游戏回放验证原有流程，选用功能由 WIND00002 单独测试。

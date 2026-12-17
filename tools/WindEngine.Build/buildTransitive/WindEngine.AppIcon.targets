@@ -10,6 +10,7 @@
         <WindEngineAppIconUseIconComposer Condition="'$(WindEngineAppIconUseIconComposer)' == '' and '$(_WindComposerPlatform)' == 'true' and '$(TargetFramework)' != '' and $([MSBuild]::VersionGreaterThanOrEquals($([MSBuild]::GetTargetFrameworkVersion('$(TargetFramework)', 2)), '11.0'))">true</WindEngineAppIconUseIconComposer>
         <_WindUseComposerIcon Condition="'$(_WindComposerPlatform)' == 'true' and '$(WindEngineAppIconUseIconComposer)' == 'true' and
             ('$(WindEngineAppIconSource)' == '' or '$(WindEngineAppIconDarkSource)$(WindEngineAppIconMonochrome)' != '')">true</_WindUseComposerIcon>
+        <_WindUpscaleIconArg Condition="'$(WindEngineAppIconAllowUpscale)' == 'true'">--allow-upscale</_WindUpscaleIconArg>
         <_WindFlatAppleIconArg Condition="'$(_WindComposerPlatform)' == 'true' and '$(_WindUseComposerIcon)' != 'true'">--flat-apple</_WindFlatAppleIconArg>
         <AppIcon Condition="'$(WindEngineAppIconPlatform)' == 'ios' or '$(WindEngineAppIconPlatform)' == 'maccatalyst' or '$(WindEngineAppIconPlatform)' == 'tvos' or '$(_WindUseComposerIcon)' == 'true'">$(WindEngineAppIconName)</AppIcon>
         <VitaIcon Condition="'$(WindEngineAppIconPlatform)' == 'vita' and '$(VitaIcon)' == ''">$(WindEngineAppIconOutput)/$(WindEngineAppIconName).png</VitaIcon>
@@ -37,7 +38,7 @@
         <Error Condition="'%(_WindIconVariant.Identity)' != '' and !Exists('%(_WindIconVariant.FullPath)')" Text="App icon variant not found: %(_WindIconVariant.FullPath)" />
         <MakeDir Directories="$(_WindIconState)" />
         <WriteLinesToFile File="$(_WindIconState)/inputs.list"
-            Lines="$(WindEngineAppIconPlatform);$(WindEngineAppIconName);$(WindEngineAppIconOutput);$(_WindFlatAppleIconArg);@(_WindIconSource->'%(FullPath)');@(_WindIconVariant->'%(Switch):%(FullPath)')"
+            Lines="$(WindEngineAppIconPlatform);$(WindEngineAppIconName);$(WindEngineAppIconOutput);$(_WindFlatAppleIconArg);$(_WindUpscaleIconArg);@(_WindIconSource->'%(FullPath)');@(_WindIconVariant->'%(Switch):%(FullPath)')"
             Overwrite="true" WriteOnlyWhenDifferent="true" />
         <ReadLinesFromFile File="$(_WindIconState)/outputs.list" Condition="Exists('$(_WindIconState)/outputs.list')">
             <Output TaskParameter="Lines" ItemName="_WindOldIconOutput" />
@@ -52,7 +53,7 @@
             <_WindIconArgs Condition="'$(WindEngineAppIconSource)' != ''">&quot;$(WindEngineAppIconSource)&quot;</_WindIconArgs>
             <_WindIconArgs Condition="'$(WindEngineAppIconSource)' == ''">--layers &quot;$(WindEngineAppIconBackground)&quot; &quot;$(WindEngineAppIconForeground)&quot;</_WindIconArgs>
         </PropertyGroup>
-        <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; app-icon $(_WindIconArgs) &quot;$(WindEngineAppIconOutput)/.&quot; &quot;$(WindEngineAppIconPlatform)&quot; &quot;$(WindEngineAppIconName)&quot; $(_WindFlatAppleIconArg) @(_WindIconVariant->'%(Switch) &quot;%(FullPath)&quot;', ' ') --file-list &quot;$(_WindIconState)/outputs.list&quot;" />
+        <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; app-icon $(_WindIconArgs) &quot;$(WindEngineAppIconOutput)/.&quot; &quot;$(WindEngineAppIconPlatform)&quot; &quot;$(WindEngineAppIconName)&quot; $(_WindFlatAppleIconArg) $(_WindUpscaleIconArg) @(_WindIconVariant->'%(Switch) &quot;%(FullPath)&quot;', ' ') --file-list &quot;$(_WindIconState)/outputs.list&quot;" />
     </Target>
 
     <Target Name="_WindEngineReadAppIconOutputs" DependsOnTargets="WindEngineGenerateAppIcon"

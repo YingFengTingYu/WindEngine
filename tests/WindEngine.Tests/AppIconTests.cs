@@ -44,6 +44,15 @@ internal static class AppIconTests
             string visionStack = "visionos/AppIcons.xcassets/app_icon.solidimagestack";
             CheckPixel(File.ReadAllBytes(FileAt($"{visionStack}/Front.solidimagestacklayer/Content.imageset/icon.png")), 1024, 1024, [255, 0, 0, 128]);
             CheckPixel(File.ReadAllBytes(FileAt($"{visionStack}/Back.solidimagestacklayer/Content.imageset/icon.png")), 1024, 1024, [0, 0, 255, 255]);
+            string small = FileAt("windows/app_icon.png");
+            try
+            {
+                AppIconCompiler.Compile(small, FileAt("small"), "png", name);
+                throw new Exception("A small master requires explicit opt-in.");
+            }
+            catch (InvalidDataException) { }
+            AppIconCompiler.Compile(small, FileAt("small"), "png", name, allowUpscale: true);
+            CheckPixel(File.ReadAllBytes(FileAt("small/app_icon.png")), 1024, 1024, [128, 0, 127, 255]);
             byte[] ico = File.ReadAllBytes(FileAt("windows/app_icon.ico"));
             int icoOffset = BinaryPrimitives.ReadInt32LittleEndian(ico.AsSpan(18));
             CheckPixel(ico[icoOffset..], 16, 16, [128, 0, 127, 255]);

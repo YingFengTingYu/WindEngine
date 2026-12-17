@@ -13,7 +13,7 @@ namespace WindEngine.Build
 
         internal static void Compile(string sourcePath, string output, string platform, string name,
             string backgroundPath = null, string foregroundPath = null, string fileListPath = null, bool flatApple = false,
-            Appearances appearances = null)
+            Appearances appearances = null, bool allowUpscale = false)
         {
             ArgumentException.ThrowIfNullOrEmpty(name);
             if (name.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '_'))
@@ -35,7 +35,7 @@ namespace WindEngine.Build
                 throw new ArgumentException("Dark icon inputs must use the same single-image or layered format as the default icon.");
             }
 
-            var background = Load(layered ? backgroundPath : sourcePath);
+            var background = Load(layered ? backgroundPath : sourcePath, allowUpscale && !layered);
             var foreground = layered ? Load(foregroundPath) : null;
             var darkBackground = LoadOptional(layered ? appearances.DarkBackground : appearances.DarkSource);
             var darkForeground = LoadOptional(appearances.DarkForeground);
@@ -147,12 +147,13 @@ namespace WindEngine.Build
 
         private static ImageResult LoadOptional(string path) => path == null ? null : Load(path);
 
-        private static ImageResult Load(string path)
+        private static ImageResult Load(string path, bool allowUpscale = false)
         {
             using var input = File.OpenRead(path);
             var image = ImageResult.FromStream(input, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
-            if (image.Width != image.Height || image.Width < 1024)
-                throw new InvalidDataException($"The app icon master must be square and at least 1024 pixels: {path}");
+            int minimum = allowUpscale ? 128 : 1024;
+            if (image.Width != image.Height || image.Width < minimum)
+                throw new InvalidDataException($"The app icon master must be square and at least {minimum} pixels: {path}");
             return image;
         }
 

@@ -138,7 +138,7 @@ namespace WindEngine.Build
                             CompileAppIcon(sourcePath, null, null, output, platform, name, options);
                             break;
                         default:
-                            throw new ArgumentException("windpack app-icon <source | --layers background foreground> <output> <platform> <name> [--dark-source path] [--dark-background path] [--dark-foreground path] [--monochrome path] [--flat-apple] [--file-list path]");
+                            throw new ArgumentException("windpack app-icon <source | --layers background foreground> <output> <platform> <name> [--dark-source path] [--dark-background path] [--dark-foreground path] [--monochrome path] [--flat-apple] [--allow-upscale] [--file-list path]");
                     }
                     return 0;
                 }
@@ -373,10 +373,15 @@ namespace WindEngine.Build
             string platform, string name, string[] options)
         {
             var paths = new Dictionary<string, string>(StringComparer.Ordinal);
-            bool flatApple = false;
+            bool flatApple = false, allowUpscale = false;
             for (int i = 0; i < options.Length; i++)
             {
                 string option = options[i];
+                if (option == "--allow-upscale" && !allowUpscale && source != null)
+                {
+                    allowUpscale = true;
+                    continue;
+                }
                 if (option == "--flat-apple" && !flatApple)
                 {
                     flatApple = true;
@@ -394,7 +399,7 @@ namespace WindEngine.Build
                 paths.GetValueOrDefault("--dark-background"), paths.GetValueOrDefault("--dark-foreground"),
                 paths.GetValueOrDefault("--monochrome"));
             AppIconCompiler.Compile(source, output, platform, name, background, foreground,
-                paths.GetValueOrDefault("--file-list"), flatApple, appearances);
+                paths.GetValueOrDefault("--file-list"), flatApple, appearances, allowUpscale);
         }
 
         internal static void WriteAtomically(string path, byte[] data)

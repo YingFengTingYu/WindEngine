@@ -88,6 +88,8 @@ $project = @"
     <WindEngineAppIconSource>$repoRoot/samples/artwork/Hello.png</WindEngineAppIconSource>
   </PropertyGroup>
   <ItemGroup>
+    <WindEngineAppTitle Include="zh" Text="简体 &amp; 中文" />
+    <WindEngineAppTitle Include="zh-Hant" Text="繁體中文" />
     <PackageReference Include="WindEngine.Animation.Spine" Version="$Version" />
     <PackageReference Include="WindEngine.Build" Version="$Version" PrivateAssets="all" />
     <PackageReference Include="WindEngine.Animation.Spine.Build" Version="$Version"
@@ -182,7 +184,9 @@ using WindEngine.Resources.Loaders;
 using WindEngine.Text.HitTesting;
 using WindEngine.Text.Vertical;
 using WindEngine.Generated;
-if (AppInfo.Title != "Wind & Engine = 示例" || AppInfo.Id != "org.example.consumer" || AppInfo.DisplayVersion != "2.3.4")
+if (AppInfo.GetTitle("zh-CN") != "简体 & 中文" || AppInfo.GetTitle("zh-Hant-TW") != "繁體中文" ||
+    AppInfo.Title != AppInfo.GetTitle(System.Globalization.CultureInfo.CurrentUICulture.Name) ||
+    AppInfo.GetTitle("fr") != "Wind & Engine = 示例" || AppInfo.Id != "org.example.consumer" || AppInfo.DisplayVersion != "2.3.4")
     throw new InvalidOperationException("Incorrect application metadata.");
 using var icon = typeof(Program).Assembly.GetManifestResourceStream("WindEngine.AppIcon.png");
 if (icon == null || icon.ReadByte() != 0x89) throw new InvalidOperationException("Missing application icon.");

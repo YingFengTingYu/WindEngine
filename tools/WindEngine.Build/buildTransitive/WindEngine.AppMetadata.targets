@@ -41,12 +41,12 @@
             <_WindAppTemplate Condition="'$(WindEngineAppPlatform)' == 'web'">$(MSBuildProjectDirectory)/index.html</_WindAppTemplate>
             <_WindAppTemplate Condition="'$(WindEngineAppPlatform)' == 'web' and !Exists('$(_WindAppTemplate)')">$(WindEngineWebDefaultIndex)</_WindAppTemplate>
             <_WindAppIcon Condition="'$(_WindHasAppIcon)' == 'true'">$(WindEngineAppIconName)</_WindAppIcon>
-            <_WindMakeAppFiles Condition="'$(_WindAppTemplate)' != '' or '$(WindEngineGenerateAppInfo)' == 'true' or '$(WindEngineAppPlatform)' == 'haiku'">true</_WindMakeAppFiles>
+            <_WindMakeAppFiles Condition="'@(WindEngineAppTitle)' != '' or '$(_WindAppTemplate)' != '' or '$(WindEngineGenerateAppInfo)' == 'true' or '$(WindEngineAppPlatform)' == 'haiku'">true</_WindMakeAppFiles>
         </PropertyGroup>
         <Error Condition="('$(WindEngineAppPlatform)' == 'uwp' or '$(WindEngineAppPlatform)' == 'ios-legacy' or '$(WindEngineAppPlatform)' == 'wp7' or '$(WindEngineAppPlatform)' == 'web' or '$(WindEngineAppPlatform)' == 'tizen') and !Exists('$(_WindAppTemplate)')" Text="Missing application template for $(WindEngineAppPlatform): $(_WindAppTemplate)" />
         <MakeDir Directories="$(_WindAppDir)" Condition="'$(_WindMakeAppFiles)' == 'true'" />
         <WriteLinesToFile File="$(_WindAppDir)settings" Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'$(_WindMakeAppFiles)' == 'true'"
-            Lines="platform=$(WindEngineAppPlatform);title=$([MSBuild]::Escape($(ApplicationTitle)));id=$(ApplicationId);version=$(ApplicationDisplayVersion);build=$(ApplicationVersion);fourPartVersion=$(WindEngineFourPartVersion);code=$(WindEngineGenerateAppInfo);template=$([MSBuild]::Escape($(_WindAppTemplate)));icon=$(_WindAppIcon);productId=$(WindPhoneProductId);tizenAppId=$(WindTizenApplicationId)" />
+            Lines="platform=$(WindEngineAppPlatform);title=$([MSBuild]::Escape($(ApplicationTitle)));id=$(ApplicationId);version=$(ApplicationDisplayVersion);build=$(ApplicationVersion);fourPartVersion=$(WindEngineFourPartVersion);code=$(WindEngineGenerateAppInfo);template=$([MSBuild]::Escape($(_WindAppTemplate)));icon=$(_WindAppIcon);productId=$(WindPhoneProductId);tizenAppId=$(WindTizenApplicationId);@(WindEngineAppTitle->'title.%(Identity)=%(Text)')" />
         <Exec Condition="'$(_WindMakeAppFiles)' == 'true'" WorkingDirectory="$(MSBuildProjectDirectory)"
             Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; app-metadata &quot;$(_WindAppDir)settings&quot;" />
         <PropertyGroup>

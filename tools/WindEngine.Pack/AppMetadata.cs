@@ -15,6 +15,7 @@ internal static class AppMetadata
         string root = Path.GetDirectoryName(Path.GetFullPath(settings));
         string title = fields["title"], id = fields["id"], version = fields["version"], icon = fields["icon"];
         string platform = fields["platform"].ToLowerInvariant();
+        var titles = AppTitles.Read(fields);
         if (string.Equals(fields["code"], "true", StringComparison.OrdinalIgnoreCase))
         {
             string source = $$"""
@@ -23,7 +24,7 @@ internal static class AppMetadata
                 {
                     internal static class AppInfo
                     {
-                        public const string Title = {{JsonSerializer.Serialize(title)}};
+                        {{AppTitles.Source(title, titles)}}
                         public const string Id = {{JsonSerializer.Serialize(id)}};
                         public const string DisplayVersion = {{JsonSerializer.Serialize(version)}};
                     }
@@ -116,6 +117,7 @@ internal static class AppMetadata
         void Save(string file, string contents)
         {
             string path = Path.Combine(root, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             if (!File.Exists(path) || File.ReadAllText(path) != contents) File.WriteAllText(path, contents);
         }
     }

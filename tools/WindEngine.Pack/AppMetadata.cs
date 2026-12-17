@@ -55,6 +55,17 @@ internal static class AppMetadata
                 files.Add(file);
             }
         }
+        if (platform is "ios" or "ios-legacy" or "macos" or "tvos" or "maccatalyst" or "visionos" && titles.Count > 0)
+        {
+            foreach (var (tag, text) in titles)
+            {
+                var strings = new XElement("plist", new XAttribute("version", "1.0"), new XElement("dict",
+                    new XElement("key", "CFBundleDisplayName"), new XElement("string", text),
+                    new XElement("key", "CFBundleName"), new XElement("string", text)));
+                Save($"{tag}.lproj/InfoPlist.strings", strings.ToString());
+            }
+            Save("apple.list", string.Join("\n", titles.Keys.Select(tag => $"{tag}.lproj/InfoPlist.strings")));
+        }
         if (platform == "haiku")
         {
             if (!Regex.IsMatch(id, @"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\z"))

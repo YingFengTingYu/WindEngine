@@ -46,6 +46,8 @@ internal static class AppMetadataTests
                 throw new Exception("Unexpected phone metadata.");
 
             Generate("ios-legacy", "<plist><dict><key>CFBundleName</key><string>old</string></dict></plist>");
+            if (XElement.Load(FileAt("zh.lproj/InfoPlist.strings")).Descendants("string").Count(x => x.Value == "标题 & 测试") != 2 ||
+                !File.Exists(FileAt("en-GB.lproj/InfoPlist.strings"))) throw new Exception("Invalid localized bundle title.");
             var plist = XElement.Load(FileAt("Info.plist")).Descendants("key")
                 .ToDictionary(key => key.Value, key => key.ElementsAfterSelf().First().Value);
             if (plist["CFBundleIdentifier"] != id || plist["CFBundleName"] != title || plist["CFBundleDisplayName"] != title ||

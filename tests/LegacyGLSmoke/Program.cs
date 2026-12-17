@@ -23,11 +23,14 @@ internal sealed unsafe class Program : IGraphicsDriverHost
     [DllImport("libEGL", EntryPoint = "eglBindAPI")]
     private static extern int BindApi(uint api);
 
-    // ES 1.1 implementations can exercise the 1.0 Common subset without exposing extensions.
+    // Use the Common subset without exposing extensions. A desktop compatibility
+    // context can supply the entry points on systems without an EGL ES 1.x provider.
+    private static bool simulate11;
     [UnmanagedCallersOnly]
-    private static byte* Es10String(uint name)
+    private static byte* SimulatedVersion(uint name)
     {
-        ReadOnlySpan<byte> value = name == (uint)StringName.Version ? "OpenGL ES-CM 1.0"u8 : "\0"u8;
+        ReadOnlySpan<byte> value = name != (uint)StringName.Version ? "\0"u8 :
+            simulate11 ? "OpenGL ES-CM 1.1"u8 : "OpenGL ES-CM 1.0"u8;
         fixed (byte* bytes = value) return bytes;
     }
 
@@ -56,25 +59,28 @@ internal sealed unsafe class Program : IGraphicsDriverHost
             if (surface == 0 || context == 0 || EglNative.MakeCurrent(display, surface, surface, context) == 0)
                 throw new Exception($"EGL context failed, 0x{EglNative.GetError():x}.");
 
-            bool es10 = es && args.Contains("--es10");
+            bool es10 = args.Contains("--es10");
+            simulate11 = !es && args.Contains("--es11");
+            bool simulate = es10 || simulate11;
             bool minimum = es10 || args.Contains("--minimum");
             nint Resolve(string name)
             {
                 // Exercise client arrays and the CPU readback mirror even when Mesa exports extensions.
-                if (es10 && name == "glGetString") return (nint)(delegate* unmanaged<uint, byte*>)&Es10String;
+                if (simulate && name == "glGetString") return (nint)(delegate* unmanaged<uint, byte*>)&SimulatedVersion;
                 if (minimum && (name.Contains("Buffer", StringComparison.OrdinalIgnoreCase) || name.Contains("Shader")))
                     return 0;
                 return EglNative.GetProcAddress(name);
             }
             using var gl = OpenGLApi.GetApi(Resolve);
-            Console.WriteLine((es10 ? "Simulated " : "") + gl.GetStringS(StringName.Version));
-            using var render = new RenderContext(es ? new OpenGLESGraphicsDriver(new Program(), gl) :
+            Console.WriteLine((simulate ? "Simulated " : "") + gl.GetStringS(StringName.Version));
+            using var render = new RenderContext(es || simulate ? new OpenGLESGraphicsDriver(new Program(), gl) :
                 new OpenGLGraphicsDriver(new Program(), gl));
             if (minimum && (render.Capabilities.Targets.RenderToTexture ||
                 render.Capabilities.Geometry.Submission != GeometrySubmission.ClientArrays))
                 throw new Exception("Minimum path was not selected.");
             if (es10 && render.Capabilities.QueryTexture(5, 3) != new TextureAllocation(FeatureSupport.Emulated, 8, 4))
                 throw new Exception("ES 1.0 requires POT texture padding.");
+            MemoryReadback.Run(render);
             LegacyReadback.Run(render);
             if (render.GraphicsDriver is OpenGLGraphicsDriver driver) driver.Present();
             if (!render.Capabilities.Targets.RenderToTexture)

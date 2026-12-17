@@ -110,7 +110,7 @@ namespace WindEngine.Graphics.Xna
             try
             {
                 for (int i = 0; i < mips.Count; i++) UploadLevel(texture, i, mips[i], data);
-                return new Surface(this, texture);
+                return new Surface(this, texture).AccountMipChain(mips);
             }
             catch { texture.Dispose(); throw; }
         }

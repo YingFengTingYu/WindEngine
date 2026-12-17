@@ -28,7 +28,10 @@ internal static class TextureReadback
                 var (blocks, mips) = AssetBasisTexture.Transcode(bytes, target, opaque: true);
                 if (mips.Length != 4 || !uploader.SupportsAssetTexture(target, mips))
                     throw new Exception($"Expected a native {target} mip chain.");
+                long previousBytes = context.Memory.TextureBytes;
                 using var texture = uploader.CreateAssetTexture(target, mips, blocks);
+                if (context.Memory.TextureBytes != previousBytes + mips.Sum(level => (long)level.Length))
+                    throw new Exception("Compressed mip chain accounting mismatch.");
                 using var output = driver.CreateRenderTarget(8, 4);
                 using var scope = context.BorrowGraphics(output);
                 var graphics = scope.Graphics;

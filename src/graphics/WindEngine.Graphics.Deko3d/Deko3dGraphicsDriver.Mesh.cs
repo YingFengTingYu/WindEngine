@@ -23,7 +23,7 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
         fixed (uint* i = indices)
             mesh.Handle = Deko3dNative.CreateSkinnedMesh(v, checked((uint)vertices.Length * (uint)sizeof(SkinnedVertex)), i,
                 (uint)indices.Length, (uint)jointCount);
-        return OwnMesh(mesh);
+        return OwnMesh(mesh, vertices.Length, indices.Length);
     }
 
     public IStaticMesh CreateMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices)
@@ -40,15 +40,16 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
         fixed (MeshVertex3D* v = vertices)
         fixed (uint* i = indices)
             mesh.Handle = Deko3dNative.CreateMesh(v, checked((uint)vertices.Length * (uint)sizeof(MeshVertex3D)), i, (uint)indices.Length);
-        return OwnMesh(mesh);
+        return OwnMesh(mesh, vertices.Length, indices.Length);
     }
 
-    private NativeMesh OwnMesh(NativeMesh mesh)
+    private NativeMesh OwnMesh(NativeMesh mesh, int vertices, int indices)
     {
         if (mesh.Handle == 0) throw new InvalidOperationException("deko3d mesh upload failed.");
         try
         {
             ownedMeshes.Add(mesh);
+            mesh.Allocation = RenderDevice.Memory.TrackMesh(vertices, indices, mesh.JointCount != 0);
             return mesh;
         }
         catch
@@ -155,6 +156,7 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
 
     private sealed class NativeMesh(Deko3dGraphicsDriver driver, int editableVertexCount, int jointCount) : IStaticMesh
     {
+        internal GraphicsMemory.BufferAllocation Allocation;
         public Deko3dGraphicsDriver Driver => driver;
         internal readonly int EditableVertexCount = editableVertexCount;
         internal readonly int JointCount = jointCount;
@@ -174,6 +176,7 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
 
         public void Release()
         {
+            Allocation.Release();
             Deko3dNative.DestroyMesh(Handle);
             Handle = 0;
         }

@@ -89,6 +89,8 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
             mesh.VertexBuffer = UploadMeshBuffer(GLEnum.ArrayBuffer, vertices, dynamic ? GLEnum.DynamicDraw : GLEnum.StaticDraw);
             if (jointCount != 0) mesh.WeightBuffer = UploadMeshBuffer(GLEnum.ArrayBuffer, weights);
             meshes.Add(mesh);
+            mesh.Allocation = RenderDevice.Memory.TrackMesh(vertices.Length, mesh.IndexBuffer == 0 ? 0 : indices.Length,
+                jointCount != 0, mesh.IndexType == DrawElementsType.UnsignedShort ? sizeof(ushort) : sizeof(uint));
             return mesh;
         }
         catch
@@ -442,6 +444,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
 
     private void ReleaseMesh(NativeMesh mesh)
     {
+        mesh.Allocation.Release();
         if (boundMesh == mesh) EndMeshDrawing();
         DeleteMeshBuffer(mesh.VertexBuffer);
         DeleteMeshBuffer(mesh.IndexBuffer);
@@ -460,6 +463,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
 
     private sealed class NativeMesh(OpenGLGraphicsDriver driver, int count, int dynamicVertexCount, int jointCount) : IStaticMesh
     {
+        internal GraphicsMemory.BufferAllocation Allocation;
         public OpenGLGraphicsDriver Driver => driver;
         public int Count => count;
         public int DynamicVertexCount => dynamicVertexCount;

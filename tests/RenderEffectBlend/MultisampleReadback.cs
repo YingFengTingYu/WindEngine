@@ -20,6 +20,7 @@ internal static class MultisampleReadback
     private static void CheckSize(RenderContext context, int width, int height, bool expectFallback)
     {
         var driver = context.GraphicsDriver;
+        long initialBytes = context.Memory.RenderTargetBytes;
         using var single = context.CreateSceneRenderTarget(width, height);
         using var scene = context.CreateSceneRenderTarget(width, height, enableMsaa: true);
         using var output = driver.CreateRenderTarget(width, height);
@@ -27,6 +28,11 @@ internal static class MultisampleReadback
             scene.RequestedSampleCount != 4 || scene.ActualSampleCount != (expectFallback ? 1 : 4) ||
             output.ActualSampleCount != 1)
             throw new InvalidOperationException($"Unexpected scene sample counts: {single.ActualSampleCount}/{scene.RequestedSampleCount}/{scene.ActualSampleCount}/{output.ActualSampleCount}.");
+
+        int colorSurfaces = 3 + (scene.ActualSampleCount > 1 ? scene.ActualSampleCount : 0);
+        var size = context.Capabilities.QueryTexture(width, height, TextureUsage.RenderTarget);
+        if (context.Memory.RenderTargetBytes != initialBytes + (long)size.Width * size.Height * 4 * colorSurfaces)
+            throw new Exception("Render target or MSAA color storage accounting mismatch.");
 
         using var baselineScope = context.BorrowGraphics(single);
         using var sceneScope = context.BorrowGraphics(scene);

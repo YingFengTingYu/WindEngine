@@ -9,6 +9,12 @@ import { openBrowserAssets } from './wind-assets.mjs';
 import { createBrowserInteraction } from './wind-interaction.mjs';
 import { createBrowserAccessibility } from './wind-accessibility.mjs';
 
+// Privacy-rounded system RAM hint. Browsers need not expose it.
+export function getDeviceMemoryMiB(navigator = globalThis.navigator) {
+    const gib = navigator?.deviceMemory;
+    return Number.isFinite(gib) && gib > 0 ? Math.floor(Math.min(gib, 1024) * 1024) : 0;
+}
+
 // The application supplies the canvas, WASM memory view and a game-specific settings namespace.
 export async function createBrowserHost({
     canvas,
@@ -199,6 +205,7 @@ export async function createBrowserHost({
         return {
             bridge,
             size,
+            getDeviceMemoryMiB,
             getSystemLanguage: () => surface.getPreferredLanguage(''),
             allocateMultisampleTexture: (useGpu, id, width, height) => (useGpu ? gpu : surface).allocateMultisampleTexture(id, width, height),
             retainBundle: packages.retain,

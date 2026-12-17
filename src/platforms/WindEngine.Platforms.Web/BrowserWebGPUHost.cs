@@ -1,14 +1,20 @@
 using WindEngine.Graphics.WebGPU;
+using WindEngine.Graphics.Rendering;
 using WindEngine;
 
 namespace WindEngine.Platforms.Web
 {
-    internal sealed class BrowserWebGPUHost : IWebGPUGraphicsHost, IWebGPUComputeHost
+    internal sealed class BrowserWebGPUHost : IWebGPUGraphicsHost, IWebGPUComputeHost, IGraphicsBudgetSource
     {
+        private readonly Func<int> getDeviceMemoryMiB;
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => GraphicsBudgetEstimate.FromSystemMemory((long)(getDeviceMemoryMiB?.Invoke() ?? 0) << 20);
+
         private readonly IBrowserBridge bridge;
         private readonly Func<bool, int, int, int, bool> allocateMultisampleTexture;
-        public BrowserWebGPUHost(IBrowserBridge bridge, Func<bool, int, int, int, bool> allocateMultisampleTexture)
+        public BrowserWebGPUHost(IBrowserBridge bridge, Func<bool, int, int, int, bool> allocateMultisampleTexture, Func<int> getDeviceMemoryMiB)
         {
+            this.getDeviceMemoryMiB = getDeviceMemoryMiB;
             this.bridge = bridge;
             this.allocateMultisampleTexture = allocateMultisampleTexture;
         }

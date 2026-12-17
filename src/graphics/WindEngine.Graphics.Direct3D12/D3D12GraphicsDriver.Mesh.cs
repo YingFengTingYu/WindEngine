@@ -68,6 +68,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
             mesh.Indices = UploadGeometry(MemoryMarshal.AsBytes(indices), ResourceStates.IndexBuffer);
             mesh.IndexView = new(mesh.Indices.GetGPUVirtualAddress(), checked(mesh.IndexCount * sizeof(uint)), DxgiFormat.FormatR32Uint);
             ownedMeshes.Add(mesh);
+            mesh.Allocation = RenderDevice.Memory.TrackMesh(vertices.Length, indices.Length, jointCount != 0);
             return mesh;
         }
         catch
@@ -289,6 +290,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
     private void RetireMesh(NativeMesh mesh)
     {
         ownedMeshes.Remove(mesh);
+        mesh.Allocation.Release();
         DeferResourceRelease(mesh.Vertices);
         DeferResourceRelease(mesh.Indices);
         DeferResourceRelease(mesh.Weights);
@@ -300,6 +302,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
     {
         foreach (NativeMesh mesh in ownedMeshes)
         {
+            mesh.Allocation.Release();
             DisposeIfSet(mesh.Vertices);
             DisposeIfSet(mesh.Indices);
             DisposeIfSet(mesh.Weights);
@@ -326,6 +329,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
 
     private sealed class NativeMesh(D3D12GraphicsDriver owner, uint indexCount, int jointCount) : IStaticMesh
     {
+        internal GraphicsMemory.BufferAllocation Allocation;
         internal readonly D3D12GraphicsDriver Owner = owner;
         internal readonly uint IndexCount = indexCount;
         internal readonly int JointCount = jointCount;

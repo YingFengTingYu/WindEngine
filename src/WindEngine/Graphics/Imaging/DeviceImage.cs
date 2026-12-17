@@ -1,3 +1,4 @@
+using WindEngine.Textures;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using System;
@@ -11,15 +12,51 @@ namespace WindEngine.Graphics.Imaging
         private int[] staging;
         private bool disposed;
         protected DeviceImage(IGraphicsDriver driver, int width, int height, bool renderTarget = false, bool multisampled = false)
+            : this(driver, width, height, renderTarget, multisampled, (long)width * height * 4) { }
+
+        private protected DeviceImage(IGraphicsDriver driver, int width, int height, bool renderTarget, bool multisampled, long storageBytes)
             : base(width, height)
         {
             GraphicsDriver = driver ?? throw new ArgumentNullException(nameof(driver));
-            IsRenderTarget = renderTarget;
-            if (multisampled) ActualSampleCount = RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
+            this.renderTarget = renderTarget;
+            if (multisampled) samples = RequestedSampleCount = IMultisampleRenderTargetDriver.SampleCount;
+            memory = driver.RenderDevice?.Memory;
+            SetStorageBytes(storageBytes);
         }
 
         public IGraphicsDriver GraphicsDriver { get; }
-        public bool IsRenderTarget { get; internal set; }
+        private readonly GraphicsMemory memory;
+        private bool renderTarget;
+        private int samples = 1;
+        private long baseBytes;
+        internal AssetImage ReloadOwner { get; set; }
+        internal long StorageBytes => baseBytes * (samples > 1 ? samples + 1 : 1);
+        internal void SetStorageBytes(long size)
+        {
+            long old = StorageBytes;
+            baseBytes = size;
+            memory?.AccountImage(renderTarget, StorageBytes - old);
+        }
+
+        internal DeviceImage AccountMipChain(IEnumerable<AssetMip> levels)
+        {
+            long bytes = 0;
+            foreach (var level in levels) bytes += level.Length;
+            SetStorageBytes(bytes);
+            return this;
+        }
+
+        public bool IsRenderTarget
+        {
+            get => renderTarget;
+            internal set
+            {
+                if (renderTarget == value) return;
+                memory?.AccountImage(renderTarget, -StorageBytes);
+                renderTarget = value;
+                memory?.AccountImage(renderTarget, StorageBytes);
+            }
+        }
         public int LockCount { get; private set; }
         public bool HasLock => LockCount > 0;
         public override bool IsDisposed => disposed;
@@ -34,7 +71,16 @@ namespace WindEngine.Graphics.Imaging
         /// <summary>The sample count requested when this target was created.</summary>
         public int RequestedSampleCount { get; internal set; } = 1;
         /// <summary>The number of samples used for rendering. Sampling and readback use the resolved image.</summary>
-        public int ActualSampleCount { get; internal set; } = 1;
+        public int ActualSampleCount
+        {
+            get => samples;
+            internal set
+            {
+                long old = StorageBytes;
+                samples = value;
+                memory?.AccountImage(renderTarget, StorageBytes - old);
+            }
+        }
 
         private Rect LogicalToNativeLockRect(Rect lockRect)
         {
@@ -96,12 +142,19 @@ namespace WindEngine.Graphics.Imaging
         {
             if (disposed) return;
             disposed = true;
+            ReloadOwner?.ForgetSource();
+            SetStorageBytes(0);
             staging = null;
             LockCount = 0;
             ReleaseResource();
         }
 
         protected abstract void ReleaseResource();
+    }
+
+    internal interface ITextureStorage
+    {
+        long AllocationBytes { get; }
     }
 
     internal interface ITextureResource : IDisposable
@@ -113,7 +166,8 @@ namespace WindEngine.Graphics.Imaging
     }
 
     internal abstract class TextureImage<T>(IGraphicsDriver driver, T texture, bool ownsTexture, bool multisampled)
-        : DeviceImage(driver, texture.Width, texture.Height, texture.IsRenderTarget, multisampled)
+        : DeviceImage(driver, texture.Width, texture.Height, texture.IsRenderTarget, multisampled,
+            texture is ITextureStorage storage ? storage.AllocationBytes : (long)texture.Width * texture.Height * 4)
         where T : class, ITextureResource
     {
         public T Texture { get; private set; } = texture;

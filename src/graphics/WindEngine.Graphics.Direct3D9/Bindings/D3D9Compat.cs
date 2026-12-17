@@ -1110,6 +1110,9 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
                 check(api.Handle, 0, (Devtype)DeviceType.Hardware, mode[3], queryFilter, texture, format) >= 0;
         }
 
+        public static uint GetAvailableTextureMem(ComPtr<IDirect3DDevice9> device)
+            => ((delegate* unmanaged[Stdcall]<IDirect3DDevice9*, uint>)GetVTable(device)[4])(device.Handle);
+
         public static int GetDeviceCaps(ComPtr<IDirect3DDevice9> device, ref Caps9 caps)
         {
             fixed (Caps9* capsPointer = &caps)

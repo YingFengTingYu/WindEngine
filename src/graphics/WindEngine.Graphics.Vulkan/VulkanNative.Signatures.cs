@@ -94,6 +94,7 @@ global using unsafe PfnVkCmdPushConstants = delegate* unmanaged<nint, ulong, glo
 global using unsafe PfnVkCmdDraw = delegate* unmanaged<nint, uint, uint, uint, uint, void>;
 global using unsafe PfnVkCmdDrawIndexed = delegate* unmanaged<nint, uint, uint, uint, int, uint, void>;
 global using unsafe PfnVkGetPhysicalDeviceFeatures2KHR = delegate* unmanaged<nint, global::WindEngine.Graphics.Vulkan.VkPhysicalDeviceFeatures2*, void>;
+global using unsafe PfnVkGetPhysicalDeviceMemoryProperties2KHR = delegate* unmanaged<nint, global::WindEngine.Graphics.Vulkan.VkPhysicalDeviceMemoryProperties2*, void>;
 #endif
 
 using System.Runtime.InteropServices;
@@ -291,6 +292,8 @@ internal unsafe delegate void PfnVkCmdDraw(nint p0, uint p1, uint p2, uint p3, u
 internal unsafe delegate void PfnVkCmdDrawIndexed(nint p0, uint p1, uint p2, uint p3, int p4, uint p5);
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal unsafe delegate void PfnVkGetPhysicalDeviceFeatures2KHR(nint p0, VkPhysicalDeviceFeatures2* p1);
+[UnmanagedFunctionPointer(CallingConvention.Winapi)]
+internal unsafe delegate void PfnVkGetPhysicalDeviceMemoryProperties2KHR(nint p0, VkPhysicalDeviceMemoryProperties2* p1);
 #endif
 
 internal sealed unsafe partial class VulkanNative
@@ -393,6 +396,7 @@ internal sealed unsafe partial class VulkanNative
     internal static PfnVkCmdDraw BindPfnVkCmdDraw(nint address) => Bind<PfnVkCmdDraw>(address);
     internal static PfnVkCmdDrawIndexed BindPfnVkCmdDrawIndexed(nint address) => Bind<PfnVkCmdDrawIndexed>(address);
     internal static PfnVkGetPhysicalDeviceFeatures2KHR BindPfnVkGetPhysicalDeviceFeatures2KHR(nint address) => Bind<PfnVkGetPhysicalDeviceFeatures2KHR>(address);
+    internal static PfnVkGetPhysicalDeviceMemoryProperties2KHR BindPfnVkGetPhysicalDeviceMemoryProperties2KHR(nint address) => Bind<PfnVkGetPhysicalDeviceMemoryProperties2KHR>(address);
 #else
     internal static PfnVkGetInstanceProcAddr BindPfnVkGetInstanceProcAddr(nint address) => (PfnVkGetInstanceProcAddr)address;
     internal static PfnVkCreateInstance BindPfnVkCreateInstance(nint address) => (PfnVkCreateInstance)address;
@@ -488,5 +492,6 @@ internal sealed unsafe partial class VulkanNative
     internal static PfnVkCmdDraw BindPfnVkCmdDraw(nint address) => (PfnVkCmdDraw)address;
     internal static PfnVkCmdDrawIndexed BindPfnVkCmdDrawIndexed(nint address) => (PfnVkCmdDrawIndexed)address;
     internal static PfnVkGetPhysicalDeviceFeatures2KHR BindPfnVkGetPhysicalDeviceFeatures2KHR(nint address) => (PfnVkGetPhysicalDeviceFeatures2KHR)address;
+    internal static PfnVkGetPhysicalDeviceMemoryProperties2KHR BindPfnVkGetPhysicalDeviceMemoryProperties2KHR(nint address) => (PfnVkGetPhysicalDeviceMemoryProperties2KHR)address;
 #endif
 }

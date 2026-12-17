@@ -30,7 +30,7 @@ namespace WindEngine.Graphics.Direct3D11
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsMemorySource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -138,6 +138,10 @@ namespace WindEngine.Graphics.Direct3D11
         }
 
         public RenderDevice RenderDevice { get; }
+        private GraphicsBudgetEstimate adapterCapacity;
+        GraphicsMemoryInfo IGraphicsMemorySource.QueryMemory() => D3D11CoreWindow.QueryMemory(device.Handle, out adapterCapacity);
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes) => adapterCapacity;
+
         /// <summary>Borrowed ID3D11Device pointer for native diagnostics. Valid only during this driver's lifetime.</summary>
         public nint DeviceHandle => (nint)device.Handle;
         public int BackBufferWidth => this.host.BackBufferWidth;
@@ -301,7 +305,7 @@ namespace WindEngine.Graphics.Direct3D11
                     initial[i] = new SubresourceData { PSysMem = start + mip.Offset, SysMemPitch = (uint)pitch, SysMemSlicePitch = (uint)mip.Length };
                 }
                 var texture = CreateTextureResource(first.Width, first.Height, AssetFormat(encoding), false, compressed, mips.Count, initial);
-                try { return new D3D11DeviceImage(this, texture); }
+                try { return new D3D11DeviceImage(this, texture).AccountMipChain(mips); }
                 catch { texture.Dispose(); throw; }
             }
         }

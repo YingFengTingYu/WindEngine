@@ -416,6 +416,15 @@ namespace WindEngine.Graphics.OpenGL.Bindings
         }
 
         public void GetInteger(GLEnum name, out int value) => value = GetInteger(name);
+
+        internal int GetFreeTextureMemoryAti()
+        {
+            // GL_ATI_meminfo writes all four values. The auxiliary pool can overlap system RAM.
+            int* values = stackalloc int[4];
+            values[0] = 0;
+            GetIntegerNative((GLEnum)0x87FC, values);
+            return values[0];
+        }
         public int GetProgram(uint program, ProgramPropertyARB name)
         {
             int value = 0;

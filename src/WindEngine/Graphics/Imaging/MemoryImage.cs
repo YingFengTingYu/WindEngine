@@ -14,6 +14,7 @@ public sealed class MemoryImage : Image
 
     public MemoryImage(int width, int height) : base(width, height) => buffer = new(width, height);
     public override bool IsDisposed => buffer == null;
+    public override bool IsResident => uploaded is { IsDisposed: false };
     public override ImageDataLocation DataLocation => IsDisposed ? ImageDataLocation.None : ImageDataLocation.Cpu;
     public ReadOnlySpan<int> Pixels => GetBuffer().Pixels;
 

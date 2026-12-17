@@ -8,6 +8,7 @@
         <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackPhoneRuntime</TargetsForTfmSpecificBuildOutput>
     </PropertyGroup>
     <ItemGroup>
+        <Reference Include="$(PhoneRefs)/Microsoft.Phone.dll" Private="false" />
         <None Update="README.md" Pack="true" PackagePath="/" />
         <PackageReference Include="ILBackport.Build" Version="[0.1.0-preview.22]" GeneratePathProperty="true" PrivateAssets="all" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" ReferenceOutputAssembly="false"

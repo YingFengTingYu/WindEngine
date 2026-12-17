@@ -23,7 +23,11 @@ internal static class LegacyReadback
         var driver = context.GraphicsDriver;
         var caps = context.Capabilities;
         Console.WriteLine($"{driver.RenderDevice.RenderEffectBackend}: {caps.Geometry}, {caps.Textures}, {caps.Targets}");
+        long textureBytes = context.Memory.TextureBytes;
+        var layout = caps.QueryTexture(5, 3);
         using var image = driver.CreateImage(5, 3);
+        if (context.Memory.TextureBytes - textureBytes != layout.Width * layout.Height * 4)
+            throw new Exception("NPOT texture storage accounting mismatch.");
         int[] pattern = Enumerable.Range(0, 15).Select(i => unchecked((int)0xff000000) | i * 0x101010).ToArray();
         driver.SetImageData(image, pattern);
         int[] pixels = new int[15];

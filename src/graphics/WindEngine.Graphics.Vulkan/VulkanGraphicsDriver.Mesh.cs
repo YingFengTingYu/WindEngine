@@ -48,6 +48,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
             if (jointCount != 0) mesh.Weights = UploadMeshBuffer(MemoryMarshal.AsBytes(weights), VkBufferUsageFlags.VertexBuffer);
             mesh.Indices = UploadMeshBuffer(MemoryMarshal.AsBytes(indices), VkBufferUsageFlags.IndexBuffer);
             ownedMeshes.Add(mesh);
+            mesh.Allocation = RenderDevice.Memory.TrackMesh(vertices.Length, indices.Length, jointCount != 0);
             return mesh;
         }
         catch
@@ -400,6 +401,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
 
     private sealed class NativeMesh(VulkanGraphicsDriver owner, uint indexCount, int jointCount) : IStaticMesh
     {
+        internal GraphicsMemory.BufferAllocation Allocation;
         public readonly VulkanGraphicsDriver Owner = owner;
         public readonly uint IndexCount = indexCount;
         public readonly int JointCount = jointCount;
@@ -416,6 +418,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
                 return;
             }
             Owner.ownedMeshes.Remove(this);
+            Allocation.Release();
             // Buffers referenced in earlier frames are safe after this queue's next submission fence.
             if (Vertices.Buffer != 0) Owner.commandBuffersToRelease.Add(Vertices);
             if (Weights.Buffer != 0) Owner.commandBuffersToRelease.Add(Weights);
@@ -426,6 +429,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
 
         public void Destroy()
         {
+            Allocation.Release();
             Owner.DestroyBuffer(Indices);
             Owner.DestroyBuffer(Vertices);
             Owner.DestroyBuffer(Weights);

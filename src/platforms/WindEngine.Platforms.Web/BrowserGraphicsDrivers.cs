@@ -12,16 +12,19 @@ namespace WindEngine.Platforms.Web
         public static BrowserGraphicsDrivers CreateDefault() => CreateDefault(null);
 
         public static BrowserGraphicsDrivers CreateDefault(Func<bool, int, int, int, bool> allocateMultisampleTexture)
+            => CreateDefault(allocateMultisampleTexture, null);
+
+        public static BrowserGraphicsDrivers CreateDefault(Func<bool, int, int, int, bool> allocateMultisampleTexture, Func<int> getDeviceMemoryMiB)
         {
             BrowserGraphicsDrivers drivers = new();
             drivers.Register(GraphicsBackend.WebGL, (host, bridge) =>
             {
-                WebGLGraphicsDriver driver = new(new BrowserWebGLHost(bridge, allocateMultisampleTexture), host.BackBufferWidth, host.BackBufferHeight);
+                WebGLGraphicsDriver driver = new(new BrowserWebGLHost(bridge, allocateMultisampleTexture, getDeviceMemoryMiB), host.BackBufferWidth, host.BackBufferHeight);
                 return new(driver, driver.BeginGpuFrame, driver.Present, driver.ResizeBackBuffer, driver.SetFullScreenState);
             });
             drivers.Register(GraphicsBackend.WebGPU, (host, bridge) =>
             {
-                WebGPUGraphicsDriver driver = new(new BrowserWebGPUHost(bridge, allocateMultisampleTexture), host.BackBufferWidth, host.BackBufferHeight);
+                WebGPUGraphicsDriver driver = new(new BrowserWebGPUHost(bridge, allocateMultisampleTexture, getDeviceMemoryMiB), host.BackBufferWidth, host.BackBufferHeight);
                 return new(driver, driver.BeginGpuFrame, driver.Present, driver.ResizeBackBuffer, driver.SetFullScreenState);
             });
             return drivers;

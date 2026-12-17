@@ -17,8 +17,11 @@ namespace WindEngine.Platforms.iOS
     using AVFoundation;
     using UIKit;
 
-    public sealed class IOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
+    public sealed class IOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IGraphicsBudgetSource, IDisposable
     {
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => GraphicsBudgetEstimate.FromSystemMemory((long)NSProcessInfo.ProcessInfo.PhysicalMemory);
+
         private const int LowPowerPresentationFramesPerSecond = 60;
         private readonly UIWindow window;
         private readonly IOSGameViewController controller;

@@ -10,8 +10,14 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.iOS.Legacy
 {
-    public sealed unsafe class LegacyIOSHost : IGraphicsDriverHost, IDisposable
+    public sealed unsafe class LegacyIOSHost : IGraphicsDriverHost, IGraphicsBudgetSource, IDisposable
     {
+        [DllImport("__Internal")]
+        private static extern ulong WindLegacy_PhysicalMemory();
+
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => GraphicsBudgetEstimate.FromSystemMemory((long)WindLegacy_PhysicalMemory());
+
         private readonly Func<AppHostServices, Application> createApp;
         private readonly LegacyIOSGraphicsDrivers drivers;
         private readonly GameStorage storage;

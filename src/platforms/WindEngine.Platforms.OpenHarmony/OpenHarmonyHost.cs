@@ -9,8 +9,11 @@ using WindEngine.Graphics.Rendering;
 
 namespace WindEngine.Platforms.OpenHarmony
 {
-    public sealed unsafe class OpenHarmonyHost : IGraphicsDriverHost, IDisposable
+    public sealed unsafe class OpenHarmonyHost : IGraphicsDriverHost, IGraphicsBudgetSource, IDisposable
     {
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => GraphicsBudgetEstimate.FromSystemMemory(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
+
         private readonly OpenHarmonyInputSource input = new();
         private readonly IOpenHarmonyGraphicsBackend backend;
         private readonly OpenHarmonyAudioEngine audio;

@@ -14,10 +14,10 @@ internal static class ImageTransferTests
         using var cpu = new MemoryImage(6, 4);
         cpu.EditPixels(pixels => pixels[2 * cpu.PixelWidth + 3] = unchecked((int)0xff102030));
         var first = cpu.GetTexture(driver);
-        Check(first == cpu.GetTexture(driver) && !first.IsRenderTarget);
+        Check(cpu.IsResident && first == cpu.GetTexture(driver) && !first.IsRenderTarget);
         Check(driver.ReadArgb(first)[15] == cpu.Pixels[15]);
         cpu.EditPixels(pixels => pixels[15] = -1);
-        Check(first.IsDisposed);
+        Check(first.IsDisposed && !cpu.IsResident);
         var uploaded = cpu.GetTexture(driver);
         using var outer = driver.CreateImage(uploaded, 1, 1, 4, 3);
         using var inner = driver.CreateImage(outer, 2, 1, 1, 1);

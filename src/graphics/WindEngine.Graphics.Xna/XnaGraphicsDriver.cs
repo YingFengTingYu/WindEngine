@@ -19,7 +19,7 @@ namespace WindEngine.Graphics.Xna
     }
 
     /// <summary>WindEngine 2D triangle batches submitted directly to the XNA 4 Reach device.</summary>
-    public sealed partial class XnaGraphicsDriver : PhoneMeshDriver, IGraphicsDriver, IGraphicsProfileSource, IMultisampleRenderTargetDriver
+    public sealed partial class XnaGraphicsDriver : PhoneMeshDriver, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource, IMultisampleRenderTargetDriver
     {
         WindEngine.Graphics.Rendering.GraphicsProfile IGraphicsProfileSource.Profile => new(FeatureSupport.Limited, Submission: GeometrySubmission.UserPrimitives);
 
@@ -45,6 +45,7 @@ namespace WindEngine.Graphics.Xna
         private sealed class Device : TriangleBatchRenderDevice
         {
             private readonly XnaGraphicsDriver owner;
+            public override string RenderEffectBackend => "xna";
             public Device(XnaGraphicsDriver owner) { this.owner = owner; }
 
             protected override void OnBindTargets(Targets targets)
@@ -197,6 +198,17 @@ namespace WindEngine.Graphics.Xna
         public RenderContext Context => RenderDevice.Context;
         public ComputeDevice ComputeDevice => null;
         protected internal override bool IsDisposed => disposed;
+
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+        {
+            long limit = Microsoft.Phone.Info.DeviceStatus.ApplicationMemoryUsageLimit;
+            long used = Microsoft.Phone.Info.DeviceStatus.ApplicationCurrentMemoryUsage;
+            if (limit <= 0 || used < 0) return default;
+            // Reach shares the phone's application memory quota with managed resources.
+            long free = Math.Max(0L, limit - used);
+            return new GraphicsBudgetEstimate(Math.Min(limit / 3, (trackedBytes + free) / 2),
+                GraphicsBudgetSource.SharedMemory);
+        }
         public int MaxColorTargets => 1;
         public int BackBufferWidth => host.BackBufferWidth;
         public int BackBufferHeight => host.BackBufferHeight;

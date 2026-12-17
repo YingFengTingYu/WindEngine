@@ -6,6 +6,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <Compile Include="../RenderEffectBlend/MemoryReadback.cs" Link="MemoryReadback.cs" />
         <Compile Include="../RenderEffectBlend/LegacyReadback.cs" Link="LegacyReadback.cs" />
     </ItemGroup>
 </Project>

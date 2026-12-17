@@ -17,8 +17,11 @@ namespace WindEngine.Platforms.macOS
     using WindEngine.UI.Geometry;
     using System.Diagnostics;
 
-    public sealed class MacOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
+    public sealed class MacOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IGraphicsBudgetSource, IDisposable
     {
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => GraphicsBudgetEstimate.FromSystemMemory((long)NSProcessInfo.ProcessInfo.PhysicalMemory);
+
         internal int PresentationFramesPerSecond => options.MaxFramesPerSecond;
         internal TimeSpan PresentationFrameInterval => TimeSpan.FromSeconds(1.0 / PresentationFramesPerSecond);
 

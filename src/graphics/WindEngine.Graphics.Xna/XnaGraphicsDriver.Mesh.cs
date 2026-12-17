@@ -25,6 +25,7 @@ namespace WindEngine.Graphics.Xna
         {
             internal readonly XnaGraphicsDriver Owner;
             internal readonly List<Part> Parts = new();
+            internal GraphicsMemory.BufferAllocation Allocation;
 
             internal readonly int VertexCount;
             internal readonly bool Dynamic;
@@ -39,6 +40,7 @@ namespace WindEngine.Graphics.Xna
             public void Dispose()
             {
                 if (!Owner.meshes.Remove(this)) return;
+                Allocation.Release();
                 foreach (var part in Parts) part.Dispose();
                 Parts.Clear();
             }
@@ -160,6 +162,7 @@ namespace WindEngine.Graphics.Xna
             MeshVertex3D.Validate(vertices, indices);
             var mesh = new Mesh(this, vertices.Length, dynamic);
             meshes.Add(mesh);
+            long bytes = 0;
             try
             {
                 // Remap complete triangles into local 16-bit indices without truncating large meshes.
@@ -182,7 +185,9 @@ namespace WindEngine.Graphics.Xna
                         local[i] = slot;
                     }
                     mesh.Parts.Add(new Part(graphics, vertices, mapping, local, dynamic));
+                    bytes += (long)mapping.Count * 24 + (long)length * sizeof(ushort);
                 }
+                mesh.Allocation = new GraphicsMemory.BufferAllocation(RenderDevice.Memory, bytes);
                 return mesh;
             }
             catch { mesh.Dispose(); throw; }

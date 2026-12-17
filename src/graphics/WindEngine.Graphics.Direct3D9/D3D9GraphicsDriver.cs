@@ -30,7 +30,7 @@ namespace WindEngine.Graphics.Direct3D9
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         private bool supportsTargets;
         private bool SeparateAlpha => (textureCaps.PrimitiveMiscCaps & 0x20000) != 0;
@@ -116,6 +116,14 @@ namespace WindEngine.Graphics.Direct3D9
         private Rect appliedScissorRect;
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
+
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+        {
+            if (disposed || device == null) return default;
+            uint free = host.IsRenderThread ? D3D9Compat.GetAvailableTextureMem(device.Handle)
+                : InvokeOnD3D9Thread(() => D3D9Compat.GetAvailableTextureMem(device.Handle));
+            return free is 0 or uint.MaxValue ? default : GraphicsBudgetEstimate.FromAvailable(trackedBytes, free);
+        }
         private readonly HashSet<Format> sampledFormats = new();
         private Caps9 textureCaps;
         public int MaxColorTargets => Math.Max(1, (int)this.textureCaps.NumSimultaneousRTs);
@@ -271,7 +279,9 @@ namespace WindEngine.Graphics.Direct3D9
                 byte[] bytes => ConvertRgbaToBgra(ImagePixels.GetRgbaBytes(bytes, rect.Width, rect.Height)),
                 _ => throw new NotSupportedException($"Unsupported texture data type: {data.GetType().FullName}")
             };
+            var originalFormat = texture.Format;
             UploadTextureBgra(texture, rect.X, rect.Y, rect.Width, rect.Height, bgra);
+            if (texture.Format != originalFormat) image.SetStorageBytes(texture.AllocationBytes);
         }
 
         public void SetPreferredBackBufferSize(int width, int height)
@@ -442,7 +452,7 @@ namespace WindEngine.Graphics.Direct3D9
                     }
                     finally { resource.UnlockRectangle(i); }
                 }
-                return new D3D9DeviceImage(this, texture);
+                return new D3D9DeviceImage(this, texture).AccountMipChain(mips);
             }
             catch { texture.Dispose(); throw; }
         }
@@ -2175,7 +2185,7 @@ namespace WindEngine.Graphics.Direct3D9
         private readonly record struct VertexColor(float R, float G, float B, float A);
         private readonly record struct ResettableTextureState(D3D9Texture Texture, byte[] Bgra);
 
-        internal sealed class D3D9Texture : ITextureResource
+        internal sealed class D3D9Texture : ITextureResource, ITextureStorage
         {
             private readonly D3D9GraphicsDriver driver;
             private bool disposed;
@@ -2196,6 +2206,7 @@ namespace WindEngine.Graphics.Direct3D9
             public Surface MultisampleColor;
             public Surface DepthSurface;
             public D3D9GraphicsDriver Owner => this.driver;
+            public long AllocationBytes => (long)StorageWidth * StorageHeight * (Format == Format.A4R4G4B4 ? 2 : 4);
             public int StorageWidth { get; }
             public int StorageHeight { get; }
             public int Width { get; }

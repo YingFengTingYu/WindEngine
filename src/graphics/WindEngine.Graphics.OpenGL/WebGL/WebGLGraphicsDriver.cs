@@ -10,7 +10,7 @@ using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.OpenGL.WebGL
 {
-    public sealed partial class WebGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public sealed partial class WebGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         GraphicsProfile IGraphicsProfileSource.Profile => new(ApiVersion < 200 ? FeatureSupport.Limited : FeatureSupport.Native, NoMsaa: ApiVersion < 200);
 
@@ -48,12 +48,16 @@ namespace WindEngine.Graphics.OpenGL.WebGL
         private Transform2D? currentTransform;
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
+
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => disposed ? default : GraphicsBudgetEstimate.FromHost(host, trackedBytes);
         private readonly bool offscreen;
         public WebGLGraphicsDriver(IWebGLGraphicsHost host, int width, int height, bool offscreen = false)
         {
             this.offscreen = offscreen;
             this.host = host ?? throw new ArgumentNullException(nameof(host));
-            meshStore = new(host.CreateMesh, host.CreateDynamicMesh, host.UpdateMeshVertices, host.DeleteMesh);
+            this.renderDevice = new WebGLRenderDevice(this);
+            meshStore = new(renderDevice.Memory, host.CreateMesh, host.CreateDynamicMesh, host.UpdateMeshVertices, host.DeleteMesh);
             ApiVersion = (uint)host.GetApiVersion();
             MaxAssetTextureWidth = host.GetMaxTextureSize();
             MaxColorTargets = Math.Clamp(host.GetMaxColorTargets(), 1, 8);
@@ -62,7 +66,6 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             PreferredBackBufferWidth = BackBufferWidth;
             PreferredBackBufferHeight = BackBufferHeight;
             BackBufferImage = offscreen ? CreateRenderTarget(BackBufferWidth, BackBufferHeight) : CreateImage(BackBufferWidth, BackBufferHeight);
-            this.renderDevice = new WebGLRenderDevice(this);
         }
 
         public DeviceImage BackBufferImage { get; private set; }
@@ -113,7 +116,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                             throw new InvalidOperationException($"WebGL texture upload failed for {encoding} mip {i}.");
                 }
                 texture.AllocatedOnGpu = true;
-                return image;
+                return image.AccountMipChain(mips);
             }
             catch { image.Dispose(); throw; }
         }

@@ -114,6 +114,9 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
             }
             else mesh.Vertices = CreateImmutableBuffer(vertices, BindFlag.VertexBuffer);
             ownedMeshes.Add(mesh);
+            mesh.Allocation = RenderDevice.Memory.TrackMesh(mesh.ExpandedIndices?.Length ?? vertices.Length,
+                HasHandle(mesh.Indices) ? indices.Length : 0, jointCount != 0,
+                selectedFeatureLevel == D3DFeatureLevel.Level91 ? sizeof(ushort) : sizeof(uint));
             return mesh;
         }
         catch
@@ -502,6 +505,7 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
 
     private sealed class NativeMesh(D3D11GraphicsDriver owner, uint indexCount, int dynamicVertexCount, int jointCount) : IStaticMesh
     {
+        internal GraphicsMemory.BufferAllocation Allocation;
         public readonly int JointCount = jointCount;
         public readonly int DynamicVertexCount = dynamicVertexCount;
         public readonly D3D11GraphicsDriver Owner = owner;
@@ -519,6 +523,7 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
 
         public void Release()
         {
+            Allocation.Release();
             DisposeIfSet(Indices);
             DisposeIfSet(Vertices);
             Indices = default;

@@ -121,6 +121,112 @@ internal static class BrowserTextureTests
         }
     }
 
+    public static void DynamicBudgets()
+    {
+        const long mib = 1L << 20;
+        var host = new TextureHost();
+        using var render = new RenderContext(new WebGLGraphicsDriver(host, 16, 16));
+        var memory = render.Memory;
+        Check(memory.AutomaticBudgetSource == GraphicsBudgetSource.Fallback && memory.BudgetBytes == 128 * mib, "missing hint");
+        host.SystemBytes = 2L << 30;
+        memory.RefreshDeviceMemory();
+        Check(memory.AutomaticBudgetSource == GraphicsBudgetSource.SystemMemory && memory.BudgetBytes == 256 * mib &&
+            memory.DeviceMemory == default, "estimated RAM tier must not claim OS GPU usage");
+        memory.BudgetBytes = 48 * mib;
+        host.SystemBytes = 4L << 30;
+        for (int i = 0; i < 120; i++)
+        {
+            render.BeginAppFrame();
+            render.EndAppFrame();
+        }
+        Check(memory.HasBudgetOverride && memory.BudgetBytes == 48 * mib && memory.AutomaticBudgetBytes == 512 * mib,
+            "periodic refresh preserves the override");
+        memory.BudgetBytes = 0;
+        Check(!memory.HasBudgetOverride && memory.BudgetBytes == 512 * mib, "restore latest automatic estimate");
+        host.SystemBytes = -1;
+        memory.RefreshDeviceMemory();
+        Check(memory.AutomaticBudgetSource == GraphicsBudgetSource.Fallback && memory.BudgetBytes == 128 * mib, "failed refresh");
+        host.SystemBytes = 1L << 30;
+        using var gpu = new RenderContext(new WebGPUGraphicsDriver(host, 16, 16));
+        Check(gpu.Memory.BudgetBytes == 128 * mib && gpu.Memory.AutomaticBudgetSource == GraphicsBudgetSource.SystemMemory,
+            "WebGPU system memory hint");
+        Check(GraphicsBudgetEstimate.FromAvailable(16 * mib, 80 * mib).Bytes == 72 * mib &&
+            GraphicsBudgetEstimate.FromAvailable(32 * mib, 64 * mib).Bytes == 72 * mib, "usage and availability are not counted twice");
+        Check(GraphicsBudgetEstimate.FromAvailable(16 * mib, 80 * mib, 64 * mib).Bytes == 48 * mib &&
+            GraphicsBudgetEstimate.FromAvailable(1, long.MaxValue).Bytes == 0, "cap estimates and reject invalid counters");
+    }
+
+    public static void MemoryBudget()
+    {
+        var host = new TextureHost();
+        using var gpu = new WebGPUGraphicsDriver(host, 16, 16);
+        using var render = new RenderContext(gpu);
+        var memory = render.Memory;
+        long baseline = memory.UsedBytes;
+        using (var target = gpu.CreateRenderTarget(8, 4))
+        {
+            Check(memory.RenderTargetBytes == 8 * 4 * 4 && memory.UsedBytes == baseline + 128, "target allocation");
+            memory.Trim();
+            Check(target.IsResident && target.Residency == TextureResidency.Pinned, "targets are protected");
+        }
+        using var resources = new ResourceManager();
+        resources.Register(new ImageResourceLoader(render));
+        byte[] pixels = [255,0,0,255, 0,255,0,255];
+        resources.Mount(new TestCatalog("test", [
+            TestCatalog.Image("A", "one", 2, 1, pixels),
+            TestCatalog.Image("B", "two", 2, 1, pixels),
+            TestCatalog.Image("C", "three", 2, 1, pixels)]).Open());
+        using (var a = resources.Load<Image>("test", "A"))
+        using (var b = resources.Load<Image>("test", "B"))
+        {
+            using var view = gpu.CreateImage(a.Value, 1, 0, 1, 1);
+            Check(memory.UsedBytes == baseline + 16 && memory.ReclaimableTextureCount == 2, "views share storage");
+            memory.BudgetBytes = baseline + 8;
+            Check(memory.Pressure == GraphicsMemoryPressure.OverBudget, "budget pressure");
+            render.BeginAppFrame();
+            var current = view.GetRenderSource();
+            render.EndAppFrame();
+            Check(current.IsResident && !b.Value.IsResident && !b.Value.IsDisposed && memory.EvictionCount == 1 &&
+                memory.UsedBytes == baseline + 8, "protect the working set while evicting a leased page");
+            view.Residency = TextureResidency.Pinned;
+            memory.BudgetBytes = 0;
+            memory.Trim();
+            Check(a.Value.Residency == TextureResidency.Pinned && current.IsResident, "pin the entire atlas");
+            host.FailUpload = true;
+            try { b.Value.GetRenderSource(); throw new Exception("Expected restoration failure."); }
+            catch (InvalidOperationException) { }
+            Check(!b.Value.IsResident && memory.UsedBytes == baseline + 8 && memory.RestorationCount == 0, "failed upload rolled back");
+            host.FailUpload = false;
+            b.Value.GetRenderSource();
+            Check(memory.RestorationCount == 1 && host.LastUpload.AsSpan().SequenceEqual(pixels), "restore bytes on retry");
+            memory.IdleFrames = 1;
+            render.BeginAppFrame();
+            render.EndAppFrame();
+            Check(!b.Value.IsResident && a.Value.IsResident, "age-based reclamation");
+            a.Value.Residency = TextureResidency.Automatic;
+            render.BeginAppFrame();
+            view.GetRenderSource();
+            memory.Trim();
+            Check(current.IsResident, "in-frame trim defers");
+            render.EndAppFrame();
+            Check(current.IsResident, "do not thrash this frame's pages");
+            memory.Trim();
+            Check(current.IsDisposed && !view.IsResident && !view.IsDisposed && view.TextureX == 1, "logical view survives trim");
+            Check(view.GetRenderSource() == a.Value.GetRenderSource() && memory.RestorationCount == 2, "one restoration per page");
+            gpu.SetImageData(view, new int[] { -1 });
+            memory.Trim();
+            Check(view.IsResident && a.Value.Residency == TextureResidency.Pinned, "keep user edits");
+            memory.DefaultResidency = TextureResidency.OnDemand;
+            int uploads = host.Uploads;
+            using var c = resources.Load<Image>("test", "C");
+            using var child = gpu.CreateImage(c.Value, 1, 0, 1, 1);
+            Check(!child.IsResident && child.Width == 1 && host.Uploads == uploads, "defer loading even for a view");
+            child.Residency = TextureResidency.Pinned;
+            Check(c.Value.IsResident && host.Uploads == uploads + 1 && memory.RestorationCount == 2, "pin triggers first upload");
+        }
+        Check(memory.UsedBytes == baseline && memory.ReclaimableTextureCount == 0, "last lease releases all storage");
+    }
+
     public static void ImmutablePage()
     {
         var host = new TextureHost();
@@ -224,8 +330,12 @@ internal static class BrowserTextureTests
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    private sealed class TextureHost : IWebGLGraphicsHost, IWebGPUGraphicsHost
+    private sealed class TextureHost : IWebGLGraphicsHost, IWebGPUGraphicsHost, IGraphicsBudgetSource
     {
+        internal long SystemBytes;
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => SystemBytes < 0 ? throw new NotSupportedException() : GraphicsBudgetEstimate.FromSystemMemory(SystemBytes);
+
         internal int Api = 200, MaxSide = 4096;
         internal bool NativeRgba;
         public int GetApiVersion() => Api;

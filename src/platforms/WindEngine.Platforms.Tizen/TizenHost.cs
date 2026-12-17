@@ -35,8 +35,11 @@ public sealed record TizenHostOptions
 }
 
 /// <summary>The native TV UI thread owns NUI; GLView's context thread owns App and all graphics.</summary>
-public sealed class TizenHost : NUIApplication, IGraphicsDriverHost
+public sealed class TizenHost : NUIApplication, IGraphicsDriverHost, IGraphicsBudgetSource
 {
+    GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+        => GraphicsBudgetEstimate.FromSystemMemory((long)new global::Tizen.System.SystemMemoryUsage().Total << 10);
+
     private readonly Func<AppHostServices, Application> createApp;
     private readonly TizenHostOptions options;
     private readonly TizenInput input = new();

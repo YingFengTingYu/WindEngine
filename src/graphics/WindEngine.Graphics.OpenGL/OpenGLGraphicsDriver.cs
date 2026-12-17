@@ -30,7 +30,7 @@ namespace WindEngine.Graphics.OpenGL
         MirrorHorizontally = 2
     }
 
-    public unsafe partial class OpenGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe partial class OpenGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -259,7 +259,7 @@ namespace WindEngine.Graphics.OpenGL
                 try
                 {
                     UploadTextureData(image.Texture, 0, 0, first.Width, first.Height, data.Span.Slice((int)first.Offset, first.Length));
-                    return image;
+                    return image.AccountMipChain(mips);
                 }
                 catch { image.Dispose(); throw; }
             }
@@ -292,7 +292,7 @@ namespace WindEngine.Graphics.OpenGL
                     var error = gl.GetError();
                     if ((uint)error != 0) throw new InvalidOperationException($"GL asset upload failed for {encoding} level {i}: {error}.");
                 }
-                return new OpenGLDeviceImage(this, texture);
+                return new OpenGLDeviceImage(this, texture).AccountMipChain(mips);
             }
             catch { texture.Dispose(); throw; }
         }
@@ -404,6 +404,29 @@ namespace WindEngine.Graphics.OpenGL
             return CreateNativeTexture(width, height, renderTarget, GetRgbaUploadFormat());
         }
 
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+        {
+            if (disposed) return default;
+            return host.IsRenderThread ? QueryBudget(trackedBytes) : InvokeOnRenderThread(() => QueryBudget(trackedBytes));
+        }
+
+        private GraphicsBudgetEstimate QueryBudget(long trackedBytes)
+        {
+            if (IsExtensionPresent("GL_NVX_gpu_memory_info"))
+            {
+                int dedicated = gl.GetInteger((GLEnum)0x9047);
+                int free = gl.GetInteger((GLEnum)0x9049);
+                if (free > 0) return GraphicsBudgetEstimate.FromAvailable(trackedBytes, (long)free << 10, (long)dedicated << 10);
+                if (dedicated > 0) return GraphicsBudgetEstimate.FromCapacity((long)dedicated << 10);
+            }
+            if (IsExtensionPresent("GL_ATI_meminfo"))
+            {
+                int free = gl.GetFreeTextureMemoryAti();
+                if (free > 0) return GraphicsBudgetEstimate.FromAvailable(trackedBytes, (long)free << 10);
+            }
+            return GraphicsBudgetEstimate.FromHost(host, trackedBytes);
+        }
+
         private bool IsExtensionPresent(string extension)
         {
             if (RenderEffectApiVersion >= 300)
@@ -493,6 +516,7 @@ namespace WindEngine.Graphics.OpenGL
 
             return new OpenGLTexture(this, textureId, framebufferId, width, height, renderTarget)
             {
+                StoragePixels = (long)allocation.Width * allocation.Height,
                 IsStorage = storage, UScale = (float)width / allocation.Width, VScale = (float)height / allocation.Height,
                 Shadow = gl.HasFramebuffers ? null : new byte[checked(width * height * 4)]
             };
@@ -2058,7 +2082,7 @@ namespace WindEngine.Graphics.OpenGL
         private readonly record struct VertexColor(byte R, byte G, byte B, byte A);
         private readonly record struct TextureUploadFormat(uint SourceFormat, string Name, InternalFormat InternalFormat, GlPixelFormat Format, PixelType Type, int BytesPerPixel, bool IsCompressed);
         private readonly record struct TextureRegion(float OffsetX, float OffsetY, float ScaleX, float ScaleY, float TexelX, float TexelY, float FlipY);
-        internal sealed class OpenGLTexture : ITextureResource
+        internal sealed class OpenGLTexture : ITextureResource, ITextureStorage
         {
             private readonly OpenGLGraphicsDriver driver;
             public OpenGLTexture(OpenGLGraphicsDriver driver, uint textureId, uint framebufferId, int width, int height, bool isRenderTarget)
@@ -2084,6 +2108,8 @@ namespace WindEngine.Graphics.OpenGL
             public int Height { get; }
             public bool IsRenderTarget { get; }
             public bool IsStorage { get; init; }
+            internal long StoragePixels { get; init; }
+            public long AllocationBytes => 4 * (StoragePixels > 0 ? StoragePixels : (long)Width * Height);
             internal float UScale { get; init; } = 1f;
             internal float VScale { get; init; } = 1f;
             internal byte[] Shadow { get; init; }

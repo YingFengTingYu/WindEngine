@@ -27,7 +27,7 @@ internal struct BrowserMeshConstants(Matrix4x4 matrix, Vector4 tint, float cutof
     }
 }
 
-internal sealed class BrowserMeshStore(Func<nint, int, nint, int, int> upload,
+internal sealed class BrowserMeshStore(GraphicsMemory memory, Func<nint, int, nint, int, int> upload,
     Func<nint, int, nint, int, int> uploadDynamic, Action<int, nint, int> update, Action<int> delete) : IDisposable
 {
     private readonly HashSet<Handle> owned = [];
@@ -40,7 +40,7 @@ internal sealed class BrowserMeshStore(Func<nint, int, nint, int, int> upload,
         {
             var handle = new Handle(this, dynamic ? vertices.Length : 0, 0);
             int id = (dynamic ? uploadDynamic : upload)((nint)v, vertices.Length, (nint)i, indices.Length);
-            return Own(handle, id);
+            return Own(handle, id, vertices.Length, indices.Length);
         }
     }
 
@@ -55,16 +55,17 @@ internal sealed class BrowserMeshStore(Func<nint, int, nint, int, int> upload,
         {
             int id = uploadSkin((nint)v, vertices.Length, (nint)i, indices.Length, (nint)w, jointCount);
             if (id == -1) throw new NotSupportedException("The device cannot compile this skin palette.");
-            return Own(handle, id);
+            return Own(handle, id, vertices.Length, indices.Length);
         }
     }
 
-    private Handle Own(Handle handle, int id)
+    private Handle Own(Handle handle, int id, int vertices, int indices)
     {
         if (id <= 0) throw new InvalidOperationException("Browser could not upload mesh geometry.");
         handle.Id = id;
         try { owned.Add(handle); }
         catch { handle.Release(); throw; }
+        handle.Allocation = memory.TrackMesh(vertices, indices, handle.JointCount != 0);
         return handle;
     }
 
@@ -111,9 +112,11 @@ internal sealed class BrowserMeshStore(Func<nint, int, nint, int, int> upload,
         public int DynamicVertexCount => dynamicVertexCount;
         public int JointCount => jointCount;
         public int Id;
+        internal GraphicsMemory.BufferAllocation Allocation;
         public void Release()
         {
             if (Id == 0) return;
+            Allocation.Release();
             Owner.Delete(Id);
             Id = 0;
         }

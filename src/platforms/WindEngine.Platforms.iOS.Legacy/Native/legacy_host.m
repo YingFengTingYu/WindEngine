@@ -523,6 +523,10 @@ int WindLegacy_IsPad(void)
 {
     return [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad;
 }
+uint64_t WindLegacy_PhysicalMemory(void)
+{
+    return [[NSProcessInfo processInfo] physicalMemory];
+}
 void WindLegacy_SetGamepadIdleTimerDisabled(int disabled)
 {
     [UIApplication sharedApplication].idleTimerDisabled = disabled != 0;

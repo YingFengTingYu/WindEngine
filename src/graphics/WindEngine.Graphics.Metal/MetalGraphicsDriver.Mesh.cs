@@ -59,6 +59,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
             mesh.Indices = UploadMeshBuffer(indices);
             if (jointCount != 0) mesh.SkinWeights = UploadMeshBuffer(weights);
             meshes.Add(mesh);
+            mesh.Allocation = RenderDevice.Memory.TrackMesh(vertices.Length, indices.Length, jointCount != 0);
             return mesh;
         }
         catch
@@ -331,6 +332,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
 
     private sealed class NativeMesh(MetalGraphicsDriver owner, nuint count, int jointCount) : IStaticMesh
     {
+        internal GraphicsMemory.BufferAllocation Allocation;
         internal readonly MetalGraphicsDriver Owner = owner;
         internal readonly nuint Count = count;
         internal readonly int JointCount = jointCount;
@@ -346,6 +348,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
                 Owner.CheckMeshThread();
                 Owner.meshes?.Remove(this);
             }
+            Allocation.Release();
             if (EditableVertices == null) Vertices?.Dispose();
             EditableVertices = null;
             Indices?.Dispose();

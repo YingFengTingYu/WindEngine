@@ -272,7 +272,7 @@ namespace WindEngine.Graphics.Vulkan
             try
             {
                 UploadAssetMips(texture, mips, data.Span);
-                return new VulkanDeviceImage(this, texture);
+                return new VulkanDeviceImage(this, texture).AccountMipChain(mips);
             }
             catch { texture.Dispose(); throw; }
         }
@@ -1254,6 +1254,15 @@ namespace WindEngine.Graphics.Vulkan
             this.pvrtcFormatExtensionEnabled = HasExtension("VK_IMG_format_pvrtc");
             bool portabilitySubsetExtensionEnabled = HasExtension("VK_KHR_portability_subset");
             List<string> enabledExtensionNames = ["VK_KHR_swapchain"];
+            if (features2ExtensionEnabled && HasExtension("VK_EXT_memory_budget"))
+            {
+                var address = vk.GetInstanceProcAddress(instance, "vkGetPhysicalDeviceMemoryProperties2KHR");
+                if (address != 0)
+                {
+                    queryMemory = VulkanNative.BindPfnVkGetPhysicalDeviceMemoryProperties2KHR(address);
+                    enabledExtensionNames.Add("VK_EXT_memory_budget");
+                }
+            }
             VkPhysicalDeviceAstcHdrFeatures astcHdr = new() { SType = (VkStructureType)1000066000 };
             if (features2ExtensionEnabled && HasExtension("VK_EXT_texture_compression_astc_hdr"))
             {

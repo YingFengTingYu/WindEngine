@@ -91,7 +91,13 @@ public abstract class ComputeDevice
         }
 
         var (native, release) = CreateBufferCore(kind, sizeInBytes, stride);
-        return Track(new ComputeBuffer(this, native, release, kind, sizeInBytes, stride));
+        var memory = Driver.RenderDevice.Memory;
+        memory.AccountBuffer(sizeInBytes);
+        return Track(new ComputeBuffer(this, native, () =>
+        {
+            memory.AccountBuffer(-sizeInBytes);
+            release();
+        }, kind, sizeInBytes, stride));
     }
 
     public bool SupportsStorageImages => !disposed && SupportsStorageImagesCore;

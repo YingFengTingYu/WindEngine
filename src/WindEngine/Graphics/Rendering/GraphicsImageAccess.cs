@@ -31,7 +31,8 @@ public abstract class GraphicsImageAccess
 
     public ImageView CreateImage(Image parent, int s, int t, int width, int height)
     {
-        RequireDevice(parent);
+        if (parent?.AssetOwner is not { } asset || parent.IsResident || !ReferenceEquals(asset.Driver, this) || IsDisposed || parent.IsDisposed)
+            RequireDevice(parent);
         return new ImageView(parent, s, t, width, height);
     }
 
@@ -80,7 +81,11 @@ public abstract class GraphicsImageAccess
         rect.X += image.TextureX;
         rect.Y += image.TextureY;
         if (image.PixelSource is { } source) source.Write(rect, data);
-        else WriteDeviceImage(device, rect, data);
+        else
+        {
+            WriteDeviceImage(device, rect, data);
+            device.ReloadOwner?.ForgetSource();
+        }
     }
 
     protected static byte[] ToRgba(Array data, Rect rect)

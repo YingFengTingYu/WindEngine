@@ -1,4 +1,5 @@
 using WindEngine.Graphics.Direct3D11.Interop;
+using WindEngine.Graphics.Rendering;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -12,6 +13,32 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
         [LibraryImport("d3d11.dll", EntryPoint = "D3D11CreateDevice")]
         [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
         internal static partial int CreateDevice(void* adapter, D3DDriverType driverType, void* software, uint flags, D3DFeatureLevel* featureLevels, uint featureLevelCount, uint sdkVersion, ID3D11Device** device, D3DFeatureLevel* selectedFeatureLevel, ID3D11DeviceContext** context);
+        internal static GraphicsMemoryInfo QueryMemory(ID3D11Device* device, out GraphicsBudgetEstimate capacity)
+        {
+            capacity = default;
+            if (device == null) return default;
+            void* dxgiDevice = null;
+            void* adapter = null;
+            void* adapter3 = null;
+            try
+            {
+                Guid id = dxgiDeviceId;
+                if (((delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)(*(void***)device)[0])(device, &id, &dxgiDevice) < 0 ||
+                    ((delegate* unmanaged[Stdcall]<void*, void**, int>)(*(void***)dxgiDevice)[7])(dxgiDevice, &adapter) < 0)
+                    return default;
+                adapter3 = DxgiMemory.Open(adapter);
+                var info = DxgiMemory.Query(adapter3);
+                if (info.BudgetBytes <= 0) capacity = DxgiMemory.Capacity(adapter);
+                return info;
+            }
+            finally
+            {
+                ComInterop.Release(adapter3);
+                ComInterop.Release(adapter);
+                ComInterop.Release(dxgiDevice);
+            }
+        }
+
         internal static IDXGISwapChain* CreateSwapChain(ID3D11Device* device, nint coreWindow, int width, int height)
         {
             void* dxgiDevice = null;

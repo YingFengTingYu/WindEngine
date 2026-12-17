@@ -49,7 +49,7 @@ public sealed unsafe partial class GxmGraphicsDriver : IAssetTextureDriver
         try
         {
             upload.Copy(mips, data.Span, new Span<byte>(image.Resource.Data.Address, upload.Size));
-            return image;
+            return image.AccountMipChain(mips);
         }
         catch { image.Dispose(); throw; }
     }

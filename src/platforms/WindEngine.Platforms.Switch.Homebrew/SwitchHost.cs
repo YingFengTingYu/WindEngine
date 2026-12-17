@@ -14,8 +14,17 @@ using WindEngine.UI.Overlays;
 
 namespace WindEngine.Platforms.Switch.Homebrew
 {
-    public sealed class SwitchHost : IGraphicsDriverHost, IDisposable
+    public sealed class SwitchHost : IGraphicsDriverHost, IGraphicsBudgetSource, IDisposable
     {
+        unsafe GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+        {
+            // libnx reserves the application's heap up front. The kernel's used size
+            // includes that reservation, so total minus used is not the free heap.
+            ulong limit;
+            return Libnx.Nx.svcGetInfo(&limit, Libnx.Nx.InfoType_TotalMemorySize, Libnx.Nx.CUR_PROCESS_HANDLE, 0) == 0
+                ? GraphicsBudgetEstimate.FromSharedLimit((long)limit) : default;
+        }
+
         private readonly SwitchInputSource input = new(SwitchNative.SetMotors, TimeProvider.System);
         private readonly SwitchTextInputHandler textInput = new(SwitchNative.ShowKeyboard);
         private readonly SwitchGraphicsBackend backend;

@@ -9,6 +9,7 @@ namespace WindEngine.Graphics.Rendering
         internal GraphicsPool GraphicsPool { get; }
         internal bool IsDisposed => disposed;
         public IGraphicsDriver GraphicsDriver { get; }
+        public GraphicsMemory Memory => RenderDevice.Memory;
         public GraphicsCapabilities Capabilities => GraphicsDriver.GetCapabilities();
         public RenderDevice RenderDevice => GraphicsDriver.RenderDevice;
         public ComputeDevice ComputeDevice => GraphicsDriver.ComputeDevice;
@@ -54,11 +55,13 @@ namespace WindEngine.Graphics.Rendering
             driver.RenderDevice.Context = this;
             try
             {
+                Memory.Attach(driver);
                 WhiteImage = driver.CreateImage(1, 1);
                 driver.SetImageData(WhiteImage, new[] { unchecked((int)0xFFFFFFFF) });
             }
             catch (Exception error)
             {
+                Memory.Detach();
                 driver.RenderDevice.Context = null;
                 throw DisposalBatch.Preserve(error, () => WhiteImage?.Dispose());
             }
@@ -101,6 +104,7 @@ namespace WindEngine.Graphics.Rendering
 
         internal void BeginAppFrame()
         {
+            Memory.BeginFrame();
             int outputWidth = Math.Max(1, ScreenWidth), outputHeight = Math.Max(1, ScreenHeight);
             var (width, height) = FrameResolution.GetSize(outputWidth, outputHeight);
             var window = output;
@@ -167,6 +171,7 @@ namespace WindEngine.Graphics.Rendering
             bool resetTarget = HasActiveFrameTarget;
             frame = null;
             if (resetTarget) RenderDevice.BindTargets(RenderTargetBinding.Screen);
+            Memory.EndFrame();
         }
 
         /// <summary>Creates a single-color scene target. When enabled, requests 4× MSAA with depth and falls back to 1×.</summary>
@@ -226,6 +231,7 @@ namespace WindEngine.Graphics.Rendering
             cleanup.Run(GraphicsPool.Clear);
             cleanup.Dispose(frameTarget);
             cleanup.Run(() => WhiteImage?.Dispose());
+            Memory.Detach();
             cleanup.Dispose(GraphicsDriver);
             GraphicsDriver.RenderDevice.Context = null;
             cleanup.ThrowIfFailed("Render context cleanup failed.");

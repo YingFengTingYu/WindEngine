@@ -26,6 +26,14 @@ int WindDeviceSupportsFormat(id<MTLDevice> device, MTLPixelFormat format)
     return format != MTLPixelFormatInvalid;
 }
 
+uint64_t WindDeviceRecommendedMaxWorkingSetSize(id<MTLDevice> self)
+{
+    return self.recommendedMaxWorkingSetSize;
+}
+uint64_t WindDeviceCurrentAllocatedSize(id<MTLDevice> self)
+{
+    return self.currentAllocatedSize;
+}
 MTLSize WindDeviceMaxThreadsPerThreadgroup(id<MTLDevice> self)
 {
     return self.maxThreadsPerThreadgroup;

@@ -16,8 +16,19 @@ using System.Runtime.InteropServices;
 
 namespace WindEngine.Platforms.Android
 {
-    public unsafe sealed class AndroidHost : IGraphicsDriverHost, IDisposable
+    public unsafe sealed class AndroidHost : IGraphicsDriverHost, IGraphicsBudgetSource, IDisposable
     {
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+        {
+            if (activity.GetSystemService(global::Android.Content.Context.ActivityService) is not global::Android.App.ActivityManager manager)
+                return default;
+            using var info = new global::Android.App.ActivityManager.MemoryInfo();
+            manager.GetMemoryInfo(info);
+            var estimate = GraphicsBudgetEstimate.FromSystemMemory(info.TotalMem);
+            if (!info.LowMemory || estimate.Bytes <= 0) return estimate;
+            return new(estimate.Bytes / 2, GraphicsBudgetSource.SystemMemory);
+        }
+
         private string GetSystemLanguage()
         {
             if (OperatingSystem.IsAndroidVersionAtLeast(33) &&

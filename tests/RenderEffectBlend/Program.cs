@@ -10,7 +10,7 @@ using WindEngine.Resources;
 
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
 if (args.Contains("--legacy")) Environment.SetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION", "1");
-Action<RenderContext> checks = args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
+Action<RenderContext> checks = args.Contains("--memory") ? MemoryReadback.Run : args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
     : args.Contains("--textures") ? TextureReadback.Run
     : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? ComputeReadback.Run : RunChecks;
 #if VISIONOS
@@ -190,8 +190,10 @@ static void RunMeshChecks(RenderContext context)
         float[] points = [-.38f, -.6f, .5f, .38f, -.6f, .5f, 0f, .6f, .5f];
         byte[] positions = System.Runtime.InteropServices.MemoryMarshal.AsBytes(points.AsSpan()).ToArray();
         byte[] colors = [255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255];
+        long initialBytes = context.Memory.BufferBytes;
         using var mesh = VertexGeometry.Upload(meshDevice, 3, [new(positions, 12), new(colors, 4)],
             [new(MeshAttribute.Position, VertexFormat3D.Float3, 0, 0), new(MeshAttribute.Color, VertexFormat3D.Rgba8Normalized, 1, 0)], [0, 1, 2]);
+        if (context.Memory.BufferBytes < initialBytes + 3 * 48) throw new Exception("Missing mesh storage.");
         using var surface = driver.CreateRenderTarget(32, 16);
         using var gScope = context.BorrowGraphics(surface);
         var g = gScope.Graphics;

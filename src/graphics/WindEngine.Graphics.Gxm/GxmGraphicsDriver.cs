@@ -8,7 +8,7 @@ using WindEngine.Textures.Formats;
 namespace WindEngine.Graphics.Gxm;
 
 /// <summary>Single-screen Vita renderer. Runs on the thread that owns the GXM context.</summary>
-public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource
+public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource
 {
     GraphicsProfile IGraphicsProfileSource.Profile => new(FeatureSupport.Limited);
 
@@ -36,6 +36,18 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
     private readonly HashSet<EffectPass> effects = new();
     private GxmProgram selected;
     public GxmGraphicsDriver() => RenderDevice = new Device(this);
+
+    GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+    {
+        var free = new SceKernelFreeMemorySizeInfo { size = sizeof(SceKernelFreeMemorySizeInfo) };
+        if (disposed || sceKernelGetFreeMemorySize(&free) < 0) return default;
+        // Display buffers are already excluded from free CDRAM. Main-memory textures must
+        // not increase the CDRAM pool. Count the kernel's actual page-aligned sizes here.
+        long resident = 0;
+        foreach (var image in images)
+            if (image.Resource.Data.InCdram) resident += image.Resource.Data.Length;
+        return GraphicsBudgetEstimate.FromAvailable(resident, free.size_cdram);
+    }
 
     public void SetPreferredBackBufferSize(int width, int height)
     {
@@ -67,8 +79,17 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
         internal readonly GxmTexture Resource;
         internal Surface(GxmGraphicsDriver owner, int w, int h, bool renderTarget, GxmUpload? asset = null) : base(owner, w, h, renderTarget)
         {
-            Resource = new GxmTexture(w, h, renderTarget, asset: asset);
-            owner.images.Add(this);
+            try
+            {
+                Resource = new GxmTexture(w, h, renderTarget, asset: asset);
+                owner.images.Add(this);
+            }
+            catch
+            {
+                SetStorageBytes(0);
+                Resource?.Dispose();
+                throw;
+            }
         }
 
         protected override void ReleaseResource()

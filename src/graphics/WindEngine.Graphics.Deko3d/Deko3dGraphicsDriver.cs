@@ -24,7 +24,7 @@ namespace WindEngine.Graphics.Deko3d
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class Deko3dGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class Deko3dGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxAssetTextureWidth => 16384;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
@@ -63,6 +63,9 @@ namespace WindEngine.Graphics.Deko3d
         private Deko3dDeviceImage whitePixel;
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
+
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => disposed ? default : GraphicsBudgetEstimate.FromHost(host, trackedBytes);
         public Deko3dGraphicsDriver(IGraphicsDriverHost host)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
@@ -286,7 +289,7 @@ namespace WindEngine.Graphics.Deko3d
                     var mip = mips[i];
                     UploadRawTextureData(texture, 0, 0, mip.Width, mip.Height, data.Span.Slice((int)mip.Offset, mip.Length), format, (uint)mip.RowPitch, i);
                 }
-                return new Deko3dDeviceImage(this, texture);
+                return new Deko3dDeviceImage(this, texture).AccountMipChain(mips);
             }
             catch { texture.Dispose(); throw; }
         }

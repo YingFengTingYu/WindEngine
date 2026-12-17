@@ -43,6 +43,12 @@ namespace WindEngine.Graphics.Metal
         internal bool SupportsFormat(MTLPixelFormat format) => WindDeviceSupportsFormat(this, format) != 0;
 
         [DllImport("__Internal")]
+        private static extern ulong WindDeviceRecommendedMaxWorkingSetSize(IMTLDevice self);
+        public ulong RecommendedMaxWorkingSetSize => WindDeviceRecommendedMaxWorkingSetSize(this);
+        [DllImport("__Internal")]
+        private static extern ulong WindDeviceCurrentAllocatedSize(IMTLDevice self);
+        public ulong CurrentAllocatedSize => WindDeviceCurrentAllocatedSize(this);
+        [DllImport("__Internal")]
         private static extern MTLSize WindDeviceMaxThreadsPerThreadgroup(IMTLDevice self);
         public MTLSize MaxThreadsPerThreadgroup => WindDeviceMaxThreadsPerThreadgroup(this);
         [DllImport("__Internal")]

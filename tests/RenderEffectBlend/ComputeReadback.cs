@@ -21,9 +21,11 @@ internal static class ComputeReadback
         if (pipeline.WorkgroupSize != new ComputeGroupSize(64, 1, 1))
             throw new InvalidOperationException("Incorrect reflected workgroup size.");
 
+        long initialBytes = context.Memory.BufferBytes;
         using var constants = compute.CreateBuffer(ComputeBufferKind.Constant, 16);
         using var input = compute.CreateBuffer(ComputeBufferKind.Storage, count * sizeof(uint), sizeof(uint));
         using var intermediate = compute.CreateBuffer(ComputeBufferKind.Storage, count * sizeof(uint), sizeof(uint));
+        if (context.Memory.BufferBytes != initialBytes + 16 + 2 * count * sizeof(uint)) throw new Exception("Compute allocation mismatch.");
         using var first = compute.CreateBindings(pipeline, new("outputValues", intermediate), new("parameters", constants), new("inputValues", input));
         using var second = compute.CreateBindings(pipeline, new("inputValues", intermediate), new("outputValues", input), new("parameters", constants));
 

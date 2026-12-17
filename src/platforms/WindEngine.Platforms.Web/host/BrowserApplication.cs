@@ -25,6 +25,7 @@ public static partial class BrowserApplication
 
     [Import] public static partial IBrowserBridge GetBridge();
     [Import] public static partial string GetSystemLanguage();
+    [Import] public static partial int GetDeviceMemoryMiB();
     [Import] public static partial bool AllocateMultisampleTexture(bool gpu, int id, int width, int height);
     [Export] public static string GetSettingsKey() => settingsKey;
     [Export] public static bool IsGravityEnabled() => options.EnableGravity;
@@ -40,5 +41,5 @@ public static partial class BrowserApplication
             Height = height,
             SystemLanguageProvider = options.SystemLanguageProvider ?? GetSystemLanguage,
             GraphicsBackend = backend == "webgpu" ? GraphicsBackend.WebGPU : GraphicsBackend.WebGL
-        }, BrowserGraphicsDrivers.CreateDefault(AllocateMultisampleTexture));
+        }, BrowserGraphicsDrivers.CreateDefault(AllocateMultisampleTexture, GetDeviceMemoryMiB));
 }

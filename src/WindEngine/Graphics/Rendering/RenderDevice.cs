@@ -73,6 +73,7 @@ namespace WindEngine.Graphics.Rendering
         private RenderEffectParameterBlock activeRenderEffectParameters;
         private RenderTargetBinding activeRenderEffectContext;
         protected Image CurrentImage => this.currentContext.Image;
+        internal GraphicsMemory Memory { get; } = new();
         public RenderContext Context { get; internal set; }
         public virtual bool SupportsRenderEffects => false;
         public virtual string RenderEffectBackend => string.Empty;

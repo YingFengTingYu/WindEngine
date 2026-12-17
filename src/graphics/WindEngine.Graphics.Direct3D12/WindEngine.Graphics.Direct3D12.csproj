@@ -7,6 +7,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="..\DxgiMemory.cs" Link="Interop\DxgiMemory.cs" />
         <ProjectReference Include="..\..\WindEngine\WindEngine.csproj" />
     </ItemGroup>
 </Project>

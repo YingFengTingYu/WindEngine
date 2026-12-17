@@ -9,7 +9,7 @@ using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.WebGPU
 {
-    public sealed partial class WebGPUGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public sealed partial class WebGPUGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxAssetTextureWidth => host.GetMaxTextureSize();
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
@@ -46,16 +46,19 @@ namespace WindEngine.Graphics.WebGPU
         private Transform2D? currentTransform;
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
+
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => disposed ? default : GraphicsBudgetEstimate.FromHost(host, trackedBytes);
         public WebGPUGraphicsDriver(IWebGPUGraphicsHost host, int width, int height)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
-            meshStore = new(host.CreateMesh, host.CreateDynamicMesh, host.UpdateMeshVertices, host.DeleteMesh);
+            this.renderDevice = new WebGPURenderDevice(this);
+            meshStore = new(renderDevice.Memory, host.CreateMesh, host.CreateDynamicMesh, host.UpdateMeshVertices, host.DeleteMesh);
             BackBufferWidth = Math.Max(1, width);
             BackBufferHeight = Math.Max(1, height);
             PreferredBackBufferWidth = BackBufferWidth;
             PreferredBackBufferHeight = BackBufferHeight;
             BackBufferImage = CreateImage(BackBufferWidth, BackBufferHeight);
-            this.renderDevice = new WebGPURenderDevice(this);
             if (host is IWebGPUComputeHost computeHost && computeHost.GetComputeLimit(WebGPUComputeLimit.WorkgroupSizeX) > 0)
                 this.computeDevice = new WebGPUComputeDevice(this, computeHost);
         }
@@ -103,7 +106,7 @@ namespace WindEngine.Graphics.WebGPU
                 texture.AllocatedOnGpu = true;
                 texture.AllocatedWidth = first.Width;
                 texture.AllocatedHeight = first.Height;
-                return image;
+                return image.AccountMipChain(mips);
             }
             catch { image.Dispose(); throw; }
         }

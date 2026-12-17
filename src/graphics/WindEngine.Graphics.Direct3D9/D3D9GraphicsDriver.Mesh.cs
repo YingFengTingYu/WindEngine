@@ -82,6 +82,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             mesh.Indices = device.CreateIndexBuffer(checked(indices.Length * sizeof(uint)), Usage.WriteOnly, Format.Index32, Pool.Managed);
             mesh.Indices.SetData(0, indices, LockFlags.None);
             ownedMeshes.Add(mesh);
+            mesh.Allocation = RenderDevice.Memory.TrackMesh(vertices.Length, indices.Length, jointCount != 0);
             return mesh;
         }
         catch
@@ -419,6 +420,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
 
     private sealed class NativeMesh(D3D9GraphicsDriver owner, int vertexCount, int triangleCount, bool dynamic, int jointCount) : IStaticMesh
     {
+        internal GraphicsMemory.BufferAllocation Allocation;
         public readonly bool Dynamic = dynamic;
         public readonly D3D9GraphicsDriver Owner = owner;
         public readonly int VertexCount = vertexCount;
@@ -437,6 +439,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
 
         public void Release()
         {
+            Allocation.Release();
             Vertices?.Dispose();
             Skin?.Dispose();
             Indices?.Dispose();

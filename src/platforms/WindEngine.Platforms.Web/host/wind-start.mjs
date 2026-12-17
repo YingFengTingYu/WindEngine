@@ -30,6 +30,7 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
     try {
         game.getBridge = () => host.bridge;
         game.getSystemLanguage = host.getSystemLanguage;
+        game.getDeviceMemoryMiB = host.getDeviceMemoryMiB;
         game.allocateMultisampleTexture = host.allocateMultisampleTexture;
         cleanup = configure?.({ bindings, host, memory });
         const session = game.create(backend, host.size.width, host.size.height);

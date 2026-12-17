@@ -1,3 +1,6 @@
+using WindEngine.Graphics.Rendering;
+using WindEngine.Textures;
+
 namespace WindEngine.Graphics.Imaging
 {
     // A logical owner may supply pixels and replace its backing storage on the first write.
@@ -63,12 +66,43 @@ namespace WindEngine.Graphics.Imaging
         }
         public bool InAtlas => parentImage != null;
 
+        internal AssetImage AssetOwner
+        {
+            get
+            {
+                for (var image = this; image != null; image = image.parentImage)
+                    if (image is AssetImage asset) return asset;
+                return null;
+            }
+        }
+
+        /// <summary>Views share the residency policy of their whole atlas page.</summary>
+        public TextureResidency Residency
+        {
+            get => AssetOwner?.Policy ?? TextureResidency.Pinned;
+            set
+            {
+                BclCompat.ThrowIfDisposed(IsDisposed, this);
+                if (AssetOwner is { } asset) asset.ChangePolicy(value);
+                else if (value != TextureResidency.Pinned)
+                    throw new InvalidOperationException("This image has no reload source.");
+            }
+        }
+
+        /// <summary>Whether this image has a live device copy. Does not trigger an upload.</summary>
+        public virtual bool IsResident => !IsDisposed && (parentImage?.IsResident ?? (DataLocation & ImageDataLocation.Gpu) != 0);
+
+        /// <summary>Returns a borrowed backing image. Reacquire after a trim or frame boundary.</summary>
         public Image GetRenderSource()
         {
             if (parentImage == null) return this;
             BclCompat.ThrowIfDisposed(IsDisposed, this);
-            var root = parentImage;
-            while (root.parentImage != null) root = root.parentImage;
+            var root = this;
+            while (root.parentImage != null)
+            {
+                if (root is AssetImage asset) return asset.Acquire();
+                root = root.parentImage;
+            }
             return root;
         }
 

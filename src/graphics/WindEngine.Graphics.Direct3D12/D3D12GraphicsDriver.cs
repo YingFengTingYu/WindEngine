@@ -31,12 +31,17 @@ namespace WindEngine.Graphics.Direct3D12
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D12GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D12GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsMemorySource, IGraphicsBudgetSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxAssetTextureWidth => 16384;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 8;
         public RenderContext Context => RenderDevice.Context;
+
+        private void* memoryAdapter;
+        private GraphicsBudgetEstimate adapterCapacity;
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes) => adapterCapacity;
+        GraphicsMemoryInfo IGraphicsMemorySource.QueryMemory() => DxgiMemory.Query(memoryAdapter);
 
         private const int FrameCount = 2;
         private const int MaxVertices = 16384;
@@ -304,7 +309,7 @@ namespace WindEngine.Graphics.Direct3D12
                     var source = data.Span.Slice(checked((int)m.Offset),m.Length);
                     UploadTextureBytes(texture,0,0,m.Width,m.Height,source,m.RowPitch,texture.Format,mipLevel:i);
                 }
-                return new D3D12DeviceImage(this, texture);
+                return new D3D12DeviceImage(this, texture).AccountMipChain(mips);
             }
             catch { texture.Dispose(); throw; }
         }
@@ -841,6 +846,7 @@ namespace WindEngine.Graphics.Direct3D12
 
                             if (Succeeded(this.d3d12.CreateDevice<IDXGIAdapter1, ID3D12Device>(adapter, D3DFeatureLevel.Level110, out ComPtr<ID3D12Device> result)))
                             {
+                                SetMemoryAdapter(adapter.Handle);
                                 return result;
                             }
                         }
@@ -876,6 +882,7 @@ namespace WindEngine.Graphics.Direct3D12
 
                         if (Succeeded(this.d3d12.CreateDevice<IDXGIAdapter1, ID3D12Device>(adapter, D3DFeatureLevel.Level110, out ComPtr<ID3D12Device> result)))
                         {
+                            SetMemoryAdapter(adapter.Handle);
                             return result;
                         }
                     }
@@ -894,6 +901,12 @@ namespace WindEngine.Graphics.Direct3D12
             void* nativeDevice = null;
             Check(this.d3d12.CreateDevice((IUnknown*)null, D3DFeatureLevel.Level110, &deviceGuid, &nativeDevice));
             return D3D12Compat.Attach((ID3D12Device*)nativeDevice);
+        }
+
+        private void SetMemoryAdapter(void* adapter)
+        {
+            memoryAdapter = DxgiMemory.Open(adapter);
+            adapterCapacity = DxgiMemory.Capacity(adapter);
         }
 
         private static bool IsSoftwareAdapter(ComPtr<IDXGIAdapter1> adapter)
@@ -2348,6 +2361,8 @@ namespace WindEngine.Graphics.Direct3D12
             DisposeIfSet(this.fence);
             this.fenceEvent?.Dispose();
             DisposeIfSet(this.commandQueue);
+            ComInterop.Release(memoryAdapter);
+            memoryAdapter = null;
             DisposeIfSet(this.device);
             DisposeIfSet(this.factory);
         }

@@ -35,7 +35,7 @@ namespace WindEngine.Graphics.Metal
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class MetalGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IDynamicMeshDevice, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class MetalGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsMemorySource, IAssetTextureDriver, IDynamicMeshDevice, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -61,6 +61,15 @@ namespace WindEngine.Graphics.Metal
 
         private readonly IMetalGraphicsHost host;
         private readonly IMTLDevice device;
+
+        GraphicsMemoryInfo IGraphicsMemorySource.QueryMemory()
+        {
+#if !VISIONOS
+            if (!(OperatingSystem.IsMacOS() || OperatingSystem.IsIOSVersionAtLeast(16) ||
+                OperatingSystem.IsTvOSVersionAtLeast(16) || OperatingSystem.IsMacCatalystVersionAtLeast(16))) return default;
+#endif
+            return new((long)device.RecommendedMaxWorkingSetSize, (long)device.CurrentAllocatedSize);
+        }
         private readonly IMTLCommandQueue commandQueue;
         private readonly MetalVertex[] vertices = new MetalVertex[MaxVertices];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
@@ -139,6 +148,9 @@ namespace WindEngine.Graphics.Metal
         private int frameTickCalls;
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
+
+        GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+            => disposed ? default : GraphicsBudgetEstimate.FromHost(host, trackedBytes);
 #if VISIONOS
         internal MetalGraphicsDriver(IMetalGraphicsHost host, IMTLDevice device)
 #else
@@ -403,7 +415,7 @@ namespace WindEngine.Graphics.Metal
                     fixed (byte* ptr = data.Span.Slice(checked((int)m.Offset),m.Length))
                         texture.Texture.ReplaceRegion(region,(nuint)i,(IntPtr)ptr,(nuint)m.RowPitch);
                 }
-                return new MetalDeviceImage(this, texture);
+                return new MetalDeviceImage(this, texture).AccountMipChain(mips);
             }
             catch { texture.Dispose(); throw; }
         }

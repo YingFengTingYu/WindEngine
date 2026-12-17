@@ -40,6 +40,24 @@ try
         throw new Exception("Unregistered backend was accepted");
     }
     catch (NotSupportedException) { }
+    unsafe
+    {
+        var planes = new byte[VitaCamera.FrameBytes];
+        fixed (byte* start = planes)
+        {
+            var info = VitaCamera.Describe(start);
+            if (info.sizeIBase != 76800 || info.sizeUBase != 19200 || info.sizeVBase != 19200 ||
+                info.pIBase != start || info.pUBase != start + 76800 || info.pVBase != start + 96000 ||
+                (byte*)info.pVBase + info.sizeVBase != start + planes.Length) throw new Exception("Camera plane layout");
+        }
+        try
+        {
+            using var camera = host.OpenCamera((VitaCameraFacing)(-1));
+            camera.TryRead(planes);
+            throw new Exception("Invalid camera accepted");
+        }
+        catch (ArgumentOutOfRangeException) { }
+    }
     var battery = host.GetBatteryState();
     Console.WriteLine($"Vita services battery={battery.Percent} online={battery.ExternalPower} reminders={host.Application.Notifications.Delivery}");
     if (battery.Percent is < 0 or > 100) throw new Exception("Battery percentage");

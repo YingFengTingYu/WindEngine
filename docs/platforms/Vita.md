@@ -331,3 +331,9 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 `Application.Interaction.ShowExceptionAsync` 保留控制台和 last-error.txt 完整报告，把简短 UTF-8 消息交给帧间的 SceMsgDialog。调用方应异步等待，不能阻塞宿主线程。初始化失败仍保留报告，退出时取消未处理的请求。
 
 `dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 在 Vita3K 启动了真实消息框，测试提交三帧后自动调用 sceMsgDialogAbort，检查任务完成、重新绘制、中文报告回读并退出 0。还需设备手动确认和失焦验证。
+
+### 按需采集摄像头画面
+
+通过 `using var camera = host.OpenCamera(VitaCameraFacing.Back)`（或 Front）显式开始采集，主线程调用 `TryRead`，复用长度为 `VitaCamera.FrameBytes` 的数组。320×240、30 fps、I420，每帧 115200 字节，依次为 Y、U、V。采集时占用 2 MiB 连续主存，失焦关闭，重新进入需要主动打开。无纹理上传和后台采集。
+
+`dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 在 Vita3K 退出 0，校验平面边界和非法设备拒绝。测试没有打开任何实体摄像头，前后摄像头的图像、帧号及失焦释放需实机验证。

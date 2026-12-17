@@ -51,6 +51,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     private long nextPowerTick;
     private bool active = true, disposed, started;
     private SoftwareCursor cursor;
+    private VitaCamera camera;
     public Application Application { get; }
     public IGraphicsDriver Graphics => backend.Driver;
     public VitaHostOptions Options { get; }
@@ -68,6 +69,15 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     /// <summary>Reset system idle timers while active. Turn off after the foreground activity finishes.</summary>
     public bool KeepAwake { get; set; }
     public VitaBatteryState GetBatteryState() => VitaSystem.Battery();
+    /// <summary>Explicitly start one camera. Capture and dispose on the host thread.</summary>
+    public VitaCamera OpenCamera(VitaCameraFacing facing)
+    {
+        loop.VerifyAccess();
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (!active || camera is { IsClosed: false }) throw new InvalidOperationException("Camera unavailable.");
+        return camera = new VitaCamera(loop, facing);
+    }
+
     public bool CircleConfirms => input.CircleConfirms;
     /// <summary>External controller slot 0–3. Returns null for the handheld or when unavailable.</summary>
     public VitaControllerBattery? GetControllerBattery(int slot) => input.Battery(slot);
@@ -177,6 +187,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         if (value == active) return;
         active = value;
         if (active) RefreshConfirmButton();
+        else camera?.Dispose();
         if (audio != null) audio.Active = active;
         Application.SetActive(active);
         if (!active) input.SuppressUntilReleased();
@@ -290,6 +301,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         disposed = true;
         DisposalBatch cleanup = new();
         textInput.StopTextInput();
+        cleanup.Dispose(camera);
         cleanup.Dispose(messages);
         cleanup.Dispose(cursor);
         cleanup.Dispose(Application);

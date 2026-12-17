@@ -1,0 +1,12 @@
+<Project>
+    <!-- Source references do not import WindEngine.Build's NuGet targets. Build the tool on the host. -->
+    <PropertyGroup>
+        <_WindPackProject>$(WindEngineRoot)tools/WindEngine.Pack/WindEngine.Pack.csproj</_WindPackProject>
+        <WindEnginePackDll>$(WindEngineRoot)tools/WindEngine.Pack/bin/$(Configuration)/net10.0/WindEngine.Pack.dll</WindEnginePackDll>
+    </PropertyGroup>
+    <Import Project="$(WindEngineRoot)tools/WindEngine.Build/buildTransitive/WindEngine.Build.targets" />
+    <Target Name="_WindBuildApplicationPacker" BeforeTargets="WindEngineApplicationMetadata;_WindEnginePrepareAppIcon;_WindEngineBuildPublishArchive"
+            Condition="'$(DesignTimeBuild)' != 'true' and ('$(WindEngineAppPlatform)' != '' or '$(_WindHasAppIcon)' == 'true' or '@(_WindArchiveInput)' != '')">
+        <Exec Command="&quot;$(WindEngineDotNet)&quot; build &quot;$(_WindPackProject)&quot; -c &quot;$(Configuration)&quot; --nologo -v:q -p:NuGetAudit=false" />
+    </Target>
+</Project>

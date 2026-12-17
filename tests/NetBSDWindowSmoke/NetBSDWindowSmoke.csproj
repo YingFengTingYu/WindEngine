@@ -8,5 +8,5 @@
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.NetBSD/WindEngine.Platforms.NetBSD.csproj" />
     </ItemGroup>
-    <Import Project="$(WindEngineRoot)build/PublishDesktopContent.targets" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

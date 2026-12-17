@@ -27,7 +27,7 @@
         <VitaTitle Condition="'$(VitaTitle)' == ''">$(ApplicationTitle)</VitaTitle>
         <VitaVersion Condition="'$(VitaVersion)' == '' and '$(_WindThreeParts)' == 'true'">$([System.Version]::Parse('$(ApplicationDisplayVersion)').Major.ToString('00')).$([System.Version]::Parse('$(ApplicationDisplayVersion)').Minor.ToString('00'))</VitaVersion>
     </PropertyGroup>
-    <Target Name="WindEngineApplicationMetadata" BeforeTargets="PrepareForBuild;_TizenGetTpkInfoFromManifest;WindLegacyIOSPackage;WindEngineStagePhoneContent"
+    <Target Name="WindEngineApplicationMetadata" BeforeTargets="PrepareForBuild;_ComputeAndroidResourcePaths;_TizenGetTpkInfoFromManifest;WindLegacyIOSPackage;WindEngineStagePhoneContent"
             Condition="'$(WindEngineAppPlatform)' != '' and '$(DesignTimeBuild)' != 'true'">
         <Error Condition="'$(WindEngineAppPlatform)' == 'vita' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(VitaVersion)', '^[0-9]{2}\.[0-9]{2}$'))" Text="Set VitaVersion in NN.NN format." />
         <Error Condition="('$(WindEngineAppPlatform)' == 'uwp' or '$(WindEngineAppPlatform)' == 'wp7') and '$(WindEngineFourPartVersion)' == ''" Text="Set WindEngineFourPartVersion or use a three-part ApplicationDisplayVersion." />
@@ -49,7 +49,15 @@
             Lines="platform=$(WindEngineAppPlatform);title=$([MSBuild]::Escape($(ApplicationTitle)));id=$(ApplicationId);version=$(ApplicationDisplayVersion);build=$(ApplicationVersion);fourPartVersion=$(WindEngineFourPartVersion);code=$(WindEngineGenerateAppInfo);template=$([MSBuild]::Escape($(_WindAppTemplate)));icon=$(_WindAppIcon);productId=$(WindPhoneProductId);tizenAppId=$(WindTizenApplicationId);@(WindEngineAppTitle->'title.%(Identity)=%(Text)')" />
         <Exec Condition="'$(_WindMakeAppFiles)' == 'true'" WorkingDirectory="$(MSBuildProjectDirectory)"
             Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; app-metadata &quot;$(_WindAppDir)settings&quot;" />
+        <ReadLinesFromFile File="$(_WindAppDir)android.list" Condition="'$(WindEngineAppPlatform)' == 'android' and '@(WindEngineAppTitle)' != ''">
+            <Output TaskParameter="Lines" ItemName="_WindAndroidTitle" />
+        </ReadLinesFromFile>
+        <ItemGroup Condition="'@(_WindAndroidTitle)' != ''">
+            <AndroidResource Include="$(_WindAppDir)%(_WindAndroidTitle.Identity)" Link="Resources/%(_WindAndroidTitle.Identity)" />
+            <FileWrites Include="$(_WindAppDir)%(_WindAndroidTitle.Identity)" />
+        </ItemGroup>
         <PropertyGroup>
+            <_ApplicationLabel Condition="'@(_WindAndroidTitle)' != ''">@string/wind_app_title</_ApplicationLabel>
             <_WindGeneratedUwpManifest Condition="'$(WindEngineAppPlatform)' == 'uwp'">$(_WindAppDir)Package.appxmanifest</_WindGeneratedUwpManifest>
             <_WindGeneratedLegacyInfoPlist Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(_WindAppDir)Info.plist</_WindGeneratedLegacyInfoPlist>
             <TizenManifestFile Condition="'$(WindEngineAppPlatform)' == 'tizen'">$(_WindAppDir)tizen-manifest.xml</TizenManifestFile>

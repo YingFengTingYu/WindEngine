@@ -19,6 +19,7 @@ internal static class AppMetadataTests
                 File.WriteAllLines(FileAt("settings"), [
                     $"platform={platform}", $"title={title}", $"id={id}", "version=2.3.4", "build=7",
                     "fourPartVersion=2.3.4.5", "code=True", $"template={FileAt("template")}",
+                    "title.zh=标题 & 测试", "title.en-GB=Game UK",
                     "icon=logo", $"productId={guid}", "tizenAppId=org.example.sample.tv"
                 ]);
                 AppMetadata.Generate(FileAt("settings"));
@@ -57,6 +58,10 @@ internal static class AppMetadataTests
             if ((string)tizen.Attribute("package") != id || (string)tizen.Attribute("version") != "2.3.4" ||
                 (string)ui.Attribute("appid") != id + ".tv" || ui.Element(ns + "label").Value != title ||
                 ui.Element(ns + "icon").Value != "logo.png") throw new Exception("Unexpected Tizen identity.");
+
+            Generate("android", "");
+            if (XElement.Load(FileAt("values-zh/wind_title.xml")).Value != "\"标题 & 测试\"" ||
+                !File.Exists(FileAt("values-en-rGB/wind_title.xml"))) throw new Exception("Missing Android title resources.");
 
             Generate("web", "<head><!--WindEngineApp--></head>");
             using var manifest = JsonDocument.Parse(File.ReadAllText(FileAt("manifest.webmanifest")));

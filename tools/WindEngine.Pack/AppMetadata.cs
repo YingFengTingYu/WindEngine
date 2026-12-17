@@ -32,6 +32,29 @@ internal static class AppMetadata
                 """;
             Save("AppInfo.g.cs", source);
         }
+        if (platform == "android" && titles.Count > 0)
+        {
+            var files = new List<string>();
+            WriteLabel("values", title);
+            foreach (var (tag, text) in titles)
+            {
+                string[] parts = tag.Split('-');
+                string qualifier = parts.Length == 1 ? tag :
+                    parts.Length == 2 && parts[1].Length == 2 ? $"{parts[0]}-r{parts[1]}" : "b+" + tag.Replace('-', '+');
+                WriteLabel("values-" + qualifier, text);
+            }
+            Save("android.list", string.Join("\n", files));
+
+            void WriteLabel(string folder, string label)
+            {
+                string file = $"{folder}/wind_title.xml";
+                string escaped = label.Replace("\\", "\\\\").Replace("\"", "\\\"");
+                var resource = new XElement("string", new XAttribute("name", "wind_app_title"),
+                    new XAttribute("formatted", "false"), "\"" + escaped + "\"");
+                Save(file, new XElement("resources", resource).ToString());
+                files.Add(file);
+            }
+        }
         if (platform == "haiku")
         {
             if (!Regex.IsMatch(id, @"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\z"))

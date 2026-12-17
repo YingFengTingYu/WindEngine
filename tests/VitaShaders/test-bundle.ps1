@@ -1,9 +1,10 @@
 #requires -Version 7.3
-param([Parameter(Mandatory)][string]$Version)
+param([string]$Version)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
+if (!$Version) { $Version = ([xml](Get-Content "$root/Directory.Build.props" -Raw)).Project.PropertyGroup.Version }
 # Evaluate the targets alone so this check doesn't require other platforms' workloads.
 $targets = "$root/tools/WindEngine.Build/buildTransitive/WindEngine.Build.targets"
 foreach ($tfm in 'net10.0', 'net11.0', 'net10.0-windows', 'net10.0-android', 'net10.0-switch', 'net11.0-vita', 'net11.0-vita1.0') {

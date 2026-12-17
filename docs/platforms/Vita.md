@@ -7,7 +7,7 @@ WindEngine.Platforms.Vita 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0
 以下步骤使用 [NativeAOT_vita 11.0.1-dev.2 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2)。该版本包含[多线程退出修复](https://github.com/YingFengTingYu/NativeAOT_vita/commit/d1f87bd5922642ab2430802c8b6381d9cd75ab0e)。从 dev.1 升级后请重新生成 VPK。
 
 1. 在 Windows x64 安装 .NET SDK 11.0.101。按[安装说明](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita) 校验并执行预发行版的 `./install-vita.ps1 -System`。新终端用 `dotnet new vita` 创建项目，设置自己的 VitaTitleId。
-2. 在引擎仓库执行 `./build/pack-local.ps1 -Platforms Vita -Version 0.1.0-dev.95.vita.16`，把 `artifacts/packages` 加到项目 NuGet 源。四个包使用相同版本号，保留 `.nupkg` 格式。
+2. 版本跟随仓库的 `Directory.Build.props`，与其他平台共用同一版本，不追加平台后缀。在引擎仓库执行 `./build/pack-local.ps1 -Platforms Vita`，把 `artifacts/packages` 加到项目 NuGet 源。四个包使用相同版本号，保留 `.nupkg` 格式。
 3. 引用同版本 WindEngine.Build 和 WindEngine.Platforms.Vita。按 [Flipside](https://github.com/YingFengTingYu/FlipsideReloaded/tree/codex/vita/platforms/Flipside.Vita) 的方式使用 VitaHost。图形层也可独立引用 WindEngine.Graphics.Gxm。
 4. 将 WindFX 的 Slang 源码和描述放在资源清单旁。项目使用 WindResource 包含清单。见下方的自动编译示例。
 5. `dotnet publish -c Release` 输出 bin/Release/net11.0-vita/publish 下的 VPK。使用 `dotnet run -c Release "-p:Vita3KPath=$exe"` 安装启动。
@@ -38,6 +38,8 @@ WindEngine.Platforms.Vita 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0
 - VitaHost 默认创建 GXM。Graphics 和 BeforePresent 公开 IGraphicsDriver。需要 GXM 特定操作时，在回调里检查具体类型。自定义驱动通过 VitaGraphicsDrivers 注册。
 - 音频默认没有测试计数。需要观察 PCM 的程序可订阅 VitaHostOptions.AudioSubmitted。回调运行于音频线程，数据只在本次调用中有效。
 - 使用共享 net10.0 资源项目时将原先的 `WindEngineVitaEffects=true` 改成 `WindEngineEffectTarget=gxm`，仅从 Vita 项目传入。直接使用 net11.0-vita 的应用可省略该属性。WindPack 的 `bundle` 命令保留 `--effect-target gxm` 选项。
+
+以下带平台后缀的版本仅记录移植期间的历史测试。新构建统一使用仓库版本。
 
 ## 源码工作区
 
@@ -71,7 +73,7 @@ dotnet build src/platforms/WindEngine.Platforms.Vita -c Release
 
 ## 应用宿主和资源
 
-01:14，WindEngine、WindEngine.Build、WindEngine.Graphics.Gxm 和 WindEngine.Platforms.Vita 已分别用 `dotnet pack <项目> -c Release -p:Version=0.1.0-dev.95.vita.2 -o artifacts/packages` 打包。平台包把 WindEngineCollectAssetFiles 的输出交给 VitaAsset，保留 wind-assets/ 相对路径。宿主提供 AppLoop、生命周期、独立存档双快照、设置、缓存、内容下载客户端、文件导入导出、系统语言和链接打开。网络仍受 SDK 的回环和证书限制。Flipside 的包引用构建已正确枚举 5 个资源。首次原生链接因 ZstdSharp 生成的回调引用 RhGetCurrentThunkContext 失败，交由 Vita 运行时解决。
+01:14，WindEngine、WindEngine.Build、WindEngine.Graphics.Gxm 和 WindEngine.Platforms.Vita 已分别用 `dotnet pack <项目> -c Release -o artifacts/packages` 打包。平台包把 WindEngineCollectAssetFiles 的输出交给 VitaAsset，保留 wind-assets/ 相对路径。宿主提供 AppLoop、生命周期、独立存档双快照、设置、缓存、内容下载客户端、文件导入导出、系统语言和链接打开。网络仍受 SDK 的回环和证书限制。Flipside 的包引用构建已正确枚举 5 个资源。首次原生链接因 ZstdSharp 生成的回调引用 RhGetCurrentThunkContext 失败，交由 Vita 运行时解决。
 
 ## 应用图标
 
@@ -114,7 +116,7 @@ GXM API 版本为 1。外部 GXP 使用 Shaders 下示例的 aPosition、aTexcoo
 ## 本地 NuGet 工作流
 
 ```powershell
-./build/pack-local.ps1 -Platforms Vita -Version 0.1.0-dev.95.vita.11
+./build/pack-local.ps1 -Platforms Vita
 ```
 
 已通过，Vita 单平台生成 WindEngine、WindEngine.Build、WindEngine.Graphics.Gxm 和 WindEngine.Platforms.Vita 四个包。安装了 Vita workload 时全平台默认打包列表也包含这两个新包。使用本地包源时同时引用 WindEngine.Build（PrivateAssets=all）和 WindEngine.Platforms.Vita 即可自动收集游戏资源。仅使用 GXM 画图可只引 WindEngine.Graphics.Gxm。0.1.0-dev.95.vita.7 起，WindPack 也能在仅有 .NET 11 的私有 CLI 上运行。
@@ -142,7 +144,7 @@ dotnet run --project tests/VitaSlang -c Release -p:VitaVerify=exit "-p:Vita3KPat
 
 ### 嵌套循环和提前返回
 
-Flipside 的 Coverage 在第一次完整回放有调用计数，但 FLIP00003 读到绿色 ff00ff00，Vita3K 同时报出 Branch instruction should not be recompiled here。现将循环出口放在回跳之后，条件分支可直接跳出循环，按边保留 phi 复制。GXP 缓存版本升到 2。运行 `dotnet run --project tests/Flipside.Vita.Shaders -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe" -p:WindEngineVersion=0.1.0-dev.95.vita.7`，08:13:03 七个像素断言全部通过，覆盖 1/1、1/9、暗区、增白、提亮和边界采样。
+Flipside 的 Coverage 在第一次完整回放有调用计数，但 FLIP00003 读到绿色 ff00ff00，Vita3K 同时报出 Branch instruction should not be recompiled here。现将循环出口放在回跳之后，条件分支可直接跳出循环，按边保留 phi 复制。GXP 缓存版本升到 2。运行 `dotnet run --project tests/Flipside.Vita.Shaders -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe" "-p:WindEngineVersion=$(([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version)"`，08:13:03 七个像素断言全部通过，覆盖 1/1、1/9、暗区、增白、提亮和边界采样。
 
 ### 让 publish 直接编译 Slang
 
@@ -150,7 +152,7 @@ Windows x64 下，引用 WindEngine.Build 的 net11.0-vita 项目会自动为 Wi
 
 构建只编译 GXM 目标。描述没有该目标时默认使用 slang-gxp。编译失败会中止构建。共享资源类库如果目标是普通 net10.0，需要从 Vita 项目传入 `WindEngineEffectTarget=gxm`，见 Flipside。主目录之外的依赖使用 WindResourceInput 声明，以便增量构建跟踪。普通多平台离线编译仍用 `windpack effect Sample.windfx.json Sample.windfx` 并显式列出所需 Targets。
 
-`./tests/VitaShaders/test-bundle.ps1 -Version 0.1.0-dev.95.vita.7` 在只装有 .NET 11 的 CLI 通过。测试创建无预编译文件和 Targets 的项目，首次检测到 GXP，修改 Slang 循环上限后包哈希从 2A79FECB 变为 76E8D450，下一次无改动构建保持不变。源目录没有生成文件。
+`./tests/VitaShaders/test-bundle.ps1` 在只装有 .NET 11 的 CLI 通过。测试创建无预编译文件和 Targets 的项目，首次检测到 GXP，修改 Slang 循环上限后包哈希从 2A79FECB 变为 76E8D450，下一次无改动构建保持不变。源目录没有生成文件。
 
 ### 源码和缓存的优先级
 
@@ -213,7 +215,7 @@ VitaHost 通过 VitaGraphicsDrivers 创建后端，Graphics 和 BeforePresent �
 在 Windows x64 上激活 Vita SDK，按下列命令复验。$exe 指向独立 portable Vita3K 的可执行文件，测试需要开启 surface sync。生成测试使用上一节的 tests/VitaShaders 命令先生成 Sample.windfx。
 
 ```powershell
-$v = '0.1.0-dev.95.vita.10'
+$v = ([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version
 dotnet build tests/VitaHost -c Release -m:1
 ./build/pack-local.ps1 -Platforms Vita -Version $v
 ./tests/VitaShaders/test-bundle.ps1 -Version $v
@@ -248,7 +250,7 @@ Flipside 的诊断运行在标题第一帧记录到 9 次屏幕场景（含 Writ
 
 ## .11 本地打包
 
-NVorbis 的 StreamDecoder.Read(Span<float>, ...) 将与 null 的比较改为显式比较 Span<float>.Empty，保留默认 Span 的原有异常路径。系统 SDK 下 `dotnet run --project tests/WindEngine.Tests -c Release` 在 .NET 10.0.16 通过 382 项，CA2265 消失。仍有测试项目编入的 Switch 输入字段 CS0649 提示，未改动该平台。激活 Vita SDK 后 `./build/pack-local.ps1 -Platforms Vita -Version 0.1.0-dev.95.vita.11` 成功，生成四个本地包，打包日志没有编译或链接警告。
+NVorbis 的 StreamDecoder.Read(Span<float>, ...) 将与 null 的比较改为显式比较 Span<float>.Empty，保留默认 Span 的原有异常路径。系统 SDK 下 `dotnet run --project tests/WindEngine.Tests -c Release` 在 .NET 10.0.16 通过 382 项，CA2265 消失。仍有测试项目编入的 Switch 输入字段 CS0649 提示，未改动该平台。激活 Vita SDK 后 `./build/pack-local.ps1 -Platforms Vita` 成功，生成四个本地包，打包日志没有编译或链接警告。
 
 ## Flipside 消费端复测
 
@@ -302,7 +304,7 @@ foreach ($n in 11,12,12,11) {
 2026-12-17 使用 67025e72 的四个 .12 包、系统 dotnet 和 NativeAOT_vita d1f87bd5922。先按文首打包，在相邻 Flipside 工作树执行
 
 ```powershell
-$v = '0.1.0-dev.95.vita.12'
+$v = ([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version
 dotnet publish platforms/Flipside.Vita -c Release "-p:WindEngineVersion=$v"
 ./scripts/test-vita.ps1 -WindEngineVersion $v -Vita3KPath $exe
 ./scripts/test-vita-package.ps1 -Vita3KPath $exe
@@ -314,7 +316,7 @@ dotnet publish platforms/Flipside.Vita -c Release "-p:WindEngineVersion=$v"
 
 在渲染线程调用 `GxmGraphicsDriver.GetAssetTextureMemory()` 统计通过 IAssetTextureDriver 上传且尚未释放的纹理，可传入 `"pvrtc2-4"` 等上传编码筛选。StorageBytes 包含行距和 mip 占用，CdramBytes 和 MainBytes 是按页对齐后的实际分配量。以最终分配的内存类型为准，包括 CDRAM 不足后重试分配到主存的情况。不会把显示面、离屏目标、可写图像、驱动缓冲或 CPU 资源缓存计入资产纹理。查询只遍历当前活跃图像，不在渲染循环中自动采样。
 
-用 `./build/pack-local.ps1 -Platforms Vita -Version 0.1.0-dev.95.vita.13` 打包。在系统 dotnet 中设置 VitaPortRoot 指向 d1f87bd5922 的 ports/vita，复跑本文 WIND00001 压力命令。验证两张 PVRTCII 4bpp 小图占 64 字节，主存实际分配 8192 字节，释放后统计归零。26 项采样、场景复用、CPU 写入及顶点分页通过，进程正常退出。Vita3K 的客体内存统计无法反映宿主 Vulkan 解压缓存大小。
+用 `./build/pack-local.ps1 -Platforms Vita` 打包。在系统 dotnet 中设置 VitaPortRoot 指向 d1f87bd5922 的 ports/vita，复跑本文 WIND00001 压力命令。验证两张 PVRTCII 4bpp 小图占 64 字节，主存实际分配 8192 字节，释放后统计归零。26 项采样、场景复用、CPU 写入及顶点分页通过，进程正常退出。Vita3K 的客体内存统计无法反映宿主 Vulkan 解压缓存大小。
 
 ### 合并前的兼容性检查
 
@@ -383,7 +385,7 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 WindEngine 在本地 main 构建。使用 11.0.1-dev.2 独立安装和 Vita3K 4661（1cc3d4b1a）。先在 WindEngine 根目录执行以下命令，`$exe` 是专用 portable Vita3K 可执行文件，`$flipside` 指向 [Flipside 的 Vita 检出目录](https://github.com/YingFengTingYu/FlipsideReloaded/tree/0f7bbc6)。按顺序使用同一模拟器配置。
 
 ```powershell
-$v = '0.1.0-dev.95.vita.16'
+$v = ([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version
 $feed = Join-Path $PWD 'artifacts/packages'
 ./build/pack-local.ps1 -Platforms Vita -Version $v
 Push-Location $flipside

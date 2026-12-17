@@ -4,10 +4,6 @@
         <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
-        <ApplicationId>org.windengine.computeshader</ApplicationId>
-        <ApplicationTitle>WindEngine Compute Contours</ApplicationTitle>
-        <ApplicationVersion>1</ApplicationVersion>
-        <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <PublishAot>true</PublishAot>
@@ -17,4 +13,9 @@
         <ProjectReference Include="../../src/ComputeShader.Client/ComputeShader.Client.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.tvOS/WindEngine.Platforms.tvOS.csproj" />
     </ItemGroup>
+    <PropertyGroup>
+        <WindEngineAppPlatform>tvos</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

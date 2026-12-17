@@ -18,7 +18,8 @@ internal static class AppIconTests
             WriteMaster(foreground, [255, 0, 0, 128]);
             const string name = "app_icon";
             string[] platforms = ["windows", "uwp", "linux", "android", "macos", "ios", "ios-legacy", "maccatalyst",
-                "tvos", "openharmony", "switch", "web", "png"];
+                "tvos", "openharmony", "switch", "web", "png",
+                "vita"];
             foreach (string platform in platforms)
             {
                 string output = Path.Combine(directory.FullName, platform);
@@ -29,6 +30,9 @@ internal static class AppIconTests
             }
 
             string FileAt(string relativePath) => Path.Combine(directory.FullName, relativePath);
+            var vita = File.ReadAllBytes(FileAt("vita/app_icon.png"));
+            if (vita[25] != 3 || BinaryPrimitives.ReadInt32BigEndian(vita.AsSpan(16)) != 128 ||
+                BinaryPrimitives.ReadInt32BigEndian(vita.AsSpan(20)) != 128) throw new Exception("Expected 128x128 indexed Vita artwork.");
             byte[] ico = File.ReadAllBytes(FileAt("windows/app_icon.ico"));
             int icoOffset = BinaryPrimitives.ReadInt32LittleEndian(ico.AsSpan(18));
             CheckPixel(ico[icoOffset..], 16, 16, [128, 0, 127, 255]);

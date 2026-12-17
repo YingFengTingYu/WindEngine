@@ -5,6 +5,7 @@
         <ApplicationId>org.windengine.computeshader</ApplicationId>
         <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'visionos'">$(ApplicationId).visionos</ApplicationId>
         <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(ApplicationId).legacy</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'sdl2'">wind-compute-shader</ApplicationId>
     </PropertyGroup>
     <Import Project="../SampleApplication.props" />
 </Project>

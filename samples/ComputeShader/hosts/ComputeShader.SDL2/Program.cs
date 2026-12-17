@@ -5,7 +5,7 @@ using WindEngine.Samples.ComputeShader;
 
 DesktopLaunch launch = DesktopLaunch.Parse(args, GraphicsBackend.Auto, GraphicsBackend.Vulkan, GraphicsBackend.OpenGL,
     GraphicsBackend.OpenGLES);
-var options = SdlWindowOptions.ForGame(ComputeApp.Title, "wind-compute-shader") with
+var options = SdlWindowOptions.ForGame(WindEngine.Generated.AppInfo.Title, WindEngine.Generated.AppInfo.Id) with
 {
     Width = DesktopLaunch.Width,
     Height = DesktopLaunch.Height,

@@ -6,7 +6,6 @@ namespace WindEngine.Samples.UiGallery
 {
     internal sealed record DesktopLaunch(GraphicsBackend Backend, int FrameLimit, string Demo)
     {
-        internal const string Title = "WindEngine 项目教程";
         internal const int Width = 1280;
         internal const int Height = 720;
 

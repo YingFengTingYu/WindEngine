@@ -13,7 +13,7 @@ bool showMsaa = args.Contains("--msaa");
 string[] positional = args.Where(arg => arg != "--msaa").ToArray();
 GraphicsBackend backend = positional.Length > 0 ? Enum.Parse<GraphicsBackend>(positional[0], true) : GraphicsBackend.Auto;
 int frames = positional.Length > 1 ? int.Parse(positional[1]) : 0;
-var options = SdlWindowOptions.ForGame("WindEngine · 独立 NuGet 示例", "wind-hello");
+var options = SdlWindowOptions.ForGame(WindEngine.Generated.AppInfo.Title, WindEngine.Generated.AppInfo.Id);
 string previous = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WindEngine", "Hello", "settings.json");
 DirectoryUserData.ImportFile(previous, Path.Combine(options.StorageDirectory, "userdata", "settings.json"));
 using SdlHost host = new(options with { Backend = backend });

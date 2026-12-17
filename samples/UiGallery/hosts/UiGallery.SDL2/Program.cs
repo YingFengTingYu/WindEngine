@@ -2,7 +2,7 @@ using WindEngine.Hosts.SDL2;
 using WindEngine.Samples.UiGallery;
 
 DesktopLaunch launch = DesktopLaunch.Parse(args);
-var options = SdlWindowOptions.ForGame(DesktopLaunch.Title, "wind-ui-gallery") with
+var options = SdlWindowOptions.ForGame(WindEngine.Generated.AppInfo.Title, WindEngine.Generated.AppInfo.Id) with
 {
     Width = DesktopLaunch.Width,
     Height = DesktopLaunch.Height,

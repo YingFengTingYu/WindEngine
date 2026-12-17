@@ -5,6 +5,7 @@
         <ApplicationId>org.windengine.uigallery</ApplicationId>
         <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'visionos'">$(ApplicationId).visionos</ApplicationId>
         <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(ApplicationId).legacy</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'sdl2'">wind-ui-gallery</ApplicationId>
     </PropertyGroup>
     <Import Project="../SampleApplication.props" />
 </Project>

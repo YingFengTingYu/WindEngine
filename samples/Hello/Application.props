@@ -8,6 +8,7 @@
         <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'haiku'">windengine-hello</ApplicationId>
         <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'visionos'">$(ApplicationId).visionos</ApplicationId>
         <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(ApplicationId).legacy</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'sdl2'">wind-hello</ApplicationId>
     </PropertyGroup>
     <Import Project="../SampleApplication.props" />
 </Project>

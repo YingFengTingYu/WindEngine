@@ -14,4 +14,9 @@
               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)src/hosts/WindEngine.Hosts.SDL2/buildTransitive/WindEngine.Hosts.SDL2.targets" />
+    <PropertyGroup>
+        <WindEngineAppPlatform>sdl2</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

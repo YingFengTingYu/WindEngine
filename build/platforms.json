@@ -31,9 +31,9 @@
             "id": "linux",
             "framework": "net10.0",
             "backends": [
+                "OpenGLES",
                 "OpenGL",
-                "Vulkan",
-                "Software"
+                "Vulkan"
             ],
             "artifact": "native executable",
             "buildHost": "linux"
@@ -131,7 +131,7 @@
                 "OpenGL",
                 "Software"
             ],
-            "artifact": "nro",
+            "artifact": "nro/nsp",
             "buildHost": "Windows x64 + .NET 11 libnx workload"
         },
         {
@@ -144,6 +144,84 @@
             ],
             "artifact": "static site",
             "buildHost": "bootsharp nativeaot llvm"
+        },
+        {
+            "id": "freebsd",
+            "framework": "net10.0",
+            "backends": [
+                "OpenGLES",
+                "OpenGL",
+                "Vulkan"
+            ],
+            "artifact": "managed executable",
+            "buildHost": "FreeBSD / classic Mono"
+        },
+        {
+            "id": "netbsd",
+            "framework": "netstandard2.1",
+            "backends": [
+                "OpenGLES",
+                "OpenGL",
+                "Vulkan"
+            ],
+            "artifact": "managed executable",
+            "buildHost": "classic Mono"
+        },
+        {
+            "id": "openbsd",
+            "framework": "netstandard2.1",
+            "backends": [
+                "OpenGL"
+            ],
+            "artifact": "managed executable",
+            "buildHost": "classic Mono"
+        },
+        {
+            "id": "haiku",
+            "framework": "net10.0",
+            "backends": [
+                "OpenGL"
+            ],
+            "artifact": "launcher + managed application",
+            "buildHost": "Haiku SDK + CoreCLR or classic Mono"
+        },
+        {
+            "id": "tizen",
+            "framework": "net8.0-tizen10.0",
+            "backends": [
+                "OpenGLES"
+            ],
+            "artifact": "tpk",
+            "buildHost": "Samsung.Tizen.Sdk"
+        },
+        {
+            "id": "vita",
+            "framework": "net11.0-vita",
+            "backends": [
+                "Gxm"
+            ],
+            "artifact": "vpk",
+            "buildHost": "Windows x64 + .NET 11 Vita workload"
+        },
+        {
+            "id": "windows-legacy",
+            "framework": "net35",
+            "backends": [
+                "Direct3D9"
+            ],
+            "artifact": "exe",
+            "buildHost": "Windows + ILBackport",
+            "sourceOnly": true
+        },
+        {
+            "id": "wp7",
+            "framework": "wp71",
+            "backends": [
+                "XNA Reach"
+            ],
+            "artifact": "xap",
+            "buildHost": "Windows Phone 7.1 SDK + ILBackport",
+            "sourceOnly": true
         }
     ]
 }

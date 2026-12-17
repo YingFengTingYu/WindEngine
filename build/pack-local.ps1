@@ -19,6 +19,9 @@ if (!$PSBoundParameters.ContainsKey('Platforms') -and !$PSBoundParameters.Contai
         if (Test-Path "$sdkRoot/packs/NativeAOT.Vita.Sdk/*/Sdk/Sdk.props") { $Platforms += 'Vita' }
     }
 }
+if ($Platforms -contains 'WP7' -or $Platforms -contains 'Windows.Legacy') {
+    throw 'WP7 and Windows.Legacy are source-only. See their platform READMEs for ILBackport setup.'
+}
 if ('SDL' -in $Platforms -or 'SDL2' -in $Platforms) {
     throw 'SDL2 is a host. Use -Hosts SDL2 and include only native platforms in -Platforms.'
 }

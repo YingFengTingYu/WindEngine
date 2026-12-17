@@ -4,6 +4,11 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 }
+$registered = (Get-Content (Join-Path $PSScriptRoot 'platforms.json') -Raw | ConvertFrom-Json).platforms.id
+$platforms = Get-ChildItem (Join-Path $repoRoot 'src/platforms') -Directory -Filter 'WindEngine.Platforms.*' |
+    ForEach-Object { $_.Name.Substring('WindEngine.Platforms.'.Length).ToLowerInvariant().Replace('.', '-') }
+$drift = Compare-Object $platforms $registered -CaseSensitive
+if ($drift) { throw "Update build/platforms.json to match src/platforms: $($drift.InputObject -join ', ')" }
 $consumer = Join-Path $repoRoot 'artifacts/nuget-consumer'
 $inputs = Join-Path $consumer 'assets'
 $feed = Join-Path $repoRoot 'artifacts/packages'

@@ -70,6 +70,7 @@ def main():
     parser.add_argument('--sign', default='-')
     parser.add_argument('--profile', type=Path)
     parser.add_argument('--entitlements', type=Path)
+    parser.add_argument('--localized-info', type=Path, action='append', default=[])
     args = parser.parse_args()
     device = args.rid == 'visionos-arm64'
     if not re.fullmatch(r'[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+', args.id):
@@ -115,6 +116,12 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
         bundle = Path(tmp) / (executable + '.app')
         bundle.mkdir()
+        for strings in args.localized_info:
+            destination = bundle / strings.parent.name / 'InfoPlist.strings'
+            destination.parent.mkdir(exist_ok=True)
+            if destination.exists():
+                parser.error(f'Duplicate localized InfoPlist: {destination}')
+            shutil.copyfile(strings, destination)
         if args.icons:
             platform = 'xros' if device else 'xrsimulator'
             partial = Path(tmp) / 'icons.plist'

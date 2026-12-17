@@ -59,6 +59,7 @@ internal static class AppMetadataTests
             var ui = tizen.Element(ns + "ui-application");
             if ((string)tizen.Attribute("package") != id || (string)tizen.Attribute("version") != "2.3.4" ||
                 (string)ui.Attribute("appid") != id + ".tv" || ui.Element(ns + "label").Value != title ||
+                !ui.Elements(ns + "label").Any(e => (string)e.Attribute(XNamespace.Xml + "lang") == "zh" && e.Value == "标题 & 测试") ||
                 ui.Element(ns + "icon").Value != "logo.png") throw new Exception("Unexpected Tizen identity.");
 
             Generate("android", "");

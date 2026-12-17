@@ -167,7 +167,16 @@ internal static class AppMetadata
                 element.SetAttributeValue("package", id);
                 element.SetAttributeValue("version", version);
                 ui.SetAttributeValue("appid", fields["tizenAppId"].Length == 0 ? id : fields["tizenAppId"]);
-                ui.Element(ns + "label").Value = title;
+                XName language = XNamespace.Xml + "lang";
+                var label = ui.Elements(ns + "label").First(e => e.Attribute(language) == null);
+                label.Value = title;
+                foreach (var (tag, text) in titles)
+                {
+                    var translation = ui.Elements(ns + "label").FirstOrDefault(e =>
+                        string.Equals((string)e.Attribute(language), tag, StringComparison.OrdinalIgnoreCase));
+                    if (translation == null) label.AddAfterSelf(new XElement(ns + "label", new XAttribute(language, tag), text));
+                    else translation.Value = text;
+                }
                 if (icon.Length != 0) ui.SetElementValue(ns + "icon", icon + ".png");
                 Save("tizen-manifest.xml", document.ToString());
                 break;

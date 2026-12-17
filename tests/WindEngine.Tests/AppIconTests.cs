@@ -19,7 +19,7 @@ internal static class AppIconTests
             const string name = "app_icon";
             string[] platforms = ["windows", "uwp", "linux", "android", "macos", "ios", "ios-legacy", "maccatalyst",
                 "tvos", "openharmony", "switch", "web", "png",
-                "vita", "visionos", "tizen", "wp7"];
+                "vita", "visionos", "tizen", "wp7", "freebsd", "netbsd", "openbsd"];
             foreach (string platform in platforms)
             {
                 string output = Path.Combine(directory.FullName, platform);
@@ -30,6 +30,8 @@ internal static class AppIconTests
             }
 
             string FileAt(string relativePath) => Path.Combine(directory.FullName, relativePath);
+            foreach (string desktop in new[] { "freebsd", "netbsd", "openbsd" })
+                CheckPixel(File.ReadAllBytes(FileAt($"{desktop}/share/icons/hicolor/128x128/apps/app_icon.png")), 128, 128, [128, 0, 127, 255]);
             CheckPixel(File.ReadAllBytes(FileAt("wp7/Icon.png")), 62, 62, [128, 0, 127, 255]);
             CheckPixel(File.ReadAllBytes(FileAt("wp7/Background.png")), 173, 173, [128, 0, 127, 255]);
             CheckPixel(File.ReadAllBytes(FileAt("tizen/shared/res/app_icon.png")), 117, 117, [128, 0, 127, 255]);

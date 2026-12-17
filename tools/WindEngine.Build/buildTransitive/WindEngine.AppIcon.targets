@@ -1,5 +1,6 @@
 <Project>
     <PropertyGroup Condition="'$(WindEngineAppIconSource)$(WindEngineAppIconBackground)$(WindEngineAppIconForeground)$(WindEngineAppIconDarkSource)$(WindEngineAppIconDarkBackground)$(WindEngineAppIconDarkForeground)$(WindEngineAppIconMonochrome)' != ''">
+        <_WindDesktopIcon Condition="'$(WindEngineAppIconPlatform)' == 'linux' or '$(WindEngineAppIconPlatform)' == 'freebsd' or '$(WindEngineAppIconPlatform)' == 'openbsd' or '$(WindEngineAppIconPlatform)' == 'netbsd'">true</_WindDesktopIcon>
         <_WindHasAppIcon>true</_WindHasAppIcon>
         <WindEngineAppIconName Condition="'$(WindEngineAppIconName)' == ''">app_icon</WindEngineAppIconName>
         <_WindIconState>$([System.IO.Path]::GetFullPath('$(BaseIntermediateOutputPath)app-icon/$(Configuration)/$(TargetFramework)/$(RuntimeIdentifier)/$(WindEngineAppIconPlatform)', '$(MSBuildProjectDirectory)'))</_WindIconState>
@@ -71,6 +72,9 @@
         <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'windows'">
             <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="WindEngine.AppIcon.ico" />
         </ItemGroup>
+        <ItemGroup Condition="'$(_WindDesktopIcon)' == 'true'">
+            <EmbeddedResource Include="$(WindEngineAppIconOutput)/share/icons/hicolor/128x128/apps/$(WindEngineAppIconName).png" LogicalName="WindEngine.AppIcon.png" />
+        </ItemGroup>
         <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'tizen'">
             <TizenSharedResource Include="$(WindEngineAppIconOutput)/shared/**/*" />
         </ItemGroup>
@@ -92,7 +96,7 @@
     <Target Name="WindEnginePublishAppIcon" DependsOnTargets="_WindEngineReadAppIconOutputs"
         AfterTargets="ComputeResolvedFilesToPublishList"
         Condition="'$(_WindHasAppIcon)' == 'true' and '$(DesignTimeBuild)' != 'true' and
-            ('$(WindEngineAppIconPlatform)' == 'linux' or '$(WindEngineAppIconPlatform)' == 'web' or '$(WindEngineAppIconPlatform)' == 'openharmony')">
+            ('$(_WindDesktopIcon)' == 'true' or '$(WindEngineAppIconPlatform)' == 'web' or '$(WindEngineAppIconPlatform)' == 'openharmony')">
         <PropertyGroup>
             <_WindIconPublishPrefix Condition="'$(WindEngineAppIconPlatform)' == 'web'">wwwroot/</_WindIconPublishPrefix>
             <_WindIconPublishPrefix Condition="'$(WindEngineAppIconPlatform)' == 'openharmony'">wind/app-icon/</_WindIconPublishPrefix>

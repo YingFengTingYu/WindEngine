@@ -118,6 +118,9 @@ namespace WindEngine.Build
                             StbImageWriteSharp.ColorComponents.RedGreenBlue, jpeg, 95);
                     });
                     break;
+                case "freebsd":
+                case "openbsd":
+                case "netbsd":
                 case "linux":
                     foreach (int size in new[] { 16, 32, 48, 64, 128, 256, 512 })
                         files.Png($"share/icons/hicolor/{size}x{size}/apps/{name}.png", flat, size);

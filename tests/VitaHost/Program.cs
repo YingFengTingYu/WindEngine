@@ -13,14 +13,20 @@ using WindEngine.Platforms.Vita;
 try
 {
     InputChecks.Run();
-    int created = 0, presented = 0, closed = 0;
+    int created = 0, presented = 0, closed = 0, dialogFrames = 0;
     var drivers = new VitaGraphicsDrivers().Register(GraphicsBackend.Gxm, owner =>
     {
         if (!owner.IsRenderThread) throw new Exception("Driver factory ran off the render thread");
         var driver = new GxmGraphicsDriver();
         created++;
         return new VitaGraphicsBackend(driver, () => { driver.Present(); presented++; },
-            driver.PresentDialog, () => closed++);
+            () =>
+            {
+                driver.PresentDialog();
+                if (++dialogFrames == 3 && Vita.Native.sceMsgDialogAbort() < 0)
+                    throw new Exception("Dialog abort failed");
+                if (dialogFrames > 10) throw new Exception("Dialog remained open");
+            }, () => closed++);
     });
     using var host = new VitaHost(services => new Probe(services), new()
     {
@@ -46,7 +52,12 @@ try
             !host.Application.Notifications.ReplaceAsync([]).GetAwaiter().GetResult()) throw new Exception("Notification timer");
     }
     host.KeepAwake = true;
+    var errorDialog = host.Application.Interaction.ShowExceptionAsync("Dialog test", new Exception("Vita 弹窗"));
     host.Run();
+    if (dialogFrames != 3 || !errorDialog.IsCompletedSuccessfully ||
+        !File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "last-error.txt")).Contains("Vita 弹窗"))
+        throw new Exception($"Error dialog lifecycle ({dialogFrames})");
+    Console.WriteLine("Vita services dialog closed and log saved");
     host.Dispose();
     if (created != 1 || presented == 0 || closed != 1)
         throw new Exception($"Driver lifecycle mismatch ({created}, {presented}, {closed})");

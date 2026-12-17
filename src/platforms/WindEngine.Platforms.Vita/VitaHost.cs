@@ -45,6 +45,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     private readonly VitaTextInput textInput = new();
     private readonly VitaGraphicsBackend backend;
     private readonly VitaAudio audio;
+    private readonly VitaMessages messages;
     private readonly HttpClient http;
     private readonly bool appUtil, ownsNotificationModule;
     private long nextPowerTick;
@@ -87,6 +88,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             if (string.IsNullOrEmpty(root)) root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetTempPath()));
             if (string.IsNullOrEmpty(root)) throw new IOException("Missing Vita user directory");
             Directory.CreateDirectory(root);
+            messages = new(root);
             var user = new FixedSizeUserData(Path.Combine(root, "userdata", "save.bin"), Options.SaveBytes);
             registry ??= new UserDataRegistry(user);
             http = new HttpClient(new SocketsHttpHandler { UseProxy = false });
@@ -113,13 +115,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
                     () => FolderFileDialogs.PickAsync(Application, Path.Combine(root, "imports")),
                     (name, source) => FolderFileDialogs.SaveAsync(Path.Combine(root, "exports"), name, source),
                     uri => Task.FromResult(loop.Invoke(() => OpenUri(uri))),
-                    (title, error) =>
-                    {
-                        string report = $"{title}: {error}";
-                        Console.Error.WriteLine(report);
-                        File.WriteAllText(Path.Combine(root, "last-error.txt"), report);
-                        return Task.CompletedTask;
-                    })
+                    messages.Report)
             });
             cursor = new SoftwareCursor(Application.Render);
             Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
@@ -251,7 +247,16 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
                 if (wake.WaitOne(16)) loop.Pump();
             }
             audio?.CheckHealth();
-            if (active && textInput.Enabled && !Application.ExitRequested)
+            if (active && messages.Pending && !Application.ExitRequested)
+            {
+                bool running = true;
+                messages.Pump(backend.PresentDialog, () => (running = Poll()) && active && !Application.ExitRequested);
+                if (!running) break;
+                input.SuppressUntilReleased();
+                Application.Input.Reset();
+                last = Stopwatch.GetTimestamp();
+            }
+            else if (active && textInput.Enabled && !Application.ExitRequested)
             {
                 if (reopen) ((ISoftwareKeyboardHandler)textInput).RequestSoftwareKeyboard(false);
                 bool running = true;
@@ -285,6 +290,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         disposed = true;
         DisposalBatch cleanup = new();
         textInput.StopTextInput();
+        cleanup.Dispose(messages);
         cleanup.Dispose(cursor);
         cleanup.Dispose(Application);
         if (ownsNotificationModule) VitaSystem.UnloadNotifications();

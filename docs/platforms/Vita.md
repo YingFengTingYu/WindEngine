@@ -325,3 +325,9 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 `VitaHost.GetBatteryState()` 按需读取电量、充电和外接电源。前台长任务可暂时设置 `host.KeepAwake = true`，结束后恢复 false。前台每 10 秒重置一次空闲计时，失焦后停止。使用 `EnableNotifications` 才加载通知模块并启用 `Application.Notifications` 的 WhileRunning 调度。仅支持进程存活时的本地提醒。用 `VitaHostOptions.LiveAreaActivated` 接收启动和恢复的 LiveArea 文本，只有注册回调才读取事件，游戏应校验外部输入。
 
 `dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 退出 0，模拟器报告电量 78%、接入电源。验证了前台 power tick 调用、UTF-16 截断、定时提醒注册和撤销。未发送系统通知，需在设备检查实际显示和休眠行为。Vita3K 的 sceAppUtilReceiveAppEvent 未实现，尚未收到真实 LiveArea 参数。
+
+### 错误弹窗
+
+`Application.Interaction.ShowExceptionAsync` 保留控制台和 last-error.txt 完整报告，把简短 UTF-8 消息交给帧间的 SceMsgDialog。调用方应异步等待，不能阻塞宿主线程。初始化失败仍保留报告，退出时取消未处理的请求。
+
+`dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 在 Vita3K 启动了真实消息框，测试提交三帧后自动调用 sceMsgDialogAbort，检查任务完成、重新绘制、中文报告回读并退出 0。还需设备手动确认和失焦验证。

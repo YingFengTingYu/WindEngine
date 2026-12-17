@@ -337,3 +337,9 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 通过 `using var camera = host.OpenCamera(VitaCameraFacing.Back)`（或 Front）显式开始采集，主线程调用 `TryRead`，复用长度为 `VitaCamera.FrameBytes` 的数组。320×240、30 fps、I420，每帧 115200 字节，依次为 Y、U、V。采集时占用 2 MiB 连续主存，失焦关闭，重新进入需要主动打开。无纹理上传和后台采集。
 
 `dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 在 Vita3K 退出 0，校验平面边界和非法设备拒绝。测试没有打开任何实体摄像头，前后摄像头的图像、帧号及失焦释放需实机验证。
+
+### AppUtil 系统存档槽
+
+`host.SaveSlots.Write(1, bytes, "标题", "副标题", "说明")` 显式写入当前标题的独立存档，`GetInfo(1)` 获取元数据，`Read(1, buffer)` 读入已有缓冲区。空槽返回 null 或 0，写入要求非空数据。占用该槽的 userParam 记录有效字节数，文件名为 `savedata0:/wind1.bin`。不会迁移或修改原有 GameStorage、Registry 和 save.bin。当前没有系统选槽对话框。
+
+连续运行两次 `dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"`，WIND00002 第一次读取空槽，第二次恢复 3 字节，中文元数据和覆盖校验通过。最小复现为先写 8 字节再写 3 字节。普通 FILE 模式保留文件尾部，改用 [FILE_TRUNCATE 模式 1](https://github.com/Vita3K/Vita3K/blob/1cc3d4b1a/vita3k/emuenv/include/emuenv/app_util.h#L144) 后，portable/fs/ux0/user/00/savedata/WIND00002/wind1.bin 实际为 3 字节（707376）。VitaSDK 当前头文件未命名模式 1，实机需确认该模式、挂载和配额，失败会报告原始错误码。

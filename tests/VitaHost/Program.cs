@@ -58,6 +58,18 @@ try
         }
         catch (ArgumentOutOfRangeException) { }
     }
+    Span<byte> saveData = stackalloc byte[8];
+    int previousSize = host.SaveSlots.Read(1, saveData);
+    if (previousSize != 0 && (previousSize != 3 || !saveData[..3].SequenceEqual("psv"u8)))
+        throw new Exception("Previous system save mismatch");
+    host.SaveSlots.Write(1, "longdata"u8, "Vita");
+    if (host.SaveSlots.Read(1, saveData) != 8 || !saveData.SequenceEqual("longdata"u8))
+        throw new Exception("Slot save mismatch");
+    host.SaveSlots.Write(1, "psv"u8, "存档", "Vita", "test");
+    if (host.SaveSlots.GetInfo(1) != new VitaSaveSlotInfo("存档", "Vita", "test", 3) ||
+        host.SaveSlots.Read(1, saveData) != 3 || !saveData[..3].SequenceEqual("psv"u8))
+        throw new Exception("Slot metadata or overwrite mismatch");
+    Console.WriteLine($"Vita storage system slot OK previous={previousSize}");
     var battery = host.GetBatteryState();
     Console.WriteLine($"Vita services battery={battery.Percent} online={battery.ExternalPower} reminders={host.Application.Notifications.Delivery}");
     if (battery.Percent is < 0 or > 100) throw new Exception("Battery percentage");

@@ -55,6 +55,14 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     public Application Application { get; }
     public IGraphicsDriver Graphics => backend.Driver;
     public VitaHostOptions Options { get; }
+    public VitaSaveSlots SaveSlots { get; }
+
+    internal void VerifySaveAccess()
+    {
+        loop.VerifyAccess();
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (!appUtil) throw new PlatformNotSupportedException("Vita AppUtil unavailable.");
+    }
     public nint WindowHandle => 0;
     public int DisplayWidth => BackBufferWidth;
     public int DisplayHeight => BackBufferHeight;
@@ -94,6 +102,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             SceAppUtilInitParam init = default;
             SceAppUtilBootParam boot = default;
             appUtil = sceAppUtilInit(&init, &boot) >= 0;
+            SaveSlots = new(this);
             string root = Options.StorageDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             if (string.IsNullOrEmpty(root)) root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetTempPath()));
             if (string.IsNullOrEmpty(root)) throw new IOException("Missing Vita user directory");

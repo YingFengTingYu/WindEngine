@@ -17,4 +17,9 @@
         <Error Condition="'$(Configuration)' != 'Release' or '$(WindEngineWebHost)' != 'true'"
                Text="Publish the Web compute sample in Release with the WindEngine NativeAOT-LLVM Web host." />
     </Target>
+    <PropertyGroup>
+        <WindEngineAppPlatform>web</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

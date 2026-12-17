@@ -10,6 +10,7 @@
         <BootsharpPublishDirectory>$(_WindWebIntermediate)module</BootsharpPublishDirectory>
         <BootsharpBinariesDirectory>$(BootsharpPublishDirectory)/wasm</BootsharpBinariesDirectory>
         <BootsharpPackageDirectory>$(_WindWebIntermediate)</BootsharpPackageDirectory>
+        <WindEngineWebDefaultIndex>$(MSBuildThisFileDirectory)index.html</WindEngineWebDefaultIndex>
         <WindEngineAppIconPlatform>web</WindEngineAppIconPlatform>
         <WindEngineAppIconOutput>$(WindEngineWebSiteDirectory)</WindEngineAppIconOutput>
     </PropertyGroup>
@@ -35,7 +36,8 @@
         <Error Condition="'$(Configuration)' == 'Release' and (!$(BsLlvm) or $(BsDebug) or '$(BsBinaryenExitCode)' != '0')"
                Text="Release Web publication requires Bootsharp NativeAOT-LLVM and a successful wasm-opt pass. Add the workload's Emscripten bin directory to PATH." />
         <PropertyGroup>
-            <_WindWebIndex Condition="Exists('$(MSBuildProjectDirectory)/index.html')">$(MSBuildProjectDirectory)/index.html</_WindWebIndex>
+            <_WindWebIndex Condition="'$(WindEngineWebIndex)' != ''">$(WindEngineWebIndex)</_WindWebIndex>
+            <_WindWebIndex Condition="'$(_WindWebIndex)' == '' and Exists('$(MSBuildProjectDirectory)/index.html')">$(MSBuildProjectDirectory)/index.html</_WindWebIndex>
             <_WindWebIndex Condition="'$(_WindWebIndex)' == ''">$(MSBuildThisFileDirectory)index.html</_WindWebIndex>
         </PropertyGroup>
         <ItemGroup>

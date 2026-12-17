@@ -14,4 +14,9 @@
         <ProjectReference Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj" />
         <WindEngineWebFile Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/LICENSE" Link="licenses/Spine/LICENSE" />
     </ItemGroup>
+    <PropertyGroup>
+        <WindEngineAppPlatform>web</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

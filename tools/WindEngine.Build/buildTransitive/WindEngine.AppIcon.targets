@@ -71,7 +71,10 @@
         <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'windows'">
             <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="WindEngine.AppIcon.ico" />
         </ItemGroup>
+        <WriteLinesToFile Condition="'$(WindEngineAppIconPlatform)' == 'android'" File="$(_WindIconState)/AndroidIcon.xml" Overwrite="true" WriteOnlyWhenDifferent="true"
+            Lines="&lt;manifest xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;&gt;&lt;application android:icon=&quot;@mipmap/$(WindEngineAppIconName)&quot; /&gt;&lt;/manifest&gt;" />
         <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'android'">
+            <AndroidManifestOverlay Include="$(_WindIconState)/AndroidIcon.xml" />
             <AndroidResource Include="@(_WindIconFile)" Link="Resources/%(_WindIconFile.RelativePath)" />
         </ItemGroup>
         <ItemGroup Condition="'$(WindEngineAppIconPlatform)' == 'macos' and '$(_WindUseComposerIcon)' != 'true'">

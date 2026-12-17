@@ -76,7 +76,17 @@ foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
 
 $project = @"
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <WindEngineAppPlatform>freebsd</WindEngineAppPlatform>
+    <ApplicationTitle>Wind &amp; Engine = 示例</ApplicationTitle>
+    <ApplicationId>org.example.consumer</ApplicationId>
+    <ApplicationDisplayVersion>2.3.4</ApplicationDisplayVersion>
+    <WindEngineGenerateAppInfo>true</WindEngineGenerateAppInfo>
+    <WindEngineAppIconSource>$repoRoot/samples/artwork/Hello.png</WindEngineAppIconSource>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WindEngine.Animation.Spine" Version="$Version" />
     <PackageReference Include="WindEngine.Build" Version="$Version" PrivateAssets="all" />
@@ -171,6 +181,11 @@ using WindEngine.Resources;
 using WindEngine.Resources.Loaders;
 using WindEngine.Text.HitTesting;
 using WindEngine.Text.Vertical;
+using WindEngine.Generated;
+if (AppInfo.Title != "Wind & Engine = 示例" || AppInfo.Id != "org.example.consumer" || AppInfo.DisplayVersion != "2.3.4")
+    throw new InvalidOperationException("Incorrect application metadata.");
+using var icon = typeof(Program).Assembly.GetManifestResourceStream("WindEngine.AppIcon.png");
+if (icon == null || icon.ReadByte() != 0x89) throw new InvalidOperationException("Missing application icon.");
 var host = new HeadlessHost();
 using (var game = AppHostServices.Create(services => new Game(services),
     new(new HeadlessGraphicsDriver(host), host, host, _ => { })))
@@ -312,4 +327,4 @@ foreach ($library in $assets.libraries.PSObject.Properties) {
         throw "Unexpected source dependency: $($library.Name)"
     }
 }
-Write-Output 'PASS: NuGet-only consumer, application lifecycle, dynamic Spine and Cocos plugins, JSON and binary animations, particle texture and emission, generated sound and tracker API, catalog and bundle loader.'
+Write-Output 'PASS: NuGet-only consumer, application metadata and icon, application lifecycle, dynamic Spine and Cocos plugins, JSON and binary animations, particle texture and emission, generated sound and tracker API, catalog and bundle loader.'

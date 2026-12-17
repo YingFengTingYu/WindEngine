@@ -12,6 +12,7 @@
         <PropertyGroup>
             <WindVisionOutput Condition="'$(WindVisionOutput)' == ''">$(TargetDir)$(WindVisionTarget)</WindVisionOutput>
             <_VisionArgs Condition="'$(WindVisionInfoPlist)' != ''">--info "$(WindVisionInfoPlist)"</_VisionArgs>
+            <_VisionArgs Condition="'$(_WindHasAppIcon)' == 'true' and '$(WindEngineAppIconPlatform)' == 'visionos'">$(_VisionArgs) --icons "$(WindEngineAppIconOutput)/AppIcons.xcassets" --icon-name "$(WindEngineAppIconName)"</_VisionArgs>
             <_VisionArgs Condition="'$(WindVisionProvisioningProfile)' != ''">$(_VisionArgs) --profile "$(WindVisionProvisioningProfile)"</_VisionArgs>
             <_VisionArgs Condition="'$(WindVisionEntitlements)' != ''">$(_VisionArgs) --entitlements "$(WindVisionEntitlements)"</_VisionArgs>
         </PropertyGroup>

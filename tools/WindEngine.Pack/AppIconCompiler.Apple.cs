@@ -87,6 +87,31 @@ internal static partial class AppIconCompiler
         files.Json($"{set}/Contents.json", new { images, info = CatalogInfo });
     }
 
+    private static void WriteVisionIconSet(IconOutput files, ImageResult background, ImageResult foreground, string name)
+    {
+        const string catalog = "AppIcons.xcassets";
+        string stack = $"{catalog}/{name}.solidimagestack";
+        files.Json($"{catalog}/Contents.json", new { info = CatalogInfo });
+        var layers = new[] { "Front", "Back" };
+        files.Json($"{stack}/Contents.json", new
+        {
+            layers = layers.Select(layer => new { filename = layer + ".solidimagestacklayer" }),
+            info = CatalogInfo,
+        });
+        foreach (string layer in layers)
+        {
+            string directory = $"{stack}/{layer}.solidimagestacklayer";
+            files.Json($"{directory}/Contents.json", new { info = CatalogInfo });
+            string set = $"{directory}/Content.imageset";
+            files.Png($"{set}/icon.png", layer == "Back" ? background : foreground ?? Transparent, 1024, opaque: layer == "Back");
+            files.Json($"{set}/Contents.json", new
+            {
+                images = new[] { new { filename = "icon.png", idiom = "vision", scale = "1x" } },
+                info = CatalogInfo,
+            });
+        }
+    }
+
     private static void WriteTvIconSet(IconOutput files, ImageResult flat, ImageResult background, ImageResult foreground, string name)
     {
         const string catalog = "AppIcons.xcassets";

@@ -61,6 +61,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--id', required=True)
     parser.add_argument('--title')
+    parser.add_argument('--icons', type=Path)
+    parser.add_argument('--icon-name')
     parser.add_argument('--version')
     parser.add_argument('--build')
     parser.add_argument('--info', type=Path)
@@ -113,6 +115,15 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
         bundle = Path(tmp) / (executable + '.app')
         bundle.mkdir()
+        if args.icons:
+            platform = 'xros' if device else 'xrsimulator'
+            partial = Path(tmp) / 'icons.plist'
+            run('xcrun', '--sdk', platform, 'actool', '--compile', bundle, '--platform', platform,
+                '--target-device', 'vision', '--minimum-deployment-target', info['MinimumOSVersion'],
+                '--app-icon', args.icon_name, '--output-partial-info-plist', partial, args.icons)
+            info.update(plistlib.loads(partial.read_bytes()))
+            if not (bundle / 'Assets.car').is_file():
+                parser.error('actool did not produce Assets.car.')
         (bundle / 'Info.plist').write_bytes(plistlib.dumps(info))
         shutil.copy2(binary, bundle / executable)
         assets = bundle / 'wind-assets'

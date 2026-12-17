@@ -71,7 +71,7 @@ dotnet msbuild samples/Hello/platforms/Hello.visionOS/Hello.visionOS.csproj \
   -restore -t:WindVisionOSPackage -p:Configuration=Release -p:WindVisionTarget=visionos-arm64
 ```
 
-输出位于项目的 `bin/Release/net11.0/visionos-arm64/`。默认临时签名仅用于检查生成物。安装到已注册的设备时，使用与团队和描述文件匹配的应用标识，并同时设置 `WindVisionSigningIdentity`、`WindVisionProvisioningProfile` 和 `WindVisionEntitlements`。签名和描述文件由开发者提供，构建脚本会校验签名。应用商店分发、图标目录和归档流程尚未覆盖。
+输出位于项目的 `bin/Release/net11.0/visionos-arm64/`。默认临时签名仅用于检查生成物。安装到已注册的设备时，使用与团队和描述文件匹配的应用标识，并同时设置 `WindVisionSigningIdentity`、`WindVisionProvisioningProfile` 和 `WindVisionEntitlements`。签名和描述文件由开发者提供，构建脚本会校验签名。设置 `WindEngineAppPlatform=visionos` 并配置图标源后，发布脚本会在签名前调用 Xcode actool 编译分层图标。应用商店分发和归档流程尚未覆盖。
 
 ## 验证范围
 

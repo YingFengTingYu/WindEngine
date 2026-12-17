@@ -16,19 +16,24 @@ guarantee that either is present. No native Wayland backend is included.
   and speech where available. Session-bus notifications can activate while the
   game is running, not after process exit.
 
-Build and stage with a .NET SDK, then copy the output to NetBSD:
+Publish and stage on a .NET SDK machine, then copy the output to NetBSD.
 
-\`\`\`sh
-dotnet build samples/Hello/platforms/Hello.NetBSD -c Release
-out=samples/Hello/platforms/Hello.NetBSD/bin/Release/netstandard2.1
+```sh
+out=artifacts/hello-netbsd
+dotnet publish samples/Hello/platforms/Hello.NetBSD -c Release -o "$out"
 python3 tools/stage-classic-mono.py "$out" --platform NetBSD
+# In the copied directory on NetBSD
 mono Hello.NetBSD.dll OpenGL
-\`\`\`
+```
 
-For the graphics, native layout, input and audio tests, build
-\`tests/NetBSDWindowSmoke\` and stage its output the same way.
+Entry projects referencing this host and `WindEngine.Build` publish
+`Game.content` alongside the assembly without needing a RID. Use
+`-p:WindEnginePublishContentArchive=false` to publish loose assets.
 
-\`\`\`sh
+For the graphics, native layout, input and audio tests, publish
+`tests/NetBSDWindowSmoke` and stage its output the same way.
+
+```sh
 cc -I/usr/X11R7/include netbsd-abi.c -o abi
 ./abi >abi.txt
 mono NetBSDWindowSmoke.dll --abi abi.txt
@@ -37,8 +42,8 @@ mono NetBSDWindowSmoke.dll OpenGL
 mono NetBSDWindowSmoke.dll OpenGLES
 mono NetBSDWindowSmoke.dll --audio-playback
 mono NetBSDWindowSmoke.dll --audio-capture
-\`\`\`
+```
 
 The renderer smoke reads back an offscreen pixel and presents four frames.
-\`--managed\` does not open a native window or device. Capture needs a
+`--managed` does not open a native window or device. Capture needs a
 working input stream, which QEMU's WAV backend does not supply.

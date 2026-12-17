@@ -9,4 +9,5 @@
         <ProjectReference Include="../../src/Hello.Client/Hello.Client.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.FreeBSD/WindEngine.Platforms.FreeBSD.csproj" />
     </ItemGroup>
+    <Import Project="$(WindEngineRoot)build/PublishDesktopContent.targets" />
 </Project>

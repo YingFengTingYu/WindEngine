@@ -110,8 +110,11 @@ with tempfile.TemporaryDirectory(prefix="windengine-classic-mono-") as work:
     destination.mkdir(parents=True, exist_ok=True)
     for name, path in preferred.items():
         shutil.copy2(path, destination / name)
-    for project in projects:
-        output = project.parent / "bin" / args.configuration / tfm / "wind-assets"
-        if output.is_dir():
-            shutil.copytree(output, destination / "wind-assets", dirs_exist_ok=True)
+    # A published archive already contains the application's complete asset set.
+    # Only stage loose dependencies for build outputs and loose publishes.
+    if not (destination / "Game.content").is_file():
+        for project in projects:
+            output = project.parent / "bin" / args.configuration / tfm / "wind-assets"
+            if output.is_dir():
+                shutil.copytree(output, destination / "wind-assets", dirs_exist_ok=True)
 print(f"Staged {len(preferred)} managed assemblies for classic Mono in {destination}")

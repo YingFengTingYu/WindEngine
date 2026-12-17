@@ -10,8 +10,11 @@ asset with a community .NET 10 installation, or the portable asset with a
 classic Mono implementation that provides .NET Standard 2.1 (FreeBSD Ports
 `mono6.8`, not the older default `mono` metapackage).
 
-For .NET 10, build the managed artifacts on Linux, copy the full output directory,
-including `wind-assets`, and run `dotnet Hello.FreeBSD.dll` in FreeBSD.
+For .NET 10, publish with `dotnet publish samples/Hello/platforms/Hello.FreeBSD -c Release`,
+copy the full publish directory to FreeBSD and run `dotnet Hello.FreeBSD.dll`.
+An entry project referencing this host and `WindEngine.Build` publishes
+`Game.content` even without a RID. Development builds and publishes with
+`-p:WindEnginePublishContentArchive=false` use `wind-assets/`.
 
 ```csharp
 using WindEngine.Platforms.FreeBSD;
@@ -87,14 +90,14 @@ To build the actual host smoke executable for classic Mono, first build on a
 .NET SDK machine:
 
 ```sh
-dotnet build tests/FreeBSDWindowSmoke -c Release -p:FreeBSDClassicMono=true
-python3 tools/stage-classic-mono.py tests/FreeBSDWindowSmoke/bin/Release/netstandard2.1 --platform FreeBSD
+dotnet publish tests/FreeBSDWindowSmoke -c Release -p:FreeBSDClassicMono=true -o artifacts/freebsd-mono
+python3 tools/stage-classic-mono.py artifacts/freebsd-mono --platform FreeBSD
 ```
 
 On FreeBSD, run `mono FreeBSDWindowSmoke.dll --managed` in the copied directory.
 Pass `X11 OpenGL`, `X11 OpenGLES`, or `X11 Vulkan` to exercise the corresponding
 desktop session; `--abi abi.txt` also works under Mono. Use the app's normal
-working directory and keep `wind-assets` alongside the executable.
+working directory and keep `Game.content` alongside the executable.
 
 Verified in QEMU on FreeBSD 15.1-RELEASE amd64 with a native community
 .NET 10.0.14 runtime: all 22 native ABI checks, the anonymous shared-pixel

@@ -111,4 +111,34 @@ $assets = Get-Content (Join-Path $consumer 'obj/project.assets.json') -Raw | Con
 if (@($assets.libraries.PSObject.Properties | Where-Object { $_.Value.type -ne 'package' }).Count) {
     throw 'A source-project dependency escaped into the isolated consumer.'
 }
+
+# Probe RID selection without requiring a matching runtime pack on the SDK machine.
+foreach ($rid in 'linux-x64', 'freebsd-x64', 'freebsd.13-arm64', 'openbsd-x64', 'netbsd-x64', 'haiku-x64', 'osx-x64', 'browser-wasm') {
+    $enabled = dotnet msbuild $project -nologo "-p:RuntimeIdentifier=$rid" -getProperty:WindEnginePublishContentArchive
+    if ($LASTEXITCODE -or (($enabled -eq 'true') -ne ($rid -notin 'osx-x64', 'browser-wasm'))) {
+        throw "Unexpected content archive default for $rid."
+    }
+}
+
+# A platform package can identify a RID-less entry point, including Haiku's hosted DLL.
+foreach ($platform in 'FreeBSD', 'OpenBSD', 'NetBSD', 'Haiku') {
+    $package = "WindEngine.Platforms.$platform"
+    if (!(Test-Path -LiteralPath "$repoRoot/artifacts/packages/$package.$Version.nupkg")) { continue }
+    $reference = "<PackageReference Include=`"$package`" Version=`"$Version`" />"
+    [IO.File]::WriteAllText($project, $projectText.Replace('</Project>', "<ItemGroup>$reference</ItemGroup></Project>"))
+    $options = @()
+    if ($platform -eq 'Haiku') {
+        $options = @('-p:OutputType=Library', '-p:EnableDynamicLoading=true', '-p:EnableDefaultCompileItems=false')
+    }
+    $out = "$desktopDir-$platform"
+    dotnet publish $project -c Debug -p:NuGetAudit=false -p:UseAppHost=false -o $out -v:q @options
+    if ($LASTEXITCODE -or !(Test-Path -LiteralPath "$out/Game.content") -or
+        (Get-ChildItem -LiteralPath "$out/wind-assets" -File -ErrorAction SilentlyContinue | Where-Object Extension -in '.catalog', '.bundle')) {
+        throw "Incorrect RID-less $platform publish layout."
+    }
+    if ($platform -ne 'Haiku') {
+        dotnet "$out/Consumer.dll"
+        if ($LASTEXITCODE) { throw "Failed to load $platform content." }
+    }
+}
 Write-Output "PASS: isolated NuGet build, incremental resources, portable and desktop publishing, archive/loose transitions and typed resource loads. $consumer"

@@ -17,6 +17,8 @@ cd /path/to/hello-publish
 sh run-haiku.sh /absolute/path/to/dotnet/host/fxr/10.x.y/libhostfxr.so
 ```
 
+Keep `Game.content` beside the managed entry assembly. Entry projects referencing this host and `WindEngine.Build` publish the archive without a RID, including CoreCLR entry libraries with `EnableDynamicLoading=true`. Use `-p:WindEnginePublishContentArchive=false` for loose assets.
+
 To draw the sample's test rectangle and multilingual text and exit after 240 frames, launch with `WINDENGINE_HAIKU_SMOKE=1`.
 
 The launcher accepts a runtime configuration, assembly path, assembly-qualified entry type and entry method. Implement the entry method as `[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])] public static int Run(nint services)` and call `new HaikuHost(services, options).Run(createApp)`. The native application looper stays responsive; the managed worker owns the engine and GL context. The size/version-checked C ABI passes only scalars, fixed-width buffers and function pointers.
@@ -26,11 +28,8 @@ The launcher accepts a runtime configuration, assembly path, assembly-qualified 
 The package also exposes `netstandard2.1` assets. Running those assets on Haiku with classic Mono requires a compatible **Haiku build** of Mono, including its separately installed `libmonosgen-2.0.so.1` and class libraries. The [HaikuPorts Mono 6.14.1 proposal](https://github.com/haikuports/haikuports/pull/14779) is not merged; do not assume the runtime is available from the default package repositories. The launcher still has no new native link-time dependencies and does not bundle Mono. The `.NET 10` / hostfxr mode continues to work independently.
 
 ```sh
-dotnet build samples/Hello/platforms/Hello.Haiku -c Release -f netstandard2.1
-python3 tools/stage-classic-mono.py /path/to/hello-mono
-# Copy only the two Haiku DLLs from the portable build; keep the staged Mono dependency assets.
-portable=samples/Hello/platforms/Hello.Haiku/bin/Release/netstandard2.1
-cp "$portable/Hello.Haiku.dll" "$portable/WindEngine.Platforms.Haiku.dll" /path/to/hello-mono/
+dotnet publish samples/Hello/platforms/Hello.Haiku -c Release -f netstandard2.1 -o /path/to/hello-mono
+python3 tools/stage-classic-mono.py /path/to/hello-mono --platform Haiku
 make -C src/platforms/WindEngine.Platforms.Haiku/native TARGET=/path/to/hello-mono/windengine-haiku
 # On Haiku, with a matching Mono runtime already installed:
 cd /path/to/hello-mono

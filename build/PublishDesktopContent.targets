@@ -1,0 +1,13 @@
+<Project>
+    <!-- Source-tree entry projects use the same publish targets as WindEngine.Build.
+         The packer runs on the build machine, even for a netstandard2.1 Mono game. -->
+    <PropertyGroup>
+        <WindEngineDotNet Condition="'$(WindEngineDotNet)' == ''">dotnet</WindEngineDotNet>
+        <_WindPackProject>$(WindEngineRoot)tools/WindEngine.Pack/WindEngine.Pack.csproj</_WindPackProject>
+        <WindEnginePackDll>$(WindEngineRoot)tools/WindEngine.Pack/bin/$(Configuration)/net10.0/WindEngine.Pack.dll</WindEnginePackDll>
+    </PropertyGroup>
+    <Import Project="$(WindEngineRoot)tools/WindEngine.Build/buildTransitive/WindEngine.PublishContent.targets" />
+    <Target Name="_WindBuildDesktopPacker" BeforeTargets="_WindEngineBuildPublishArchive" Condition="'@(_WindArchiveInput)' != ''">
+        <Exec Command="&quot;$(WindEngineDotNet)&quot; build &quot;$(_WindPackProject)&quot; -c &quot;$(Configuration)&quot; --nologo -v:q" />
+    </Target>
+</Project>

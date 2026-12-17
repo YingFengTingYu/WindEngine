@@ -1,15 +1,33 @@
 <Project>
+    <PropertyGroup Condition="'$(WindUwpPublish)' != 'true' and '$(WindOpenHarmonyPublish)' != 'true' and
+            ('$(TargetPlatformIdentifier)' == '' or '$(TargetPlatformIdentifier)' == 'Windows')">
+        <_WindHaikuLauncher Condition="'$(OutputType)' == 'Library' and '$(EnableDynamicLoading)' == 'true'">true</_WindHaikuLauncher>
+        <_WindDesktopContentSupported Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and
+            ('$(RuntimeIdentifier)' == '' or $([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^(win([0-9.]+)?|linux|(freebsd|openbsd|netbsd)(\.[0-9]+)*|haiku)-')))">true</_WindDesktopContentSupported>
+        <_WindDesktopContentSupported Condition="'$(_WindHaikuLauncher)' == 'true' and $(RuntimeIdentifier.StartsWith('haiku-'))">true</_WindDesktopContentSupported>
+        <_WindInferDesktopHost Condition="'$(RuntimeIdentifier)' == '' and ('$(_WindDesktopContentSupported)' == 'true' or '$(_WindHaikuLauncher)' == 'true')">true</_WindInferDesktopHost>
+    </PropertyGroup>
     <PropertyGroup>
-        <_WindDesktopContentSupported Condition="
-            ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and
-            '$(WindUwpPublish)' != 'true' and '$(WindOpenHarmonyPublish)' != 'true' and
-            ('$(TargetPlatformIdentifier)' == '' or '$(TargetPlatformIdentifier)' == 'Windows') and
-            ('$(RuntimeIdentifier)' == '' or $([System.Text.RegularExpressions.Regex]::IsMatch('$(RuntimeIdentifier)', '^(win([0-9.]+)?|linux)-')))">true</_WindDesktopContentSupported>
-        <!-- A RID-less, platform-neutral application can also run on macOS. -->
         <WindEnginePublishContentArchive Condition="'$(WindEnginePublishContentArchive)' == '' and '$(_WindDesktopContentSupported)' == 'true' and
             ('$(RuntimeIdentifier)' != '' or '$(TargetPlatformIdentifier)' == 'Windows')">true</WindEnginePublishContentArchive>
-        <WindEnginePublishContentArchive Condition="'$(WindEnginePublishContentArchive)' == ''">false</WindEnginePublishContentArchive>
+        <WindEnginePublishContentArchive Condition="'$(WindEnginePublishContentArchive)' == '' and '$(_WindInferDesktopHost)' != 'true'">false</WindEnginePublishContentArchive>
     </PropertyGroup>
+
+    <!-- Community runtimes and classic Mono normally publish without a RID. Only infer a
+         platform from the entry project's direct host reference. Haiku embeds CoreCLR. -->
+    <Target Name="_WindEngineResolveDesktopHost" BeforeTargets="ComputeResolvedFilesToPublishList"
+            Condition="'$(_WindInferDesktopHost)' == 'true'">
+        <ItemGroup>
+            <_WindHostReference Include="@(PackageReference);@(ProjectReference->'%(Filename)')" />
+            <_WindDesktopHost Include="@(_WindHostReference)"
+                Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WindHostReference.Identity)', '(?i)^WindEngine\.Platforms\.(FreeBSD|OpenBSD|NetBSD|Haiku)$'))" />
+        </ItemGroup>
+        <PropertyGroup>
+            <_WindDesktopContentSupported Condition="'$(_WindHaikuLauncher)' == 'true' and '@(_WindDesktopHost)' == 'WindEngine.Platforms.Haiku'">true</_WindDesktopContentSupported>
+            <WindEnginePublishContentArchive Condition="'$(WindEnginePublishContentArchive)' == '' and '$(_WindDesktopContentSupported)' == 'true' and '@(_WindDesktopHost)' != ''">true</WindEnginePublishContentArchive>
+            <WindEnginePublishContentArchive Condition="'$(WindEnginePublishContentArchive)' == ''">false</WindEnginePublishContentArchive>
+        </PropertyGroup>
+    </Target>
 
     <Target Name="_WindEngineCollectArchiveInputs">
         <PropertyGroup>

@@ -17,11 +17,15 @@ Build the smoke on an SDK host, then copy its complete staged directory to
 OpenBSD and run it on classic Mono with Xenocara:
 
 ```sh
-dotnet build tests/OpenBSDPortableSmoke -c Release
-dir=tests/OpenBSDPortableSmoke/bin/Release/netstandard2.1
+dir=artifacts/openbsd-mono
+dotnet publish tests/OpenBSDPortableSmoke -c Release -o "$dir"
 python3 tools/stage-classic-mono.py --platform OpenBSD "$dir"
 mono "$dir/OpenBSDPortableSmoke.dll"
 ```
+
+Entry projects referencing this host and `WindEngine.Build` publish
+`Game.content` alongside the assembly without needing a RID. Use
+`-p:WindEnginePublishContentArchive=false` to publish loose assets.
 
 Use `--managed` for assembly/default checks and `--abi` to print managed layouts.
 Compare `--abi` against a guest build of `probe-abi.c` using its Xenocara headers

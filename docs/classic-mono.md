@@ -9,12 +9,23 @@ the managed dependencies in the application directory:
 
     python3 tools/stage-classic-mono.py path/to/app
 
-Use `--platform Linux`, `--platform FreeBSD` or `--platform Haiku` to stage
-the respective host's managed DLLs and graphics libraries. The desktop host
-packages target netstandard2.1 and net10.0. The staging tool does not install
+Use `--platform Linux`, `FreeBSD`, `OpenBSD`, `NetBSD` or `Haiku` to stage
+the host's managed DLLs and graphics libraries. OpenBSD and NetBSD target
+netstandard2.1. The other three hosts also offer net10.0. The staging tool does not install
 Mono or OS libraries. A runnable app compiled against the portable assemblies
 and a compatible runtime on the actual host OS are still required. Haiku
 also needs its existing native launcher; see the platform README.
+
+For a BSD or Haiku release, reference `WindEngine.Build` and the platform
+package directly from the entry project. Publish first, then stage the Mono
+dependencies into the same directory. No runtime identifier is required.
+
+    dotnet publish samples/Hello/platforms/Hello.NetBSD -c Release -o artifacts/hello-netbsd
+    python3 tools/stage-classic-mono.py artifacts/hello-netbsd --platform NetBSD
+
+The staging tool leaves the published `Game.content` intact and skips copying
+duplicate loose assets. Use `-p:WindEnginePublishContentArchive=false` on
+`dotnet publish` for loose files. Ordinary build outputs keep `wind-assets/`.
 
 Add `--include-portable-libraries` for Spine, Cocos particles, Models, Tracker
 and Mod with the Lua and JavaScript backends. This option alone does not stage

@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup><ProjectReference Include="../../src/platforms/WindEngine.Platforms.OpenBSD/WindEngine.Platforms.OpenBSD.csproj" /></ItemGroup>
+  <Import Project="$(WindEngineRoot)build/PublishDesktopContent.targets" />
 </Project>

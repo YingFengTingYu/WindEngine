@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build and run the Metal pixel checks on a booted Apple Vision Pro simulator."""
 import argparse
+import json
 from pathlib import Path
+import plistlib
 import subprocess
 import tempfile
 import time
@@ -25,12 +27,38 @@ def simctl(*args, check=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('device', help='Booted visionOS simulator UDID')
-    parser.add_argument('--runtime', type=Path, default=ROOT.parents[2] / 'NativeAOT_libnx')
+    parser.add_argument('--runtime', type=Path, help='Standalone NativeAOT_Apple checkout, ignored with --sdk')
+    parser.add_argument('--sdk', action='store_true', help='Use the installed visionOS workload (default)')
     args = parser.parse_args()
-    subprocess.run(['dotnet', 'msbuild', ROOT / 'RenderEffectBlend.csproj', '-restore', '-t:WindVisionOSPackage',
-                    '-p:Configuration=Release', '-p:WindEngineTestTarget=visionos',
-                    '-p:WindVisionRuntimeRoot=' + str(args.runtime.resolve())], check=True)
-    simctl('install', args.device, ROOT / 'bin/Release/net11.0/visionossimulator-arm64/RenderEffectBlend.app')
+    output = ROOT / 'bin/visionos-tests'
+    project = ROOT / 'RenderEffectBlend.csproj'
+    props = ['-p:WindEngineTestTarget=visionos', '-p:Configuration=Release']
+    if args.runtime and not args.sdk:
+        subprocess.run(['dotnet', 'msbuild', project, '-restore', '-t:WindVisionOSPackage', *props,
+                        '-p:WindVisionUseSdk=false', '-p:WindVisionOutput=' + str(output),
+                        '-p:WindVisionRuntimeRoot=' + str(args.runtime.resolve())], check=True)
+    else:
+        props += ['-p:WindVisionUseSdk=true', '-p:RuntimeIdentifier=visionossimulator-arm64']
+        subprocess.run(['dotnet', 'publish', project, *props, '-o', output], check=True)
+        fields = 'TargetDir,IntermediateOutputPath,VisionOSPackRoot,VisionOSBaseFramework'
+        values = json.loads(subprocess.check_output(
+            ['dotnet', 'msbuild', project, '-nologo', *props, '-getProperty:' + fields]))['Properties']
+        platform = Path(values['TargetDir']) / 'Microsoft.visionOS.dll'
+        expected = Path(values['VisionOSPackRoot']) / 'lib' / values['VisionOSBaseFramework'] / platform.name
+        inputs = ROOT / values['IntermediateOutputPath'].replace('\\', '/') / 'visionos.registrar.inputs'
+        references = [Path(line.split('=', 1)[1]).resolve()
+                      for line in inputs.read_text(encoding='utf-8-sig').splitlines() if line.startswith('reference=')]
+        if (expected.resolve() not in references or platform.read_bytes() != expected.read_bytes()
+                or any(path.name == 'NativeAOT.visionOS.dll' for path in references)):
+            raise RuntimeError('Expected the Microsoft.visionOS assembly from the installed workload')
+        print(f'Checked compiler reference and platform assembly {expected.resolve()}', flush=True)
+    app = output / 'RenderEffectBlend.app'
+    info = plistlib.loads((app / 'Info.plist').read_bytes())
+    scenes = info['UIApplicationSceneManifest']['UISceneConfigurations']['UIWindowSceneSessionRoleApplication']
+    if info['CFBundleIdentifier'] != APP or scenes[0]['UISceneDelegateClassName'] != 'WindScene':
+        raise RuntimeError('Unexpected app identity or window scene delegate')
+    subprocess.run(['codesign', '--verify', '--strict', app], check=True)
+    simctl('install', args.device, app)
     with tempfile.TemporaryDirectory() as folder:
         for index, (flags, expected) in enumerate(CASES):
             log = Path(folder) / f'{index}.log'

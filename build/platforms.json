@@ -10,8 +10,7 @@
                 "Direct3D11",
                 "Direct3D12",
                 "OpenGL",
-                "Vulkan",
-                "Software"
+                "Vulkan"
             ],
             "artifact": "exe",
             "buildHost": "windows"
@@ -21,8 +20,7 @@
             "framework": "net10.0-windows10.0.26100.0",
             "backends": [
                 "Direct3D11",
-                "Direct3D12",
-                "Software"
+                "Direct3D12"
             ],
             "artifact": "msix",
             "buildHost": "windows"
@@ -43,8 +41,7 @@
             "framework": "net10.0-android",
             "backends": [
                 "OpenGLES",
-                "Vulkan",
-                "Software"
+                "Vulkan"
             ],
             "artifact": "apk/aab",
             "buildHost": "android workload"
@@ -54,8 +51,7 @@
             "framework": "net10.0-ios",
             "backends": [
                 "Metal",
-                "OpenGLES",
-                "Software"
+                "OpenGLES"
             ],
             "artifact": "ipa",
             "buildHost": "macos + xcode"
@@ -64,8 +60,7 @@
             "id": "ios-legacy",
             "framework": "net10.0",
             "backends": [
-                "OpenGLES",
-                "Software"
+                "OpenGLES"
             ],
             "artifact": "ipa",
             "buildHost": "custom toolchain"
@@ -75,8 +70,7 @@
             "framework": "net10.0-tvos",
             "backends": [
                 "Metal",
-                "OpenGLES",
-                "Software"
+                "OpenGLES"
             ],
             "artifact": "app/ipa",
             "buildHost": "macos + xcode"
@@ -95,8 +89,7 @@
             "framework": "net10.0-macos",
             "backends": [
                 "Metal",
-                "OpenGL",
-                "Software"
+                "OpenGL"
             ],
             "artifact": "app/dmg",
             "buildHost": "macos + xcode"
@@ -105,8 +98,7 @@
             "id": "maccatalyst",
             "framework": "net10.0-maccatalyst",
             "backends": [
-                "Metal",
-                "Software"
+                "Metal"
             ],
             "artifact": "app/dmg",
             "buildHost": "macos + xcode"
@@ -128,8 +120,7 @@
             "framework": "net11.0-libnx",
             "backends": [
                 "Deko3d",
-                "OpenGL",
-                "Software"
+                "OpenGL"
             ],
             "artifact": "nro/nsp",
             "buildHost": "Windows x64 + .NET 11 libnx workload"
@@ -139,8 +130,7 @@
             "framework": "net10.0",
             "backends": [
                 "WebGPU",
-                "WebGL",
-                "Software"
+                "WebGL"
             ],
             "artifact": "static site",
             "buildHost": "bootsharp nativeaot llvm"

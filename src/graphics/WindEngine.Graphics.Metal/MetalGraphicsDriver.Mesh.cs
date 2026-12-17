@@ -22,12 +22,13 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     private IMTLSamplerState? meshSampler;
     private bool meshPass;
 
-    public int MaxSkinJoints => 256;
+    public int MaxSkinJoints => ShaderApiVersion >= 200 ? 256 : 0;
 
     public IStaticMesh CreateSkinnedMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices,
         ReadOnlySpan<MeshSkinWeights> weights, int jointCount)
     {
         CheckMeshThread();
+        if (MaxSkinJoints == 0) throw new NotSupportedException("Metal GPU skinning requires MSL 2.0 or later.");
         MeshSkinWeights.Validate(vertices, indices, weights, jointCount, MaxSkinJoints);
         return UploadMesh(vertices, indices, false, weights, jointCount);
     }
@@ -102,10 +103,17 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
-    public int MaxInstancesPerDraw => 256;
+    // The generated instance shader uses [[base_instance]], unavailable on Apple1/2.
+    public int MaxInstancesPerDraw => features.Instancing ? 256 : 1;
 
     public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
     {
+        if (MaxInstancesPerDraw == 1)
+        {
+            foreach (ref readonly var world in worlds)
+                DrawMesh(mesh, world * viewProjection, texture, tint, alphaCutoff);
+            return;
+        }
         while (!worlds.IsEmpty)
         {
             int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
@@ -285,9 +293,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         using var source = typeof(MetalGraphicsDriver).Assembly.GetManifestResourceStream("WindEngine.Graphics.Metal." + resourceFile)
             ?? throw new InvalidDataException("Missing built-in Metal mesh shader " + resourceFile);
         using StreamReader reader = new(source);
-        using MTLCompileOptions options = new();
-        using var library = device.CreateLibrary(reader.ReadToEnd(), options, out var error)
-            ?? throw new InvalidOperationException("Metal mesh shader compilation failed: " + error?.LocalizedDescription);
+        using var library = CompileShader(reader.ReadToEnd(), "mesh");
         return library.CreateFunction(entry) ?? throw new InvalidOperationException("Missing Metal mesh function " + entry);
     }
 

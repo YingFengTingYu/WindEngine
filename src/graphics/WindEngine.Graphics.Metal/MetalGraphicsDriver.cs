@@ -65,10 +65,13 @@ namespace WindEngine.Graphics.Metal
         GraphicsMemoryInfo IGraphicsMemorySource.QueryMemory()
         {
 #if !VISIONOS
-            if (!(OperatingSystem.IsMacOS() || OperatingSystem.IsIOSVersionAtLeast(16) ||
+            if (!(OperatingSystem.IsMacOSVersionAtLeast(10, 13) || OperatingSystem.IsIOSVersionAtLeast(16) ||
                 OperatingSystem.IsTvOSVersionAtLeast(16) || OperatingSystem.IsMacCatalystVersionAtLeast(16))) return default;
 #endif
+            // MTLDevice.h exposes recommendedMaxWorkingSetSize on tvOS 16. The .NET binding marks it as 17.
+#pragma warning disable CA1416
             return new((long)device.RecommendedMaxWorkingSetSize, (long)device.CurrentAllocatedSize);
+#pragma warning restore CA1416
         }
         private readonly IMTLCommandQueue commandQueue;
         private readonly MetalVertex[] vertices = new MetalVertex[MaxVertices];
@@ -159,6 +162,9 @@ namespace WindEngine.Graphics.Metal
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             this.device = device ?? throw new ArgumentNullException(nameof(device));
+            batchLibrary = CreateBatchLibrary(device, compileOptions, out uint apiVersion);
+            ShaderApiVersion = apiVersion;
+            features = MetalFeatures.Query(device, apiVersion);
             this.commandQueue = device.CreateCommandQueue() ?? throw new InvalidOperationException("Metal failed to create a command queue.");
             for (int i = 0; i < this.vertexUploadBuffers.Length; i++)
             {
@@ -178,7 +184,7 @@ namespace WindEngine.Graphics.Metal
             this.frameStatsInterval = GetFrameStatsInterval();
             this.timingCollector = MetalFrameTimingCollector.CreateFromEnvironment();
             RenderDevice = new MetalRenderDevice(this);
-            this.computeDevice = new MetalComputeDevice(this);
+            if (ShaderApiVersion >= 200) this.computeDevice = new MetalComputeDevice(this);
         }
 
         public RenderDevice RenderDevice { get; }
@@ -192,10 +198,10 @@ namespace WindEngine.Graphics.Metal
         public int PreferredBackBufferHeight { get; private set; } = 600;
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
-        public int MaxAssetTextureWidth => device.SupportsFamily(MTLGpuFamily.Apple3) || device.SupportsFamily(MTLGpuFamily.Mac2) ? 16384 : 8192;
+        public int MaxAssetTextureWidth => features.MaxTextureSize;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
-        public int MaxColorTargets => 4;
-        public bool SupportsRenderEffects => true;
+        public int MaxColorTargets => SupportsRenderEffects ? 4 : 1;
+        public bool SupportsRenderEffects => ShaderApiVersion >= 200;
         public bool TimingStatsEnabled => this.timingCollector != null;
         private bool IsScreenTarget => this.currentContext.IsScreen;
 
@@ -358,10 +364,13 @@ namespace WindEngine.Graphics.Metal
             "etc1" or "etc2-rgb" => MTLPixelFormat.ETC2_RGB8,
             "etc2-rgba1" => MTLPixelFormat.ETC2_RGB8A1,
             "etc2-rgba" => MTLPixelFormat.EAC_RGBA8,
+            // Keep native uploads for existing PowerVR assets on devices that support them.
+#pragma warning disable CA1422
             "pvrtc1-4" => MTLPixelFormat.PVRTC_RGBA_4BPP,
             "pvrtc1-2-rgba" => MTLPixelFormat.PVRTC_RGBA_2BPP,
             "pvrtc1-2-rgb" => MTLPixelFormat.PVRTC_RGB_2BPP,
             "pvrtc1-4-rgb" => MTLPixelFormat.PVRTC_RGB_4BPP,
+#pragma warning restore CA1422
             "bc2" => (MTLPixelFormat)132,
             "bc4" => (MTLPixelFormat)140,
             "bc5" => (MTLPixelFormat)142,
@@ -381,9 +390,11 @@ namespace WindEngine.Graphics.Metal
         public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
         {
             if (!NSThread.IsMain) return InvokeOnMainThread(() => SupportsAssetTexture(encoding,mips));
+            if (mips.Count == 0) return false;
             var format = AssetFormat(encoding);
             if (format == MTLPixelFormat.Invalid) return false;
             var first = mips[0];
+            if (first.Width < 1 || first.Height < 1 || first.Width > MaxAssetTextureWidth || first.Height > MaxAssetTextureHeight) return false;
             bool pvrtc = TextureFormatInfo.IsPvrtc1(encoding);
             if (pvrtc && (!System.Numerics.BitOperations.IsPow2(first.Width) || !System.Numerics.BitOperations.IsPow2(first.Height))) return false;
             var key = (Format: format, RectangularPvrtc: pvrtc && first.Width != first.Height);
@@ -403,6 +414,8 @@ namespace WindEngine.Graphics.Metal
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (!NSThread.IsMain) return InvokeOnMainThread(() => CreateAssetTexture(encoding,mips,data));
+            if (!SupportsAssetTexture(encoding, mips))
+                throw new NotSupportedException($"Unsupported Metal asset texture '{encoding}'.");
             var first = mips[0];
             var texture = TryCreateNativeTexture(first.Width,first.Height,false,AssetFormat(encoding),mips.Count)
                 ?? throw new InvalidOperationException("Metal asset texture allocation failed.");
@@ -531,6 +544,8 @@ namespace WindEngine.Graphics.Metal
 
         private MetalTexture CreateNativeTexture(int width, int height, bool renderTarget, MTLPixelFormat pixelFormat)
         {
+            if (width > MaxAssetTextureWidth || height > MaxAssetTextureHeight)
+                throw new NotSupportedException($"Metal texture {width}x{height} exceeds the {MaxAssetTextureWidth} pixel limit.");
             MetalTexture? texture = TryCreateNativeTexture(width, height, renderTarget, pixelFormat);
             if (texture == null)
             {
@@ -547,10 +562,11 @@ namespace WindEngine.Graphics.Metal
                 return InvokeOnMainThread(() => TryCreateNativeTexture(width, height, renderTarget, pixelFormat, mipCount, storage));
             }
 
-            width = Math.Max(1, width);
-            height = Math.Max(1, height);
+            if (width < 1 || height < 1 || width > MaxAssetTextureWidth || height > MaxAssetTextureHeight) return null;
 #if VISIONOS
             if (!device.SupportsFormat(pixelFormat)) return null;
+#else
+            if (!features.SupportsFormat(pixelFormat)) return null;
 #endif
             using MTLTextureDescriptor descriptor = MTLTextureDescriptor.CreateTexture2DDescriptor(pixelFormat, (nuint)width, (nuint)height, mipCount > 1);
             descriptor.MipmapLevelCount = (nuint)mipCount;
@@ -991,15 +1007,8 @@ namespace WindEngine.Graphics.Metal
         private IMTLRenderPipelineState CreatePipelineState(bool blend, DrawMode drawMode = DrawMode.Normal, nuint samples = 1)
         {
             NSError? error;
-            using MTLCompileOptions options = new();
-            using IMTLLibrary? library = this.device.CreateLibrary(ShaderSource, options, out error);
-            if (library == null)
-            {
-                throw new InvalidOperationException("Metal shader compilation failed: " + error?.LocalizedDescription);
-            }
-
-            using IMTLFunction? vertexFunction = library.CreateFunction("vertex_main");
-            using IMTLFunction? fragmentFunction = library.CreateFunction("fragment_main");
+            using IMTLFunction? vertexFunction = batchLibrary.CreateFunction("vertex_main");
+            using IMTLFunction? fragmentFunction = batchLibrary.CreateFunction("fragment_main");
             if (vertexFunction == null || fragmentFunction == null)
             {
                 throw new InvalidOperationException("Metal failed to resolve shader entry points.");
@@ -1061,19 +1070,8 @@ namespace WindEngine.Graphics.Metal
             try
             {
                 NSError? error;
-                using MTLCompileOptions options = new();
-                using IMTLLibrary? vertexLibrary = this.device.CreateLibrary(PrepareRenderEffectVertexShaderSource(vertexShader.GetSourceText()), options, out error);
-                if (vertexLibrary == null)
-                {
-                    throw new InvalidOperationException("Metal vertex shader compilation failed: " + error?.LocalizedDescription);
-                }
-
-                using IMTLLibrary? pixelLibrary = this.device.CreateLibrary(pixelShader.GetSourceText(), options, out error);
-                if (pixelLibrary == null)
-                {
-                    throw new InvalidOperationException("Metal fragment shader compilation failed: " + error?.LocalizedDescription);
-                }
-
+                using var vertexLibrary = CompileShader(PrepareRenderEffectVertexShaderSource(vertexShader.GetSourceText()), "vertex");
+                using var pixelLibrary = CompileShader(pixelShader.GetSourceText(), "fragment");
                 using IMTLFunction? vertexFunction = vertexLibrary.CreateFunction(vertexShader.EntryPoint);
                 using IMTLFunction? fragmentFunction = pixelLibrary.CreateFunction(pixelShader.EntryPoint);
                 if (vertexFunction == null || fragmentFunction == null)
@@ -2204,6 +2202,8 @@ namespace WindEngine.Graphics.Metal
             this.multiplyPipeline.Dispose();
             this.blendPipeline.Dispose();
             this.replacePipeline.Dispose();
+            batchLibrary.Dispose();
+            compileOptions.Dispose();
             this.commandQueue.Dispose();
         }
 

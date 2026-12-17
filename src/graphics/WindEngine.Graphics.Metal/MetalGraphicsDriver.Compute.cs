@@ -9,8 +9,8 @@ namespace WindEngine.Graphics.Metal;
 
 public unsafe sealed partial class MetalGraphicsDriver
 {
-    private readonly MetalComputeDevice computeDevice;
-    public ComputeDevice ComputeDevice => disposed ? null! : computeDevice;
+    private readonly MetalComputeDevice? computeDevice;
+    public ComputeDevice? ComputeDevice => disposed ? null : computeDevice;
 
     private void UploadComputeImage(MetalTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> rgba)
     {
@@ -102,9 +102,7 @@ public unsafe sealed partial class MetalGraphicsDriver
                     !occupied.Add((image, parameter.Binding)))
                     throw new NotSupportedException($"Invalid Metal compute slot for '{parameter.Name}'.");
             }
-            using var options = new MTLCompileOptions();
-            using var library = driver.device.CreateLibrary(shader.GetSourceText(), options, out var libraryError)
-                ?? throw new InvalidOperationException($"Metal compute shader compilation failed: {libraryError?.LocalizedDescription}");
+            using var library = driver.CompileShader(shader.GetSourceText(), "compute");
             using var function = library.CreateFunction(shader.EntryPoint)
                 ?? throw new InvalidOperationException($"Metal compute entry '{shader.EntryPoint}' was not found.");
             var pipeline = driver.device.CreateComputePipelineState(function, out var pipelineError)

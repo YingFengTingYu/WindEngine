@@ -21,8 +21,7 @@ public unsafe sealed partial class MetalGraphicsDriver
     private DeviceImage? TryCreateMultisampleRenderTarget(int width, int height)
     {
         const int samples = IMultisampleRenderTargetDriver.SampleCount;
-        if ((!this.device.SupportsFamily(MTLGpuFamily.Apple3) && !this.device.SupportsFamily(MTLGpuFamily.Mac2)) ||
-            !this.device.SupportsTextureSampleCount(samples))
+        if (!features.Msaa4x)
             return null;
 
         MetalTexture? target = TryCreateNativeTexture(width, height, true, MTLPixelFormat.BGRA8Unorm);

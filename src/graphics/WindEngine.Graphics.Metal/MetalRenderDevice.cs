@@ -17,7 +17,7 @@ namespace WindEngine.Graphics.Metal
 
         public override bool SupportsRenderEffects => this.driver.SupportsRenderEffects;
         public override string RenderEffectBackend => "metal";
-        public override uint RenderEffectApiVersion => 200;
+        public override uint RenderEffectApiVersion => driver.ShaderApiVersion;
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {

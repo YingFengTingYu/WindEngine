@@ -16,9 +16,11 @@ internal static class TextureReadback
             using var stream = typeof(TextureReadback).Assembly.GetManifestResourceStream(fixture)!;
             byte[] bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
-#if VISIONOS
-            // The simulator exposes mobile texture formats and rejects BC descriptors at creation.
-            string[] targets = ["etc2-rgba", "astc4x4"];
+#if VISIONOS || IOS
+            // Apple1 lacks ASTC. BC support varies between devices and simulators.
+            string[] targets = ["etc2-rgba"];
+            if (context.Capabilities.QueryTextureFormat("astc4x4", 8, 4, 4).Support == FeatureSupport.Native)
+                targets = [.. targets, "astc4x4"];
             var (_, bcMips) = AssetBasisTexture.Transcode(bytes, "bc1", opaque: true);
             if (uploader.SupportsAssetTexture("bc1", bcMips)) targets = [.. targets, "bc1", "bc3"];
 #else

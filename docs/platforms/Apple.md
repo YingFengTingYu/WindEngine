@@ -145,3 +145,9 @@ dotnet build "$project" -p:WindEngineAppleTarget=net10.0-ios -r iossimulator-arm
 xcrun simctl install booted "$project/bin/Debug/net10.0-ios/iossimulator-arm64/RenderEffectBlend.app"
 xcrun simctl launch --console booted org.windengine.tests.rendereffectblend 2>&1 | grep -E 'metal API [0-9]+, [0-9]+ color targets: PASS'
 ```
+
+复测 [Metal 低版本路径](../wiki/图形后端.md#windenginegraphicsmetal) 时，macOS 可在上面的可执行文件后加 `Metal --legacy`。iOS 模拟器安装完成后可运行以下命令。检查 MSL 1.0、1.1、1.2 的网格和单采样读回结果，以及 MSL 2.0 的特效与计算读回结果。
+
+```sh
+SIMCTL_CHILD_MTL_DEBUG_LAYER=1 xcrun simctl launch --console booted org.windengine.tests.rendereffectblend -app-arg=Metal -app-arg=--legacy
+```

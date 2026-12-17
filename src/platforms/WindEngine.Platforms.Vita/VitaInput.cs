@@ -23,7 +23,7 @@ public enum VitaControllerBattery : byte
 /// <summary>Acceleration in m/s² and native angular velocity and attitude in device coordinates.</summary>
 public readonly record struct VitaMotionSample(SensorVector Acceleration, SensorVector AngularVelocity, SensorQuaternion? Orientation);
 
-internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDisposable
+internal sealed unsafe class VitaInput : IInputSource, IDisposable
 {
     private sealed class Panel : IDisposable
     {
@@ -118,18 +118,6 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
         Math.Clamp((sample - min) / (float)(max - min), 0, 1);
     private readonly SceCtrlExternalInputMode[] devices = new SceCtrlExternalInputMode[4];
     private readonly bool[] motors = new bool[4];
-    internal bool CircleConfirms { get; set; }
-
-    public InputGamePadState ForNavigation(InputGamePadState state) => MapNavigation(state, CircleConfirms);
-
-    internal static InputGamePadState MapNavigation(InputGamePadState state, bool circle)
-    {
-        if (!circle) return state;
-        var pair = state.Buttons & (Buttons.A | Buttons.B);
-        return pair is Buttons.A or Buttons.B
-            ? state with { Buttons = state.Buttons ^ (Buttons.A | Buttons.B) }
-            : state;
-    }
     private readonly long[] stops = new long[4];
     private readonly int[] ports = new int[4];
     private readonly bool[] suppressed = new bool[4];

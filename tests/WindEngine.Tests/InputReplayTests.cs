@@ -7,6 +7,7 @@ using WindEngine.Input;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;
 using WindEngine.UI.Core;
+using WindEngine.UI.Input;
 using Vec = System.Numerics.Vector2;
 
 internal static class InputReplayTests
@@ -235,6 +236,46 @@ internal static class InputReplayTests
         source.MouseEdges.Enqueue(mouse);
         input.Dispatch(new InputEvent { Kind = InputEventKind.Reset });
         Check(source.MouseEdges.Count == 0 && !input.Mouse.AnyButtonPressed);
+    }
+
+    internal static void NavigationMapping()
+    {
+        var source = new Device();
+        using var game = new Game(source);
+        game.Initialize();
+        var page = new UiPanelNode();
+        int actions = 0;
+        page.Add(new UiButtonNode { Activated = _ => actions++ });
+        using var handle = game.UI.AddRoot(page);
+        handle.Root.UpdateViewport(160, 120);
+        handle.FocusDefault();
+        var neutral = new InputGamePadState(12, 0, default);
+        InputGamePadState published = default;
+        game.Input.GamepadsPolled += frame => published = frame[0];
+        void Poll(InputGamePadState state)
+        {
+            source.Pads[0] = state;
+            game.Input.Poll(TimeSpan.FromMilliseconds(16));
+        }
+        var services = game.UI.Services;
+        var circle = neutral with { Buttons = InputGamePadButtons.B };
+        Check(services.NavigationState(circle) == circle && services.NavigationGlyph(GamepadGlyph.Confirm) == GamepadGlyph.Confirm);
+        services.SwapConfirmAndBack = true;
+        Check(services.NavigationGlyph(GamepadGlyph.Confirm) == GamepadGlyph.Back &&
+            services.NavigationGlyph(GamepadGlyph.Back) == GamepadGlyph.Confirm);
+        var pair = neutral with { Buttons = InputGamePadButtons.A | InputGamePadButtons.B };
+        Check(services.NavigationState(pair) == pair);
+        var chord = neutral with { Buttons = InputGamePadButtons.A | InputGamePadButtons.LeftShoulder };
+        Check(services.NavigationState(chord).Buttons == (InputGamePadButtons.B | InputGamePadButtons.LeftShoulder));
+        Poll(neutral);
+        Poll(circle);
+        Check(actions == 1 && published == circle && game.Input.Controller.ActiveGamepad == circle);
+        var keyboard = circle with { IsKeyboard = true };
+        Check(services.NavigationState(keyboard) == keyboard);
+        Poll(default);
+        Poll(neutral with { IsKeyboard = true });
+        Poll(circle with { IsKeyboard = true });
+        Check(actions == 1);
     }
 
     internal static void Controllers()

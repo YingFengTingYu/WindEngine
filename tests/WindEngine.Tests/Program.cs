@@ -489,6 +489,7 @@ void RunInputChecks()
     Run("Queued hold, scaled projection and original timestamps", InputReplayTests.Projection);
     Run("Text composition, UTF-16 selection, focus and synchronous flush", InputReplayTests.TextSession);
     Run("Input routing, keyboard edges and polled snapshots", InputReplayTests.Order);
+    Run("UI navigation mapping preserves gameplay and keyboard frames", InputReplayTests.NavigationMapping);
     Run("Stable seats, explicit controller selection, motor ownership and failures", InputReplayTests.Controllers);
     Run("Reset, focus, callback disposal and thread ownership", InputReplayTests.Lifetime);
     Run("Key names, virtual pad, button mapping and timed output", InputReplayTests.BindingsAndTimer);

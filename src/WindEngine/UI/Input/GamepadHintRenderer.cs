@@ -33,7 +33,7 @@ namespace WindEngine.UI.Input
                 return;
             }
 
-            int cell = (int)glyph;
+            int cell = (int)services.NavigationGlyph(glyph);
             int width = image.Width / 6;
             int height = image.Height / 5;
             g.DrawImage(image, new Rect(x, y, size, size), new Rect(cell % 6 * width, cell / 6 * height, width, height));

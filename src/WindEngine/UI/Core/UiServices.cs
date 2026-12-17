@@ -40,6 +40,24 @@ namespace WindEngine.UI.Core
         public Func<InputGamePadType, Image> GamepadButtons { get; set; } = _ => null;
         public Action TextInputCaptureRequested { get; set; }
         internal GamepadHintRenderer Hints { get; }
+        // Apply a host's system convention to UI actions and their icons only.
+        internal bool SwapConfirmAndBack { get; set; }
+
+        internal InputGamePadState NavigationState(InputGamePadState state)
+        {
+            if (!SwapConfirmAndBack || state.IsKeyboard || !state.IsConnected) return state;
+            const InputGamePadButtons pair = InputGamePadButtons.A | InputGamePadButtons.B;
+            return (state.Buttons & pair) is InputGamePadButtons.A or InputGamePadButtons.B
+                ? state with { Buttons = state.Buttons ^ pair }
+                : state;
+        }
+
+        internal GamepadGlyph NavigationGlyph(GamepadGlyph glyph) => SwapConfirmAndBack ? glyph switch
+        {
+            GamepadGlyph.Confirm => GamepadGlyph.Back,
+            GamepadGlyph.Back => GamepadGlyph.Confirm,
+            _ => glyph
+        } : glyph;
 
         public UiServices(Viewport viewport, IRegistry registry, Localization localization, CursorService cursor, FontCatalog fonts = null)
         {

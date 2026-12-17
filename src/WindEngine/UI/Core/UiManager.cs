@@ -305,7 +305,7 @@ namespace WindEngine.UI.Core
                 NotifyKeyboardInput();
                 return;
             }
-            this.gamepad.HandleGamepadState(state, timeSeconds);
+            this.gamepad.HandleGamepadState(Services.NavigationState(state), timeSeconds);
         }
 
         public bool HandleKeyDown(KeyCode key)

@@ -34,12 +34,6 @@ internal static class InputChecks
         var pad = VitaInput.DecodePad(0, raw, false);
         if (pad.DisplayType != InputGamePadType.PlayStation || pad.RightTrigger != 0)
             throw new Exception("Built-in controller decoding");
-        var circle = VitaInput.MapNavigation(external, true);
-        if (circle.Buttons != (InputGamePadButtons.B | InputGamePadButtons.LeftShoulder) ||
-            VitaInput.MapNavigation(circle, true) != external || VitaInput.MapNavigation(external, false) != external ||
-            (external.Buttons & InputGamePadButtons.A) == 0) throw new Exception("UI confirm changed gameplay");
-        var pair = pad with { Buttons = InputGamePadButtons.A | InputGamePadButtons.B };
-        if (VitaInput.MapNavigation(pair, true) != pair) throw new Exception("Simultaneous buttons");
         var ds = VitaInput.Describe(SceCtrlExternalInputMode.SCE_CTRL_TYPE_DS4);
         if (ds.Name != "DUALSHOCK 4" || ds.Axes != GamepadAxes.All ||
             (ds.Buttons & InputGamePadButtons.RightStick) == 0 ||

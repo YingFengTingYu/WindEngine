@@ -87,7 +87,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         return camera = new VitaCamera(loop, facing);
     }
 
-    public bool CircleConfirms => input.CircleConfirms;
+    public bool CircleConfirms => Application.UI.Services.SwapConfirmAndBack;
     /// <summary>External controller slot 0–3. Returns null for the handheld or when unavailable.</summary>
     public VitaControllerBattery? GetControllerBattery(int slot) => input.Battery(slot);
 
@@ -118,7 +118,6 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             };
             loop.SetWakeCallback(() => wake.Set());
             input = new VitaInput(Options);
-            RefreshConfirmButton();
             textInput.EnableInline = Options.EnableInlineKeyboard;
             textInput.HasKeyboard = () => input.Hid?.KeyboardUsed == true;
             backend = (drivers ?? VitaGraphicsDrivers.CreateDefault()).Create(this, Options.GraphicsBackend);
@@ -138,6 +137,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
                     uri => Task.FromResult(loop.Invoke(() => OpenUri(uri))),
                     messages.Report)
             });
+            RefreshConfirmButton();
             cursor = new SoftwareCursor(Application.Render);
             Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
             Application.Cursor.Refresh();
@@ -184,7 +184,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     {
         int value = -1;
         if (appUtil && sceAppUtilSystemParamGetInt((uint)SceSystemParamId.SCE_SYSTEM_PARAM_ID_ENTER_BUTTON, &value) >= 0)
-            input.CircleConfirms = value == (int)SceSystemParamEnterButtonAssign.SCE_SYSTEM_PARAM_ENTER_BUTTON_CIRCLE;
+            Application.UI.Services.SwapConfirmAndBack = value == (int)SceSystemParamEnterButtonAssign.SCE_SYSTEM_PARAM_ENTER_BUTTON_CIRCLE;
     }
 
     private void ReceiveActivation()

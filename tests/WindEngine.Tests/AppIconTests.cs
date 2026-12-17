@@ -44,6 +44,13 @@ internal static class AppIconTests
             string visionStack = "visionos/AppIcons.xcassets/app_icon.solidimagestack";
             CheckPixel(File.ReadAllBytes(FileAt($"{visionStack}/Front.solidimagestacklayer/Content.imageset/icon.png")), 1024, 1024, [255, 0, 0, 128]);
             CheckPixel(File.ReadAllBytes(FileAt($"{visionStack}/Back.solidimagestacklayer/Content.imageset/icon.png")), 1024, 1024, [0, 0, 255, 255]);
+            foreach (string layer in new[] { "Front", "Back" })
+            {
+                string path = FileAt($"{visionStack}/{layer}.solidimagestacklayer/Content.imageset/Contents.json");
+                using var catalog = JsonDocument.Parse(File.ReadAllBytes(path));
+                if (catalog.RootElement.GetProperty("images")[0].GetProperty("scale").GetString() != "2x")
+                    throw new Exception("A 1024px visionOS layer must fill a 512pt icon stack at 2x.");
+            }
             string small = FileAt("windows/app_icon.png");
             try
             {

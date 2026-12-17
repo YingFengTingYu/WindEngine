@@ -11,7 +11,8 @@ This package is a native Haiku Application Kit host. It uses a `BApplication` an
 ```sh
 dotnet publish samples/Hello/platforms/Hello.Haiku -c Release -f net10.0 -o /path/to/hello-publish
 make -C src/platforms/WindEngine.Platforms.Haiku/native TARGET=/path/to/hello-publish/windengine-haiku
-# On Haiku:
+# On Haiku, install the signature, version, and Tracker icons into the launcher:
+make -C src/platforms/WindEngine.Platforms.Haiku/native TARGET=/path/to/hello-publish/windengine-haiku metadata
 cd /path/to/hello-publish
 ./windengine-haiku --native-smoke
 sh run-haiku.sh /absolute/path/to/dotnet/host/fxr/10.x.y/libhostfxr.so

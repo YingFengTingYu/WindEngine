@@ -18,8 +18,8 @@ internal static class AppIconTests
             WriteMaster(foreground, [255, 0, 0, 128]);
             const string name = "app_icon";
             string[] platforms = ["windows", "uwp", "linux", "android", "macos", "ios", "ios-legacy", "maccatalyst",
-                "tvos", "openharmony", "switch", "web", "png",
-                "vita", "visionos", "tizen", "wp7", "freebsd", "netbsd", "openbsd"];
+                "tvos", "openharmony", "switch", "web", "png", "vita", "visionos", "tizen", "wp7",
+                "freebsd", "netbsd", "openbsd", "haiku"];
             foreach (string platform in platforms)
             {
                 string output = Path.Combine(directory.FullName, platform);
@@ -38,6 +38,9 @@ internal static class AppIconTests
             var vita = File.ReadAllBytes(FileAt("vita/app_icon.png"));
             if (vita[25] != 3 || BinaryPrimitives.ReadInt32BigEndian(vita.AsSpan(16)) != 128 ||
                 BinaryPrimitives.ReadInt32BigEndian(vita.AsSpan(20)) != 128) throw new Exception("Expected 128x128 indexed Vita artwork.");
+            foreach (int side in new[] { 16, 32 })
+                if (new FileInfo(FileAt($"haiku/haiku/icon-{side}.rgba")).Length != side * side * 4)
+                    throw new Exception("Invalid Haiku bitmap size.");
             string visionStack = "visionos/AppIcons.xcassets/app_icon.solidimagestack";
             CheckPixel(File.ReadAllBytes(FileAt($"{visionStack}/Front.solidimagestacklayer/Content.imageset/icon.png")), 1024, 1024, [255, 0, 0, 128]);
             CheckPixel(File.ReadAllBytes(FileAt($"{visionStack}/Back.solidimagestacklayer/Content.imageset/icon.png")), 1024, 1024, [0, 0, 255, 255]);

@@ -26,10 +26,12 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -839,8 +841,8 @@ int smoke()
 
 class Launcher final : public BApplication {
 public:
-    explicit Launcher(char** arguments, bool nativeSmoke, bool monoMode)
-        : BApplication("application/x-vnd.WindEngine-Game"), args(arguments), nativeSmoke(nativeSmoke), monoMode(monoMode) {}
+    Launcher(const char* signature, char** arguments, bool nativeSmoke, bool monoMode)
+        : BApplication(signature), args(arguments), nativeSmoke(nativeSmoke), monoMode(monoMode) {}
 
     void ReadyToRun() override
     {
@@ -949,7 +951,26 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "Cannot open Haiku OpenGL Kit: %s\n", dlerror());
         return 1;
     }
-    Launcher app(argv, nativeSmoke, monoMode);
+    // Both CLI forms pass the absolute game assembly at argv[3]. Keep older raw builds runnable.
+    std::string signature = "application/x-vnd.WindEngine-Smoke";
+    if (!nativeSmoke) {
+        std::string assembly(argv[3]);
+        auto slash = assembly.find_last_of('/');
+        std::ifstream metadata(assembly.substr(0, slash + 1) + "haiku/application.info");
+        if (metadata) {
+            if (!std::getline(metadata, signature) || signature.rfind("application/x-vnd.", 0) != 0 ||
+                signature.size() > 127 || signature.find_first_of("\r\t ") != std::string::npos) {
+                std::fprintf(stderr, "Invalid Haiku application signature\n");
+                return 2;
+            }
+        } else {
+            auto name = assembly.substr(slash + 1, 90);
+            for (char& ch : name)
+                if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '.') ch = '-';
+            signature = "application/x-vnd." + name;
+        }
+    }
+    Launcher app(signature.c_str(), argv, nativeSmoke, monoMode);
     app.Run();
     return app.result;
 }

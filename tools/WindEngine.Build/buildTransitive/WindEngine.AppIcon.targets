@@ -96,7 +96,7 @@
     <Target Name="WindEnginePublishAppIcon" DependsOnTargets="_WindEngineReadAppIconOutputs"
         AfterTargets="ComputeResolvedFilesToPublishList"
         Condition="'$(_WindHasAppIcon)' == 'true' and '$(DesignTimeBuild)' != 'true' and
-            ('$(_WindDesktopIcon)' == 'true' or '$(WindEngineAppIconPlatform)' == 'web' or '$(WindEngineAppIconPlatform)' == 'openharmony')">
+            ('$(_WindDesktopIcon)' == 'true' or '$(WindEngineAppIconPlatform)' == 'haiku' or '$(WindEngineAppIconPlatform)' == 'web' or '$(WindEngineAppIconPlatform)' == 'openharmony')">
         <PropertyGroup>
             <_WindIconPublishPrefix Condition="'$(WindEngineAppIconPlatform)' == 'web'">wwwroot/</_WindIconPublishPrefix>
             <_WindIconPublishPrefix Condition="'$(WindEngineAppIconPlatform)' == 'openharmony'">wind/app-icon/</_WindIconPublishPrefix>

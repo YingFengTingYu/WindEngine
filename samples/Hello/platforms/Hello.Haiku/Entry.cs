@@ -43,7 +43,7 @@ public static class Entry
 #endif
             var host = new HaikuHost(services, new()
             {
-                Title = "WindEngine · Haiku", ApplicationId = "windengine-hello", Width = 960, Height = 540
+                Title = WindEngine.Generated.AppInfo.Title, ApplicationId = WindEngine.Generated.AppInfo.Id, Width = 960, Height = 540
             });
             if (Environment.GetEnvironmentVariable("WINDENGINE_HAIKU_DESKTOP_SMOKE") == "1")
             {

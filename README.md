@@ -40,7 +40,7 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 本地 feed 为 `artifacts/packages`；示例的 NuGet 源已配置。`NuGetAudit=false` 用于当前环境的离线式验证，不代表依赖安全审计。
 
-`Hello.Windows` 和 `Hello.Resources` 是纯 NuGet 消费示例。其他示例使用仓库内的项目引用。把示例用作自己的游戏入口时，将项目引用换成相应的 `PackageReference`，删除指向本仓库的手动 `.props/.targets` 导入。包会通过 `buildTransitive` 提供发布目标。
+`Hello.Windows` 和 `Hello.Resources` 是纯 NuGet 消费示例。其他示例使用仓库内的项目引用。示例应用通过各自的 Application.props 共用标题、包名和图标配置，见[应用元数据](docs/资源构建.md#应用元数据)。把示例用作自己的游戏入口时，将项目引用换成相应的 `PackageReference`，保留应用属性和图标源，引用同版本的 `WindEngine.Build` 并删除指向本仓库的手动 `.props/.targets` 导入。包会通过 `buildTransitive` 提供发布目标。
 
 ## 原生平台与第三方宿主
 

@@ -20,6 +20,7 @@ namespace Hello.macOS
     [Register("GameDelegate")]
     public sealed class GameDelegate : MacOSAppDelegate
     {
+        protected override MacOSHostOptions HostOptions => new(WindEngine.Generated.AppInfo.Title);
         protected override Application CreateApp(AppHostServices services) => new HelloApp(services);
     }
 }

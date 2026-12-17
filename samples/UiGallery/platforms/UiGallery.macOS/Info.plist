@@ -4,8 +4,6 @@
     <dict>
         <key>NSMicrophoneUsageDescription</key>
         <string>Record audio when you start microphone capture.</string>
-        <key>CFBundleDisplayName</key>
-        <string>WindEngine UI Gallery</string>
         <key>CFBundlePackageType</key>
         <string>APPL</string>
         <key>NSHighResolutionCapable</key>

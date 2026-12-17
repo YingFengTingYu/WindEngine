@@ -20,6 +20,8 @@
         <Project Path="src/platforms/WindEngine.Platforms.iOS/WindEngine.Platforms.iOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS.Legacy/WindEngine.Platforms.iOS.Legacy.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.FreeBSD/WindEngine.Platforms.FreeBSD.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.NetBSD/WindEngine.Platforms.NetBSD.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.OpenBSD/WindEngine.Platforms.OpenBSD.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Linux/WindEngine.Platforms.Linux.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.MacCatalyst/WindEngine.Platforms.MacCatalyst.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.macOS/WindEngine.Platforms.macOS.csproj" />

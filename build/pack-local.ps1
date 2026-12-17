@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 # Selecting either group explicitly skips the defaults for both groups.
 if (!$PSBoundParameters.ContainsKey('Platforms') -and !$PSBoundParameters.ContainsKey('Hosts')) {
-    $Platforms = @('Windows', 'Linux', 'FreeBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'OpenHarmony')
+    $Platforms = @('Windows', 'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'OpenHarmony')
     $Hosts = @('SDL2')
     if ([int]((dotnet --version).Split('.')[0]) -ge 11) {
         $Platforms += 'visionOS'

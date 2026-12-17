@@ -308,7 +308,7 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 
 安装 Vita 工作负载并正常解析时退出 0，禁用工作负载解析时返回 NETSDK1139。后者模拟无法识别目标平台的情况，未做无 Vita 工作负载的整套 IDE 加载测试。当前按统一解决方案的约定保留无条件包含，使用者需安装工作负载或按需构建项目。发布版 SDK 应包含前述退出修复。
 
-默认只有 GraphicsBackend.Gxm。支持 960×544 全屏横向显示、2D 精灵与三角形、离屏绘制和 WindFX 的 GXP 顶点与片元程序。当前只绑定单个颜色目标，未启用多重采样，启用 MSAA 请求时 RenderContext 会创建普通目标。Vita3K 中选择 Vulkan 只改变模拟器的宿主渲染。主机系统输入法提交最终文本，未提供持续的编辑合成事件，剪贴板限应用内。实机系统事件、音频采集、传感器与外设仍需设备测试。
+默认只有 GraphicsBackend.Gxm。支持 960×544 全屏横向显示、2D 精灵与三角形、离屏绘制和 WindFX 的 GXP 顶点与片元程序。当前只绑定单个颜色目标，未启用多重采样，启用 MSAA 请求时 RenderContext 会创建普通目标。Vita3K 中选择 Vulkan 只改变模拟器的宿主渲染。默认系统输入法提交最终文本，可选用内联键盘。剪贴板限应用内。实机系统事件、音频采集、传感器与外设仍需设备测试。
 
 ### Vita 系统确认键和手柄信息
 
@@ -343,3 +343,9 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 `host.SaveSlots.Write(1, bytes, "标题", "副标题", "说明")` 显式写入当前标题的独立存档，`GetInfo(1)` 获取元数据，`Read(1, buffer)` 读入已有缓冲区。空槽返回 null 或 0，写入要求非空数据。占用该槽的 userParam 记录有效字节数，文件名为 `savedata0:/wind1.bin`。不会迁移或修改原有 GameStorage、Registry 和 save.bin。当前没有系统选槽对话框。
 
 连续运行两次 `dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"`，WIND00002 第一次读取空槽，第二次恢复 3 字节，中文元数据和覆盖校验通过。最小复现为先写 8 字节再写 3 字节。普通 FILE 模式保留文件尾部，改用 [FILE_TRUNCATE 模式 1](https://github.com/Vita3K/Vita3K/blob/1cc3d4b1a/vita3k/emuenv/include/emuenv/app_util.h#L144) 后，portable/fs/ux0/user/00/savedata/WIND00002/wind1.bin 实际为 3 字节（707376）。VitaSDK 当前头文件未命名模式 1，实机需确认该模式、挂载和配额，失败会报告原始错误码。
+
+### 内联输入法
+
+设置 `VitaHostOptions.EnableInlineKeyboard` 后，普通文本框使用 SceIme，支持输入类型、回车标签、键盘高度、光标和预编辑。编辑期间暂停向游戏分发按键和触控。密码框、已有选区或打开失败时使用原有 SceImeDialog。引擎拒绝编辑或外部改写文本时关闭内联会话，避免旧输入覆盖新状态。可按 Start 重开。
+
+`dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 在 Vita3K 退出 0。实际调用 sceImeOpen、sceImeSetCaret、sceImeUpdate、sceImeClose，收到了 307 像素的键盘高度，随后消息框能初始化、运行三帧并结束。模拟器报告 sceCommonDialogUpdate 未实现，未目视确认弹窗像素。中文预编辑拆分、代理对光标和密码字段排除使用合成输入。完整多语言输入、实机候选与软键盘遮挡还需手动验证。

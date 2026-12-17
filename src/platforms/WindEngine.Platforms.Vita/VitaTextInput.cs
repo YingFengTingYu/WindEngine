@@ -2,7 +2,6 @@ using WindEngine.Input;
 
 namespace WindEngine.Platforms.Vita;
 
-// The native editor owns composition and hands us one UTF-16 replacement on Enter.
 internal sealed unsafe class VitaTextInput : ITextInputEditHandler, ISoftwareKeyboardHandler, IClipboardHandler
 {
     private const int Capacity = 2048;
@@ -11,22 +10,35 @@ internal sealed unsafe class VitaTextInput : ITextInputEditHandler, ISoftwareKey
     private int session;
     private string clipboard = string.Empty;
     public bool Enabled => state != null;
-    public int VirtualKeyboardHeight => 0;
+    private VitaInlineKeyboard keyboard;
+    internal bool EnableInline { get; set; }
+    internal bool InlineActive => keyboard != null;
+    public int VirtualKeyboardHeight => keyboard?.Height ?? 0;
     bool ISoftwareKeyboardHandler.RequestOnTouchRelease => true;
     public event EventHandler<TextInputEditEventArgs> TextEdit;
-    // SceImeDialog does not emit per-character or preedit events.
     public event EventHandler<TextInputReceivedEventArgs> TextInput;
     internal Func<bool> HasKeyboard { get; set; }
     internal void Receive(string value)
     {
         if (!Enabled) return;
+        CloseInline();
         pending = false;
         TextInput?.Invoke(this, new TextInputReceivedEventArgs(value));
     }
-    public event EventHandler<TextCompositionEventArgs> TextComposition { add { } remove { } }
+    public event EventHandler<TextCompositionEventArgs> TextComposition;
+
+    internal void CloseInline()
+    {
+        if (keyboard == null) return;
+        bool composing = keyboard.Composing;
+        keyboard.Dispose();
+        keyboard = null;
+        if (composing) TextComposition?.Invoke(this, new("", 0, 0));
+    }
 
     public void StartTextInput(TextInputState value)
     {
+        CloseInline();
         state = value;
         pending = HasKeyboard?.Invoke() != true;
         session++;
@@ -35,6 +47,7 @@ internal sealed unsafe class VitaTextInput : ITextInputEditHandler, ISoftwareKey
     public void UpdateTextInputState(TextInputState value) => state = value;
     public void StopTextInput()
     {
+        CloseInline();
         state = null;
         pending = false;
         session++;
@@ -45,12 +58,37 @@ internal sealed unsafe class VitaTextInput : ITextInputEditHandler, ISoftwareKey
 
     internal bool Pump(Action present, Func<bool> poll)
     {
+        if (keyboard != null)
+        {
+            pending = false;
+            var current = keyboard;
+            if (!current.Update(state, out var edit, out var composition))
+            {
+                CloseInline();
+                return true;
+            }
+            if (edit != null && TextEdit is { } apply)
+            {
+                var args = new TextInputEditEventArgs(edit);
+                apply(this, args);
+                if (keyboard != current) return true;
+                state = args.AcceptedState;
+            }
+            if (composition != null) TextComposition?.Invoke(this, composition);
+            if (keyboard != current) return true;
+            if (!current.Closed) return false;
+            bool submit = current.Enter && !current.Composing;
+            CloseInline();
+            if (submit) Receive("\n");
+            return true;
+        }
         if (!pending || !Enabled) return false;
         pending = false;
         var before = state;
         int owner = session;
         int limit = Math.Min(before.MaxLength, Capacity);
         if (limit <= 0 || before.Text.Length > limit || before.Text.Contains('\0')) return false;
+        if (EnableInline && (keyboard = VitaInlineKeyboard.TryOpen(before)) != null) return true;
         Span<char> buffer = stackalloc char[Capacity + 1];
         buffer.Clear();
         fixed (char* title = "Input", initial = before.Text, output = buffer)
@@ -61,6 +99,8 @@ internal sealed unsafe class VitaTextInput : ITextInputEditHandler, ISoftwareKey
             p.initialText = (ushort*)initial;
             p.inputTextBuffer = (ushort*)output;
             p.maxTextLength = (uint)limit;
+            p.type = (uint)VitaInlineKeyboard.KeyboardType(before.Options.KeyboardType);
+            p.enterLabel = (byte)VitaInlineKeyboard.EnterLabel(before.Options.ReturnKeyType);
             p.dialogMode = (uint)SceImeDialogDialogMode.SCE_IME_DIALOG_DIALOG_MODE_WITH_CANCEL;
             if (before.Multiline) p.option |= (uint)SceImeOption.SCE_IME_OPTION_MULTILINE;
             if (before.IsSecure) p.textBoxMode = (uint)SceImeDialogTextboxMode.SCE_IME_DIALOG_TEXTBOX_MODE_PASSWORD;

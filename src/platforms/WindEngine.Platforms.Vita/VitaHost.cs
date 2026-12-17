@@ -27,6 +27,7 @@ public sealed record VitaHostOptions
     public bool EnableNotifications { get; init; }
     /// <summary>Opt in to consuming the start/resume AppUtil event. Treat the argument as untrusted input.</summary>
     public Action<string> LiveAreaActivated { get; init; }
+    public bool EnableInlineKeyboard { get; init; }
     public bool EnableExternalHid { get; init; }
     public bool EnableGravity { get; init; }
     public bool EnableMotion { get; init; }
@@ -118,6 +119,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             loop.SetWakeCallback(() => wake.Set());
             input = new VitaInput(Options);
             RefreshConfirmButton();
+            textInput.EnableInline = Options.EnableInlineKeyboard;
             textInput.HasKeyboard = () => input.Hid?.KeyboardUsed == true;
             backend = (drivers ?? VitaGraphicsDrivers.CreateDefault()).Create(this, Options.GraphicsBackend);
             if (Options.EnableAudio) audio = new VitaAudio(Options.AudioSubmitted);
@@ -196,7 +198,11 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         if (value == active) return;
         active = value;
         if (active) RefreshConfirmButton();
-        else camera?.Dispose();
+        else
+        {
+            textInput.CloseInline();
+            camera?.Dispose();
+        }
         if (audio != null) audio.Active = active;
         Application.SetActive(active);
         if (!active) input.SuppressUntilReleased();
@@ -225,7 +231,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             if (rc < 0) Console.Error.WriteLine($"Power tick failed (0x{rc:x8})");
             nextPowerTick = Environment.TickCount64 + 10000;
         }
-        input.Update(active);
+        input.Update(active && !textInput.InlineActive);
         return true;
     }
 
@@ -270,6 +276,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             if (active && messages.Pending && !Application.ExitRequested)
             {
                 bool running = true;
+                textInput.CloseInline();
                 messages.Pump(backend.PresentDialog, () => (running = Poll()) && active && !Application.ExitRequested);
                 if (!running) break;
                 input.SuppressUntilReleased();

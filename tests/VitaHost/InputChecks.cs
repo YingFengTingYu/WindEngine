@@ -5,6 +5,20 @@ using WindEngine.Platforms.Vita;
 
 internal static class InputChecks
 {
+    internal static void Keyboard()
+    {
+        if (VitaInlineKeyboard.Split("a我的b", 1, 2, 2) != ("ab", 1, "我的", 1) ||
+            VitaInlineKeyboard.Split("a🙂b", 0, 0, 2) != ("a🙂b", 1, "", 0))
+            throw new Exception("Preedit separation or UTF-16 caret");
+        if (VitaInlineKeyboard.TryOpen(new("secure", 6, 6, 24, default, default) { IsSecure = true }) != null)
+            throw new Exception("Inline keyboard accepted secure text");
+        var state = new TextInputState("abc", 1, 1, 24, default, new(50, 60, 1, 20));
+        using var keyboard = VitaInlineKeyboard.TryOpen(state) ?? throw new Exception("Vita IME open");
+        if (!keyboard.Update(state, out _, out _) || keyboard.Height is <= 0 or > 544)
+            throw new Exception("Vita keyboard size");
+        Console.WriteLine($"Vita IME height={keyboard.Height}");
+    }
+
     internal static void Run()
     {
         var raw = new SceCtrlData

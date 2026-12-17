@@ -82,6 +82,7 @@ try
             !host.Application.Notifications.ReplaceAsync([]).GetAwaiter().GetResult()) throw new Exception("Notification timer");
     }
     host.KeepAwake = true;
+    InputChecks.Keyboard();
     var errorDialog = host.Application.Interaction.ShowExceptionAsync("Dialog test", new Exception("Vita 弹窗"));
     host.Run();
     if (dialogFrames != 3 || !errorDialog.IsCompletedSuccessfully ||

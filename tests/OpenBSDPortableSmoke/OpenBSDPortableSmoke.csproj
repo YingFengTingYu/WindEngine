@@ -1,5 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup><ProjectReference Include="../../src/platforms/WindEngine.Platforms.OpenBSD/WindEngine.Platforms.OpenBSD.csproj" /></ItemGroup>
+  <PropertyGroup>
+    <WindEngineAppPlatform>openbsd</WindEngineAppPlatform>
+    <ApplicationTitle>WindEngine OpenBSD</ApplicationTitle>
+    <ApplicationId>windengine.openbsd.smoke</ApplicationId>
+    <WindEngineGenerateAppInfo>true</WindEngineGenerateAppInfo>
+    <WindEngineAppIconBackground>$(WindEngineRoot)samples/artwork/Hello.png</WindEngineAppIconBackground>
+    <WindEngineAppIconForeground>$(WindEngineRoot)samples/artwork/Foreground.png</WindEngineAppIconForeground>
+  </PropertyGroup>
   <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

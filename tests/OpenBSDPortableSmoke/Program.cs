@@ -46,6 +46,8 @@ if (args is ["--displays"])
 }
 if (args is ["--managed"])
 {
+    if (Assembly.GetEntryAssembly().GetManifestResourceInfo("WindEngine.AppIcon.png") == null)
+        throw new InvalidOperationException("Missing embedded window icon");
     if (new OpenBSDHost().WindowHandle != 0 || new OpenBSDWindowOptions().Backend != GraphicsBackend.Auto)
         throw new InvalidOperationException("Wrong host defaults");
     var refresh = assembly.GetType("WindEngine.Platforms.OpenBSD.OpenBSDDisplays", true).GetMethod("Refresh", BindingFlags.Static | BindingFlags.NonPublic);
@@ -119,7 +121,11 @@ if (args is ["--capture"])
     if (peak == 0) Console.WriteLine("All samples are zero; input signal is not verified.");
     return;
 }
-var host = new OpenBSDHost(new() { Width = 128, Height = 128, EnableAudio = false, EnableMicrophone = false, VerticalSync = false });
+var host = new OpenBSDHost(new()
+{
+    Title = WindEngine.Generated.AppInfo.Title, ApplicationId = WindEngine.Generated.AppInfo.Id,
+    Width = 128, Height = 128, EnableAudio = false, EnableMicrophone = false, VerticalSync = false
+});
 host.Run(services => new Smoke(services));
 if (host.ActiveGraphicsBackend != GraphicsBackend.OpenGL) throw new InvalidOperationException("Wrong GLX backend");
 Console.WriteLine("PASS OpenBSD X11/GLX draw, readback, present and exit");

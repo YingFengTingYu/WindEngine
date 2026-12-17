@@ -10,6 +10,7 @@ internal static unsafe class D3D8Native
     internal const int DeviceNotReset = unchecked((int)0x88760869);
     internal const int Argb = 21, Rgb565 = 23, Argb1555 = 25, Argb4444 = 26;
     internal const int Dxt1 = 0x31545844, Dxt3 = 0x33545844, Dxt5 = 0x35545844;
+    internal const int Ati1 = D3DLegacyTexture.Ati1, Ati2 = D3DLegacyTexture.Ati2;
     internal const int VertexFormat = 0x004 | 0x040 | 0x100; // XYZRHW, diffuse, TEX1
 
     [StructLayout(LayoutKind.Sequential)]

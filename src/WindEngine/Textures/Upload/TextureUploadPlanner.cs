@@ -15,6 +15,22 @@ internal static class TextureUploadPlanner
 
         if (driver != null && (mips[0].Width > driver.MaxAssetTextureWidth || mips[0].Height > driver.MaxAssetTextureHeight))
             throw new NotSupportedException($"Texture {mips[0].Width}x{mips[0].Height} exceeds the device limit {driver.MaxAssetTextureWidth}x{driver.MaxAssetTextureHeight}. Build assets with a matching maxTextureSize.");
+        if (mips.Length > 1 && driver is IAssetTextureMipLimit limited)
+        {
+            int count = limited.GetMipLimit(source, mips);
+            if (count > 0 && count < mips.Length)
+            {
+                var prefix = new AssetMip[count];
+                Array.Copy(mips, prefix, count);
+                if (driver.SupportsAssetTexture(source, prefix))
+                {
+                    // Keep the original blob and offsets, even when smaller levels precede larger ones.
+                    int bytes = 0;
+                    foreach (var level in prefix) bytes = checked(bytes + level.Length);
+                    return new(texture, null, source, mips, length, source, prefix, bytes, null, true);
+                }
+            }
+        }
         string upload = SelectLayout(driver, texture);
         if (upload == null && mips.Length > 1)
         {

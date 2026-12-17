@@ -15,6 +15,8 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
         Dxt1 = 827611204,
         Dxt3 = 861165636,
         Dxt5 = 894720068,
+        Ati1 = D3DLegacyTexture.Ati1,
+        Ati2 = D3DLegacyTexture.Ati2,
         D24S8 = 75,
         D16 = 80,
         Index16 = 101,

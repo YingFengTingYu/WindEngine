@@ -1,8 +1,6 @@
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
-using WindEngine.Textures.Decoding;
-using WindEngine.Textures.Layout;
 using WindEngine.Textures.Pixels;
 using static WindEngine.Graphics.Direct3D8.D3D8Native;
 
@@ -125,8 +123,11 @@ public sealed unsafe partial class D3D8GraphicsDriver
     private static int AssetFormat(string encoding) => encoding switch
     {
         "bgra8888" => Argb, "argb4444" => Argb4444, "rgb565" => Rgb565, "argb1555" => Argb1555,
-        "bc1" => Dxt1, "bc2" => Dxt3, "bc3" => Dxt5, _ => 0
+        "bc1" => Dxt1, "bc2" => Dxt3, "bc3" => Dxt5, "bc4" => Ati1, "bc5" => Ati2, _ => 0
     };
+
+    int IAssetTextureMipLimit.GetMipLimit(string encoding, IReadOnlyList<AssetMip> mips)
+        => D3DLegacyTexture.GetMipLimit(encoding, mips);
 
     public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
     {
@@ -134,16 +135,9 @@ public sealed unsafe partial class D3D8GraphicsDriver
         var first = mips[0];
         var allocation = limits.Query(first.Width, first.Height);
         if (!allocation.Available || allocation.Support == FeatureSupport.Emulated) return false;
-        bool compressed = encoding is "bc1" or "bc2" or "bc3";
+        if (!D3DLegacyTexture.SupportsLayout(encoding, mips, out bool compressed)) return false;
         if (allocation.Support == FeatureSupport.Limited && (mips.Count != 1 || compressed)) return false;
-        if (compressed && ((first.Width | first.Height) & 3) != 0) return false;
         if (mips.Count > 1 && ((caps.Texture & 0x4000) == 0 || (caps.Filter & 0x30000) == 0)) return false;
-        for (int level = 1; level < mips.Count; level++)
-        {
-            var prev = mips[level - 1];
-            if ((prev.Width == 1 && prev.Height == 1) || mips[level].Width != Math.Max(1, prev.Width / 2) ||
-                mips[level].Height != Math.Max(1, prev.Height / 2)) return false;
-        }
         return true;
     }
 
@@ -161,16 +155,11 @@ public sealed unsafe partial class D3D8GraphicsDriver
             for (int level = 0; level < mips.Count; level++)
             {
                 var mip = mips[level];
-                int pitch = TextureLayout.Pitch(encoding, mip.Width);
-                int rows = format is Dxt1 or Dxt3 or Dxt5 ? (mip.Height + 3) / 4 : mip.Height;
-                if (mip.RowPitch != pitch || mip.Length != checked(rows * pitch)) throw new InvalidDataException("Invalid D3D8 mip layout.");
                 var bytes = data.Span.Slice(checked((int)mip.Offset), mip.Length);
                 var locked = Lock(handle, level, false);
                 try
                 {
-                    if (locked.Pitch < pitch) throw new InvalidDataException("Invalid D3D8 texture pitch.");
-                    for (int y = 0; y < rows; y++)
-                        bytes.Slice(y * pitch, pitch).CopyTo(new Span<byte>(locked.Bits + y * locked.Pitch, pitch));
+                    D3DLegacyTexture.Upload(encoding, mip, bytes, locked.Bits, locked.Pitch);
                 }
                 finally { Unlock(handle, level); }
             }
@@ -251,14 +240,13 @@ public sealed unsafe partial class D3D8GraphicsDriver
         {
             string encoding = image.Format switch
             {
-                Dxt1 => "bc1", Dxt3 => "bc2", Dxt5 => "bc3", Rgb565 => "rgb565", Argb1555 => "argb1555",
+                Dxt1 => "bc1", Dxt3 => "bc2", Dxt5 => "bc3", Ati1 => "bc4", Ati2 => "bc5",
+                Rgb565 => "rgb565", Argb1555 => "argb1555",
                 _ => throw new NotSupportedException("Unknown D3D8 texture format.")
             };
             int width = image.PixelWidth, height = image.PixelHeight;
-            int rows = image.Format is Dxt1 or Dxt3 or Dxt5 ? (height + 3) / 4 : height;
-            var source = new ReadOnlySpan<byte>(locked.Bits, checked(locked.Pitch * rows));
             var rgba = new byte[checked(width * height * 4)];
-            TextureDecoder.DecodePitched(encoding, source, width, height, locked.Pitch, rgba);
+            D3DLegacyTexture.Read(encoding, width, height, locked.Bits, locked.Pitch, rgba);
             CopyReadback(region, data, width, rgba);
             return;
         }

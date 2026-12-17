@@ -7,6 +7,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="..\D3DLegacyTexture.cs" Link="D3DLegacyTexture.cs" />
         <ProjectReference Include="..\..\WindEngine\WindEngine.csproj" />
     </ItemGroup>
 </Project>

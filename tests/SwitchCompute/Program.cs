@@ -34,6 +34,7 @@ internal sealed class ComputeProbe(AppHostServices services) : Application(servi
         try
         {
             ComputeReadback.Run(Render);
+            ChannelTextureReadback.Run(Render, requireAll: true);
             status = new Color(0, 255, 0);
         }
         catch (Exception exception)

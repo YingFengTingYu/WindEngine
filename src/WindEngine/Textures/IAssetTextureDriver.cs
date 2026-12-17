@@ -14,3 +14,9 @@ public interface IAssetTextureDriver
     bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips);
     DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data);
 }
+
+// Optional layout restriction. The driver still checks the exact prefix before upload.
+internal interface IAssetTextureMipLimit
+{
+    int GetMipLimit(string encoding, IReadOnlyList<AssetMip> mips);
+}

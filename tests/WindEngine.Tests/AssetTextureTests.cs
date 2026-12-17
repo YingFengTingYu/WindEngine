@@ -51,6 +51,7 @@ internal static class AssetTextureTests
                 throw new Exception("Mutable packed images must preserve RGBA5551 colour and alpha.");
             VerifyTransparency();
             VerifyUploadBuffers();
+            VerifyPartialMipUpload();
             VerifyCacheReads(dir.FullName);
             VerifyBasisMipChains();
             var large = new byte[256 * 256 * 4];
@@ -355,6 +356,42 @@ internal static class AssetTextureTests
                 if (fallback[0] != (signed ? 0 : 255) || fallback[1] != 255)
                     throw new Exception("HDR software fallback did not clamp to its RGBA8888 storage range.");
             }
+        }
+    }
+
+    private static void VerifyPartialMipUpload()
+    {
+        // The discarded tail precedes the retained levels in the blob.
+        AssetMip[] mips = [new(8, 8, 48, 64, 32), new(4, 4, 32, 16, 16),
+            new(2, 2, 16, 16, 16), new(1, 1, 0, 16, 16)];
+        var info = new AssetTextureInfo("bc5", "opaque", "linear", mips);
+        using var input = new ResourcePayload(new byte[112]);
+        var driver = new PartialMipUpload(true);
+        var plan = TextureUploadPlanner.PlanForDevice(driver, info, input.Bytes.Length);
+        if (!plan.Native || plan.CacheEncoding != null || plan.StorageLength != 112 || plan.UploadLength != 80 ||
+            plan.UploadEncoding != "bc5" || !plan.UploadLevels.SequenceEqual(mips[..2]))
+            throw new Exception("Expected a compressed two-level upload without conversion.");
+        var prepared = TextureFixture.Prepare(plan, input, new TextureConversionCache(null));
+        using var image = TextureUploader.UploadNative(driver, prepared);
+        if (!driver.Bytes.Equals(input.Bytes)) throw new Exception("Trimming mips changed the underlying buffer.");
+
+        var fallback = TextureUploadPlanner.PlanForDevice(new PartialMipUpload(false), info, input.Bytes.Length);
+        if (fallback.UploadEncoding != "rgba8888" || fallback.UploadLevels.Length != 4)
+            throw new Exception("A rejected compressed prefix should preserve all levels for software decoding.");
+    }
+
+    private sealed class PartialMipUpload(bool supported) : IAssetTextureDriver, IAssetTextureMipLimit
+    {
+        public ReadOnlyMemory<byte> Bytes;
+        public int GetMipLimit(string encoding, IReadOnlyList<AssetMip> mips) => 2;
+        public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips) =>
+            encoding == "rgba8888" || supported && encoding == "bc5" && mips.Count == 2;
+        public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
+        {
+            if (encoding != "bc5" || mips.Count != 2 || mips[0].Offset + mips[0].Length > data.Length)
+                throw new Exception("Driver received the wrong mip layout.");
+            Bytes = data;
+            return null;
         }
     }
 

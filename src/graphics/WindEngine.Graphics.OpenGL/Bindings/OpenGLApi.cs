@@ -120,6 +120,17 @@ namespace WindEngine.Graphics.OpenGL.Bindings
             if (FixedFunction)
             {
                 LoadClientArrays();
+                // Desktop GL before 1.3 may only export the ARB entry point.
+                if (embedded || ContextVersion >= 130)
+                {
+                    try { pCompressedTexImage2D = BindGlProc10(Resolve("glCompressedTexImage2D")); }
+                    catch (Exception ex) when (OptionalEntryMissing(ex)) { }
+                }
+                if (!embedded && !HasCompressedUpload && IsExtensionPresent("GL_ARB_texture_compression"))
+                {
+                    try { pCompressedTexImage2D = BindGlProc10(Resolve("glCompressedTexImage2DARB")); }
+                    catch (Exception ex) when (OptionalEntryMissing(ex)) { }
+                }
                 if (ContextVersion >= (embedded ? 110u : 150u))
                 {
                     try
@@ -324,6 +335,7 @@ namespace WindEngine.Graphics.OpenGL.Bindings
         public void AttachDepth(uint id) => pFramebufferRenderbuffer(GLEnum.Framebuffer, GLEnum.DepthAttachment, GLEnum.Renderbuffer, id);
         public void ClearColor(float red, float green, float blue, float alpha) => pClearColor(red, green, blue, alpha);
         public void CompileShader(uint shader) => pCompileShader(shader);
+        internal bool HasCompressedUpload => pCompressedTexImage2D != null;
         public void CompressedTexImage2D(GLEnum target, int level, InternalFormat format, uint width, uint height, int border, uint size, void* data) => pCompressedTexImage2D(target, level, format, width, height, border, size, data);
         public void CompressedTexSubImage2D(GLEnum target, int level, int x, int y, uint width, uint height, InternalFormat format, uint size, void* data) => pCompressedTexSubImage2D(target, level, x, y, width, height, format, size, data);
         public uint CreateProgram() => pCreateProgram();

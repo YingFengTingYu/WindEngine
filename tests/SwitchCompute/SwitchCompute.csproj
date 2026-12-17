@@ -8,6 +8,7 @@
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/WindEngine.Platforms.Switch.Homebrew.csproj" />
         <Compile Include="../RenderEffectBlend/ComputeReadback.cs" Link="ComputeReadback.cs" />
+        <Compile Include="../RenderEffectBlend/ChannelTextureReadback.cs" Link="ChannelTextureReadback.cs" />
         <EmbeddedResource Include="../RenderEffectBlend/Compute.windfx" LogicalName="Compute.windfx" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/buildTransitive/WindEngine.Graphics.Deko3d.targets" />

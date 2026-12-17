@@ -148,6 +148,7 @@ public sealed unsafe partial class D3D8GraphicsDriver
             }
             bool additive = drawMode == (int)DrawMode.Additive;
             uint tint = Tint(color.Red, color.Green, color.Blue, color.Alpha, additive);
+            uint mask = D3DLegacyTexture.ColorMask(source.Format);
             var camera = Context.GetTargetCamera(CurrentTargets) ?? owner.camera;
             var mapping = Context.GetTargetTransform(CurrentTargets);
             float width = texture == null ? 1 : texture.Width * texture.InvScale;
@@ -170,7 +171,7 @@ public sealed unsafe partial class D3D8GraphicsDriver
                     owner.vertices[owner.count++] = new Vertex
                     {
                         X = x - 0.5f, Y = y - 0.5f, Rhw = 1,
-                        Diffuse = c == 0 ? tint : Tint((byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)(c >> 24), additive),
+                        Diffuse = mask & (c == 0 ? tint : Tint((byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)(c >> 24), additive)),
                         U = (v.U * width + left) / source.StorageWidth,
                         V = (v.V * height + top) / source.StorageHeight
                     };

@@ -187,28 +187,36 @@ namespace WindEngine.Graphics.OpenGL
             }
         }
 
+        private bool HasEtc2 => isOpenGLES ? gl.ContextVersion >= 300 :
+            gl.ContextVersion >= 430 || IsExtensionPresent("GL_ARB_ES3_compatibility");
+        private bool HasBptc => !isOpenGLES && gl.ContextVersion >= 420 ||
+            IsExtensionPresent("GL_ARB_texture_compression_bptc") || IsExtensionPresent("GL_EXT_texture_compression_bptc");
+        private bool HasRgtc => !isOpenGLES && gl.ContextVersion >= 300 ||
+            IsExtensionPresent("GL_ARB_texture_compression_rgtc") || IsExtensionPresent("GL_EXT_texture_compression_rgtc");
+        private bool HasTextureMaxLevel => isOpenGLES ? gl.ContextVersion >= 300 :
+            gl.ContextVersion >= 120 || IsExtensionPresent("GL_SGIS_texture_lod");
+
         private uint AssetInternalFormat(string encoding) => encoding switch
         {
             "rgba8888" => 0x1908,
             "rgba4444" => isOpenGLES && RenderEffectApiVersion < 300 ? 0x1908u : 0x8056u,
             "rgba5551" => isOpenGLES && RenderEffectApiVersion < 300 ? 0x1908u : 0x8057u,
             "rgb565" => isOpenGLES && RenderEffectApiVersion >= 300 ? 0x8D62u : 0x1907u,
-            "bc1" when IsExtensionPresent("GL_EXT_texture_compression_s3tc") => 0x83F1,
-            "bc2" when IsExtensionPresent("GL_EXT_texture_compression_s3tc") => 0x83F2,
-            "bc3" when IsExtensionPresent("GL_EXT_texture_compression_s3tc") => 0x83F3,
-            "bc4" when !isOpenGLES && RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_ARB_texture_compression_rgtc") || IsExtensionPresent("GL_EXT_texture_compression_rgtc") => 0x8DBB,
-            "bc5" when !isOpenGLES && RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_ARB_texture_compression_rgtc") || IsExtensionPresent("GL_EXT_texture_compression_rgtc") => 0x8DBD,
+            "bc1" when IsExtensionPresent("GL_EXT_texture_compression_s3tc") || IsExtensionPresent("GL_EXT_texture_compression_dxt1") => 0x83F1,
+            "bc2" when IsExtensionPresent("GL_EXT_texture_compression_s3tc") || IsExtensionPresent("GL_ANGLE_texture_compression_dxt3") => 0x83F2,
+            "bc3" when IsExtensionPresent("GL_EXT_texture_compression_s3tc") || IsExtensionPresent("GL_ANGLE_texture_compression_dxt5") => 0x83F3,
+            "bc4" when HasRgtc => 0x8DBB,
+            "bc5" when HasRgtc => 0x8DBD,
             "fxt1-rgb" when IsExtensionPresent("GL_3DFX_texture_compression_FXT1") => 0x86B0,
-            "bc6h-ufloat" when IsExtensionPresent("GL_ARB_texture_compression_bptc") || IsExtensionPresent("GL_EXT_texture_compression_bptc") => 0x8E8F,
-            "bc6h-sfloat" when IsExtensionPresent("GL_ARB_texture_compression_bptc") || IsExtensionPresent("GL_EXT_texture_compression_bptc") => 0x8E8E,
-            "bc7" when IsExtensionPresent("GL_ARB_texture_compression_bptc") || IsExtensionPresent("GL_EXT_texture_compression_bptc") => 0x8E8C,
+            "bc6h-ufloat" when HasBptc => 0x8E8F,
+            "bc6h-sfloat" when HasBptc => 0x8E8E,
+            "bc7" when HasBptc => 0x8E8C,
             "etc1" when IsExtensionPresent("GL_OES_compressed_ETC1_RGB8_texture") => 0x8D64,
-            "etc1" when isOpenGLES && RenderEffectApiVersion >= 300 => 0x9274,
-            "etc2-rgb" when isOpenGLES && RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_ARB_ES3_compatibility") => 0x9274,
-            "etc2-rgba1" when isOpenGLES && RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_ARB_ES3_compatibility") => 0x9276,
-            "etc2-rgba" when isOpenGLES && RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_ARB_ES3_compatibility") => 0x9278,
-            "eac-r11" when isOpenGLES && RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_ARB_ES3_compatibility") => 0x9270,
-            "eac-rg11" when isOpenGLES && RenderEffectApiVersion >= 300 || IsExtensionPresent("GL_ARB_ES3_compatibility") => 0x9272,
+            "etc1" or "etc2-rgb" when HasEtc2 => 0x9274,
+            "etc2-rgba1" when HasEtc2 => 0x9276,
+            "etc2-rgba" when HasEtc2 => 0x9278,
+            "eac-r11" when HasEtc2 => 0x9270,
+            "eac-rg11" when HasEtc2 => 0x9272,
             "pvrtc1-4" when IsExtensionPresent("GL_IMG_texture_compression_pvrtc") => 0x8C02,
             "pvrtc1-2-rgba" when IsExtensionPresent("GL_IMG_texture_compression_pvrtc") => 0x8C03,
             "pvrtc1-4-rgb" when IsExtensionPresent("GL_IMG_texture_compression_pvrtc") => 0x8C00,
@@ -233,15 +241,18 @@ namespace WindEngine.Graphics.OpenGL
         {
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => SupportsAssetTexture(encoding,mips));
             if (mips.Count == 0 || mips[0].Width > MaxAssetTextureWidth || mips[0].Height > MaxAssetTextureHeight) return false;
+            var first = mips[0];
             if (gl.FixedFunction)
-                return encoding == "rgba8888" && mips.Count == 1 &&
-                    TextureLimits.Query(mips[0].Width, mips[0].Height).Support == FeatureSupport.Native;
+            {
+                if (TextureLimits.Query(first.Width, first.Height).Support != FeatureSupport.Native) return false;
+                if (encoding == "rgba8888") return mips.Count == 1;
+                if (!gl.HasCompressedUpload || encoding is "rgba4444" or "rgba5551" or "rgb565") return false;
+            }
             if (AssetInternalFormat(encoding) == 0) return false;
-            if (isOpenGLES && RenderEffectApiVersion < 300 && mips.Count > 1 &&
-                (!BclCompat.IsPow2(mips[0].Width) || !BclCompat.IsPow2(mips[0].Height) ||
+            if (!HasTextureMaxLevel && mips.Count > 1 &&
+                (!BclCompat.IsPow2(first.Width) || !BclCompat.IsPow2(first.Height) ||
                  mips[^1] is not { Width: 1, Height: 1 })) return false;
             if (!TextureFormatInfo.IsPvrtc1(encoding)) return true;
-            var first = mips[0];
             return BclCompat.IsPow2(first.Width) && BclCompat.IsPow2(first.Height)
                 && (!BclCompat.IsIOS() || first.Width == first.Height);
         }
@@ -253,7 +264,7 @@ namespace WindEngine.Graphics.OpenGL
             if (!SupportsAssetTexture(encoding, mips)) throw new NotSupportedException("Unsupported GL texture layout.");
             SubmitPendingDraws();
             var first = mips[0];
-            if (gl.FixedFunction)
+            if (gl.FixedFunction && encoding == "rgba8888")
             {
                 var image = (OpenGLDeviceImage)CreateImage(first.Width, first.Height);
                 try
@@ -268,15 +279,13 @@ namespace WindEngine.Graphics.OpenGL
             try
             {
                 BindTexture2D(texture.TextureId);
-                bool limitLevels = !isOpenGLES || RenderEffectApiVersion >= 300;
-                bool useMips = mips.Count > 1 && (limitLevels || mips[^1] is { Width:1,Height:1 } &&
-                    BclCompat.IsPow2(first.Width) && BclCompat.IsPow2(first.Height));
-                texture.MinFilter = useMips ? 0x2703 : (int)GLEnum.Linear;
+                texture.MinFilter = mips.Count > 1 ? 0x2703 : (int)GLEnum.Linear;
                 gl.TexParameter(GLEnum.Texture2D,GLEnum.TextureMinFilter,texture.MinFilter);
                 gl.TexParameter(GLEnum.Texture2D,GLEnum.TextureMagFilter,(int)GLEnum.Linear);
-                gl.TexParameter(GLEnum.Texture2D,GLEnum.TextureWrapS,(int)GLEnum.ClampToEdge);
-                gl.TexParameter(GLEnum.Texture2D,GLEnum.TextureWrapT,(int)GLEnum.ClampToEdge);
-                if (limitLevels) gl.TexParameter(GLEnum.Texture2D,(GLEnum)0x813D,mips.Count-1);
+                int clamp = legacyClamp ? 0x2900 : (int)GLEnum.ClampToEdge;
+                gl.TexParameter(GLEnum.Texture2D,GLEnum.TextureWrapS,clamp);
+                gl.TexParameter(GLEnum.Texture2D,GLEnum.TextureWrapT,clamp);
+                if (HasTextureMaxLevel) gl.TexParameter(GLEnum.Texture2D,(GLEnum)0x813D,mips.Count-1);
                 gl.PixelStore(PixelStoreParameter.UnpackAlignment,1);
                 for (int i = 0; i < mips.Count; i++)
                 {
@@ -678,6 +687,7 @@ namespace WindEngine.Graphics.OpenGL
 
             SubmitPendingDraws();
             if (texture.Shadow != null) return (byte[])texture.Shadow.Clone();
+            if (!gl.HasFramebuffers) throw new NotSupportedException("This OpenGL context cannot read back compressed textures.");
             byte[] rgba = new byte[checked(texture.Width * texture.Height * 4)];
             if (ReferenceEquals(this.multisampleTarget, texture)) ResolveMultisampleTarget();
             uint framebuffer = texture.FramebufferId;

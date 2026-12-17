@@ -9,6 +9,7 @@ internal static class TextureReadback
     {
         var driver = context.GraphicsDriver;
         var uploader = (IAssetTextureDriver)driver;
+        ChannelTextureReadback.Run(context);
         // Basis Universal 1.0.0 fixtures: 8x4 opaque red/blue halves, clamp mip chain, quality 75.
         foreach (string fixture in new[] { "Etc1S.ktx2", "UastcLdr4x4.ktx2" })
         {
@@ -23,6 +24,8 @@ internal static class TextureReadback
 #else
             string[] targets = ["bc1", "bc3"];
 #endif
+            if (context.Capabilities.QueryTextureFormat("etc2-rgb", 8, 4, 4).Support == FeatureSupport.Native)
+                targets = [.. targets, "etc1"];
             foreach (string target in targets)
             {
                 var (blocks, mips) = AssetBasisTexture.Transcode(bytes, target, opaque: true);

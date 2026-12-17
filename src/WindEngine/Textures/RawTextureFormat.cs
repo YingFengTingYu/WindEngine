@@ -46,6 +46,10 @@ namespace WindEngine.Textures
         RgbaAstc10x10 = 177,
         RgbaAstc12x10 = 178,
         RgbaAstc12x12 = 179,
+        RBc4 = 180,
+        RgBc5 = 181,
+        EacR11 = 182,
+        EacRg11 = 183,
     }
 
     public readonly record struct RawTextureFormatInfo(RawTextureFormat Format, string Name, bool IsCompressed, bool IsTiled, uint BytesPerPixel, uint BlockWidth, uint BlockHeight, uint BytesPerBlock, bool RequiresPowerOfTwo, uint MinimumBlockColumns, uint MinimumBlockRows)
@@ -167,10 +171,14 @@ namespace WindEngine.Textures
                 RawTextureFormat.RgbEtc1 => Compressed(ptxFormat, "ETC1", "etc1"),
                 RawTextureFormat.RgbEtc2 => Compressed(ptxFormat, "ETC2_RGB", "etc2-rgb"),
                 RawTextureFormat.RgbaEtc2Eac => Compressed(ptxFormat, "ETC2_RGBA_EAC", "etc2-rgba"),
+                RawTextureFormat.EacR11 => Compressed(ptxFormat, "EAC_R11", "eac-r11"),
+                RawTextureFormat.EacRg11 => Compressed(ptxFormat, "EAC_RG11", "eac-rg11"),
                 RawTextureFormat.RgbaBc1 => Compressed(ptxFormat, "BC1_RGBA", "bc1"),
                 RawTextureFormat.RgbBc1 => Compressed(ptxFormat, "BC1_RGB", "bc1"),
                 RawTextureFormat.RgbaBc2 => Compressed(ptxFormat, "BC2_RGBA", "bc2"),
                 RawTextureFormat.RgbaBc3 => Compressed(ptxFormat, "BC3_RGBA", "bc3"),
+                RawTextureFormat.RBc4 => Compressed(ptxFormat, "BC4_R", "bc4"),
+                RawTextureFormat.RgBc5 => Compressed(ptxFormat, "BC5_RG", "bc5"),
                 RawTextureFormat.RgbAtc => Compressed(ptxFormat, "ATITC_RGB", "atc-rgb"),
                 RawTextureFormat.RgbaAtcExplicit => Compressed(ptxFormat, "ATITC_RGBA_Explicit", "atc-rgba-explicit"),
                 RawTextureFormat.RgbaAtcInterpolate => Compressed(ptxFormat, "ATITC_RGBA_Interpolate", "atc-rgba-interpolated"),

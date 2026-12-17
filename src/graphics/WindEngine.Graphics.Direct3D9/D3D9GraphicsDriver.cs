@@ -8,8 +8,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 using WindEngine.Textures;
 using WindEngine.Textures.Decoding;
-using WindEngine.Textures.Formats;
-using WindEngine.Textures.Layout;
 using WindEngine.Textures.Pixels;
 using WindEngine.Graphics.Direct3D9.Bindings;
 using Format = WindEngine.Graphics.Direct3D9.Bindings.Format;
@@ -30,7 +28,7 @@ namespace WindEngine.Graphics.Direct3D9
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IAssetTextureMipLimit, IMultisampleRenderTargetDriver
     {
         private bool supportsTargets;
         private bool SeparateAlpha => (textureCaps.PrimitiveMiscCaps & 0x20000) != 0;
@@ -140,7 +138,8 @@ namespace WindEngine.Graphics.Direct3D9
             RenderDevice = new D3D9RenderDevice(this);
             CreateDevice();
             supportsTargets = D3D9Compat.SupportsFilteredTexture(direct3D.Handle, Format.A8R8G8B8, (uint)Usage.RenderTarget);
-            foreach (var format in new[] { Format.A8B8G8R8, Format.A8R8G8B8, Format.A4R4G4B4, Format.R5G6B5, Format.A1R5G5B5, Format.Dxt1, Format.Dxt3, Format.Dxt5 })
+            foreach (var format in new[] { Format.A8B8G8R8, Format.A8R8G8B8, Format.A4R4G4B4, Format.R5G6B5, Format.A1R5G5B5,
+                         Format.Dxt1, Format.Dxt3, Format.Dxt5, Format.Ati1, Format.Ati2 })
                 if (D3D9Compat.SupportsFilteredTexture(direct3D.Handle, format)) sampledFormats.Add(format);
         }
 
@@ -406,11 +405,15 @@ namespace WindEngine.Graphics.Direct3D9
         {
             "rgba8888" => Format.A8B8G8R8, "bgra8888" => Format.A8R8G8B8, "argb4444" => Format.A4R4G4B4,
             "argb1555" => Format.A1R5G5B5, "bc2" => Format.Dxt3,
-            "rgb565" => Format.R5G6B5, "bc1" => Format.Dxt1, "bc3" => Format.Dxt5, _ => Format.Unknown
+            "rgb565" => Format.R5G6B5, "bc1" => Format.Dxt1, "bc3" => Format.Dxt5,
+            "bc4" => Format.Ati1, "bc5" => Format.Ati2, _ => Format.Unknown
         };
 
         public int MaxAssetTextureWidth => (int)textureCaps.MaxTextureWidth;
         public int MaxAssetTextureHeight => (int)textureCaps.MaxTextureHeight;
+
+        int IAssetTextureMipLimit.GetMipLimit(string encoding, IReadOnlyList<AssetMip> mips)
+            => D3DLegacyTexture.GetMipLimit(encoding, mips);
 
         public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
         {
@@ -419,10 +422,11 @@ namespace WindEngine.Graphics.Direct3D9
             if (TextureLimits.Query(top.Width, top.Height).Support is FeatureSupport.Unsupported or FeatureSupport.Emulated)
                 return false;
             if (mips.Count > 1 && ((textureCaps.TextureCaps & 0x4000) == 0 || (textureCaps.TextureFilterCaps & 0x30000) == 0)) return false; // D3DPTEXTURECAPS_MIPMAP
+            if (!D3DLegacyTexture.SupportsLayout(encoding, mips, out bool compressed)) return false;
             if ((textureCaps.TextureCaps & RequirePow2) != 0 &&
                 (!System.Numerics.BitOperations.IsPow2((uint)top.Width) || !System.Numerics.BitOperations.IsPow2((uint)top.Height)) &&
-                (mips.Count > 1 || encoding is "bc1" or "bc2" or "bc3" || (textureCaps.TextureCaps & ConditionalNpot) == 0)) return false;
-            return encoding is not ("bc1" or "bc2" or "bc3") || ((top.Width | top.Height) & 3) == 0;
+                (mips.Count > 1 || compressed || (textureCaps.TextureCaps & ConditionalNpot) == 0)) return false;
+            return true;
         }
 
         public DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
@@ -440,15 +444,10 @@ namespace WindEngine.Graphics.Direct3D9
                 {
                     var mip = mips[i];
                     var source = data.Span.Slice(checked((int)mip.Offset), mip.Length);
-                    int rows = format is Format.Dxt1 or Format.Dxt3 or Format.Dxt5 ? (mip.Height + 3) / 4 : mip.Height;
-                    int pitch = TextureLayout.Pitch(encoding, mip.Width);
-                    if (mip.RowPitch != pitch || source.Length != checked(rows * pitch)) throw new InvalidDataException("Invalid D3D9 texture layout.");
                     var locked = resource.LockRectangle(i, LockFlags.None);
                     try
                     {
-                        if (locked.Pitch < pitch) throw new InvalidDataException("Invalid D3D9 locked pitch.");
-                        for (int row = 0; row < rows; row++)
-                            source.Slice(row * pitch, pitch).CopyTo(new Span<byte>((byte*)locked.DataPointer + row * locked.Pitch, pitch));
+                        D3DLegacyTexture.Upload(encoding, mip, source, (byte*)locked.DataPointer, locked.Pitch);
                     }
                     finally { resource.UnlockRectangle(i); }
                 }
@@ -490,7 +489,7 @@ namespace WindEngine.Graphics.Direct3D9
             }
 
             Flush();
-            if (texture.Format is Format.Dxt1 or Format.Dxt3 or Format.Dxt5 or Format.R5G6B5 or Format.A1R5G5B5)
+            if (texture.Format is Format.Dxt1 or Format.Dxt3 or Format.Dxt5 or Format.Ati1 or Format.Ati2 or Format.R5G6B5 or Format.A1R5G5B5)
             {
                 // Mutable sprite edits keep the existing image handle (and its atlas children).
                 // Promote once, preserving pixels outside a partial edit.
@@ -1453,7 +1452,10 @@ namespace WindEngine.Graphics.Direct3D9
                 u *= currentTexture.Width / (float)currentTexture.StorageWidth;
                 v *= currentTexture.Height / (float)currentTexture.StorageHeight;
             }
-            this.vertices[this.vertexCount++] = new D3D9Vertex(x, y, u, v, ToPackedD3DColor(color));
+            int diffuse = ToPackedD3DColor(color);
+            if (currentTexture != null && activeRenderEffectPass == null)
+                diffuse &= unchecked((int)D3DLegacyTexture.ColorMask((int)currentTexture.Format));
+            this.vertices[this.vertexCount++] = new D3D9Vertex(x, y, u, v, diffuse);
         }
 
         private void EnsureVertexCapacity(int requiredVertices, int requiredIndices = 0)
@@ -1853,6 +1855,7 @@ namespace WindEngine.Graphics.Direct3D9
             string encoding = texture.Format switch
             {
                 Format.Dxt1 => "bc1", Format.Dxt3 => "bc2", Format.Dxt5 => "bc3",
+                Format.Ati1 => "bc4", Format.Ati2 => "bc5",
                 Format.R5G6B5 => "rgb565", Format.A1R5G5B5 => "argb1555", Format.A4R4G4B4 => "argb4444",
                 Format.A8B8G8R8 => "rgba8888", Format.A8R8G8B8 => "bgra8888",
                 _ => throw new NotSupportedException($"Unsupported D3D9 texture format: {texture.Format}.")
@@ -1861,9 +1864,7 @@ namespace WindEngine.Graphics.Direct3D9
             DataRectangle locked = texture.Texture.LockRectangle(0, LockFlags.ReadOnly);
             try
             {
-                int rows = TextureFormatInfo.Get(encoding).Rows(height);
-                var source = new ReadOnlySpan<byte>((void*)locked.DataPointer, checked(locked.Pitch * rows));
-                TextureDecoder.DecodePitched(encoding, source, width, height, locked.Pitch, rgba);
+                D3DLegacyTexture.Read(encoding, width, height, (void*)locked.DataPointer, locked.Pitch, rgba);
             }
             finally
             {

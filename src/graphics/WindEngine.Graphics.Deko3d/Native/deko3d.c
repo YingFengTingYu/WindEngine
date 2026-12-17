@@ -255,6 +255,14 @@ static TextureFormat texture_format(uint32_t format)
         return (TextureFormat){DkImageFormat_RGBA_ASTC_12x10, 12, 10, 16, false};
     case 179:
         return (TextureFormat){DkImageFormat_RGBA_ASTC_12x12, 12, 12, 16, false};
+    case 180:
+        return (TextureFormat){DkImageFormat_R_BC4_Unorm, 4, 4, 8, false};
+    case 181:
+        return (TextureFormat){DkImageFormat_RG_BC5_Unorm, 4, 4, 16, false};
+    case 182:
+        return (TextureFormat){DkImageFormat_R_ETC2_Unorm, 4, 4, 8, false};
+    case 183:
+        return (TextureFormat){DkImageFormat_RG_ETC2_Unorm, 4, 4, 16, false};
     default:
         return (TextureFormat){0};
     }

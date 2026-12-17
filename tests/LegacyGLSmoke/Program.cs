@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.OpenGL.Bindings;
 using WindEngine.Graphics.Rendering;
+using WindEngine.Textures;
 
 internal sealed unsafe class Program : IGraphicsDriverHost
 {
@@ -23,14 +24,18 @@ internal sealed unsafe class Program : IGraphicsDriverHost
     [DllImport("libEGL", EntryPoint = "eglBindAPI")]
     private static extern int BindApi(uint api);
 
-    // Use the Common subset without exposing extensions. A desktop compatibility
-    // context can supply the entry points on systems without an EGL ES 1.x provider.
+    // Expose only individual DXT extensions for ES 1.1, and none for ES 1.0.
     private static bool simulate11;
     [UnmanagedCallersOnly]
     private static byte* SimulatedVersion(uint name)
     {
-        ReadOnlySpan<byte> value = name != (uint)StringName.Version ? "\0"u8 :
-            simulate11 ? "OpenGL ES-CM 1.1"u8 : "OpenGL ES-CM 1.0"u8;
+        ReadOnlySpan<byte> value = (StringName)name switch
+        {
+            StringName.Version => simulate11 ? "OpenGL ES-CM 1.1"u8 : "OpenGL ES-CM 1.0"u8,
+            StringName.Extensions when simulate11 =>
+                "GL_EXT_texture_compression_dxt1 GL_ANGLE_texture_compression_dxt3 GL_ANGLE_texture_compression_dxt5"u8,
+            _ => "\0"u8
+        };
         fixed (byte* bytes = value) return bytes;
     }
 
@@ -67,7 +72,8 @@ internal sealed unsafe class Program : IGraphicsDriverHost
             {
                 // Exercise client arrays and the CPU readback mirror even when Mesa exports extensions.
                 if (simulate && name == "glGetString") return (nint)(delegate* unmanaged<uint, byte*>)&SimulatedVersion;
-                if (minimum && (name.Contains("Buffer", StringComparison.OrdinalIgnoreCase) || name.Contains("Shader")))
+                if (minimum && (name.Contains("Buffer", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("Shader") || name == "glCompressedTexImage2D"))
                     return 0;
                 return EglNative.GetProcAddress(name);
             }
@@ -80,6 +86,32 @@ internal sealed unsafe class Program : IGraphicsDriverHost
                 throw new Exception("Minimum path was not selected.");
             if (es10 && render.Capabilities.QueryTexture(5, 3) != new TextureAllocation(FeatureSupport.Emulated, 8, 4))
                 throw new Exception("ES 1.0 requires POT texture padding.");
+            if (simulate11)
+            {
+                foreach (var format in new[] { "bc1", "bc2", "bc3" })
+                {
+                    var caps = render.Capabilities;
+                    var plan = caps.QueryTextureFormat(format, 8, 8, 4);
+                    if (minimum ? plan.Encoding != "rgba8888" : plan.Support != FeatureSupport.Native)
+                        throw new Exception($"Wrong ES 1.1 upload plan for {format}: {plan}");
+                    if (caps.QueryTextureFormat(format, 8, 8, 2).Levels != 1 ||
+                        caps.QueryTextureFormat(format, 12, 8).Support == FeatureSupport.Native)
+                        throw new Exception("Invalid fixed-function mip or NPOT support.");
+                }
+            }
+            if (!simulate)
+            {
+                var uploader = (IAssetTextureDriver)render.GraphicsDriver;
+                foreach (var format in new[] { "bc1", "bc2", "bc3", "etc1" })
+                {
+                    int bytes = format is "bc1" or "etc1" ? 8 : 16;
+                    AssetMip[] level = [new(4, 4, 0, bytes, bytes)];
+                    if (!uploader.SupportsAssetTexture(format, level)) continue;
+                    if (minimum) throw new Exception("Compressed upload entry point is absent.");
+                    using var image = uploader.CreateAssetTexture(format, level, new byte[bytes]);
+                    Console.WriteLine($"PASS native {format} upload");
+                }
+            }
             MemoryReadback.Run(render);
             LegacyReadback.Run(render);
             if (render.GraphicsDriver is OpenGLGraphicsDriver driver) driver.Present();

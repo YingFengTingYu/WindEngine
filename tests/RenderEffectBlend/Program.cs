@@ -10,8 +10,8 @@ using WindEngine.Resources;
 
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
 if (args.Contains("--legacy")) Environment.SetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION", "1");
-Action<RenderContext> checks = args.Contains("--memory") ? MemoryReadback.Run : args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
-    : args.Contains("--textures") ? TextureReadback.Run
+Action<RenderContext> checks = args.Contains("--memory") ? MemoryReadback.Run : args.Contains("--textures") ? TextureReadback.Run
+    : args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
     : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? ComputeReadback.Run : RunChecks;
 #if VISIONOS
 using var host = new WindEngine.Platforms.visionOS.VisionOSHost(

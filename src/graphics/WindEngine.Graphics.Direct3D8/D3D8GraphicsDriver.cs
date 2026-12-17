@@ -18,7 +18,7 @@ public sealed class D3D8CompatibilityOptions
 
 /// <summary>Windowed Direct3D 8 / 8.1 HAL renderer using pretransformed vertices and one texture stage.</summary>
 public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGraphicsDriver,
-    IGraphicsProfileSource, IGraphicsBudgetSource, IAssetTextureDriver
+    IGraphicsProfileSource, IGraphicsBudgetSource, IAssetTextureDriver, IAssetTextureMipLimit
 {
     private readonly IGraphicsDriverHost host;
     private readonly D3D8CompatibilityOptions options;
@@ -115,7 +115,7 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
             !pot ? FeatureSupport.Native : (caps.Texture & 0x100) != 0 && CanClamp
                 ? FeatureSupport.Limited : FeatureSupport.Emulated,
             (caps.Texture & 0x20) != 0, pot, caps.MaxAspect);
-        foreach (int format in new[] { Argb, Argb4444, Rgb565, Argb1555, Dxt1, Dxt3, Dxt5 })
+        foreach (int format in new[] { Argb, Argb4444, Rgb565, Argb1555, Dxt1, Dxt3, Dxt5, Ati1, Ati2 })
             if (Supports(api, displayFormat, 0, format) && !(options.Force16BitTextures && format == Argb))
                 formats.Add(format);
         if (!formats.Contains(Argb) && !formats.Contains(Argb4444))

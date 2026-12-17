@@ -38,7 +38,12 @@ try {
     </Project>
 "@ | Set-Content "$game/Game.csproj"
         'WindEngine package consumer' | Set-Content "$game/probe.txt"
-        "System.Console.WriteLine(typeof($package.$hostType).FullName);" | Set-Content "$game/Program.cs"
+        if ($Backend -eq 'SDL2') {
+            # Keep real SDL interop reachable during trimming, without opening a window during the test.
+            'using WindEngine.Hosts.SDL2; if (args.Length != 0) new SdlHost(SdlWindowOptions.ForGame("Probe", "wind-probe")).Dispose();' | Set-Content "$game/Program.cs"
+        } else {
+            "System.Console.WriteLine(typeof($package.$hostType).FullName);" | Set-Content "$game/Program.cs"
+        }
         & "$PSScriptRoot/publish-nativeaot.ps1" -Project "$game/Game.csproj" -Target $rid -PackageFeed $PackageFeed -OutputDirectory "$game/published"
         $binary = 'Game'
         $stream = [IO.File]::OpenRead("$game/published/$binary")
@@ -50,11 +55,8 @@ try {
             if (Test-Path "$game/published/Game.dll") { throw "$rid published a managed application." }
         } finally { $stream.Dispose() }
         if (@(Get-Content "$game/publish-hooks.txt").Count -ne 1) { throw "$rid ran Publish hooks more than once." }
-        if ($Backend -eq 'Linux' -and (Get-ChildItem "$game/published" -Recurse -File -Filter '*SDL*.so*')) {
+        if (Get-ChildItem "$game/published" -Recurse -File -Filter '*SDL*.so*') {
             throw "$rid unexpectedly bundled an SDL library."
-        }
-        if ($Backend -eq 'SDL2' -and !(Test-Path -LiteralPath "$game/published/libSDL2-2.0.so" -PathType Leaf)) {
-            throw "$rid did not publish the SDL2 shared library."
         }
         Write-Output "$Backend $rid verified"
     }

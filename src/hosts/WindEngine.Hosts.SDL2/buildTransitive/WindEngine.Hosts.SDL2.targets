@@ -1,5 +1,9 @@
 <Project>
     <PropertyGroup>
+        <!-- Keep non-AOT builds and unsupported RIDs dynamic. An explicit request still validates. -->
+        <WindEngineSdlStatic Condition="'$(WindEngineSdlStatic)' == '' And '$(PublishAot)' == 'true' And '$(RuntimeIdentifier)' != '' And
+            (Exists('$(MSBuildThisFileDirectory)../runtimes/$(RuntimeIdentifier)/static/WindEngineSDL2.lib') Or
+             Exists('$(MSBuildThisFileDirectory)../runtimes/$(RuntimeIdentifier)/static/libWindEngineSDL2.a'))">true</WindEngineSdlStatic>
         <_WindEngineSdlStaticRequested Condition="'$(WindEngineSdlStatic)' == 'true' Or '$(WindEngineSdlStaticLibrary)' != ''">true</_WindEngineSdlStaticRequested>
         <_WindEngineSdlStaticEnabled Condition="'$(_WindEngineSdlStaticRequested)' == 'true' And '$(PublishAot)' == 'true'">true</_WindEngineSdlStaticEnabled>
         <_WindEngineSdlStaticWindows Condition="$(RuntimeIdentifier.StartsWith('win-'))">true</_WindEngineSdlStaticWindows>

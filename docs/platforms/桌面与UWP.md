@@ -107,7 +107,7 @@ host.Run(services => new GameApp(services));
 dotnet publish Game.SDL2 -c Release -r linux-x64 -p:PublishAot=true -o dist/linux-x64
 ```
 
-为 NativeAOT 发布加上 `-p:WindEngineSdlStatic=true`，即可使用宿主包为目标 RID 内置的 SDL 2 静态库。发布时无需编译 SDL。可用 RID 和自备静态库参数见 [SDL 2 静态链接](../../build/native/README.md#sdl-2-静态链接nativeaot)。
+NativeAOT 发布默认使用宿主包为目标 RID 内置的 SDL 2 静态库。如需动态库，设置 `-p:WindEngineSdlStatic=false`。发布时无需编译 SDL。可用 RID 和自备静态库参数见 [SDL 2 静态链接](../../build/native/README.md#sdl-2-静态链接nativeaot)。
 
 在装有 Xcode 的 Mac 上发布时，Apple Silicon 使用 `osx-arm64`，Intel 使用 `osx-x64`。
 

@@ -51,7 +51,7 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --output typ
 
 ## SDL 2 静态链接（NativeAOT）
 
-预编译的 SDL 2 静态库保存在 `runtimes/<RID>/static/`，也随 `WindEngine.Hosts.SDL2` NuGet 包分发。仓库目前提供 Windows x86、x64、ARM64，macOS ARM64、x64，Linux glibc x64、ARM64、ARMv7，以及 Linux musl x64、ARM64。Linux RISC-V 64 和 LoongArch64 同时提供 glibc 和 musl 两种版本。使用 `WindEngineSdlStatic=true` 发布 NativeAOT 应用时，MSBuild 根据目标 RID 选择静态库。发布仍需对应的 NativeAOT 工具链。默认使用动态库。
+预编译的 SDL 2 静态库保存在 `runtimes/<RID>/static/`，也随 `WindEngine.Hosts.SDL2` NuGet 包分发。仓库目前提供 Windows x86、x64、ARM64，macOS ARM64、x64，Linux glibc x64、ARM64、ARMv7，以及 Linux musl x64、ARM64。Linux RISC-V 64 和 LoongArch64 同时提供 glibc 和 musl 两种版本。使用 `WindEngineSdlStatic=true` 发布 NativeAOT 应用时，MSBuild 根据目标 RID 选择静态库。发布仍需对应的 NativeAOT 工具链。NativeAOT 在提供对应静态库时默认静态链接。普通托管构建以及显式设置 `-p:WindEngineSdlStatic=false` 的发布使用动态库。
 
 ```powershell
 dotnet publish samples/Hello/hosts/Hello.SDL2 -c Release -r win-x64 -p:PublishAot=true -p:WindEngineSdlStatic=true

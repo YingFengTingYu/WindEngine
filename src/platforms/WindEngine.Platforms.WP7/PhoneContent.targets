@@ -19,7 +19,7 @@
                Text="Missing phone asset directory: $(WindEnginePhoneAssets)" />
         <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WindAssetFile.TargetPath)', '^wind-assets[/\\][a-zA-Z0-9_.-]+$'))"
                Text="Expected a flat wind-assets logical name: %(_WindAssetFile.TargetPath)" />
-        <Copy Condition="'$(WindEngineAppPlatform)' == 'wp7'" SourceFiles="$(_WindAppDir)WMAppManifest.xml" DestinationFolder="$(WindEnginePhoneStage)" />
+        <Copy Condition="'$(WindEngineAppPlatform)' == 'wp7'" SourceFiles="$(_WindAppDir)WMAppManifest.xml;@(WindEnginePhoneTitleFile)" DestinationFolder="$(WindEnginePhoneStage)" />
         <Copy Condition="'$(WindEngineAppIconPlatform)' == 'wp7' and '$(_WindHasAppIcon)' == 'true'" SourceFiles="@(_WindIconFile)" DestinationFolder="$(WindEnginePhoneStage)" />
         <Copy SourceFiles="@(_WindAssetFile)" DestinationFiles="@(_WindAssetFile->'$(WindEnginePhoneStage)/%(TargetPath)')" />
         <Error Condition="!Exists('$(WindEnginePhoneStage)/wind-assets/engine.catalog')" Text="Missing engine.catalog." />

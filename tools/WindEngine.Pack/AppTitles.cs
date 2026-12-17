@@ -28,7 +28,7 @@ internal static class AppTitles
     internal static string Lookup(Dictionary<string, string> titles, string locale)
     {
         if (titles.TryGetValue(locale, out var exact)) return exact;
-        if (locale is "zh-TW" or "zh-CN" &&
+        if (locale is "zh-TW" or "zh-CN" or "zh-HK" &&
             titles.TryGetValue(locale == "zh-CN" ? "zh-Hans" : "zh-Hant", out var script)) return script;
         return titles.GetValueOrDefault(locale.Split('-')[0]);
     }

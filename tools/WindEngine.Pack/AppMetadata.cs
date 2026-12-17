@@ -190,9 +190,10 @@ internal static class AppMetadata
             case "wp7":
                 var phone = element.Element("App");
                 phone.SetAttributeValue("ProductID", Guid.Parse(fields["productId"]).ToString("B").ToUpperInvariant());
-                phone.SetAttributeValue("Title", title);
+                if (titles.Count > 0) Save("wp7.list", PhoneTitles.Generate(root, title, titles));
+                phone.SetAttributeValue("Title", titles.Count == 0 ? title : "@AppResLib.dll,-100");
                 phone.SetAttributeValue("Version", fields["fourPartVersion"]);
-                foreach (var tile in phone.Descendants("Title")) tile.Value = title;
+                foreach (var tile in phone.Descendants("Title")) tile.Value = titles.Count == 0 ? title : "@AppResLib.dll,-200";
                 Save("WMAppManifest.xml", document.ToString());
                 break;
             case "tizen":

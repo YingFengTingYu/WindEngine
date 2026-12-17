@@ -72,10 +72,14 @@
             <TizenManifestFile Condition="'$(WindEngineAppPlatform)' == 'tizen'">$(_WindAppDir)tizen-manifest.xml</TizenManifestFile>
             <WindEngineWebIndex Condition="'$(WindEngineAppPlatform)' == 'web'">$(_WindAppDir)index.html</WindEngineWebIndex>
         </PropertyGroup>
+        <ReadLinesFromFile File="$(_WindAppDir)wp7.list" Condition="'$(WindEngineAppPlatform)' == 'wp7' and '@(WindEngineAppTitle)' != ''">
+            <Output TaskParameter="Lines" ItemName="_WindPhoneTitle" />
+        </ReadLinesFromFile>
         <ReadLinesFromFile File="$(_WindAppDir)web.list" Condition="'$(WindEngineAppPlatform)' == 'web'">
             <Output TaskParameter="Lines" ItemName="_WindWebMetadata" />
         </ReadLinesFromFile>
         <ItemGroup>
+            <WindEnginePhoneTitleFile Include="$(_WindAppDir)%(_WindPhoneTitle.Identity)" Condition="'@(_WindPhoneTitle)' != ''" />
             <Compile Include="$(_WindAppDir)AppInfo.g.cs" Condition="'$(WindEngineGenerateAppInfo)' == 'true'" />
             <None Include="$(_WindAppDir)application.info" Condition="'$(WindEngineAppPlatform)' == 'haiku'" TargetPath="haiku/application.info" CopyToPublishDirectory="PreserveNewest" />
             <WindEngineWebFile Include="$(_WindAppDir)%(_WindWebMetadata.Identity)" Link="%(_WindWebMetadata.Identity)" Condition="'@(_WindWebMetadata)' != ''" />

@@ -49,11 +49,26 @@ internal static class AppMetadataTests
             if (XElement.Load(FileAt("Package.appxmanifest")).Descendants(ns + "DisplayName").Single().Value != title)
                 throw new Exception("Untranslated UWP title must stay literal.");
 
-            Generate("wp7", "<Deployment><App><Tokens><Title/></Tokens></App></Deployment>");
+            const string deployment = "<Deployment><App><Tokens><Title/></Tokens></App></Deployment>";
+            Generate("wp7", deployment);
             var phone = XElement.Load(FileAt("WMAppManifest.xml")).Element("App");
-            if ((string)phone.Attribute("ProductID") != guid || phone.Descendants("Title").Single().Value != title ||
-                (string)phone.Attribute("Title") != title || (string)phone.Attribute("Version") != "2.3.4.5")
+            if ((string)phone.Attribute("ProductID") != guid || phone.Descendants("Title").Single().Value != "@AppResLib.dll,-200" ||
+                (string)phone.Attribute("Title") != "@AppResLib.dll,-100" || (string)phone.Attribute("Version") != "2.3.4.5")
                 throw new Exception("Unexpected phone metadata.");
+            foreach (var (suffix, text) in new[] { ("", title), (".0804.mui", "标题 & 测试"), (".0809.mui", "Game UK") })
+            {
+                string name = "AppResLib.dll" + suffix;
+                using var image = new System.Reflection.PortableExecutable.PEReader(File.OpenRead(FileAt(name)));
+                var section = image.GetSectionData(".rsrc").GetContent().AsSpan();
+                var value = System.Text.Encoding.Unicode.GetBytes(text);
+                int first = section.IndexOf(value);
+                if (!File.ReadAllLines(FileAt("wp7.list")).Contains(name) || image.HasMetadata ||
+                    image.PEHeaders.PEHeader.AddressOfEntryPoint != 0 || first < 0 || section[(first + value.Length)..].IndexOf(value) < 0)
+                    throw new Exception("Invalid phone shell resource " + name);
+            }
+            Generate("wp7", deployment, translated: false);
+            if ((string)XElement.Load(FileAt("WMAppManifest.xml")).Element("App").Attribute("Title") != title)
+                throw new Exception("Untranslated phone title must stay literal.");
 
             Generate("ios-legacy", "<plist><dict><key>CFBundleName</key><string>old</string></dict></plist>");
             if (XElement.Load(FileAt("zh.lproj/InfoPlist.strings")).Descendants("string").Count(x => x.Value == "标题 & 测试") != 2 ||

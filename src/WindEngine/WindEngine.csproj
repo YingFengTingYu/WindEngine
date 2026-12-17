@@ -7,6 +7,8 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Condition="'$(ILBackportTarget)' == 'wp7'" Include="../platforms/WindEngine.Platforms.WP7/Backport/PhoneMeshDriver.cs" Link="Backport/PhoneMeshDriver.cs" />
+        <!-- WP7 gets its shell icons from the XAP and has no Assembly.GetEntryAssembly API. -->
+        <Compile Condition="'$(ILBackportTarget)' == 'wp7'" Remove="App/DesktopAppIcon.cs" />
         <PackageReference Include="Markdig" Version="1.6.0" />
         <PackageReference Include="NLayer" Version="3.0.0" />
         <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />

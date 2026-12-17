@@ -101,6 +101,7 @@ def main():
     parser.add_argument('--asset', nargs=2, action='append', default=[], metavar=('SOURCE', 'TARGET'))
     parser.add_argument('--profile', type=Path)
     parser.add_argument('--entitlements', type=Path)
+    parser.add_argument('--localized-info', type=Path, action='append', default=[])
     args = parser.parse_args()
     info = plistlib.loads(args.info.read_bytes())
     executable = info['CFBundleExecutable']
@@ -126,6 +127,12 @@ def main():
             if any((args.assets / name).exists() for name in reserved):
                 parser.error('Bundle 资源目录不得覆盖程序、清单或签名文件。')
             shutil.copytree(args.assets, bundle, dirs_exist_ok=True)
+        for strings in args.localized_info:
+            destination = bundle / strings.parent.name / 'InfoPlist.strings'
+            destination.parent.mkdir(exist_ok=True)
+            if destination.exists():
+                parser.error(f'Duplicate localized InfoPlist: {destination}')
+            shutil.copyfile(strings, destination)
         if args.app_icons:
             stage_app_icons(args.app_icons, args.app_icon_name, bundle, info)
         for source, target in args.asset:

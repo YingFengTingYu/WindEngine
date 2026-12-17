@@ -19,6 +19,6 @@
             <_WindLegacyOptions Condition="'$(WindLegacyProvisioningProfile)' != ''">$(_WindLegacyOptions) --profile "$(WindLegacyProvisioningProfile)"</_WindLegacyOptions>
             <_WindLegacyOptions Condition="'$(WindLegacyEntitlements)' != ''">$(_WindLegacyOptions) --entitlements "$(WindLegacyEntitlements)"</_WindLegacyOptions>
         </PropertyGroup>
-        <Exec Command="&quot;$(WindPython)&quot; &quot;$(WindLegacyNativeRoot)publish.py&quot; &quot;$(MSBuildProjectFullPath)&quot; --runtime &quot;$(WindLegacyRuntimeRoot)&quot; --sdk &quot;$(WindLegacySdk)&quot; --arch &quot;$(WindLegacyArchitectures)&quot; --output &quot;$(WindLegacyOutput)&quot; --info &quot;$(_WindGeneratedLegacyInfoPlist)&quot; --sign &quot;$(WindLegacySigningIdentity)&quot; $(_WindLegacyOptions) $(_WindLegacyAppIconOptions) @(_WindAssetFile->'--asset &quot;%(FullPath)&quot; &quot;%(TargetPath)&quot;', ' ')" />
+        <Exec Command="&quot;$(WindPython)&quot; &quot;$(WindLegacyNativeRoot)publish.py&quot; &quot;$(MSBuildProjectFullPath)&quot; --runtime &quot;$(WindLegacyRuntimeRoot)&quot; --sdk &quot;$(WindLegacySdk)&quot; --arch &quot;$(WindLegacyArchitectures)&quot; --output &quot;$(WindLegacyOutput)&quot; --info &quot;$(_WindGeneratedLegacyInfoPlist)&quot; --sign &quot;$(WindLegacySigningIdentity)&quot; $(_WindLegacyOptions) $(_WindLegacyAppIconOptions) @(_WindLocalizedInfo->'--localized-info &quot;%(FullPath)&quot;', ' ') @(_WindAssetFile->'--asset &quot;%(FullPath)&quot; &quot;%(TargetPath)&quot;', ' ')" />
     </Target>
 </Project>

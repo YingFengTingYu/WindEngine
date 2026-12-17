@@ -43,6 +43,10 @@ internal static class InputChecks
         if (blocked || VitaInput.Filter(pad, ref blocked).Buttons == 0)
             throw new Exception("Button after release lost");
 
+        if (VitaInput.ScaleForce(3, 10, 100) != 0 || VitaInput.ScaleForce(55, 10, 100) != .5f ||
+            VitaInput.ScaleForce(120, 10, 100) != 1 || VitaInput.Orientation(default) != null ||
+            VitaInput.Orientation(new SceFQuaternion { w = 2 }) != System.Numerics.Quaternion.Identity)
+            throw new Exception("Motion and touch force");
         var keyboard = new VitaHid();
         var input = new VitaTextInput();
         input.StartTextInput(new TextInputState("", 0, 0, 32, default, default));

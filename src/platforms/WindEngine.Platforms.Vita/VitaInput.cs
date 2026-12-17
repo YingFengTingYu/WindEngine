@@ -6,7 +6,8 @@ global using System.Threading.Tasks;
 global using Vita;
 global using static Vita.Native;
 
-using System.Numerics;
+using SensorVector = System.Numerics.Vector3;
+using SensorQuaternion = System.Numerics.Quaternion;
 using WindEngine.Input;
 using static Vita.SceCtrlButtons;
 using Buttons = WindEngine.Input.InputGamePadButtons;
@@ -18,6 +19,9 @@ public enum VitaControllerBattery : byte
 {
     Empty, Level1, Level2, Level3, Level4, Level5, Charging = 0xee, Charged = 0xef
 }
+
+/// <summary>Acceleration in m/s² and native angular velocity and attitude in device coordinates.</summary>
+public readonly record struct VitaMotionSample(SensorVector Acceleration, SensorVector AngularVelocity, SensorQuaternion? Orientation);
 
 internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDisposable
 {
@@ -31,15 +35,19 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
         internal readonly List<InputTouch> Events = new(16);
         internal readonly bool Enabled;
         private bool ignoreContacts;
+        private readonly bool forceEnabled;
+        private readonly Dictionary<int, float> forces = new(8);
+        internal float? Force(int id) => forces.TryGetValue(id, out float force) ? force : null;
 
         internal void SuppressUntilReleased()
         {
             Events.Clear();
+            if (forceEnabled) forces.Clear();
             contacts.Clear();
             ignoreContacts = true;
         }
 
-        internal Panel(uint port, bool enable)
+        internal Panel(uint port, bool enable, bool force)
         {
             this.port = port;
             SceTouchPanelInfo panel;
@@ -50,11 +58,13 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
             info = panel;
             previous = state;
             Enabled = sceTouchSetSamplingState(port, SceTouchSamplingState.SCE_TOUCH_SAMPLING_STATE_START) >= 0;
+            forceEnabled = Enabled && force && info.maxForce > info.minForce && sceTouchEnableTouchForce(port) >= 0;
         }
 
         internal void Update(bool active)
         {
             Events.Clear();
+            if (forceEnabled) forces.Clear();
             if (!Enabled) return;
             if (!active)
             {
@@ -74,6 +84,7 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
             {
                 var point = data.report[i];
                 if (!seen.Add(point.id)) continue;
+                if (forceEnabled) forces[point.id] = ScaleForce(point.force, info.minForce, info.maxForce);
                 var position = new InputPoint(
                     Math.Clamp((point.x - info.minAaX) * 960f / (info.maxAaX + 1 - info.minAaX), 0, 959),
                     Math.Clamp((point.y - info.minAaY) * 544f / (info.maxAaY + 1 - info.minAaY), 0, 543));
@@ -90,6 +101,7 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
 
         public void Dispose()
         {
+            if (forceEnabled) sceTouchDisableTouchForce(port);
             if (Enabled) sceTouchSetSamplingState(port, previous);
         }
     }
@@ -98,7 +110,12 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
     private readonly bool motion, restoreMode;
     private readonly SceCtrlPadInputMode initialMode;
     private InputGamePadFrame frame;
-    private Vector3? gravity;
+    private GravityFilter gravity;
+    private readonly bool reportMotion, reportGravity;
+    internal VitaMotionSample? Motion { get; private set; }
+    internal float? TouchForce(int id, bool back) => (back ? rear : front).Force(id);
+    internal static float ScaleForce(int sample, int min, int max) =>
+        Math.Clamp((sample - min) / (float)(max - min), 0, 1);
     private readonly SceCtrlExternalInputMode[] devices = new SceCtrlExternalInputMode[4];
     private readonly bool[] motors = new bool[4];
     internal bool CircleConfirms { get; set; }
@@ -118,16 +135,18 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
     private readonly bool[] suppressed = new bool[4];
 
     internal VitaHid Hid { get; }
-    internal VitaInput(bool useMotion, bool rearTouch, bool enableHid)
+    internal VitaInput(VitaHostOptions options)
     {
-        if (enableHid) Hid = new();
+        reportGravity = options.EnableGravity;
+        reportMotion = options.EnableMotion;
+        if (options.EnableExternalHid) Hid = new();
         SceCtrlPadInputMode mode;
         restoreMode = sceCtrlGetSamplingMode(&mode) >= 0;
         initialMode = mode;
         sceCtrlSetSamplingMode(SceCtrlPadInputMode.SCE_CTRL_MODE_ANALOG);
-        front = new((uint)SceTouchPortType.SCE_TOUCH_PORT_FRONT, true);
-        rear = new((uint)SceTouchPortType.SCE_TOUCH_PORT_BACK, rearTouch);
-        motion = useMotion && sceMotionStartSampling() >= 0;
+        front = new((uint)SceTouchPortType.SCE_TOUCH_PORT_FRONT, true, options.EnableTouchForce);
+        rear = new((uint)SceTouchPortType.SCE_TOUCH_PORT_BACK, options.EnableRearTouch, options.EnableTouchForce);
+        motion = (reportGravity || reportMotion) && sceMotionStartSampling() >= 0;
     }
 
     public int? MaximumTouchCount => front.Enabled ? 6 : 0;
@@ -142,7 +161,7 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
     public InputGamePadFrame GetGamePads() => frame;
     public IReadOnlyList<InputTouch> GetTouchState() => front.Events;
     internal IReadOnlyList<InputTouch> RearTouches => rear.Events;
-    public Vector3? GetGravity() => gravity;
+    public SensorVector? GetGravity() => gravity.Value;
     public bool SupportsGamepadVibration => Array.IndexOf(motors, true) >= 0;
     public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) =>
         state.IsConnected && (uint)state.DeviceId < 4 ? Describe(devices[state.DeviceId]) : default;
@@ -252,13 +271,7 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
         Hid?.Update(active);
         front.Update(active);
         rear.Update(active);
-        gravity = null;
-        SceMotionSensorState sensor;
-        if (motion && active && sceMotionGetSensorState(&sensor, 1) >= 0)
-        {
-            var a = sensor.accelerometer;
-            gravity = new Vector3(a.x, a.y, a.z) * 9.80665f;
-        }
+        if (motion) UpdateMotion(active);
         SceCtrlPortInfo info = default;
         bool known = active && sceCtrlGetControllerPortInfo(&info) >= 0;
         frame = default;
@@ -274,6 +287,34 @@ internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDispo
             if (active && (i == 0 || external))
                 frame[i] = Filter(ReadPad(i, ports[i], external), ref suppressed[i]);
         }
+    }
+
+    private void UpdateMotion(bool active)
+    {
+        Motion = null;
+        SceMotionSensorState sensor = default;
+        if (!active || sceMotionGetSensorState(&sensor, 1) < 0)
+        {
+            gravity = default;
+            return;
+        }
+        var a = sensor.accelerometer;
+        var acceleration = new SensorVector(a.x, a.y, a.z) * InputDispatcher.StandardGravity;
+        if (reportGravity) gravity.Update(acceleration, Environment.TickCount64 / 1000d, fused: false);
+        if (!reportMotion) return;
+        var g = sensor.gyro;
+        var velocity = new SensorVector(g.x, g.y, g.z);
+        if (!float.IsFinite(acceleration.LengthSquared()) || !float.IsFinite(velocity.LengthSquared())) return;
+        SceMotionState state = default;
+        SensorQuaternion? orientation = sceMotionGetState(&state) >= 0 ? Orientation(state.deviceQuat) : null;
+        Motion = new(acceleration, velocity, orientation);
+    }
+
+    internal static SensorQuaternion? Orientation(SceFQuaternion value)
+    {
+        var q = new SensorQuaternion(value.x, value.y, value.z, value.w);
+        float length = q.LengthSquared();
+        return float.IsFinite(length) && length > 1e-8f ? SensorQuaternion.Normalize(q) : null;
     }
 
     private void StopVibration()

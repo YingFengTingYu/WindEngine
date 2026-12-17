@@ -24,7 +24,7 @@ try
     using var host = new VitaHost(services => new Probe(services), new()
     {
         GraphicsBackend = GraphicsBackend.Gxm,
-        EnableExternalHid = true, EnableRearTouch = true, EnableGravity = true
+        EnableExternalHid = true, EnableRearTouch = true, EnableGravity = true, EnableMotion = true, EnableTouchForce = true
     }, drivers: drivers);
     try
     {

@@ -313,3 +313,9 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 ### Vita 系统确认键和手柄信息
 
 使用 11.0.1-dev.2，$exe 指向独立 portable Vita3K。执行 `dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"`，WIND00002 校验通过、退出 0。宿主启动与恢复时读取系统确认键。仅 UI 路由采用这一设置，原始手柄状态和键盘映射不变。自绘菜单可读取 `VitaHost.CircleConfirms`。内置手柄及 DS3、DS4 的名称与按键掩码通过 GetGamepadCapabilities 提供。`GetControllerBattery(slot)` 按需查询外接设备，返回 0–5 档、充电中、已充满或 null。注入测试覆盖两种确认键、双键同按、能力与电量解码，未连接实体手柄。
+
+### 体感和触摸力度
+
+`EnableGravity` 使用引擎低通滤波，失焦时重置。单独打开 `EnableMotion` 可从 `VitaHost.Motion` 读取加速度、角速度和可空的设备姿态。开启 `EnableTouchForce` 后用 `GetTouchForce(id, rear)` 查询当前触点，背板还需要 `EnableRearTouch`。缺失读数返回 null。
+
+`dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 在 Vita3K 退出 0，覆盖力度边界、四元数校验、采样开关和存档重开。力度、方向和噪声仍需实机标定。Vita3K 4661 报告 AppUtil 初始化与关闭、AppMgr 系统事件和 HID 枚举未实现，不能据此确认挂起恢复或外设行为。

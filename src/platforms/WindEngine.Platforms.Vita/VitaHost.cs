@@ -25,6 +25,8 @@ public sealed record VitaHostOptions
     public Action<ReadOnlySpan<short>> AudioSubmitted { get; init; }
     public bool EnableExternalHid { get; init; }
     public bool EnableGravity { get; init; }
+    public bool EnableMotion { get; init; }
+    public bool EnableTouchForce { get; init; }
     /// <summary>Optional render-thread observer after EndFrame, before display swap.</summary>
     public Action<IGraphicsDriver> BeforePresent { get; init; }
     public bool EnableRearTouch { get; init; }
@@ -54,6 +56,9 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     public bool IsFullScreen => true;
     public bool IsRenderThread => loop.CheckAccess();
     public IReadOnlyList<InputTouch> RearTouches => input.RearTouches;
+    public VitaMotionSample? Motion => input.Motion;
+    /// <summary>Current force in [0,1] for a contact on the selected panel, or null if unavailable.</summary>
+    public float? GetTouchForce(int id, bool rear = false) => input.TouchForce(id, rear);
     public bool CircleConfirms => input.CircleConfirms;
     /// <summary>External controller slot 0–3. Returns null for the handheld or when unavailable.</summary>
     public VitaControllerBattery? GetControllerBattery(int slot) => input.Battery(slot);
@@ -82,7 +87,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
                 ContentHttpClient = http
             };
             loop.SetWakeCallback(() => wake.Set());
-            input = new VitaInput(Options.EnableGravity, Options.EnableRearTouch, Options.EnableExternalHid);
+            input = new VitaInput(Options);
             RefreshConfirmButton();
             textInput.HasKeyboard = () => input.Hid?.KeyboardUsed == true;
             backend = (drivers ?? VitaGraphicsDrivers.CreateDefault()).Create(this, Options.GraphicsBackend);

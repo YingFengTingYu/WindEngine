@@ -1,0 +1,10 @@
+<Project>
+    <PropertyGroup>
+        <SampleGame>UiGallery</SampleGame>
+        <ApplicationTitle>WindEngine UI Gallery</ApplicationTitle>
+        <ApplicationId>org.windengine.uigallery</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'visionos'">$(ApplicationId).visionos</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(ApplicationId).legacy</ApplicationId>
+    </PropertyGroup>
+    <Import Project="../SampleApplication.props" />
+</Project>

@@ -1,0 +1,13 @@
+<Project>
+    <PropertyGroup>
+        <SampleGame>Hello</SampleGame>
+        <ApplicationTitle>WindEngine Hello</ApplicationTitle>
+        <ApplicationId>org.windengine.hello</ApplicationId>
+        <!-- Preserve existing per-user data directories on desktop. -->
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'linux' or '$(WindEngineAppPlatform)' == 'netbsd' or '$(WindEngineAppPlatform)' == 'freebsd'">windengine.hello</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'haiku'">windengine-hello</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'visionos'">$(ApplicationId).visionos</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(ApplicationId).legacy</ApplicationId>
+    </PropertyGroup>
+    <Import Project="../SampleApplication.props" />
+</Project>

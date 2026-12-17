@@ -1,0 +1,10 @@
+<Project>
+    <PropertyGroup>
+        <SampleGame>ComputeShader</SampleGame>
+        <ApplicationTitle>WindEngine Compute Contours</ApplicationTitle>
+        <ApplicationId>org.windengine.computeshader</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'visionos'">$(ApplicationId).visionos</ApplicationId>
+        <ApplicationId Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(ApplicationId).legacy</ApplicationId>
+    </PropertyGroup>
+    <Import Project="../SampleApplication.props" />
+</Project>

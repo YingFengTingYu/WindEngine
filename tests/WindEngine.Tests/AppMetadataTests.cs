@@ -70,6 +70,27 @@ internal static class AppMetadataTests
             if ((string)XElement.Load(FileAt("WMAppManifest.xml")).Element("App").Attribute("Title") != title)
                 throw new Exception("Untranslated phone title must stay literal.");
 
+            var control = new byte[0x4000];
+            control[0x200] = 42; // author
+            control[0x302C] = 1; // existing language flag
+            control[0x3060] = 55; // display version
+            var labels = AppTitles.Read(AppMetadata.Settings(FileAt("settings")));
+            labels.Add("zh", "中文");
+            labels.Add("zh-Hant", "繁體");
+            labels.Add("en-GB", "UK");
+            AppTitles.LocalizeNacp(control, labels);
+            string Name(int slot) => System.Text.Encoding.UTF8.GetString(control, slot * 0x300,
+                Array.IndexOf(control, (byte)0, slot * 0x300) - slot * 0x300);
+            if (Name(0) != "" || Name(1) != "UK" || Name(13) != "繁體" || Name(14) != "中文" ||
+                control[0x302C] != 3 || control[0x302D] != 0x60 || control[0x200] != 42 || control[0x3060] != 55)
+                throw new Exception("Invalid Switch title slots, flags or metadata.");
+            try
+            {
+                AppTitles.LocalizeNacp(control, new() { ["en"] = new string('界', 171) });
+                throw new Exception("Oversized Switch name was accepted.");
+            }
+            catch (InvalidDataException) { }
+
             Generate("ios-legacy", "<plist><dict><key>CFBundleName</key><string>old</string></dict></plist>");
             if (XElement.Load(FileAt("zh.lproj/InfoPlist.strings")).Descendants("string").Count(x => x.Value == "标题 & 测试") != 2 ||
                 !File.Exists(FileAt("en-GB.lproj/InfoPlist.strings"))) throw new Exception("Invalid localized bundle title.");

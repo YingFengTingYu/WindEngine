@@ -104,6 +104,16 @@ namespace WindEngine.Build
     {
         internal static int Main(string[] args)
         {
+            if (args is ["nsp-config", var work, var titleSettings, var packer])
+            {
+                try { SwitchNsp.Prepare(work, titleSettings, packer); return 0; }
+                catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+            }
+            if (args is ["--nspdir", _, ..])
+            {
+                try { return SwitchNsp.Pack(args); }
+                catch (Exception) { Console.Error.WriteLine("Failed to localize or pack the staged NSP."); return 1; }
+            }
             if (args is ["publish-content", var list, var destination])
             {
                 try { PortableContent.BuildFromPublishList(list, destination); return 0; }

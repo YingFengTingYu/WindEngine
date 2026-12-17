@@ -36,8 +36,6 @@ internal static class AppTitles
     // libnx nacp.c maps system languages to 16 UTF-8 name/author slots.
     internal static void LocalizeNro(string settings, string package)
     {
-        string[] locales = ["en-US", "en-GB", "ja", "fr", "de", "es-419", "es", "it", "nl", "fr-CA",
-            "pt-PT", "ru", "ko", "zh-TW", "zh-CN", "pt-BR"];
         var titles = Read(AppMetadata.Settings(settings));
         using var file = File.Open(package, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         using var reader = new BinaryReader(file);
@@ -53,6 +51,16 @@ internal static class AppTitles
             throw new InvalidDataException("Invalid NRO control metadata.");
         file.Position = nacp;
         byte[] control = reader.ReadBytes(0x4000);
+        LocalizeNacp(control, titles);
+        file.Position = nacp;
+        file.Write(control);
+    }
+
+    internal static void LocalizeNacp(byte[] control, Dictionary<string, string> titles)
+    {
+        if (control.Length != 0x4000) throw new InvalidDataException("Invalid Switch control metadata.");
+        string[] locales = ["en-US", "en-GB", "ja", "fr", "de", "es-419", "es", "it", "nl", "fr-CA",
+            "pt-PT", "ru", "ko", "zh-TW", "zh-CN", "pt-BR"];
         for (int i = 0; i < locales.Length; i++)
         {
             string text = Lookup(titles, locales[i]);
@@ -64,8 +72,6 @@ internal static class AppTitles
             Encoding.UTF8.GetBytes(text, name);
             control[0x302C + i / 8] |= (byte)(1 << (i % 8)); // supported_language_flag
         }
-        file.Position = nacp;
-        file.Write(control);
     }
 
     internal static string Source(string fallback, Dictionary<string, string> titles)

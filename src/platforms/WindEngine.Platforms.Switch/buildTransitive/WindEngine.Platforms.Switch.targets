@@ -1,4 +1,4 @@
-<Project>
+<Project TreatAsLocalProperty="WindSwitchNspPacker">
     <PropertyGroup>
         <WindSwitchNativeRoot>$(MSBuildThisFileDirectory)../native/</WindSwitchNativeRoot>
         <WindSwitchUserSaveBytes Condition="'$(WindSwitchUserSaveBytes)' == ''">1048576</WindSwitchUserSaveBytes>
@@ -44,9 +44,26 @@
             <NativeObject>@$(_WindObjects)/link.rsp</NativeObject>
         </PropertyGroup>
     </Target>
+    <!-- The Windows libnx SDK invokes this executable in native/libnx/nsp-* before sealing the NSP. -->
+    <Target Name="WindSwitchPrepareNspTitles" BeforeTargets="LinkNative" DependsOnTargets="WindEngineApplicationMetadata"
+            Condition="'$(WindEngineAppPlatform)' == 'switch' and '$(LibnxFormat)' == 'Nsp' and '@(WindEngineAppTitle)' != ''">
+        <PropertyGroup>
+            <_WindOriginalPacker>$(WindSwitchNspPacker)</_WindOriginalPacker>
+            <_WindNspWork>$([System.IO.Path]::GetDirectoryName('$(NativeBinary)'))/libnx</_WindNspWork>
+            <_WindNspTool Condition="'$(WindSwitchNspPacker)' == ''">hacbrewpack.exe</_WindNspTool>
+            <_WindNspTool Condition="'$(WindSwitchNspPacker)' != ''">$(WindSwitchNspPacker)</_WindNspTool>
+            <WindSwitchNspPacker>$([System.IO.Path]::ChangeExtension('$(WindEnginePackDll)', '.exe'))</WindSwitchNspPacker>
+        </PropertyGroup>
+        <Error Condition="!Exists('$(WindSwitchNspPacker)')" Text="Localized NSP packaging requires the Windows build of WindEngine.Build." />
+        <Exec Command="&quot;$(WindSwitchNspPacker)&quot; nsp-config &quot;$(_WindNspWork)&quot; &quot;$(_WindAppDir)settings&quot; &quot;$(_WindNspTool)&quot;" />
+        <ItemGroup>
+            <FileWrites Include="$(_WindNspWork)/wind-nsp.json" />
+        </ItemGroup>
+    </Target>
     <Target Name="WindSwitchRestoreNativeObject" AfterTargets="LinkNative" Condition="'$(_WindManagedObject)' != ''">
         <PropertyGroup>
             <NativeObject>$(_WindManagedObject)</NativeObject>
+            <WindSwitchNspPacker Condition="'$(_WindNspWork)' != ''">$(_WindOriginalPacker)</WindSwitchNspPacker>
         </PropertyGroup>
     </Target>
 </Project>

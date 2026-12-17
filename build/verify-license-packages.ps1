@@ -8,6 +8,14 @@ if (!$Version) {
 $multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
 $portablePlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'portable-platform-packages.txt')
 $classicMonoPlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'classic-mono-platform-packages.txt')
+# Workload TFMs can contain the normalized SDK platform version (e.g. vita1.0).
+$specialFrameworks = @{
+    'WindEngine.Graphics.Gxm' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
+    'WindEngine.Platforms.Vita' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
+    'WindEngine.Platforms.Switch' = 'net11\.0-libnx(?:\d+(?:\.\d+)*)?'
+    'WindEngine.Platforms.visionOS' = 'net11\.0'
+    'WindEngine.Platforms.Tizen' = 'net8\.0-tizen10\.0'
+}
 $manifest = Get-Content (Join-Path $repoRoot 'licenses/packages.json') -Raw | ConvertFrom-Json -AsHashtable
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $packages = @(Get-ChildItem (Join-Path $repoRoot "artifacts/packages/*.$Version.nupkg") -Exclude "ManagedILInterpreter.$Version.nupkg")
@@ -48,6 +56,13 @@ foreach ($package in $packages) {
                 throw "$name changed license $($entry.FullName)."
             }
         }
+        if ($specialFrameworks.ContainsKey($name)) {
+            $pattern = '^lib/' + $specialFrameworks[$name] + '/' + [regex]::Escape($name) + '\.dll$'
+            $assemblies = @($archive.Entries | Where-Object { $_.FullName -match '^lib/.+\.dll$' })
+            if ($assemblies.Count -ne 1 -or $assemblies[0].FullName -cnotmatch $pattern) {
+                throw "Unexpected framework or missing assembly in $name (expected $pattern)"
+            }
+        }
         if ($name -in $multiTargetPackages) {
             foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
                 if (!$archive.GetEntry("lib/$framework/$name.dll")) {
@@ -76,6 +91,7 @@ foreach ($package in $packages) {
         }
         foreach ($entry in $archive.Entries) {
             if ($entry.FullName -match '^lib/net(?!10\.)' -and
+                !($specialFrameworks.ContainsKey($name) -and $entry.FullName -cmatch ('^lib/' + $specialFrameworks[$name] + '/')) -and
                 !($name -in $multiTargetPackages -and $entry.FullName -cmatch '^lib/(?:net8\.0|netstandard2\.1)/') -and
                 !(($name -in $portablePlatformPackages -or $name -in $classicMonoPlatformPackages) -and $entry.FullName -cmatch '^lib/netstandard2\.1/')) {
                 throw "Unexpected library target in $name : $($entry.FullName)"

@@ -9,11 +9,15 @@
         <IsPackable>false</IsPackable>
         <WindUwpPublish>true</WindUwpPublish>
         <WindUwpManifest>$(MSBuildProjectDirectory)/Package.appxmanifest</WindUwpManifest>
-        <WindUwpAssets>$(MSBuildProjectDirectory)/Assets</WindUwpAssets>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/ComputeShader.Client/ComputeShader.Client.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Uwp/WindEngine.Platforms.Uwp.csproj" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Uwp/buildTransitive/WindEngine.Platforms.Uwp.targets" />
+    <PropertyGroup>
+        <WindEngineAppPlatform>uwp</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

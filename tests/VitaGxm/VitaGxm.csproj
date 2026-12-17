@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0-vita</TargetFramework>
+        <VitaTitleId>WIND00001</VitaTitleId>
+        <VitaTitle>Wind GXM</VitaTitle>
+        <DefineConstants Condition="'$(GxmMemoryStress)' == 'true'">$(DefineConstants);GXM_MEMORY_STRESS</DefineConstants>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(GxmBenchmarkVersion)' != ''">
+        <Compile Remove="Program.cs;TextureUploads.cs" />
+        <PackageReference Include="WindEngine.Graphics.Gxm" Version="$(GxmBenchmarkVersion)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(GxmBenchmarkVersion)' == ''">
+        <Compile Remove="SceneTiming.cs" />
+        <EmbeddedResource Include="../VitaShaders/Sprite.windfx" LogicalName="Sprite.windfx" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Gxm/WindEngine.Graphics.Gxm.csproj" />
+    </ItemGroup>
+</Project>

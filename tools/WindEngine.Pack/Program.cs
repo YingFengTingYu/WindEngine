@@ -187,7 +187,7 @@ namespace WindEngine.Build
 
             if (args.Length < 3 || args[0] != "bundle")
             {
-                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>]");
+                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d]");
                 return 2;
             }
 
@@ -207,7 +207,8 @@ namespace WindEngine.Build
                 if (maxTextureSize is < 4 or > 4096 || !System.Numerics.BitOperations.IsPow2((uint)maxTextureSize))
                     throw new InvalidDataException("maxTextureSize must be a power of two between 4 and 4096.");
                 registry.Register(new BundleImageCompiler(textureFormat, maxTextureSize));
-                registry.Register(new RenderEffectCompiler());
+                var effects = new RenderEffectCompiler();
+                registry.Register(effects);
                 registry.Register(new PassthroughCompiler("wind.sound", "global::WindEngine.Audio.Playback.SoundClip"));
                 registry.Register(new PassthroughCompiler("wind.music", "global::WindEngine.Audio.Playback.MusicTrack"));
                 registry.Register(new PassthroughCompiler(VideoClipLoader.ResourceType, "global::WindEngine.Video.VideoClip"));
@@ -222,6 +223,13 @@ namespace WindEngine.Build
                     if (args[i] == "--code")
                     {
                         codePath = Path.GetFullPath(args[i + 1]);
+                        continue;
+                    }
+
+                    if (args[i] == "--effect-target")
+                    {
+                        if (effects.Target != null) throw new ArgumentException("Duplicate --effect-target.");
+                        effects.Target = args[i + 1];
                         continue;
                     }
 

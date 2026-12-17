@@ -1,4 +1,5 @@
 using Slangc.NET;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
@@ -6,6 +7,114 @@ namespace WindEngine.Build.Shaders
 {
     internal sealed partial class WindFxResourceCompiler
     {
+        private sealed class Deko3dTarget() : NativeTarget("deko3d", "dksh", "slang-uam", "glsl")
+        {
+            internal override WindFxTargetDescriptor DefaultDescriptor()
+            {
+                var target = base.DefaultDescriptor();
+                target.Profile = "maxwell";
+                return target;
+            }
+
+            internal override WindFxTargetDescriptor? ComputeTarget(WindFxTargetDescriptor source)
+            {
+                uint minimum = Math.Max(1u, source.MinimumApiVersion);
+                if (source.MaximumApiVersion != 0 && source.MaximumApiVersion < minimum) return null;
+                var target = DefaultDescriptor();
+                target.Target = SlangTarget;
+                target.CompileProfile = target.Profile;
+                target.MinimumApiVersion = minimum;
+                target.MaximumApiVersion = source.MaximumApiVersion;
+                target.Arguments = source.Arguments;
+                return target;
+            }
+
+            internal override void Validate(WindFxTargetDescriptor target, WindFxSourceDescriptor descriptor)
+            {
+                if (!MatchesBackend(target.Backend) || !Format.Equals(target.Format, StringComparison.OrdinalIgnoreCase)
+                    || target.CodeKind != WindFxShaderCodeKind.Binary || !target.Profile.Equals("maxwell", StringComparison.OrdinalIgnoreCase)
+                    || !string.IsNullOrWhiteSpace(target.VertexSource) || !string.IsNullOrWhiteSpace(target.FragmentSource))
+                    throw new InvalidDataException("slang-uam requires Backend=deko3d, Format=dksh, CodeKind=Binary, Profile=maxwell and the shared Slang Source (no VertexSource/FragmentSource).");
+            }
+
+            internal override IReadOnlyList<WindFxShaderParameter> Reflect(SlangReflection reflection,
+                IReadOnlyList<WindFxSourceParameter> parameters) => ConvertDeko3dParameters(reflection, parameters);
+
+            internal override byte[] Compile(byte[] input, WindFxShaderStage stage, WindFxSourceDescriptor descriptor, ref string entryPoint)
+            {
+                entryPoint = "main";
+                return CompileUamShader(input, stage);
+            }
+
+            internal override void ValidateBinary(ReadOnlySpan<byte> code, WindFxShaderStage stage, string file)
+            {
+                if (!code.StartsWith("DKSH"u8)) throw new InvalidDataException($"Invalid DKSH header in {file}");
+            }
+        }
+
+        private static byte[] CompileUamShader(byte[] source, WindFxShaderStage stage)
+        {
+            string temporaryDirectory = Path.Combine(Path.GetTempPath(), "windengine-windfx-uam-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temporaryDirectory);
+            string outputPath = Path.Combine(temporaryDirectory, "shader.dksh");
+            try
+            {
+                File.WriteAllBytes(Path.Combine(temporaryDirectory, "shader.glsl"), source);
+                string executable = Path.Combine(temporaryDirectory, "uam.exe");
+                using (Stream embedded = typeof(WindFxResourceCompiler).Assembly.GetManifestResourceStream("WindEngine.WindFX.uam.exe") ?? throw new InvalidOperationException("The embedded UAM compiler is missing."))
+                {
+                    using (FileStream output = File.Create(executable))
+                    {
+                        embedded.CopyTo(output);
+                    }
+                }
+
+                ProcessStartInfo start = new(executable)
+                {
+                    WorkingDirectory = temporaryDirectory,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                foreach (string argument in new[]
+                {
+                    "-s",
+                    stage switch { WindFxShaderStage.Compute => "comp", WindFxShaderStage.Vertex => "vert", _ => "frag" },
+                    "-o",
+                    "shader.dksh",
+                    "shader.glsl"
+                }
+
+                )
+                {
+                    start.ArgumentList.Add(argument);
+                }
+
+                using Process process = Process.Start(start) ?? throw new InvalidOperationException("Could not start UAM 1.1.0.");
+                Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+                Task<string> stderr = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(120000))
+                {
+                    process.Kill(true);
+                    process.WaitForExit();
+                    throw new TimeoutException("UAM compilation timed out.");
+                }
+
+                Task.WaitAll(stdout, stderr);
+                if (process.ExitCode != 0 || !File.Exists(outputPath))
+                {
+                    throw new InvalidDataException($"UAM failed ({process.ExitCode}): {stdout.Result}\n{stderr.Result}");
+                }
+
+                return File.ReadAllBytes(outputPath);
+            }
+            finally
+            {
+                Directory.Delete(temporaryDirectory, true);
+            }
+        }
+
         private static IReadOnlyList<WindFxShaderParameter> ConvertDeko3dParameters(SlangReflection reflection, IReadOnlyList<WindFxSourceParameter> declarations)
         {
             using JsonDocument json = JsonDocument.Parse(reflection.Json);

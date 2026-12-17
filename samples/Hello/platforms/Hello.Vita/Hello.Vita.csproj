@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0-vita</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <VitaTitleId>WIND00003</VitaTitleId>
+        <VitaTitle>WindEngine Hello</VitaTitle>
+        <VitaNativeHeapMiB>64</VitaNativeHeapMiB>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Vita/WindEngine.Platforms.Vita.csproj" />
+        <ProjectReference Include="../../src/Hello.Client/Hello.Client.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Vita/buildTransitive/WindEngine.Platforms.Vita.targets" />
+</Project>

@@ -97,6 +97,9 @@ namespace WindEngine.Build
                         }
                         """);
                     break;
+                case "vita":
+                    files.Write(name + ".png", path => WriteVitaIcon(path, ResizePixels(flat, 128, 128)));
+                    break;
                 case "switch":
                     files.Write(name + ".jpg", path =>
                     {

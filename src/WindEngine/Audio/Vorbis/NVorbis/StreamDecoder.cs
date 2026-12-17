@@ -332,7 +332,7 @@ namespace NVorbis
         /// <remarks>The data populated into <paramref name = "buffer"/> is interleaved by channel in normal PCM fashion: Left, Right, Left, Right, Left, Right</remarks>
         public int Read(Span<float> buffer, int offset, int count)
         {
-            if (buffer == null)
+            if (buffer == Span<float>.Empty)
             {
                 throw new ArgumentNullException(nameof(buffer));
             }

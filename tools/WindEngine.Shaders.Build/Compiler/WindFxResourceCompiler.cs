@@ -24,6 +24,10 @@ namespace WindEngine.Build.Shaders
             AppendHashValue(hash, CompilerSchemaVersion, Encoding.UTF8.GetBytes(CompilerSchemaVersion));
             if (descriptor.Techniques.Any(technique => technique.Passes.Any(pass => pass.IsCompute)))
                 AppendHashValue(hash, "compute", "3"u8);
+            if (SelectedTarget != null) AppendHashValue(hash, "target", Encoding.UTF8.GetBytes(SelectedTarget.Backend));
+            foreach (var native in NativeTargets)
+                if (native.CacheVersion is { } version && descriptor.Targets.Any(t => native.MatchesCompiler(t.Compiler)))
+                    AppendHashValue(hash, native.Compiler, Encoding.UTF8.GetBytes(version));
             AppendHashValue(hash, "descriptor", NormalizeTextForHash(descriptorBytes));
             foreach ((string path, byte[] data) in dependencies)
             {
@@ -40,8 +44,9 @@ namespace WindEngine.Build.Shaders
                 throw new PlatformNotSupportedException("WindFX source compilation is only enabled on Windows. Generate and commit the .windfx resource on Windows first.");
             }
 
-            NativeShaderLibraries.EnsureLoaded();
             WindFxSourceDescriptor descriptor = ReadDescriptor(descriptorPath, out _);
+            if (descriptor.Targets.Any(t => !t.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase)))
+                NativeShaderLibraries.EnsureLoaded();
             ValidateDescriptor(descriptor, descriptorPath);
             string descriptorDirectory = GetParentPath(descriptorPath);
             List<WindFxTechnique> techniques = [];
@@ -86,6 +91,7 @@ namespace WindEngine.Build.Shaders
                 Parameters = descriptor.Parameters.Select(parameter => new WindFxParameter { Name = parameter.Name, Semantic = parameter.Semantic, Type = parameter.Type, DefaultValue = parameter.DefaultValue }).ToArray(),
                 Techniques = techniques
             };
+            SelectedTarget?.ValidateDocument(document, descriptorPath);
             return WindFxDocument.Write(document);
         }
 
@@ -96,6 +102,8 @@ namespace WindEngine.Build.Shaders
 
         private static WindFxTargetDescriptor? CreateComputeTarget(WindFxTargetDescriptor target)
         {
+            var native = NativeTargets.FirstOrDefault(t => t.MatchesBackend(target.Backend));
+            if (native != null) return native.ComputeTarget(target);
             string backend = target.Backend.ToLowerInvariant();
             var (format, compilerTarget, profile, minimum, codeKind) = backend switch
             {
@@ -106,7 +114,6 @@ namespace WindEngine.Build.Shaders
                 "webgpu" => ("wgsl", "wgsl", "-", 100u, WindFxShaderCodeKind.Source),
                 "opengl" => ("glsl", "glsl", "glsl_450", 430u, WindFxShaderCodeKind.Source),
                 "opengles" => ("glsl-es", "glsl", "glsl_450", 310u, WindFxShaderCodeKind.Source),
-                "deko3d" => ("dksh", "glsl", "maxwell", 1u, WindFxShaderCodeKind.Binary),
                 _ => (string.Empty, string.Empty, string.Empty, 0u, WindFxShaderCodeKind.Binary)
             };
             minimum = Math.Max(minimum, target.MinimumApiVersion);
@@ -115,7 +122,7 @@ namespace WindEngine.Build.Shaders
             return new()
             {
                 Backend = backend,
-                Compiler = backend == "deko3d" ? "slang-uam" : "slang",
+                Compiler = "slang",
                 Target = compilerTarget,
                 Profile = backend switch
                 {
@@ -134,15 +141,12 @@ namespace WindEngine.Build.Shaders
 
         private void AddShaderVariant(List<WindFxShader> shaders, WindFxSourceDescriptor descriptor, WindFxPassDescriptor pass, WindFxTargetDescriptor target, string descriptorDirectory, string sourcePath, string sourceText, WindFxShaderStage stage)
         {
-            string entryPoint = stage switch
-            {
-                WindFxShaderStage.Compute => pass.ComputeEntry,
-                WindFxShaderStage.Vertex => string.IsNullOrWhiteSpace(target.VertexEntry) ? pass.VertexEntry : target.VertexEntry,
-                _ => string.IsNullOrWhiteSpace(target.FragmentEntry) ? pass.FragmentEntry : target.FragmentEntry
-            };
+            string entryPoint = EntryPoint(target, pass, stage);
+            var native = CompilerFor(target);
+            var copy = CopyTarget(target);
             string copyPath = stage == WindFxShaderStage.Vertex ? target.VertexSource : target.FragmentSource;
+            if (copy != null) copyPath = copy.CopyPath(copyPath, entryPoint);
             bool copyTarget = target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase);
-            bool uamTarget = target.Compiler.Equals("slang-uam", StringComparison.OrdinalIgnoreCase);
             bool d3d9Target = target.Compiler.Equals("slang-d3d9", StringComparison.OrdinalIgnoreCase);
             bool hlslccTarget = target.Compiler.Equals("slang-hlslcc", StringComparison.OrdinalIgnoreCase);
             if (d3d9Target && !D3D9ProfileMatchesStage(target.Profile, stage))
@@ -164,6 +168,7 @@ namespace WindEngine.Build.Shaders
             {
                 string resolvedCopyPath = ResolvePath(descriptorDirectory, copyPath);
                 data = ReadAllBytes(resolvedCopyPath);
+                copy?.ValidateBinary(data, stage, resolvedCopyPath);
                 parameters = [];
                 if (string.IsNullOrWhiteSpace(entryPoint))
                 {
@@ -172,7 +177,8 @@ namespace WindEngine.Build.Shaders
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(target.Target) && !d3d9Target && !hlslccTarget && !uamTarget)
+                string slangTarget = native?.SlangTarget ?? (d3d9Target || hlslccTarget ? "hlsl" : target.Target);
+                if (string.IsNullOrWhiteSpace(slangTarget))
                 {
                     throw new InvalidDataException($"WindFX target '{target.Backend}' does not specify a Slang target.");
                 }
@@ -183,14 +189,15 @@ namespace WindEngine.Build.Shaders
                     WindFxShaderStage.Vertex => "vertex",
                     _ => "fragment"
                 };
-                List<string> arguments = ["-lang", descriptor.Language, "-entry", entryPoint, "-stage", stageName, "-target", d3d9Target || hlslccTarget ? "hlsl" : uamTarget ? "glsl" : target.Target, "-matrix-layout-row-major", "-O3"];
+                List<string> arguments = ["-lang", descriptor.Language, "-entry", entryPoint, "-stage", stageName, "-target", slangTarget, "-matrix-layout-row-major", "-O3"];
                 if (stage == WindFxShaderStage.Compute && target.Target.Equals("spirv", StringComparison.OrdinalIgnoreCase))
                     arguments.Add("-fvk-use-entrypoint-name");
                 // A dotnet-tool shim may live outside the compiler assembly directory.
                 // Slang loads downstream native compilers itself, so give it explicit library paths.
                 string compilerDirectory = Path.GetDirectoryName(typeof(WindFxResourceCompiler).Assembly.Location)!;
                 arguments.AddRange(["-dxc-path", compilerDirectory.Replace('\\', '/'), "-glslang-path", compilerDirectory.Replace('\\', '/')]);
-                string compileProfile = uamTarget ? "glsl_450" : d3d9Target || target.CompileProfile == "-" ? string.Empty : string.IsNullOrWhiteSpace(target.CompileProfile) ? target.Profile : target.CompileProfile;
+                string compileProfile = native?.CompileProfile ?? (d3d9Target || target.CompileProfile == "-"
+                    ? string.Empty : string.IsNullOrWhiteSpace(target.CompileProfile) ? target.Profile : target.CompileProfile);
                 if (!string.IsNullOrWhiteSpace(compileProfile))
                 {
                     arguments.Add("-profile");
@@ -218,12 +225,13 @@ namespace WindEngine.Build.Shaders
                     }
                     else
                     {
-                        parameters = uamTarget ? ConvertDeko3dParameters(reflection, descriptor.Parameters) : ConvertParameters(reflection, descriptor.Parameters);
+                        parameters = native?.Reflect(reflection, descriptor.Parameters) ?? ConvertParameters(reflection, descriptor.Parameters);
                     }
-                    if (uamTarget)
+
+                    if (native != null)
                     {
-                        data = CompileUamShader(data, stage);
-                        entryPoint = "main";
+                        data = native.Compile(data, stage, descriptor, ref entryPoint);
+                        native.ValidateBinary(data, stage, sourcePath);
                     }
                     else if (d3d9Target)
                     {
@@ -316,69 +324,6 @@ namespace WindEngine.Build.Shaders
             }
 
             return result;
-        }
-
-        private static byte[] CompileUamShader(byte[] source, WindFxShaderStage stage)
-        {
-            string temporaryDirectory = Path.Combine(Path.GetTempPath(), "windengine-windfx-uam-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(temporaryDirectory);
-            string outputPath = Path.Combine(temporaryDirectory, "shader.dksh");
-            try
-            {
-                File.WriteAllBytes(Path.Combine(temporaryDirectory, "shader.glsl"), source);
-                string executable = Path.Combine(temporaryDirectory, "uam.exe");
-                using (Stream embedded = typeof(WindFxResourceCompiler).Assembly.GetManifestResourceStream("WindEngine.WindFX.uam.exe") ?? throw new InvalidOperationException("The embedded UAM compiler is missing."))
-                {
-                    using (FileStream output = File.Create(executable))
-                    {
-                        embedded.CopyTo(output);
-                    }
-                }
-
-                ProcessStartInfo start = new(executable)
-                {
-                    WorkingDirectory = temporaryDirectory,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                };
-                foreach (string argument in new[]
-                {
-                    "-s",
-                    stage switch { WindFxShaderStage.Compute => "comp", WindFxShaderStage.Vertex => "vert", _ => "frag" },
-                    "-o",
-                    "shader.dksh",
-                    "shader.glsl"
-                }
-
-                )
-                {
-                    start.ArgumentList.Add(argument);
-                }
-
-                using Process process = Process.Start(start) ?? throw new InvalidOperationException("Could not start UAM 1.1.0.");
-                Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-                Task<string> stderr = process.StandardError.ReadToEndAsync();
-                if (!process.WaitForExit(120000))
-                {
-                    process.Kill(true);
-                    process.WaitForExit();
-                    throw new TimeoutException("UAM compilation timed out.");
-                }
-
-                Task.WaitAll(stdout, stderr);
-                if (process.ExitCode != 0 || !File.Exists(outputPath))
-                {
-                    throw new InvalidDataException($"UAM failed ({process.ExitCode}): {stdout.Result}\n{stderr.Result}");
-                }
-
-                return File.ReadAllBytes(outputPath);
-            }
-            finally
-            {
-                Directory.Delete(temporaryDirectory, true);
-            }
         }
 
         private static bool D3D9ProfileMatchesStage(string profile, WindFxShaderStage stage)
@@ -664,7 +609,14 @@ namespace WindEngine.Build.Shaders
         private WindFxSourceDescriptor ReadDescriptor(string descriptorPath, out byte[] bytes)
         {
             bytes = ReadAllBytes(descriptorPath);
-            return JsonSerializer.Deserialize(bytes, WindFxCompilerJsonContext.Default.WindFxSourceDescriptor) ?? throw new InvalidDataException("WindFX source descriptor is empty: " + descriptorPath);
+            var descriptor = JsonSerializer.Deserialize(bytes, WindFxCompilerJsonContext.Default.WindFxSourceDescriptor)
+                ?? throw new InvalidDataException("WindFX source descriptor is empty: " + descriptorPath);
+            if (SelectedTarget != null)
+            {
+                descriptor.Targets.RemoveAll(target => !SelectedTarget.MatchesBackend(target.Backend));
+                if (descriptor.Targets.Count == 0) descriptor.Targets.Add(SelectedTarget.DefaultDescriptor());
+            }
+            return descriptor;
         }
 
         private SortedDictionary<string, byte[]> CollectDependencies(string descriptorPath, WindFxSourceDescriptor descriptor)
@@ -685,13 +637,7 @@ namespace WindEngine.Build.Shaders
                     continue;
                 }
 
-                foreach (string source in new[]
-                {
-                    target.VertexSource,
-                    target.FragmentSource
-                }
-
-                )
+                foreach (string source in CopySources(target, descriptor))
                 {
                     if (!string.IsNullOrWhiteSpace(source))
                     {
@@ -764,10 +710,7 @@ namespace WindEngine.Build.Shaders
                     throw new InvalidDataException("Every WindFX target requires Backend and Format: " + descriptorPath);
                 }
 
-                if (target.Compiler.Equals("slang-uam", StringComparison.OrdinalIgnoreCase) && (!target.Backend.Equals("deko3d", StringComparison.OrdinalIgnoreCase) || !target.Format.Equals("dksh", StringComparison.OrdinalIgnoreCase) || target.CodeKind != WindFxShaderCodeKind.Binary || !target.Profile.Equals("maxwell", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(target.VertexSource) || !string.IsNullOrWhiteSpace(target.FragmentSource)))
-                {
-                    throw new InvalidDataException("slang-uam requires Backend=deko3d, Format=dksh, CodeKind=Binary, Profile=maxwell and the shared Slang Source (no VertexSource/FragmentSource).");
-                }
+                (CompilerFor(target) ?? CopyTarget(target))?.Validate(target, descriptor);
 
                 if (target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(target.VertexSource) && string.IsNullOrWhiteSpace(target.FragmentSource))
                 {

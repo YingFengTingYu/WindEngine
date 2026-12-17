@@ -1,0 +1,9 @@
+<Project>
+    <Target Name="WindEngineVitaAssets" BeforeTargets="PrepareVitaLaunch"
+            DependsOnTargets="WindEngineCollectAssetFiles"
+            Condition="'$(OutputType)' == 'Exe' and '$(TargetPlatformIdentifier)' == 'vita'">
+        <ItemGroup>
+            <VitaAsset Include="@(_WindAssetFile)" PackagePath="%(_WindAssetFile.TargetPath)" />
+        </ItemGroup>
+    </Target>
+</Project>

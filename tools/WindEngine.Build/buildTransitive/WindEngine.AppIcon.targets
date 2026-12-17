@@ -11,6 +11,7 @@
             ('$(WindEngineAppIconSource)' == '' or '$(WindEngineAppIconDarkSource)$(WindEngineAppIconMonochrome)' != '')">true</_WindUseComposerIcon>
         <_WindFlatAppleIconArg Condition="'$(_WindComposerPlatform)' == 'true' and '$(_WindUseComposerIcon)' != 'true'">--flat-apple</_WindFlatAppleIconArg>
         <AppIcon Condition="'$(WindEngineAppIconPlatform)' == 'ios' or '$(WindEngineAppIconPlatform)' == 'maccatalyst' or '$(WindEngineAppIconPlatform)' == 'tvos' or '$(_WindUseComposerIcon)' == 'true'">$(WindEngineAppIconName)</AppIcon>
+        <VitaIcon Condition="'$(WindEngineAppIconPlatform)' == 'vita' and '$(VitaIcon)' == ''">$(WindEngineAppIconOutput)/$(WindEngineAppIconName).png</VitaIcon>
         <WindSwitchIcon Condition="'$(WindEngineAppIconPlatform)' == 'switch' and '$(WindSwitchIcon)' == ''">$(WindEngineAppIconOutput)/$(WindEngineAppIconName).jpg</WindSwitchIcon>
         <_WindUwpGeneratedIcons Condition="'$(WindEngineAppIconPlatform)' == 'uwp'">$(WindEngineAppIconOutput)/Assets</_WindUwpGeneratedIcons>
         <_WindLegacyAppIconOptions Condition="'$(WindEngineAppIconPlatform)' == 'ios-legacy'">--app-icons &quot;$(WindEngineAppIconOutput)&quot; --app-icon-name &quot;$(WindEngineAppIconName)&quot;</_WindLegacyAppIconOptions>
@@ -50,7 +51,7 @@
             <_WindIconArgs Condition="'$(WindEngineAppIconSource)' != ''">&quot;$(WindEngineAppIconSource)&quot;</_WindIconArgs>
             <_WindIconArgs Condition="'$(WindEngineAppIconSource)' == ''">--layers &quot;$(WindEngineAppIconBackground)&quot; &quot;$(WindEngineAppIconForeground)&quot;</_WindIconArgs>
         </PropertyGroup>
-        <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(WindEngineDotNet)&quot; &quot;$(WindEnginePackDll)&quot; app-icon $(_WindIconArgs) &quot;$(WindEngineAppIconOutput)/.&quot; &quot;$(WindEngineAppIconPlatform)&quot; &quot;$(WindEngineAppIconName)&quot; $(_WindFlatAppleIconArg) @(_WindIconVariant->'%(Switch) &quot;%(FullPath)&quot;', ' ') --file-list &quot;$(_WindIconState)/outputs.list&quot;" />
+        <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; app-icon $(_WindIconArgs) &quot;$(WindEngineAppIconOutput)/.&quot; &quot;$(WindEngineAppIconPlatform)&quot; &quot;$(WindEngineAppIconName)&quot; $(_WindFlatAppleIconArg) @(_WindIconVariant->'%(Switch) &quot;%(FullPath)&quot;', ' ') --file-list &quot;$(_WindIconState)/outputs.list&quot;" />
     </Target>
 
     <Target Name="_WindEngineReadAppIconOutputs" DependsOnTargets="WindEngineGenerateAppIcon"

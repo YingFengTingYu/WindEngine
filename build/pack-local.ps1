@@ -16,6 +16,7 @@ if (!$PSBoundParameters.ContainsKey('Platforms') -and !$PSBoundParameters.Contai
         # The libnx workload is installed into its own Windows SDK root.
         $sdkRoot = Split-Path (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
         if (Test-Path "$sdkRoot/packs/NativeAOT.Libnx.Sdk") { $Platforms += 'Switch' }
+        if (Test-Path "$sdkRoot/packs/NativeAOT.Vita.Sdk/*/Sdk/Sdk.props") { $Platforms += 'Vita' }
     }
 }
 if ('SDL' -in $Platforms -or 'SDL2' -in $Platforms) {
@@ -27,7 +28,11 @@ if (!$Version) {
 $feed = Join-Path $repoRoot 'artifacts/packages'
 New-Item -ItemType Directory -Path $feed -Force | Out-Null
 $projects = @('src/WindEngine/WindEngine.csproj')
-foreach ($backend in @('Direct3D9', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'WebGPU', 'Deko3d')) {
+$backends = @('Direct3D9', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'WebGPU', 'Deko3d')
+$vitaOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'Vita' -and !$Hosts.Count
+if ($vitaOnly) { $backends = @() }
+if ('Vita' -in $Platforms) { $backends += 'Gxm' }
+foreach ($backend in $backends) {
     $projects += "src/graphics/WindEngine.Graphics.$backend/WindEngine.Graphics.$backend.csproj"
 }
 if (@($Platforms | Where-Object { $_ -in 'iOS', 'tvOS', 'MacCatalyst', 'macOS' }).Count -gt 0) {
@@ -39,23 +44,26 @@ foreach ($platform in $Platforms) {
 if ('SDL2' -in $Hosts) {
     $projects += 'src/hosts/WindEngine.Hosts.SDL2/WindEngine.Hosts.SDL2.csproj'
 }
-$projects += 'tests/WindEngine.Testing/WindEngine.Testing.csproj'
-$projects += 'src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj'
-$projects += 'src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj'
-$projects += 'src/models/WindEngine.Models/WindEngine.Models.csproj'
-$projects += 'src/particles/WindEngine.Particles.Cocos/WindEngine.Particles.Cocos.csproj'
-$projects += 'src/audio/WindEngine.Audio.Tracker/WindEngine.Audio.Tracker.csproj'
-$projects += 'src/video/WindEngine.Video.Managed/WindEngine.Video.Managed.csproj'
-$projects += 'src/mod/WindEngine.Mod/WindEngine.Mod.csproj'
-$projects += 'src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj'
-$projects += 'src/mod/WindEngine.Mod.JavaScript/WindEngine.Mod.JavaScript.csproj'
-$projects += 'src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj'
-$projects += 'tools/WindEngine.Mod.Build/WindEngine.Mod.Build.csproj'
-$projects += 'tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj'
-$projects += 'tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj'
-$projects += 'tools/WindEngine.Particles.Cocos.Build/WindEngine.Particles.Cocos.Build.csproj'
-$projects += 'tools/WindEngine.Pack/WindEngine.Pack.csproj'
-$projects += 'tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj'
+# The Vita-only workload can be installed in a CLI with no desktop/mobile workloads.
+if (!$vitaOnly) {
+    $projects += 'tests/WindEngine.Testing/WindEngine.Testing.csproj'
+    $projects += 'src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj'
+    $projects += 'src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj'
+    $projects += 'src/models/WindEngine.Models/WindEngine.Models.csproj'
+    $projects += 'src/particles/WindEngine.Particles.Cocos/WindEngine.Particles.Cocos.csproj'
+    $projects += 'src/audio/WindEngine.Audio.Tracker/WindEngine.Audio.Tracker.csproj'
+    $projects += 'src/video/WindEngine.Video.Managed/WindEngine.Video.Managed.csproj'
+    $projects += 'src/mod/WindEngine.Mod/WindEngine.Mod.csproj'
+    $projects += 'src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj'
+    $projects += 'src/mod/WindEngine.Mod.JavaScript/WindEngine.Mod.JavaScript.csproj'
+    $projects += 'src/mod/WindEngine.Mod.DotNet/WindEngine.Mod.DotNet.csproj'
+    $projects += 'tools/WindEngine.Mod.Build/WindEngine.Mod.Build.csproj'
+    $projects += 'tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj'
+    $projects += 'tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj'
+    $projects += 'tools/WindEngine.Particles.Cocos.Build/WindEngine.Particles.Cocos.Build.csproj'
+    $projects += 'tools/WindEngine.Pack/WindEngine.Pack.csproj'
+    $projects += 'tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj'
+}
 $projects += 'tools/WindEngine.Build/WindEngine.Build.csproj'
 foreach ($project in $projects) {
     dotnet pack (Join-Path $repoRoot $project) -c $Configuration -p:Version=$Version -p:NuGetAudit=false -o $feed -m:1 --disable-build-servers -v:q

@@ -3,8 +3,6 @@
         <TargetFramework>net11.0-libnx</TargetFramework>
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
-        <LibnxTitle>WindEngine UI Gallery</LibnxTitle>
-        <LibnxVersion>0.1.0</LibnxVersion>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/UiGallery.Client/UiGallery.Client.csproj" />
@@ -16,4 +14,9 @@
         <WindSwitchNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch/Native/</WindSwitchNativeRoot>
         <WindDeko3dNativeRoot>$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/</WindDeko3dNativeRoot>
     </PropertyGroup>
+    <PropertyGroup>
+        <WindEngineAppPlatform>switch</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

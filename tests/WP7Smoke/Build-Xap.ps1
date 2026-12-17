@@ -14,11 +14,17 @@ $dest = "$root/artifacts/wp7"
 $stage = (New-Item -ItemType Directory -Path "$dest/package-$([guid]::NewGuid().ToString('N'))").FullName
 $properties = @("-p:PhoneRefs=$PhoneRefs", "-p:WindEngineWP7PhoneServices=true", "-p:WindEnginePhoneStage=$stage")
 if ($Assets) { $properties += "-p:WindEnginePhoneAssets=$((Resolve-Path -LiteralPath $Assets).Path)" }
+if ($IconSource -and ($IconBackground -or $IconForeground)) { throw 'Supply a single icon or two layers.' }
+if ($IconSource) { $properties += "-p:WindEngineAppIconSource=$((Resolve-Path -LiteralPath $IconSource).Path)" }
+if ($IconBackground -or $IconForeground) {
+    if (!$IconBackground -or !$IconForeground) { throw 'Both icon layers are required.' }
+    $properties += "-p:WindEngineAppIconBackground=$((Resolve-Path -LiteralPath $IconBackground).Path)"
+    $properties += "-p:WindEngineAppIconForeground=$((Resolve-Path -LiteralPath $IconForeground).Path)"
+}
 dotnet build "$PSScriptRoot/WP7Smoke.csproj" -c Release @properties '-t:Build;WindEngineStagePhoneContent'
 if ($LASTEXITCODE) { throw 'WP7.1 build failed' }
 # AppManifest.xml is the SDK template name. The XAP loader reads AppManifest.xaml.
 Copy-Item "$PSScriptRoot/AppManifest.xml" "$stage/AppManifest.xaml"
-Copy-Item "$PSScriptRoot/WMAppManifest.xml" -Destination $stage
 Copy-Item "$root/licenses/components/Markdig/license.txt" "$stage/LICENSE.Markdig.txt"
 Copy-Item "$root/licenses/components/NLayer/LICENSE.NLayer.txt" $stage
 foreach ($bundle in Get-ChildItem -LiteralPath "$stage/wind-assets" -Filter '*.bundle') {
@@ -38,31 +44,6 @@ if ($LASTEXITCODE -or !$package) { throw 'ILBackport.Build restore failed' }
 Copy-Item "$package/LICENSE","$package/tools/wp7/LICENSE.SharpZipLib.txt","$package/tools/wp7/THIRD-PARTY.wp7.txt" $stage
 & "$root/src/platforms/WindEngine.Platforms.WP7/Test-PhoneAssemblies.ps1" -Package $package -Directory $stage -PhoneRefs $PhoneRefs -Names $names
 
-$makeIcons = "$root/src/platforms/WindEngine.Platforms.WP7/New-PhoneIcons.ps1"
-if ($IconSource -and ($IconBackground -or $IconForeground)) { throw 'Supply a single icon or two layers.' }
-if ($IconSource) {
-    & $makeIcons -Destination $stage -Source $IconSource
-} elseif ($IconBackground -or $IconForeground) {
-    if (!$IconBackground -or !$IconForeground) { throw 'Both icon layers are required.' }
-    & $makeIcons -Destination $stage -Background $IconBackground -Foreground $IconForeground
-} else {
-    # Provide a generated master for the smoke test when no game artwork is supplied.
-    Add-Type -AssemblyName System.Drawing
-    $size = 1024
-    $bitmap = [System.Drawing.Bitmap]::new($size, $size)
-    $g = [System.Drawing.Graphics]::FromImage($bitmap)
-    try {
-        $g.Clear([System.Drawing.Color]::FromArgb(16,32,48))
-        foreach ($i in 0..4) {
-            $h = @(24,44,66,32,52)[$i] * $size / 100
-            $g.FillRectangle([System.Drawing.Brushes]::Turquoise, [float](($i * 15 + 15) * $size / 100),
-                [float](($size-$h)/2), [float]($size/10), [float]$h)
-        }
-        $bitmap.Save("$stage.master.png", [System.Drawing.Imaging.ImageFormat]::Png)
-    } finally { $g.Dispose(); $bitmap.Dispose() }
-    try { & $makeIcons -Destination $stage -Source "$stage.master.png" }
-    finally { Remove-Item -LiteralPath "$stage.master.png" }
-}
 # The smoke package is fully offline. Read its catalogs with the same Core used by WindPack.
 $null = [Reflection.Assembly]::LoadFrom("$root/tools/WindEngine.Pack/bin/Release/net10.0/WindEngine.dll")
 foreach ($catalog in Get-ChildItem -LiteralPath "$stage/wind-assets" -Filter '*.catalog') {

@@ -4,4 +4,13 @@
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.WP7/WindEngine.Platforms.WP7.csproj" />
     </ItemGroup>
     <Import Project="../../src/platforms/WindEngine.Platforms.WP7/PhoneContent.targets" />
+    <PropertyGroup>
+        <WindEngineAppPlatform>wp7</WindEngineAppPlatform>
+        <WindPhoneProductId>{940EA66E-E503-4B97-BE53-2E8DD082991E}</WindPhoneProductId>
+        <ApplicationTitle>WindEngine</ApplicationTitle>
+        <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+        <WindEngineAppIconBackground Condition="'$(WindEngineAppIconSource)' == ''">$(WindEngineRoot)samples/artwork/Hello.png</WindEngineAppIconBackground>
+        <WindEngineAppIconForeground Condition="'$(WindEngineAppIconSource)' == ''">$(WindEngineRoot)samples/artwork/Foreground.png</WindEngineAppIconForeground>
+    </PropertyGroup>
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

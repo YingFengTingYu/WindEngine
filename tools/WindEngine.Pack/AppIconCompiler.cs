@@ -103,6 +103,10 @@ namespace WindEngine.Build
                 case "visionos":
                     WriteVisionIconSet(files, background, foreground, name);
                     break;
+                case "wp7":
+                    files.Png("Icon.png", flat, 62);
+                    files.Png("Background.png", flat, 173);
+                    break;
                 case "vita":
                     files.Write(name + ".png", path => WriteVitaIcon(path, ResizePixels(flat, 128, 128)));
                     break;

@@ -14,7 +14,6 @@
         <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     </ItemGroup>
     <ItemGroup>
-        <None Update="Compiler/Gxm/LICENSE.open-shacccg.txt" Link="LICENSE.open-shacccg.txt" Pack="true" PackagePath="licenses/open-shacccg/" CopyToOutputDirectory="PreserveNewest" />
         <EmbeddedResource Include="native/win-x64/uam.exe" LogicalName="WindEngine.WindFX.uam.exe" />
         <Content Include="native/win-x64/Hlslcc.exe" Link="Hlslcc.exe" Pack="true" PackagePath="tools/win-x64/Hlslcc.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <None Include="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />

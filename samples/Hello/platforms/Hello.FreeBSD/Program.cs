@@ -18,7 +18,7 @@ foreach (string option in args)
         default: throw new ArgumentException($"Unknown option {option}. Use --x11|--wayland and --backend=auto|gles|gl|vulkan.");
     }
 }
-var host = new FreeBSDHost(new FreeBSDWindowOptions { Title = "WindEngine Hello", ApplicationId = "windengine.hello", WindowSystem = system, Backend = backend });
+var host = new FreeBSDHost(new FreeBSDWindowOptions { Title = WindEngine.Generated.AppInfo.Title, ApplicationId = WindEngine.Generated.AppInfo.Id, WindowSystem = system, Backend = backend });
 host.Run(services =>
 {
     Console.WriteLine($"{system} graphics: {host.ActiveGraphicsBackend}");

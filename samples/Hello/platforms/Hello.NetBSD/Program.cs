@@ -9,7 +9,7 @@ if (args.Length > 1 || args.Length == 1 && !Enum.TryParse(args[0], true, out req
     throw new ArgumentException("Usage: mono Hello.NetBSD.dll [Auto|OpenGL|OpenGLES|Vulkan]");
 var host = new NetBSDHost(new()
 {
-    Title = "WindEngine Hello", ApplicationId = "windengine.hello", Width = 640, Height = 400, Backend = requested
+    Title = WindEngine.Generated.AppInfo.Title, ApplicationId = WindEngine.Generated.AppInfo.Id, Width = 640, Height = 400, Backend = requested
 });
 host.Run(services =>
 {

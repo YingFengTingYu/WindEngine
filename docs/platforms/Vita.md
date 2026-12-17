@@ -319,3 +319,9 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 `EnableGravity` 使用引擎低通滤波，失焦时重置。单独打开 `EnableMotion` 可从 `VitaHost.Motion` 读取加速度、角速度和可空的设备姿态。开启 `EnableTouchForce` 后用 `GetTouchForce(id, rear)` 查询当前触点，背板还需要 `EnableRearTouch`。缺失读数返回 null。
 
 `dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 在 Vita3K 退出 0，覆盖力度边界、四元数校验、采样开关和存档重开。力度、方向和噪声仍需实机标定。Vita3K 4661 报告 AppUtil 初始化与关闭、AppMgr 系统事件和 HID 枚举未实现，不能据此确认挂起恢复或外设行为。
+
+### 电源、运行中通知和 LiveArea
+
+`VitaHost.GetBatteryState()` 按需读取电量、充电和外接电源。前台长任务可暂时设置 `host.KeepAwake = true`，结束后恢复 false。前台每 10 秒重置一次空闲计时，失焦后停止。使用 `EnableNotifications` 才加载通知模块并启用 `Application.Notifications` 的 WhileRunning 调度。仅支持进程存活时的本地提醒。用 `VitaHostOptions.LiveAreaActivated` 接收启动和恢复的 LiveArea 文本，只有注册回调才读取事件，游戏应校验外部输入。
+
+`dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"` 退出 0，模拟器报告电量 78%、接入电源。验证了前台 power tick 调用、UTF-16 截断、定时提醒注册和撤销。未发送系统通知，需在设备检查实际显示和休眠行为。Vita3K 的 sceAppUtilReceiveAppEvent 未实现，尚未收到真实 LiveArea 参数。

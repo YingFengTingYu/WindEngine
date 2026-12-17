@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using WindEngine;
 using WindEngine.App;
+using WindEngine.App.Services;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Gxm;
@@ -24,6 +25,7 @@ try
     using var host = new VitaHost(services => new Probe(services), new()
     {
         GraphicsBackend = GraphicsBackend.Gxm,
+        EnableNotifications = true, LiveAreaActivated = arg => Console.WriteLine($"LiveArea argument length={arg.Length}"),
         EnableExternalHid = true, EnableRearTouch = true, EnableGravity = true, EnableMotion = true, EnableTouchForce = true
     }, drivers: drivers);
     try
@@ -32,6 +34,18 @@ try
         throw new Exception("Unregistered backend was accepted");
     }
     catch (NotSupportedException) { }
+    var battery = host.GetBatteryState();
+    Console.WriteLine($"Vita services battery={battery.Percent} online={battery.ExternalPower} reminders={host.Application.Notifications.Delivery}");
+    if (battery.Percent is < 0 or > 100) throw new Exception("Battery percentage");
+    Span<char> text = stackalloc char[VitaSystem.NotificationCapacity];
+    VitaSystem.FormatNotification(new("id", default, "a\0b", new string('x', text.Length - 6) + "🙂"), text);
+    if (!text.StartsWith("a b\n") || text[^2] != 0 || text[^1] != 0) throw new Exception("Notification encoding");
+    if (host.Application.Notifications.Delivery == NotificationDelivery.WhileRunning)
+    {
+        if (!host.Application.Notifications.ReplaceAsync([new("test", DateTimeOffset.UtcNow.AddHours(1), "test", "cancel")]).GetAwaiter().GetResult() ||
+            !host.Application.Notifications.ReplaceAsync([]).GetAwaiter().GetResult()) throw new Exception("Notification timer");
+    }
+    host.KeepAwake = true;
     host.Run();
     host.Dispose();
     if (created != 1 || presented == 0 || closed != 1)

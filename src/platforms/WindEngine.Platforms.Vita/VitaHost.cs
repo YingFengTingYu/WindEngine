@@ -23,6 +23,10 @@ public sealed record VitaHostOptions
     /// <summary>Observes each accepted block on the audio thread. Samples are interleaved stereo
     /// PCM16 at 48 kHz and are valid only during the callback. Do not block the audio thread.</summary>
     public Action<ReadOnlySpan<short>> AudioSubmitted { get; init; }
+    /// <summary>Enable local reminders while the application is running.</summary>
+    public bool EnableNotifications { get; init; }
+    /// <summary>Opt in to consuming the start/resume AppUtil event. Treat the argument as untrusted input.</summary>
+    public Action<string> LiveAreaActivated { get; init; }
     public bool EnableExternalHid { get; init; }
     public bool EnableGravity { get; init; }
     public bool EnableMotion { get; init; }
@@ -42,7 +46,8 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     private readonly VitaGraphicsBackend backend;
     private readonly VitaAudio audio;
     private readonly HttpClient http;
-    private readonly bool appUtil;
+    private readonly bool appUtil, ownsNotificationModule;
+    private long nextPowerTick;
     private bool active = true, disposed, started;
     private SoftwareCursor cursor;
     public Application Application { get; }
@@ -59,6 +64,9 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     public VitaMotionSample? Motion => input.Motion;
     /// <summary>Current force in [0,1] for a contact on the selected panel, or null if unavailable.</summary>
     public float? GetTouchForce(int id, bool rear = false) => input.TouchForce(id, rear);
+    /// <summary>Reset system idle timers while active. Turn off after the foreground activity finishes.</summary>
+    public bool KeepAwake { get; set; }
+    public VitaBatteryState GetBatteryState() => VitaSystem.Battery();
     public bool CircleConfirms => input.CircleConfirms;
     /// <summary>External controller slot 0–3. Returns null for the handheld or when unavailable.</summary>
     public VitaControllerBattery? GetControllerBattery(int slot) => input.Battery(slot);
@@ -96,6 +104,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
                 request => cursor?.Set(request), textInput, Audio: audio, MusicDecoders: musicDecoders, Loop: loop)
             {
                 Storage = storage,
+                Notifications = Options.EnableNotifications ? VitaSystem.OpenNotifications(out ownsNotificationModule) : null,
                 ResourceFilesWorkerSafe = true,
                 OpenResourceFile = OpenAsset,
                 SystemLanguageProvider = Language,
@@ -161,6 +170,12 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             input.CircleConfirms = value == (int)SceSystemParamEnterButtonAssign.SCE_SYSTEM_PARAM_ENTER_BUTTON_CIRCLE;
     }
 
+    private void ReceiveActivation()
+    {
+        if (appUtil && Options.LiveAreaActivated is { } notify && VitaSystem.ReceiveLiveArea() is { } argument)
+            notify(argument);
+    }
+
     private void SetActive(bool value)
     {
         if (value == active) return;
@@ -170,7 +185,8 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         Application.SetActive(active);
         if (!active) input.SuppressUntilReleased();
         Application.Input.Reset();
-        if (!active) Application.Registry.Flush();
+        if (active) ReceiveActivation();
+        else Application.Registry.Flush();
     }
 
     private bool Poll()
@@ -186,6 +202,13 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
                 case SceAppMgrSystemEventType.SCE_APPMGR_SYSTEMEVENT_ON_DEACTIVATE: SetActive(false); break;
             }
         }
+        if (!active || !KeepAwake) nextPowerTick = 0;
+        else if (Environment.TickCount64 >= nextPowerTick)
+        {
+            int rc = sceKernelPowerTick(SceKernelPowerTickType.SCE_KERNEL_POWER_TICK_DEFAULT);
+            if (rc < 0) Console.Error.WriteLine($"Power tick failed (0x{rc:x8})");
+            nextPowerTick = Environment.TickCount64 + 10000;
+        }
         input.Update(active);
         return true;
     }
@@ -196,6 +219,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         ObjectDisposedException.ThrowIf(disposed, this);
         if (started) throw new InvalidOperationException("Host already used.");
         started = true;
+        ReceiveActivation();
         bool startDown = false;
         long last = Stopwatch.GetTimestamp();
         while (!disposed && !Application.ExitRequested)
@@ -263,6 +287,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         textInput.StopTextInput();
         cleanup.Dispose(cursor);
         cleanup.Dispose(Application);
+        if (ownsNotificationModule) VitaSystem.UnloadNotifications();
         cleanup.Dispose(http);
         cleanup.Dispose(loop);
         cleanup.Dispose(wake);

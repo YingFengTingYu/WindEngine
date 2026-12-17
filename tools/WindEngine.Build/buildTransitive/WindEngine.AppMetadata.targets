@@ -71,10 +71,13 @@
             <TizenManifestFile Condition="'$(WindEngineAppPlatform)' == 'tizen'">$(_WindAppDir)tizen-manifest.xml</TizenManifestFile>
             <WindEngineWebIndex Condition="'$(WindEngineAppPlatform)' == 'web'">$(_WindAppDir)index.html</WindEngineWebIndex>
         </PropertyGroup>
+        <ReadLinesFromFile File="$(_WindAppDir)web.list" Condition="'$(WindEngineAppPlatform)' == 'web'">
+            <Output TaskParameter="Lines" ItemName="_WindWebMetadata" />
+        </ReadLinesFromFile>
         <ItemGroup>
             <Compile Include="$(_WindAppDir)AppInfo.g.cs" Condition="'$(WindEngineGenerateAppInfo)' == 'true'" />
             <None Include="$(_WindAppDir)application.info" Condition="'$(WindEngineAppPlatform)' == 'haiku'" TargetPath="haiku/application.info" CopyToPublishDirectory="PreserveNewest" />
-            <WindEngineWebFile Include="$(_WindAppDir)manifest.webmanifest" Link="manifest.webmanifest" Condition="'$(WindEngineAppPlatform)' == 'web' and '$(_WindHasAppIcon)' == 'true'" />
+            <WindEngineWebFile Include="$(_WindAppDir)%(_WindWebMetadata.Identity)" Link="%(_WindWebMetadata.Identity)" Condition="'@(_WindWebMetadata)' != ''" />
             <FileWrites Include="$(_WindAppDir)*" Condition="'$(_WindMakeAppFiles)' == 'true'" />
         </ItemGroup>
     </Target>

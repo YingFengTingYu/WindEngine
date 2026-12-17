@@ -66,6 +66,9 @@ internal static class AppMetadataTests
                 !File.Exists(FileAt("values-en-rGB/wind_title.xml"))) throw new Exception("Missing Android title resources.");
 
             Generate("web", "<head><!--WindEngineApp--></head>");
+            using var localized = JsonDocument.Parse(File.ReadAllText(FileAt("manifest.zh.webmanifest")));
+            if (localized.RootElement.GetProperty("name").GetString() != "标题 & 测试" ||
+                !File.ReadAllText(FileAt("index.html")).Contains("wind-title.js")) throw new Exception("Missing Web title selection.");
             using var manifest = JsonDocument.Parse(File.ReadAllText(FileAt("manifest.webmanifest")));
             if (manifest.RootElement.GetProperty("name").GetString() != title ||
                 manifest.RootElement.GetProperty("id").GetString() != "./" + id ||

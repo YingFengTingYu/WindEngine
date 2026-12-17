@@ -76,22 +76,60 @@ internal static class AppMetadata
         {
             string html = File.ReadAllText(fields["template"]);
             string head = "<title>" + WebUtility.HtmlEncode(title) + "</title>";
+            var webFiles = new List<string>();
             if (icon.Length != 0)
             {
                 head += """
 
                         <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
                         <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-                        <link rel="manifest" href="./manifest.webmanifest">
                     """;
                 object[] icons = [new { src = "icon-192.png", sizes = "192x192", type = "image/png" },
                     new { src = "icon-512.png", sizes = "512x512", type = "image/png" },
                     new { src = "icon-maskable-512.png", sizes = "512x512", type = "image/png", purpose = "maskable" }];
-                Save("manifest.webmanifest", JsonSerializer.Serialize(new
+                void Manifest(string filename, string name)
                 {
-                    name = title, short_name = title, id = "./" + id, start_url = "./", display = "standalone", icons
-                }));
+                    Save(filename, JsonSerializer.Serialize(new
+                    {
+                        name, short_name = name, id = "./" + id, start_url = "./", display = "standalone", icons
+                    }));
+                    webFiles.Add(filename);
+                }
+                Manifest("manifest.webmanifest", title);
+                foreach (var (tag, text) in titles)
+                    Manifest($"manifest.{tag.ToLowerInvariant()}.webmanifest", text);
+                if (titles.Count == 0) head += "\n    <link rel=\"manifest\" href=\"./manifest.webmanifest\">";
             }
+            if (titles.Count > 0)
+            {
+                head += "\n    <script src=\"./wind-title.js\"></script>";
+                string labels = JsonSerializer.Serialize(titles.ToDictionary(pair => pair.Key.ToLowerInvariant(), pair => pair.Value));
+                Save("wind-title.js", $$"""
+                    (() => {
+                        const titles = {{labels}};
+                        const manifest = {{(icon.Length != 0 ? "document.createElement('link')" : "null")}};
+                        function update() {
+                            let match = '';
+                            for (let tag of navigator.languages || [navigator.language]) {
+                                tag = tag.toLowerCase();
+                                while (tag && !Object.hasOwn(titles, tag))
+                                    tag = tag.substring(0, tag.lastIndexOf('-'));
+                                if (tag) { match = tag; break; }
+                            }
+                            document.title = titles[match] ?? {{JsonSerializer.Serialize(title)}};
+                            if (manifest) manifest.href = './manifest' + (match ? '.' + match : '') + '.webmanifest';
+                        }
+                        update();
+                        if (manifest) {
+                            manifest.rel = 'manifest';
+                            document.head.append(manifest);
+                        }
+                        window.addEventListener('languagechange', update);
+                    })();
+                    """);
+                webFiles.Add("wind-title.js");
+            }
+            Save("web.list", string.Join("\n", webFiles));
             const string marker = "<!--WindEngineApp-->";
             html = html.Replace(marker + "<title>WindEngine Web</title>", marker, StringComparison.Ordinal);
             if (!html.Contains(marker, StringComparison.Ordinal))

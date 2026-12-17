@@ -44,9 +44,15 @@
         ]
     },
     "visionOS": {
-        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx_old.git",
-        "branch": "codex/visionos",
-        "commit": "4782643f670134e334814f7e8db61fb4657c6432",
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_Apple.git",
+        "tag": "visionos-27.2.95-preview.1",
+        "commit": "b46a45ddd5552fe8b859cb967fff2a131b6b42f2",
+        "workload": "https://github.com/YingFengTingYu/NativeAOT_Apple/releases/download/visionos-27.2.95-preview.1/visionOS-27.2.95-osx-arm64.zip",
+        "sha256": "590f64f2430aef07e8041119dfe875a1d5d6e26c56963c62029e7b5c16a538fe",
+        "workloadVersion": "27.2.95",
+        "dotnetSdk": "11.0.100",
+        "sdk": "27.2",
+        "sdkBuild": "24N120",
         "framework": "11.0.0",
         "deploymentTarget": "1.0",
         "targets": [
@@ -56,9 +62,6 @@
         "requirements": [
             "Apple silicon macOS",
             "Xcode with visionOS SDKs",
-            ".NET 11 SDK",
-            "CMake",
-            "Ninja",
             "Python 3.9+"
         ]
     }

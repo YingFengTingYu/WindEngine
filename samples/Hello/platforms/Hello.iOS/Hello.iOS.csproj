@@ -4,10 +4,6 @@
         <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
-        <ApplicationId>org.windengine.hello</ApplicationId>
-        <ApplicationTitle>WindEngine</ApplicationTitle>
-        <ApplicationVersion>1</ApplicationVersion>
-        <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <PublishAot>true</PublishAot>
@@ -17,4 +13,9 @@
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.iOS/WindEngine.Platforms.iOS.csproj" />
         <ProjectReference Include="../../src/Hello.Client/Hello.Client.csproj" />
     </ItemGroup>
+    <PropertyGroup>
+        <WindEngineAppPlatform>ios</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

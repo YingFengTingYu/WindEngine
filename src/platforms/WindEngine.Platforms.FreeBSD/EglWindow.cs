@@ -21,15 +21,24 @@ internal sealed unsafe partial class EglWindow : IDisposable
             initialized = true;
             if (eglBindAPI(desktop ? 0x30A2u : 0x30A0u) == 0)
                 throw Error(desktop ? "eglBindAPI(EGL_OPENGL_API)" : "eglBindAPI(EGL_OPENGL_ES_API)");
-            graphicsLibrary = FreeBSDInterop.Load(desktop ? "libGL.so.1" : "libGLESv2.so.2");
+            bool legacyEs = false;
             if (desktop)
             {
-                // The existing renderer uses GLSL 330; a 3.2 context is insufficient.
-                if (!TryCreate(window, visual, true, 4, 3) && !TryCreate(window, visual, true, 3, 3))
-                    throw new NotSupportedException($"EGL cannot create an OpenGL 3.3+ core context on {target}.");
+                if (!TryCreate(window, visual, true, 4, 3) && !TryCreate(window, visual, true, 3, 3) &&
+                    !TryCreate(window, visual, true, 3, 2) && !TryCreate(window, visual, true, 1, 1))
+                    throw new NotSupportedException($"EGL cannot create an OpenGL context on {target}.");
             }
-            else if (!TryCreate(window, visual, false, 3, 0) && (!allowEs2 || !TryCreate(window, visual, false, 2, 0)))
-                throw new NotSupportedException($"EGL cannot create a GLES window on {target}.");
+            else if (!TryCreate(window, visual, false, 3, 0))
+            {
+                if (!allowEs2) throw new NotSupportedException($"EGL cannot create a GLES 3 window on {target}.");
+                if (!TryCreate(window, visual, false, 2, 0))
+                {
+                    if (!TryCreate(window, visual, false, 1, 0))
+                        throw new NotSupportedException($"EGL cannot create a GLES window on {target}.");
+                    legacyEs = true;
+                }
+            }
+            graphicsLibrary = FreeBSDInterop.Load(desktop ? "libGL.so.1" : legacyEs ? "libGLESv1_CM.so.1" : "libGLESv2.so.2");
             if (eglSwapInterval(display, vsync ? 1 : 0) == 0) throw Error("eglSwapInterval");
         }
         catch { Dispose(); throw; }
@@ -38,14 +47,15 @@ internal sealed unsafe partial class EglWindow : IDisposable
     private bool TryCreate(nuint window, nuint? visual, bool desktop, int major, int minor)
     {
         // Request window RGBA with depth; select the X11 window's actual visual to avoid BadMatch.
-        int* attributes = stackalloc int[] { 0x3033, 4, 0x3040, desktop ? 8 : major == 3 ? 0x40 : 4,
-            0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3025, 16, None };
+        int* attributes = stackalloc int[] { 0x3033, 4, 0x3040, desktop ? 8 : major == 3 ? 0x40 : major == 1 ? 1 : 4,
+            0x3024, major == 1 ? 5 : 8, 0x3023, major == 1 ? 6 : 8, 0x3022, major == 1 ? 5 : 8, 0x3025, major == 1 ? 0 : 16, None };
         if (eglChooseConfig(display, attributes, null, 0, out int count) == 0 || count <= 0) return false;
         var configs = new nint[count];
         fixed (nint* buffer = configs)
             if (eglChooseConfig(display, attributes, buffer, count, out count) == 0) return false;
         int* rendering = stackalloc int[] { 0x3098, major, None, 0, 0, 0, None };
-        if (desktop)
+        if (desktop && major == 1) rendering[0] = None; // Default compatibility context.
+        else if (desktop)
         {
             rendering[2] = 0x30FB; // EGL_CONTEXT_MINOR_VERSION
             rendering[3] = minor;

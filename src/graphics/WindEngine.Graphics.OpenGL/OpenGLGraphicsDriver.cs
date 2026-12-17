@@ -30,7 +30,7 @@ namespace WindEngine.Graphics.OpenGL
         MirrorHorizontally = 2
     }
 
-    public unsafe partial class OpenGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe partial class OpenGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -111,6 +111,13 @@ namespace WindEngine.Graphics.OpenGL
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             this.gl = gl ?? throw new ArgumentNullException(nameof(gl));
             MaxAssetTextureWidth = gl.GetInteger(GLEnum.MaxTextureSize);
+            if (gl.FixedFunction)
+            {
+                RenderEffectApiVersion = gl.ContextVersion;
+                RenderDevice = new OpenGLRenderDevice(this);
+                InitializeFixedDrawing();
+                return;
+            }
             int vertexUniformVectors = isOpenGLES ? gl.GetInteger(GLEnum.MaxVertexUniformVectors)
                 : gl.GetInteger(GLEnum.MaxVertexUniformComponents) / 4;
             // Reserve four vectors for the camera transform, then four per joint matrix.
@@ -140,7 +147,7 @@ namespace WindEngine.Graphics.OpenGL
         public int PreferredBackBufferHeight { get; private set; } = 600;
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
-        public bool SupportsRenderEffects => true;
+        public bool SupportsRenderEffects => !gl.FixedFunction;
         public uint RenderEffectApiVersion { get; }
         internal string RenderEffectBackend => this.isOpenGLES ? "opengles" : "opengl";
         public uint DefaultFramebuffer { get; set; }
@@ -225,7 +232,14 @@ namespace WindEngine.Graphics.OpenGL
         public bool SupportsAssetTexture(string encoding,IReadOnlyList<AssetMip> mips)
         {
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => SupportsAssetTexture(encoding,mips));
+            if (mips.Count == 0 || mips[0].Width > MaxAssetTextureWidth || mips[0].Height > MaxAssetTextureHeight) return false;
+            if (gl.FixedFunction)
+                return encoding == "rgba8888" && mips.Count == 1 &&
+                    TextureLimits.Query(mips[0].Width, mips[0].Height).Support == FeatureSupport.Native;
             if (AssetInternalFormat(encoding) == 0) return false;
+            if (isOpenGLES && RenderEffectApiVersion < 300 && mips.Count > 1 &&
+                (!BclCompat.IsPow2(mips[0].Width) || !BclCompat.IsPow2(mips[0].Height) ||
+                 mips[^1] is not { Width: 1, Height: 1 })) return false;
             if (!TextureFormatInfo.IsPvrtc1(encoding)) return true;
             var first = mips[0];
             return BclCompat.IsPow2(first.Width) && BclCompat.IsPow2(first.Height)
@@ -236,8 +250,19 @@ namespace WindEngine.Graphics.OpenGL
         {
             BclCompat.ThrowIfDisposed(disposed, this);
             if (!host.IsRenderThread) return InvokeOnRenderThread(() => CreateAssetTexture(encoding,mips,data));
+            if (!SupportsAssetTexture(encoding, mips)) throw new NotSupportedException("Unsupported GL texture layout.");
             SubmitPendingDraws();
             var first = mips[0];
+            if (gl.FixedFunction)
+            {
+                var image = (OpenGLDeviceImage)CreateImage(first.Width, first.Height);
+                try
+                {
+                    UploadTextureData(image.Texture, 0, 0, first.Width, first.Height, data.Span.Slice((int)first.Offset, first.Length));
+                    return image;
+                }
+                catch { image.Dispose(); throw; }
+            }
             var internalFormat = (InternalFormat)AssetInternalFormat(encoding);
             var texture = new OpenGLTexture(this,gl.GenTexture(),0,first.Width,first.Height,false);
             try
@@ -417,12 +442,17 @@ namespace WindEngine.Graphics.OpenGL
                 SubmitPendingDraws();
             }
 
+            if (renderTarget && !gl.HasFramebuffers)
+                throw new NotSupportedException("This OpenGL context has no framebuffer objects.");
+            var allocation = TextureLimits.Query(width, height, renderTarget ? TextureUsage.RenderTarget : TextureUsage.Sampled)
+                .Require(width, height);
             uint textureId = this.gl.GenTexture();
             BindTexture2D(textureId);
             this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureMinFilter, (int)GLEnum.Linear);
             this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureMagFilter, (int)GLEnum.Linear);
-            this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureWrapS, (int)GLEnum.ClampToEdge);
-            this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureWrapT, (int)GLEnum.ClampToEdge);
+            int clamp = legacyClamp ? 0x2900 : (int)GLEnum.ClampToEdge;
+            this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureWrapS, clamp);
+            this.gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureWrapT, clamp);
             this.gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
             if (storage)
             {
@@ -437,7 +467,7 @@ namespace WindEngine.Graphics.OpenGL
             }
             else if (!uploadFormat.IsCompressed)
             {
-                this.gl.TexImage2D(GLEnum.Texture2D, 0, uploadFormat.InternalFormat, (uint)width, (uint)height, 0, uploadFormat.Format, uploadFormat.Type, null);
+                this.gl.TexImage2D(GLEnum.Texture2D, 0, uploadFormat.InternalFormat, (uint)allocation.Width, (uint)allocation.Height, 0, uploadFormat.Format, uploadFormat.Type, null);
             }
             else
             {
@@ -461,7 +491,11 @@ namespace WindEngine.Graphics.OpenGL
                 }
             }
 
-            return new OpenGLTexture(this, textureId, framebufferId, width, height, renderTarget) { IsStorage = storage };
+            return new OpenGLTexture(this, textureId, framebufferId, width, height, renderTarget)
+            {
+                IsStorage = storage, UScale = (float)width / allocation.Width, VScale = (float)height / allocation.Height,
+                Shadow = gl.HasFramebuffers ? null : new byte[checked(width * height * 4)]
+            };
         }
 
         internal bool UploadTextureData(OpenGLTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> rgba)
@@ -514,6 +548,13 @@ namespace WindEngine.Graphics.OpenGL
             }
             else
             {
+                if (texture.Shadow != null)
+                    for (int row = 0; row < height; row++)
+                        data.Slice(row * width * 4, width * 4).CopyTo(texture.Shadow.AsSpan(((y + row) * texture.Width + x) * 4));
+                bool padRight = texture.UScale < 1 && x + width == texture.Width;
+                bool padBottom = texture.VScale < 1 && y + height == texture.Height;
+                if (padRight || padBottom)
+                    data = TexturePadding.ExtendBorder(data, ref width, ref height, padRight, padBottom);
                 fixed (byte* ptr = &BclCompat.PinReadOnly(data))
                     this.gl.TexSubImage2D(GLEnum.Texture2D, 0, x, y, (uint)width, (uint)height, uploadFormat.Format, uploadFormat.Type, ptr);
             }
@@ -610,6 +651,7 @@ namespace WindEngine.Graphics.OpenGL
             }
 
             SubmitPendingDraws();
+            if (texture.Shadow != null) return (byte[])texture.Shadow.Clone();
             byte[] rgba = new byte[checked(texture.Width * texture.Height * 4)];
             if (ReferenceEquals(this.multisampleTarget, texture)) ResolveMultisampleTarget();
             uint framebuffer = texture.FramebufferId;
@@ -701,7 +743,7 @@ namespace WindEngine.Graphics.OpenGL
         {
             // Some OpenGL ES 2.0 drivers corrupt indexed draws targeting a texture-backed FBO.
             // Reanimation caches retain that corruption, so use non-indexed triangles offscreen.
-            if (this.isOpenGLES && primitiveType == OpenGLPrimitiveType.IndexedQuads && !IsScreenTarget)
+            if (primitiveType == OpenGLPrimitiveType.IndexedQuads && (gl.FixedFunction || isOpenGLES && !IsScreenTarget))
             {
                 primitiveType = OpenGLPrimitiveType.Triangles;
             }
@@ -1256,6 +1298,11 @@ namespace WindEngine.Graphics.OpenGL
 
         private void AddTexturedVertex(float x, float y, float u, float v, VertexColor color, Transform2D? localTransform = null, Vector2 center = default)
         {
+            if (gl.FixedFunction && currentTexture != null)
+            {
+                u *= currentTexture.UScale;
+                v *= currentTexture.VScale;
+            }
             AddVertex(x, y, u, v, color, false, localTransform, center);
         }
 
@@ -1441,6 +1488,20 @@ namespace WindEngine.Graphics.OpenGL
 
             EndMeshDrawing();
             this.multisampleDirty |= this.multisampleTarget != null;
+            if (gl.FixedFunction)
+                SubmitFixedDraws();
+            else
+                SubmitShaderDraws();
+
+            Array.Clear(this.pendingDrawCommands, 0, this.pendingDrawCommandCount);
+            this.pendingDrawCommandCount = 0;
+            this.renderEffectParameterSnapshotCount = 0;
+            this.vertexCount = 0;
+            this.batchStartVertex = 0;
+        }
+
+        private void SubmitShaderDraws()
+        {
             int gpuFirstVertex = UploadVertices(this.vertexCount);
             if (this.isOpenGLES)
             {
@@ -1452,12 +1513,6 @@ namespace WindEngine.Graphics.OpenGL
             {
                 ExecutePendingDraw(this.pendingDrawCommands[i], gpuFirstVertex);
             }
-
-            Array.Clear(this.pendingDrawCommands, 0, this.pendingDrawCommandCount);
-            this.pendingDrawCommandCount = 0;
-            this.renderEffectParameterSnapshotCount = 0;
-            this.vertexCount = 0;
-            this.batchStartVertex = 0;
         }
 
         private void ExecutePendingDraw(in PendingDrawCommand command, int baseVertex)
@@ -1741,6 +1796,11 @@ namespace WindEngine.Graphics.OpenGL
                 return;
             }
 
+            if (!gl.HasFramebuffers)
+            {
+                if (value != 0) throw new NotSupportedException("Framebuffer objects unavailable.");
+                return;
+            }
             this.gl.BindFramebuffer(GLEnum.Framebuffer, value);
             this.appliedFramebuffer = value;
         }
@@ -2024,6 +2084,9 @@ namespace WindEngine.Graphics.OpenGL
             public int Height { get; }
             public bool IsRenderTarget { get; }
             public bool IsStorage { get; init; }
+            internal float UScale { get; init; } = 1f;
+            internal float VScale { get; init; } = 1f;
+            internal byte[] Shadow { get; init; }
             public bool IsDisposed => TextureId == 0;
 
             public void Dispose()

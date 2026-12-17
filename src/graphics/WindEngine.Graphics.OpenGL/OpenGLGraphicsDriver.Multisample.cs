@@ -15,6 +15,7 @@ public unsafe partial class OpenGLGraphicsDriver
 
     private DeviceImage TryCreateMultisampleRenderTarget(int width, int height)
     {
+        if (gl.FixedFunction) return null;
         string suffix = "";
         if (this.isOpenGLES && RenderEffectApiVersion < 300)
         {

@@ -17,6 +17,11 @@ using WindEngine.Fonts;
 using WindEngine.Resources;
 
 int passed = 0;
+if (args is ["--capabilities"])
+{
+    Run("Graphics capability profiles and upload fallbacks", BrowserTextureTests.Capabilities);
+    return;
+}
 if (args is ["--asset-lifetime"])
 {
     RunAssetLifetime();
@@ -465,6 +470,7 @@ Run("Simulation and presentation policies are independent", EngineCompletionTest
 Run("Spine shaders use optional RenderEffect resources", SpineShader);
 Run("GPU texture bundles, compiled atlas and channel order", PipelineTests.Images);
 Run("Web fullscreen follows the confirmed browser state", BrowserTextureTests.FullScreenState);
+Run("Graphics capability profiles and upload fallbacks", BrowserTextureTests.Capabilities);
 Run("WebGL and WebGPU image leases preserve group textures", BrowserTextureTests.GroupLifetime);
 Run("Compressed bundles preserve large binary and texture assets", PipelineTests.Compression);
 Run("Spine compiler and runtime share the resource contract", PipelineTests.SpineContract);

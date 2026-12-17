@@ -59,6 +59,8 @@ public static class StaticMeshDevices
     public static IStaticMeshDevice Get(IGraphicsDriver driver)
     {
         BclCompat.ThrowIfNull(driver);
-        return driver as IStaticMeshDevice ?? throw new NotSupportedException($"{driver.GetType().Name} does not support static meshes.");
+        if (driver is IStaticMeshDevice mesh && driver is not IGraphicsProfileSource { Profile.NoMeshes: true })
+            return mesh;
+        throw new NotSupportedException($"{driver.GetType().Name} does not support static meshes.");
     }
 }

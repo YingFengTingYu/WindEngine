@@ -430,11 +430,11 @@ int32_t lock_gl()
     const auto* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
     int major = 0, minor = 0;
     if (version && std::sscanf(version, "%d.%d", &major, &minor) == 2
-        && (major > 3 || (major == 3 && minor >= 3))) {
+        && (major > 1 || (major == 1 && minor >= 1))) {
         validated = true;
         return 0;
     }
-    std::fprintf(stderr, "WindEngine requires desktop OpenGL 3.3+; Haiku provided %s.\n",
+    std::fprintf(stderr, "WindEngine requires desktop OpenGL 1.1+; Haiku provided %s.\n",
         version ? version : "(no context)");
     game->view->UnlockGL();
     game->Unlock();

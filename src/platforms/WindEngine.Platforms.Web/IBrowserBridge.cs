@@ -6,6 +6,7 @@ namespace WindEngine.Platforms.Web
         int CreateDynamicMesh(bool gpu, int vertices, int vertexCount, int indices, int indexCount);
         int GetMaxSkinJoints(bool gpu);
         int GetMaxMeshInstances(bool gpu);
+        int GetWebGPUMaxTextureSize();
         int GetWebGPUMaxColorTargets();
         void DrawMeshInstances(bool gpu, int id, int target, int width, int height, int texture, int constants, int transforms, int count);
         int CreateSkinnedMesh(bool gpu, int vertices, int vertexCount, int indices, int indexCount, int weights, int jointCount);

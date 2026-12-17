@@ -23,10 +23,11 @@ namespace WindEngine.Platforms.Windows
             this.renderingContext = renderingContext;
             this.openGLLibrary = openGLLibrary;
             this.ownerThreadId = Environment.CurrentManagedThreadId;
-            Gl = GL.GetApi(GetProcAddress);
+            Gl = ForceFixedFunction ? GL.GetFixedFunctionApi(GetProcAddress) : GL.GetApi(GetProcAddress);
             this.driverDescription = $"{Gl.GetStringS(StringName.Vendor)} / {Gl.GetStringS(StringName.Renderer)} / {Gl.GetStringS(StringName.Version)}";
         }
 
+        private static bool ForceFixedFunction => Environment.GetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION") == "1";
         public GL Gl { get; }
 
         public void SetVerticalSync(bool enabled)
@@ -92,35 +93,34 @@ namespace WindEngine.Platforms.Windows
                 }
 
                 IntPtr createContextAddress = WglNative.GetProcAddress("wglCreateContextAttribsARB");
-                if (IsInvalidProcAddress(createContextAddress))
+                if (!ForceFixedFunction && !IsInvalidProcAddress(createContextAddress))
                 {
-                    throw new NotSupportedException("The OpenGL driver does not support WGL_ARB_create_context.");
-                }
-
-                WglCreateContextAttribsArb createContext = Marshal.GetDelegateForFunctionPointer<WglCreateContextAttribsArb>(createContextAddress);
-                int[] contextAttributes = [WglNative.ContextMajorVersionArb, 4, WglNative.ContextMinorVersionArb, 3, WglNative.ContextProfileMaskArb, WglNative.ContextCoreProfileBitArb, 0];
-                fixed (int* attributes = contextAttributes)
-                {
-                    renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
-                    if (renderingContext == IntPtr.Zero)
+                    WglCreateContextAttribsArb createContext = Marshal.GetDelegateForFunctionPointer<WglCreateContextAttribsArb>(createContextAddress);
+                    int[] contextAttributes = [WglNative.ContextMajorVersionArb, 4, WglNative.ContextMinorVersionArb, 3, WglNative.ContextProfileMaskArb, WglNative.ContextCoreProfileBitArb, 0];
+                    fixed (int* attributes = contextAttributes)
                     {
-                        attributes[3] = 2;
                         renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
-                    }
-                    if (renderingContext == IntPtr.Zero)
-                    {
-                        attributes[1] = 3;
-                        renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
+                        if (renderingContext == IntPtr.Zero)
+                        {
+                            attributes[3] = 2;
+                            renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
+                        }
+                        if (renderingContext == IntPtr.Zero)
+                        {
+                            attributes[1] = 3;
+                            renderingContext = createContext(deviceContext, IntPtr.Zero, attributes);
+                        }
                     }
                 }
 
+                // The bootstrap context already provides the driver's compatibility profile.
                 if (renderingContext == IntPtr.Zero)
+                    renderingContext = bootstrapContext;
+                else
                 {
-                    throw CreateWin32Exception("wglCreateContextAttribsARB(OpenGL 3.2 Core)");
+                    _ = WglNative.MakeCurrent(IntPtr.Zero, IntPtr.Zero);
+                    _ = WglNative.DeleteContext(bootstrapContext);
                 }
-
-                _ = WglNative.MakeCurrent(IntPtr.Zero, IntPtr.Zero);
-                _ = WglNative.DeleteContext(bootstrapContext);
                 bootstrapContext = IntPtr.Zero;
                 if (!WglNative.MakeCurrent(deviceContext, renderingContext))
                 {

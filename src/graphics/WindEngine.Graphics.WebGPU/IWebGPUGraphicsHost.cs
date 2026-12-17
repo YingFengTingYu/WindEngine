@@ -6,6 +6,7 @@ namespace WindEngine.Graphics.WebGPU
         int CreateDynamicMesh(nint vertices, int vertexCount, nint indices, int indexCount) => throw new NotSupportedException();
         int GetMaxSkinJoints() => 0;
         int CreateSkinnedMesh(nint vertices, int vertexCount, nint indices, int indexCount, nint weights, int jointCount) => throw new NotSupportedException();
+        int GetMaxTextureSize() => 4096;
         int GetMaxColorTargets() => 1;
         int GetMaxMeshInstances() => 1;
         void DrawMeshInstances(int id, int target, int width, int height, int texture, nint constants, nint transforms, int count) => throw new NotSupportedException();

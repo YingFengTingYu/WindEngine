@@ -10,8 +10,10 @@ using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.OpenGL.WebGL
 {
-    public sealed partial class WebGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public sealed partial class WebGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
+        GraphicsProfile IGraphicsProfileSource.Profile => new(ApiVersion < 200 ? FeatureSupport.Limited : FeatureSupport.Native, NoMsaa: ApiVersion < 200);
+
         internal uint ApiVersion { get; }
         public int MaxColorTargets { get; }
         public RenderContext Context => RenderDevice.Context;
@@ -83,7 +85,9 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
         public bool SupportsAssetTexture(string encoding,IReadOnlyList<AssetMip> mips)
         {
-            if (TextureFormatInfo.IsPvrtc1(encoding) && (!BclCompat.IsPow2(mips[0].Width) ||
+            if (mips.Count == 0 || mips[0].Width > MaxAssetTextureWidth || mips[0].Height > MaxAssetTextureHeight) return false;
+            if (ApiVersion < 200 && mips.Count > 1 && mips[^1] is not { Width: 1, Height: 1 }) return false;
+            if ((TextureFormatInfo.IsPvrtc1(encoding) || ApiVersion < 200 && mips.Count > 1) && (!BclCompat.IsPow2(mips[0].Width) ||
                 !BclCompat.IsPow2(mips[0].Height))) return false;
             if (encoding.StartsWith("bc", StringComparison.Ordinal))
                 for (int i = 0; i < Math.Min(2, mips.Count); i++)
@@ -94,6 +98,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
         public unsafe DeviceImage CreateAssetTexture(string encoding,IReadOnlyList<AssetMip> mips,ReadOnlyMemory<byte> data)
         {
             BclCompat.ThrowIfDisposed(disposed, this);
+            if (!SupportsAssetTexture(encoding, mips)) throw new NotSupportedException("Unsupported WebGL texture layout.");
             var first = mips[0];
             var image = new WebGLDeviceImage(this,first.Width,first.Height);
             var texture = AssignTexture(image,false,false);

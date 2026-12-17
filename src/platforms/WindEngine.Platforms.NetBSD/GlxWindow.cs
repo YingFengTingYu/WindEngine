@@ -37,8 +37,8 @@ internal sealed unsafe class GlxWindow : IDisposable
                 throw new PlatformNotSupportedException("GLX could not initialize an OpenGL window.");
             nint str = GetProcAddress("glGetString");
             string version = str == 0 ? null : Marshal.PtrToStringAnsi(Marshal.GetDelegateForFunctionPointer<GetString>(str)(0x1f02));
-            if (!Version.TryParse(version?.Split(' ')[0], out var actual) || actual < new Version(3, 3))
-                throw new PlatformNotSupportedException($"GLX needs OpenGL 3.3 or higher (found {version}).");
+            if (!Version.TryParse(version?.Split(' ')[0], out var actual) || actual < new Version(1, 1))
+                throw new PlatformNotSupportedException($"GLX needs OpenGL 1.1 or higher (found {version}).");
             string extensions = Marshal.PtrToStringAnsi(glXQueryExtensionsString(display, screen));
             if (extensions?.Split(' ').Contains("GLX_EXT_swap_control") == true && GetProcAddress("glXSwapIntervalEXT") is nint swap && swap != 0)
                 Marshal.GetDelegateForFunctionPointer<SwapInterval>(swap)(display, window, vsync ? 1 : 0);

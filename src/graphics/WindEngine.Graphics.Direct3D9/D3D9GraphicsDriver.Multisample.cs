@@ -15,6 +15,7 @@ public unsafe sealed partial class D3D9GraphicsDriver
 
     private DeviceImage TryCreateMultisampleRenderTarget(int width, int height)
     {
+        if (TextureLimits.Query(width, height, TextureUsage.RenderTarget).Support != FeatureSupport.Native) return null;
         const uint stretchRectFromTextures = 0x10;
         if ((this.textureCaps.DevCaps2 & stretchRectFromTextures) == 0) return null;
 

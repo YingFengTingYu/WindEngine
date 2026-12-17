@@ -180,6 +180,8 @@ namespace WindEngine.Graphics.Metal
         public int PreferredBackBufferHeight { get; private set; } = 600;
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
+        public int MaxAssetTextureWidth => device.SupportsFamily(MTLGpuFamily.Apple3) || device.SupportsFamily(MTLGpuFamily.Mac2) ? 16384 : 8192;
+        public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 4;
         public bool SupportsRenderEffects => true;
         public bool TimingStatsEnabled => this.timingCollector != null;

@@ -17,6 +17,7 @@ namespace WindEngine.Platforms.Android
         private const int EglAlphaSize = 0x3021;
         private const int EglDepthSize = 0x3025;
         private const int EglRenderableType = 0x3040;
+        private const int EglOpenGles1Bit = 0x0001;
         private const int EglOpenGles2Bit = 0x0004;
         private const int EglOpenGles3Bit = 0x0040;
         private const int EglContextClientVersion = 0x3098;
@@ -31,16 +32,16 @@ namespace WindEngine.Platforms.Android
         private nint config;
         private nint surface;
         private nint context;
+        private nint glesLibrary;
         private bool disposed;
-        private AndroidNativeEglContext(nint display, nint config, nint context, GL gl)
+        private AndroidNativeEglContext(nint display, nint config, nint context)
         {
             this.display = display;
             this.config = config;
             this.context = context;
-            Gl = gl;
         }
 
-        public GL Gl { get; }
+        public GL Gl { get; private set; }
 
         public static AndroidNativeEglContext Create(nint nativeWindow)
         {
@@ -57,7 +58,10 @@ namespace WindEngine.Platforms.Android
 
             nint ChooseWindowConfig(int depthBits, int renderableType)
             {
-                int* attributes = stackalloc int[] { EglSurfaceType, EglWindowBit, EglRedSize, 8, EglGreenSize, 8, EglBlueSize, 8, EglAlphaSize, 8, EglDepthSize, depthBits, EglRenderableType, renderableType, EglNone };
+                bool legacy = renderableType == EglOpenGles1Bit;
+                int* attributes = stackalloc int[] { EglSurfaceType, EglWindowBit, EglRedSize, legacy ? 5 : 8,
+                    EglGreenSize, legacy ? 6 : 8, EglBlueSize, legacy ? 5 : 8, EglAlphaSize, legacy ? 0 : 8,
+                    EglDepthSize, depthBits, EglRenderableType, renderableType, EglNone };
                 nint selected = 0;
                 int count = 0;
                 if (EglNative.ChooseConfig(display, attributes, &selected, 1, &count) == 0)
@@ -82,8 +86,13 @@ namespace WindEngine.Platforms.Android
             {
                 config = ChooseWindowConfig(24, EglOpenGles2Bit);
                 if (config == 0) config = ChooseWindowConfig(16, EglOpenGles2Bit);
-                if (config == 0) throw new NotSupportedException("No EGL window configuration provides a depth buffer.");
-                context = CreateContext(config, [EglContextClientVersion, 2, EglNone]);
+                if (config != 0) context = CreateContext(config, [EglContextClientVersion, 2, EglNone]);
+            }
+            bool legacy = context == 0;
+            if (legacy)
+            {
+                config = ChooseWindowConfig(0, EglOpenGles1Bit);
+                if (config != 0) context = CreateContext(config, [EglContextClientVersion, 1, EglNone]);
             }
 
             if (context == 0)
@@ -91,11 +100,13 @@ namespace WindEngine.Platforms.Android
                 throw CreateException("eglCreateContext");
             }
 
-            GL gl = GL.GetApi(EglNative.GetProcAddress);
-            AndroidNativeEglContext eglContext = new(display, config, context, gl);
+            AndroidNativeEglContext eglContext = new(display, config, context);
             try
             {
                 eglContext.AttachWindowSurface(nativeWindow);
+                // Older EGL implementations may expose only extension functions via eglGetProcAddress.
+                System.Runtime.InteropServices.NativeLibrary.TryLoad(legacy ? "libGLESv1_CM.so" : "libGLESv2.so", out eglContext.glesLibrary);
+                eglContext.Gl = GL.GetApi(eglContext.GetGlEntry);
                 AndroidLog.Info("WindEngine", $"EGL initialized {major}.{minor}.");
                 return eglContext;
             }
@@ -105,6 +116,10 @@ namespace WindEngine.Platforms.Android
                 throw;
             }
         }
+
+        private nint GetGlEntry(string name) => glesLibrary != 0 &&
+            System.Runtime.InteropServices.NativeLibrary.TryGetExport(glesLibrary, name, out nint address)
+            ? address : EglNative.GetProcAddress(name);
 
         public bool HasSurface => !disposed && surface != 0;
 
@@ -213,6 +228,7 @@ namespace WindEngine.Platforms.Android
                 display = 0;
             }
 
+            if (glesLibrary != 0) System.Runtime.InteropServices.NativeLibrary.Free(glesLibrary);
             disposed = true;
         }
 

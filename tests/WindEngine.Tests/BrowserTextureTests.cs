@@ -9,6 +9,52 @@ using WindEngine.Build;
 
 internal static class BrowserTextureTests
 {
+    public static void Capabilities()
+    {
+        var host = new TextureHost { Api = 100, MaxSide = 8192, NativeRgba = true };
+        using var gl = new WebGLGraphicsDriver(host, 32, 32);
+        var caps = gl.GetCapabilities();
+        Check(caps.Textures.MaxSize == 8192 && caps.Textures.MaxAssetWidth == 4096, "device and asset limits");
+        Check(caps.Textures.Npot == FeatureSupport.Limited && caps.Targets.Msaa4x == FeatureSupport.Unsupported, "WebGL 1 profile");
+        Check(caps.QueryTextureFormat("rgba8888", 3, 5, 3) == new AssetTextureSupport(FeatureSupport.Limited, "rgba8888", 1), "WebGL1 NPOT mips");
+        Check(caps.QueryTextureFormat("bc3", 8, 8) == new AssetTextureSupport(FeatureSupport.Emulated, "rgba8888", 1), "compressed fallback");
+        Check(caps.QueryTextureFormat("rgb565", 8, 8).Encoding == "rgba8888", "packed fallback");
+        Check(caps.QueryTextureFormat("unknown", 8, 8).Support == FeatureSupport.Unsupported, "unknown encoding");
+        Check(caps.QueryTextureFormat("pvrtc1-4", 5, 3).Support == FeatureSupport.Unsupported, "invalid compressed dimensions");
+        Check(!caps.QueryTexture(8193, 1).Available && caps.QueryTexture(5000, 1).Available, "image limits");
+        var formats = caps.GetTextureFormats(16, 16);
+        Check(formats.Any(f => !f.Compressed && f.SourceEncoding == "rgba8888" && f.Upload.Support == FeatureSupport.Native) &&
+            formats.Any(f => f.Compressed && f.SourceEncoding == "astc6x6" && f.Upload.Encoding == "rgba8888"), "format listing");
+        Check(caps.QueryTextureFormat("rgba8888", 8, 8, 2).Levels == 1, "incomplete WebGL1 mips");
+        Check(caps.Geometry.Instancing == FeatureSupport.Emulated, "individual mesh draws");
+        int w = 2, h = 1;
+        var padded = TexturePadding.ExtendBorder([1,2,3,4,5,6,7,8], ref w, ref h, true, true);
+        Check(w == 3 && h == 2 && padded.Length == 24 && padded[8] == 5 && padded[12] == 1 && padded[23] == 8, "bilinear borders");
+        var pot = new TextureCapabilities(512, 256, FeatureSupport.Emulated);
+        Check(pot.Query(300, 200) == new TextureAllocation(FeatureSupport.Emulated, 512, 256), "padded allocation");
+        Check(!pot.Query(300, 257).Available, "oversize allocation");
+        Check(!new TextureCapabilities(512, 256, FeatureSupport.Emulated, true).Query(300, 200).Available, "square overflow");
+        var wide = new TextureCapabilities(1024, 1024, FeatureSupport.Emulated, MaxAspectRatio: 8);
+        Check(wide.Query(513, 2) == new TextureAllocation(FeatureSupport.Emulated, 1024, 128), "aspect ratio after POT expansion");
+        host.Api = 200;
+        using var gl2 = new WebGLGraphicsDriver(host, 32, 32);
+        Check(gl2.GetCapabilities().QueryTextureFormat("rgba8888", 3, 5, 3).Levels == 3, "WebGL 2 mips");
+        using var gpu = new WebGPUGraphicsDriver(host, 32, 32);
+        Check(gpu.GetCapabilities().Textures.MaxWidth == 8192, "WebGPU device limit");
+
+        using var screen = new RenderContext(new WebGLGraphicsDriver(new TextureHost { Api = 100, MaxSide = 8 }, 32, 32));
+        screen.FrameResolution = FrameRenderResolution.AtScale(0.5);
+        screen.BeginAppFrame();
+        Check(screen.FrameRenderSize == (32, 32), "oversize frame target falls back to the window");
+        screen.EndAppFrame();
+        try
+        {
+            using var invalid = screen.CreateSceneRenderTarget(16, 16, true);
+            throw new Exception("Oversize explicit render target accepted.");
+        }
+        catch (NotSupportedException) { }
+    }
+
     public static void FullScreenState()
     {
         var host = new TextureHost();
@@ -180,6 +226,11 @@ internal static class BrowserTextureTests
 
     private sealed class TextureHost : IWebGLGraphicsHost, IWebGPUGraphicsHost
     {
+        internal int Api = 200, MaxSide = 4096;
+        internal bool NativeRgba;
+        public int GetApiVersion() => Api;
+        public int GetMaxTextureSize() => MaxSide;
+        public bool SupportsAssetTexture(string encoding) => NativeRgba && encoding == "rgba8888";
         public int Deletes { get; private set; }
         public int Uploads { get; private set; }
         public int Draws { get; private set; }

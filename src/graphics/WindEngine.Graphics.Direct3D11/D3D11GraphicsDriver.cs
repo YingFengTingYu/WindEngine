@@ -150,6 +150,8 @@ namespace WindEngine.Graphics.Direct3D11
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
         public bool SupportsRenderEffects => HasHandle(this.batchPixelShader);
+        public int MaxAssetTextureWidth => selectedFeatureLevel >= D3DFeatureLevel.Level110 ? 16384 : 8192;
+        public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 8;
         private Image[] effectTextures = [];
         internal uint EffectFeatureVersion => selectedFeatureLevel switch

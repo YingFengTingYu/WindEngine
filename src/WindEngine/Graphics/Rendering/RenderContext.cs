@@ -9,6 +9,7 @@ namespace WindEngine.Graphics.Rendering
         internal GraphicsPool GraphicsPool { get; }
         internal bool IsDisposed => disposed;
         public IGraphicsDriver GraphicsDriver { get; }
+        public GraphicsCapabilities Capabilities => GraphicsDriver.GetCapabilities();
         public RenderDevice RenderDevice => GraphicsDriver.RenderDevice;
         public ComputeDevice ComputeDevice => GraphicsDriver.ComputeDevice;
         public Image WhiteImage { get; }
@@ -104,12 +105,17 @@ namespace WindEngine.Graphics.Rendering
             var (width, height) = FrameResolution.GetSize(outputWidth, outputHeight);
             var window = output;
             FRect area = window.Bars.HasValue ? window.Area : new(0, 0, outputWidth, outputHeight);
-            if (!window.Bars.HasValue && width == outputWidth && height == outputHeight)
+            void DrawDirectly()
             {
                 var unused = frameTarget;
                 frameTarget = null;
                 unused?.Dispose();
-                frame = new((width, height), window.Native, area, null);
+                frame = new((outputWidth, outputHeight), window.Native, area, null);
+            }
+
+            if (!window.Bars.HasValue && width == outputWidth && height == outputHeight)
+            {
+                DrawDirectly();
                 return;
             }
 
@@ -121,8 +127,15 @@ namespace WindEngine.Graphics.Rendering
                 frameTarget.RequestedSampleCount != samples;
             if (needsTarget)
             {
+                // An optional frame surface may be unavailable or exceed the limit after POT padding.
+                var caps = Capabilities;
+                if (!caps.QueryTexture(targetWidth, targetHeight, TextureUsage.RenderTarget).Available)
+                {
+                    DrawDirectly();
+                    return;
+                }
                 var previous = frameTarget;
-                frameTarget = CreateSceneRenderTarget(targetWidth, targetHeight, FrameMultisampling);
+                frameTarget = AllocateSceneTarget(targetWidth, targetHeight, samples, caps.Targets);
                 previous?.Dispose();
             }
 
@@ -165,7 +178,15 @@ namespace WindEngine.Graphics.Rendering
             BclCompat.ThrowIfNegativeOrZero(width);
             BclCompat.ThrowIfNegativeOrZero(height);
             int requestedSamples = enableMsaa ? IMultisampleRenderTargetDriver.SampleCount : 1;
-            DeviceImage multisampled = enableMsaa && GraphicsDriver is IMultisampleRenderTargetDriver driver
+            var caps = Capabilities;
+            caps.QueryTexture(width, height, TextureUsage.RenderTarget).Require(width, height);
+            return AllocateSceneTarget(width, height, requestedSamples, caps.Targets);
+        }
+
+        private DeviceImage AllocateSceneTarget(int width, int height, int requestedSamples, TargetCapabilities targets)
+        {
+            DeviceImage multisampled = requestedSamples > 1 && targets.Msaa4x != FeatureSupport.Unsupported
+                && GraphicsDriver is IMultisampleRenderTargetDriver driver
                 ? driver.TryCreateMultisampleRenderTarget(width, height) : null;
             DeviceImage target = multisampled ?? GraphicsDriver.CreateRenderTarget(width, height);
             target.RequestedSampleCount = requestedSamples;

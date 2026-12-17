@@ -1046,6 +1046,7 @@ export function createWebGPU(getWasmHeapU8) {
     }
 
     return {
+        getMaxTextureSize: () => device?.limits.maxTextureDimension2D ?? 4096,
         getMaxColorTargets: () => device ? Math.min(device.limits.maxColorAttachments, Math.floor(device.limits.maxColorAttachmentBytesPerSample / 4)) : 1,
         isSupported: () => !!navigator.gpu,
         initialize,

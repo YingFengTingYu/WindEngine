@@ -13,6 +13,25 @@ internal readonly record struct TextureFormatInfo(int BlockWidth, int BlockHeigh
         ("astc12x10", 12, 10), ("astc12x12", 12, 12)
     ];
 
+    private static readonly string[] FixedEncodings =
+    [
+        "rgba8888", "rgb565", "rgba4444", "rgba5551", "bgra8888", "argb1555", "argb4444", "bgra4444", "bgr565",
+        "bc1", "bc2", "bc3", "bc4", "bc5", "bc6h-ufloat", "bc6h-sfloat", "bc7",
+        "etc1", "etc2-rgb", "etc2-rgba1", "etc2-rgba", "eac-r11", "eac-rg11",
+        "atc-rgb", "atc-rgba-explicit", "atc-rgba-interpolated", "fxt1-rgb",
+        "pvrtc1-2-rgb", "pvrtc1-2-rgba", "pvrtc1-4-rgb", "pvrtc1-4", "pvrtc2-2", "pvrtc2-4"
+    ];
+
+    internal static IEnumerable<string> AssetEncodings()
+    {
+        foreach (var name in FixedEncodings) yield return name;
+        foreach (var block in Astc)
+        {
+            yield return block.Name;
+            yield return block.Name + "-hdr";
+        }
+    }
+
     internal static bool TryAstc(string encoding, out int index, out bool hdr)
     {
         hdr = false;

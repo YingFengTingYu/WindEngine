@@ -19,8 +19,10 @@ namespace WindEngine.Graphics.Xna
     }
 
     /// <summary>WindEngine 2D triangle batches submitted directly to the XNA 4 Reach device.</summary>
-    public sealed partial class XnaGraphicsDriver : PhoneMeshDriver, IGraphicsDriver, IMultisampleRenderTargetDriver
+    public sealed partial class XnaGraphicsDriver : PhoneMeshDriver, IGraphicsDriver, IGraphicsProfileSource, IMultisampleRenderTargetDriver
     {
+        WindEngine.Graphics.Rendering.GraphicsProfile IGraphicsProfileSource.Profile => new(FeatureSupport.Limited, Submission: GeometrySubmission.UserPrimitives);
+
         private sealed class Surface : DeviceImage
         {
             internal Texture2D Texture;
@@ -280,7 +282,7 @@ namespace WindEngine.Graphics.Xna
             RenderTarget2D result;
             try
             {
-                if (!graphics.Adapter.QueryRenderTargetFormat(GraphicsProfile.Reach, SurfaceFormat.Color, DepthFormat.Depth16,
+                if (!graphics.Adapter.QueryRenderTargetFormat(Xna.Graphics.GraphicsProfile.Reach, SurfaceFormat.Color, DepthFormat.Depth16,
                     samples, out var color, out var depth, out int actual) ||
                     color != SurfaceFormat.Color || depth == DepthFormat.None || actual != samples) return null;
                 result = new RenderTarget2D(graphics, width, height, false, color, depth,

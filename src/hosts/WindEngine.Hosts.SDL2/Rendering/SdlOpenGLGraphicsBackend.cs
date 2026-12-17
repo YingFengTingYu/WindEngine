@@ -23,9 +23,9 @@ namespace WindEngine.Hosts.SDL2
             try
             {
                 if (embedded)
-                    CreatePreferredContext([(3, 1), (3, 0), (2, 0)]);
+                    CreatePreferredContext([(3, 1), (3, 0), (2, 0), (1, 1), (1, 0)]);
                 else
-                    CreatePreferredContext([(4, 3), (4, 2), (3, 2)]);
+                    CreatePreferredContext([(4, 3), (4, 2), (3, 2), (2, 1), (1, 1)]);
 
                 if (SdlNative.GlMakeCurrent(app.Window, context) != 0)
                 {
@@ -104,6 +104,15 @@ namespace WindEngine.Hosts.SDL2
                 var (major, minor) = versions[i];
                 try
                 {
+                    if (!embedded && major < 3) SetAttribute(SdlGlAttribute.ContextProfileMask, 0);
+                    if (major == 1)
+                    {
+                        SetAttribute(SdlGlAttribute.DepthSize, 0);
+                        SetAttribute(SdlGlAttribute.RedSize, 5);
+                        SetAttribute(SdlGlAttribute.GreenSize, 6);
+                        SetAttribute(SdlGlAttribute.BlueSize, 5);
+                        SetAttribute(SdlGlAttribute.AlphaSize, 0);
+                    }
                     SetAttribute(SdlGlAttribute.ContextMajorVersion, major);
                     SetAttribute(SdlGlAttribute.ContextMinorVersion, minor);
                     CreateWindowContext();

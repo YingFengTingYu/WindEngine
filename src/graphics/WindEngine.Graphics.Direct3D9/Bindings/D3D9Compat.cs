@@ -652,7 +652,7 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
             }
         }
 
-        public void DrawUserPrimitives<T>(PrimitiveType primitiveType, int primitiveCount, T[] vertices)
+        public void DrawUserPrimitives<T>(PrimitiveType primitiveType, int primitiveCount, T[] vertices, int first = 0)
             where T : unmanaged
         {
             if (primitiveCount <= 0 || vertices == null || vertices.Length == 0)
@@ -660,7 +660,7 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
                 return;
             }
 
-            fixed (T* data = vertices)
+            fixed (T* data = &vertices[first])
             {
                 D3D9Compat.Check(D3D9Compat.DrawPrimitiveUP(this.handle, (Primitivetype)primitiveType, (uint)primitiveCount, data, (uint)Unsafe.SizeOf<T>()), "IDirect3DDevice9.DrawPrimitiveUP");
             }
@@ -1098,7 +1098,7 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
             return hresult;
         }
 
-        internal static bool SupportsFilteredTexture(ComPtr<IDirect3D9> api, Format format)
+        internal static bool SupportsFilteredTexture(ComPtr<IDirect3D9> api, Format format, uint usage = 0)
         {
             // D3DDISPLAYMODE contains width, height, refresh rate and adapter format.
             uint* mode = stackalloc uint[4];
@@ -1106,7 +1106,7 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
             var check = (delegate* unmanaged[Stdcall]<IDirect3D9*, uint, Devtype, uint, uint, uint, Format, int>)GetVTable(api)[10];
             const uint queryFilter = 0x20000, texture = 3;
             return getMode(api.Handle, 0, mode) >= 0 &&
-                check(api.Handle, 0, (Devtype)DeviceType.Hardware, mode[3], 0, texture, format) >= 0 &&
+                check(api.Handle, 0, (Devtype)DeviceType.Hardware, mode[3], usage, texture, format) >= 0 &&
                 check(api.Handle, 0, (Devtype)DeviceType.Hardware, mode[3], queryFilter, texture, format) >= 0;
         }
 

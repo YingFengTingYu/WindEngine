@@ -56,6 +56,11 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     {
         "DIRECT3D11" => new D3D11GraphicsDriver(this, 0, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
         "DIRECT3D12" => new D3D12GraphicsDriver(this),
+        "DIRECT3D9" when Environment.GetCommandLineArgs().Contains("--legacy") =>
+            new D3D9GraphicsDriver(this, new D3D9CompatibilityOptions
+            {
+                ForcePowerOfTwo = true, DisableShaders = true, DisableVertexBuffers = true, MaxPrimitivesPerBatch = 1
+            }),
         null or "DIRECT3D9" => new D3D9GraphicsDriver(this),
         var backend => throw new ArgumentException($"Unknown graphics backend {backend}.")
     };

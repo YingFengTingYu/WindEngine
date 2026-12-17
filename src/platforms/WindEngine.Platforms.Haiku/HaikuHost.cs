@@ -209,7 +209,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         {
             if (held) return;
             if (native.LockGL() != 0)
-                throw new PlatformNotSupportedException("Haiku must expose a live desktop OpenGL 3.3+ window.");
+                throw new PlatformNotSupportedException("Haiku must expose a live desktop OpenGL 1.1+ window.");
             held = true;
         }
 

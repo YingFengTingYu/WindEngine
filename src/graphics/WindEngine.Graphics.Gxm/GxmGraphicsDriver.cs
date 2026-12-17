@@ -8,8 +8,10 @@ using WindEngine.Textures.Formats;
 namespace WindEngine.Graphics.Gxm;
 
 /// <summary>Single-screen Vita renderer. Runs on the thread that owns the GXM context.</summary>
-public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGraphicsDriver
+public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource
 {
+    GraphicsProfile IGraphicsProfileSource.Profile => new(FeatureSupport.Limited);
+
     private readonly GxmDevice gpu = new();
     private readonly HashSet<Surface> images = new();
     private readonly GxmVertex[] batch = new GxmVertex[GxmDevice.BatchSize];

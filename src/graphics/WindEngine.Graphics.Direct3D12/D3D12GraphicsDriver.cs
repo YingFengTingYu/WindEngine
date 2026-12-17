@@ -33,6 +33,8 @@ namespace WindEngine.Graphics.Direct3D12
 
     public unsafe sealed partial class D3D12GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
+        public int MaxAssetTextureWidth => 16384;
+        public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 8;
         public RenderContext Context => RenderDevice.Context;
 

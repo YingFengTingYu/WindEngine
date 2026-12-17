@@ -86,25 +86,86 @@ namespace WindEngine.Graphics.OpenGL.Bindings
         private GlProc50 renderbufferStorageMultisample;
         private GlProc51 getRenderbufferParameter;
         private GlProc52 blitFramebuffer;
-        private OpenGLApi(Func<string, nint> getProcAddress)
+        private OpenGLApi(Func<string, nint> getProcAddress, bool forceFixedFunction = false)
         {
             this.getProcAddress = getProcAddress ?? throw new ArgumentNullException(nameof(getProcAddress));
+            pBindTexture = BindGlProc02(Resolve("glBindTexture"));
+            pClear = BindGlProc07(Resolve("glClear"));
+            pClearColor = BindGlProc08(Resolve("glClearColor"));
+            pDisable = BindGlProc14(Resolve("glDisable"));
+            pEnable = BindGlProc14(Resolve("glEnable"));
+            pDrawArrays = BindGlProc15(Resolve("glDrawArrays"));
+            pGetError = BindGlProc18(Resolve("glGetError"));
+            pPixelStorei = BindGlProc19(Resolve("glPixelStorei"));
+            pReadPixels = BindGlProc20(Resolve("glReadPixels"));
+            pScissor = BindGlProc21(Resolve("glScissor"));
+            pViewport = BindGlProc21(Resolve("glViewport"));
+            pTexImage2D = BindGlProc22(Resolve("glTexImage2D"));
+            pTexSubImage2D = BindGlProc23(Resolve("glTexSubImage2D"));
+            pTexParameteri = BindGlProc24(Resolve("glTexParameteri"));
+            pGenTextures = BindGlProc33(Resolve("glGenTextures"));
+            pDeleteTextures = BindGlProc33(Resolve("glDeleteTextures"));
+            pGetIntegerv = BindGlProc34(Resolve("glGetIntegerv"));
+            pGetString = BindGlProc37(Resolve("glGetString"));
+
+            // Resolve only GL 1.1 / ES 1.0 common functions until the current context is known.
+            var version = GetStringS(StringName.Version);
+            bool embedded = version.StartsWith("OpenGL ES", StringComparison.Ordinal);
+            var match = System.Text.RegularExpressions.Regex.Match(version, @"(\d+)\.(\d+)");
+            if (!match.Success) throw new NotSupportedException("OpenGL requires a current context with a version string.");
+            ContextVersion = uint.Parse(match.Groups[1].Value) * 100 + uint.Parse(match.Groups[2].Value) * 10;
+            if (version.StartsWith("OpenGL ES-CL", StringComparison.Ordinal) || !embedded && ContextVersion < 110)
+                throw new NotSupportedException("Fixed-function drawing requires OpenGL 1.1 or OpenGL ES Common (float arrays).");
+            FixedFunction = forceFixedFunction || ContextVersion < (embedded ? 200u : 320u);
+            if (FixedFunction)
+            {
+                LoadClientArrays();
+                if (ContextVersion >= (embedded ? 110u : 150u))
+                {
+                    try
+                    {
+                        pBindBuffer = BindGlProc02(Resolve("glBindBuffer"));
+                        pBufferData = BindGlProc04(Resolve("glBufferData"));
+                        pDeleteBuffers = BindGlProc33(Resolve("glDeleteBuffers"));
+                        pGenBuffers = BindGlProc33(Resolve("glGenBuffers"));
+                        HasFixedBuffers = true;
+                    }
+                    catch (Exception ex) when (OptionalEntryMissing(ex)) { }
+                }
+
+                string suffix = embedded ? IsExtensionPresent("GL_OES_framebuffer_object") ? "OES" : null :
+                    ContextVersion >= 300 || IsExtensionPresent("GL_ARB_framebuffer_object") ? "" :
+                    IsExtensionPresent("GL_EXT_framebuffer_object") ? "EXT" : null;
+                if (suffix != null)
+                {
+                    try
+                    {
+                        pBindFramebuffer = BindGlProc02(Resolve("glBindFramebuffer" + suffix));
+                        pCheckFramebufferStatus = BindGlProc06(Resolve("glCheckFramebufferStatus" + suffix));
+                        pFramebufferTexture2D = BindGlProc17(Resolve("glFramebufferTexture2D" + suffix));
+                        pGenFramebuffers = BindGlProc33(Resolve("glGenFramebuffers" + suffix));
+                        pDeleteFramebuffers = BindGlProc33(Resolve("glDeleteFramebuffers" + suffix));
+                        HasFramebuffers = true;
+                    }
+                    catch (Exception ex) when (OptionalEntryMissing(ex)) { }
+                }
+                return;
+            }
+
+            HasFramebuffers = true;
             pAttachShader = BindGlProc01(Resolve("glAttachShader"));
             pBindBuffer = BindGlProc02(Resolve("glBindBuffer"));
             pBindFramebuffer = BindGlProc02(Resolve("glBindFramebuffer"));
-            pBindTexture = BindGlProc02(Resolve("glBindTexture"));
             pDepthMask = BindGlProc45(Resolve("glDepthMask"));
             pBlendFuncSeparate = BindGlProc03(Resolve("glBlendFuncSeparate"));
             pBufferData = BindGlProc04(Resolve("glBufferData"));
             pBufferSubData = BindGlProc05(Resolve("glBufferSubData"));
             pCheckFramebufferStatus = BindGlProc06(Resolve("glCheckFramebufferStatus"));
-            pClear = BindGlProc07(Resolve("glClear"));
             pGenRenderbuffers = BindGlProc33(Resolve("glGenRenderbuffers"));
             pDeleteRenderbuffers = BindGlProc33(Resolve("glDeleteRenderbuffers"));
             pBindRenderbuffer = BindGlProc02(Resolve("glBindRenderbuffer"));
             pRenderbufferStorage = BindGlProc48(Resolve("glRenderbufferStorage"));
             pFramebufferRenderbuffer = BindGlProc49(Resolve("glFramebufferRenderbuffer"));
-            pClearColor = BindGlProc08(Resolve("glClearColor"));
             pCompileShader = BindGlProc09(Resolve("glCompileShader"));
             pCompressedTexImage2D = BindGlProc10(Resolve("glCompressedTexImage2D"));
             pCompressedTexSubImage2D = BindGlProc11(Resolve("glCompressedTexSubImage2D"));
@@ -114,21 +175,10 @@ namespace WindEngine.Graphics.OpenGL.Bindings
             pDeleteShader = BindGlProc09(Resolve("glDeleteShader"));
             pUseProgram = BindGlProc09(Resolve("glUseProgram"));
             pLinkProgram = BindGlProc09(Resolve("glLinkProgram"));
-            pDisable = BindGlProc14(Resolve("glDisable"));
-            pEnable = BindGlProc14(Resolve("glEnable"));
-            pDrawArrays = BindGlProc15(Resolve("glDrawArrays"));
             pDrawElements = BindGlProc16(Resolve("glDrawElements"));
             pEnableVertexAttribArray = BindGlProc09(Resolve("glEnableVertexAttribArray"));
             pDisableVertexAttribArray = BindGlProc09(Resolve("glDisableVertexAttribArray"));
             pFramebufferTexture2D = BindGlProc17(Resolve("glFramebufferTexture2D"));
-            pGetError = BindGlProc18(Resolve("glGetError"));
-            pPixelStorei = BindGlProc19(Resolve("glPixelStorei"));
-            pReadPixels = BindGlProc20(Resolve("glReadPixels"));
-            pScissor = BindGlProc21(Resolve("glScissor"));
-            pViewport = BindGlProc21(Resolve("glViewport"));
-            pTexImage2D = BindGlProc22(Resolve("glTexImage2D"));
-            pTexSubImage2D = BindGlProc23(Resolve("glTexSubImage2D"));
-            pTexParameteri = BindGlProc24(Resolve("glTexParameteri"));
             pUniform1i = BindGlProc25(Resolve("glUniform1i"));
             pUniform1f = BindGlProc26(Resolve("glUniform1f"));
             pUniform2f = BindGlProc27(Resolve("glUniform2f"));
@@ -136,14 +186,10 @@ namespace WindEngine.Graphics.OpenGL.Bindings
             pUniform4f = BindGlProc29(Resolve("glUniform4f"));
             pGenBuffers = BindGlProc33(Resolve("glGenBuffers"));
             pDeleteBuffers = BindGlProc33(Resolve("glDeleteBuffers"));
-            pGenTextures = BindGlProc33(Resolve("glGenTextures"));
-            pDeleteTextures = BindGlProc33(Resolve("glDeleteTextures"));
             pGenFramebuffers = BindGlProc33(Resolve("glGenFramebuffers"));
             pDeleteFramebuffers = BindGlProc33(Resolve("glDeleteFramebuffers"));
-            pGetIntegerv = BindGlProc34(Resolve("glGetIntegerv"));
             pGetProgramiv = BindGlProc35(Resolve("glGetProgramiv"));
             pGetShaderiv = BindGlProc36(Resolve("glGetShaderiv"));
-            pGetString = BindGlProc37(Resolve("glGetString"));
             pGetUniformLocation = BindGlProc39(Resolve("glGetUniformLocation"));
             pBindAttribLocation = BindGlProc40(Resolve("glBindAttribLocation"));
             pShaderSource = BindGlProc41(Resolve("glShaderSource"));
@@ -250,7 +296,11 @@ namespace WindEngine.Graphics.OpenGL.Bindings
         public void BindFramebuffer(GLEnum target, uint value) => pBindFramebuffer(target, value);
         public void BindTexture(GLEnum target, uint value) => pBindTexture(target, value);
         public void DepthMask(bool write) => pDepthMask(write ? (byte)1 : (byte)0);
-        public void BlendFuncSeparate(GLEnum sourceRgb, GLEnum destinationRgb, GLEnum sourceAlpha, GLEnum destinationAlpha) => pBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
+        public void BlendFuncSeparate(GLEnum sourceRgb, GLEnum destinationRgb, GLEnum sourceAlpha, GLEnum destinationAlpha)
+        {
+            if (FixedFunction) fixedBlend(sourceRgb, destinationRgb);
+            else pBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
+        }
         public void BufferData(GLEnum target, nuint size, void* data, GLEnum usage) => pBufferData(target, size, data, usage);
         public void BufferSubData(GLEnum target, nint offset, nuint size, void* data) => pBufferSubData(target, offset, size, data);
         public GLEnum CheckFramebufferStatus(GLEnum target) => pCheckFramebufferStatus(target);

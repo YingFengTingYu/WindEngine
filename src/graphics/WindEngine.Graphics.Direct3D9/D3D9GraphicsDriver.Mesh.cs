@@ -15,7 +15,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
     private VertexDeclaration instanceDeclaration;
     private VertexShader instanceVs;
     private VertexBuffer instanceBuffer;
-    public int MaxInstancesPerDraw => hardwareVertexProcessing && (textureCaps.VertexShaderVersion & 0xffffu) >= 0x300 &&
+    public int MaxInstancesPerDraw => HasShaders && hardwareVertexProcessing && (textureCaps.VertexShaderVersion & 0xffffu) >= 0x300 &&
         textureCaps.MaxStreams >= 2 && textureCaps.MaxStreamStride >= 64 ? 256 : 1;
 
     public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
@@ -32,7 +32,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
     private VertexShader skinVs;
     private bool hardwareVertexProcessing, skinShaderRejected;
     private const int SkinRegister = 8, SkinJointLimit = 62;
-    public int MaxSkinJoints => hardwareVertexProcessing && !skinShaderRejected &&
+    public int MaxSkinJoints => HasShaders && hardwareVertexProcessing && !skinShaderRejected &&
         (textureCaps.VertexShaderVersion & 0xffffu) >= 0x200 && (textureCaps.PixelShaderVersion & 0xffffu) >= 0x200 &&
         textureCaps.MaxStreams >= 2 && textureCaps.MaxStreamStride >= sizeof(MeshVertex3D) &&
         textureCaps.MaxVertexShaderConst >= SkinRegister + 4 * SkinJointLimit ? SkinJointLimit : 0;
@@ -148,8 +148,6 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             InvalidateBatchDeviceState();
             device.SetRenderState(RenderState.ZEnable, true);
 
-            device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Wrap);
-            device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Wrap);
             device.PixelShader = meshPs;
         }
         bool blended = alphaCutoff == MeshMaterial3D.Blended;
@@ -171,7 +169,11 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
         }
         device.SetTexture(0, source.Texture);
         Vector4 region = GetMeshTextureRegion(texture, source);
-        bool atlas = region != new Vector4(0, 0, 1, 1);
+        bool atlas = region != new Vector4(0, 0, 1, 1) ||
+            TextureLimits.Query(source.Width, source.Height).Support == FeatureSupport.Limited;
+        var address = atlas ? TextureAddress.Clamp : TextureAddress.Wrap;
+        device.SetSamplerState(0, SamplerState.AddressU, address);
+        device.SetSamplerState(0, SamplerState.AddressV, address);
         device.SetSamplerState(0, SamplerState.MipFilter, atlas ? TextureFilter.None : DefaultMipFilter);
         Span<Vector4> vs = stackalloc Vector4[6];
         MemoryMarshal.Write(MemoryMarshal.AsBytes(vs), in worldViewProjection);
@@ -182,7 +184,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             device.SetVertexShaderConstant(SkinRegister, MemoryMarshal.Cast<Matrix4x4, RawVector4>(palette));
         Span<Vector4> ps = stackalloc Vector4[2];
         ps[0] = region;
-        ps[1] = new(alphaCutoff, .5f / source.Width, .5f / source.Height, atlas ? 1 : 0);
+        ps[1] = new(alphaCutoff, .5f / source.StorageWidth, .5f / source.StorageHeight, atlas ? 1 : 0);
         SetShaderConstants(MemoryMarshal.Cast<Vector4, RawVector4>(ps), false);
         if (instances.IsEmpty)
         {
@@ -220,8 +222,8 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             if (ReferenceEquals(view, source)) break;
         }
         float scale = image.InvScale > 0 ? image.InvScale : 1f;
-        return new(x / (float)backing.Width, y / (float)backing.Height,
-            image.GetWidth() * scale / backing.Width, image.GetHeight() * scale / backing.Height);
+        return new(x / (float)backing.StorageWidth, y / (float)backing.StorageHeight,
+            image.GetWidth() * scale / backing.StorageWidth, image.GetHeight() * scale / backing.StorageHeight);
     }
 
     private void CheckMeshThread()
@@ -243,7 +245,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
         D3D9Texture target = GetTexture(currentContext.Image);
         if (!target.IsRenderTarget || target.Owner != this || target.IsDisposed)
             throw new InvalidOperationException("Static meshes require a live render target from this graphics device.");
-        BindDepth(ref target.DepthSurface, target.Width, target.Height);
+        BindDepth(ref target.DepthSurface, target.StorageWidth, target.StorageHeight);
     }
 
     private void BindDepth(ref Surface surface, int width, int height)
@@ -295,7 +297,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
     private void EnsureMeshShaders()
     {
         if (meshPs != null) return;
-        if ((textureCaps.VertexShaderVersion & 0xffffu) < 0x200 || (textureCaps.PixelShaderVersion & 0xffffu) < 0x200)
+        if (!HasShaders)
             throw new NotSupportedException("Static meshes require D3D9 shader model 2.0.");
         try
         {

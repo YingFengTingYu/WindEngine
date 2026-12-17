@@ -9,7 +9,8 @@ using WindEngine.Assets;
 using WindEngine.Resources;
 
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
-Action<RenderContext> checks = msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
+if (args.Contains("--legacy")) Environment.SetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION", "1");
+Action<RenderContext> checks = args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
     : args.Contains("--textures") ? TextureReadback.Run
     : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? ComputeReadback.Run : RunChecks;
 #if VISIONOS
@@ -49,6 +50,15 @@ checks(standalone);
 static void RunChecks(RenderContext context)
 {
     var driver = context.GraphicsDriver;
+    var caps = context.Capabilities;
+    var formats = caps.GetTextureFormats(32, 32);
+    if (!caps.Pipeline.RenderEffects || !caps.QueryTexture(56, 8, TextureUsage.RenderTarget).Available ||
+        !formats.Any(f => !f.Compressed && f.SourceEncoding == "rgba8888") ||
+        !formats.Any(f => f.Compressed && f.SourceEncoding == "bc3") ||
+        caps.QueryTexture(caps.Textures.MaxWidth + 1, 1).Available)
+        throw new InvalidOperationException("Reported capabilities disagree with the rendering path.");
+    Console.WriteLine($"Texture limit {caps.Textures.MaxWidth}x{caps.Textures.MaxHeight}, " +
+        $"{formats.Count(f => f.Upload.Support == FeatureSupport.Native)} native formats, {caps.Geometry}");
     using var resources = new ResourceManager();
     resources.Register(new RenderEffectResourceLoader());
     var storage = new LooseAssetStorage(name => typeof(ProbeApp).Assembly.GetManifestResourceStream(name)

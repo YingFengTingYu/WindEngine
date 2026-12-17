@@ -105,6 +105,7 @@ export async function createBrowserHost({
             getWebGLMaxTextureSize: surface.getMaxTextureSize,
             getWebGLApiVersion: surface.getApiVersion,
             getWebGLMaxColorTargets: surface.getMaxColorTargets,
+            getWebGPUMaxTextureSize: () => gpu?.getMaxTextureSize() ?? 4096,
             getWebGPUMaxColorTargets: () => gpu?.getMaxColorTargets() ?? 1,
             supportsWebGLAssetTexture: surface.supportsAssetTexture,
             uploadWebGLAssetMip: surface.uploadAssetMip,

@@ -109,6 +109,8 @@ namespace WindEngine.Graphics.Vulkan
         private PipelineSet targetPipelines;
         private PipelineSet screenPipelines;
         private RenderTargetBinding currentContext = RenderTargetBinding.Screen;
+        public int MaxAssetTextureWidth { get; }
+        public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 4;
         private readonly ulong[] multiTargetPasses = new ulong[5];
         private int activeColorCount;
@@ -164,8 +166,10 @@ namespace WindEngine.Graphics.Vulkan
                 CreateInstanceAndSurface();
                 SelectPhysicalDevice();
                 CreateLogicalDevice();
+                var limits = GetComputeLimits();
+                MaxAssetTextureWidth = checked((int)limits.MaxImageDimension2D);
                 if (this.computeQueueSupported)
-                    this.computeDevice = new VulkanComputeDevice(this, GetComputeLimits());
+                    this.computeDevice = new VulkanComputeDevice(this, limits);
                 VkPhysicalDeviceMemoryProperties selectedMemoryProperties;
                 this.vk.VkGetPhysicalDeviceMemoryProperties(this.physicalDevice, &selectedMemoryProperties);
                 this.memoryProperties = selectedMemoryProperties;

@@ -26,6 +26,8 @@ namespace WindEngine.Graphics.Deko3d
 
     public unsafe sealed partial class Deko3dGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
+        public int MaxAssetTextureWidth => 16384;
+        public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 8;
         public RenderContext Context => RenderDevice.Context;
 

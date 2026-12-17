@@ -30,9 +30,28 @@ namespace WindEngine.Graphics.Direct3D9
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
-        public bool SupportsRenderEffects => this.device != null && this.device.Capabilities.PixelShaderVersion.Major >= 2 && this.device.Capabilities.VertexShaderVersion.Major >= 2;
+        private bool supportsTargets;
+        private bool SeparateAlpha => (textureCaps.PrimitiveMiscCaps & 0x20000) != 0;
+        private bool HasShaders => !limits.DisableShaders && (textureCaps.VertexShaderVersion & 0xffff) >= 0x200 &&
+            (textureCaps.PixelShaderVersion & 0xffff) >= 0x200;
+        public bool SupportsRenderEffects => HasShaders && effectVertexDeclaration != null;
+        private const uint RequirePow2 = 2, SquareOnly = 0x20, ConditionalNpot = 0x100;
+        private TextureCapabilities TextureLimits => new(MaxAssetTextureWidth, MaxAssetTextureHeight,
+            limits.ForcePowerOfTwo ? FeatureSupport.Emulated :
+            (textureCaps.TextureCaps & RequirePow2) == 0 ? FeatureSupport.Native :
+            (textureCaps.TextureCaps & ConditionalNpot) != 0 ? FeatureSupport.Limited : FeatureSupport.Emulated,
+            (textureCaps.TextureCaps & SquareOnly) != 0, (textureCaps.TextureCaps & RequirePow2) != 0,
+            (int)textureCaps.MaxTextureAspectRatio);
+        private int BatchLimit => (int)Math.Max(1u, Math.Min(textureCaps.MaxPrimitiveCount,
+            (uint)Math.Min(MaxIndices / 3, limits.MaxPrimitivesPerBatch)));
+        GraphicsProfile IGraphicsProfileSource.Profile => new(TextureLimits.Npot, FixedFunction: true,
+            NoTargets: !supportsTargets, NoMeshes: !HasShaders, SquareOnly: TextureLimits.SquareOnly, PowerOfTwoTargets: TextureLimits.PowerOfTwoTargets,
+            Submission: dynamicVertexBuffer == null ? GeometrySubmission.UserPrimitives : GeometrySubmission.DynamicBuffers,
+            MaxPrimitivesPerBatch: BatchLimit, MaxAspectRatio: TextureLimits.MaxAspectRatio, ShaderPipeline: HasShaders);
+        private readonly D3D9CompatibilityOptions limits;
+        private D3D9Vertex[] expandedVertices;
         public RenderContext Context => RenderDevice.Context;
 
         private const int MaxVertices = 16384;
@@ -103,11 +122,16 @@ namespace WindEngine.Graphics.Direct3D9
         private int boundColorTargets = 1;
         private IReadOnlyDictionary<string, Image> effectTextures;
         private (string Name, int Slot, bool DrawTexture)[] effectSamplers = [];
-        public D3D9GraphicsDriver(IGraphicsDriverHost host)
+        public D3D9GraphicsDriver(IGraphicsDriverHost host) : this(host, new D3D9CompatibilityOptions()) { }
+
+        public D3D9GraphicsDriver(IGraphicsDriverHost host, D3D9CompatibilityOptions limits)
         {
+            this.limits = limits ?? throw new ArgumentNullException(nameof(limits));
+            if (limits.MaxPrimitivesPerBatch < 1) throw new ArgumentOutOfRangeException(nameof(limits));
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             RenderDevice = new D3D9RenderDevice(this);
             CreateDevice();
+            supportsTargets = D3D9Compat.SupportsFilteredTexture(direct3D.Handle, Format.A8R8G8B8, (uint)Usage.RenderTarget);
             foreach (var format in new[] { Format.A8B8G8R8, Format.A8R8G8B8, Format.A4R4G4B4, Format.R5G6B5, Format.A1R5G5B5, Format.Dxt1, Format.Dxt3, Format.Dxt5 })
                 if (D3D9Compat.SupportsFilteredTexture(direct3D.Handle, format)) sampledFormats.Add(format);
         }
@@ -124,22 +148,11 @@ namespace WindEngine.Graphics.Direct3D9
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
 
-        internal bool SupportsWindFxRenderEffects
-        {
-            get
-            {
-                if (this.device == null || this.effectVertexDeclaration == null)
-                {
-                    return false;
-                }
-
-                Capabilities capabilities = this.device.Capabilities;
-                return capabilities.VertexShaderVersion.Major >= 2 && capabilities.PixelShaderVersion.Major >= 2;
-            }
-        }
+        internal bool SupportsWindFxRenderEffects => SupportsRenderEffects;
 
         internal bool SupportsRenderEffectShaderProfile(WindFxShaderStage stage, string profile)
         {
+            if (!SupportsRenderEffects) return false;
             if (this.device == null || string.IsNullOrWhiteSpace(profile))
             {
                 return false;
@@ -327,20 +340,23 @@ namespace WindEngine.Graphics.Direct3D9
 
             width = Math.Max(1, width);
             height = Math.Max(1, height);
+            if (renderTarget && !supportsTargets) throw new NotSupportedException("D3D9 RGBA render targets are unavailable.");
+            var allocation = TextureLimits.Query(width, height, renderTarget ? TextureUsage.RenderTarget : TextureUsage.Sampled)
+                .Require(width, height);
             const Format preferredFormat = Format.A8R8G8B8;
             Format format = preferredFormat;
             Texture texture;
             try
             {
-                texture = CreateD3DTexture(width, height, renderTarget, preferredFormat);
+                texture = CreateD3DTexture(allocation.Width, allocation.Height, renderTarget, preferredFormat);
             }
             catch (D3D9Exception ex) when (!renderTarget && IsFallbackTextureAllocationFailure(ex))
             {
                 format = Format.A4R4G4B4;
-                texture = CreateD3DTexture(width, height, false, format);
+                texture = CreateD3DTexture(allocation.Width, allocation.Height, false, format);
             }
 
-            D3D9Texture result = new(this, texture, width, height, renderTarget, format, renderTarget ? Pool.Default : Pool.Managed);
+            D3D9Texture result = new(this, texture, width, height, renderTarget, format, renderTarget ? Pool.Default : Pool.Managed, allocation.Width, allocation.Height);
             if (renderTarget)
             {
                 this.resettableTextures.Add(result);
@@ -390,11 +406,12 @@ namespace WindEngine.Graphics.Direct3D9
         {
             if (mips.Count == 0 || !sampledFormats.Contains(AssetFormat(encoding))) return false;
             var top = mips[0];
-            if (top.Width > MaxAssetTextureWidth || top.Height > MaxAssetTextureHeight) return false;
+            if (TextureLimits.Query(top.Width, top.Height).Support is FeatureSupport.Unsupported or FeatureSupport.Emulated)
+                return false;
             if (mips.Count > 1 && ((textureCaps.TextureCaps & 0x4000) == 0 || (textureCaps.TextureFilterCaps & 0x30000) == 0)) return false; // D3DPTEXTURECAPS_MIPMAP
-            if ((textureCaps.TextureCaps & 2) != 0 &&
+            if ((textureCaps.TextureCaps & RequirePow2) != 0 &&
                 (!System.Numerics.BitOperations.IsPow2((uint)top.Width) || !System.Numerics.BitOperations.IsPow2((uint)top.Height)) &&
-                (mips.Count > 1 || encoding is "bc1" or "bc2" or "bc3" || (textureCaps.TextureCaps & 0x100) == 0)) return false;
+                (mips.Count > 1 || encoding is "bc1" or "bc2" or "bc3" || (textureCaps.TextureCaps & ConditionalNpot) == 0)) return false;
             return encoding is not ("bc1" or "bc2" or "bc3") || ((top.Width | top.Height) & 3) == 0;
         }
 
@@ -486,6 +503,10 @@ namespace WindEngine.Graphics.Direct3D9
                 finally { promoted.Dispose(); }
                 return;
             }
+            bool padRight = texture.StorageWidth > texture.Width && x + width == texture.Width;
+            bool padBottom = texture.StorageHeight > texture.Height && y + height == texture.Height;
+            if (padRight || padBottom)
+                bgra = TexturePadding.ExtendBorder(bgra, ref width, ref height, padRight, padBottom);
             using Surface uploadSurface = texture.Pool == Pool.Default ? Surface.CreateOffscreenPlain(this.device, width, height, texture.Format, Pool.SystemMemory) : null;
             Surface writableSurface = uploadSurface;
             Texture writableTexture = texture.Texture;
@@ -692,9 +713,9 @@ namespace WindEngine.Graphics.Direct3D9
         internal void AddTriVertices(Span<TriVertex> sourceVertices, int triangleCount, Color? overrideColor)
         {
             int count = Math.Min(sourceVertices.Length, triangleCount * 3);
-            EnsureVertexCapacity(count, count);
             for (int i = 0; i < count; i++)
             {
+                if (i % 3 == 0) EnsureVertexCapacity(3, 3);
                 TriVertex vertex = sourceVertices[i];
                 VertexColor color = vertex.Color != 0 ? ToPackedVertexColor(vertex.Color, this.currentAdditive) : ToVertexColor(overrideColor ?? Color.White, this.currentAdditive);
                 int vertexIndex = this.vertexCount;
@@ -725,7 +746,8 @@ namespace WindEngine.Graphics.Direct3D9
         internal void AddColorVertex(float x, float y, Color color, bool halfPixelOffset = false)
         {
             bool indexed = this.currentPrimitiveType == D3D9PrimitiveType.Triangles;
-            EnsureVertexCapacity(1, indexed ? 1 : 0);
+            if (indexed && indexCount % 3 == 0) EnsureVertexCapacity(3, 3);
+            else if (!indexed && vertexCount % 2 == 0) EnsureVertexCapacity(2);
             int vertexIndex = this.vertexCount;
             VertexColor vertexColor = ToVertexColor(color, this.currentAdditive);
             AddVertex(x, y, 0f, 0f, vertexColor, halfPixelOffset);
@@ -961,9 +983,9 @@ namespace WindEngine.Graphics.Direct3D9
             }
 
             this.presentationSwapChain = this.device.CreateAdditionalSwapChain(this.presentParameters);
+            D3D9Compat.Check(D3D9Compat.GetDeviceCaps(device.Handle, ref textureCaps), "GetDeviceCaps");
             InitializeDynamicVertexBuffers();
             InitializeShaderResources();
-            D3D9Compat.Check(D3D9Compat.GetDeviceCaps(device.Handle, ref textureCaps), "GetDeviceCaps");
             InitializeDeviceState();
             BindCurrentRenderTarget();
             // 无纹理特效也需要备用纹理，避免在提交绘制时上传纹理并重入当前批次。
@@ -1029,9 +1051,9 @@ namespace WindEngine.Graphics.Direct3D9
             try
             {
                 using Surface source = texture.Texture.GetSurfaceLevel(0);
-                using Surface destination = Surface.CreateOffscreenPlain(this.device, texture.Width, texture.Height, Format.A8R8G8B8, Pool.SystemMemory);
+                using Surface destination = Surface.CreateOffscreenPlain(this.device, texture.StorageWidth, texture.StorageHeight, Format.A8R8G8B8, Pool.SystemMemory);
                 this.device.GetRenderTargetData(source, destination);
-                return ReadSurfaceBgra(destination, texture.Width, texture.Height);
+                return ReadSurfaceBgra(destination, texture.StorageWidth, texture.StorageHeight);
             }
             catch (D3D9Exception ex)
             {
@@ -1064,9 +1086,22 @@ namespace WindEngine.Graphics.Direct3D9
         private void InitializeDynamicVertexBuffers()
         {
             DisposeDynamicVertexBuffers();
-            this.dynamicVertexBuffer = this.device.CreateVertexBuffer(DynamicVertexCapacity * sizeof(D3D9Vertex), Usage.Dynamic | Usage.WriteOnly, Pool.Default);
-            this.dynamicIndexBuffer = this.device.CreateIndexBuffer(DynamicIndexCapacity * sizeof(ushort), Usage.Dynamic | Usage.WriteOnly, Format.Index16, Pool.Default);
-            this.dynamicPoolVertexBuffer = this.device.CreateVertexBuffer(DynamicPoolVertexCapacity * sizeof(D3D9PoolVertex), Usage.Dynamic | Usage.WriteOnly, Pool.Default);
+            // UP draws also avoid overflowing a small hardware vertex/index range.
+            if (!hardwareVertexProcessing || limits.DisableVertexBuffers ||
+                textureCaps.MaxVertexIndex < MaxVertices - 1 || BatchLimit < 2) return;
+            try
+            {
+                this.dynamicVertexBuffer = this.device.CreateVertexBuffer(DynamicVertexCapacity * sizeof(D3D9Vertex), Usage.Dynamic | Usage.WriteOnly, Pool.Default);
+                this.dynamicIndexBuffer = this.device.CreateIndexBuffer(DynamicIndexCapacity * sizeof(ushort), Usage.Dynamic | Usage.WriteOnly, Format.Index16, Pool.Default);
+                if (HasShaders)
+                    this.dynamicPoolVertexBuffer = this.device.CreateVertexBuffer(DynamicPoolVertexCapacity * sizeof(D3D9PoolVertex), Usage.Dynamic | Usage.WriteOnly, Pool.Default);
+            }
+            catch (D3D9Exception ex)
+            {
+                DisposeDynamicVertexBuffers();
+                Debug.Log(DebugType.Warn, $"[D3D9] Dynamic buffers unavailable, using DrawPrimitiveUP. {ex.Message}");
+                return;
+            }
             this.dynamicVertexOffset = 0;
             this.dynamicIndexOffset = 0;
             this.dynamicPoolVertexOffset = 0;
@@ -1097,7 +1132,7 @@ namespace WindEngine.Graphics.Direct3D9
         {
             foreach (ResettableTextureState state in states)
             {
-                Texture texture = CreateD3DTexture(state.Texture.Width, state.Texture.Height, true, state.Texture.Format);
+                Texture texture = CreateD3DTexture(state.Texture.StorageWidth, state.Texture.StorageHeight, true, state.Texture.Format);
                 state.Texture.ReplaceDeviceTexture(texture);
                 if (state.Bgra != null)
                 {
@@ -1110,13 +1145,13 @@ namespace WindEngine.Graphics.Direct3D9
         {
             try
             {
-                using Surface source = Surface.CreateOffscreenPlain(this.device, texture.Width, texture.Height, Format.A8R8G8B8, Pool.SystemMemory);
+                using Surface source = Surface.CreateOffscreenPlain(this.device, texture.StorageWidth, texture.StorageHeight, Format.A8R8G8B8, Pool.SystemMemory);
                 DataRectangle locked = source.LockRectangle(LockFlags.None);
                 try
                 {
                     fixed (byte* sourceBgra = bgra)
                     {
-                        CopyBgra8888ToLockedTexture(sourceBgra, locked, texture.Width, texture.Height);
+                        CopyBgra8888ToLockedTexture(sourceBgra, locked, texture.StorageWidth, texture.StorageHeight);
                     }
                 }
                 finally
@@ -1144,10 +1179,13 @@ namespace WindEngine.Graphics.Direct3D9
             this.device.SetRenderState(RenderState.SourceBlend, Blend.One);
             this.device.SetRenderState(RenderState.DestinationBlend, Blend.InverseSourceAlpha);
             this.device.SetRenderState(RenderState.BlendOperation, BlendOperation.Add);
-            this.device.SetRenderState(RenderState.SeparateAlphaBlendEnable, true);
-            this.device.SetRenderState(RenderState.SourceBlendAlpha, Blend.One);
-            this.device.SetRenderState(RenderState.DestinationBlendAlpha, Blend.InverseSourceAlpha);
-            this.device.SetRenderState(RenderState.BlendOperationAlpha, BlendOperation.Add);
+            if (SeparateAlpha)
+            {
+                this.device.SetRenderState(RenderState.SeparateAlphaBlendEnable, true);
+                this.device.SetRenderState(RenderState.SourceBlendAlpha, Blend.One);
+                this.device.SetRenderState(RenderState.DestinationBlendAlpha, Blend.InverseSourceAlpha);
+                this.device.SetRenderState(RenderState.BlendOperationAlpha, BlendOperation.Add);
+            }
             this.device.SetRenderState(RenderState.Lighting, false);
             this.device.SetRenderState(RenderState.ZEnable, false);
             this.device.SetRenderState(RenderState.CullMode, Cull.None);
@@ -1165,7 +1203,7 @@ namespace WindEngine.Graphics.Direct3D9
             this.device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Clamp);
             this.device.SetSamplerState(0, SamplerState.MinFilter, TextureFilter.Linear);
             this.device.SetSamplerState(0, SamplerState.MagFilter, TextureFilter.Linear);
-            this.device.SetSamplerState(0, SamplerState.MipFilter, DefaultMipFilter);
+            this.device.SetSamplerState(0, SamplerState.MipFilter, TextureLimits.Npot == FeatureSupport.Limited ? TextureFilter.None : DefaultMipFilter);
             InvalidateBatchDeviceState();
             this.appliedScissorStateValid = true;
             this.appliedScissorEnabled = false;
@@ -1175,7 +1213,8 @@ namespace WindEngine.Graphics.Direct3D9
         private void InitializeShaderResources()
         {
             DisposeShaderResources();
-            this.effectVertexDeclaration = CreateEffectVertexDeclaration();
+            if (HasShaders)
+                TryCreateShader("effect vertex declaration", () => this.effectVertexDeclaration = CreateEffectVertexDeclaration());
         }
 
         private void TryCreateShader(string name, Action create, bool logFailures = true)
@@ -1399,15 +1438,27 @@ namespace WindEngine.Graphics.Direct3D9
                 y -= 0.5f;
             }
 
+            if (currentTexture != null)
+            {
+                u *= currentTexture.Width / (float)currentTexture.StorageWidth;
+                v *= currentTexture.Height / (float)currentTexture.StorageHeight;
+            }
             this.vertices[this.vertexCount++] = new D3D9Vertex(x, y, u, v, ToPackedD3DColor(color));
         }
 
         private void EnsureVertexCapacity(int requiredVertices, int requiredIndices = 0)
         {
-            if (this.vertexCount + requiredVertices >= this.vertices.Length || this.indexCount + requiredIndices >= this.indices.Length)
+            int primitives = requiredIndices == 0 ? (vertexCount + requiredVertices) / 2 : (indexCount + requiredIndices) / 3;
+            if (primitives > BatchLimit || vertexCount + requiredVertices > vertices.Length || indexCount + requiredIndices > indices.Length)
             {
                 Flush();
             }
+        }
+
+        private void DrawUserBatch<T>(PrimitiveType type, T[] data, int count, bool lines) where T : unmanaged
+        {
+            for (int first = 0; first < count; first += BatchLimit)
+                device.DrawUserPrimitives(type, Math.Min(count - first, BatchLimit), data, first * (lines ? 2 : 3));
         }
 
         private void Flush()
@@ -1434,17 +1485,27 @@ namespace WindEngine.Graphics.Direct3D9
                 else
                 {
                     ApplyBatchDeviceState();
-                    int startVertex = UploadDynamicVertices(this.dynamicVertexBuffer, ref this.dynamicVertexOffset, DynamicVertexCapacity, this.vertices.AsSpan(0, this.vertexCount));
-                    this.device.SetStreamSource(0, this.dynamicVertexBuffer, 0, sizeof(D3D9Vertex));
-                    if (lines)
+                    if (dynamicVertexBuffer == null)
                     {
-                        this.device.DrawPrimitives(primitiveType, startVertex, primitiveCount);
+                        expandedVertices ??= new D3D9Vertex[MaxIndices];
+                        if (!lines)
+                            for (int i = 0; i < indexCount; i++) expandedVertices[i] = vertices[indices[i]];
+                        DrawUserBatch(primitiveType, lines ? vertices : expandedVertices, primitiveCount, lines);
                     }
                     else
                     {
-                        int startIndex = UploadDynamicIndices(this.dynamicIndexBuffer, ref this.dynamicIndexOffset, DynamicIndexCapacity, this.indices.AsSpan(0, this.indexCount));
-                        this.device.SetIndices(this.dynamicIndexBuffer);
-                        this.device.DrawIndexedPrimitives(primitiveType, startVertex, 0, this.vertexCount, startIndex, primitiveCount);
+                        int startVertex = UploadDynamicVertices(this.dynamicVertexBuffer, ref this.dynamicVertexOffset, DynamicVertexCapacity, this.vertices.AsSpan(0, this.vertexCount));
+                        this.device.SetStreamSource(0, this.dynamicVertexBuffer, 0, sizeof(D3D9Vertex));
+                        if (lines)
+                        {
+                            this.device.DrawPrimitives(primitiveType, startVertex, primitiveCount);
+                        }
+                        else
+                        {
+                            int startIndex = UploadDynamicIndices(this.dynamicIndexBuffer, ref this.dynamicIndexOffset, DynamicIndexCapacity, this.indices.AsSpan(0, this.indexCount));
+                            this.device.SetIndices(this.dynamicIndexBuffer);
+                            this.device.DrawIndexedPrimitives(primitiveType, startVertex, 0, this.vertexCount, startIndex, primitiveCount);
+                        }
                     }
                 }
             }
@@ -1471,6 +1532,8 @@ namespace WindEngine.Graphics.Direct3D9
                 this.device.SetSamplerState(slot, SamplerState.AddressV, TextureAddress.Clamp);
                 this.device.SetSamplerState(slot, SamplerState.MinFilter, TextureFilter.Linear);
                 this.device.SetSamplerState(slot, SamplerState.MagFilter, TextureFilter.Linear);
+                if (TextureLimits.Npot == FeatureSupport.Limited)
+                    device.SetSamplerState(slot, SamplerState.MipFilter, TextureFilter.None);
             }
             this.device.VertexDeclaration = this.effectVertexDeclaration;
             this.device.VertexShader = this.renderEffectVertexShader;
@@ -1485,9 +1548,14 @@ namespace WindEngine.Graphics.Direct3D9
                 this.poolVertices[i] = new D3D9PoolVertex(source.X * 2.0f / viewportWidth - 1.0f, 1.0f - source.Y * 2.0f / viewportHeight, source.U, source.V, source.Color);
             }
 
-            int startVertex = UploadDynamicVertices(this.dynamicPoolVertexBuffer, ref this.dynamicPoolVertexOffset, DynamicPoolVertexCapacity, this.poolVertices.AsSpan(0, effectVertexCount));
-            this.device.SetStreamSource(0, this.dynamicPoolVertexBuffer, 0, sizeof(D3D9PoolVertex));
-            this.device.DrawPrimitives(primitiveType, startVertex, lines ? effectVertexCount / 2 : effectVertexCount / 3);
+            if (dynamicPoolVertexBuffer == null)
+                DrawUserBatch(primitiveType, poolVertices, primitiveType == PrimitiveType.LineList ? effectVertexCount / 2 : effectVertexCount / 3, lines);
+            else
+            {
+                int startVertex = UploadDynamicVertices(this.dynamicPoolVertexBuffer, ref this.dynamicPoolVertexOffset, DynamicPoolVertexCapacity, this.poolVertices.AsSpan(0, effectVertexCount));
+                this.device.SetStreamSource(0, this.dynamicPoolVertexBuffer, 0, sizeof(D3D9PoolVertex));
+                this.device.DrawPrimitives(primitiveType, startVertex, lines ? effectVertexCount / 2 : effectVertexCount / 3);
+            }
             foreach (var sampler in effectSamplers)
                 if (sampler.Slot > 0) this.device.SetTexture(sampler.Slot, null);
             InvalidateBatchDeviceState();
@@ -1609,6 +1677,8 @@ namespace WindEngine.Graphics.Direct3D9
             if (!this.batchDeviceStateValid)
             {
                 ApplyFixedFunctionVertexState();
+                if (TextureLimits.Npot == FeatureSupport.Limited)
+                    device.SetSamplerState(0, SamplerState.MipFilter, TextureFilter.None);
                 this.device.SetTexture(0, textured ? this.currentTexture.Texture : null);
                 if (textured)
                 {
@@ -1664,9 +1734,12 @@ namespace WindEngine.Graphics.Direct3D9
 
         private void ApplyBlendMode(int drawMode)
         {
-            bool sourceAlphaDestinationAlpha = drawMode == (int)DrawMode.SourceAlphaDestinationAlpha;
-            this.device.SetRenderState(RenderState.SourceBlendAlpha, sourceAlphaDestinationAlpha ? Blend.SourceAlpha : Blend.One);
-            this.device.SetRenderState(RenderState.DestinationBlendAlpha, sourceAlphaDestinationAlpha ? Blend.DestinationAlpha : Blend.InverseSourceAlpha);
+            if (SeparateAlpha)
+            {
+                bool separate = drawMode == (int)DrawMode.SourceAlphaDestinationAlpha;
+                this.device.SetRenderState(RenderState.SourceBlendAlpha, separate ? Blend.SourceAlpha : Blend.One);
+                this.device.SetRenderState(RenderState.DestinationBlendAlpha, separate ? Blend.DestinationAlpha : Blend.InverseSourceAlpha);
+            }
             switch ((DrawMode)drawMode)
             {
                 case DrawMode.Multiply:
@@ -1752,7 +1825,7 @@ namespace WindEngine.Graphics.Direct3D9
             {
                 if (ReferenceEquals(multisampleTarget, texture)) ResolveMultisampleTarget();
                 using Surface source = texture.Texture.GetSurfaceLevel(0);
-                using Surface destination = Surface.CreateOffscreenPlain(device, width, height, Format.A8R8G8B8, Pool.SystemMemory);
+                using Surface destination = Surface.CreateOffscreenPlain(device, texture.StorageWidth, texture.StorageHeight, Format.A8R8G8B8, Pool.SystemMemory);
                 device.GetRenderTargetData(source, destination);
                 var locked = destination.LockRectangle(LockFlags.ReadOnly);
                 try
@@ -2106,13 +2179,15 @@ namespace WindEngine.Graphics.Direct3D9
         {
             private readonly D3D9GraphicsDriver driver;
             private bool disposed;
-            public D3D9Texture(D3D9GraphicsDriver driver, Texture texture, int width, int height, bool isRenderTarget, Format format, Pool pool)
+            public D3D9Texture(D3D9GraphicsDriver driver, Texture texture, int width, int height, bool isRenderTarget, Format format, Pool pool, int storageWidth = 0, int storageHeight = 0)
             {
                 this.driver = driver;
                 Texture = texture;
                 Width = width;
                 Height = height;
                 IsRenderTarget = isRenderTarget;
+                StorageWidth = storageWidth == 0 ? width : storageWidth;
+                StorageHeight = storageHeight == 0 ? height : storageHeight;
                 Format = format;
                 Pool = pool;
             }
@@ -2121,6 +2196,8 @@ namespace WindEngine.Graphics.Direct3D9
             public Surface MultisampleColor;
             public Surface DepthSurface;
             public D3D9GraphicsDriver Owner => this.driver;
+            public int StorageWidth { get; }
+            public int StorageHeight { get; }
             public int Width { get; }
             public int Height { get; }
             public bool IsRenderTarget { get; }

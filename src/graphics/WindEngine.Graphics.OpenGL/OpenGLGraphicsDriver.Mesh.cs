@@ -427,6 +427,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
 
     private void CheckMeshThread()
     {
+        if (gl.FixedFunction) throw new NotSupportedException("This OpenGL context supports 2D drawing only.");
         BclCompat.ThrowIfDisposed(disposed, this);
         if (!host.IsRenderThread) throw new InvalidOperationException("Use the graphics thread for static meshes.");
     }

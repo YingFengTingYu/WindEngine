@@ -35,6 +35,8 @@ export async function probeMultisample(backend) {
     try {
         if (gpu) await api.initialize(canvas);
         else api.initialize(canvas, document.body, { invokeMethodAsync: async () => {} });
+        const maxSize = api.getMaxTextureSize();
+        check(Number.isInteger(maxSize) && maxSize >= 41, 'Invalid 2D texture limit.');
         if (legacy) {
             check(!api.allocateMultisampleTexture(2, 41, 27), 'WebGL 1 should fall back to 1×.');
             return { samples: 1 };

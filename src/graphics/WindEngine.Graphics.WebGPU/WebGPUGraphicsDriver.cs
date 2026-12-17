@@ -11,6 +11,8 @@ namespace WindEngine.Graphics.WebGPU
 {
     public sealed partial class WebGPUGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
+        public int MaxAssetTextureWidth => host.GetMaxTextureSize();
+        public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => Math.Clamp(host.GetMaxColorTargets(), 1, 8);
         public RenderContext Context => RenderDevice.Context;
 

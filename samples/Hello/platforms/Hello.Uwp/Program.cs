@@ -6,6 +6,7 @@ namespace Hello.Uwp
     internal static class Program
     {
         [MTAThread]
-        private static void Main() => UwpEntryPoint.Run(services => new HelloApp(services));
+        private static void Main() => UwpEntryPoint.Run(services => new HelloApp(services),
+            new UwpHostOptions(WindEngine.Generated.AppInfo.Title));
     }
 }

@@ -1,4 +1,5 @@
 <Project>
+    <Import Project="WindEngine.AppMetadata.targets" />
     <Import Project="WindEngine.AppIcon.targets" />
     <Import Project="WindEngine.PublishContent.targets" />
     <PropertyGroup>

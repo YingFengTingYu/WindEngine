@@ -1,0 +1,59 @@
+<Project>
+    <!-- Opt in at the entry project. A library that builds resource catalogs has no application identity. -->
+    <PropertyGroup Condition="'$(WindEngineAppPlatform)' != ''">
+        <WindEngineAppIconPlatform Condition="'$(WindEngineAppIconPlatform)' == ''">$(WindEngineAppPlatform)</WindEngineAppIconPlatform>
+        <ApplicationTitle Condition="'$(ApplicationTitle)' == ''">$(MSBuildProjectName)</ApplicationTitle>
+        <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
+        <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">1.0.0</ApplicationDisplayVersion>
+        <_WindThreeParts>$([System.Text.RegularExpressions.Regex]::IsMatch('$(ApplicationDisplayVersion)', '^[0-9]+\.[0-9]+\.[0-9]+$'))</_WindThreeParts>
+        <WindEngineFourPartVersion Condition="'$(WindEngineFourPartVersion)' == '' and '$(_WindThreeParts)' == 'true'">$(ApplicationDisplayVersion).0</WindEngineFourPartVersion>
+        <AssemblyTitle>$(ApplicationTitle)</AssemblyTitle>
+        <Product>$(ApplicationTitle)</Product>
+        <FileVersion Condition="'$(WindEngineFourPartVersion)' != ''">$(WindEngineFourPartVersion)</FileVersion>
+        <InformationalVersion>$(ApplicationDisplayVersion)</InformationalVersion>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(WindEngineAppPlatform)' == 'switch'">
+        <LibnxTitle Condition="'$(LibnxTitle)$(WindSwitchTitle)' == ''">$(ApplicationTitle)</LibnxTitle>
+        <LibnxVersion Condition="'$(LibnxVersion)$(WindSwitchPackageVersion)' == ''">$(ApplicationDisplayVersion)</LibnxVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(WindEngineAppPlatform)' == 'vita'">
+        <VitaTitle Condition="'$(VitaTitle)' == ''">$(ApplicationTitle)</VitaTitle>
+        <VitaVersion Condition="'$(VitaVersion)' == '' and '$(_WindThreeParts)' == 'true'">$([System.Version]::Parse('$(ApplicationDisplayVersion)').Major.ToString('00')).$([System.Version]::Parse('$(ApplicationDisplayVersion)').Minor.ToString('00'))</VitaVersion>
+    </PropertyGroup>
+    <Target Name="WindEngineApplicationMetadata" BeforeTargets="PrepareForBuild;_TizenGetTpkInfoFromManifest;WindLegacyIOSPackage;WindEngineStagePhoneContent"
+            Condition="'$(WindEngineAppPlatform)' != '' and '$(DesignTimeBuild)' != 'true'">
+        <Error Condition="'$(WindEngineAppPlatform)' == 'vita' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(VitaVersion)', '^[0-9]{2}\.[0-9]{2}$'))" Text="Set VitaVersion in NN.NN format." />
+        <Error Condition="('$(WindEngineAppPlatform)' == 'uwp' or '$(WindEngineAppPlatform)' == 'wp7') and '$(WindEngineFourPartVersion)' == ''" Text="Set WindEngineFourPartVersion or use a three-part ApplicationDisplayVersion." />
+        <Error Condition="('$(WindEngineAppPlatform)' == 'uwp' or '$(WindEngineAppPlatform)' == 'ios-legacy' or '$(WindEngineAppPlatform)' == 'tizen') and '$(ApplicationId)' == ''" Text="Set ApplicationId for $(WindEngineAppPlatform)." />
+        <PropertyGroup>
+            <_WindAppDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'wind-app'))</_WindAppDir>
+            <_WindAppTemplate Condition="'$(WindEngineAppPlatform)' == 'uwp'">$(WindUwpManifest)</_WindAppTemplate>
+            <_WindAppTemplate Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(WindLegacyInfoPlist)</_WindAppTemplate>
+            <_WindAppTemplate Condition="'$(WindEngineAppPlatform)' == 'tizen'">$(TizenManifestFile)</_WindAppTemplate>
+            <_WindAppTemplate Condition="'$(WindEngineAppPlatform)' == 'wp7'">$(MSBuildProjectDirectory)/WMAppManifest.xml</_WindAppTemplate>
+            <_WindAppTemplate Condition="'$(WindEngineAppPlatform)' == 'web'">$(MSBuildProjectDirectory)/index.html</_WindAppTemplate>
+            <_WindAppTemplate Condition="'$(WindEngineAppPlatform)' == 'web' and !Exists('$(_WindAppTemplate)')">$(WindEngineWebDefaultIndex)</_WindAppTemplate>
+            <_WindAppIcon Condition="'$(_WindHasAppIcon)' == 'true'">$(WindEngineAppIconName)</_WindAppIcon>
+            <_WindMakeAppFiles Condition="'$(_WindAppTemplate)' != '' or '$(WindEngineGenerateAppInfo)' == 'true' or '$(WindEngineAppPlatform)' == 'haiku'">true</_WindMakeAppFiles>
+        </PropertyGroup>
+        <Error Condition="('$(WindEngineAppPlatform)' == 'uwp' or '$(WindEngineAppPlatform)' == 'ios-legacy' or '$(WindEngineAppPlatform)' == 'wp7' or '$(WindEngineAppPlatform)' == 'web' or '$(WindEngineAppPlatform)' == 'tizen') and !Exists('$(_WindAppTemplate)')" Text="Missing application template for $(WindEngineAppPlatform): $(_WindAppTemplate)" />
+        <MakeDir Directories="$(_WindAppDir)" Condition="'$(_WindMakeAppFiles)' == 'true'" />
+        <WriteLinesToFile File="$(_WindAppDir)settings" Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'$(_WindMakeAppFiles)' == 'true'"
+            Lines="platform=$(WindEngineAppPlatform);title=$([MSBuild]::Escape($(ApplicationTitle)));id=$(ApplicationId);version=$(ApplicationDisplayVersion);build=$(ApplicationVersion);fourPartVersion=$(WindEngineFourPartVersion);code=$(WindEngineGenerateAppInfo);template=$([MSBuild]::Escape($(_WindAppTemplate)));icon=$(_WindAppIcon);productId=$(WindPhoneProductId);tizenAppId=$(WindTizenApplicationId)" />
+        <Exec Condition="'$(_WindMakeAppFiles)' == 'true'" WorkingDirectory="$(MSBuildProjectDirectory)"
+            Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; app-metadata &quot;$(_WindAppDir)settings&quot;" />
+        <PropertyGroup>
+            <_WindGeneratedUwpManifest Condition="'$(WindEngineAppPlatform)' == 'uwp'">$(_WindAppDir)Package.appxmanifest</_WindGeneratedUwpManifest>
+            <_WindGeneratedLegacyInfoPlist Condition="'$(WindEngineAppPlatform)' == 'ios-legacy'">$(_WindAppDir)Info.plist</_WindGeneratedLegacyInfoPlist>
+            <TizenManifestFile Condition="'$(WindEngineAppPlatform)' == 'tizen'">$(_WindAppDir)tizen-manifest.xml</TizenManifestFile>
+            <WindEngineWebIndex Condition="'$(WindEngineAppPlatform)' == 'web'">$(_WindAppDir)index.html</WindEngineWebIndex>
+        </PropertyGroup>
+        <ItemGroup>
+            <Compile Include="$(_WindAppDir)AppInfo.g.cs" Condition="'$(WindEngineGenerateAppInfo)' == 'true'" />
+            <None Include="$(_WindAppDir)application.info" Condition="'$(WindEngineAppPlatform)' == 'haiku'" TargetPath="haiku/application.info" CopyToPublishDirectory="PreserveNewest" />
+            <WindEngineWebFile Include="$(_WindAppDir)manifest.webmanifest" Link="manifest.webmanifest" Condition="'$(WindEngineAppPlatform)' == 'web' and '$(_WindHasAppIcon)' == 'true'" />
+            <FileWrites Include="$(_WindAppDir)*" Condition="'$(_WindMakeAppFiles)' == 'true'" />
+        </ItemGroup>
+    </Target>
+</Project>

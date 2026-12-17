@@ -357,6 +357,7 @@ Run("Asset mip metadata and variable Basis formats survive packing and software 
 Run("RGBA asset readback preserves packed pixel values", AssetReadbackEndianTests.Run);
 RunAssetLifetime();
 Run("Packed texture bytes stay little-endian across architectures", PackedTextureEndianTests.Run);
+Run("Application metadata preserves templates and escapes titles", AppMetadataTests.Run);
 Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());
 Run("Independent bundles are deterministic, shared, lazy and content addressed", AssetBundleTests.RoundTrip);

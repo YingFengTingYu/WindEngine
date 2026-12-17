@@ -3,6 +3,12 @@ using System.Collections.Generic;
 
 namespace WindEngine.Input
 {
+    // A host can honor a system-wide confirm button without remapping gameplay input.
+    internal interface IUiGamepadMapping
+    {
+        InputGamePadState ForNavigation(InputGamePadState state);
+    }
+
     public interface IInputSource
     {
         int? MaximumTouchCount { get; }

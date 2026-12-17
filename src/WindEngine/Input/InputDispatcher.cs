@@ -123,7 +123,10 @@ public sealed class InputDispatcher : IDisposable
             if (generation != version) return;
             Controller.Publish(frame, source.ActiveGamepadId);
             if (generation != version) return;
-            ui.HandleGamepadState(Controller.ActiveGamepad, timeSeconds);
+            var navigation = Controller.ActiveGamepad;
+            if (source is IUiGamepadMapping mapping && navigation.IsConnected && !navigation.IsKeyboard)
+                navigation = mapping.ForNavigation(navigation);
+            ui.HandleGamepadState(navigation, timeSeconds);
             if (generation != version) return;
             Notify(GamepadsPolled, Gamepads, version);
         }

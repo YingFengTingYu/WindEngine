@@ -54,6 +54,9 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     public bool IsFullScreen => true;
     public bool IsRenderThread => loop.CheckAccess();
     public IReadOnlyList<InputTouch> RearTouches => input.RearTouches;
+    public bool CircleConfirms => input.CircleConfirms;
+    /// <summary>External controller slot 0–3. Returns null for the handheld or when unavailable.</summary>
+    public VitaControllerBattery? GetControllerBattery(int slot) => input.Battery(slot);
 
     public VitaHost(Func<AppHostServices, Application> create, VitaHostOptions options = null,
         IRegistry registry = null, MusicDecoderRegistry musicDecoders = null, VitaGraphicsDrivers drivers = null)
@@ -80,6 +83,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             };
             loop.SetWakeCallback(() => wake.Set());
             input = new VitaInput(Options.EnableGravity, Options.EnableRearTouch, Options.EnableExternalHid);
+            RefreshConfirmButton();
             textInput.HasKeyboard = () => input.Hid?.KeyboardUsed == true;
             backend = (drivers ?? VitaGraphicsDrivers.CreateDefault()).Create(this, Options.GraphicsBackend);
             if (Options.EnableAudio) audio = new VitaAudio(Options.AudioSubmitted);
@@ -145,10 +149,18 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
         };
     }
 
+    private void RefreshConfirmButton()
+    {
+        int value = -1;
+        if (appUtil && sceAppUtilSystemParamGetInt((uint)SceSystemParamId.SCE_SYSTEM_PARAM_ID_ENTER_BUTTON, &value) >= 0)
+            input.CircleConfirms = value == (int)SceSystemParamEnterButtonAssign.SCE_SYSTEM_PARAM_ENTER_BUTTON_CIRCLE;
+    }
+
     private void SetActive(bool value)
     {
         if (value == active) return;
         active = value;
+        if (active) RefreshConfirmButton();
         if (audio != null) audio.Active = active;
         Application.SetActive(active);
         if (!active) input.SuppressUntilReleased();

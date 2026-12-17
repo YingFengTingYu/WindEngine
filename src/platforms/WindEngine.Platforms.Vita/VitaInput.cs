@@ -13,7 +13,13 @@ using Buttons = WindEngine.Input.InputGamePadButtons;
 
 namespace WindEngine.Platforms.Vita;
 
-internal sealed unsafe class VitaInput : IInputSource, IDisposable
+/// <summary>Native external controller battery levels, distinct from the console's percentage.</summary>
+public enum VitaControllerBattery : byte
+{
+    Empty, Level1, Level2, Level3, Level4, Level5, Charging = 0xee, Charged = 0xef
+}
+
+internal sealed unsafe class VitaInput : IInputSource, IUiGamepadMapping, IDisposable
 {
     private sealed class Panel : IDisposable
     {
@@ -93,7 +99,20 @@ internal sealed unsafe class VitaInput : IInputSource, IDisposable
     private readonly SceCtrlPadInputMode initialMode;
     private InputGamePadFrame frame;
     private Vector3? gravity;
+    private readonly SceCtrlExternalInputMode[] devices = new SceCtrlExternalInputMode[4];
     private readonly bool[] motors = new bool[4];
+    internal bool CircleConfirms { get; set; }
+
+    public InputGamePadState ForNavigation(InputGamePadState state) => MapNavigation(state, CircleConfirms);
+
+    internal static InputGamePadState MapNavigation(InputGamePadState state, bool circle)
+    {
+        if (!circle) return state;
+        var pair = state.Buttons & (Buttons.A | Buttons.B);
+        return pair is Buttons.A or Buttons.B
+            ? state with { Buttons = state.Buttons ^ (Buttons.A | Buttons.B) }
+            : state;
+    }
     private readonly long[] stops = new long[4];
     private readonly int[] ports = new int[4];
     private readonly bool[] suppressed = new bool[4];
@@ -126,9 +145,38 @@ internal sealed unsafe class VitaInput : IInputSource, IDisposable
     public Vector3? GetGravity() => gravity;
     public bool SupportsGamepadVibration => Array.IndexOf(motors, true) >= 0;
     public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) =>
-        new(state.IsConnected, null, state.IsConnected && (uint)state.DeviceId < 4 && motors[state.DeviceId]
-            ? GamepadRumble.DualMotor : GamepadRumble.None, Axes: (uint)state.DeviceId < 4 && motors[state.DeviceId]
-            ? GamepadAxes.All : GamepadAxes.LeftStick | GamepadAxes.RightStick);
+        state.IsConnected && (uint)state.DeviceId < 4 ? Describe(devices[state.DeviceId]) : default;
+
+    internal static GamepadCapabilities Describe(SceCtrlExternalInputMode kind)
+    {
+        const Buttons buttons = Buttons.DPadUp | Buttons.DPadDown | Buttons.DPadLeft | Buttons.DPadRight |
+            Buttons.Start | Buttons.Back | Buttons.LeftShoulder | Buttons.RightShoulder |
+            Buttons.A | Buttons.B | Buttons.X | Buttons.Y;
+        string name = kind switch
+        {
+            SceCtrlExternalInputMode.SCE_CTRL_TYPE_DS3 => "DUALSHOCK 3",
+            SceCtrlExternalInputMode.SCE_CTRL_TYPE_DS4 => "DUALSHOCK 4",
+            _ => null
+        };
+        return name == null
+            ? new(true, "PS Vita", GamepadRumble.None, buttons, GamepadAxes.LeftStick | GamepadAxes.RightStick)
+            : new(true, name, GamepadRumble.DualMotor, buttons | Buttons.LeftStick | Buttons.RightStick, GamepadAxes.All);
+    }
+
+    internal VitaControllerBattery? Battery(int slot)
+    {
+        if ((uint)slot >= 4 || !frame[slot].IsConnected || !motors[slot]) return null;
+        byte value = 0xff;
+        return sceCtrlGetBatteryInfo(ports[slot], &value) >= 0 ? DecodeBattery(value) : null;
+    }
+
+    internal static VitaControllerBattery? DecodeBattery(byte raw) => raw switch
+    {
+        <= 5 => (VitaControllerBattery)raw,
+        0xee => VitaControllerBattery.Charging,
+        0xef => VitaControllerBattery.Charged,
+        _ => null
+    };
 
     public bool SetGamepadVibration(int deviceId, float leftMotor, float rightMotor, TimeSpan duration)
     {
@@ -220,6 +268,7 @@ internal sealed unsafe class VitaInput : IInputSource, IDisposable
             bool external = kind is SceCtrlExternalInputMode.SCE_CTRL_TYPE_DS3 or SceCtrlExternalInputMode.SCE_CTRL_TYPE_DS4;
             if (stops[i] != 0 && (!external || Environment.TickCount64 >= stops[i]))
                 SetGamepadVibration(i, 0, 0, TimeSpan.Zero);
+            devices[i] = kind;
             motors[i] = external;
             ports[i] = external ? i + 1 : 0;
             if (active && (i == 0 || external))

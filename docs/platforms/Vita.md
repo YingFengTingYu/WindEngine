@@ -309,3 +309,7 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 安装 Vita 工作负载并正常解析时退出 0，禁用工作负载解析时返回 NETSDK1139。后者模拟无法识别目标平台的情况，未做无 Vita 工作负载的整套 IDE 加载测试。当前按统一解决方案的约定保留无条件包含，使用者需安装工作负载或按需构建项目。发布版 SDK 应包含前述退出修复。
 
 默认只有 GraphicsBackend.Gxm。支持 960×544 全屏横向显示、2D 精灵与三角形、离屏绘制和 WindFX 的 GXP 顶点与片元程序。当前只绑定单个颜色目标，未启用多重采样，启用 MSAA 请求时 RenderContext 会创建普通目标。Vita3K 中选择 Vulkan 只改变模拟器的宿主渲染。主机系统输入法提交最终文本，未提供持续的编辑合成事件，剪贴板限应用内。实机系统事件、音频采集、传感器与外设仍需设备测试。
+
+### Vita 系统确认键和手柄信息
+
+使用 11.0.1-dev.2，$exe 指向独立 portable Vita3K。执行 `dotnet run --project tests/VitaHost -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"`，WIND00002 校验通过、退出 0。宿主启动与恢复时读取系统确认键。仅 UI 路由采用这一设置，原始手柄状态和键盘映射不变。自绘菜单可读取 `VitaHost.CircleConfirms`。内置手柄及 DS3、DS4 的名称与按键掩码通过 GetGamepadCapabilities 提供。`GetControllerBattery(slot)` 按需查询外接设备，返回 0–5 档、充电中、已充满或 null。注入测试覆盖两种确认键、双键同按、能力与电量解码，未连接实体手柄。

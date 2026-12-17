@@ -20,6 +20,20 @@ internal static class InputChecks
         var pad = VitaInput.DecodePad(0, raw, false);
         if (pad.DisplayType != InputGamePadType.PlayStation || pad.RightTrigger != 0)
             throw new Exception("Built-in controller decoding");
+        var circle = VitaInput.MapNavigation(external, true);
+        if (circle.Buttons != (InputGamePadButtons.B | InputGamePadButtons.LeftShoulder) ||
+            VitaInput.MapNavigation(circle, true) != external || VitaInput.MapNavigation(external, false) != external ||
+            (external.Buttons & InputGamePadButtons.A) == 0) throw new Exception("UI confirm changed gameplay");
+        var pair = pad with { Buttons = InputGamePadButtons.A | InputGamePadButtons.B };
+        if (VitaInput.MapNavigation(pair, true) != pair) throw new Exception("Simultaneous buttons");
+        var ds = VitaInput.Describe(SceCtrlExternalInputMode.SCE_CTRL_TYPE_DS4);
+        if (ds.Name != "DUALSHOCK 4" || ds.Axes != GamepadAxes.All ||
+            (ds.Buttons & InputGamePadButtons.RightStick) == 0 ||
+            (VitaInput.Describe(0).Buttons & InputGamePadButtons.RightStick) != 0 ||
+            VitaInput.DecodeBattery(5) != VitaControllerBattery.Level5 ||
+            VitaInput.DecodeBattery(0xee) != VitaControllerBattery.Charging ||
+            VitaInput.DecodeBattery(0xef) != VitaControllerBattery.Charged || VitaInput.DecodeBattery(6) != null)
+            throw new Exception("Pad capabilities or battery");
         bool blocked = true;
         if (VitaInput.Filter(pad, ref blocked).Buttons != 0 || !blocked)
             throw new Exception("Held IME button escaped");

@@ -9,4 +9,9 @@
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Linux/WindEngine.Platforms.Linux.csproj" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)tools/WindEngine.Publish/Platform/SelectLinuxSdk.targets" />
+    <PropertyGroup>
+        <WindEngineAppPlatform>linux</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

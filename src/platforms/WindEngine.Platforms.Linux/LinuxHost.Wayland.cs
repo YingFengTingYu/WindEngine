@@ -16,6 +16,7 @@ public sealed partial class LinuxHost
         using var nativeInput = new WaylandInput();
         using var window = new WaylandWindow(options, nativeInput);
         wayland = window;
+        WindEngine.App.DesktopAppIcon.Apply(window.SetIcon);
         if (window.CloseRequested) return;
         (width, height) = (window.PixelWidth, window.PixelHeight);
         using var wake = new AutoResetEvent(false);

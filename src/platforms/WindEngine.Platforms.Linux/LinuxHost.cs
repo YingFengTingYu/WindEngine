@@ -145,6 +145,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         using var windowAppearance = new X11WindowAppearance(display, window);
         appearance = windowAppearance;
         windowAppearance.SetTitle(options.Title);
+        WindEngine.App.DesktopAppIcon.Apply(windowAppearance.SetIcon);
         X11.XSelectInput(display, window, X11.EventMask);
         var touch = X11Touch.TryCreate(display, root, window, input);
         using var clipboard = new X11Clipboard(display, window, root);

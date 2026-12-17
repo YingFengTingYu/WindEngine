@@ -12,4 +12,9 @@
         <WindLegacyInfoPlist>$(MSBuildProjectDirectory)/Info.plist</WindLegacyInfoPlist>
         <WindLegacyNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.iOS.Legacy/Native/</WindLegacyNativeRoot>
     </PropertyGroup>
+    <PropertyGroup>
+        <WindEngineAppPlatform>ios-legacy</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

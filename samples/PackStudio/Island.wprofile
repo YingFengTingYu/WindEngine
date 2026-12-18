@@ -1,0 +1,44 @@
+{
+  "gameId": "demo.island",
+  "resourceApiVersion": 1,
+  "resources": [
+    {
+      "id": "island:Crystal",
+      "type": "wind.image",
+      "version": 1,
+      "width": 256,
+      "height": 256,
+      "group": "Icons"
+    },
+    {
+      "id": "island:Greetings",
+      "type": "wind.localization",
+      "version": 1,
+      "group": "Text"
+    },
+    {
+      "id": "island:Heart",
+      "type": "wind.image",
+      "version": 1,
+      "width": 256,
+      "height": 256,
+      "group": "Icons"
+    },
+    {
+      "id": "island:Star",
+      "type": "wind.image",
+      "version": 1,
+      "width": 256,
+      "height": 256,
+      "group": "Icons"
+    }
+  ],
+  "name": "\u6D6E\u5C9B\u7269\u8BED",
+  "additionalTypes": [
+    "wind.image",
+    "wind.sound",
+    "wind.music",
+    "wind.font",
+    "wind.binary"
+  ]
+}

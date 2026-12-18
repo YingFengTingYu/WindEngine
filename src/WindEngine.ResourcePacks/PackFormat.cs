@@ -1,0 +1,162 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using WindEngine.Resources;
+
+namespace WindEngine.ResourcePacks
+{
+    public sealed record PublicAsset(string Id, string Type, int Version = 1, int? Width = null, int? Height = null,
+        string Group = null);
+
+    /// <summary>Publish a copy for Studio. Games must construct their policy from trusted build data.</summary>
+    public sealed record GameProfile(string GameId, int ResourceApiVersion, PublicAsset[] Resources)
+    {
+        public string Name { get; set; }
+        public string[] AdditionalTypes { get; set; } = [];
+        public string ToJson() => JsonSerializer.Serialize(this, PackJson.Default.GameProfile);
+
+        public static GameProfile Parse(string json)
+        {
+            var profile = JsonSerializer.Deserialize(json, PackJson.Default.GameProfile) ?? throw new InvalidDataException("Empty game profile.");
+            PackManifest.CheckName(profile.GameId);
+            if (profile.ResourceApiVersion < 1 || profile.Resources == null || profile.AdditionalTypes == null)
+            {
+                throw new InvalidDataException("Invalid game profile.");
+            }
+
+            var seen = new HashSet<ResourceId>();
+            foreach (var r in profile.Resources)
+            {
+                if (r == null || !seen.Add(ResourceId.Parse(r.Id)) || string.IsNullOrWhiteSpace(r.Type) ||
+                    r.Version < 1 || r.Width is < 1 || r.Height is < 1)
+                {
+                    throw new InvalidDataException($"Invalid or duplicate public resource: {r?.Id}");
+                }
+            }
+            return profile;
+        }
+    }
+
+    public sealed record PackDependency(string Id, string MinimumVersion);
+    public sealed record PackAsset(string Id, string Type, string Source, string Target = null, string Group = "main",
+        int Version = 1);
+
+    /// <summary>Paths are project-relative. In an archive they are labels only, never extraction destinations.</summary>
+    public sealed record PackManifest
+    {
+        public int Format { get; set; } = 1;
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string Version { get; set; } = "1.0.0";
+        public string GameId { get; set; }
+        public int ResourceApiVersion { get; set; } = 1;
+        public PackAsset[] Assets { get; set; } = [];
+        public PackDependency[] Dependencies { get; set; } = [];
+        public string[] Code { get; set; } = [];
+        public string TextureFormat { get; set; } = "rgba8888";
+        public bool UseAtlas { get; set; }
+        [JsonIgnore] public bool IsMod => Code.Length != 0;
+        [JsonIgnore] public string Extension => IsMod ? ".wmod" : ".wpack";
+        public string ToJson() => JsonSerializer.Serialize(this, PackJson.Default.PackManifest);
+
+        public static PackManifest Parse(string json) =>
+            JsonSerializer.Deserialize(json, PackJson.Default.PackManifest) ?? throw new InvalidDataException("Empty project.");
+
+        private static bool NameChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-';
+
+        internal static void CheckName(string id)
+        {
+            if (string.IsNullOrEmpty(id) || id.Length > 128 || !char.IsAsciiLetterOrDigit(id[0]) || !id.All(NameChar))
+            {
+                throw new InvalidDataException($"Invalid ID: {id}");
+            }
+        }
+
+        public static void CheckPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || path.Length > 512 || path.Contains(':') || path.Contains('\\') ||
+                path.Any(char.IsControl) || path.Split('/').Any(x => x is "" or "." or ".." || x != x.Trim() || x.EndsWith('.')))
+            {
+                throw new InvalidDataException($"Expected a project-relative path: {path}");
+            }
+        }
+
+        public void Validate(GameProfile profile)
+        {
+            CheckName(Id);
+            CheckName(GameId);
+            if (Format != 1 || Id == "engine" || !System.Version.TryParse(Version, out _) ||
+                string.IsNullOrWhiteSpace(Name) || Name.Length > 160 || ResourceApiVersion < 1 ||
+                Assets == null || Code == null || Dependencies == null || Code.Length > 128 || Dependencies.Length > 128)
+            {
+                throw new InvalidDataException("Invalid manifest, version or project name.");
+            }
+
+            if (GameId != profile.GameId || ResourceApiVersion != profile.ResourceApiVersion)
+            {
+                throw new InvalidDataException($"Expected {profile.GameId} resource API {profile.ResourceApiVersion}.");
+            }
+
+            var exposed = profile.Resources.ToDictionary(item => item.Id, StringComparer.Ordinal);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            var targets = new HashSet<string>(StringComparer.Ordinal);
+            if (!IsMod && Assets.Length == 0)
+            {
+                throw new InvalidDataException("A resource pack needs at least one asset.");
+            }
+
+            foreach (var item in Assets)
+            {
+                if (item == null || string.IsNullOrWhiteSpace(item.Type) || string.IsNullOrWhiteSpace(item.Group) ||
+                    item.Id == null || item.Id.StartsWith("__windAtlas", StringComparison.Ordinal) ||
+                    item.Version < 1 || !ids.Add(item.Id))
+                {
+                    throw new InvalidDataException($"Invalid or duplicate asset: {item?.Id}");
+                }
+
+                _ = new ResourceId(Id, item.Id);
+                CheckPath(item.Source);
+                if (item.Target != null)
+                {
+                    if (!targets.Add(item.Target) || !exposed.TryGetValue(item.Target, out var definition) ||
+                        definition.Type != item.Type || definition.Version != item.Version)
+                    {
+                        throw new InvalidDataException($"Override not permitted or incompatible: {item.Target}");
+                    }
+                }
+                else if (!profile.AdditionalTypes.Contains(item.Type, StringComparer.Ordinal))
+                {
+                    throw new InvalidDataException($"Private asset type not allowed: {item.Type}");
+                }
+            }
+            var packages = new HashSet<string>(StringComparer.Ordinal) { Id };
+            foreach (var dependency in Dependencies)
+            {
+                CheckName(dependency.Id);
+                if (!packages.Add(dependency.Id) || !System.Version.TryParse(dependency.MinimumVersion, out _))
+                {
+                    throw new InvalidDataException($"Invalid dependency: {dependency.Id}");
+                }
+            }
+            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string path in Code)
+            {
+                CheckPath(path);
+                if (!paths.Add(path))
+                {
+                    throw new InvalidDataException($"Duplicate mod file: {path}");
+                }
+            }
+            if (IsMod && Path.GetExtension(Code[0]).ToLowerInvariant() is not (".lua" or ".js" or ".dll"))
+            {
+                throw new InvalidDataException("First mod file must be a Lua, JavaScript or DLL entry point.");
+            }
+        }
+    }
+
+    [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
+    [JsonSerializable(typeof(GameProfile))]
+    [JsonSerializable(typeof(PackManifest))]
+    internal partial class PackJson : JsonSerializerContext { }
+}

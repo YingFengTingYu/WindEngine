@@ -19,12 +19,16 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     private bool closed;
     public IEnumerable<string> Names => entries.Keys;
 
-    public ContentArchive(string path)
+    public ContentArchive(string path) : this(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { }
+
+    internal ContentArchive(FileStream ownedStream)
     {
-        source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        source = ownedStream;
         try { entries = ReadDirectory(source); }
         catch { source.Dispose(); throw; }
     }
+
+    internal ContentEntry Entry(string name) => entries[name];
 
     public Stream OpenRead(string name)
     {

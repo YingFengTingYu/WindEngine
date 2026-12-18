@@ -6,7 +6,7 @@ using WindEngine.Resources.Loading;
 namespace WindEngine.Resources
 {
     // Resource creation/destruction is confined to the owning application thread (including GPU uploads).
-    public sealed class ResourceManager : IDisposable
+    public sealed partial class ResourceManager : IDisposable
     {
         private readonly ResourcePreloadScheduler scheduler = new();
         public bool BackgroundPreparation { get; set; }
@@ -53,6 +53,7 @@ namespace WindEngine.Resources
             where T : class
         {
             CheckThread();
+            EnsureMutable();
             BclCompat.ThrowIfNull(loader);
             loaders.Register(loader);
         }
@@ -60,6 +61,7 @@ namespace WindEngine.Resources
         public void Mount(IResourcePackage package)
         {
             CheckThread();
+            EnsureMutable();
             BclCompat.ThrowIfNull(package);
             if (this.packages.ContainsKey(package.Name))
             {
@@ -162,7 +164,7 @@ namespace WindEngine.Resources
         public ResourceLease<T> Load<T>(ResourceRef<T> reference)
             where T : class
         {
-            CheckThread();
+            CheckActive();
             if (!ReferenceEquals(reference.Manager, this))
             {
                 throw new ArgumentException("Resource belongs to another manager.");
@@ -225,6 +227,20 @@ namespace WindEngine.Resources
                 try
                 {
                     loader = loaders.Get(entry.Descriptor);
+                    // A worker preparation already in progress belongs to this view. Otherwise
+                    // reuse the owner's unchanged leaf, pinning it once for the lifetime of this entry.
+                    if (parent != null && entry.Preparation == null && loader.CanShareAcrossViews &&
+                        entry.Descriptor.Dependencies.Count == 0 && !entry.Descriptor.Properties.ContainsKey("atlas") &&
+                        Borrows(entry.Package))
+                    {
+                        var shared = parent.entries[entry.Descriptor.Id];
+                        parent.AcquireEntry(shared);
+                        entry.SharedSource = shared;
+                        entry.Asset = shared.Asset;
+                        entry.LoadOrder = ++nextLoadOrder;
+                        entry.Leases++;
+                        return;
+                    }
                     var plan = entry.Preparation ?? loader.Preparer?.Plan(entry.Package, entry.Descriptor);
                     payload = plan == null ? entry.Package.Acquire(entry.Descriptor, loader.Usage)
                         : scheduler.Take(entry) ?? plan.Read?.Invoke();
@@ -272,13 +288,15 @@ namespace WindEngine.Resources
         public void Unmount(string packageName)
         {
             CheckThread();
+            if (!closing) EnsureMutable();
             if (!this.packages.TryGetValue(packageName, out IResourcePackage package))
             {
                 return;
             }
 
             ResourceEntry[] owned = this.entries.Values.Where(e => e.Descriptor.Id.Package == packageName).ToArray();
-            if (owned.Any(e => e.Leases > 0 || e.Loading) || preloads.Any(p => p.UsesPackage(package)))
+            if (owned.Any(e => e.Leases > 0 || e.Loading) || preloads.Any(p => p.UsesPackage(package)) ||
+                views.Any(v => v.Borrows(package)))
             {
                 throw new InvalidOperationException($"Package is still in use: {packageName}");
             }
@@ -292,7 +310,7 @@ namespace WindEngine.Resources
             }
 
             this.packages.Remove(packageName);
-            package.Dispose();
+            if (!Borrows(package)) package.Dispose();
         }
 
         private void ValidateType<T>(ResourceEntry entry)
@@ -341,7 +359,13 @@ namespace WindEngine.Resources
             List<Exception> failures = null;
             try
             {
-                entry.Loader.Unload(asset);
+                if (entry.SharedSource != null)
+                {
+                    var shared = entry.SharedSource;
+                    entry.SharedSource = null;
+                    parent.Release(shared);
+                }
+                else entry.Loader.Unload(asset);
             }
             catch (Exception error)
             {
@@ -355,6 +379,8 @@ namespace WindEngine.Resources
                 entry.Loader = null;
                 entry.Loading = false;
             }
+
+            TryRetire();
 
             if (failures != null)
             {
@@ -398,10 +424,10 @@ namespace WindEngine.Resources
 
         internal ResourceGroupPreload BeginPreload<T>(ResourceRef<T> reference, bool wholeGroup) where T : class
         {
-            CheckThread();
+            CheckActive();
             ValidateType<T>(reference.Entry);
             var root = reference.Entry;
-            var order = ResourceDependencyResolver.GetOrder(entries, root, wholeGroup);
+            var order = ResourceDependencyResolver.GetOrder(this, entries, root, wholeGroup);
             var background = SupportsBackgroundPreparation && BackgroundPreparation;
             var handle = new ResourceGroupPreload(this, root.Package, order, scheduler, background);
             preloads.Add(handle);
@@ -411,7 +437,11 @@ namespace WindEngine.Resources
         internal bool Schedule(ResourceGroupPreload owner, ResourceEntry entry) =>
             !loaders.TryGet(entry.Descriptor, out var loader) || scheduler.Schedule(owner, entry, loader.Preparer);
 
-        internal void Forget(ResourceGroupPreload handle) => preloads.Remove(handle);
+        internal void Forget(ResourceGroupPreload handle)
+        {
+            preloads.Remove(handle);
+            TryRetire();
+        }
 
         public void Dispose()
         {
@@ -421,11 +451,12 @@ namespace WindEngine.Resources
             }
 
             CheckThread();
-            if (preloads.Count != 0 || this.entries.Values.Any(e => e.Leases > 0 || e.Loading))
+            if (views.Count != 0 || preloads.Count != 0 || this.entries.Values.Any(e => e.Leases > 0 || e.Loading))
             {
                 throw new InvalidOperationException("Release resource leases before disposing the manager.");
             }
 
+            closing = true;
             DisposalBatch cleanup = new();
             foreach (string package in this.packages.Keys.ToArray())
             {
@@ -433,6 +464,8 @@ namespace WindEngine.Resources
             }
 
             cleanup.Dispose(ownedStorage);
+            cleanup.Dispose(viewLifetime);
+            parent?.views.Remove(this);
             this.disposed = true;
             cleanup.ThrowIfFailed("Resource package cleanup failed.");
         }
@@ -446,7 +479,9 @@ namespace WindEngine.Resources
             }
 
             CheckThread();
+            closing = true;
             DisposalBatch cleanup = new();
+            foreach (var child in views.ToArray()) cleanup.Run(child.Shutdown);
             foreach (var handle in preloads.ToArray()) cleanup.Dispose(handle);
             foreach (ResourceEntry entry in entries.Values.OrderByDescending(entry => entry.LoadOrder).ToArray())
             {

@@ -61,6 +61,7 @@ foreach ($selectedHost in 'SDL2', 'SDL3') {
 if (!$vitaOnly) {
     $projects += 'tests/WindEngine.Testing/WindEngine.Testing.csproj'
     $projects += 'src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj'
+    $projects += 'src/WindEngine.ResourcePacks/WindEngine.ResourcePacks.csproj'
     $projects += 'src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj'
     $projects += 'src/models/WindEngine.Models/WindEngine.Models.csproj'
     $projects += 'src/particles/WindEngine.Particles.Cocos/WindEngine.Particles.Cocos.csproj'

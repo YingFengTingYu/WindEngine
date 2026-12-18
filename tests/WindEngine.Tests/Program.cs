@@ -517,6 +517,9 @@ RunApplicationChecks();
 
 void RunAssetLifetime()
 {
+    Run("Views resolve nested dependencies, rollback and retain old leases", PlayerPackTests.Views);
+    Run("Player archives enforce policy, mod permissions, ordering and dependencies", PlayerPackTests.Archives);
+    Run("Game profiles expose only authored overrides", PlayerPackTests.Profiles);
     Run("Offline content rebuilds discard history and roll back failed writes", AssetStorageTests.OfflineArchive);
     Run("Offline cleanup respects shared and optional bundles across catalogs", AssetStorageTests.OfflineBundles);
     Run("Nested immutable pages preserve siblings, padding and detached storage", AssetReadbackEndianTests.Ownership);

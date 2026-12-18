@@ -28,6 +28,7 @@ public sealed class ImageResourceLoader : IResourceLoader<Image>, IResourcePrepa
     }
 
     public string Type => "wind.image";
+    public bool CanShareAcrossViews => true;
     public int FormatVersion => 1;
     public ResourcePayloadUsage PayloadUsage => ResourcePayloadUsage.Transient;
 

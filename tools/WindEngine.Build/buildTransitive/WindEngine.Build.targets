@@ -24,6 +24,7 @@
             <_WindSource Include="%(WindResource.RootDir)%(WindResource.Directory)**/*" Exclude="**/bin/**;**/obj/**" />
             <_WindManifest Include="@(WindResource)">
                 <Catalog>$(IntermediateOutputPath)wind/assets/%(WindResource.LogicalName)</Catalog>
+                <Profile>$(IntermediateOutputPath)wind/assets/$([System.IO.Path]::ChangeExtension('%(WindResource.LogicalName)', '.wprofile'))</Profile>
             </_WindManifest>
             <_WindOutput Include="%(_WindManifest.Catalog);%(_WindManifest.GeneratedCode)" />
             <_WindCompiler Include="$([System.IO.Path]::GetDirectoryName('$(WindEnginePackDll)'))/**/*" />
@@ -34,19 +35,22 @@
         <RemoveDuplicates Inputs="@(_WindOutput)"><Output TaskParameter="Filtered" ItemName="_WindUniqueOutput" /></RemoveDuplicates>
         <Error Condition="'@(_WindOutput->Count())' != '@(_WindUniqueOutput->Count())'" Text="Catalog and generated code paths must be unique across manifests." />
         <MakeDir Directories="$(IntermediateOutputPath)wind/assets" />
-        <WriteLinesToFile File="$(IntermediateOutputPath)wind/inputs.list" Lines="$(_WindEffectArgs);@(WindResource->'%(FullPath)');@(_WindSource->'%(FullPath)');@(WindResourceInput->'%(FullPath)');@(WindResourcePlugin->'%(FullPath)');@(_WindCompiler->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <WriteLinesToFile File="$(IntermediateOutputPath)wind/inputs.list" Lines="$(_WindEffectArgs);@(WindResource->'%(FullPath) %(PublishProfile)');@(_WindSource->'%(FullPath)');@(WindResourceInput->'%(FullPath)');@(WindResourcePlugin->'%(FullPath)');@(_WindCompiler->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
         <ReadLinesFromFile File="%(_WindManifest.Catalog).files" Condition="Exists('%(_WindManifest.Catalog).files')">
             <Output TaskParameter="Lines" ItemName="_WindPreviousName" />
         </ReadLinesFromFile>
         <ItemGroup>
             <_WindMissing Include="@(_WindPreviousName)" Condition="!Exists('$(IntermediateOutputPath)wind/assets/%(_WindPreviousName.Identity)')" />
+            <_WindMissing Include="%(_WindManifest.Profile)" Condition="'%(_WindManifest.PublishProfile)' == 'true' and !Exists('%(_WindManifest.Profile)')" />
         </ItemGroup>
         <Delete Files="%(_WindManifest.Catalog).files" Condition="'@(_WindMissing)' != ''" />
     </Target>
     <Target Name="WindEngineCompileResources" DependsOnTargets="WindEnginePrepareResources" Condition="'@(WindResource)' != ''"
             Inputs="%(_WindManifest.FullPath);@(_WindSource);@(WindResourceInput);@(WindResourcePlugin);@(_WindCompiler);$(IntermediateOutputPath)wind/inputs.list"
             Outputs="%(_WindManifest.Catalog);%(_WindManifest.Catalog).files;%(_WindManifest.GeneratedCode)">
+        <Delete Files="%(_WindManifest.Profile)" Condition="Exists('%(_WindManifest.Profile)')" />
         <Exec Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; bundle &quot;%(_WindManifest.FullPath)&quot; &quot;%(_WindManifest.Catalog)&quot; --code &quot;%(_WindManifest.GeneratedCode)&quot; $(_WindEffectArgs) @(WindResourcePlugin->'--plugin &quot;%(FullPath)&quot;', ' ')" />
+        <Error Condition="'%(_WindManifest.PublishProfile)' == 'true' and !Exists('%(_WindManifest.Profile)')" Text="PublishProfile requires a userPacks section in the WindResource manifest." />
     </Target>
     <Target Name="WindEngineStageAssets" DependsOnTargets="WindEngineCompileResources" BeforeTargets="AssignTargetPaths;CoreCompile;GetCopyToOutputDirectoryItems" Condition="'@(WindResource)' != ''">
         <ReadLinesFromFile File="%(_WindManifest.Catalog).files"><Output TaskParameter="Lines" ItemName="_WindName" /></ReadLinesFromFile>
@@ -54,6 +58,9 @@
             <_WindPhysical Include="@(_WindName->Distinct()->'$(IntermediateOutputPath)wind/assets/%(Identity)');%(_WindManifest.Catalog)" />
             <None Include="@(_WindPhysical)" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="false" />
             <FileWrites Include="@(_WindPhysical)" />
+            <_WindPublicProfile Include="%(_WindManifest.Profile)" Condition="'%(_WindManifest.PublishProfile)' == 'true' and Exists('%(_WindManifest.Profile)')" />
+            <None Include="@(_WindPublicProfile)" Link="profiles/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="false" />
+            <FileWrites Include="%(_WindManifest.Profile)" Condition="Exists('%(_WindManifest.Profile)')" />
         </ItemGroup>
     </Target>
     <Target Name="WindEnginePackResourceFiles" DependsOnTargets="WindEngineStageAssets" Condition="'@(WindResource)' != ''">

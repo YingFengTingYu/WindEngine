@@ -12,11 +12,14 @@ public sealed class ResourceLoadContext
         Descriptor = descriptor;
     }
 
-    public ResourceId Resolve(string address) => ResourceId.Resolve(Descriptor.Id.Package, address);
+    public ResourceId Resolve(string address) => Resources.Dependency(Descriptor, address);
+
+    public T Require<T>(string address) where T : class => Require<T>(Resolve(address));
 
     public T Require<T>(ResourceId id)
         where T : class
     {
+        Resources.CheckDependency(Descriptor, id);
         ResourceLease<T> lease = Resources.Get<T>(id).Load();
         (Dependencies ??= new()).Add(lease);
         return lease.Value;

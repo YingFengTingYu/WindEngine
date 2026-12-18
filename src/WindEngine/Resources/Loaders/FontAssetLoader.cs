@@ -6,6 +6,7 @@ namespace WindEngine.Resources.Loaders
     public sealed class FontAssetLoader : IResourceLoader<FontAsset>, IResourcePreparer
     {
         public string Type => "wind.font";
+        public bool CanShareAcrossViews => true;
         public int FormatVersion => 1;
 
         ResourcePreparation IResourcePreparer.Plan(IResourcePackage source, ResourceDescriptor descriptor)

@@ -1,0 +1,89 @@
+<Application xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="WindEngine.PackStudio.StudioApp" RequestedThemeVariant="Light">
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC"/>
+      <Setter Property="Foreground" Value="#1C2A43"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Background" Value="#F5F7FB"/>
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#DCE2EB"/>
+      <Setter Property="Foreground" Value="#263651"/>
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="Padding" Value="15,9"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#375BDF"/>
+      <Setter Property="BorderBrush" Value="#375BDF"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#264BC8"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.nav">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Foreground" Value="#D1D9EA"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="13,12"/>
+    </Style>
+    <Style Selector="Button.nav.selected">
+      <Setter Property="Background" Value="#304468"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2A3D60"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="Foreground" Value="#687892"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="15"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="BorderBrush" Value="#DCE2EB"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="11,8"/>
+    </Style>
+    <Style Selector="Border.panel">
+      <Setter Property="BorderBrush" Value="#E0E6EF"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+    </Style>
+    <Style Selector="PathIcon">
+      <Setter Property="Foreground" Value="#CCDAF3"/>
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+    </Style>
+    <Style Selector="Button.primary PathIcon">
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#EEF3FF"/>
+      <Setter Property="BorderBrush" Value="#B5C9FF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+  </Application.Styles>
+</Application>

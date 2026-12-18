@@ -46,6 +46,8 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.Unity" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Godot" />
         <InternalsVisibleTo Include="WindEngine.Pack" />
+        <InternalsVisibleTo Include="WindEngine.Assets.Build" />
+        <InternalsVisibleTo Include="WindEngine.ResourcePacks" />
         <InternalsVisibleTo Include="WindEngine.Testing" />
         <InternalsVisibleTo Include="WindEngine.FontSmoke" />
         <InternalsVisibleTo Include="RenderEffectBlend" />

@@ -1,0 +1,54 @@
+{
+    "package": "island",
+    "namespace": "Island",
+    "class": "GameResources",
+    "userPacks": {
+        "gameId": "demo.island",
+        "name": "浮岛物语",
+        "resourceApiVersion": 1,
+        "groups": [
+            "Icons"
+        ],
+        "additionalTypes": [
+            "wind.image",
+            "wind.sound",
+            "wind.music",
+            "wind.font",
+            "wind.binary"
+        ]
+    },
+    "resources": [
+        {
+            "id": "Crystal",
+            "group": "Icons",
+            "type": "wind.image",
+            "source": "Blue.png"
+        },
+        {
+            "id": "Heart",
+            "group": "Icons",
+            "type": "wind.image",
+            "source": "Heart.png"
+        },
+        {
+            "id": "Star",
+            "group": "Icons",
+            "type": "wind.image",
+            "source": "Star.png"
+        },
+        {
+            "id": "Greetings",
+            "group": "Text",
+            "type": "wind.localization",
+            "source": "greetings.txt",
+            "overridable": true
+        },
+        {
+            "id": "Internal",
+            "group": "Icons",
+            "type": "wind.binary",
+            "source": "greetings.txt",
+            "overridable": false
+        }
+    ]
+}

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>WinExe</OutputType>
+        <IsPackable>false</IsPackable>
+        <Product>WindEngine Pack Studio</Product>
+        <ApplicationIcon>Studio.ico</ApplicationIcon>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Desktop" Version="11.3.8" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.8" />
+        <ProjectReference Include="../WindEngine.Assets.Build/WindEngine.Assets.Build.csproj" />
+        <AvaloniaResource Include="Studio.ico;Studio.png" />
+        <None Include="../../samples/PackStudio/Studio.md" Link="使用说明.md" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../../samples/PackStudio/Island.wprofile" Link="Examples/Island.wprofile" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../../samples/PackStudio/Crystal/**/*" Link="Examples/Crystal/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../../samples/PackStudio/Glow/**/*" Link="Examples/Glow/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Target Name="FilterStudioRuntime" AfterTargets="ComputeFilesToPublish" Condition="'$(RuntimeIdentifier)' != ''">
+        <!-- Studio uses system fonts. BasisUniversal.Native also exports binaries for unrelated platforms. -->
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('wind-assets/')) Or
+                    ($([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('runtimes/')) And
+                     !$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('runtimes/$(RuntimeIdentifier)/')))" />
+        </ItemGroup>
+    </Target>
+</Project>

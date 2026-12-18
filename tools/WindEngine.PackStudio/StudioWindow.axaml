@@ -1,0 +1,128 @@
+<Window xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="WindEngine.PackStudio.StudioWindow"
+    Title="WindEngine Pack Studio" Icon="/Studio.ico" Width="1210" Height="786"
+    MinWidth="1020" MinHeight="675" WindowStartupLocation="CenterScreen">
+  <Grid x:Name="Workspace" ColumnDefinitions="210,*">
+    <Border Background="#182640" Padding="16,24,16,16">
+      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="11" Margin="6,0,0,29">
+          <Image Source="/Studio.png" Width="36" Height="36"/>
+          <StackPanel>
+            <TextBlock Text="WINDENGINE" Foreground="#8FA8D2" LetterSpacing="1.8" FontWeight="SemiBold" FontSize="10"/>
+            <TextBlock Text="Pack Studio" Foreground="White" FontSize="19" FontWeight="SemiBold"/>
+          </StackPanel>
+        </StackPanel>
+        <Border Grid.Row="1" CornerRadius="9" Background="#233655" Padding="14,15" Margin="0,0,0,25">
+          <StackPanel Spacing="7">
+            <TextBlock Text="目标游戏" Foreground="#A6B9D7" FontSize="12"/>
+            <TextBlock x:Name="GameTitle" Foreground="White" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="GameVersion" Foreground="#8FE6D6" FontSize="12"/>
+          </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="2" Spacing="5">
+          <TextBlock Text="资源库" Foreground="#92A8CB" FontSize="12" Margin="13,0,0,6"/>
+          <Button x:Name="All" Classes="nav selected"><StackPanel Orientation="Horizontal" Spacing="11">
+            <PathIcon Data="M1,1 H10 V10 H1 Z M14,1 H23 V10 H14 Z M1,14 H10 V23 H1 Z M14,14 H23 V23 H14 Z"/>
+            <TextBlock Text="全部资源"/><TextBlock x:Name="AllCount" Foreground="#A5B4D2"/></StackPanel></Button>
+          <Button x:Name="Changed" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="11">
+            <PathIcon Data="M2,5 H15 V1 L22,7 L15,13 V9 H2 Z M22,15 H9 V11 L2,17 L9,23 V19 H22 Z"/>
+            <TextBlock Text="已替换"/><TextBlock x:Name="ChangedCount" Foreground="#A5B4D2"/></StackPanel></Button>
+          <Button x:Name="Private" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="11">
+            <PathIcon Data="M2,5 L12,0 L22,5 L12,10 Z M1,7 L11,12 V24 L1,18 Z M23,7 L13,12 V24 L23,18 Z"/>
+            <TextBlock Text="私有资源"/><TextBlock x:Name="PrivateCount" Foreground="#A5B4D2"/></StackPanel></Button>
+          <Border Height="1" Background="#334360" Margin="10,15"/>
+          <Button x:Name="Settings" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="11">
+            <PathIcon Data="M0,3 H5 V0 H9 V3 H24 V6 H9 V9 H5 V6 H0 Z M0,11 H15 V8 H19 V11 H24 V14 H19 V17 H15 V14 H0 Z M0,19 H8 V16 H12 V19 H24 V22 H12 V24 H8 V22 H0 Z"/>
+            <TextBlock Text="工程设置"/></StackPanel></Button>
+          <Button x:Name="Scripts" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="11">
+            <PathIcon Data="M8,4 L0,12 L8,20 L10,18 L4,12 L10,6 Z M16,4 L24,12 L16,20 L14,18 L20,12 L14,6 Z"/>
+            <TextBlock Text="模组文件与依赖"/></StackPanel></Button>
+        </StackPanel>
+        <StackPanel Grid.Row="4" Spacing="5">
+          <Button x:Name="Sample" Classes="nav" Content="打开示例工程"/>
+          <TextBlock Text="WindEngine  /  创作工具" Margin="13,5" FontSize="11" Foreground="#90A4C8"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
+      <Border Background="White" BorderBrush="#E0E6EF" BorderThickness="0,0,0,1" Padding="24,15">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="NewProject" Content="新建"/>
+            <Button x:Name="OpenProject" Content="打开工程"/>
+            <Button x:Name="SaveProject" Content="保存" HotKey="Ctrl+S"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+            <Button x:Name="Verify" Content="校验工程"/>
+            <Button x:Name="Export" Classes="primary" Padding="18,9">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <PathIcon Data="M10,0 H14 V11 H20 L12,19 L4,11 H10 Z M1,16 H4 V21 H20 V16 H23 V24 H1 Z"/>
+                <TextBlock x:Name="ExportText" Text="导出资源包"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" Margin="26,22,26,18" ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="ProjectTitle" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="ProjectInfo" Classes="note" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <Button x:Name="AddAsset" Grid.Column="1" Content="＋  添加私有资源" VerticalAlignment="Center"/>
+      </Grid>
+      <Grid Grid.Row="2" Margin="24,0" ColumnDefinitions="*,18,0.82*">
+        <Border Classes="panel" Padding="16,18,16,12">
+          <Grid RowDefinitions="Auto,Auto,Auto,*">
+            <TextBlock x:Name="ListTitle" Classes="caption" Margin="3,0,0,14" Text="全部资源"/>
+            <TextBox x:Name="Search" Grid.Row="1" Watermark="搜索资源 ID、分组或类型…" />
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="12,19,12,8">
+              <TextBlock Classes="note" Text="资源名称 / 类型"/>
+              <TextBlock Grid.Column="1" Classes="note" Text="状态"/>
+            </Grid>
+            <ListBox Grid.Row="3" x:Name="AssetList" Background="Transparent" BorderThickness="0"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+            <TextBlock x:Name="Empty" Text="没有匹配的资源" Grid.Row="3" Classes="note" IsVisible="False"
+                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <Border Grid.Column="2" Classes="panel" Padding="20,18">
+          <Grid RowDefinitions="Auto,*">
+            <TextBlock Text="资源详情" Classes="caption"/>
+            <ScrollViewer Grid.Row="1" Margin="0,16,0,0" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="Inspector" Spacing="12">
+                <Border CornerRadius="9" Height="197" ClipToBounds="True" x:Name="PreviewArea" DragDrop.AllowDrop="True">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                      <GradientStop Color="#E3ECFA" Offset="0"/>
+                      <GradientStop Color="#E9F6F2" Offset="1"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <Grid>
+                    <Image x:Name="Preview" Margin="19" Stretch="Uniform"/>
+                    <TextBlock x:Name="PreviewHint" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Foreground="#486587" TextWrapping="Wrap" Margin="18" TextAlignment="Center"/>
+                  </Grid>
+                </Border>
+                <TextBlock x:Name="AssetTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Details" Classes="note" TextWrapping="Wrap" LineHeight="21"/>
+                <Border BorderBrush="#E7EAF1" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                  <TextBlock x:Name="SourceLabel" FontSize="13" TextWrapping="Wrap" Foreground="#475B78"/>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto">
+                  <Button x:Name="Replace" Classes="primary" HorizontalAlignment="Stretch" Content="选择替换文件"/>
+                  <Button x:Name="Reset" Grid.Column="1" Margin="9,0,0,0" Content="恢复默认"/>
+                </Grid>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Grid>
+      <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" Margin="27,15,25,16">
+        <Border x:Name="StatusDot" Width="8" Height="8" Background="#229B85" CornerRadius="5" Margin="0,0,9,0"/>
+        <TextBlock Grid.Column="1" x:Name="Status" Classes="note" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Column="2" x:Name="Kind" Margin="15,0,0,0" Foreground="#485E83" FontSize="12" FontWeight="SemiBold"/>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

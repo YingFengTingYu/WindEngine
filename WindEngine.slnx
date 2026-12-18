@@ -2,6 +2,7 @@
     <Folder Name="/Engine/">
         <Project Path="src/WindEngine/WindEngine.csproj" />
         <Project Path="src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
+        <Project Path="src/WindEngine.ResourcePacks/WindEngine.ResourcePacks.csproj" />
     </Folder>
     <Folder Name="/Graphics/">
         <Project Path="src/graphics/WindEngine.Graphics.Deko3d/WindEngine.Graphics.Deko3d.csproj" />
@@ -68,11 +69,14 @@
         <Project Path="tools/WindEngine.Mod.Build/WindEngine.Mod.Build.csproj" />
         <Project Path="tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj" />
         <Project Path="tools/WindEngine.Pack/WindEngine.Pack.csproj" />
+        <Project Path="tools/WindEngine.Assets.Build/WindEngine.Assets.Build.csproj" />
+        <Project Path="tools/WindEngine.PackStudio/WindEngine.PackStudio.csproj" />
         <Project Path="tools/WindEngine.Shaders.Compiler/WindEngine.Shaders.Compiler.csproj" />
         <Project Path="tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj" />
         <Project Path="tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj" />
     </Folder>
     <Folder Name="/Tests/">
+        <Project Path="tests/WindEngine.PackStudio.Tests/WindEngine.PackStudio.Tests.csproj" />
         <Project Path="tests/VitaGxm/VitaGxm.csproj" />
         <Project Path="tests/VitaHost/VitaHost.csproj" />
         <Project Path="tests/VitaShaders/VitaShaders.csproj" />

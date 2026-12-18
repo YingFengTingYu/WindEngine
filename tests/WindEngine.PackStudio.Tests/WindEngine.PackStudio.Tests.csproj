@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Headless" Version="11.3.8" />
+        <ProjectReference Include="../../tools/WindEngine.PackStudio/WindEngine.PackStudio.csproj" />
+        <ProjectReference Include="../../src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
+    </ItemGroup>
+</Project>

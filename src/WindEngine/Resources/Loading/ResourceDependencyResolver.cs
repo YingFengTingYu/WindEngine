@@ -2,7 +2,7 @@ namespace WindEngine.Resources.Loading;
 
 internal static class ResourceDependencyResolver
 {
-    internal static ResourceEntry[] GetOrder(IReadOnlyDictionary<ResourceId, ResourceEntry> entries,
+    internal static ResourceEntry[] GetOrder(ResourceManager manager, IReadOnlyDictionary<ResourceId, ResourceEntry> entries,
         ResourceEntry root, bool wholeGroup)
     {
         List<ResourceEntry> order = [];
@@ -13,7 +13,7 @@ internal static class ResourceDependencyResolver
             if (visited.Contains(id)) return;
             if (!active.Add(id)) throw new InvalidDataException($"Cyclic preload dependency at {id}.");
             foreach (string address in entry.Descriptor.Dependencies)
-                Visit(entries[ResourceId.Resolve(id.Package, address)]);
+                Visit(entries[manager.Dependency(entry.Descriptor, address)]);
             active.Remove(id);
             visited.Add(id);
             order.Add(entry);
@@ -21,7 +21,7 @@ internal static class ResourceDependencyResolver
         if (wholeGroup)
         {
             string group = root.Descriptor.Group;
-            foreach (var descriptor in root.Package.Group(group)) Visit(entries[descriptor.Id]);
+            foreach (var descriptor in root.Package.Group(group)) Visit(entries[manager.Redirect(descriptor.Id)]);
         }
         else Visit(root);
         return order.ToArray();

@@ -45,6 +45,8 @@ internal sealed class AssetBundleBuilder : IDisposable
     }
 
     public int ResourceCount => resources.Count;
+    internal IEnumerable<AssetRecord> Records => resources.Values;
+    internal void DeclareImport(string address) => imports.Add(address);
 
     public void Add(CompiledResource item)
     {
@@ -163,8 +165,8 @@ internal sealed class AssetBundleBuilder : IDisposable
             finally { File.Delete(temp); }
         }
         AssetCatalog catalog = new(1, package, startup, bundles.ToArray(), resources.Values.Select(r => r with { BlobBundle = blobs[r.Blob].Bundle, Location = locations[r.Blob] }).ToArray());
-        Program.WriteAtomically(path + ".files", Encoding.UTF8.GetBytes(string.Join("\n", bundles.Select(b => b.Hash + ".bundle").Distinct(StringComparer.Ordinal)) + "\n"));
-        Program.WriteAtomically(path, AssetMetadata.WriteCatalog(catalog));
+        BuildFiles.WriteAtomically(path + ".files", Encoding.UTF8.GetBytes(string.Join("\n", bundles.Select(b => b.Hash + ".bundle").Distinct(StringComparer.Ordinal)) + "\n"));
+        BuildFiles.WriteAtomically(path, AssetMetadata.WriteCatalog(catalog));
     }
 
     public void Dispose()

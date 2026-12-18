@@ -10,7 +10,7 @@ internal interface IResourcePreparer
     ResourcePreparation Plan(IResourcePackage package, ResourceDescriptor descriptor);
 }
 
-internal sealed record ResourceLoader(Type AssetType, IResourcePreparer Preparer, ResourcePayloadUsage Usage,
+internal sealed record ResourceLoader(Type AssetType, IResourcePreparer Preparer, ResourcePayloadUsage Usage, bool CanShareAcrossViews,
     Func<ResourceLoadContext, ResourcePayload, object> Load, Action<object> Unload);
 
 internal sealed class ResourceLoaderRegistry
@@ -19,7 +19,7 @@ internal sealed class ResourceLoaderRegistry
 
     internal void Register<T>(IResourceLoader<T> loader) where T : class =>
         loaders.Add((loader.Type, loader.FormatVersion), new(typeof(T), loader as IResourcePreparer,
-            loader.PayloadUsage, (context, payload) => loader.Load(context, payload), asset => loader.Unload((T)asset)));
+            loader.PayloadUsage, loader.CanShareAcrossViews, (context, payload) => loader.Load(context, payload), asset => loader.Unload((T)asset)));
 
     internal bool TryGet(ResourceDescriptor descriptor, out ResourceLoader loader) =>
         loaders.TryGetValue((descriptor.Type, descriptor.FormatVersion), out loader);

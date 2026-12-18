@@ -70,6 +70,9 @@ namespace WindEngine.Resources
 
         ResourcePayloadUsage PayloadUsage => ResourcePayloadUsage.Retained;
 
+        /// <summary>Opt in only for leaf assets that never resolve dependencies or retain their load context.</summary>
+        bool CanShareAcrossViews => false;
+
         T Load(ResourceLoadContext context, ResourcePayload payload);
         void Unload(T asset)
         {

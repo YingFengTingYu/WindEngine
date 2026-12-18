@@ -1,0 +1,21 @@
+{
+    "id": "demo.glow",
+    "name": "星光奖励",
+    "gameId": "demo.island",
+    "code": [
+        "scripts/main.lua"
+    ],
+    "assets": [
+        {
+            "id": "Bonus",
+            "type": "wind.binary",
+            "source": "bonus.txt"
+        }
+    ],
+    "dependencies": [
+        {
+            "id": "demo.crystal",
+            "minimumVersion": "1.0.0"
+        }
+    ]
+}

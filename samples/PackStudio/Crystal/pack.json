@@ -1,0 +1,14 @@
+{
+    "id": "demo.crystal",
+    "name": "潮汐水晶",
+    "version": "1.0.0",
+    "gameId": "demo.island",
+    "assets": [
+        {
+            "id": "Crystal",
+            "type": "wind.image",
+            "source": "assets/Crystal.png",
+            "target": "island:Crystal"
+        }
+    ]
+}

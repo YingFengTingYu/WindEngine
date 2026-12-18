@@ -593,6 +593,28 @@
                 "sha256": "89225f0e07d10e2078e163d23592bace77a88a806b9b0807661924a1cbc042d7",
                 "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / vkd3d-COPYING"
             }
+        ],
+        "PackStudio": [
+            {
+                "file": "licenses/components/PackStudio/avalonia.angle.windows.natives-LICENSE",
+                "sha256": "54aff7276217df9f6b5181613999d208c9e40d2b1d51bf55217837e6871a4a63",
+                "source": "avalonia.angle.windows.natives/2.1.25547.20250602/LICENSE"
+            },
+            {
+                "file": "licenses/components/PackStudio/skiasharp-LICENSE.txt",
+                "sha256": "89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938",
+                "source": "skiasharp/2.88.9/LICENSE.txt and harfbuzzsharp.nativeassets.win32/8.3.1.1/LICENSE.txt"
+            },
+            {
+                "file": "licenses/components/PackStudio/skiasharp-THIRD-PARTY-NOTICES.txt",
+                "sha256": "21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5",
+                "source": "skiasharp/2.88.9/THIRD-PARTY-NOTICES.txt and harfbuzzsharp.nativeassets.win32/8.3.1.1/THIRD-PARTY-NOTICES.txt"
+            },
+            {
+                "file": "licenses/components/PackStudio/MIT.txt",
+                "sha256": "718b5a6c580fa0e7fc7afc66952baad6ccd6f8b7c94b1de2ad2e1404bb68231c",
+                "source": "Avalonia 11.3.8, MicroCom.Runtime 0.11.0, Tmds.DBus.Protocol 0.21.2 / NuGet notices and MIT license"
+            }
         ]
     },
     "packages": {
@@ -756,6 +778,15 @@
             "components": [
                 "SDL3",
                 "SDL_shadercross"
+            ]
+        },
+        "WindEngine.PackStudio": {
+            "components": [
+                "PackStudio"
+            ],
+            "bundles": [
+                "WindEngine",
+                "WindEngine.Pack"
             ]
         }
     }

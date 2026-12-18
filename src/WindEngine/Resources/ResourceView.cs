@@ -1,0 +1,189 @@
+namespace WindEngine.Resources
+{
+
+    /// <summary>One immutable package selection. References belong to this snapshot. Leases pin its storage.</summary>
+    public sealed class ResourceView : IResourceLookup, IDisposable
+    {
+        internal ResourceManager Store { get; }
+        internal ResourceView(ResourceManager store) => Store = store;
+
+        public ResourceId Resolve(ResourceId id)
+        {
+            Store.CheckActive();
+            var resolved = Store.Redirect(id);
+            _ = Store.Describe(resolved);
+            return resolved;
+        }
+
+        public ResourceRef<T> Get<T>(ResourceId id) where T : class => Store.Get<T>(Resolve(id));
+        public ResourceRef<T> GetExact<T>(ResourceId id) where T : class
+        {
+            Store.CheckActive();
+            return Store.Get<T>(id);
+        }
+        public bool TryGet<T>(ResourceId id, out ResourceRef<T> reference) where T : class
+        {
+            Store.CheckActive();
+            return Store.TryGet(Store.Redirect(id), out reference);
+        }
+
+        public ResourceResidency[] CaptureResidency(string package) => Store.CaptureResidency(package);
+
+        /// <summary>Stop accepting loads. The last lease or preload releases private packages and storage.</summary>
+        public void Dispose() => Store.RetireView();
+    }
+
+    public sealed partial class ResourceManager : IResourceLookup
+    {
+        internal bool SameOwner(ResourceManager other) => ReferenceEquals(parent, other.parent);
+        private readonly HashSet<ResourceManager> views = [];
+        private ResourceManager parent;
+        private IDisposable viewLifetime;
+        private Dictionary<ResourceId, ResourceId> redirects;
+        private Func<ResourceId, ResourceId, bool> dependencyAllowed;
+        private bool retired, closing;
+
+        private ResourceManager(ResourceManager owner, IDisposable lifetime) :
+            this(null, false, owner.InstalledAssets, owner.SupportsBackgroundPreparation)
+        {
+            OwnerLoop = owner.OwnerLoop;
+            BackgroundPreparation = owner.BackgroundPreparation;
+            loaders = owner.loaders;
+            viewLifetime = lifetime;
+        }
+
+        public ResourceDescriptor Describe(ResourceId id)
+        {
+            CheckThread();
+            return entries.TryGetValue(id, out var entry) ? entry.Descriptor
+                : throw new KeyNotFoundException($"Resource not declared: {id}");
+        }
+
+        public bool HasPackage(string name)
+        {
+            CheckThread();
+            return packages.ContainsKey(name);
+        }
+
+        /// <summary>
+        /// Borrows the current mounts and takes ownership of additions and lifetime on success only.
+        /// An addition with the same name replaces a mount in this view only. Each view has its own
+        /// instance cache so a composite asset cannot retain another view's resolved dependencies.
+        /// </summary>
+        public ResourceView CreateView(IEnumerable<IResourcePackage> additions = null,
+            IReadOnlyDictionary<ResourceId, ResourceId> overrides = null, IDisposable lifetime = null,
+            Func<ResourceId, ResourceId, bool> allowDependency = null)
+        {
+            CheckThread();
+            EnsureMutable();
+            var child = new ResourceManager(this, lifetime);
+            if (additions != null)
+            {
+                foreach (var package in additions)
+                {
+                    if (packages.Values.Any(p => ReferenceEquals(package, p)) ||
+                        views.Any(v => v.packages.Values.Any(p => ReferenceEquals(package, p))))
+                    {
+                        throw new ArgumentException("A package instance cannot have multiple owners.");
+                    }
+
+                    child.Mount(package);
+                }
+            }
+
+            foreach (var package in packages.Values)
+            {
+                if (!child.packages.ContainsKey(package.Name))
+                {
+                    child.Mount(package);
+                }
+            }
+
+            child.redirects = new();
+            if (overrides != null)
+            {
+                foreach (var pair in overrides)
+                {
+                    var target = child.Describe(pair.Key);
+                    var source = child.Describe(pair.Value);
+                    if (target.Type != source.Type || target.FormatVersion != source.FormatVersion ||
+                        overrides.ContainsKey(pair.Value))
+                    {
+                        throw new InvalidDataException($"Invalid resource override: {pair.Key} -> {pair.Value}");
+                    }
+
+                    child.redirects.Add(pair.Key, pair.Value);
+                }
+            }
+
+            child.parent = this;
+            child.dependencyAllowed = allowDependency;
+            views.Add(child);
+            return new(child);
+        }
+
+        internal ResourceId Redirect(ResourceId id) =>
+            redirects != null && redirects.TryGetValue(id, out var mapped) ? mapped : id;
+
+        internal ResourceId Dependency(ResourceDescriptor owner, string address)
+        {
+            var id = ResourceId.Resolve(owner.Id.Package, address);
+            // Explicit imports and physical texture pages always bind to the named package.
+            if (!address.Contains(':') && owner.Type != "wind.tiled-image" && !owner.Properties.ContainsKey("atlas"))
+            {
+                id = Redirect(id);
+            }
+
+            CheckDependency(owner, id);
+            return id;
+        }
+
+        internal void CheckDependency(ResourceDescriptor owner, ResourceId id)
+        {
+            if (dependencyAllowed != null && !dependencyAllowed(owner.Id, id))
+            {
+                throw new InvalidDataException($"Undeclared dependency: {owner.Id} -> {id}");
+            }
+        }
+
+        private bool Borrows(IResourcePackage package) => parent != null &&
+            parent.packages.TryGetValue(package.Name, out var original) && ReferenceEquals(original, package);
+
+        private void EnsureMutable()
+        {
+            if (parent != null)
+            {
+                throw new InvalidOperationException("A resource view has immutable mounts.");
+            }
+        }
+
+        internal void CheckActive()
+        {
+            CheckThread();
+            if (retired)
+            {
+                throw new ObjectDisposedException(nameof(ResourceView));
+            }
+        }
+
+        internal void RetireView()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            CheckThread();
+            retired = true;
+            TryRetire();
+        }
+
+        private void TryRetire()
+        {
+            if (retired && !closing && preloads.Count == 0 && !entries.Values.Any(e => e.Leases > 0 || e.Loading))
+            {
+                Dispose();
+            }
+        }
+    }
+}

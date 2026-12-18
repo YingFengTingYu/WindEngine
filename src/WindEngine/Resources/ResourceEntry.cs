@@ -12,6 +12,7 @@ internal sealed class ResourceEntry(ResourceDescriptor descriptor, IResourcePack
     internal ResourcePreparation Preparation;
     internal List<IDisposable> Dependencies;
     internal ResourceLoader Loader;
+    internal ResourceEntry SharedSource;
     internal int Leases;
     internal long LoadOrder;
     internal bool Loading;

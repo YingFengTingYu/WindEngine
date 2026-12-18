@@ -1,4 +1,5 @@
 using WindEngine.Video;
+using WindEngine.ResourcePacks;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
@@ -7,32 +8,6 @@ using System.Text.RegularExpressions;
 
 namespace WindEngine.Build
 {
-    public sealed class CompilerRegistry : IResourceCompilerRegistry
-    {
-        private readonly Dictionary<(string, int), IResourceCompiler> compilers = new();
-        public void Register(IResourceCompiler compiler) => this.compilers.Add((compiler.Type, compiler.FormatVersion), compiler);
-        public IResourceCompiler Get(string type, int version) => this.compilers.TryGetValue((type, version), out IResourceCompiler compiler) ? compiler : throw new InvalidDataException($"No compiler registered for {type} v{version}.");
-    }
-
-    internal sealed class PassthroughCompiler(string type, string csharpType) : IResourceCompiler
-    {
-        public string Type => type;
-        public int FormatVersion => 1;
-        public string CSharpType => csharpType;
-
-        public CompiledResource Compile(ResourceBuildInput input)
-        {
-            if (Path.GetExtension(input.SourceFile).Equals(".basis", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new NotSupportedException("Basis textures are not supported.");
-            }
-
-            Dictionary<string, string> properties = new(input.Properties, StringComparer.Ordinal);
-            properties.TryAdd("extension", Path.GetExtension(input.SourceFile).ToLowerInvariant());
-            return new CompiledResource(input.Id, input.Group, Type, FormatVersion, File.ReadAllBytes(input.SourceFile), properties);
-        }
-    }
-
     internal sealed class PluginContext : AssemblyLoadContext
     {
         private readonly AssemblyDependencyResolver resolver;
@@ -58,7 +33,7 @@ namespace WindEngine.Build
 
     public static class ResourceCodeGenerator
     {
-        public static string Generate(string package, string namespaceName, string className, IReadOnlyList<(string Id, string CSharpType)> resources)
+        public static string Generate(string package, string namespaceName, string className, IReadOnlyList<(string Id, string CSharpType)> resources, string profile = null)
         {
             if (!namespaceName.Split('.').All(Identifier) || !Identifier(className))
             {
@@ -88,13 +63,16 @@ namespace WindEngine.Build
                 result.Append($"        public global::WindEngine.Resources.ResourceRef<{type}> @{id} {{ get; }}\n");
             }
 
-            result.Append($"\n        public @{className}(global::WindEngine.Resources.ResourceManager resources)\n        {{\n");
+            result.Append($"\n        public @{className}(global::WindEngine.Resources.IResourceLookup resources)\n        {{\n");
             foreach ((string id, string type) in resources)
             {
                 result.Append($"            this.@{id} = resources.Get<{type}>(new global::WindEngine.Resources.ResourceId({JsonSerializer.Serialize(package)}, {JsonSerializer.Serialize(id)}));\n");
             }
 
-            return result.Append("        }\n    }\n}\n").ToString();
+            result.Append("        }\n    }\n");
+            if (profile != null)
+                result.Append($"    public static class @{className}PackProfile\n    {{\n        public const string Json = {JsonSerializer.Serialize(profile)};\n    }}\n");
+            return result.Append("}\n").ToString();
         }
 
         private static bool Identifier(string text) => Regex.IsMatch(text, "^[A-Za-z_][A-Za-z_0-9]*$", RegexOptions.CultureInvariant);
@@ -104,6 +82,33 @@ namespace WindEngine.Build
     {
         internal static int Main(string[] args)
         {
+            if (args is ["watch-player", var sourceProject, var sourceDefinition, var published])
+            {
+                try { PlayerProjectWatch.Run(sourceProject, sourceDefinition, published); return 0; }
+                catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+            }
+            if (args is ["player", var project, var profilePath, var archivePath])
+            {
+                try
+                {
+                    string file = Path.GetFullPath(project);
+                    PlayerPackBuilder.Build(Path.GetDirectoryName(file), PackManifest.Parse(File.ReadAllText(file)),
+                        GameProfile.Parse(File.ReadAllText(profilePath)), archivePath);
+                    Console.WriteLine($"Built {archivePath}");
+                    return 0;
+                }
+                catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+            }
+            if (args is ["verify-player", var archive, var definition])
+            {
+                try
+                {
+                    var verified = PlayerPackBuilder.Verify(archive, GameProfile.Parse(File.ReadAllText(definition)));
+                    Console.WriteLine($"{verified.Id} {verified.Version} ({verified.Assets.Length} assets)");
+                    return 0;
+                }
+                catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+            }
             if (args is ["nsp-config", var work, var titleSettings, var packer])
             {
                 try { SwitchNsp.Prepare(work, titleSettings, packer); return 0; }
@@ -214,6 +219,9 @@ namespace WindEngine.Build
 
             if (args.Length < 3 || args[0] != "bundle")
             {
+                Console.Error.WriteLine("windpack player <pack.json> <game.wprofile> <output.wpack|output.wmod>");
+                Console.Error.WriteLine("windpack watch-player <pack.json> <game.wprofile> <output.wpack|output.wmod>");
+                Console.Error.WriteLine("windpack verify-player <archive> <game.wprofile>");
                 Console.Error.WriteLine("windpack shaders <repository> [--backend sdlgpu]");
                 Console.Error.WriteLine("windpack effect <input.windfx.json> <output.windfx> [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|sdlgpu | --deko3d-header <file>]");
                 Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|sdlgpu]");
@@ -366,10 +374,12 @@ namespace WindEngine.Build
                     }
                 }
 
-                string code = codePath == null ? null : ResourceCodeGenerator.Generate(package, root.GetProperty("namespace").GetString(), root.GetProperty("class").GetString(), generated);
+                string profile = ProfileBuilder.Create(root, bundle)?.ToJson();
+                string code = codePath == null ? null : ResourceCodeGenerator.Generate(package, root.GetProperty("namespace").GetString(), root.GetProperty("class").GetString(), generated, profile);
                 string output = Path.GetFullPath(args[2]);
                 Directory.CreateDirectory(Path.GetDirectoryName(output));
                 PortableContent.WithOutputLock(Path.GetDirectoryName(output), _ => bundle.Write(output));
+                if (profile != null) WriteAtomically(Path.ChangeExtension(output, ".wprofile"), Encoding.UTF8.GetBytes(profile));
                 if (codePath != null)
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(codePath));
@@ -426,21 +436,6 @@ namespace WindEngine.Build
                 paths.GetValueOrDefault("--file-list"), flatApple, appearances, allowUpscale);
         }
 
-        internal static void WriteAtomically(string path, byte[] data)
-        {
-            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllBytes(temporary, data);
-                File.Move(temporary, path, overwrite: true);
-            }
-            finally
-            {
-                if (File.Exists(temporary))
-                {
-                    File.Delete(temporary);
-                }
-            }
-        }
+        internal static void WriteAtomically(string path, byte[] data) => BuildFiles.WriteAtomically(path, data);
     }
 }

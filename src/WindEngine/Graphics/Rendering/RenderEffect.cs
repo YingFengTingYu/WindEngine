@@ -42,6 +42,8 @@ namespace WindEngine.Graphics.Rendering
                 return false;
             }
 
+            // A successful reload invalidates compiled passes. A failed parse keeps the old effect usable.
+            if (WindFx != null) Disposing?.Invoke();
             Data = data;
             SourceFileName = sourceFileName ?? string.Empty;
             DataFormat = NormalizeFormat(dataFormat);
@@ -157,6 +159,8 @@ namespace WindEngine.Graphics.Rendering
         private readonly Dictionary<string, float[]> values = new(StringComparer.Ordinal);
         private readonly float[] constants;
         private readonly List<int> integerSlots;
+        private readonly int[] integers;
+        internal IReadOnlyList<WindFxParameter> Definitions { get; }
         internal Dictionary<string, Image> Textures { get; private set; }
         internal void SetTexture(string name, Image image)
         {
@@ -168,6 +172,7 @@ namespace WindEngine.Graphics.Rendering
         }
         internal RenderEffectParameterBlock(IReadOnlyList<WindFxParameter> definitions, bool nativeIntegers = false)
         {
+            Definitions = definitions;
             int offset = 0;
             foreach (WindFxParameter definition in definitions)
             {
@@ -183,7 +188,7 @@ namespace WindEngine.Graphics.Rendering
                     offset = (offset + 3) & ~3;
                 }
 
-                this.bindings[definition.Name] = new ParameterBinding(offset, componentCount);
+                this.bindings[definition.Name] = new ParameterBinding(offset, componentCount, definition.Type == WindFxParameterType.Int);
                 if (nativeIntegers && definition.Type == WindFxParameterType.Int)
                     (integerSlots ??= []).Add(offset);
                 offset += componentCount;
@@ -196,6 +201,7 @@ namespace WindEngine.Graphics.Rendering
             }
 
             this.constants = new float[constantCount];
+            if (integerSlots != null) integers = new int[constantCount];
             foreach (WindFxParameter definition in definitions)
             {
                 if (definition.DefaultValue.Length > 0)
@@ -210,6 +216,19 @@ namespace WindEngine.Graphics.Rendering
         internal int ConstantCount => this.constants.Length;
 
         internal void SetParameter(string name, ReadOnlySpan<float> source)
+            => Store(name, source, null);
+
+        // Keep the public numeric view for float-register targets without rounding
+        // native integers through float (even 16777217 cannot survive that conversion).
+        internal void SetInt(string name, int value)
+        {
+            // CLR 2 lacks the modern ReadOnlySpan(ref T) constructor.
+            Span<float> scalar = stackalloc float[1];
+            scalar[0] = value;
+            Store(name, scalar, value);
+        }
+
+        private void Store(string name, ReadOnlySpan<float> source, int? exact)
         {
             int paddedLength = (source.Length + 3) & ~3;
             if (!this.values.TryGetValue(name, out float[] destination) || destination.Length != paddedLength)
@@ -228,6 +247,8 @@ namespace WindEngine.Graphics.Rendering
             Span<float> constantDestination = this.constants.AsSpan(binding.Offset, binding.ComponentCount);
             constantDestination.Clear();
             source[..Math.Min(source.Length, binding.ComponentCount)].CopyTo(constantDestination);
+            if (integers != null && binding.Integer)
+                integers[binding.Offset] = exact ?? (int)constantDestination[0];
         }
 
         // Write directly to the caller. Returning the 64-float inline array by value
@@ -238,7 +259,7 @@ namespace WindEngine.Graphics.Rendering
             // Preserve numeric values in the public block and encode the integer bits only for upload.
             if (integerSlots != null)
                 foreach (int slot in integerSlots)
-                    snapshot[slot] = new IntegerConstant { Value = (int)constants[slot] }.Bits;
+                    snapshot[slot] = new IntegerConstant { Value = integers[slot] }.Bits;
         }
 
         // The CLR 2 backport does not have BitConverter.Int32BitsToSingle.
@@ -249,7 +270,9 @@ namespace WindEngine.Graphics.Rendering
             [FieldOffset(0)] public float Bits;
         }
 
-        private readonly record struct ParameterBinding(int Offset, int ComponentCount);
+        internal static int IntegerBits(float bits) => new IntegerConstant { Bits = bits }.Value;
+
+        private readonly record struct ParameterBinding(int Offset, int ComponentCount, bool Integer);
     }
 
     public abstract class RenderEffect : IDisposable
@@ -264,7 +287,7 @@ namespace WindEngine.Graphics.Rendering
             SetParameter(parameterName, [value]);
         }
 
-        public void SetInt(string parameterName, int value)
+        public virtual void SetInt(string parameterName, int value)
         {
             SetParameter(parameterName, [value]);
         }
@@ -483,9 +506,37 @@ namespace WindEngine.Graphics.Rendering
             this.textureSlotCount = textureSlotCount;
         }
 
+        internal RenderEffectProgram Program { get; private set; }
+
+        internal bool Prepare(RenderDevice device, IReadOnlyList<WindFxParameter> layout)
+        {
+            if (VertexShader == null || PixelShader == null || Program != null) return true;
+            Program = device.Programs.Acquire(VertexShader, PixelShader, layout);
+            bool ready = false;
+            try { return ready = device.PrepareRenderEffectProgram(this); }
+            finally
+            {
+                if (!ready)
+                {
+                    device.Programs.Release(Program);
+                    Program = null;
+                }
+            }
+        }
+
         public WindFxPass Definition { get; }
         public WindFxShader VertexShader { get; }
-        public WindFxShader PixelShader { get; }
+        public WindFxShader PixelShader { get; private set; }
+
+        // Only during initial preparation, before a texture layout or commands exist.
+        // A retry must share the actual replacement program and its sampler metadata.
+        internal void RetryPixelShader(RenderDevice device, WindFxShader replacement)
+        {
+            var previous = Program;
+            Program = device.Programs.Acquire(VertexShader, replacement, previous.Layout);
+            PixelShader = replacement;
+            device.Programs.Release(previous);
+        }
         internal virtual bool UsesVertexShader => VertexShader != null;
         internal virtual bool UsesPixelShader => PixelShader != null;
         public abstract bool IsValid { get; }
@@ -559,6 +610,8 @@ namespace WindEngine.Graphics.Rendering
         private readonly List<CompiledTechnique> techniques = [];
         private readonly RenderEffectParameterBlock parameters;
         private CompiledTechnique currentTechnique;
+        private CompiledTechnique runningTechnique;
+        private CompiledTechnique SelectedTechnique => activeRunGeneration != 0 ? runningTechnique : currentTechnique;
         private RenderEffectPass activePass;
         private int activeRunGeneration;
         private int nextRunGeneration;
@@ -608,6 +661,14 @@ namespace WindEngine.Graphics.Rendering
             this.activePass?.UpdateParameters(this.parameters);
         }
 
+        public override void SetInt(string parameterName, int value)
+        {
+            ThrowIfDisposed();
+            BclCompat.ThrowIfNullOrWhiteSpace(parameterName);
+            parameters.SetInt(parameterName, value);
+            activePass?.UpdateParameters(parameters);
+        }
+
         public override void SetParameter(string parameterName, ReadOnlySpan<float> values)
         {
             ThrowIfDisposed();
@@ -639,7 +700,7 @@ namespace WindEngine.Graphics.Rendering
 
         public override bool IsSupported
         {
-            get { ThrowIfDisposed(); return currentTechnique?.IsValid == true; }
+            get { ThrowIfDisposed(); return SelectedTechnique?.IsValid == true; }
         }
 
         public override bool IsTechniqueSupported(string name)
@@ -671,7 +732,7 @@ namespace WindEngine.Graphics.Rendering
 
         public override string GetCurrentTechniqueName()
         {
-            return this.currentTechnique?.Definition.Name ?? string.Empty;
+            return SelectedTechnique?.Definition.Name ?? string.Empty;
         }
 
         public override int Begin(out RenderEffectRunHandle runHandle, RenderTargetBinding renderContext)
@@ -684,6 +745,8 @@ namespace WindEngine.Graphics.Rendering
 
             this.device.BindTargets(renderContext);
             renderContext = this.device.CurrentTargets;
+            runningTechnique = PrepareTechnique();
+
             int generation = unchecked(++this.nextRunGeneration);
             if (generation == 0)
             {
@@ -692,7 +755,29 @@ namespace WindEngine.Graphics.Rendering
 
             runHandle = new RenderEffectRunHandle(this, renderContext, generation);
             this.activeRunGeneration = generation;
-            return this.currentTechnique?.Passes.Count ?? 1;
+            return runningTechnique?.Passes.Count ?? 1;
+        }
+
+        private CompiledTechnique PrepareTechnique()
+        {
+            // Choose the complete technique before publishing a pass count. Permanent
+            // program failures and target-specific pipeline failures have different scope.
+            var candidate = currentTechnique;
+            for (int left = techniques.Count; left > 0 && candidate != null; left--)
+            {
+                if (!candidate.IsValid)
+                    throw new NotSupportedException($"Unsupported technique '{candidate.Definition.Name}'.");
+                if (!candidate.Prepared && !candidate.Prepare(device, parameters.Definitions))
+                {
+                    var next = ResolveTechnique(candidate.Definition.Fallback);
+                    if (ReferenceEquals(currentTechnique, candidate)) currentTechnique = next;
+                    candidate = next;
+                    continue;
+                }
+                if (candidate.CanBind(device)) return candidate;
+                candidate = ResolveTechnique(candidate.Definition.Fallback);
+            }
+            return null;
         }
 
         public override void BeginPass(RenderEffectRunHandle runHandle, int pass)
@@ -706,19 +791,19 @@ namespace WindEngine.Graphics.Rendering
             this.device.BindTargets(runHandle.Context);
             this.device.PushState();
             this.passActive = true;
-            if (this.currentTechnique == null)
+            if (runningTechnique == null)
             {
                 return;
             }
 
-            if ((uint)pass >= (uint)this.currentTechnique.Passes.Count)
+            if ((uint)pass >= (uint)runningTechnique.Passes.Count)
             {
                 this.passActive = false;
                 this.device.PopState();
                 throw new ArgumentOutOfRangeException(nameof(pass));
             }
 
-            this.activePass = this.currentTechnique.Passes[pass];
+            this.activePass = runningTechnique.Passes[pass];
             try
             {
                 this.activePass.Begin(this.device, runHandle.Context, this.parameters);
@@ -762,7 +847,11 @@ namespace WindEngine.Graphics.Rendering
             }
 
             try { this.device.BindTargets(runHandle.Context); }
-            finally { this.activeRunGeneration = 0; }
+            finally
+            {
+                runningTechnique = null;
+                this.activeRunGeneration = 0;
+            }
         }
 
         public override bool PassUsesVertexShader(int pass)
@@ -793,6 +882,7 @@ namespace WindEngine.Graphics.Rendering
             {
                 foreach (RenderEffectPass pass in technique.Passes)
                 {
+                    if (pass.Program != null) device.Programs.Release(pass.Program);
                     pass.Dispose();
                 }
             }
@@ -815,12 +905,12 @@ namespace WindEngine.Graphics.Rendering
 
         private RenderEffectPass GetPass(int pass)
         {
-            if (this.currentTechnique == null || (uint)pass >= (uint)this.currentTechnique.Passes.Count)
+            if (SelectedTechnique == null || (uint)pass >= (uint)SelectedTechnique.Passes.Count)
             {
                 return null;
             }
 
-            return this.currentTechnique.Passes[pass];
+            return SelectedTechnique.Passes[pass];
         }
 
         private void ValidateRunHandle(RenderEffectRunHandle runHandle)
@@ -837,6 +927,32 @@ namespace WindEngine.Graphics.Rendering
             BclCompat.ThrowIfDisposed(this.disposed, this);
         }
 
-        private sealed record CompiledTechnique(WindFxTechnique Definition, IReadOnlyList<RenderEffectPass> Passes, bool IsValid);
+        private sealed class CompiledTechnique(WindFxTechnique definition, IReadOnlyList<RenderEffectPass> passes, bool valid)
+        {
+            internal WindFxTechnique Definition { get; } = definition;
+            internal IReadOnlyList<RenderEffectPass> Passes { get; } = passes;
+            internal bool IsValid { get; private set; } = valid;
+            internal bool Prepared { get; private set; }
+
+            internal bool Prepare(RenderDevice device, IReadOnlyList<WindFxParameter> layout)
+            {
+                foreach (var pass in Passes)
+                {
+                    if (pass.Prepare(device, layout)) continue;
+                    IsValid = false;
+                    return false;
+                }
+                Prepared = true;
+                return true;
+            }
+
+            internal bool CanBind(RenderDevice device)
+            {
+                if (string.IsNullOrEmpty(Definition.Fallback)) return true;
+                for (int i = 0; i < Passes.Count; i++)
+                    if (Passes[i].Program != null && !device.CanBindRenderEffectPass(Passes[i])) return false;
+                return true;
+            }
+        }
     }
 }

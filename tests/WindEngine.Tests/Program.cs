@@ -106,7 +106,10 @@ if (args is ["--shaders"])
 void RunShaderChecks()
 {
     Run("Spine shaders use optional RenderEffect resources", SpineShader);
-    Run("WindFX integer parameters retain HLSL constant-buffer bits", IntegerEffectConstants);
+    Run("WindFX integer parameters retain native constant-buffer bits", IntegerEffectConstants);
+    Run("WindFX attachment fallback is scoped to one run", EffectTargetFallback);
+    Run("WebGL WindFX sharing, fallback and deferred release", () => BrowserTextureTests.EffectPrograms(false));
+    Run("WebGPU WindFX sharing, fallback and deferred release", () => BrowserTextureTests.EffectPrograms(true));
     Run("GXM USSE vector operations, sampling and register bounds", GxmEncodingTests.Instructions);
     Run("GXM USSE signed branch displacements", GxmEncodingTests.Branches);
     Run("Managed shader backends share SPIR-V control flow and vector allocation", ShaderCompilerTests.SharedPipeline);
@@ -1233,6 +1236,51 @@ static void UnloadFailures()
     manager.Unmount("fault");
 }
 
+static void EffectTargetFallback()
+{
+    var shaders = new WindFxShader[]
+    {
+        new() { Backend = "test", Format = "source", Stage = WindFxShaderStage.Vertex, EntryPoint = "vs", Data = new byte[] { 1 } },
+        new() { Backend = "test", Format = "source", Stage = WindFxShaderStage.Fragment, EntryPoint = "ps", Data = new byte[] { 2 } }
+    };
+    var shader = new WindFxPass { Name = "Shader", Shaders = shaders };
+    var fixedPass = new WindFxPass { Name = "Fixed" };
+    using var definition = new RenderEffectDefinition();
+    Assert(definition.LoadFromMemory(WindFxDocument.Write(new()
+    {
+        Name = "TargetFallback",
+        Techniques =
+        [
+            new() { Name = "Default", Passes = [shader, shader], Fallback = "Basic" },
+            new() { Name = "Basic", Passes = [fixedPass] },
+            new() { Name = "Cycle", Passes = [shader], Fallback = "Cycle" }
+        ]
+    })));
+    var device = new EffectTargetDevice();
+    var effect = device.GetEffect(definition);
+    void RunPasses(int expectedCount, string expectedName)
+    {
+        int count = effect.Begin(out var handle, RenderTargetBinding.Screen);
+        Assert(count == expectedCount && effect.GetCurrentTechniqueName() == expectedName);
+        for (int i = 0; i < count; i++)
+        {
+            effect.BeginPass(handle, i);
+            effect.EndPass(handle, i);
+        }
+        effect.End(handle);
+    }
+    RunPasses(1, "Basic");
+    Assert(effect.IsTechniqueSupported("Default") && effect.GetCurrentTechniqueName() == "Default");
+    device.Accept = true;
+    RunPasses(2, "Default");
+    Assert(device.Programs.Count == 1);
+    device.Accept = false;
+    effect.SetCurrentTechnique("Cycle");
+    RunPasses(1, "");
+    effect.Dispose();
+    Assert(device.Programs.Count == 0);
+}
+
 static void IntegerEffectConstants()
 {
     WindFxParameter[] inputs =
@@ -1252,6 +1300,15 @@ static void IntegerEffectConstants()
     Assert(BitConverter.SingleToInt32Bits(after[22]) == 6 && BitConverter.SingleToInt32Bits(before[22]) == 3);
     Assert(native.Constants.Span[22] == 6 && native.Values["Iterations"][0] == 6);
 
+    foreach (int id in new[] { 16777217, -16777217, int.MaxValue, int.MinValue, int.MinValue + 1, -2, -1 })
+    {
+        native.SetInt("Iterations", id);
+        native.CreateSnapshot(out var bits);
+        Assert(BitConverter.SingleToInt32Bits(bits[22]) == id && RenderEffectParameterBlock.IntegerBits(bits[22]) == id);
+    }
+    native.SetParameter("Iterations", [9]);
+    native.CreateSnapshot(out var reset);
+    Assert(BitConverter.SingleToInt32Bits(reset[22]) == 9);
     var numeric = new RenderEffectParameterBlock(inputs);
     numeric.CreateSnapshot(out var plain);
     Assert(plain[22] == 3 && plain[23] == -1);
@@ -1344,6 +1401,17 @@ static void SpineShader()
     Throws<ObjectDisposedException>(() => effect.SetColor("DarkColor", Color.White));
     Throws<ObjectDisposedException>(() => driver.RenderDevice.GetEffect(definition));
     app.Resources.Unmount("wind.spine");
+}
+
+sealed class EffectTargetDevice : TriangleBatchRenderDevice
+{
+    internal bool Accept;
+    public override bool SupportsRenderEffects => true;
+    public override string RenderEffectBackend => "test";
+    internal override bool CanBindRenderEffectPass(RenderEffectPass pass) => Accept;
+    public override void Clear(Color color) => throw new NotSupportedException();
+    protected override void SubmitTriangles(Image texture, Span<WindEngine.Graphics.Geometry.TriangleVertices> vertices,
+        int count, Color color, int mode, float tx, float ty, bool blend) => throw new NotSupportedException();
 }
 
 sealed class FaultyAsset;

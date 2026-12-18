@@ -170,13 +170,22 @@ export function createBrowserSurface(getWasmHeapU8) {
         }
 
         const prepareSource = (source) => source.replace(/layout\s*\(\s*binding\s*=\s*\d+\s*\)\s*/g, '');
-        const vertexShader = compileShader(gl.VERTEX_SHADER, prepareSource(vertexShaderSource));
-        const fragmentShader = compileShader(gl.FRAGMENT_SHADER, prepareSource(fragmentShaderSource));
-        const effectProgram = linkProgram(vertexShader, fragmentShader, [
-            [0, 'in_POSITION0'],
-            [1, 'in_TEXCOORD0'],
-            [2, 'in_COLOR0'],
-        ]);
+        let vertexShader, fragmentShader, effectProgram;
+        try {
+            vertexShader = compileShader(gl.VERTEX_SHADER, prepareSource(vertexShaderSource));
+            fragmentShader = compileShader(gl.FRAGMENT_SHADER, prepareSource(fragmentShaderSource));
+            effectProgram = linkProgram(vertexShader, fragmentShader, [
+                [0, 'in_POSITION0'],
+                [1, 'in_TEXCOORD0'],
+                [2, 'in_COLOR0'],
+            ]);
+        } catch (error) {
+            // linkProgram owns both compiled stages. A failed second compilation
+            // leaves only the first shader for us to release.
+            if (vertexShader && !fragmentShader) gl.deleteShader(vertexShader);
+            console.warn('[WindEngine/WebGL] Cannot create effect program.', error);
+            return 0;
+        }
         const samplers = new Map();
         const uniformCount = gl.getProgramParameter(effectProgram, gl.ACTIVE_UNIFORMS);
         for (let index = 0; index < uniformCount; index++) {
@@ -969,7 +978,7 @@ export function createBrowserSurface(getWasmHeapU8) {
                         setUniform1f(uniform.location, commands.getFloat32(offset, true));
                         break;
                     case 1:
-                        setUniform1i(uniform.location, Math.trunc(commands.getFloat32(offset, true)));
+                        setUniform1i(uniform.location, commands.getInt32(offset, true));
                         break;
                     case 2:
                         setUniform2f(

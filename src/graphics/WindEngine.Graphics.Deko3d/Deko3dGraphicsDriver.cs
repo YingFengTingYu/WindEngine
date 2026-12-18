@@ -37,9 +37,8 @@ namespace WindEngine.Graphics.Deko3d
         private Deko3dVertex[] vertices = new Deko3dVertex[MaxVertices];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<RenderEffectPass, nint> renderEffectPrograms = new();
-        private readonly Dictionary<WindFxPass, IReadOnlyList<WindFxParameter>> renderEffectDefinitions = new();
-        private readonly Dictionary<RenderEffectPass, Deko3dParameterLayout> renderEffectLayouts = new();
+        private readonly Dictionary<RenderEffectProgram, nint> renderEffectPrograms = new();
+        private readonly Dictionary<RenderEffectProgram, Deko3dParameterLayout> renderEffectLayouts = new();
         private readonly HashSet<Deko3dTexture> textures = new();
         private int vertexCount, batchStartVertex, pendingDrawCommandCount, renderEffectParameterSnapshotCount;
         private Deko3dTexture currentTexture;
@@ -598,16 +597,8 @@ namespace WindEngine.Graphics.Deko3d
                 TryGetRenderEffectProgram(pass, out this.activeRenderEffectProgram);
                 if (this.activeRenderEffectProgram != 0)
                 {
-                    this.activeRenderEffectParameters = this.renderEffectLayouts[pass].Apply(parameters);
+                    this.activeRenderEffectParameters = this.renderEffectLayouts[pass.Program].Apply(parameters);
                 }
-            }
-        }
-
-        internal void RegisterRenderEffectDefinition(WindFxDocument document)
-        {
-            foreach (WindFxPass pass in document.Techniques.SelectMany(technique => technique.Passes))
-            {
-                this.renderEffectDefinitions[pass] = document.Parameters;
             }
         }
 
@@ -658,9 +649,9 @@ namespace WindEngine.Graphics.Deko3d
             this.textures.Remove(texture);
         }
 
-        private bool TryGetRenderEffectProgram(RenderEffectPass pass, out nint program)
+        internal bool TryGetRenderEffectProgram(RenderEffectPass pass, out nint program)
         {
-            if (this.renderEffectPrograms.TryGetValue(pass, out program))
+            if (this.renderEffectPrograms.TryGetValue(pass.Program, out program))
             {
                 return true;
             }
@@ -673,7 +664,7 @@ namespace WindEngine.Graphics.Deko3d
                 return false;
             }
 
-            Deko3dParameterLayout layout = new(this.renderEffectDefinitions[pass.Definition], vs, fs);
+            Deko3dParameterLayout layout = new(pass.Program.Layout, vs, fs);
             fixed (byte* v = vs.Data.Span)
             fixed (byte* f = fs.Data.Span)
             {
@@ -685,8 +676,8 @@ namespace WindEngine.Graphics.Deko3d
                 throw new InvalidDataException($"Invalid deko3d shader for {pass.Definition.Name}.");
             }
 
-            this.renderEffectPrograms.Add(pass, program);
-            this.renderEffectLayouts.Add(pass, layout);
+            this.renderEffectPrograms.Add(pass.Program, program);
+            this.renderEffectLayouts.Add(pass.Program, layout);
             Console.WriteLine($"[LAWN-DK] windfx.pass={pass.Definition.Name} vertex.bytes={vs.Data.Length} fragment.bytes={fs.Data.Length}");
             return true;
         }
@@ -835,6 +826,7 @@ namespace WindEngine.Graphics.Deko3d
             FlushBatch();
             if (this.pendingDrawCommandCount == 0)
             {
+                CollectEffectPrograms();
                 return;
             }
 
@@ -857,6 +849,14 @@ namespace WindEngine.Graphics.Deko3d
             this.renderEffectParameterSnapshotCount = 0;
             this.vertexCount = 0;
             this.batchStartVertex = 0;
+            CollectEffectPrograms();
+        }
+
+        private void CollectEffectPrograms()
+        {
+            if (!RenderDevice.Programs.TakeRetired()) return;
+            RenderEffectPrograms.Collect(renderEffectPrograms, static key => key, Deko3dNative.DestroyProgram);
+            RenderEffectPrograms.Collect(renderEffectLayouts, static key => key, static _ => { });
         }
 
         private void ExecutePendingDraw(in PendingDrawCommand command, int baseVertex)
@@ -1055,7 +1055,6 @@ namespace WindEngine.Graphics.Deko3d
 
             this.renderEffectPrograms.Clear();
             this.renderEffectLayouts.Clear();
-            this.renderEffectDefinitions.Clear();
             this.computeDevice?.DisposeResources();
             Deko3dNative.Shutdown();
             this.disposed = true;

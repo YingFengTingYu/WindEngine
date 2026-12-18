@@ -23,7 +23,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
         private readonly IWebGLGraphicsHost host;
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, MouseCursorType Type, int Size), string> cursorCache = new();
         private readonly WebGLRenderDevice renderDevice;
-        private readonly Dictionary<RenderEffectPass, int> renderEffectPrograms = new();
+        private readonly Dictionary<RenderEffectProgram, int> renderEffectPrograms = new();
         private WebGLVertex[] vertices = new WebGLVertex[InitialVertexCapacity];
         private WebGLDrawCommand[] drawCommands = new WebGLDrawCommand[InitialCommandCapacity];
         private int vertexCount;
@@ -543,11 +543,16 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                 EnsureTextureAllocated(extra);
                 effectTargetIds[i] = extra.Id;
             }
-            if (!this.renderEffectPrograms.TryGetValue(pass, out this.activeRenderEffectProgram))
-            {
-                this.activeRenderEffectProgram = this.host.CreateRenderEffectProgram(pass.VertexShader.GetSourceText(), pass.PixelShader.GetSourceText(), BuildRenderEffectParameterLayout(pass));
-                this.renderEffectPrograms.Add(pass, this.activeRenderEffectProgram);
-            }
+            activeRenderEffectProgram = renderEffectPrograms[pass.Program];
+        }
+
+        internal bool PrepareEffectProgram(RenderEffectPass pass)
+        {
+            if (renderEffectPrograms.ContainsKey(pass.Program)) return true;
+            int id = this.host.CreateRenderEffectProgram(pass.VertexShader.GetSourceText(), pass.PixelShader.GetSourceText(), BuildRenderEffectParameterLayout(pass));
+            if (id <= 0) return false;
+            renderEffectPrograms.Add(pass.Program, id);
+            return true;
         }
 
         private static string BuildRenderEffectParameterLayout(RenderEffectPass pass)
@@ -936,6 +941,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             {
                 this.vertexCount = 0;
                 this.batchStartVertex = 0;
+                CollectEffectPrograms();
                 return;
             }
 
@@ -948,6 +954,13 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             this.vertexCount = 0;
             this.drawCommandCount = 0;
             this.batchStartVertex = 0;
+            CollectEffectPrograms();
+        }
+
+        private void CollectEffectPrograms()
+        {
+            if (RenderDevice.Programs.TakeRetired())
+                RenderEffectPrograms.Collect(renderEffectPrograms, static key => key, host.DeleteRenderEffectProgram);
         }
 
         private void EnsureVertexCapacity(int additionalVertices)

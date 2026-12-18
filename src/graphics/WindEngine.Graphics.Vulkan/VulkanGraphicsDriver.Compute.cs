@@ -11,8 +11,8 @@ public unsafe sealed partial class VulkanGraphicsDriver
     private bool computeQueueSupported;
     private readonly VulkanComputeDevice computeDevice;
     private ulong computeDescriptorPool;
-    private FrameResources lastSubmittedComputeFrame;
-    private readonly List<Action> pendingComputeReleases = [];
+    private FrameResources lastSubmittedFrame;
+    private readonly List<Action> pendingGpuReleases = [];
 
     public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
 
@@ -23,19 +23,19 @@ public unsafe sealed partial class VulkanGraphicsDriver
         return ((VkPhysicalDeviceComputeProperties*)properties)->Limits;
     }
 
-    private void DeferComputeRelease(Action release)
+    private void DeferGpuRelease(Action release)
     {
         if (disposed)
             release(); // Device shutdown drains the queue before releasing live compute resources.
         else if (commandBufferOpen)
-            pendingComputeReleases.Add(release);
-        else if (lastSubmittedComputeFrame is { FenceSubmitted: true } frame)
-            frame.ComputeReleases.Add(release);
+            pendingGpuReleases.Add(release);
+        else if (lastSubmittedFrame is { FenceSubmitted: true } frame)
+            frame.GpuReleases.Add(release);
         else
             release();
     }
 
-    private static void ReleaseComputeActions(List<Action> releases)
+    private static void ReleaseGpuActions(List<Action> releases)
     {
         foreach (var release in releases)
             release();
@@ -198,7 +198,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
                     VulkanNative.Check(result, "vkCreateComputePipelines");
                 }
 
-                return (native, () => driver.DeferComputeRelease(() => DestroyPipeline(native)));
+                return (native, () => driver.DeferGpuRelease(() => DestroyPipeline(native)));
             }
             catch
             {
@@ -229,7 +229,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             var usage = VkBufferUsageFlags.TransferDst | VkBufferUsageFlags.TransferSrc |
                 (constant ? VkBufferUsageFlags.UniformBuffer : VkBufferUsageFlags.StorageBuffer);
             var buffer = driver.CreateBuffer((ulong)sizeInBytes, usage, VkMemoryPropertyFlags.DeviceLocal);
-            return (buffer, () => driver.DeferComputeRelease(() => driver.DestroyBuffer(buffer)));
+            return (buffer, () => driver.DeferGpuRelease(() => driver.DestroyBuffer(buffer)));
         }
 
         internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
@@ -255,7 +255,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
                     WriteDescriptor(set, pipeline.Parameters[i], bindings[i]);
 
                 ulong descriptor = set;
-                return (descriptor, () => driver.DeferComputeRelease(() => FreeDescriptor(pool, descriptor)));
+                return (descriptor, () => driver.DeferGpuRelease(() => FreeDescriptor(pool, descriptor)));
             }
             catch
             {
@@ -362,7 +362,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             }
             finally
             {
-                driver.DeferComputeRelease(() => driver.DestroyBuffer(readback));
+                driver.DeferGpuRelease(() => driver.DestroyBuffer(readback));
             }
         }
 

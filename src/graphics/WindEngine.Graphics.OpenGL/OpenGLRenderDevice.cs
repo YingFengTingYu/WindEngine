@@ -16,6 +16,7 @@ namespace WindEngine.Graphics.OpenGL
         }
 
         public override bool SupportsRenderEffects => this.driver.SupportsRenderEffects;
+        internal override bool UsesNativeIntegerConstants => true;
         public override string RenderEffectBackend => this.driver.RenderEffectBackend;
         public override uint RenderEffectApiVersion => this.driver.RenderEffectApiVersion;
 
@@ -23,6 +24,9 @@ namespace WindEngine.Graphics.OpenGL
         {
             return base.ScoreRenderEffectShader(shader, stage);
         }
+
+        internal override bool PrepareRenderEffectProgram(RenderEffectPass pass)
+            => driver.TryGetRenderEffectProgram(pass, out _);
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {

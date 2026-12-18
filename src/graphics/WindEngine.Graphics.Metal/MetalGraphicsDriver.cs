@@ -74,7 +74,7 @@ namespace WindEngine.Graphics.Metal
         private readonly MetalVertex[] vertices = new MetalVertex[MaxVertices];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Targets, nuint Samples), IMTLRenderPipelineState> renderEffectPipelines = [];
+        private readonly Dictionary<(RenderEffectProgram Program, DrawMode Mode, int Targets, nuint Samples), IMTLRenderPipelineState> renderEffectPipelines = [];
         private readonly List<IMTLBuffer>[] vertexUploadBuffers = new List<IMTLBuffer>[VertexUploadFrameCount];
         private readonly ManualResetEventSlim[] vertexUploadFrameReady = new ManualResetEventSlim[VertexUploadFrameCount];
         private readonly Action<IMTLCommandBuffer>[] vertexUploadCompletionHandlers = new Action<IMTLCommandBuffer>[VertexUploadFrameCount];
@@ -677,6 +677,9 @@ namespace WindEngine.Graphics.Metal
             return this.whitePixelImage;
         }
 
+        internal bool CanBindEffect(RenderEffectPass pass)
+            => GetRenderEffectPipeline(pass, DrawMode.Normal) != null;
+
         internal void SetRenderEffectState(RenderEffectPass? pass, in RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {
             Flush(MetalFlushReason.StateChange);
@@ -1045,7 +1048,7 @@ namespace WindEngine.Graphics.Metal
 
         private IMTLRenderPipelineState? GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
-            var key = (pass, drawMode, currentContext.TargetCount, CurrentSampleCount);
+            var key = (pass.Program, drawMode, currentContext.TargetCount, CurrentSampleCount);
             if (this.renderEffectPipelines.TryGetValue(key, out IMTLRenderPipelineState? cached))
             {
                 return cached;
@@ -1311,6 +1314,7 @@ namespace WindEngine.Graphics.Metal
             {
                 this.vertexCount = 0;
                 this.batchStartVertex = 0;
+                CollectEffectPrograms();
                 return;
             }
 
@@ -1347,6 +1351,16 @@ namespace WindEngine.Graphics.Metal
             }
 
             ClearPendingDraws();
+        }
+
+        private void CollectEffectPrograms()
+        {
+            if (RenderDevice.Programs.TakeRetired())
+                RenderEffectPrograms.Collect(renderEffectPipelines, static key => key.Program, pipeline =>
+                {
+                    if (ReferenceEquals(appliedPipelineState, pipeline)) appliedPipelineState = null;
+                    pipeline.Dispose();
+                });
         }
 
         private void ExecutePendingDraw(in PendingDrawCommand command)
@@ -1438,6 +1452,7 @@ namespace WindEngine.Graphics.Metal
 
         private void ClearPendingDraws()
         {
+            CollectEffectPrograms();
             Array.Clear(this.pendingDrawCommands, 0, this.pendingDrawCommandCount);
             this.pendingDrawCommandCount = 0;
             this.renderEffectParameterSnapshotCount = 0;

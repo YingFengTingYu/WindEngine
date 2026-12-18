@@ -23,6 +23,7 @@ namespace WindEngine.Graphics.SDLGPU
         private bool disposed;
 
         internal SdlGpuShaders Shaders => pipelines.Shaders;
+        internal void CollectEffectPrograms() => pipelines.CollectEffectPrograms();
         internal SDL_GPUDevice* Device { get; }
         internal SDL_GPUCommandBuffer* Commands
         {

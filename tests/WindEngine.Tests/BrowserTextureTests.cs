@@ -9,6 +9,85 @@ using WindEngine.Build;
 
 internal static class BrowserTextureTests
 {
+    public static void EffectPrograms(bool webGpu)
+    {
+        var host = new TextureHost();
+        using var context = new RenderContext(webGpu ? new WebGPUGraphicsDriver(host, 16, 16) : new WebGLGraphicsDriver(host, 16, 16));
+        var driver = context.GraphicsDriver;
+        var device = context.RenderDevice;
+        var graphics = context.CreateGraphics();
+        void Submit()
+        {
+            if (driver is WebGPUGraphicsDriver gpu) gpu.Present();
+            else ((WebGLGraphicsDriver)driver).Present();
+        }
+
+        WindFxShader Stage(WindFxShaderStage stage, string source, int offset) => new()
+        {
+            Stage = stage, Backend = "webgl, webgpu", EntryPoint = "main", Format = "test",
+            Data = System.Text.Encoding.UTF8.GetBytes(source),
+            Parameters = [new() { Name = "Id", Type = WindFxParameterType.Int, Offset = offset, Size = 4 }]
+        };
+        WindFxPass Pass(string text, int offset = 0) => new()
+        {
+            Name = text, Shaders = [Stage(WindFxShaderStage.Vertex, "v", offset), Stage(WindFxShaderStage.Fragment, text, offset)]
+        };
+        byte[] Build(string name, int offset = 0) => WindFxDocument.Write(new()
+        {
+            Name = name, Parameters = [new() { Name = "Id", Type = WindFxParameterType.Int }],
+            Techniques =
+            [
+                new() { Name = "Default", Passes = [Pass("ok", offset)] },
+                new() { Name = "Broken", Passes = [Pass("ok"), Pass("fail")], Fallback = "Default" }
+            ]
+        });
+        using var first = new RenderEffectDefinition();
+        using var second = new RenderEffectDefinition();
+        Check(first.LoadFromMemory(Build("first")) && second.LoadFromMemory(Build("second")), "test WindFX");
+        var a = device.GetEffect(first);
+        var b = device.GetEffect(second);
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        void Draw(RenderEffect effect, int value)
+        {
+            effect.SetInt("Id", value);
+            using var state = new RenderEffectAutoState(graphics, effect);
+            graphics.FillRect(0, 0, 4, 4);
+            Check(!state.NextPass(), "fallback must publish its own pass count");
+        }
+
+        a.SetCurrentTechnique("Broken");
+        Draw(a, 16777217);
+        Check(!a.IsTechniqueSupported("Broken") && a.GetCurrentTechniqueName() == "Default", "native failure fallback");
+        Draw(b, int.MaxValue);
+        Draw(a, int.MinValue);
+        Check(host.Created == 1 && device.Programs.Count == 1, "shader programs should be shared");
+        first.Dispose();
+        Check(device.Programs.Count == 1 && !second.LoadFromMemory(new byte[3]), "failed reload must preserve old program");
+        Draw(b, -1);
+        Check(second.LoadFromMemory(Build("changed", 4)), "replacement effect");
+        Check(device.Programs.Count == 0, "reload did not release all previous owners");
+        Check(host.ProgramDeletes == 0, "program deleted before pending draws were submitted");
+        driver.EndFrame();
+        Submit();
+        Check(host.ProgramDeletes == 1 && host.Constants.SequenceEqual([16777217, int.MaxValue, int.MinValue, -1]),
+            "queued native integer constants were corrupted");
+        Check(!ReferenceEquals(device.GetEffect(second), b), "reload must invalidate the cached effect");
+
+        using var third = new RenderEffectDefinition();
+        Check(third.LoadFromMemory(Build("third")), "second layout");
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        Draw(device.GetEffect(second), 2);
+        Draw(device.GetEffect(third), 3);
+        Check(device.Programs.Count == 2 && host.Created == 3, "different reflection cannot share a program");
+        driver.EndFrame();
+        Submit();
+        third.Dispose();
+        second.Dispose();
+        Submit();
+        Submit();
+        Check(host.ProgramDeletes == 3 && device.Programs.Count == 0, "empty frame must collect each native program once");
+    }
+
     public static void Capabilities()
     {
         var host = new TextureHost { Api = 100, MaxSide = 8192, NativeRgba = true };
@@ -367,10 +446,32 @@ internal static class BrowserTextureTests
         public void SubmitDraws(nint vertices, int vertexCount, nint commands, int commandCount)
         {
             if (vertexCount > 0 && commandCount > 0) Draws++;
+            // WebGL and WebGPU share a packed command header followed by 64 constant words.
+            for (int i = 0; i < commandCount; i++)
+            {
+                int offset = i * (56 + 64 * 4 + 8 * 4 + 32 * 4);
+                int id = System.Runtime.InteropServices.Marshal.ReadInt32(commands, offset);
+                if (id == 0) continue;
+                Check(live.Contains(id), "drawing with a released program");
+                Constants.Add(System.Runtime.InteropServices.Marshal.ReadInt32(commands, offset + 56));
+            }
         }
-        public int CreateRenderEffectProgram(string vertexShaderSource, string fragmentShaderSource, string parameterLayout) => throw new NotSupportedException();
-        public int CreateRenderEffectProgram(string vertexShaderSource, string vertexEntryPoint, string fragmentShaderSource, string fragmentEntryPoint) => throw new NotSupportedException();
-        public void DeleteRenderEffectProgram(int programId) => throw new NotSupportedException();
+        internal int Created, ProgramDeletes;
+        internal readonly List<int> Constants = [];
+        private readonly HashSet<int> live = [];
+        private int Create(string fragment)
+        {
+            if (fragment == "fail") return 0;
+            live.Add(++Created);
+            return Created;
+        }
+        public int CreateRenderEffectProgram(string vertexShaderSource, string fragmentShaderSource, string parameterLayout) => Create(fragmentShaderSource);
+        public int CreateRenderEffectProgram(string vertexShaderSource, string vertexEntryPoint, string fragmentShaderSource, string fragmentEntryPoint) => Create(fragmentShaderSource);
+        public void DeleteRenderEffectProgram(int programId)
+        {
+            Check(live.Remove(programId), "double program release");
+            ProgramDeletes++;
+        }
         public void Flush() { }
         public void SetCursor(string cursor) { }
         public bool CanToggleFullScreen => true;

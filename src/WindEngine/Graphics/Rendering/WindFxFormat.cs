@@ -61,6 +61,7 @@ namespace WindEngine.Graphics.Rendering
 
     public sealed class WindFxShader
     {
+        internal int Direct3DProgramInfo;
         public WindFxShaderStage Stage { get; init; }
         public uint[] ThreadGroupSize { get; init; }
         public string Backend { get; init; } = string.Empty;

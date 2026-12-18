@@ -25,6 +25,7 @@ namespace WindEngine.Graphics.SDLGPU
         private Image[] slots = [];
 
         public override bool SupportsRenderEffects => true;
+        internal override bool UsesNativeIntegerConstants => true;
         public override string RenderEffectBackend => "sdlgpu";
         public override uint RenderEffectApiVersion => 100;
 
@@ -48,6 +49,16 @@ namespace WindEngine.Graphics.SDLGPU
             if (Context != null)
             {
                 Begin(Context.GetTargetCamera(targets));
+            }
+        }
+
+        internal override bool CanBindRenderEffectPass(RenderEffectPass pass)
+        {
+            try { return driver.Pipeline(SdlGpuLayout.Batch, (int)DrawMode.Normal, pass) != null; }
+            catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException)
+            {
+                Debug.Log(DebugType.Warn, $"[SDL GPU] Cannot create pass '{pass.Definition.Name}': {error.Message}");
+                return false;
             }
         }
 
@@ -163,6 +174,7 @@ namespace WindEngine.Graphics.SDLGPU
 
         internal void Flush()
         {
+            if (Programs.TakeRetired()) driver.CollectEffectPrograms();
             if (count == 0)
             {
                 return;
@@ -179,8 +191,8 @@ namespace WindEngine.Graphics.SDLGPU
 
                 driver.UploadBuffer(vertexBuffer, MemoryMarshal.AsBytes(vertices.AsSpan(0, length)), cycle: true);
                 SDL_GPUBufferBinding buffer = new() { buffer = vertexBuffer };
-                var vertex = driver.Shaders.Get("Batch.vert", effect?.VertexShader, true);
-                var fragment = driver.Shaders.Get("Batch.frag", effect?.PixelShader, false);
+                var vertex = driver.Shaders.Get("Batch.vert", effect?.Program, true);
+                var fragment = driver.Shaders.Get("Batch.frag", effect?.Program, false);
                 SDL_GPUTextureSamplerBinding* textures = stackalloc SDL_GPUTextureSamplerBinding[fragment.Slots.Length];
                 for (int i = 0; i < fragment.Slots.Length; i++)
                 {

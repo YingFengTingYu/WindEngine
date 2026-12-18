@@ -54,6 +54,28 @@ export async function probeEffects(backend) {
             if (pixel(0)!==first || pixel(3)!==second) throw new Error('Wrong MRT target '+target+' '+pixel(0)+' / '+pixel(3));
             result.push([pixel(0),pixel(3)]);
         }
+        api.deleteRenderEffectProgram(program);
+        // Submit two adjacent draws with native int32 constants. A float conversion
+        // loses the low bit of the first value and can canonicalize the second as NaN.
+        const integerProgram = gpu
+            ? api.createRenderEffectProgram(
+                '@vertex fn vs(@location(0) pos:vec2f) -> @builtin(position) vec4f { return vec4f(pos,0,1); }', 'vs',
+                '@group(0) @binding(0) var<uniform> id:i32; @fragment fn fs() -> @location(0) vec4f { return vec4f(select(0.,1.,id==16777217),select(0.,1.,id == -2),0,1); }', 'fs')
+            : api.createRenderEffectProgram(
+                'attribute vec2 in_POSITION0; void main() { gl_Position=vec4(in_POSITION0,0.,1.); }',
+                'precision highp float; uniform highp int id; void main() { gl_FragColor=vec4(id==16777217?1.:0.,id == -2?1.:0.,0.,1.); }',
+                'id\t1\t0');
+        api.allocateTexture(5,4,2);
+        for (let i=0;i<2;i++) {
+            const base=128+i*472;
+            heap.fill(0,base,base+472);
+            words.set([integerProgram,0,5,4,2,3,0,3,0,1,2*i,0,2,2,i ? -2 : 16777217],base/4);
+        }
+        api.submitDrawsFromWasm(0,3,128,2);
+        api.deleteRenderEffectProgram(integerProgram);
+        const read = gpu ? await api.readTextureAsync(5,4,2,3072,32) : api.readTextureFromWasm(5,4,2,3072,32);
+        if (!read || words[768] !== (0xff0000ff | 0) || words[771] !== (0xff00ff00 | 0))
+            throw new Error('Integer uniform readback failed: ' + heap.slice(3072,3088));
         return result;
     } finally { api.dispose?.(); canvas.remove(); }
 }

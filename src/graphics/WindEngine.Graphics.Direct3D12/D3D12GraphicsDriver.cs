@@ -69,7 +69,7 @@ namespace WindEngine.Graphics.Direct3D12
         private readonly D3D12Vertex[] vertices = new D3D12Vertex[MaxVertices];
         private readonly ushort[] indices = new ushort[MaxIndices];
         private readonly List<D3D12Texture> ownedTextures = new();
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Targets, uint Samples), D3D12RenderEffectPipeline> renderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectProgram Program, DrawMode Mode, int Targets, uint Samples), D3D12RenderEffectPipeline> renderEffectPipelines = new();
         private ComPtr<IDXGIFactory4> factory;
         private ComPtr<ID3D12Device> device;
         private ComPtr<ID3D12CommandQueue> commandQueue;
@@ -700,6 +700,9 @@ namespace WindEngine.Graphics.Direct3D12
             UploadTextureRgba(this.whitePixel.Texture, 0, 0, 1, 1, new byte[] { 255, 255, 255, 255 });
             return this.whitePixel;
         }
+
+        internal bool CanBindEffect(RenderEffectPass pass)
+            => HasHandle(GetRenderEffectPipeline(pass, DrawMode.Normal).TrianglePipelineState);
 
         internal void SetRenderEffectState(RenderEffectPass pass, in RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {
@@ -1523,8 +1526,18 @@ namespace WindEngine.Graphics.Direct3D12
             }
         }
 
+        private static void ReleaseEffectPipeline(D3D12RenderEffectPipeline pipeline)
+        {
+            DisposeIfSet(pipeline.LinePipelineState);
+            DisposeIfSet(pipeline.TrianglePipelineState);
+        }
+
         private void Flush()
         {
+            if (RenderDevice.Programs.TakeRetired())
+                RenderEffectPrograms.Collect(renderEffectPipelines, static key => key.Program,
+                    pipeline => DeferGpuRelease(() => ReleaseEffectPipeline(pipeline)));
+
             if (this.vertexCount == 0)
             {
                 return;
@@ -1873,7 +1886,7 @@ namespace WindEngine.Graphics.Direct3D12
         private D3D12RenderEffectPipeline GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
             DrawMode blendMode = drawMode == DrawMode.Additive ? DrawMode.Normal : drawMode;
-            var key = (pass, blendMode, currentContext.TargetCount, CurrentSampleCount);
+            var key = (pass.Program, blendMode, currentContext.TargetCount, CurrentSampleCount);
             if (!this.renderEffectPipelines.TryGetValue(key, out D3D12RenderEffectPipeline pipeline))
             {
                 pipeline = CreateRenderEffectPipeline(pass, blendMode);
@@ -2347,8 +2360,7 @@ namespace WindEngine.Graphics.Direct3D12
             DisposeIfSet(this.indexBuffer);
             foreach (D3D12RenderEffectPipeline pipeline in this.renderEffectPipelines.Values)
             {
-                DisposeIfSet(pipeline.LinePipelineState);
-                DisposeIfSet(pipeline.TrianglePipelineState);
+                ReleaseEffectPipeline(pipeline);
             }
 
             this.renderEffectPipelines.Clear();

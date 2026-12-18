@@ -16,14 +16,9 @@ namespace WindEngine.Graphics.Deko3d
         }
 
         public override bool SupportsRenderEffects => this.driver.SupportsRenderEffects;
+        internal override bool UsesNativeIntegerConstants => true;
         public override string RenderEffectBackend => "deko3d";
         public override uint RenderEffectApiVersion => 1;
-
-        protected override RenderEffect CreateRenderEffect(RenderEffectDefinition definition)
-        {
-            this.driver.RegisterRenderEffectDefinition(definition.WindFx);
-            return base.CreateRenderEffect(definition);
-        }
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {
@@ -33,6 +28,16 @@ namespace WindEngine.Graphics.Deko3d
             }
 
             return base.ScoreRenderEffectShader(shader, stage);
+        }
+
+        internal override bool PrepareRenderEffectProgram(RenderEffectPass pass)
+        {
+            try { return driver.TryGetRenderEffectProgram(pass, out _); }
+            catch (InvalidDataException error)
+            {
+                Debug.Log(DebugType.Warn, $"[deko3d] Cannot create pass '{pass.Definition.Name}': {error.Message}");
+                return false;
+            }
         }
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)

@@ -11,7 +11,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
     private VkFormat multisampleDepthFormat;
     private PipelineSet multisamplePipelines;
     private MeshPass multisampleMeshPass;
-    private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Colors), RenderEffectPipelineSet> multisampleEffectPipelines = new();
+    private readonly Dictionary<(RenderEffectProgram Program, DrawMode Mode, int Colors), RenderEffectPipelineSet> multisampleEffectPipelines = new();
     private bool IsMultisampleTarget => GetCurrentRenderTargetTexture()?.HasMultisample == true;
 
     DeviceImage IMultisampleRenderTargetDriver.TryCreateMultisampleRenderTarget(int width, int height) =>

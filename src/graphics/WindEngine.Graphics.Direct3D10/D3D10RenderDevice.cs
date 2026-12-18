@@ -28,6 +28,9 @@ namespace WindEngine.Graphics.Direct3D10
             return rank < 0 ? -1 : score + rank;
         }
 
+        internal override bool PrepareRenderEffectProgram(RenderEffectPass pass)
+            => driver.TryGetRenderEffectShaders(pass, out _, out _);
+
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {
             this.driver.SetRenderEffectState(pass, parameters, context);

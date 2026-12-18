@@ -10,9 +10,9 @@ namespace WindEngine.Graphics.SDLGPU
         private readonly SDL_GPUDevice* device;
         private readonly SDL_GPUShaderFormat format;
         internal string FormatName { get; }
-        private readonly Dictionary<(string, WindFxShader), Shader> shaders = [];
+        private readonly Dictionary<(string, RenderEffectProgram Program), Shader> shaders = [];
 
-        internal readonly record struct Constant(int Source, int Destination, int Count, bool Integer);
+        internal readonly record struct Constant(int Source, int Destination, int Count);
         internal readonly record struct Shader(nint Handle, uint Uniforms, int[] Slots, Constant[] Constants)
         {
             internal void Pack(in RenderEffectParameterSnapshot source, out RenderEffectParameterSnapshot target)
@@ -20,10 +20,7 @@ namespace WindEngine.Graphics.SDLGPU
                 target = source;
                 foreach (var copy in Constants)
                 {
-                    if (copy.Integer)
-                        target[copy.Destination] = BitConverter.Int32BitsToSingle((int)source[copy.Source]);
-                    else
-                        source[copy.Source..(copy.Source + copy.Count)].CopyTo(target[copy.Destination..]);
+                    source[copy.Source..(copy.Source + copy.Count)].CopyTo(target[copy.Destination..]);
                 }
             }
         }
@@ -72,16 +69,16 @@ namespace WindEngine.Graphics.SDLGPU
                 if (p.Offset < 0 || (p.Offset & 3) != 0 || p.Offset / 4 > RenderEffectParameterSnapshot.Capacity - count ||
                     source > RenderEffectParameterSnapshot.Capacity - count)
                     throw new InvalidDataException($"Invalid SDL GPU constant offset for '{p.Name}'.");
-                bool integer = p.Type == WindFxParameterType.Int;
-                if (integer || source != p.Offset / 4)
-                    copies.Add(new(source, p.Offset / 4, count, integer));
+                if (source != p.Offset / 4)
+                    copies.Add(new(source, p.Offset / 4, count));
             }
             return copies.ToArray();
         }
 
-        internal Shader Get(string name, WindFxShader source, bool vertex)
+        internal Shader Get(string name, RenderEffectProgram program, bool vertex)
         {
-            if (shaders.TryGetValue((name, source), out Shader result)) return result;
+            if (shaders.TryGetValue((name, program), out Shader result)) return result;
+            var source = vertex ? program?.Vertex : program?.Fragment;
 
             ReadOnlySpan<byte> bytes;
             uint uniforms;
@@ -146,7 +143,7 @@ namespace WindEngine.Graphics.SDLGPU
                 if (shader == null) throw SdlGpuGraphicsDriver.Error($"create {name} shader");
 
                 result = new((nint)shader, uniforms, slots, constants);
-                shaders.Add((name, source), result);
+                shaders.Add((name, program), result);
                 return result;
             }
         }
@@ -188,6 +185,10 @@ namespace WindEngine.Graphics.SDLGPU
                 return SDL_CreateGPUComputePipeline(device, &native);
             }
         }
+
+        internal void CollectEffectPrograms() =>
+            RenderEffectPrograms.Collect(shaders, static key => key.Program,
+                shader => SDL_ReleaseGPUShader(device, (SDL_GPUShader*)shader.Handle));
 
         public void Dispose()
         {

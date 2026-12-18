@@ -45,7 +45,7 @@ namespace WindEngine.Graphics.OpenGL
         private GLVertex[] vertices = new GLVertex[MaxVertices];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<RenderEffectPass, uint> renderEffectPrograms = new();
+        private readonly Dictionary<RenderEffectProgram, uint> renderEffectPrograms = new();
         private readonly Dictionary<uint, RenderEffectUniform[]> renderEffectUniforms = new();
         private uint program;
         private uint vertexArray;
@@ -1154,9 +1154,9 @@ namespace WindEngine.Graphics.OpenGL
             return shader;
         }
 
-        private bool TryGetRenderEffectProgram(RenderEffectPass pass, out uint effectProgram)
+        internal bool TryGetRenderEffectProgram(RenderEffectPass pass, out uint effectProgram)
         {
-            if (this.renderEffectPrograms.TryGetValue(pass, out effectProgram))
+            if (this.renderEffectPrograms.TryGetValue(pass.Program, out effectProgram))
             {
                 return true;
             }
@@ -1169,6 +1169,7 @@ namespace WindEngine.Graphics.OpenGL
                 return false;
             }
 
+            effectProgram = 0;
             uint compiledVertexShader = 0;
             uint compiledPixelShader = 0;
             try
@@ -1178,8 +1179,7 @@ namespace WindEngine.Graphics.OpenGL
                 effectProgram = LinkProgram(compiledVertexShader, compiledPixelShader, $"OpenGL render-effect pass '{pass.Definition.Name}'");
                 compiledVertexShader = 0;
                 compiledPixelShader = 0;
-                this.renderEffectPrograms.Add(pass, effectProgram);
-                this.renderEffectUniforms.Add(effectProgram, CreateRenderEffectUniforms(effectProgram, pass));
+                var uniforms = CreateRenderEffectUniforms(effectProgram, pass);
                 UseProgram(effectProgram);
                 SetFirstSamplerUniform(effectProgram, "SourceTexture", "SourceTexture_0", "uTexture");
                 foreach (var binding in pass.PixelShader.Parameters)
@@ -1190,6 +1190,8 @@ namespace WindEngine.Graphics.OpenGL
                 }
                 BindAllUniformBlocks(effectProgram);
                 UseProgram(this.program);
+                this.renderEffectUniforms.Add(effectProgram, uniforms);
+                this.renderEffectPrograms.Add(pass.Program, effectProgram);
                 return true;
             }
             catch (Exception exception)
@@ -1204,6 +1206,12 @@ namespace WindEngine.Graphics.OpenGL
                     this.gl.DeleteShader(compiledVertexShader);
                 }
 
+                if (effectProgram != 0)
+                {
+                    UseProgram(program);
+                    renderEffectUniforms.Remove(effectProgram);
+                    gl.DeleteProgram(effectProgram);
+                }
                 Debug.Log(DebugType.Warn, $"[OpenGL] Failed to create render-effect program for pass '{pass.Definition.Name}': {exception.Message}");
                 effectProgram = 0;
                 return false;
@@ -1288,7 +1296,7 @@ namespace WindEngine.Graphics.OpenGL
                         this.gl.Uniform1(uniform.Location, constants[uniform.Offset]);
                         break;
                     case WindFxParameterType.Int:
-                        this.gl.Uniform1(uniform.Location, (int)constants[uniform.Offset]);
+                        this.gl.Uniform1(uniform.Location, RenderEffectParameterBlock.IntegerBits(constants[uniform.Offset]));
                         break;
                     case WindFxParameterType.Vector2:
                         this.gl.Uniform2(uniform.Location, constants[uniform.Offset], constants[uniform.Offset + 1]);
@@ -1523,6 +1531,7 @@ namespace WindEngine.Graphics.OpenGL
             FlushBatch();
             if (this.pendingDrawCommandCount == 0)
             {
+                CollectEffectPrograms();
                 return;
             }
 
@@ -1538,6 +1547,18 @@ namespace WindEngine.Graphics.OpenGL
             this.renderEffectParameterSnapshotCount = 0;
             this.vertexCount = 0;
             this.batchStartVertex = 0;
+            CollectEffectPrograms();
+        }
+
+        private void CollectEffectPrograms()
+        {
+            if (RenderDevice.Programs.TakeRetired())
+                RenderEffectPrograms.Collect(renderEffectPrograms, static key => key, programId =>
+                {
+                    if (appliedProgram == programId) UseProgram(program);
+                    renderEffectUniforms.Remove(programId);
+                    gl.DeleteProgram(programId);
+                });
         }
 
         private void SubmitShaderDraws()

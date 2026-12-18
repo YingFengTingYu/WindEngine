@@ -6,54 +6,35 @@ namespace WindEngine.Graphics.Gxm;
 
 public sealed unsafe partial class GxmGraphicsDriver
 {
-    private sealed class EffectPass(GxmGraphicsDriver owner, WindFxPass definition, WindFxShader vertex,
-        WindFxShader fragment, IReadOnlyList<WindFxParameter> layout) : RenderEffectPass(definition, vertex, fragment)
+    private bool PrepareEffect(RenderEffectProgram key)
     {
-        private GxmProgram program;
-        private RenderDevice device;
-        private bool disposed;
-        public override bool IsValid => !disposed;
-
-        internal GxmProgram Select(RenderEffectParameterSnapshot parameters)
+        if (effects.ContainsKey(key)) return true;
+        GxmProgram program = null;
+        try
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            if (program == null)
-            {
-                var created = owner.gpu.CreateProgram(VertexShader.Data.Span, PixelShader.Data.Span);
-                try { created.Reflect(layout); }
-                catch { created.Dispose(); throw; }
-                owner.effects.Add(this);
-                program = created;
-            }
-            program.SetParameters(parameters, NamedTextures, owner);
-            return program;
+            program = gpu.CreateProgram(key.Vertex.Data.Span, key.Fragment.Data.Span);
+            program.Reflect(key.Layout);
+            effects.Add(key, program);
+            return true;
         }
-
-        protected override void OnBegin(RenderDevice device, RenderTargetBinding context, RenderEffectParameterBlock parameters)
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException)
         {
-            this.device = device;
-            device.BeginRenderEffectPass(this, parameters);
+            Debug.Log(DebugType.Warn, $"[GXM] Cannot create WindFX program: {error.Message}");
+            return false;
         }
-
-        protected override void OnUpdateParameters(RenderEffectParameterBlock parameters) =>
-            device?.UpdateRenderEffectPassParameters(this, parameters);
-
-        protected override void OnEnd(RenderDevice device, RenderTargetBinding context)
+        finally
         {
-            try { device.EndRenderEffectPass(this); }
-            finally { this.device = null; }
+            if (program != null && !effects.ContainsKey(key)) program.Dispose();
         }
+    }
 
-        public override void Dispose()
-        {
-            if (disposed) return;
-            disposed = true;
-            if (program == null) return;
-            owner.Synchronize();
-            if (owner.selected == program) owner.selected = null;
-            owner.effects.Remove(this);
-            program.Dispose();
-        }
+    private GxmProgram SelectEffect(RenderEffectPass pass, RenderEffectParameterSnapshot parameters)
+    {
+        var program = effects[pass.Program];
+        // FlushDraws has submitted the preceding batch. Always rebind the complete
+        // per-pass state, including null samplers, before reusing the native program.
+        program.SetParameters(parameters, pass.NamedTextures, this);
+        return program;
     }
 }
 

@@ -16,6 +16,7 @@ namespace WindEngine.Graphics.Vulkan
         }
 
         public override bool SupportsRenderEffects => this.driver.SupportsRenderEffects;
+        internal override bool UsesNativeIntegerConstants => true;
         public override string RenderEffectBackend => "vulkan";
         public override uint RenderEffectApiVersion => 100;
 
@@ -23,6 +24,9 @@ namespace WindEngine.Graphics.Vulkan
         {
             return base.ScoreRenderEffectShader(shader, stage);
         }
+
+        internal override bool CanBindRenderEffectPass(RenderEffectPass pass)
+            => driver.CanBindEffect(pass);
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {

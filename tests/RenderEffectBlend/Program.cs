@@ -118,6 +118,11 @@ void RunChecks(RenderContext context)
     if (targets != null && context.RenderDevice.GetEffect(targets.Value).IsSupported != (driver.MaxColorTargets > 1))
         throw new InvalidOperationException("TwoTargets support disagrees with the available color targets.");
 
+    using var external = effectDirectory == null || args.Contains("--embedded-spine") ? null : new RenderEffectDefinition();
+    if (external != null && !external.LoadFromMemory(File.ReadAllBytes(Path.Combine(effectDirectory!, "SpineTwoColor.windfx"))))
+        throw new InvalidDataException(external.LastError);
+    EffectLifetimeReadback.Run(context, external ?? shader.Value, args.Contains("--effect-stress") ? 128 : 2);
+
     // GetImageData returns packed ABGR. Start each pixel at opaque gray and shade the source half red.
     (DrawMode Mode, uint Pixel)[] cases =
     [
@@ -135,9 +140,6 @@ void RunChecks(RenderContext context)
     driver.SetImageData(texture, [unchecked((int)0xff000000)]);
     using var graphicsScope = context.BorrowGraphics(target);
     var graphics = graphicsScope.Graphics;
-    using var external = effectDirectory == null || args.Contains("--embedded-spine") ? null : new RenderEffectDefinition();
-    if (external != null && !external.LoadFromMemory(File.ReadAllBytes(Path.Combine(effectDirectory!, "SpineTwoColor.windfx"))))
-        throw new InvalidDataException(external.LastError);
     var effect = graphics.GetEffect(external ?? shader.Value);
     driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
     graphics.Clear(new Color(128, 128, 128));

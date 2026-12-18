@@ -28,6 +28,22 @@ internal static class Direct3DShaders
 
     private static bool TryReadProgram(WindFxShader shader, out uint model, out bool downlevel)
     {
+        // Shader metadata is immutable after loading. Cache the decoded model, not
+        // the compatibility decision, which depends on the current device.
+        int info = System.Threading.Volatile.Read(ref shader.Direct3DProgramInfo);
+        if (info == 0)
+        {
+            info = DecodeProgram(shader, out model, out downlevel)
+                ? (int)model | (downlevel ? 0x100 : 0) : -1;
+            System.Threading.Volatile.Write(ref shader.Direct3DProgramInfo, info);
+        }
+        model = (uint)(info & 255);
+        downlevel = (info & 0x100) != 0;
+        return info > 0;
+    }
+
+    private static bool DecodeProgram(WindFxShader shader, out uint model, out bool downlevel)
+    {
         model = 0;
         downlevel = false;
         if (shader.CodeKind != WindFxShaderCodeKind.Binary) return false;

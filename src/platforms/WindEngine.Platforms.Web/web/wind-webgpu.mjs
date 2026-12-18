@@ -824,11 +824,8 @@ export function createWebGPU(getWasmHeapU8) {
             const textureId = commands.getInt32(commandOffset + 20, true);
             if (shaderType > SHADER_STANDARD) {
                 for (let constant = 0; constant < 64; constant++) {
-                    uniforms.setFloat32(
-                        uniformOffset + constant * 4,
-                        commands.getFloat32(commandOffset + 56 + constant * 4, true),
-                        true,
-                    );
+                    // Preserve raw integer bits, including negative values that look like NaNs.
+                    uniformWords[wordOffset + constant] = commands.getUint32(commandOffset + 56 + constant * 4, true);
                 }
             } else {
                 uniforms.setFloat32(uniformOffset + 8, textureId === 0 ? 0 : 1, true);

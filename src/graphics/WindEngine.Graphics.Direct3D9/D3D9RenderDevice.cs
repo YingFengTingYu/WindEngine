@@ -3,7 +3,6 @@ using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using System;
-using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace WindEngine.Graphics.Direct3D9
@@ -22,19 +21,14 @@ namespace WindEngine.Graphics.Direct3D9
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {
-            if (pass != null)
-            {
-                this.driver.EnsureRenderEffectShaders(pass.VertexShader, pass.PixelShader, pass.Definition.FragmentShaders);
-            }
-
             this.driver.SetRenderEffectState(pass, parameters, context);
         }
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {
-            if (!IsD3D9Shader(shader, stage) || !this.driver.SupportsRenderEffectShaderProfile(stage, shader.Profile))
+            if (!IsD3D9Shader(shader, stage) || !MatchesRenderEffectApiVersion(shader) || !this.driver.SupportsRenderEffectShaderProfile(stage, shader.Profile))
             {
-                return base.ScoreRenderEffectShader(shader, stage);
+                return -1;
             }
 
             return shader.Profile.ToLowerInvariant() switch
@@ -47,31 +41,19 @@ namespace WindEngine.Graphics.Direct3D9
             };
         }
 
-        protected override RenderEffectPass CreateRenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader)
+        internal override bool PrepareRenderEffectProgram(RenderEffectPass pass)
         {
-            if (IsD3D9Shader(vertexShader, WindFxShaderStage.Vertex) && IsD3D9Shader(pixelShader, WindFxShaderStage.Fragment))
+            if (driver.TryGetEffectShaders(pass, out _)) return true;
+            // Some SM2 adapters advertise the family but reject an extended profile.
+            var preferred = pass.PixelShader;
+            foreach (var candidate in pass.Definition.Shaders)
             {
-                bool isValid = this.driver.EnsureRenderEffectShaders(vertexShader, pixelShader, definition.FragmentShaders);
-                return new D3D9RenderEffectPass(this, definition, vertexShader, pixelShader, isValid);
+                if (candidate == preferred || ScoreRenderEffectShader(candidate, WindFxShaderStage.Fragment) < 0)
+                    continue;
+                pass.RetryPixelShader(this, candidate);
+                if (driver.TryGetEffectShaders(pass, out _)) return true;
             }
-
-            return base.CreateRenderEffectPass(definition, vertexShader, pixelShader);
-        }
-
-        internal void BeginDeviceRenderEffect(RenderEffectPass pass, RenderEffectParameterBlock parameters, WindFxShader vertexShader, WindFxShader preferredPixelShader, IReadOnlyList<WindFxShader> pixelVariants)
-        {
-            this.driver.EnsureRenderEffectShaders(vertexShader, preferredPixelShader, pixelVariants);
-            BeginRenderEffectPass(pass, parameters);
-        }
-
-        internal void UpdateDeviceRenderEffect(RenderEffectPass pass, RenderEffectParameterBlock parameters)
-        {
-            UpdateRenderEffectPassParameters(pass, parameters);
-        }
-
-        internal void EndDeviceRenderEffect(RenderEffectPass pass)
-        {
-            EndRenderEffectPass(pass);
+            return false;
         }
 
         private static bool IsD3D9Shader(WindFxShader shader, WindFxShaderStage stage)
@@ -165,34 +147,6 @@ namespace WindEngine.Graphics.Direct3D9
 
             ConfigureTriangles(image, drawMode, null);
             this.driver.AddQuad(image, new FRect(destination.X, destination.Y, destination.Width, destination.Height), source, color, true, true, effects, drawMode == (int)DrawMode.Additive);
-        }
-    }
-
-    internal sealed class D3D9RenderEffectPass : RenderEffectPass
-    {
-        private readonly D3D9RenderDevice renderDevice;
-        private readonly bool isValid;
-        public D3D9RenderEffectPass(D3D9RenderDevice renderDevice, WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader, bool isValid) : base(definition, vertexShader, pixelShader)
-        {
-            this.renderDevice = renderDevice;
-            this.isValid = isValid;
-        }
-
-        public override bool IsValid => this.isValid;
-
-        protected override void OnBegin(RenderDevice device, RenderTargetBinding context, RenderEffectParameterBlock parameters)
-        {
-            this.renderDevice.BeginDeviceRenderEffect(this, parameters, VertexShader, PixelShader, Definition.FragmentShaders);
-        }
-
-        protected override void OnUpdateParameters(RenderEffectParameterBlock parameters)
-        {
-            this.renderDevice.UpdateDeviceRenderEffect(this, parameters);
-        }
-
-        protected override void OnEnd(RenderDevice device, RenderTargetBinding context)
-        {
-            this.renderDevice.EndDeviceRenderEffect(this);
         }
     }
 }

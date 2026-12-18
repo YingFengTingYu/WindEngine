@@ -58,7 +58,7 @@ namespace WindEngine.Graphics.Deko3d
                         throw new InvalidDataException($"Invalid deko3d parameter layout: {parameter.Name}.");
                     }
 
-                    Copy copy = new(source.Offset, parameter.Offset / sizeof(float), source.Count, source.Type == WindFxParameterType.Int);
+                    Copy copy = new(source.Offset, parameter.Offset / sizeof(float), source.Count);
                     if (bindings.TryGetValue(parameter.Name, out Copy previous))
                     {
                         if (previous != copy)
@@ -100,7 +100,7 @@ namespace WindEngine.Graphics.Deko3d
             {
                 for (int i = 0; i < copy.Count; i++)
                 {
-                    result[copy.Destination + i] = copy.Integer ? BitConverter.Int32BitsToSingle((int)snapshot[copy.Source + i]) : snapshot[copy.Source + i];
+                    result[copy.Destination + i] = snapshot[copy.Source + i];
                 }
             }
 
@@ -116,6 +116,6 @@ namespace WindEngine.Graphics.Deko3d
             WindFxParameterType.Matrix4x4 => 16,
             _ => 0
         };
-        private readonly record struct Copy(int Source, int Destination, int Count, bool Integer);
+        private readonly record struct Copy(int Source, int Destination, int Count);
     }
 }

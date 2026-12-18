@@ -18,7 +18,7 @@ public unsafe sealed partial class D3D12GraphicsDriver
         return device.CheckDeviceFeature(formatSupportFeature, support, 3 * sizeof(uint)) >= 0 && (support[2] & typedStore) != 0;
     }
 
-    private void DeferComputeRelease(Action action)
+    private void DeferGpuRelease(Action action)
     {
         if (disposed) { action(); return; }
         var release = new DeferredResourceRelease(default, fenceValue, -1, -1, Release: action);
@@ -103,7 +103,7 @@ public unsafe sealed partial class D3D12GraphicsDriver
                     ComputePipelineStateDesc desc = new() { RootSignature = pipeline.Root.Handle, Shader = new(code, (nuint)shader.Data.Length) };
                     Check(driver.device.CreateComputePipelineState(ref desc, out pipeline.State));
                 }
-                return (pipeline, () => driver.DeferComputeRelease(pipeline.Release));
+                return (pipeline, () => driver.DeferGpuRelease(pipeline.Release));
             }
             catch { pipeline.Release(); throw; }
             finally { DisposeIfSet(blob); DisposeIfSet(error); }

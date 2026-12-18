@@ -33,7 +33,7 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
     public int PreferredBackBufferHeight { get; private set; } = GxmDevice.Height;
     public bool IsFullScreen => true;
     public bool SupportsRenderEffects => true;
-    private readonly HashSet<EffectPass> effects = new();
+    private readonly Dictionary<RenderEffectProgram, GxmProgram> effects = new();
     private GxmProgram selected;
     public GxmGraphicsDriver() => RenderDevice = new Device(this);
 
@@ -206,6 +206,11 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
 
     public void FlushDraws()
     {
+        if (RenderDevice.Programs.TakeRetired())
+        {
+            gpu.Finish();
+            RenderEffectPrograms.Collect(effects, static key => key, static program => program.Dispose());
+        }
         if (count == 0) return;
         int submitted = count;
         count = 0;
@@ -253,7 +258,8 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
         count = 0;
         disposed = true;
         gpu.Finish();
-        foreach (var pass in new List<EffectPass>(effects)) pass.Dispose();
+        foreach (var program in effects.Values) program.Dispose();
+        effects.Clear();
         foreach (var image in new List<Surface>(images)) image.Dispose();
         gpu.Dispose();
     }
@@ -268,21 +274,17 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
             shader.CodeKind == WindFxShaderCodeKind.Binary && string.Equals(shader.Format, "gxp", StringComparison.OrdinalIgnoreCase)
                 ? base.ScoreRenderEffectShader(shader, stage) : -1;
 
-        internal override RenderEffectPass CompileRenderEffectPass(RenderEffectDefinition effect, WindFxTechnique technique, WindFxPass definition)
-        {
-            var pass = base.CompileRenderEffectPass(effect, technique, definition);
-            if (pass is not DeviceRenderEffectPass) return pass;
-            return new EffectPass(owner, definition, pass.VertexShader, pass.PixelShader, effect.WindFx.Parameters);
-        }
+        internal override bool PrepareRenderEffectProgram(RenderEffectPass pass)
+            => owner.PrepareEffect(pass.Program);
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {
             owner.FlushDraws();
             owner.selected = null;
-            if (pass is not EffectPass custom) return;
+            if (pass?.Program == null) return;
             if (pass.NamedTextures != null)
                 foreach (var image in pass.NamedTextures.Values) ValidateSample(image);
-            owner.selected = custom.Select(parameters);
+            owner.selected = owner.SelectEffect(pass, parameters);
         }
 
         protected override void OnBindTargets(RenderTargetBinding targets)

@@ -53,8 +53,8 @@ namespace WindEngine.Graphics.Vulkan
         private VulkanVertex[] vertices = new VulkanVertex[InitialVertexCapacity];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Colors), RenderEffectPipelineSet> targetRenderEffectPipelines = new();
-        private readonly Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Colors), RenderEffectPipelineSet> screenRenderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectProgram Program, DrawMode Mode, int Colors), RenderEffectPipelineSet> targetRenderEffectPipelines = new();
+        private readonly Dictionary<(RenderEffectProgram Program, DrawMode Mode, int Colors), RenderEffectPipelineSet> screenRenderEffectPipelines = new();
         private nint instance;
         private nint physicalDevice;
         private nint device;
@@ -765,6 +765,9 @@ namespace WindEngine.Graphics.Vulkan
             return this.whitePixel;
         }
 
+        internal bool CanBindEffect(RenderEffectPass pass)
+            => GetRenderEffectPipeline(pass, DrawMode.Normal, IsScreenTarget, false) != 0;
+
         internal void SetRenderEffectState(RenderEffectPass pass, in RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {
             FlushBatch();
@@ -949,6 +952,7 @@ namespace WindEngine.Graphics.Vulkan
             FlushBatch();
             if (this.pendingDrawCommandCount == 0)
             {
+                CollectEffectPrograms();
                 return;
             }
 
@@ -1060,6 +1064,7 @@ namespace WindEngine.Graphics.Vulkan
             this.renderEffectParameterSnapshotCount = 0;
             this.vertexCount = 0;
             this.batchStartVertex = 0;
+            CollectEffectPrograms();
         }
 
         public void Present()
@@ -1810,7 +1815,7 @@ namespace WindEngine.Graphics.Vulkan
                 : multisample ? this.multisampleEffectPipelines : this.targetRenderEffectPipelines;
             DrawMode blendMode = drawMode == DrawMode.Additive ? DrawMode.Normal : drawMode;
             int colors = screen ? 1 : currentContext.TargetCount;
-            var key = (pass, blendMode, colors);
+            var key = (pass.Program, blendMode, colors);
             if (!pipelines.TryGetValue(key, out RenderEffectPipelineSet pipelineSet))
             {
                 ulong renderPass = screen ? this.screenRenderPass : multisample ? this.multisampleRenderPass : GetTargetPass(colors);
@@ -2696,7 +2701,7 @@ namespace WindEngine.Graphics.Vulkan
             }
 
             frame.InFlightTextures.Clear();
-            ReleaseComputeActions(frame.ComputeReleases);
+            ReleaseGpuActions(frame.GpuReleases);
         }
 
         private void SubmitAndWait()
@@ -2742,9 +2747,9 @@ namespace WindEngine.Graphics.Vulkan
             this.commandBuffersToRelease.Clear();
             frame.InFlightTextures.AddRange(this.commandTexturesToRelease);
             this.commandTexturesToRelease.Clear();
-            frame.ComputeReleases.AddRange(this.pendingComputeReleases);
-            this.pendingComputeReleases.Clear();
-            this.lastSubmittedComputeFrame = frame;
+            frame.GpuReleases.AddRange(this.pendingGpuReleases);
+            this.pendingGpuReleases.Clear();
+            this.lastSubmittedFrame = frame;
             frame.FenceSubmitted = true;
             if (wait)
             {
@@ -3491,19 +3496,11 @@ namespace WindEngine.Graphics.Vulkan
             pipelines = default;
         }
 
-        private void DestroyRenderEffectPipelines(Dictionary<(RenderEffectPass Pass, DrawMode Mode, int Colors), RenderEffectPipelineSet> pipelines)
+        private void DestroyRenderEffectPipelines(Dictionary<(RenderEffectProgram Program, DrawMode Mode, int Colors), RenderEffectPipelineSet> pipelines)
         {
             foreach (RenderEffectPipelineSet pipeline in pipelines.Values)
             {
-                if (pipeline.Triangles != 0)
-                {
-                    this.vk.VkDestroyPipeline(this.device, pipeline.Triangles, null);
-                }
-
-                if (pipeline.Lines != 0)
-                {
-                    this.vk.VkDestroyPipeline(this.device, pipeline.Lines, null);
-                }
+                DestroyEffectPipelines(pipeline);
             }
 
             pipelines.Clear();
@@ -3530,7 +3527,7 @@ namespace WindEngine.Graphics.Vulkan
                 }
 
                 frame.InFlightTextures.Clear();
-                ReleaseComputeActions(frame.ComputeReleases);
+                ReleaseGpuActions(frame.GpuReleases);
                 frame.FenceSubmitted = false;
             }
 
@@ -3540,7 +3537,7 @@ namespace WindEngine.Graphics.Vulkan
             }
 
             this.commandTexturesToRelease.Clear();
-            ReleaseComputeActions(this.pendingComputeReleases);
+            ReleaseGpuActions(this.pendingGpuReleases);
         }
 
         private void LogSelectedDevice()
@@ -3640,8 +3637,7 @@ namespace WindEngine.Graphics.Vulkan
                 foreach (var effect in descriptorLayouts.Values)
                 {
                     if (effect == null) continue;
-                    vk.VkDestroyPipelineLayout(device, effect.Pipeline, null);
-                    vk.VkDestroyDescriptorSetLayout(device, effect.Set, null);
+                    DestroyEffectLayout(effect);
                 }
                 descriptorLayouts.Clear();
                 if (this.targetRenderPass != 0)
@@ -3724,7 +3720,7 @@ namespace WindEngine.Graphics.Vulkan
         {
             public readonly List<VulkanBuffer> InFlightBuffers = [];
             public readonly List<DeferredTextureResources> InFlightTextures = [];
-            public readonly List<Action> ComputeReleases = [];
+            public readonly List<Action> GpuReleases = [];
             public VulkanBuffer Upload;
             public ulong SkinDescriptor;
             public byte* UploadData;

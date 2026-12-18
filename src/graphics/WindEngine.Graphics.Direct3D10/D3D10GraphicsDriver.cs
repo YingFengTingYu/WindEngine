@@ -43,7 +43,7 @@ namespace WindEngine.Graphics.Direct3D10
         private readonly D3D10Vertex[] vertices = new D3D10Vertex[MaxVertices];
         private readonly ushort[] indices = new ushort[MaxIndices];
         private readonly List<D3D10Texture> ownedTextures = new();
-        private readonly Dictionary<RenderEffectPass, D3D10RenderEffectShaders> renderEffectShaders = new();
+        private readonly Dictionary<RenderEffectProgram, D3D10RenderEffectShaders> renderEffectShaders = new();
         private ComPtr<ID3D10Device> device;
         private ComPtr<IDXGISwapChain> swapChain;
         private ComPtr<ID3D10Texture2D> backBuffer;
@@ -1142,8 +1142,29 @@ namespace WindEngine.Graphics.Direct3D10
             }
         }
 
+        private void ReleaseShaders(D3D10RenderEffectShaders shaders)
+        {
+            // A new shader may immediately reuse this COM address. Forget the
+            // binding before release so the following draw always rebinds it.
+            if (appliedVertexShader == (nuint)shaders.VertexShader.Handle)
+            {
+                device.VSSetShader(null);
+                appliedVertexShader = 0;
+            }
+            if (appliedPixelShader == (nuint)shaders.PixelShader.Handle)
+            {
+                device.PSSetShader(null);
+                appliedPixelShader = 0;
+            }
+            DisposeIfSet(shaders.PixelShader);
+            DisposeIfSet(shaders.VertexShader);
+        }
+
         private void Flush()
         {
+            if (RenderDevice.Programs.TakeRetired())
+                RenderEffectPrograms.Collect(renderEffectShaders, static key => key, ReleaseShaders);
+
             if (this.vertexCount == 0)
             {
                 return;
@@ -1521,9 +1542,9 @@ namespace WindEngine.Graphics.Direct3D10
             }
         }
 
-        private bool TryGetRenderEffectShaders(RenderEffectPass pass, out ComPtr<ID3D10VertexShader> vertexShader, out ComPtr<ID3D10PixelShader> pixelShader)
+        internal bool TryGetRenderEffectShaders(RenderEffectPass pass, out ComPtr<ID3D10VertexShader> vertexShader, out ComPtr<ID3D10PixelShader> pixelShader)
         {
-            if (this.renderEffectShaders.TryGetValue(pass, out D3D10RenderEffectShaders cached))
+            if (this.renderEffectShaders.TryGetValue(pass.Program, out D3D10RenderEffectShaders cached))
             {
                 vertexShader = cached.VertexShader;
                 pixelShader = cached.PixelShader;
@@ -1553,7 +1574,7 @@ namespace WindEngine.Graphics.Direct3D10
                 }
 
                 D3D10RenderEffectShaders created = new(createdVertexShader, createdPixelShader);
-                this.renderEffectShaders.Add(pass, created);
+                this.renderEffectShaders.Add(pass.Program, created);
                 vertexShader = created.VertexShader;
                 pixelShader = created.PixelShader;
                 return true;
@@ -1700,8 +1721,7 @@ namespace WindEngine.Graphics.Direct3D10
             DisposeIfSet(this.batchVertexShader);
             foreach (D3D10RenderEffectShaders shaders in this.renderEffectShaders.Values)
             {
-                DisposeIfSet(shaders.PixelShader);
-                DisposeIfSet(shaders.VertexShader);
+                ReleaseShaders(shaders);
             }
 
             this.renderEffectShaders.Clear();

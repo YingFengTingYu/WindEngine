@@ -9,6 +9,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
     internal sealed class WebGLRenderDevice(WebGLGraphicsDriver graphicsDriver) : RenderDevice
     {
         public override bool SupportsRenderEffects => graphicsDriver.SupportsRenderEffects;
+        internal override bool UsesNativeIntegerConstants => true;
         public override string RenderEffectBackend => "webgl";
         public override uint RenderEffectApiVersion => graphicsDriver.ApiVersion;
 
@@ -16,6 +17,9 @@ namespace WindEngine.Graphics.OpenGL.WebGL
         {
             return base.ScoreRenderEffectShader(shader, stage);
         }
+
+        internal override bool PrepareRenderEffectProgram(RenderEffectPass pass)
+            => graphicsDriver.PrepareEffectProgram(pass);
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {

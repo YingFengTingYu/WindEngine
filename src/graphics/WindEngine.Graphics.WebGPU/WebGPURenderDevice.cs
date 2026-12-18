@@ -8,6 +8,7 @@ namespace WindEngine.Graphics.WebGPU
     internal sealed class WebGPURenderDevice(WebGPUGraphicsDriver graphicsDriver) : RenderDevice
     {
         public override bool SupportsRenderEffects => graphicsDriver.SupportsRenderEffects;
+        internal override bool UsesNativeIntegerConstants => true;
         public override string RenderEffectBackend => "webgpu";
         public override uint RenderEffectApiVersion => 100;
         protected override int RenderEffectTextureSlotCount => 32;
@@ -16,6 +17,9 @@ namespace WindEngine.Graphics.WebGPU
         {
             return base.ScoreRenderEffectShader(shader, stage);
         }
+
+        internal override bool PrepareRenderEffectProgram(RenderEffectPass pass)
+            => graphicsDriver.PrepareEffectProgram(pass);
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {

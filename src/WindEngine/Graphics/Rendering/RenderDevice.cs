@@ -78,8 +78,8 @@ namespace WindEngine.Graphics.Rendering
         public virtual bool SupportsRenderEffects => false;
         public virtual string RenderEffectBackend => string.Empty;
         public virtual uint RenderEffectApiVersion => 0;
-        // Direct3D consumes the packed snapshot as an HLSL cbuffer. Other backends
-        // may convert numeric values themselves or use float-only registers.
+        internal RenderEffectPrograms Programs { get; } = new();
+        // Float-only shader targets keep numeric registers. Native targets receive exact int32 bits.
         internal virtual bool UsesNativeIntegerConstants => false;
         protected virtual int RenderEffectTextureSlotCount => RenderEffectPass.DefaultTextureSlotCount;
 
@@ -181,16 +181,28 @@ namespace WindEngine.Graphics.Rendering
 
         internal virtual RenderEffectPass CompileRenderEffectPass(RenderEffectDefinition effect, WindFxTechnique technique, WindFxPass definition)
         {
+            WindFxShader vertexShader = null, pixelShader = null;
+            int vertexScore = -1, pixelScore = -1;
+            bool hasVertex = false, hasFragment = false;
             foreach (WindFxShader shader in definition.Shaders)
+            {
                 if (shader.Stage == WindFxShaderStage.Compute)
                     return new UnsupportedRenderEffectPass(definition, null, null);
 
-            WindFxShader vertexShader = SelectRenderEffectShader(definition.VertexShaders, WindFxShaderStage.Vertex);
-            WindFxShader pixelShader = SelectRenderEffectShader(definition.FragmentShaders, WindFxShaderStage.Fragment);
-            if ((definition.VertexShaders.Count > 0 && vertexShader == null) || (definition.FragmentShaders.Count > 0 && pixelShader == null))
-            {
-                return new UnsupportedRenderEffectPass(definition, vertexShader, pixelShader);
+                int score = ScoreRenderEffectShader(shader, shader.Stage);
+                if (shader.Stage == WindFxShaderStage.Vertex)
+                {
+                    hasVertex = true;
+                    if (score > vertexScore) { vertexShader = shader; vertexScore = score; }
+                }
+                else
+                {
+                    hasFragment = true;
+                    if (score > pixelScore) { pixelShader = shader; pixelScore = score; }
+                }
             }
+            if ((hasVertex && vertexShader == null) || (hasFragment && pixelShader == null))
+                return new UnsupportedRenderEffectPass(definition, vertexShader, pixelShader);
 
             return CreateRenderEffectPass(definition, vertexShader, pixelShader) ?? new UnsupportedRenderEffectPass(definition, vertexShader, pixelShader);
         }
@@ -207,6 +219,14 @@ namespace WindEngine.Graphics.Rendering
                 this.renderEffects.Remove(definition);
             }
         }
+
+        // Program-only backends can validate native creation before Begin publishes
+        // the pass count. Pipeline state depending on a later draw remains lazy.
+        internal virtual bool PrepareRenderEffectProgram(RenderEffectPass pass) => true;
+
+        // Pipeline backends can additionally validate the current attachments and
+        // sample count. A negative result here is local to the current run.
+        internal virtual bool CanBindRenderEffectPass(RenderEffectPass pass) => true;
 
         protected internal virtual void BeginRenderEffectPass(RenderEffectPass pass, RenderEffectParameterBlock parameters)
         {
@@ -245,23 +265,6 @@ namespace WindEngine.Graphics.Rendering
         {
         }
 
-        private WindFxShader SelectRenderEffectShader(IReadOnlyList<WindFxShader> shaders, WindFxShaderStage stage)
-        {
-            WindFxShader selected = null;
-            int selectedScore = -1;
-            foreach (WindFxShader shader in shaders)
-            {
-                int score = ScoreRenderEffectShader(shader, stage);
-                if (score > selectedScore)
-                {
-                    selected = shader;
-                    selectedScore = score;
-                }
-            }
-
-            return selected;
-        }
-
         internal static bool MatchesRenderEffectBackend(string backend, string expected)
         {
             if (string.IsNullOrWhiteSpace(backend) || backend == "*")
@@ -269,13 +272,19 @@ namespace WindEngine.Graphics.Rendering
                 return true;
             }
 
-            string[] backends = backend.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries).Select(static value => value.Trim()).Where(static value => value.Length != 0).ToArray();
-            foreach (string candidate in backends)
+            int start = 0;
+            for (int i = 0; i <= backend.Length; i++)
             {
-                if (candidate == "*" || string.Equals(candidate, expected, StringComparison.OrdinalIgnoreCase))
-                {
+                if (i < backend.Length && backend[i] is not (',' or ';' or '|')) continue;
+                int end = i;
+                while (start < end && char.IsWhiteSpace(backend[start])) start++;
+                while (end > start && char.IsWhiteSpace(backend[end - 1])) end--;
+                int length = end - start;
+                if ((length == 1 && backend[start] == '*') ||
+                    (length != 0 && length == expected?.Length &&
+                     string.Compare(backend, start, expected, 0, length, StringComparison.OrdinalIgnoreCase) == 0))
                     return true;
-                }
+                start = i + 1;
             }
 
             return false;

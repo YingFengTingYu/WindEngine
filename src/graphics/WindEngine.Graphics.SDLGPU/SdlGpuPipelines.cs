@@ -12,12 +12,12 @@ namespace WindEngine.Graphics.SDLGPU
     internal sealed unsafe class SdlGpuPipelines(SDL_GPUDevice* device) : IDisposable
     {
         internal SdlGpuShaders Shaders { get; } = new(device);
-        private readonly record struct Key(SdlGpuLayout Layout, int Mode, int Count, SDL_GPUSampleCount Samples, WindFxShader Vertex, WindFxShader Fragment);
+        private readonly record struct Key(SdlGpuLayout Layout, int Mode, int Count, SDL_GPUSampleCount Samples, RenderEffectProgram Program);
         private readonly Dictionary<Key, nint> pipelines = [];
 
         internal SDL_GPUGraphicsPipeline* Get(SdlGpuLayout layout, int mode, int count, SDL_GPUSampleCount samples, RenderEffectPass effect)
         {
-            Key key = new(layout, mode, count, samples, effect?.VertexShader, effect?.PixelShader);
+            Key key = new(layout, mode, count, samples, effect?.Program);
             if (pipelines.TryGetValue(key, out nint handle))
             {
                 return (SDL_GPUGraphicsPipeline*)handle;
@@ -26,8 +26,8 @@ namespace WindEngine.Graphics.SDLGPU
             bool mesh = layout != SdlGpuLayout.Batch;
             bool instanced = layout == SdlGpuLayout.InstancedMesh;
             bool skin = layout == SdlGpuLayout.SkinnedMesh;
-            var vertex = Shaders.Get(layout + ".vert", key.Vertex, true);
-            var fragment = Shaders.Get(mesh ? "Mesh.frag" : "Batch.frag", key.Fragment, false);
+            var vertex = Shaders.Get(layout + ".vert", key.Program, true);
+            var fragment = Shaders.Get(mesh ? "Mesh.frag" : "Batch.frag", key.Program, false);
 
             SDL_GPUVertexBufferDescription* streams = stackalloc SDL_GPUVertexBufferDescription[2];
             streams[0] = new() { pitch = mesh ? (uint)sizeof(MeshVertex3D) : (uint)sizeof(SdlGpuRenderDevice.Vertex) };
@@ -116,6 +116,13 @@ namespace WindEngine.Graphics.SDLGPU
                 color_blend_op = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD,
                 alpha_blend_op = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD
             };
+        }
+
+        internal void CollectEffectPrograms()
+        {
+            RenderEffectPrograms.Collect(pipelines, static key => key.Program,
+                pipeline => SDL_ReleaseGPUGraphicsPipeline(device, (SDL_GPUGraphicsPipeline*)pipeline));
+            Shaders.CollectEffectPrograms();
         }
 
         public void Dispose()

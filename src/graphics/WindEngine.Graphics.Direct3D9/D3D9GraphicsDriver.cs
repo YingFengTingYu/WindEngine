@@ -69,13 +69,21 @@ namespace WindEngine.Graphics.Direct3D9
         private Device device;
         private SwapChain presentationSwapChain;
         private PresentParameters presentParameters;
-        private VertexShader renderEffectVertexShader;
-        private PixelShader renderEffectPixelShader;
         private VertexDeclaration effectVertexDeclaration;
-        private WindFxShader renderEffectVertexShaderDefinition;
-        private WindFxShader renderEffectPixelShaderDefinition;
-        private int[] renderEffectVertexConstantOffsets = [];
-        private int[] renderEffectPixelConstantOffsets = [];
+        private readonly Dictionary<RenderEffectProgram, EffectShaders> renderEffectShaders = new();
+        private EffectShaders activeShaders;
+        internal sealed class EffectShaders : IDisposable
+        {
+            internal VertexShader Vertex;
+            internal PixelShader Pixel;
+            internal int[] VertexOffsets, PixelOffsets;
+            internal (string Name, int Slot, bool DrawTexture)[] Samplers;
+            public void Dispose()
+            {
+                Vertex?.Dispose();
+                Pixel?.Dispose();
+            }
+        }
         private VertexBuffer dynamicVertexBuffer;
         private IndexBuffer dynamicIndexBuffer;
         private VertexBuffer dynamicPoolVertexBuffer;
@@ -103,7 +111,6 @@ namespace WindEngine.Graphics.Direct3D9
         private Image cachedBatchClipTarget;
         private RenderTargetBinding currentContext = RenderTargetBinding.Screen;
         private D3D9DeviceImage whitePixel;
-        private bool renderEffectShaderWarningLogged;
         private bool sceneBegun;
         private bool batchDeviceStateValid;
         private readonly RenderConstantCache vertexConstantCache = new();
@@ -128,7 +135,6 @@ namespace WindEngine.Graphics.Direct3D9
         public int MaxColorTargets => Math.Max(1, (int)this.textureCaps.NumSimultaneousRTs);
         private int boundColorTargets = 1;
         private IReadOnlyDictionary<string, Image> effectTextures;
-        private (string Name, int Slot, bool DrawTexture)[] effectSamplers = [];
         public D3D9GraphicsDriver(IGraphicsDriverHost host) : this(host, new D3D9CompatibilityOptions()) { }
 
         public D3D9GraphicsDriver(IGraphicsDriverHost host, D3D9CompatibilityOptions limits)
@@ -793,80 +799,40 @@ namespace WindEngine.Graphics.Direct3D9
         internal void SetRenderEffectState(RenderEffectPass pass, in RenderEffectParameterSnapshot parameters, RenderTargetBinding context)
         {
             Flush();
+            activeShaders = null;
+            if (pass != null) TryGetEffectShaders(pass, out activeShaders);
             this.activeRenderEffectPass = pass;
             this.effectTextures = pass?.NamedTextures;
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = context;
         }
 
-        internal bool EnsureRenderEffectShaders(WindFxShader vertexShader, WindFxShader preferredPixelShader, IReadOnlyList<WindFxShader> pixelVariants)
+        internal bool TryGetEffectShaders(RenderEffectPass pass, out EffectShaders shaders)
         {
-            if (!this.host.IsRenderThread)
-            {
-                return InvokeOnD3D9Thread(() => EnsureRenderEffectShaders(vertexShader, preferredPixelShader, pixelVariants));
-            }
+            if (renderEffectShaders.TryGetValue(pass.Program, out shaders)) return true;
+            if (!SupportsWindFxRenderEffects) return false;
 
-            if (!SupportsWindFxRenderEffects || vertexShader == null || preferredPixelShader == null)
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(this.renderEffectVertexShaderDefinition, vertexShader) && ReferenceEquals(this.renderEffectPixelShaderDefinition, preferredPixelShader) && CanDrawRenderEffect())
-            {
-                return true;
-            }
-
-            Flush();
-            DisposeRenderEffectShaders();
+            var pair = new EffectShaders();
             try
             {
-                this.renderEffectVertexShader = CreateVertexShader(vertexShader.Data.ToArray());
-                this.renderEffectVertexShaderDefinition = vertexShader;
-                this.renderEffectVertexConstantOffsets = BuildRenderEffectConstantOffsets(vertexShader);
+                var vertex = pass.VertexShader;
+                pair.Vertex = CreateVertexShader(vertex.Data.ToArray());
+                pair.VertexOffsets = BuildRenderEffectConstantOffsets(vertex);
+                pair.Pixel = CreatePixelShader(pass.PixelShader.Data.ToArray());
+                pair.Samplers = ReadEffectSamplers(pass.PixelShader);
+                pair.PixelOffsets = BuildRenderEffectConstantOffsets(pass.PixelShader);
+                renderEffectShaders.Add(pass.Program, pair);
+                shaders = pair;
+                return true;
             }
             catch (D3D9Exception exception)
             {
-                Debug.Log(DebugType.Warn, $"[D3D9] Failed to create render-effect {vertexShader.Profile} vertex shader from WindFX: {exception.Message}");
+                Debug.Log(DebugType.Warn, $"[D3D9] Cannot create pass '{pass.Definition.Name}': {exception.Message}");
                 return false;
             }
-
-            if (TryCreateRenderEffectPixelShader(preferredPixelShader))
+            finally
             {
-                return true;
-            }
-
-            foreach (WindFxShader candidate in pixelVariants)
-            {
-                if (!ReferenceEquals(candidate, preferredPixelShader) && TryCreateRenderEffectPixelShader(candidate))
-                {
-                    return true;
-                }
-            }
-
-            Debug.Log(DebugType.Warn, "[D3D9] Failed to create any compatible render-effect pixel shader from WindFX; using fallback rendering.");
-            DisposeRenderEffectShaders();
-            return false;
-        }
-
-        private bool TryCreateRenderEffectPixelShader(WindFxShader shader)
-        {
-            if (shader == null || shader.CodeKind != WindFxShaderCodeKind.Binary || shader.Stage != WindFxShaderStage.Fragment || !shader.Backend.Equals("d3d9", StringComparison.OrdinalIgnoreCase) || !shader.Format.Equals("d3d9-bytecode", StringComparison.OrdinalIgnoreCase) || !SupportsRenderEffectShaderProfile(shader.Stage, shader.Profile))
-            {
-                return false;
-            }
-
-            try
-            {
-                this.renderEffectPixelShader = CreatePixelShader(shader.Data.ToArray());
-                this.renderEffectPixelShaderDefinition = shader;
-                effectSamplers = ReadEffectSamplers(shader);
-                this.renderEffectPixelConstantOffsets = BuildRenderEffectConstantOffsets(shader);
-                Debug.Log(DebugType.Info, $"[D3D9] Loaded render-effect {this.renderEffectVertexShaderDefinition.Profile}/{shader.Profile} shaders from WindFX.");
-                return true;
-            }
-            catch (D3D9Exception)
-            {
-                return false;
+                if (shaders == null) pair.Dispose();
             }
         }
 
@@ -910,24 +876,6 @@ namespace WindEngine.Graphics.Direct3D9
                 foreach (var p in shader.Parameters)
                     if (p.Type == WindFxParameterType.Texture && p.Binding is >= 0 and < 16) samplers.Add((p.Name, p.Binding, p.Binding == 0));
             return samplers.ToArray();
-        }
-
-        private bool CanDrawRenderEffect()
-        {
-            return this.renderEffectVertexShader != null && this.renderEffectPixelShader != null && this.effectVertexDeclaration != null;
-        }
-
-        private void LogRenderEffectShaderUnavailable()
-        {
-            if (this.renderEffectShaderWarningLogged)
-            {
-                return;
-            }
-
-            this.renderEffectShaderWarningLogged = true;
-            Version vertexShaderVersion = this.device?.Capabilities.VertexShaderVersion ?? new Version(0, 0);
-            Version pixelShaderVersion = this.device?.Capabilities.PixelShaderVersion ?? new Version(0, 0);
-            Debug.Log(DebugType.Warn, $"[D3D9] Render-effect shaders are unavailable (VS {vertexShaderVersion}, PS {pixelShaderVersion}); using fallback rendering.");
         }
 
         internal D3D9Texture GetTexture(Image image)
@@ -1262,21 +1210,11 @@ namespace WindEngine.Graphics.Direct3D9
 
         private void DisposeShaderResources()
         {
-            DisposeRenderEffectShaders();
+            activeShaders = null;
+            foreach (var pair in renderEffectShaders.Values) pair.Dispose();
+            renderEffectShaders.Clear();
             this.effectVertexDeclaration?.Dispose();
             this.effectVertexDeclaration = null;
-        }
-
-        private void DisposeRenderEffectShaders()
-        {
-            this.renderEffectVertexShader?.Dispose();
-            this.renderEffectPixelShader?.Dispose();
-            this.renderEffectVertexShader = null;
-            this.renderEffectPixelShader = null;
-            this.renderEffectVertexShaderDefinition = null;
-            this.renderEffectPixelShaderDefinition = null;
-            this.renderEffectVertexConstantOffsets = [];
-            this.renderEffectPixelConstantOffsets = [];
         }
 
         private void EnsureScene()
@@ -1477,6 +1415,9 @@ namespace WindEngine.Graphics.Direct3D9
 
         private void Flush()
         {
+            if (RenderDevice.Programs.TakeRetired())
+                RenderEffectPrograms.Collect(renderEffectShaders, static key => key, static pair => pair.Dispose());
+
             if (this.vertexCount == 0)
             {
                 return;
@@ -1491,7 +1432,7 @@ namespace WindEngine.Graphics.Direct3D9
             if (primitiveCount > 0)
             {
                 ApplyBlendMode(this.currentDrawMode);
-                bool renderEffectActive = this.activeRenderEffectPass != null && this.currentContext == this.activeRenderEffectContext && CanDrawRenderEffect();
+                bool renderEffectActive = this.activeRenderEffectPass != null && this.currentContext == this.activeRenderEffectContext && activeShaders != null;
                 if (renderEffectActive)
                 {
                     DrawRenderEffectBatch(primitiveType, lines);
@@ -1533,7 +1474,7 @@ namespace WindEngine.Graphics.Direct3D9
             D3D9Texture texture = this.currentTexture ?? this.whitePixel.Texture;
             this.device.SetTexture(0, texture.Texture);
             this.device.SetTexture(1, texture.Texture);
-            foreach (var (name, slot, drawTexture) in effectSamplers)
+            foreach (var (name, slot, drawTexture) in activeShaders.Samplers)
             {
                 var extra = effectTextures != null && effectTextures.TryGetValue(name, out var image) ? GetTexture(image) :
                     drawTexture ? texture : this.whitePixel.Texture;
@@ -1550,8 +1491,8 @@ namespace WindEngine.Graphics.Direct3D9
                     device.SetSamplerState(slot, SamplerState.MipFilter, TextureFilter.None);
             }
             this.device.VertexDeclaration = this.effectVertexDeclaration;
-            this.device.VertexShader = this.renderEffectVertexShader;
-            this.device.PixelShader = this.renderEffectPixelShader;
+            this.device.VertexShader = activeShaders.Vertex;
+            this.device.PixelShader = activeShaders.Pixel;
             SetRenderEffectConstants(this.activeRenderEffectParameters);
             int effectVertexCount = lines ? this.vertexCount : this.indexCount;
             float viewportWidth = Math.Max(1, GetCurrentTargetWidth());
@@ -1570,15 +1511,15 @@ namespace WindEngine.Graphics.Direct3D9
                 this.device.SetStreamSource(0, this.dynamicPoolVertexBuffer, 0, sizeof(D3D9PoolVertex));
                 this.device.DrawPrimitives(primitiveType, startVertex, lines ? effectVertexCount / 2 : effectVertexCount / 3);
             }
-            foreach (var sampler in effectSamplers)
+            foreach (var sampler in activeShaders.Samplers)
                 if (sampler.Slot > 0) this.device.SetTexture(sampler.Slot, null);
             InvalidateBatchDeviceState();
         }
 
         private void SetRenderEffectConstants(in RenderEffectParameterSnapshot parameters)
         {
-            SetRenderEffectConstants(parameters, this.renderEffectVertexConstantOffsets, true);
-            SetRenderEffectConstants(parameters, this.renderEffectPixelConstantOffsets, false);
+            SetRenderEffectConstants(parameters, activeShaders.VertexOffsets, true);
+            SetRenderEffectConstants(parameters, activeShaders.PixelOffsets, false);
         }
 
         private static int[] BuildRenderEffectConstantOffsets(WindFxShader shader)

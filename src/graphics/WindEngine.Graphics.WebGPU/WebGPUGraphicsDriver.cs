@@ -21,7 +21,7 @@ namespace WindEngine.Graphics.WebGPU
         private readonly IWebGPUGraphicsHost host;
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, MouseCursorType Type, int Size), string> cursorCache = new();
         private readonly WebGPURenderDevice renderDevice;
-        private readonly Dictionary<RenderEffectPass, int> renderEffectPrograms = new();
+        private readonly Dictionary<RenderEffectProgram, int> renderEffectPrograms = new();
         private WebGPUVertex[] vertices = new WebGPUVertex[InitialVertexCapacity];
         private WebGPUDrawCommand[] drawCommands = new WebGPUDrawCommand[InitialCommandCapacity];
         private int vertexCount;
@@ -547,11 +547,16 @@ namespace WindEngine.Graphics.WebGPU
                 EnsureTextureAllocated(extra);
                 effectTargetIds[i] = extra.Id;
             }
-            if (!this.renderEffectPrograms.TryGetValue(pass, out this.activeRenderEffectProgram))
-            {
-                this.activeRenderEffectProgram = this.host.CreateRenderEffectProgram(pass.VertexShader.GetSourceText(), pass.VertexShader.EntryPoint, pass.PixelShader.GetSourceText(), pass.PixelShader.EntryPoint);
-                this.renderEffectPrograms.Add(pass, this.activeRenderEffectProgram);
-            }
+            activeRenderEffectProgram = renderEffectPrograms[pass.Program];
+        }
+
+        internal bool PrepareEffectProgram(RenderEffectPass pass)
+        {
+            if (renderEffectPrograms.ContainsKey(pass.Program)) return true;
+            int id = this.host.CreateRenderEffectProgram(pass.VertexShader.GetSourceText(), pass.VertexShader.EntryPoint, pass.PixelShader.GetSourceText(), pass.PixelShader.EntryPoint);
+            if (id <= 0) return false;
+            renderEffectPrograms.Add(pass.Program, id);
+            return true;
         }
 
         public void Dispose()
@@ -922,6 +927,7 @@ namespace WindEngine.Graphics.WebGPU
             {
                 this.vertexCount = 0;
                 this.batchStartVertex = 0;
+                CollectEffectPrograms();
                 return;
             }
 
@@ -934,6 +940,13 @@ namespace WindEngine.Graphics.WebGPU
             this.vertexCount = 0;
             this.drawCommandCount = 0;
             this.batchStartVertex = 0;
+            CollectEffectPrograms();
+        }
+
+        private void CollectEffectPrograms()
+        {
+            if (RenderDevice.Programs.TakeRetired())
+                RenderEffectPrograms.Collect(renderEffectPrograms, static key => key, host.DeleteRenderEffectProgram);
         }
 
         private void EnsureVertexCapacity(int additionalVertices)

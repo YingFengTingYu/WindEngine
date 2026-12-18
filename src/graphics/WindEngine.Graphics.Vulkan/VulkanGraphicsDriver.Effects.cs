@@ -7,18 +7,44 @@ namespace WindEngine.Graphics.Vulkan;
 public unsafe sealed partial class VulkanGraphicsDriver
 {
     private sealed record EffectDescriptors(ulong Set, ulong Pipeline, (uint Slot, bool Uniform)[] Bindings, bool HasUniform);
-    private readonly Dictionary<RenderEffectPass, EffectDescriptors> descriptorLayouts = new();
+    private readonly Dictionary<RenderEffectProgram, EffectDescriptors> descriptorLayouts = new();
+
+    private void CollectEffectPrograms()
+    {
+        if (!RenderDevice.Programs.TakeRetired()) return;
+        RenderEffectPrograms.Collect(screenRenderEffectPipelines, static k => k.Program, Retire);
+        RenderEffectPrograms.Collect(targetRenderEffectPipelines, static k => k.Program, Retire);
+        RenderEffectPrograms.Collect(multisampleEffectPipelines, static k => k.Program, Retire);
+        RenderEffectPrograms.Collect(descriptorLayouts, static k => k, layout =>
+        {
+            if (layout != null) DeferGpuRelease(() => DestroyEffectLayout(layout));
+        });
+
+        void Retire(RenderEffectPipelineSet set) => DeferGpuRelease(() => DestroyEffectPipelines(set));
+    }
+
+    private void DestroyEffectPipelines(RenderEffectPipelineSet set)
+    {
+        if (set.Triangles != 0) vk.VkDestroyPipeline(device, set.Triangles, null);
+        if (set.Lines != 0) vk.VkDestroyPipeline(device, set.Lines, null);
+    }
+
+    private void DestroyEffectLayout(EffectDescriptors layout)
+    {
+        vk.VkDestroyPipelineLayout(device, layout.Pipeline, null);
+        vk.VkDestroyDescriptorSetLayout(device, layout.Set, null);
+    }
 
     private EffectDescriptors EffectLayout(RenderEffectPass pass)
     {
-        if (descriptorLayouts.TryGetValue(pass, out var cached)) return cached;
+        if (descriptorLayouts.TryGetValue(pass.Program, out var cached)) return cached;
         Dictionary<uint, bool> resources = [];
         ReadBindings(pass.VertexShader.Data.Span, resources);
         ReadBindings(pass.PixelShader.Data.Span, resources);
         // Existing sprite textures already carry this descriptor set and dynamic uniform binding.
         if (resources.All(p => p.Key == (p.Value ? 1u : 0u)))
         {
-            descriptorLayouts.Add(pass, null);
+            descriptorLayouts.Add(pass.Program, null);
             return null;
         }
         var slots = resources.OrderBy(p => p.Key).Select(p => (Slot: p.Key, Uniform: p.Value)).ToArray();
@@ -36,7 +62,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             VkPipelineLayoutCreateInfo info = new() { SType = VkStructureType.PipelineLayoutCreateInfo, SetLayoutCount = 1, PSetLayouts = &set };
             VulkanNative.Check(vk.VkCreatePipelineLayout(device, &info, null, &pipeline), "vkCreatePipelineLayout(effect)");
             var result = new EffectDescriptors(set, pipeline, slots, slots.Any(p => p.Uniform));
-            descriptorLayouts.Add(pass, result);
+            descriptorLayouts.Add(pass.Program, result);
             return result;
         }
         catch

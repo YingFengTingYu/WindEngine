@@ -48,6 +48,7 @@
         <InternalsVisibleTo Include="WindEngine.Pack" />
         <InternalsVisibleTo Include="WindEngine.Testing" />
         <InternalsVisibleTo Include="WindEngine.FontSmoke" />
+        <InternalsVisibleTo Include="RenderEffectBlend" />
         <InternalsVisibleTo Include="WindEngine.Tests" />
         <InternalsVisibleTo Include="WindEngine.Graphics.Direct3D8" />
         <InternalsVisibleTo Include="WindEngine.Graphics.Direct3D9" />

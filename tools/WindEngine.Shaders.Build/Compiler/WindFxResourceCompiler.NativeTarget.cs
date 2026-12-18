@@ -1,4 +1,5 @@
 using Slangc.NET;
+using WindEngine.Shaders.Compiler;
 
 namespace WindEngine.Build.Shaders;
 
@@ -6,7 +7,7 @@ internal sealed partial class WindFxResourceCompiler
 {
     // Only targets with a native compilation step participate here. Built-in
     // Slang targets keep their original descriptors and source hashes.
-    private static readonly NativeTarget[] NativeTargets = [new GxmTarget(), new Deko3dTarget()];
+    private static readonly NativeTarget[] NativeTargets = [new GxmTarget(), new Deko3dTarget(), new D3D9Target(), new SdlGpuTarget()];
     internal NativeTarget? SelectedTarget { get; init; }
 
     internal static NativeTarget? SelectTarget(string? name)
@@ -16,8 +17,28 @@ internal sealed partial class WindFxResourceCompiler
             ?? throw new ArgumentException($"Unknown WindFX effect target '{name}'.", nameof(name));
     }
 
+    private static ShaderStage GraphicsStage(WindFxShaderStage stage) => stage switch
+    {
+        WindFxShaderStage.Vertex => ShaderStage.Vertex,
+        WindFxShaderStage.Fragment => ShaderStage.Fragment,
+        _ => throw new InvalidDataException("Expected a graphics stage.")
+    };
+
+    private static ShaderParameter[] ShaderParameters(WindFxSourceDescriptor descriptor) =>
+        descriptor.Parameters.Select(p => new ShaderParameter(p.Name, p.Type switch
+        {
+            WindFxParameterType.Float => ShaderParameterType.Float,
+            WindFxParameterType.Vector2 => ShaderParameterType.Vector2,
+            WindFxParameterType.Vector3 => ShaderParameterType.Vector3,
+            WindFxParameterType.Vector4 => ShaderParameterType.Vector4,
+            WindFxParameterType.Texture => ShaderParameterType.Texture,
+            WindFxParameterType.Int => ShaderParameterType.Int,
+            WindFxParameterType.Matrix4x4 => ShaderParameterType.Matrix4x4,
+            _ => ShaderParameterType.Other
+        })).ToArray();
+
     private static NativeTarget? CompilerFor(WindFxTargetDescriptor target) =>
-        NativeTargets.FirstOrDefault(t => t.MatchesCompiler(target.Compiler));
+        NativeTargets.FirstOrDefault(t => t.HandlesCompilation(target));
 
     internal abstract class NativeTarget(string backend, string format, string compiler, string slangTarget)
     {
@@ -30,11 +51,15 @@ internal sealed partial class WindFxResourceCompiler
         internal bool MatchesBackend(string name) => Backend.Equals(name, StringComparison.OrdinalIgnoreCase);
         internal bool MatchesCompiler(string name) => Compiler.Equals(name, StringComparison.OrdinalIgnoreCase);
 
+        internal virtual bool HandlesCompilation(WindFxTargetDescriptor target) => MatchesCompiler(target.Compiler);
+
         internal virtual WindFxTargetDescriptor DefaultDescriptor() => new()
         {
             Backend = Backend, Format = Format, Compiler = Compiler, CodeKind = WindFxShaderCodeKind.Binary
         };
 
+        internal virtual string? ResolveProfile(string profile, WindFxShaderStage stage) => profile;
+        internal virtual void SelectDescriptor(WindFxTargetDescriptor target) { }
         internal virtual WindFxTargetDescriptor? ComputeTarget(WindFxTargetDescriptor source) => null;
         internal abstract void Validate(WindFxTargetDescriptor target, WindFxSourceDescriptor descriptor);
         internal virtual bool HandlesCopies => false;
@@ -42,8 +67,17 @@ internal sealed partial class WindFxResourceCompiler
         internal abstract void ValidateBinary(ReadOnlySpan<byte> code, WindFxShaderStage stage, string file);
         internal abstract IReadOnlyList<WindFxShaderParameter> Reflect(SlangReflection reflection,
             IReadOnlyList<WindFxSourceParameter> parameters);
-        internal abstract byte[] Compile(byte[] input, WindFxShaderStage stage, WindFxSourceDescriptor descriptor,
-            ref string entryPoint);
+        internal abstract WindFxShader[] Compile(WindFxShader shader, WindFxSourceDescriptor descriptor, IReadOnlyList<WindFxShader> pass);
+
+        internal virtual void ValidateVariants(WindFxShader[] variants, string path)
+        {
+            foreach (var shader in variants)
+            {
+                if (!Format.Equals(shader.Format, StringComparison.OrdinalIgnoreCase) || shader.CodeKind != WindFxShaderCodeKind.Binary)
+                    throw new InvalidDataException($"Expected a binary {Backend}/{Format} shader in {path}.");
+                ValidateBinary(shader.Data.Span, shader.Stage, path);
+            }
+        }
 
         internal void ValidateDocument(WindFxDocument document, string path)
         {
@@ -53,16 +87,10 @@ internal sealed partial class WindFxResourceCompiler
                     ? [WindFxShaderStage.Compute] : [WindFxShaderStage.Vertex, WindFxShaderStage.Fragment];
                 foreach (var stage in stages)
                 {
-                    var variants = pass.Shaders.Where(s => s.Stage == stage && MatchesBackend(s.Backend)
-                        && Format.Equals(s.Format, StringComparison.OrdinalIgnoreCase) && s.CodeKind == WindFxShaderCodeKind.Binary);
-                    bool found = false;
-                    foreach (var shader in variants)
-                    {
-                        ValidateBinary(shader.Data.Span, stage, path);
-                        found = true;
-                    }
-                    if (!found)
+                    var variants = pass.Shaders.Where(s => s.Stage == stage && MatchesBackend(s.Backend)).ToArray();
+                    if (variants.Length == 0)
                         throw new InvalidDataException($"Missing {Backend} {stage} in {path} ({pass.Name}). Supply the Slang descriptor or rebuild the effect with a {Backend} target.");
+                    ValidateVariants(variants, path);
                 }
             }
         }

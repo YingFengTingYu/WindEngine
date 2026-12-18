@@ -129,9 +129,9 @@ GXM API 版本为 1。外部 GXP 使用 Shaders 下示例的 aPosition、aTexcoo
 
 ### 在 WindFX 中从 Slang 生成 GXP
 
-在 .windfx.json 的 Targets 添加 `{"Backend":"gxm","Format":"gxp","Compiler":"slang-gxp","CodeKind":"Binary"}`，两个阶段共用 Source。Windows x64 的 WindPack 使用随包的 Slang 输出 SPIR-V，然后由 C# 后端生成 USSE 指令、寄存器表、参数表和 GXP。已有的 copy 目标仍可用。无需单独安装 Vita 着色器编译器。格式和编码参考 [open-shacccg](https://github.com/frangarcj/open-shacccg/tree/26da8ebc44717147d002c60d4a80cd6604aace7f) 和 [Vita3K](https://github.com/Vita3K/Vita3K/tree/e37c806c4b9bbeab1de64a45f6bb462a5ba2d766/vita3k/shader)。
+在 .windfx.json 的 Targets 添加 `{"Backend":"gxm","Format":"gxp","Compiler":"slang-gxp","CodeKind":"Binary"}`，两个阶段共用 Source。Windows x64 的 WindPack 使用随包的 Slang 输出 SPIR-V，然后由独立的 [WindEngine.Shaders.Compiler GXM 后端](../../tools/WindEngine.Shaders.Compiler/Backends/Gxm) 生成 USSE 指令、寄存器表、参数表和 GXP。已有的 copy 目标仍可用。无需单独安装 Vita 着色器编译器。格式和编码参考 [open-shacccg](https://github.com/frangarcj/open-shacccg/tree/26da8ebc44717147d002c60d4a80cd6604aace7f) 和 [Vita3K](https://github.com/Vita3K/Vita3K/tree/e37c806c4b9bbeab1de64a45f6bb462a5ba2d766/vita3k/shader)。
 
-当前范围是精灵顶点和片元程序。按示例依次提供 float2 位置、float2 UV、float4 颜色。顶点输出位置、UV 和颜色。片元输出单一 float4。使用 F32 常量、向量、运算和比较、动态分支、循环以及二维采样。默认纹理在槽 0，wvp 保留给引擎。暂不支持计算、任意顶点布局、整数运算、非零显式 LOD 和寄存器溢出。遇到不支持的指令终止编译。已用下节样例验证两种片元程序，尚未验证实机。
+当前支持精灵顶点和片元程序。按示例依次提供 float2 位置、float2 UV、float4 颜色。顶点输出位置、UV 和颜色，片元输出单一 float4。支持 F32 标量和向量、float4x4、常见数学函数、比较、动态分支、循环和二维采样。`Int` 常量、类型转换和小整数计数使用 F32 运算，不提供完整的整数精度或溢出语义。三角函数通过范围归约和多项式求值，大角度会损失精度。默认纹理在槽 0，`wvp` 保留给引擎。不支持计算、任意顶点布局、非零显式 LOD 或寄存器溢出。遇到不支持的指令会终止编译。
 
 ### 着色器回归
 
@@ -141,6 +141,10 @@ dotnet run --project tests/VitaSlang -c Release -p:VitaVerify=exit "-p:Vita3KPat
 ```
 
 2026-12-17，第一条验证 copy 反向阶段、Slang 重复编译的确定性以及错误后端、非零 LOD、参数宽度的拒绝，生成 Sample.windfx。第二条在 portable Vulkan 1x、同步编译和表面同步下安装 WIND00004。首次只看到蓝色变化，原因是 COLOR0 需要四个浮点分量。改为 float4 后在 08:04:50 读回六点，按测试顺序为 ff0b0703、ff0a5064、ff0e2206、ff0a5064、ff38220c、ff0a1432，覆盖纹理坐标偏移、Gain 参数和带比较的动态循环，managed-exit 0。
+
+`./tests/VitaShaders/test-managed-gxm.ps1 -Vita3KPath $exe` 还会生成 [跨后端测试效果](../../tests/RenderEffectBlend/ManagedShaders.slang)，通过 `VitaShaderProbe` 仅在这次验证中将其装入 WIND00004。脚本验证矩阵、分支、循环变量交换、嵌套循环、取整、三角函数、光照数学和原有的纹理样例。Vita3K Vulkan 下已通过 30 项区域像素检查，尚未在实机验证。
+
+测试在一个目标的不同区域绘制后一次读回。在 Vita3K 中，反复清屏并逐帧读取同一个小离屏目标时，CPU 可能读到上一帧的颜色，而将该目标画到屏幕后的读回正常。请区分这两种读回路径。
 
 ### 嵌套循环和提前返回
 

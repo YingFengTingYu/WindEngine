@@ -121,6 +121,12 @@
             "CodeKind": "Source"
         },
         {
+            "Backend": "sdlgpu",
+            "Format": "spirv",
+            "Compiler": "slang-sdlgpu",
+            "CodeKind": "Binary"
+        },
+        {
             "Backend": "deko3d",
             "Format": "dksh",
             "Compiler": "slang-uam",

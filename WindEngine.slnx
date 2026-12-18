@@ -67,6 +67,7 @@
         <Project Path="tools/WindEngine.Mod.Build/WindEngine.Mod.Build.csproj" />
         <Project Path="tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj" />
         <Project Path="tools/WindEngine.Pack/WindEngine.Pack.csproj" />
+        <Project Path="tools/WindEngine.Shaders.Compiler/WindEngine.Shaders.Compiler.csproj" />
         <Project Path="tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj" />
         <Project Path="tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj" />
     </Folder>

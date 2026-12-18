@@ -169,11 +169,12 @@ namespace WindEngine.Build
                 }
             }
 
-            if (args.Length == 2 && args[0] == "shaders")
+            if (args is ["shaders", _] or ["shaders", _, "--backend", "sdlgpu"])
             {
                 try
                 {
-                    BasicShaderCompiler.Compile(args[1]);
+                    if (args.Length == 2) BasicShaderCompiler.Compile(args[1]);
+                    else BasicShaderCompiler.CompileSdlGpu(args[1]);
                     return 0;
                 }
                 catch (Exception error)
@@ -187,17 +188,18 @@ namespace WindEngine.Build
             {
                 try
                 {
-                    byte[] compiled = RenderEffectCompiler.CompileFile(args[1]);
+                    byte[] compiled = args switch
+                    {
+                        [_, _, _] or [_, _, _, "--deko3d-header", _] => RenderEffectCompiler.CompileFile(args[1]),
+                        [_, var input, _, "--effect-target", var effectTarget] => RenderEffectCompiler.CompileFile(input, effectTarget),
+                        _ => throw new ArgumentException("Unknown effect compiler option.")
+                    };
                     string output = Path.GetFullPath(args[2]);
                     Directory.CreateDirectory(Path.GetDirectoryName(output));
                     File.WriteAllBytes(output, compiled);
                     if (args.Length == 5 && args[3] == "--deko3d-header")
                     {
                         File.WriteAllBytes(args[4], RenderEffectCompiler.CreateDeko3dHeader(compiled));
-                    }
-                    else if (args.Length != 3)
-                    {
-                        throw new ArgumentException("Unknown effect compiler option.");
                     }
 
                     Console.WriteLine($"Compiled {output} ({compiled.Length} bytes)");
@@ -212,7 +214,9 @@ namespace WindEngine.Build
 
             if (args.Length < 3 || args[0] != "bundle")
             {
-                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d]");
+                Console.Error.WriteLine("windpack shaders <repository> [--backend sdlgpu]");
+                Console.Error.WriteLine("windpack effect <input.windfx.json> <output.windfx> [--effect-target gxm|deko3d|d3d9|sdlgpu | --deko3d-header <file>]");
+                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d|d3d9|sdlgpu]");
                 return 2;
             }
 

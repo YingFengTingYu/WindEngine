@@ -5,11 +5,13 @@ using WindEngine;
 
 internal static class ComputeReadback
 {
-    public static void Run(RenderContext context)
+    public static void Run(RenderContext context, string effectDirectory = null)
     {
         var compute = context.ComputeDevice ?? throw new NotSupportedException("This device has no compute support.");
-        using var shaderStream = typeof(ComputeReadback).Assembly.GetManifestResourceStream("Compute.windfx")
-            ?? throw new InvalidOperationException("Missing compute test shaders.");
+        using var shaderStream = effectDirectory == null
+            ? typeof(ComputeReadback).Assembly.GetManifestResourceStream("Compute.windfx")
+                ?? throw new InvalidOperationException("Missing compute test shaders.")
+            : File.OpenRead(Path.Combine(effectDirectory, "Compute.windfx"));
         using var bytes = new MemoryStream();
         shaderStream.CopyTo(bytes);
         var document = WindFxDocument.Read(bytes.ToArray());

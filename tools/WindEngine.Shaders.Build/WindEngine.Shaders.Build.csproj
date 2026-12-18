@@ -8,9 +8,13 @@
     <ItemGroup>
         <InternalsVisibleTo Include="WindEngine.Tests" />
         <InternalsVisibleTo Include="VitaShaders" />
+        <ProjectReference Include="../WindEngine.Shaders.Compiler/WindEngine.Shaders.Compiler.csproj" />
         <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
         <PackageReference Include="Microsoft.Direct3D.DXC" Version="1.9.2609.5" GeneratePathProperty="true" />
         <PackageReference Include="Slangc.NET" Version="2026.19.0" GeneratePathProperty="true" />
+        <!-- SDL shader conversion is a build-time tool. Only ship its Windows x64 native payload. -->
+        <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" GeneratePathProperty="true" PrivateAssets="all" ExcludeAssets="all" />
+        <PackageReference Include="SDL3-CS.Windows.Shadercross" Version="3.0.0.15" GeneratePathProperty="true" PrivateAssets="all" ExcludeAssets="all" />
         <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     </ItemGroup>
     <ItemGroup>
@@ -19,6 +23,7 @@
         <None Include="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
     </ItemGroup>
     <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+        <Content Include="$(Pkgppy_SDL3-CS)/runtimes/win-x64/native/SDL3.dll;$(PkgSDL3-CS_Windows_Shadercross)/runtimes/win-x64/native/SDL3_shadercross.dll;$(PkgSDL3-CS_Windows_Shadercross)/runtimes/win-x64/native/spirv-cross-c-shared.dll" Link="%(Filename)%(Extension)" Pack="true" PackagePath="tools/win-x64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <Content Include="$(PkgMicrosoft_Direct3D_DXC)/build/native/bin/x64/dxcompiler.dll;$(PkgMicrosoft_Direct3D_DXC)/build/native/bin/x64/dxil.dll" Link="%(Filename)%(Extension)" Pack="true" PackagePath="tools/win-x64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <Content Include="$(PkgSlangc_NET)/runtimes/win-x64/native/slang-glslang.dll" Link="slang-glslang.dll" Pack="true" PackagePath="tools/win-x64/slang-glslang.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>

@@ -1,0 +1,56 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct MeshState_std140
+{
+    float4 Row0;
+    float4 Row1;
+    float4 Row2;
+    float4 Row3;
+    float4 Tint;
+    float4 UvOffsetScale;
+    float4 Sampling;
+};
+
+struct main0_out
+{
+    float2 entryPointParam_instancedMain_TexCoord [[user(locn0)]];
+    float4 entryPointParam_instancedMain_Color [[user(locn1)]];
+    float3 entryPointParam_instancedMain_Emission [[user(locn2)]];
+    float4 gl_Position [[position]];
+};
+
+struct main0_in
+{
+    float3 input_Position [[attribute(0)]];
+    float2 input_TexCoord [[attribute(1)]];
+    float4 input_Color [[attribute(2)]];
+    float3 input_Additive [[attribute(3)]];
+    float4 world_Row0 [[attribute(4)]];
+    float4 world_Row1 [[attribute(5)]];
+    float4 world_Row2 [[attribute(6)]];
+    float4 world_Row3 [[attribute(7)]];
+};
+
+vertex main0_out main0(main0_in in [[stage_in]], constant MeshState_std140& State [[buffer(0)]])
+{
+    main0_out out = {};
+    float3 _62 = (((in.world_Row0.xyz * in.input_Position.x) + (in.world_Row1.xyz * in.input_Position.y)) + (in.world_Row2.xyz * in.input_Position.z)) + in.world_Row3.xyz;
+    bool _83 = State.Tint.w <= (-1.0);
+    float _89;
+    if (_83)
+    {
+        _89 = (-1.0) - State.Tint.w;
+    }
+    else
+    {
+        _89 = State.Tint.w;
+    }
+    out.gl_Position = (((State.Row0 * _62.x) + (State.Row1 * _62.y)) + (State.Row2 * _62.z)) + State.Row3;
+    out.entryPointParam_instancedMain_TexCoord = in.input_TexCoord;
+    out.entryPointParam_instancedMain_Color = in.input_Color * float4(State.Tint.xyz, _89);
+    out.entryPointParam_instancedMain_Emission = select(float3(0.0), in.input_Additive, bool3(_83));
+    return out;
+}

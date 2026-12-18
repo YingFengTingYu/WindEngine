@@ -16,6 +16,7 @@
     { "Backend": "webgpu", "Format": "wgsl", "Target": "wgsl", "CodeKind": "Source" },
     { "Backend": "opengl", "Format": "glsl", "Target": "glsl", "CodeKind": "Source" },
     { "Backend": "opengles", "Format": "glsl-es", "Target": "glsl", "CodeKind": "Source" },
+    { "Backend": "sdlgpu", "Format": "spirv", "Compiler": "slang-sdlgpu", "CodeKind": "Binary" },
     { "Backend": "deko3d", "Format": "dksh", "Compiler": "slang-uam", "Profile": "maxwell", "CodeKind": "Binary" }
   ]
 }

@@ -1,0 +1,57 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct _Array_std140_vector_float_4_1024
+{
+    float4 data[1024];
+};
+
+struct SkinPalette_std140
+{
+    _Array_std140_vector_float_4_1024 Rows;
+};
+
+struct MeshState_std140
+{
+    float4 Row0;
+    float4 Row1;
+    float4 Row2;
+    float4 Row3;
+    float4 Tint;
+    float4 UvOffsetScale;
+    float4 Sampling;
+};
+
+struct main0_out
+{
+    float2 entryPointParam_main_TexCoord [[user(locn0)]];
+    float4 entryPointParam_main_Color [[user(locn1)]];
+    float3 entryPointParam_main_Emission [[user(locn2)]];
+    float4 gl_Position [[position]];
+};
+
+struct main0_in
+{
+    float3 input_Position [[attribute(0)]];
+    float2 input_TexCoord [[attribute(1)]];
+    float4 input_Color [[attribute(2)]];
+    uint4 input_Joints [[attribute(3)]];
+    float4 input_Weights [[attribute(4)]];
+};
+
+vertex main0_out main0(main0_in in [[stage_in]], constant MeshState_std140& State [[buffer(0)]], constant SkinPalette_std140& Palette [[buffer(1)]])
+{
+    main0_out out = {};
+    uint _54 = in.input_Joints.x * 4u;
+    uint _83 = in.input_Joints.y * 4u;
+    uint _109 = in.input_Joints.z * 4u;
+    uint _135 = in.input_Joints.w * 4u;
+    float3 p = (((((((Palette.Rows.data[_54].xyz * in.input_Position.x) + (Palette.Rows.data[_54 + 1u].xyz * in.input_Position.y)) + (Palette.Rows.data[_54 + 2u].xyz * in.input_Position.z)) + Palette.Rows.data[_54 + 3u].xyz) * in.input_Weights.x) + (((((Palette.Rows.data[_83].xyz * in.input_Position.x) + (Palette.Rows.data[_83 + 1u].xyz * in.input_Position.y)) + (Palette.Rows.data[_83 + 2u].xyz * in.input_Position.z)) + Palette.Rows.data[_83 + 3u].xyz) * in.input_Weights.y)) + (((((Palette.Rows.data[_109].xyz * in.input_Position.x) + (Palette.Rows.data[_109 + 1u].xyz * in.input_Position.y)) + (Palette.Rows.data[_109 + 2u].xyz * in.input_Position.z)) + Palette.Rows.data[_109 + 3u].xyz) * in.input_Weights.z)) + (((((Palette.Rows.data[_135].xyz * in.input_Position.x) + (Palette.Rows.data[_135 + 1u].xyz * in.input_Position.y)) + (Palette.Rows.data[_135 + 2u].xyz * in.input_Position.z)) + Palette.Rows.data[_135 + 3u].xyz) * in.input_Weights.w);
+    out.gl_Position = (((State.Row0 * p.x) + (State.Row1 * p.y)) + (State.Row2 * p.z)) + State.Row3;
+    out.entryPointParam_main_TexCoord = in.input_TexCoord;
+    out.entryPointParam_main_Color = in.input_Color * State.Tint;
+    out.entryPointParam_main_Emission = float3(0.0);
+    return out;
+}

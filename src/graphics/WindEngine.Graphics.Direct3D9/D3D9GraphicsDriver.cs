@@ -168,7 +168,8 @@ namespace WindEngine.Graphics.Direct3D9
             Capabilities capabilities = this.device.Capabilities;
             if (stage == WindFxShaderStage.Vertex)
             {
-                return profile.Equals("vs_2_0", StringComparison.OrdinalIgnoreCase) && capabilities.VertexShaderVersion.Major >= 2;
+                return (profile.Equals("vs_2_0", StringComparison.OrdinalIgnoreCase) && capabilities.VertexShaderVersion.Major >= 2)
+                    || (profile.Equals("vs_3_0", StringComparison.OrdinalIgnoreCase) && capabilities.VertexShaderVersion.Major >= 3);
             }
 
             if (stage != WindFxShaderStage.Fragment || capabilities.PixelShaderVersion.Major < 2)
@@ -176,7 +177,7 @@ namespace WindEngine.Graphics.Direct3D9
                 return false;
             }
 
-            return profile.Equals("ps_2_a", StringComparison.OrdinalIgnoreCase) || profile.Equals("ps_2_b", StringComparison.OrdinalIgnoreCase) || (profile.Equals("ps_3_0", StringComparison.OrdinalIgnoreCase) && capabilities.PixelShaderVersion.Major >= 3);
+            return profile.Equals("ps_2_0", StringComparison.OrdinalIgnoreCase) || profile.Equals("ps_2_a", StringComparison.OrdinalIgnoreCase) || profile.Equals("ps_2_b", StringComparison.OrdinalIgnoreCase) || (profile.Equals("ps_3_0", StringComparison.OrdinalIgnoreCase) && capabilities.PixelShaderVersion.Major >= 3);
         }
 
 

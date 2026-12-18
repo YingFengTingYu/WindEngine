@@ -1,6 +1,7 @@
 using System.Text;
 using Slangc.NET;
 using Vortice.D3DCompiler;
+using WindEngine.Build.Shaders;
 
 namespace WindEngine.Build
 {
@@ -80,6 +81,30 @@ namespace WindEngine.Build
             {
                 byte[] effect = RenderEffectCompiler.CompileFile(Path.Combine(deko, shader + ".windfx.json"));
                 File.WriteAllBytes(Path.Combine(deko, shader + ".h"), RenderEffectCompiler.CreateDeko3dHeader(effect));
+            }
+
+            CompileSdlGpu(repository);
+        }
+
+        public static void CompileSdlGpu(string repository)
+        {
+            NativeShaderLibraries.EnsureShaderCross();
+            string directory = Path.Combine(Path.GetFullPath(repository), "src/graphics/WindEngine.Graphics.SDLGPU/Shaders");
+            foreach (string name in new[] { "Batch.vert", "Batch.frag", "Mesh.vert", "Mesh.frag", "SkinnedMesh.vert", "InstancedMesh.vert" })
+            {
+                bool instanced = name == "InstancedMesh.vert";
+                string source = File.ReadAllText(Path.Combine(directory, (instanced ? "Mesh.vert" : name) + ".slang"));
+                bool vertex = name.EndsWith(".vert", StringComparison.Ordinal);
+                byte[] spirv = SlangCompiler.Compile(source, ["-lang", "slang", "-entry", instanced ? "instancedMain" : "main",
+                    "-stage", vertex ? "vertex" : "fragment", "-target", "spirv", "-profile", "spirv_1_0", "-matrix-layout-row-major", "-O3"]);
+                var converted = SdlShaderCross.Convert(spirv, "main", vertex ? WindFxShaderStage.Vertex : WindFxShaderStage.Fragment);
+                if (converted.MetalEntry != "main0")
+                    throw new InvalidDataException($"Unexpected Metal entry point '{converted.MetalEntry}' in {name}.");
+
+                string path = Path.Combine(directory, name);
+                File.WriteAllBytes(path + ".spv", spirv);
+                File.WriteAllBytes(path + ".dxil", converted.Dxil);
+                File.WriteAllBytes(path + ".msl", converted.Msl);
             }
         }
     }

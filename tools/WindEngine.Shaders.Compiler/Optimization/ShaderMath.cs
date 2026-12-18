@@ -1,0 +1,152 @@
+namespace WindEngine.Shaders.Compiler
+{
+    // Values match USSE VCOMP op2. DX9 maps these to scalar RCP/RSQ/LOG/EXP.
+    internal enum ScalarOp { Reciprocal, InverseSqrt, Log2, Exp2 }
+
+    // Express GLSL.std.450 operations in terms of the small vector instruction
+    // set available on both legacy targets. Backends own selection and swizzles.
+    internal abstract class ShaderMath<T> where T : struct
+    {
+        protected abstract T Literal(int bits);
+        protected abstract T[] Scalar(ScalarOp op, T[] value);
+        protected abstract T[] Abs(T[] x);
+        protected abstract T[] Frac(T[] x);
+        protected abstract T[] Add(T[] x, T[] y);
+        protected abstract T[] Sub(T[] x, T[] y);
+        protected abstract T[] Mul(T[] x, T[] y);
+        protected abstract T[] Min(T[] x, T[] y);
+        protected abstract T[] Max(T[] x, T[] y);
+        protected abstract T[] Dot(T[] x, T[] y);
+        protected abstract T[] Compare(Op op, T[] x, T[] y);
+        protected abstract T[] Select(T[] condition, T[] yes, T[] no);
+        protected virtual T[] Mad(T[] x, T[] y, T[] z) => Add(Mul(x, y), z);
+
+        private T[] Constant(float value, int count = 1) =>
+            Enumerable.Repeat(Literal(BitConverter.SingleToInt32Bits(value)), count).ToArray();
+        private T[] Negate(T[] x) => Sub(Constant(0), x);
+        private T[] Floor(T[] x) => Sub(x, Frac(x));
+        private T[] Clamp(T[] x, T[] low, T[] high) => Min(Max(x, low), high);
+        private T[] Sqrt(T[] x) => Scalar(ScalarOp.Reciprocal, Scalar(ScalarOp.InverseSqrt, x));
+        private T[] Length(T[] x) => x.Length == 1 ? Abs(x) : Sqrt(Dot(x, x));
+
+        internal T[] Truncate(T[] x, bool signed)
+        {
+            if (!signed)
+            {
+                return Floor(x);
+            }
+
+            T[] result = Floor(Abs(x));
+            return Select(Compare(Op.FOrdLessThan, x, Constant(0, x.Length)), Negate(result), result);
+        }
+
+        internal T[] Remainder(T[] x, T[] y, bool signed)
+        {
+            T[] quotient = Mul(x, Scalar(ScalarOp.Reciprocal, y));
+            return Sub(x, Mul(y, Truncate(quotient, signed)));
+        }
+
+        // Fold a periodic input to [-pi/2, pi/2]. The odd ninth-degree Taylor
+        // polynomial has a truncation error below 4e-6 on this interval. As on
+        // the GPU, the phase loses precision for very large float arguments.
+        private T[] Sin(T[] angle, bool cosine)
+        {
+            T[] phase = Frac(Mad(angle, Constant(1 / MathF.Tau), Constant(cosine ? 0.5f : 0.25f)));
+            T[] x = Mad(Abs(Sub(phase, Constant(0.5f))), Constant(-MathF.Tau), Constant(MathF.PI / 2));
+            T[] x2 = Mul(x, x);
+            T[] p = Mad(x2, Constant(1f / 362880), Constant(-1f / 5040));
+            p = Mad(x2, p, Constant(1f / 120));
+            p = Mad(x2, p, Constant(-1f / 6));
+            return Mul(x, Mad(x2, p, Constant(1)));
+        }
+
+        private T[] Sign(T[] x)
+        {
+            T[] zero = Constant(0, x.Length);
+            return Sub(Compare(Op.FOrdGreaterThan, x, zero), Compare(Op.FOrdLessThan, x, zero));
+        }
+
+        private T[] SmoothStep(T[] low, T[] high, T[] x)
+        {
+            T[] t = Clamp(Mul(Sub(x, low), Scalar(ScalarOp.Reciprocal, Sub(high, low))), Constant(0), Constant(1));
+            return Mul(Mul(t, t), Mad(Constant(-2), t, Constant(3)));
+        }
+
+        private T[] Cross(T[] x, T[] y)
+        {
+            if (x.Length != 3 || y.Length != 3)
+            {
+                throw new InvalidDataException("Cross requires two float3 vectors.");
+            }
+
+            T[] Rotate(T[] v) => [v[1], v[2], v[0]];
+            return Rotate(Sub(Mul(x, Rotate(y)), Mul(Rotate(x), y)));
+        }
+
+        private T[] Refract(T[] incident, T[] normal, T[] eta)
+        {
+            T[] n = Dot(normal, incident);
+            T[] k = Sub(Constant(1), Mul(Mul(eta, eta), Sub(Constant(1), Mul(n, n))));
+            T[] scale = Mad(eta, n, Sqrt(Max(Constant(0), k)));
+            T[] result = Sub(Mul(eta, incident), Mul(scale, normal));
+            return Select(Compare(Op.FOrdLessThan, k, Constant(0)), Constant(0, result.Length), result);
+        }
+
+        internal T[] Intrinsic(int[] args, ShaderValues<T> values)
+        {
+            var op = (GlslOp)args[3];
+            int operands = op switch
+            {
+                GlslOp.FClamp or GlslOp.SClamp or GlslOp.UClamp or GlslOp.FMix or GlslOp.Fma or
+                GlslOp.SmoothStep or GlslOp.FaceForward or GlslOp.Refract => 3,
+                GlslOp.FMin or GlslOp.SMin or GlslOp.UMin or GlslOp.FMax or GlslOp.SMax or GlslOp.UMax or
+                GlslOp.Pow or GlslOp.Step or GlslOp.Distance or GlslOp.Cross or GlslOp.Reflect => 2,
+                _ => 1
+            };
+            if (args.Length != 4 + operands)
+            {
+                throw new InvalidDataException($"Unsupported or malformed GLSL.std.450 operation {op}.");
+            }
+
+            T[] x = values[args[4]];
+            T[] Y() => values[args[5]];
+            T[] Z() => values[args[6]];
+            return op switch
+            {
+                GlslOp.Trunc => Truncate(x, true),
+                GlslOp.FAbs or GlslOp.SAbs => Abs(x),
+                GlslOp.FSign or GlslOp.SSign => Sign(x),
+                GlslOp.Floor => Floor(x),
+                GlslOp.Ceil => Add(x, Frac(Negate(x))),
+                GlslOp.Fract => Frac(x),
+                GlslOp.Radians => Mul(x, Constant(MathF.PI / 180)),
+                GlslOp.Degrees => Mul(x, Constant(180 / MathF.PI)),
+                GlslOp.Sin => Sin(x, false),
+                GlslOp.Cos => Sin(x, true),
+                GlslOp.Tan => Mul(Sin(x, false), Scalar(ScalarOp.Reciprocal, Sin(x, true))),
+                GlslOp.Pow => Scalar(ScalarOp.Exp2, Mul(Scalar(ScalarOp.Log2, x), Y())),
+                GlslOp.Exp => Scalar(ScalarOp.Exp2, Mul(x, Constant(1 / MathF.Log(2)))),
+                GlslOp.Log => Mul(Scalar(ScalarOp.Log2, x), Constant(MathF.Log(2))),
+                GlslOp.Exp2 => Scalar(ScalarOp.Exp2, x),
+                GlslOp.Log2 => Scalar(ScalarOp.Log2, x),
+                GlslOp.Sqrt => Sqrt(x),
+                GlslOp.InverseSqrt => Scalar(ScalarOp.InverseSqrt, x),
+                GlslOp.FMin or GlslOp.SMin or GlslOp.UMin => Min(x, Y()),
+                GlslOp.FMax or GlslOp.SMax or GlslOp.UMax => Max(x, Y()),
+                GlslOp.FClamp or GlslOp.SClamp or GlslOp.UClamp => Clamp(x, Y(), Z()),
+                GlslOp.FMix => Mad(Sub(Y(), x), Z(), x),
+                GlslOp.Fma => Mad(x, Y(), Z()),
+                GlslOp.Step => Compare(Op.FOrdGreaterThanEqual, Y(), x),
+                GlslOp.SmoothStep => SmoothStep(x, Y(), Z()),
+                GlslOp.Length => Length(x),
+                GlslOp.Distance => Length(Sub(x, Y())),
+                GlslOp.Cross => Cross(x, Y()),
+                GlslOp.Normalize => Mul(x, Scalar(ScalarOp.InverseSqrt, Dot(x, x))),
+                GlslOp.FaceForward => Select(Compare(Op.FOrdLessThan, Dot(Z(), Y()), Constant(0)), x, Negate(x)),
+                GlslOp.Reflect => Sub(x, Mul(Mul(Constant(2), Dot(Y(), x)), Y())),
+                GlslOp.Refract => Refract(x, Y(), Z()),
+                _ => throw new InvalidDataException($"Unsupported GLSL.std.450 operation {op}.")
+            };
+        }
+    }
+}

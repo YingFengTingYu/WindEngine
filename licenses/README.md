@@ -23,7 +23,8 @@
 | WindEngine.Mod.Build | Mono.Cecil |
 | WindEngine.Mod.Lua | 内嵌的 LuaCSharp 运行时，以及其中的 Cysharp 和 .NET Foundation 源码声明 |
 | WindEngine.Mod.JavaScript | Jint、Acornima |
-| WindEngine.Shaders.Build | DXC、Slang、glslang/SPIR-V 组件、HLSLcc、UAM、Vortice、SharpGen |
+| WindEngine.Shaders.Compiler | GXM 后端参考的 open-shacccg |
+| WindEngine.Shaders.Build | SDL3、SDL_shadercross、DXC、Slang、glslang/SPIR-V 组件、HLSLcc、UAM、Vortice、SharpGen |
 
 `WindEngine.Pack` 和 `WindEngine.Build` 随包复制完整打包器及依赖 DLL，因此显式包含对应组件的声明。它们是独立工具载荷，与普通库的依赖关系不同。
 

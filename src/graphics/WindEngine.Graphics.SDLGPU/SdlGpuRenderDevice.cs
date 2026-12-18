@@ -25,11 +25,16 @@ namespace WindEngine.Graphics.SDLGPU
         private Image[] slots = [];
 
         public override bool SupportsRenderEffects => true;
-        public override string RenderEffectBackend => "vulkan";
+        public override string RenderEffectBackend => "sdlgpu";
         public override uint RenderEffectApiVersion => 100;
 
-        protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage) =>
-            shader.Format.Equals("spirv", StringComparison.OrdinalIgnoreCase) ? base.ScoreRenderEffectShader(shader, stage) : -1;
+        protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
+        {
+            if (shader.Stage != stage || !MatchesRenderEffectApiVersion(shader)) return -1;
+            if (driver.Shaders.Matches(shader)) return 300;
+            return MatchesRenderEffectBackend(shader.Backend, "vulkan") && shader.CodeKind == WindFxShaderCodeKind.Binary &&
+                shader.Format.Equals("spirv", StringComparison.OrdinalIgnoreCase) ? 200 : -1;
+        }
 
         internal void Begin(Transform2D? camera)
         {
@@ -182,14 +187,16 @@ namespace WindEngine.Graphics.SDLGPU
                     int slot = fragment.Slots[i];
                     textures[i] = driver.Sample(slot < slots.Length ? slots[slot] : null);
                 }
-                RenderEffectParameterSnapshot snapshot = constants;
+                RenderEffectParameterSnapshot snapshot;
                 if (vertex.Uniforms != 0)
                 {
+                    vertex.Pack(in constants, out snapshot);
                     SDL_PushGPUVertexUniformData(driver.Commands, 0, (nint)(&snapshot), (uint)sizeof(RenderEffectParameterSnapshot));
                 }
 
                 if (fragment.Uniforms != 0)
                 {
+                    fragment.Pack(in constants, out snapshot);
                     SDL_PushGPUFragmentUniformData(driver.Commands, 0, (nint)(&snapshot), (uint)sizeof(RenderEffectParameterSnapshot));
                 }
 

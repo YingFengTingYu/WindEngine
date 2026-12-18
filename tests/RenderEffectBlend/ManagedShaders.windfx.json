@@ -1,0 +1,34 @@
+{
+    "Name": "ManagedShaders",
+    "Source": "ManagedShaders.slang",
+    "Parameters": [
+        {"Name":"Strength","Type":"Float"},
+        {"Name":"Transform","Type":"Matrix4x4"},
+        {"Name":"Bias","Type":"Vector2"},
+        {"Name":"Iterations","Type":"Int"}
+    ],
+    "Techniques": [
+        {"Name":"Default","Passes":[{"Name":"Left","VertexEntry":"VSMain","FragmentEntry":"PSLeft"}]},
+        {"Name":"Right","Passes":[{"Name":"Right","VertexEntry":"VSMain","FragmentEntry":"PSRight"}]},
+        {"Name":"Index","Passes":[{"Name":"Index","VertexEntry":"VSMain","FragmentEntry":"PSIndex"}]},
+        {"Name":"Branch","Passes":[{"Name":"Branch","VertexEntry":"VSMain","FragmentEntry":"PSBranch"}]},
+        {"Name":"Returns","Passes":[{"Name":"Returns","VertexEntry":"VSMain","FragmentEntry":"PSReturns"}]},
+        {"Name":"IntLoop","Passes":[{"Name":"IntLoop","VertexEntry":"VSMain","FragmentEntry":"PSIntLoop"}]},
+        {"Name":"Swap","Passes":[{"Name":"Swap","VertexEntry":"VSMain","FragmentEntry":"PSSwap"}]},
+        {"Name":"Truncate","Passes":[{"Name":"Truncate","VertexEntry":"VSMain","FragmentEntry":"PSTruncate"}]},
+        {"Name":"Trig","Passes":[{"Name":"Trig","VertexEntry":"VSMain","FragmentEntry":"PSTrig"}]},
+        {"Name":"Remainder","Passes":[{"Name":"Remainder","VertexEntry":"VSMain","FragmentEntry":"PSRemainder"}]},
+        {"Name":"Roots","Passes":[{"Name":"Roots","VertexEntry":"VSMain","FragmentEntry":"PSRoots"}]},
+        {"Name":"Exponents","Passes":[{"Name":"Exponents","VertexEntry":"VSMain","FragmentEntry":"PSExponents"}]},
+        {"Name":"Vector","Passes":[{"Name":"Vector","VertexEntry":"VSMain","FragmentEntry":"PSVector"}]},
+        {"Name":"Ramp","Passes":[{"Name":"Ramp","VertexEntry":"VSMain","FragmentEntry":"PSRamp"}]},
+        {"Name":"Normal","Passes":[{"Name":"Normal","VertexEntry":"VSMain","FragmentEntry":"PSNormal"}]},
+        {"Name":"Optics","Passes":[{"Name":"Optics","VertexEntry":"VSMain","FragmentEntry":"PSOptics"}]},
+        {"Name":"Nested","Passes":[{"Name":"Nested","VertexEntry":"VSMain","FragmentEntry":"PSNested"}]},
+        {"Name":"Vertex","Passes":[{"Name":"Vertex","VertexEntry":"VSMatrix","FragmentEntry":"PSVertex"}]}
+    ],
+    "Targets": [
+        {"Backend":"d3d9","Format":"d3d9-bytecode","Compiler":"slang-d3d9-managed","CodeKind":"Binary","Profile":"vs_3_0"},
+        {"Backend":"d3d9","Format":"d3d9-bytecode","Compiler":"slang-d3d9-managed","CodeKind":"Binary","Profile":"ps_3_0"}
+    ]
+}

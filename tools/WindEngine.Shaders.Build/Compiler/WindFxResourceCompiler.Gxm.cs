@@ -1,5 +1,5 @@
 using Slangc.NET;
-using System.Buffers.Binary;
+using WindEngine.Shaders.Compiler.Gxm;
 
 namespace WindEngine.Build.Shaders;
 
@@ -32,8 +32,8 @@ internal sealed partial class WindFxResourceCompiler
         internal override IReadOnlyList<WindFxShaderParameter> Reflect(SlangReflection reflection,
             IReadOnlyList<WindFxSourceParameter> parameters) => [];
 
-        internal override byte[] Compile(byte[] input, WindFxShaderStage stage, WindFxSourceDescriptor descriptor,
-            ref string entryPoint) => GxpCompiler.Compile(input, stage, descriptor.Parameters);
+        internal override WindFxShader[] Compile(WindFxShader shader, WindFxSourceDescriptor descriptor, IReadOnlyList<WindFxShader> pass) =>
+            [shader with { Data = GxpCompiler.Compile(shader.Data.Span, GraphicsStage(shader.Stage), ShaderParameters(descriptor)) }];
 
         // Each GXP contains a single stage and entry point. A multi-pass resource
         // can share the vertex stage and select fragment binaries by entry name.
@@ -48,13 +48,7 @@ internal sealed partial class WindFxResourceCompiler
         internal override void ValidateBinary(ReadOnlySpan<byte> code, WindFxShaderStage stage, string file)
         {
             if (stage == WindFxShaderStage.Compute) throw new InvalidDataException("GXM does not support compute passes.");
-            if (code.Length < 128 || !code.StartsWith("GXP\0"u8))
-                throw new InvalidDataException($"Invalid GXP header in {file}");
-            uint size = BinaryPrimitives.ReadUInt32LittleEndian(code[GxpCompiler.Header.Size..]);
-            if (size < 128 || size > code.Length || code.Length - size > 3)
-                throw new InvalidDataException($"Invalid GXP length in {file}");
-            if (((code[GxpCompiler.Header.Flags] & 1) != 0) != (stage == WindFxShaderStage.Fragment))
-                throw new InvalidDataException($"Wrong GXP stage for {stage} in {file}");
+            GxpCompiler.ValidateBinary(code, GraphicsStage(stage), file);
         }
     }
 }

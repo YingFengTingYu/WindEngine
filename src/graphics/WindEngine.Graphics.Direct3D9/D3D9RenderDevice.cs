@@ -39,10 +39,10 @@ namespace WindEngine.Graphics.Direct3D9
 
             return shader.Profile.ToLowerInvariant() switch
             {
-                "ps_3_0" => 430,
+                "ps_3_0" or "vs_3_0" => 430,
                 "ps_2_a" => 420,
                 "ps_2_b" => 410,
-                "vs_2_0" => 400,
+                "vs_2_0" or "ps_2_0" => 400,
                 _ => -1
             };
         }

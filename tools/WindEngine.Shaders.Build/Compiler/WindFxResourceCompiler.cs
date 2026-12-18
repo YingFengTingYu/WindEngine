@@ -45,10 +45,12 @@ namespace WindEngine.Build.Shaders
             }
 
             WindFxSourceDescriptor descriptor = ReadDescriptor(descriptorPath, out _);
-            if (descriptor.Targets.Any(t => !t.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase)))
-                NativeShaderLibraries.EnsureLoaded();
+            var sourceTargets = descriptor.Targets.Where(t => !t.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (sourceTargets.Length != 0)
+                NativeShaderLibraries.EnsureLoaded(requireDxc: sourceTargets.Any(t => CompilerFor(t)?.SlangTarget != "spirv"));
             ValidateDescriptor(descriptor, descriptorPath);
             string descriptorDirectory = GetParentPath(descriptorPath);
+            Dictionary<string, SlangSource> sources = new(StringComparer.OrdinalIgnoreCase);
             List<WindFxTechnique> techniques = [];
             foreach (WindFxTechniqueDescriptor techniqueDescriptor in descriptor.Techniques)
             {
@@ -56,9 +58,13 @@ namespace WindEngine.Build.Shaders
                 foreach (WindFxPassDescriptor passDescriptor in techniqueDescriptor.Passes)
                 {
                     string sourceName = string.IsNullOrWhiteSpace(passDescriptor.Source) ? descriptor.Source : passDescriptor.Source;
-                    bool needsSlang = descriptor.Targets.Any(target => !target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase));
+                    bool needsSlang = sourceTargets.Length != 0;
                     string sourcePath = needsSlang || !string.IsNullOrWhiteSpace(sourceName) ? ResolvePath(descriptorDirectory, sourceName) : string.Empty;
-                    string sourceText = string.IsNullOrEmpty(sourcePath) ? string.Empty : ReadAllText(sourcePath);
+                    if (!sources.TryGetValue(sourcePath, out var source))
+                    {
+                        string text = string.IsNullOrEmpty(sourcePath) ? string.Empty : ReadAllText(sourcePath);
+                        sources.Add(sourcePath, source = new SlangSource(sourcePath, text));
+                    }
                     List<WindFxShader> shaders = [];
                     foreach (WindFxTargetDescriptor target in descriptor.Targets)
                     {
@@ -67,12 +73,12 @@ namespace WindEngine.Build.Shaders
                             if (CreateComputeTarget(target) is { } computeTarget &&
                                 !shaders.Any(shader => shader.Backend.Equals(computeTarget.Backend, StringComparison.OrdinalIgnoreCase) &&
                                     shader.MinimumApiVersion == computeTarget.MinimumApiVersion && shader.MaximumApiVersion == computeTarget.MaximumApiVersion))
-                                AddShaderVariant(shaders, descriptor, passDescriptor, computeTarget, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Compute);
+                                AddShaderVariant(shaders, descriptor, passDescriptor, computeTarget, descriptorDirectory, source, WindFxShaderStage.Compute);
                         }
                         else
                         {
-                            AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Vertex);
-                            AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, sourcePath, sourceText, WindFxShaderStage.Fragment);
+                            AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, source, WindFxShaderStage.Vertex);
+                            AddShaderVariant(shaders, descriptor, passDescriptor, target, descriptorDirectory, source, WindFxShaderStage.Fragment);
                         }
                     }
                     if (passDescriptor.IsCompute && shaders.Count == 0)
@@ -139,8 +145,30 @@ namespace WindEngine.Build.Shaders
             };
         }
 
-        private void AddShaderVariant(List<WindFxShader> shaders, WindFxSourceDescriptor descriptor, WindFxPassDescriptor pass, WindFxTargetDescriptor target, string descriptorDirectory, string sourcePath, string sourceText, WindFxShaderStage stage)
+        // Scope the cache to one descriptor build. Multiple passes can share a
+        // vertex entry, and several targets can consume identical SPIR-V. Always
+        // include ordered arguments (entry, stage, profile, defines, includes).
+        internal sealed class SlangSource(string path, string text)
         {
+            internal string Path => path;
+            internal string Text => text;
+            private readonly Dictionary<string, (byte[] Data, SlangReflection Reflection)> variants = new(StringComparer.Ordinal);
+
+            internal (byte[] Data, SlangReflection Reflection) Compile(List<string> arguments)
+            {
+                if (arguments.Any(arg => arg.Contains('\0')))
+                    throw new InvalidDataException("A Slang argument contains a null character.");
+                string key = string.Join('\0', arguments);
+                if (variants.TryGetValue(key, out var result)) return result;
+                byte[] bytes = SlangCompiler.CompileWithReflection(text, arguments.ToArray(), out var reflection);
+                variants.Add(key, (bytes, reflection));
+                return (bytes, reflection);
+            }
+        }
+
+        private void AddShaderVariant(List<WindFxShader> shaders, WindFxSourceDescriptor descriptor, WindFxPassDescriptor pass, WindFxTargetDescriptor target, string descriptorDirectory, SlangSource source, WindFxShaderStage stage)
+        {
+            string sourcePath = source.Path;
             string entryPoint = EntryPoint(target, pass, stage);
             var native = CompilerFor(target);
             var copy = CopyTarget(target);
@@ -149,7 +177,8 @@ namespace WindEngine.Build.Shaders
             bool copyTarget = target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase);
             bool d3d9Target = target.Compiler.Equals("slang-d3d9", StringComparison.OrdinalIgnoreCase);
             bool hlslccTarget = target.Compiler.Equals("slang-hlslcc", StringComparison.OrdinalIgnoreCase);
-            if (d3d9Target && !D3D9ProfileMatchesStage(target.Profile, stage))
+            string? variantProfile = native == null ? target.Profile : native.ResolveProfile(target.Profile, stage);
+            if (variantProfile == null || d3d9Target && !D3D9ProfileMatchesStage(target.Profile, stage))
             {
                 return;
             }
@@ -162,8 +191,21 @@ namespace WindEngine.Build.Shaders
             byte[] data;
             IReadOnlyList<WindFxShaderParameter> parameters;
             uint[]? threadGroupSize = null;
-            string variantProfile = target.Profile;
-            uint minimumApiVersion = target.MinimumApiVersion;
+            WindFxShader Variant() => new()
+            {
+                Stage = stage,
+                Backend = target.Backend,
+                Format = target.Format,
+                EntryPoint = entryPoint,
+                Profile = variantProfile,
+                CodeKind = target.CodeKind,
+                MinimumApiVersion = target.MinimumApiVersion,
+                MaximumApiVersion = target.MaximumApiVersion,
+                Parameters = parameters,
+                Data = data,
+                ThreadGroupSize = threadGroupSize
+            };
+
             if (copyTarget)
             {
                 string resolvedCopyPath = ResolvePath(descriptorDirectory, copyPath);
@@ -204,7 +246,7 @@ namespace WindEngine.Build.Shaders
                     arguments.Add(compileProfile);
                 }
 
-                foreach (string includeDirectory in CollectIncludeDirectories(sourcePath, sourceText))
+                foreach (string includeDirectory in CollectIncludeDirectories(sourcePath, source.Text))
                 {
                     arguments.Add("-I");
                     arguments.Add(includeDirectory);
@@ -213,7 +255,8 @@ namespace WindEngine.Build.Shaders
                 arguments.AddRange(target.Arguments);
                 try
                 {
-                    data = SlangCompiler.CompileWithReflection(sourceText, arguments.ToArray(), out SlangReflection reflection);
+                    var (compiled, reflection) = source.Compile(arguments);
+                    data = compiled;
                     if (stage == WindFxShaderStage.Compute)
                     {
                         if (target.Target.Equals("spirv", StringComparison.OrdinalIgnoreCase) &&
@@ -230,8 +273,10 @@ namespace WindEngine.Build.Shaders
 
                     if (native != null)
                     {
-                        data = native.Compile(data, stage, descriptor, ref entryPoint);
-                        native.ValidateBinary(data, stage, sourcePath);
+                        var variants = native.Compile(Variant(), descriptor, shaders);
+                        native.ValidateVariants(variants, sourcePath);
+                        shaders.AddRange(variants);
+                        return;
                     }
                     else if (d3d9Target)
                     {
@@ -259,7 +304,7 @@ namespace WindEngine.Build.Shaders
                 }
             }
 
-            shaders.Add(new WindFxShader { Stage = stage, Backend = target.Backend, Format = target.Format, EntryPoint = entryPoint, Profile = variantProfile, CodeKind = target.CodeKind, MinimumApiVersion = minimumApiVersion, MaximumApiVersion = target.MaximumApiVersion, Parameters = parameters, Data = data, ThreadGroupSize = threadGroupSize });
+            shaders.Add(Variant());
         }
 
         private static byte[] NormalizeComputeGlsl(ReadOnlySpan<byte> data, bool es)
@@ -614,6 +659,7 @@ namespace WindEngine.Build.Shaders
             if (SelectedTarget != null)
             {
                 descriptor.Targets.RemoveAll(target => !SelectedTarget.MatchesBackend(target.Backend));
+                foreach (var target in descriptor.Targets) SelectedTarget.SelectDescriptor(target);
                 if (descriptor.Targets.Count == 0) descriptor.Targets.Add(SelectedTarget.DefaultDescriptor());
             }
             return descriptor;

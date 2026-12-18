@@ -98,6 +98,22 @@ if (args is ["--spine-binary-endian"])
     Run("Spine binary floats preserve big-endian values", SpineBinaryEndianTests.Run);
     return;
 }
+if (args is ["--shaders"])
+{
+    RunShaderChecks();
+    return;
+}
+void RunShaderChecks()
+{
+    Run("Spine shaders use optional RenderEffect resources", SpineShader);
+    Run("GXM USSE vector operations, sampling and register bounds", GxmEncodingTests.Instructions);
+    Run("GXM USSE signed branch displacements", GxmEncodingTests.Branches);
+    Run("Managed shader backends share SPIR-V control flow and vector allocation", ShaderCompilerTests.SharedPipeline);
+    Run("D3D9 SM2/3 bytecode and validation", ShaderCompilerTests.Bytecode);
+    Run("Shader loops, phi inputs and malformed control flow", ShaderCompilerTests.ControlFlowAndDiagnostics);
+    if (OperatingSystem.IsWindows() && Environment.Is64BitProcess)
+        Run("SDL GPU offline graphics and compute variants", SdlGpuShaderTests.Compile);
+}
 if (args is ["--windfx-hash"])
 {
     Run("WindFX source hashes preserve their little-endian encoding", WindFxSourceHashTests.Run);
@@ -459,8 +475,7 @@ Run("Bounded spatial intersections", SpatialMediaTests.Bounds);
 Run("Music resources own decoder and playback lifetime", MusicLifetime);
 Run("Spine binary floats preserve big-endian values", SpineBinaryEndianTests.Run);
 Run("WindFX source hashes preserve their little-endian encoding", WindFxSourceHashTests.Run);
-Run("GXM USSE vector operations, sampling and register bounds", GxmEncodingTests.Instructions);
-Run("GXM USSE signed branch displacements", GxmEncodingTests.Branches);
+RunShaderChecks();
 Run("Ogg page fields decode consistently on either byte order", OggEndianTests.Run);
 Run("Bundled MP3 decodes, seeks and loops through the default music registry", Mp3MusicTests.BundlePlayback);
 Run("Decoded tracker modules keep independent playback cursors and PCM", TrackerMusicTests.SharedPlayback);
@@ -469,7 +484,6 @@ Run("Noto collection switches regional faces", FontCultures);
 Run("Business font resources own styles, fallback and leases", EngineCompletionTests.Fonts);
 Run("Application failures complete cleanup", EngineCompletionTests.Cleanup);
 Run("Simulation and presentation policies are independent", EngineCompletionTests.Timing);
-Run("Spine shaders use optional RenderEffect resources", SpineShader);
 Run("GPU texture bundles, compiled atlas and channel order", PipelineTests.Images);
 Run("Web fullscreen follows the confirmed browser state", BrowserTextureTests.FullScreenState);
 Run("Graphics capability profiles and upload fallbacks", BrowserTextureTests.Capabilities);
@@ -1222,6 +1236,7 @@ static void SpineShader()
         "opengl",
         "opengles",
         "vulkan",
+        "sdlgpu",
         "metal",
         "webgl",
         "webgpu",
@@ -1231,6 +1246,13 @@ static void SpineShader()
     )
     {
         Assert(backends.Contains(backend), "Missing Spine shader: " + backend);
+    }
+
+    var twoColor = definition.WindFx.Techniques.Single(t => t.Name == "Default").Passes.Single(p => p.Name == "TwoColor");
+    foreach (var stage in new[] { WindFxShaderStage.Vertex, WindFxShaderStage.Fragment })
+    {
+        var formats = twoColor.Shaders.Where(s => s.Backend == "sdlgpu" && s.Stage == stage).Select(s => s.Format).ToHashSet();
+        Assert(formats.SetEquals(["spirv", "dxil", "msl"]), $"Incomplete SDL GPU {stage} variants in Spine.");
     }
 
     RenderEffect effect = driver.RenderDevice.GetEffect(definition);

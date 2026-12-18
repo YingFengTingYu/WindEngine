@@ -7,6 +7,6 @@
         <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
         <PackageReference Include="SDL3-CS.Windows.Shadercross" Version="3.0.0.15" />
         <PackageReference Include="SDL3-CS.MacOS.Shadercross" Version="3.0.0.15" />
-        <EmbeddedResource Include="Shaders/*.spv" />
+        <EmbeddedResource Include="Shaders/*.spv;Shaders/*.dxil;Shaders/*.msl" />
     </ItemGroup>
 </Project>

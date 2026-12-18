@@ -1,0 +1,27 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct main0_out
+{
+    float2 entryPointParam_main_TexCoord [[user(locn0)]];
+    float4 entryPointParam_main_Color [[user(locn1)]];
+    float4 gl_Position [[position]];
+};
+
+struct main0_in
+{
+    float2 input_Position [[attribute(0)]];
+    float2 input_TexCoord [[attribute(1)]];
+    float4 input_Color [[attribute(2)]];
+};
+
+vertex main0_out main0(main0_in in [[stage_in]])
+{
+    main0_out out = {};
+    out.gl_Position = float4(in.input_Position, 0.0, 1.0);
+    out.entryPointParam_main_TexCoord = in.input_TexCoord;
+    out.entryPointParam_main_Color = in.input_Color;
+    return out;
+}

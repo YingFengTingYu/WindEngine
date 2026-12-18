@@ -114,12 +114,26 @@
         <None Include="$(WindEngineRoot)licenses/components/CommandLineParser/LICENSE.md" Pack="true" PackagePath="licenses/CommandLineParser/" Link="licenses/CommandLineParser/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ILRuntime/LICENSE.md" Pack="true" PackagePath="licenses/ILRuntime/" Link="licenses/ILRuntime/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Shaders.Compiler'">
+        <None Include="$(WindEngineRoot)tools/WindEngine.Shaders.Compiler/Backends/Gxm/LICENSE.open-shacccg.txt" Pack="true" PackagePath="licenses/open-shacccg/" Link="licenses/open-shacccg/LICENSE.open-shacccg.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+    </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Shaders.Build'">
         <None Include="$(WindEngineRoot)licenses/components/DXC/LICENCE-MIT.txt" Pack="true" PackagePath="licenses/DXC/" Link="licenses/DXC/LICENCE-MIT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/DXC/LICENSE-LLVM.txt" Pack="true" PackagePath="licenses/DXC/" Link="licenses/DXC/LICENSE-LLVM.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/DXC/LICENSE-MS.txt" Pack="true" PackagePath="licenses/DXC/" Link="licenses/DXC/LICENSE-MS.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Hlslcc/SOURCE.txt" Pack="true" PackagePath="licenses/Hlslcc/" Link="licenses/Hlslcc/SOURCE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Hlslcc/license.txt" Pack="true" PackagePath="licenses/Hlslcc/" Link="licenses/Hlslcc/license.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL3/ppy-LICENCE" Pack="true" PackagePath="licenses/SDL3/" Link="licenses/SDL3/ppy-LICENCE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-License.txt" Pack="true" PackagePath="licenses/SDL3/" Link="licenses/SDL3/SDL-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LGPL-2.1-or-later.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LGPL-2.1-or-later.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE-LLVM.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE-LLVM.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE-MS.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE-MS.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE.TXT" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SDL3-CS-LICENSE" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SDL3-CS-LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SDL_shadercross-LICENSE.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SDL_shadercross-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SPIRV-Cross-LICENSE" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SPIRV-Cross-LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/ThirdPartyNotices.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/ThirdPartyNotices.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/vkd3d-COPYING" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/vkd3d-COPYING" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/SharpGen/LICENSE" Pack="true" PackagePath="licenses/SharpGen/" Link="licenses/SharpGen/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Slang/Apache-2.0.txt" Pack="true" PackagePath="licenses/Slang/" Link="licenses/Slang/Apache-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Slang/LICENSE" Pack="true" PackagePath="licenses/Slang/" Link="licenses/Slang/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -133,7 +147,6 @@
         <None Include="$(WindEngineRoot)licenses/components/Uam/MinGW-w64-COPYRIGHT.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/MinGW-w64-COPYRIGHT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Uam/NOTICES.Mesa.txt" Pack="true" PackagePath="licenses/Uam/" Link="licenses/Uam/NOTICES.Mesa.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Vortice/LICENSE" Pack="true" PackagePath="licenses/Vortice/" Link="licenses/Vortice/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)tools/WindEngine.Shaders.Build/Compiler/Gxm/LICENSE.open-shacccg.txt" Pack="true" PackagePath="licenses/open-shacccg/" Link="licenses/open-shacccg/LICENSE.open-shacccg.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Pack'">
         <None Include="$(WindEngineRoot)licenses/components/AstcEncoderCSharp/LICENSE-MIT.txt" Pack="true" PackagePath="licenses/AstcEncoderCSharp/" Link="licenses/AstcEncoderCSharp/LICENSE-MIT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -156,6 +169,17 @@
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansCJK-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansCJK-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoColorEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoColorEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/OpenTypeLanguageData/COPYING.txt" Pack="true" PackagePath="licenses/OpenTypeLanguageData/" Link="licenses/OpenTypeLanguageData/COPYING.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL3/ppy-LICENCE" Pack="true" PackagePath="licenses/SDL3/" Link="licenses/SDL3/ppy-LICENCE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-License.txt" Pack="true" PackagePath="licenses/SDL3/" Link="licenses/SDL3/SDL-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LGPL-2.1-or-later.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LGPL-2.1-or-later.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE-LLVM.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE-LLVM.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE-MS.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE-MS.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE.TXT" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SDL3-CS-LICENSE" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SDL3-CS-LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SDL_shadercross-LICENSE.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SDL_shadercross-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SPIRV-Cross-LICENSE" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SPIRV-Cross-LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/ThirdPartyNotices.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/ThirdPartyNotices.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/vkd3d-COPYING" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/vkd3d-COPYING" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/SharpGen/LICENSE" Pack="true" PackagePath="licenses/SharpGen/" Link="licenses/SharpGen/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Slang/Apache-2.0.txt" Pack="true" PackagePath="licenses/Slang/" Link="licenses/Slang/Apache-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Slang/LICENSE" Pack="true" PackagePath="licenses/Slang/" Link="licenses/Slang/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -190,7 +214,7 @@
         <None Include="$(WindEngineRoot)licenses/components/Vortice/LICENSE" Pack="true" PackagePath="licenses/Vortice/" Link="licenses/Vortice/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Zstandard/LICENSE" Pack="true" PackagePath="licenses/Zstandard/" Link="licenses/Zstandard/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ZstdSharp/LICENSE" Pack="true" PackagePath="licenses/ZstdSharp/" Link="licenses/ZstdSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)tools/WindEngine.Shaders.Build/Compiler/Gxm/LICENSE.open-shacccg.txt" Pack="true" PackagePath="licenses/open-shacccg/" Link="licenses/open-shacccg/LICENSE.open-shacccg.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)tools/WindEngine.Shaders.Compiler/Backends/Gxm/LICENSE.open-shacccg.txt" Pack="true" PackagePath="licenses/open-shacccg/" Link="licenses/open-shacccg/LICENSE.open-shacccg.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Build'">
         <None Include="$(WindEngineRoot)licenses/components/AstcEncoderCSharp/LICENSE-MIT.txt" Pack="true" PackagePath="licenses/AstcEncoderCSharp/" Link="licenses/AstcEncoderCSharp/LICENSE-MIT.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -213,6 +237,17 @@
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoSansCJK-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoSansCJK-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Noto/NotoColorEmoji-OFL.txt" Pack="true" PackagePath="licenses/Noto/" Link="licenses/Noto/NotoColorEmoji-OFL.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/OpenTypeLanguageData/COPYING.txt" Pack="true" PackagePath="licenses/OpenTypeLanguageData/" Link="licenses/OpenTypeLanguageData/COPYING.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL3/ppy-LICENCE" Pack="true" PackagePath="licenses/SDL3/" Link="licenses/SDL3/ppy-LICENCE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-License.txt" Pack="true" PackagePath="licenses/SDL3/" Link="licenses/SDL3/SDL-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LGPL-2.1-or-later.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LGPL-2.1-or-later.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE-LLVM.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE-LLVM.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE-MS.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE-MS.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE.TXT" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SDL3-CS-LICENSE" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SDL3-CS-LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SDL_shadercross-LICENSE.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SDL_shadercross-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SPIRV-Cross-LICENSE" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SPIRV-Cross-LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/ThirdPartyNotices.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/ThirdPartyNotices.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/vkd3d-COPYING" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/vkd3d-COPYING" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/SharpGen/LICENSE" Pack="true" PackagePath="licenses/SharpGen/" Link="licenses/SharpGen/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Slang/Apache-2.0.txt" Pack="true" PackagePath="licenses/Slang/" Link="licenses/Slang/Apache-2.0.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Slang/LICENSE" Pack="true" PackagePath="licenses/Slang/" Link="licenses/Slang/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
@@ -247,7 +282,7 @@
         <None Include="$(WindEngineRoot)licenses/components/Vortice/LICENSE" Pack="true" PackagePath="licenses/Vortice/" Link="licenses/Vortice/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Zstandard/LICENSE" Pack="true" PackagePath="licenses/Zstandard/" Link="licenses/Zstandard/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/ZstdSharp/LICENSE" Pack="true" PackagePath="licenses/ZstdSharp/" Link="licenses/ZstdSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
-        <None Include="$(WindEngineRoot)tools/WindEngine.Shaders.Build/Compiler/Gxm/LICENSE.open-shacccg.txt" Pack="true" PackagePath="licenses/open-shacccg/" Link="licenses/open-shacccg/LICENSE.open-shacccg.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)tools/WindEngine.Shaders.Compiler/Backends/Gxm/LICENSE.open-shacccg.txt" Pack="true" PackagePath="licenses/open-shacccg/" Link="licenses/open-shacccg/LICENSE.open-shacccg.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Web'">
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Pack="true" PackagePath="licenses/Bootsharp/" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

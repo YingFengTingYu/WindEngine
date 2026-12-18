@@ -52,6 +52,10 @@ public abstract class ComputeDevice
     internal uint ApiVersion { get; }
     public ComputeLimits Limits { get; }
 
+    internal virtual int ScoreShader(WindFxShader shader) =>
+        shader.Backend.Equals(Backend, StringComparison.OrdinalIgnoreCase) &&
+        shader.Format.Equals(Format, StringComparison.OrdinalIgnoreCase) ? 0 : -1;
+
     /// <summary>Creates a pipeline from a named compute pass in a compiled WindFX technique.</summary>
     public ComputePipeline CreatePipeline(WindFxDocument document, string passName, string techniqueName = "Default")
     {
@@ -63,9 +67,11 @@ public abstract class ComputeDevice
         var pass = technique?.Passes.FirstOrDefault(value => value.Name.Equals(passName, StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException($"WindFX has no pass '{techniqueName}/{passName}'.", nameof(passName));
         var shader = pass.Shaders.Where(value => value.Stage == WindFxShaderStage.Compute &&
-            value.Backend.Equals(Backend, StringComparison.OrdinalIgnoreCase) && value.Format.Equals(Format, StringComparison.OrdinalIgnoreCase) &&
             value.MinimumApiVersion <= ApiVersion && (value.MaximumApiVersion == 0 || value.MaximumApiVersion >= ApiVersion))
-            .OrderByDescending(value => value.MinimumApiVersion)
+            .Select(value => (Shader: value, Score: ScoreShader(value)))
+            .Where(item => item.Score >= 0)
+            .OrderByDescending(item => item.Score).ThenByDescending(item => item.Shader.MinimumApiVersion)
+            .Select(item => item.Shader)
             .FirstOrDefault() ?? throw new NotSupportedException($"No compute variant for '{techniqueName}/{passName}' on {Backend}.");
 
         if (shader.ThreadGroupSize is not { Length: 3 } size || !Fits(size[0], size[1], size[2], Limits.MaxWorkgroupSize) ||

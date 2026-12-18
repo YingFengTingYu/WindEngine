@@ -175,7 +175,7 @@
         ],
         "open-shacccg": [
             {
-                "file": "tools/WindEngine.Shaders.Build/Compiler/Gxm/LICENSE.open-shacccg.txt",
+                "file": "tools/WindEngine.Shaders.Compiler/Backends/Gxm/LICENSE.open-shacccg.txt",
                 "sha256": "ea30eb52f49806833dd44184b32580405622f8ed6299cb1fbaaf2ae1008dd62d",
                 "source": "https://github.com/frangarcj/open-shacccg/tree/26da8ebc44717147d002c60d4a80cd6604aace7f"
             }
@@ -694,9 +694,15 @@
                 "CommandLineParser"
             ]
         },
+        "WindEngine.Shaders.Compiler": {
+            "components": [
+                "open-shacccg"
+            ]
+        },
         "WindEngine.Shaders.Build": {
             "components": [
-                "open-shacccg",
+                "SDL3",
+                "SDL_shadercross",
                 "Uam",
                 "Hlslcc",
                 "DXC",
@@ -714,6 +720,7 @@
             ],
             "bundles": [
                 "WindEngine",
+                "WindEngine.Shaders.Compiler",
                 "WindEngine.Shaders.Build"
             ]
         },
@@ -726,6 +733,7 @@
             ],
             "bundles": [
                 "WindEngine",
+                "WindEngine.Shaders.Compiler",
                 "WindEngine.Shaders.Build"
             ]
         },

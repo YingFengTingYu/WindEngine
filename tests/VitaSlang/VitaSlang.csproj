@@ -10,4 +10,11 @@
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Gxm/WindEngine.Graphics.Gxm.csproj" />
         <VitaAsset Include="Sample.windfx" PackagePath="Sample.windfx" />
     </ItemGroup>
+    <PropertyGroup Condition="'$(VitaShaderProbe)' != ''">
+        <DefineConstants>$(DefineConstants);VITA_SHADER_PROBE</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(VitaShaderProbe)' != ''">
+        <Compile Include="../RenderEffectBlend/ShaderReadback.cs" Link="ShaderReadback.cs" />
+        <VitaAsset Include="$(VitaShaderProbe)" PackagePath="ManagedShaders.windfx" />
+    </ItemGroup>
 </Project>

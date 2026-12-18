@@ -46,7 +46,7 @@ namespace WindEngine.Build.Shaders
         public float[] DefaultValue { get; init; } = [];
     }
 
-    internal sealed class WindFxShaderParameter
+    internal sealed record WindFxShaderParameter
     {
         public string Name { get; init; } = string.Empty;
         public string Semantic { get; init; } = string.Empty;
@@ -59,7 +59,7 @@ namespace WindEngine.Build.Shaders
         public bool WriteOnly { get; init; }
     }
 
-    internal sealed class WindFxShader
+    internal sealed record WindFxShader
     {
         public WindFxShaderStage Stage { get; init; }
         public uint[]? ThreadGroupSize { get; init; }

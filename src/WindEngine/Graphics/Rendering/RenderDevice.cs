@@ -148,7 +148,7 @@ namespace WindEngine.Graphics.Rendering
 
         protected virtual int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {
-            if (!SupportsRenderEffects || !MatchesRenderEffectBackend(shader.Backend) || !MatchesRenderEffectApiVersion(shader))
+            if (!SupportsRenderEffects || !MatchesRenderEffectBackend(shader.Backend, RenderEffectBackend) || !MatchesRenderEffectApiVersion(shader))
             {
                 return -1;
             }
@@ -259,7 +259,7 @@ namespace WindEngine.Graphics.Rendering
             return selected;
         }
 
-        private bool MatchesRenderEffectBackend(string backend)
+        internal static bool MatchesRenderEffectBackend(string backend, string expected)
         {
             if (string.IsNullOrWhiteSpace(backend) || backend == "*")
             {
@@ -269,7 +269,7 @@ namespace WindEngine.Graphics.Rendering
             string[] backends = backend.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries).Select(static value => value.Trim()).Where(static value => value.Length != 0).ToArray();
             foreach (string candidate in backends)
             {
-                if (candidate == "*" || string.Equals(candidate, RenderEffectBackend, StringComparison.OrdinalIgnoreCase))
+                if (candidate == "*" || string.Equals(candidate, expected, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
@@ -278,7 +278,7 @@ namespace WindEngine.Graphics.Rendering
             return false;
         }
 
-        private bool MatchesRenderEffectApiVersion(WindFxShader shader)
+        internal bool MatchesRenderEffectApiVersion(WindFxShader shader)
         {
             return (shader.MinimumApiVersion == 0 || RenderEffectApiVersion >= shader.MinimumApiVersion) && (shader.MaximumApiVersion == 0 || RenderEffectApiVersion <= shader.MaximumApiVersion);
         }

@@ -8,12 +8,19 @@ using WindEngine;
 using WindEngine.Assets;
 using WindEngine.Resources;
 
+var effectDirectory = args.FirstOrDefault(a => a.StartsWith("--effects="))?["--effects=".Length..];
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
 if (args.Contains("--legacy")) Environment.SetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION", "1");
 Action<RenderContext> checks = args.Contains("--memory") ? MemoryReadback.Run : args.Contains("--textures") ? TextureReadback.Run
     : args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
-    : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? ComputeReadback.Run : RunChecks;
+    : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? context => ComputeReadback.Run(context, effectDirectory) : RunChecks;
 #if SDL3
+if (args.Contains("--offline-only"))
+{
+    System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver).Assembly,
+        static (name, _, _) => name == "SDL3_shadercross"
+            ? throw new InvalidOperationException("Attempted runtime conversion of an offline SDL GPU shader.") : 0);
+}
 var backend = Enum.Parse<GraphicsBackend>(args.FirstOrDefault(a => !a.StartsWith("--")) ?? "Auto", true);
 var options = new WindEngine.Hosts.SDL3.SdlWindowOptions("SDL GPU render test", Path.GetTempPath(), 64, 32,
     Backend: backend, EnableAudio: false) { DebugGpu = args.Contains("--debug") };
@@ -74,8 +81,13 @@ if (standalone.GraphicsDriver is WindEngine.Graphics.Direct3D8.D3D8GraphicsDrive
 checks(standalone);
 #endif
 
-static void RunChecks(RenderContext context)
+void RunChecks(RenderContext context)
 {
+    if (effectDirectory != null && args.Contains("--shader-checks"))
+    {
+        ShaderReadback.Run(context, effectDirectory, !args.Contains("--sm2"));
+        return;
+    }
     var driver = context.GraphicsDriver;
     var caps = context.Capabilities;
     var formats = caps.GetTextureFormats(32, 32);
@@ -110,7 +122,10 @@ static void RunChecks(RenderContext context)
     driver.SetImageData(texture, [unchecked((int)0xff000000)]);
     using var graphicsScope = context.BorrowGraphics(target);
     var graphics = graphicsScope.Graphics;
-    var effect = graphics.GetEffect(shader.Value);
+    using var external = effectDirectory == null || args.Contains("--embedded-spine") ? null : new RenderEffectDefinition();
+    if (external != null && !external.LoadFromMemory(File.ReadAllBytes(Path.Combine(effectDirectory!, "SpineTwoColor.windfx"))))
+        throw new InvalidDataException(external.LastError);
+    var effect = graphics.GetEffect(external ?? shader.Value);
     driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
     graphics.Clear(new Color(128, 128, 128));
     effect.SetColor("DarkColor", new Color(128, 0, 0));
@@ -145,7 +160,8 @@ static void RunChecks(RenderContext context)
         driver.SetImageData(detail, [unchecked((int)0xff00ff00)]);
         using var definition = new RenderEffectDefinition();
         using var bytes = new MemoryStream();
-        using var embedded = typeof(ProbeApp).Assembly.GetManifestResourceStream("TwoTargets.windfx")!;
+        using var embedded = effectDirectory == null ? typeof(ProbeApp).Assembly.GetManifestResourceStream("TwoTargets.windfx")!
+            : File.OpenRead(Path.Combine(effectDirectory, "TwoTargets.windfx"));
         embedded.CopyTo(bytes);
         if (!definition.LoadFromMemory(bytes.ToArray())) throw new InvalidDataException(definition.LastError);
         using var mrtScope = context.BorrowGraphics(first, second);

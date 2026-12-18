@@ -55,6 +55,9 @@ try
     Check(46, 132, 50, 20, 10);
     if (!ok) throw new Exception("GXP readback mismatch");
     Console.WriteLine("Slang GXP pixels OK");
+#if VITA_SHADER_PROBE
+    ShaderReadback.Run(context, "/app0:/", true);
+#endif
     return 0;
 }
 catch (Exception error)

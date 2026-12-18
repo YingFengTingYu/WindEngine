@@ -14,6 +14,8 @@ dotnet run --project samples/ComputeShader/platforms/ComputeShader.Windows -- Di
 dotnet run --project samples/ComputeShader/platforms/ComputeShader.Windows -- Vulkan 60
 dotnet run --project samples/ComputeShader/platforms/ComputeShader.Windows -- OpenGL 60
 dotnet run --project samples/ComputeShader/hosts/ComputeShader.SDL2 -- OpenGLES 60
+dotnet run --project samples/ComputeShader/hosts/ComputeShader.SDL3 -- Direct3D12 60
+dotnet run --project samples/ComputeShader/hosts/ComputeShader.SDL3 -- Vulkan 60
 ```
 
 发布 Windows NativeAOT 可执行文件。
@@ -36,18 +38,21 @@ dotnet msbuild samples/ComputeShader/platforms/ComputeShader.Uwp/ComputeShader.U
 
 ## 平台入口
 
-项目位于 `platforms/ComputeShader.<平台>/`。平台工作负载、打包及部署步骤见 [平台包与发布](../../docs/平台包与发布.md)。
+原生平台项目位于 `platforms/ComputeShader.<平台>/`，SDL2、SDL3 入口位于 `hosts/ComputeShader.<宿主>/`。平台工作负载、打包及部署步骤见 [平台包与发布](../../docs/平台包与发布.md)。
 
 | 平台入口 | 计算后端 |
 | --- | --- |
 | Windows | Direct3D11 FL 11.0、Direct3D12 SM 6.0、Vulkan、OpenGL |
 | Uwp | Direct3D11 FL 11.0、Direct3D12 SM 6.0 |
 | SDL2 | Vulkan、OpenGL、OpenGL ES 3.1+ |
+| SDL3 | SDL GPU 自动选择，Windows 可用 D3D12 或 Vulkan，macOS 可用 Metal，Linux 可用 Vulkan |
 | Android | Vulkan、OpenGL ES 3.1+ |
 | iOS、macOS、MacCatalyst、tvOS | Metal |
 | Web | WebGPU |
 | OpenHarmony | OpenGL ES 3.1+、OpenGL、Vulkan，按设备和宿主选择 |
 | Switch | Deko3d |
+
+SDL3 入口使用包含 SPIR-V、DXIL 和 MSL 的[离线效果](../../docs/资源构建.md#sdl-gpu-离线着色器)。在 Linux 上可运行 `dotnet run --project samples/ComputeShader/hosts/ComputeShader.SDL3 -- Vulkan 60`，macOS 上将 `Vulkan` 换为 `Metal`。
 
 桌面 OpenGL 需要 4.3+，或支持 `GL_ARB_compute_shader` 的 4.2。
 

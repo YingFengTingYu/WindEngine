@@ -74,6 +74,7 @@ if (!$vitaOnly) {
     $projects += 'tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj'
     $projects += 'tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj'
     $projects += 'tools/WindEngine.Particles.Cocos.Build/WindEngine.Particles.Cocos.Build.csproj'
+    $projects += 'tools/WindEngine.Shaders.Compiler/WindEngine.Shaders.Compiler.csproj'
     $projects += 'tools/WindEngine.Pack/WindEngine.Pack.csproj'
     $projects += 'tools/WindEngine.Shaders.Build/WindEngine.Shaders.Build.csproj'
 }

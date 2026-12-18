@@ -6,8 +6,15 @@ using WindEngine.Graphics.Rendering;
 namespace WindEngine.Graphics.SDLGPU
 {
     internal sealed unsafe class SdlGpuComputeDevice(SdlGpuGraphicsDriver driver)
-        : ComputeDevice(driver, "vulkan", "spirv", 100, new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))
+        : ComputeDevice(driver, "sdlgpu", driver.Shaders.FormatName, 100, new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))
     {
+        internal override int ScoreShader(WindFxShader shader)
+        {
+            if (driver.Shaders.Matches(shader)) return 1;
+            return shader.Backend.Equals("vulkan", StringComparison.OrdinalIgnoreCase) && shader.CodeKind == WindFxShaderCodeKind.Binary &&
+                shader.Format.Equals("spirv", StringComparison.OrdinalIgnoreCase) ? 0 : -1;
+        }
+
         internal override bool IsRenderThread => driver.IsRenderThread;
         internal override bool SupportsStorageImagesCore => SDL_GPUTextureSupportsFormat(driver.Device,
             SdlGpuGraphicsDriver.ColorFormat, SDL_GPUTextureType.SDL_GPU_TEXTURETYPE_2D, SdlGpuGraphicsDriver.StorageUsage);
@@ -25,6 +32,7 @@ namespace WindEngine.Graphics.SDLGPU
         {
             // SDL sets 0/1/2 hold read-only, writable and uniform resources respectively.
             // Writable textures precede writable buffers even if reflection lists them later.
+            bool native = driver.Shaders.Matches(shader);
             uint[] sets = new uint[shader.Parameters.Count];
             uint[] bindings = new uint[sets.Length];
             uint[] counts = new uint[9];
@@ -39,6 +47,8 @@ namespace WindEngine.Graphics.SDLGPU
                     WindFxParameterType.ConstantBuffer => (2u, counts[5]++),
                     _ => throw new NotSupportedException("Unsupported compute binding.")
                 };
+                if (native && (shader.Parameters[i].Space != sets[i] || shader.Parameters[i].Binding != bindings[i]))
+                    throw new InvalidDataException($"Invalid SDL GPU binding for '{shader.Parameters[i].Name}'.");
             }
             if (counts[2] > 8 || counts[3] > 8 || counts[4] > 8 || counts[5] > 4)
             {

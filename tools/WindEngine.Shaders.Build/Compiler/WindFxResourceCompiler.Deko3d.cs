@@ -40,11 +40,8 @@ namespace WindEngine.Build.Shaders
             internal override IReadOnlyList<WindFxShaderParameter> Reflect(SlangReflection reflection,
                 IReadOnlyList<WindFxSourceParameter> parameters) => ConvertDeko3dParameters(reflection, parameters);
 
-            internal override byte[] Compile(byte[] input, WindFxShaderStage stage, WindFxSourceDescriptor descriptor, ref string entryPoint)
-            {
-                entryPoint = "main";
-                return CompileUamShader(input, stage);
-            }
+            internal override WindFxShader[] Compile(WindFxShader shader, WindFxSourceDescriptor descriptor, IReadOnlyList<WindFxShader> pass) =>
+                [shader with { EntryPoint = "main", Data = CompileUamShader(shader.Data.Span, shader.Stage) }];
 
             internal override void ValidateBinary(ReadOnlySpan<byte> code, WindFxShaderStage stage, string file)
             {
@@ -52,7 +49,7 @@ namespace WindEngine.Build.Shaders
             }
         }
 
-        private static byte[] CompileUamShader(byte[] source, WindFxShaderStage stage)
+        private static byte[] CompileUamShader(ReadOnlySpan<byte> source, WindFxShaderStage stage)
         {
             string temporaryDirectory = Path.Combine(Path.GetTempPath(), "windengine-windfx-uam-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temporaryDirectory);

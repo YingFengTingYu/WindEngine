@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text;
 using SDL;
 using static SDL.SDL3;
@@ -6,57 +5,125 @@ using WindEngine.Graphics.Rendering;
 
 namespace WindEngine.Graphics.SDLGPU
 {
-    // WindFX already ships Slang SPIR-V. SDL reserves separate descriptor sets for
-    // each stage and resource kind. Only rewrite decorations on a private copy.
-    internal sealed unsafe class SdlGpuShaders : IDisposable
+    internal sealed unsafe partial class SdlGpuShaders : IDisposable
     {
         private readonly SDL_GPUDevice* device;
-        private readonly bool cross;
+        private readonly SDL_GPUShaderFormat format;
+        internal string FormatName { get; }
         private readonly Dictionary<(string, WindFxShader), Shader> shaders = [];
 
-        internal readonly record struct Shader(nint Handle, uint Uniforms, int[] Slots);
+        internal readonly record struct Constant(int Source, int Destination, int Count, bool Integer);
+        internal readonly record struct Shader(nint Handle, uint Uniforms, int[] Slots, Constant[] Constants)
+        {
+            internal void Pack(in RenderEffectParameterSnapshot source, out RenderEffectParameterSnapshot target)
+            {
+                target = source;
+                foreach (var copy in Constants)
+                {
+                    if (copy.Integer)
+                        target[copy.Destination] = BitConverter.Int32BitsToSingle((int)source[copy.Source]);
+                    else
+                        source[copy.Source..(copy.Source + copy.Count)].CopyTo(target[copy.Destination..]);
+                }
+            }
+        }
 
         internal SdlGpuShaders(SDL_GPUDevice* device)
         {
             this.device = device;
-            cross = (SDL_GetGPUShaderFormats(device) & SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_SPIRV) == 0;
-            if (cross && !SDL_ShaderCross_Init())
+            var formats = SDL_GetGPUShaderFormats(device);
+            if ((formats & SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_SPIRV) != 0)
             {
-                throw SdlGpuGraphicsDriver.Error("initialize SDL_shadercross");
+                format = SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_SPIRV;
+                FormatName = "spirv";
             }
+            else if ((formats & SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_DXIL) != 0)
+            {
+                format = SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_DXIL;
+                FormatName = "dxil";
+            }
+            else if ((formats & SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_MSL) != 0)
+            {
+                format = SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_MSL;
+                FormatName = "msl";
+            }
+            else throw new NotSupportedException($"Unsupported SDL GPU shader formats: {formats}.");
+        }
+
+        internal bool Matches(WindFxShader shader) =>
+            shader.Backend.Equals("sdlgpu", StringComparison.OrdinalIgnoreCase) &&
+            shader.Format.Equals(FormatName, StringComparison.OrdinalIgnoreCase) &&
+            shader.CodeKind == (FormatName == "msl" ? WindFxShaderCodeKind.Source : WindFxShaderCodeKind.Binary);
+
+        // WindFX snapshots pack values into float registers. SDL GPU shaders use the
+        // reflected SPIR-V block layout, with native integers and std140 padding.
+        private static Constant[] ConstantCopies(WindFxShader shader, bool native)
+        {
+            List<Constant> copies = [];
+            int index = 0;
+            foreach (var p in shader.Parameters)
+            {
+                int count = RenderEffectParameterLayout.GetComponentCount(p.Type);
+                if (count == 0) continue;
+                if ((index & 3) + count > 4) index = (index + 3) & ~3;
+                int source = native ? index : p.Offset / 4;
+                index += count;
+                if (p.Offset == -1) continue;
+                if (p.Offset < 0 || (p.Offset & 3) != 0 || p.Offset / 4 > RenderEffectParameterSnapshot.Capacity - count ||
+                    source > RenderEffectParameterSnapshot.Capacity - count)
+                    throw new InvalidDataException($"Invalid SDL GPU constant offset for '{p.Name}'.");
+                bool integer = p.Type == WindFxParameterType.Int;
+                if (integer || source != p.Offset / 4)
+                    copies.Add(new(source, p.Offset / 4, count, integer));
+            }
+            return copies.ToArray();
         }
 
         internal Shader Get(string name, WindFxShader source, bool vertex)
         {
-            if (shaders.TryGetValue((name, source), out Shader result))
-            {
-                return result;
-            }
+            if (shaders.TryGetValue((name, source), out Shader result)) return result;
 
-            byte[] bytes;
+            ReadOnlySpan<byte> bytes;
             uint uniforms;
             int[] slots;
+            string entryPoint;
+            bool legacy = source != null && !Matches(source);
             if (source == null)
             {
-                using Stream stream = typeof(SdlGpuShaders).Assembly.GetManifestResourceStream($"WindEngine.Graphics.SDLGPU.Shaders.{name}.spv")
-                    ?? throw new InvalidOperationException($"Missing shader {name}.");
-                bytes = new byte[stream.Length];
-                stream.ReadExactly(bytes);
-                uniforms = name.StartsWith("Batch", StringComparison.Ordinal) ? 0u :
-                    name == "SkinnedMesh.vert" ? 2u : 1u;
+                string extension = FormatName == "spirv" ? "spv" : FormatName;
+                using Stream stream = typeof(SdlGpuShaders).Assembly.GetManifestResourceStream($"WindEngine.Graphics.SDLGPU.Shaders.{name}.{extension}")
+                    ?? throw new InvalidOperationException($"Missing shader {name}.{extension}.");
+                byte[] data = new byte[stream.Length];
+                stream.ReadExactly(data);
+                bytes = data;
+                entryPoint = FormatName == "msl" ? "main0" : "main";
+                uniforms = name.StartsWith("Batch", StringComparison.Ordinal) ? 0u : name == "SkinnedMesh.vert" ? 2u : 1u;
                 slots = vertex ? [] : [0];
+            }
+            else if (legacy)
+            {
+                byte[] data = source.Data.ToArray();
+                (uniforms, slots) = RemapGraphics(data, vertex);
+                bytes = data;
+                entryPoint = "main";
             }
             else
             {
-                bytes = source.Data.ToArray();
-                (uniforms, slots) = RemapGraphics(bytes, vertex);
+                bytes = source.Data.Span;
+                entryPoint = source.EntryPoint;
+                uniforms = (uint)source.Parameters.Count(p => p.Type == WindFxParameterType.ConstantBuffer);
+                slots = source.Parameters.Where(p => p.Type == WindFxParameterType.Texture).Select(p => p.Binding).ToArray();
+                if (uniforms > 1 || vertex && slots.Length != 0 || slots.Length > RenderEffectPass.DefaultTextureSlotCount ||
+                    slots.Any(slot => (uint)slot >= RenderEffectPass.DefaultTextureSlotCount) || slots.Distinct().Count() != slots.Length)
+                    throw new InvalidDataException("Invalid SDL GPU graphics bindings.");
             }
 
-            fixed (byte* code = bytes, entry = "main\0"u8)
+            Constant[] constants = source == null || uniforms == 0 ? [] : ConstantCopies(source, !legacy);
+            if (!legacy && FormatName == "msl") bytes = Terminate(bytes);
+            fixed (byte* code = bytes, entry = Encoding.UTF8.GetBytes(entryPoint + "\0"))
             {
-                SDL_GPUShaderStage stage = vertex ? SDL_GPUShaderStage.SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPUShaderStage.SDL_GPU_SHADERSTAGE_FRAGMENT;
                 SDL_GPUShader* shader;
-                if (cross)
+                if (legacy && RequiresConversion())
                 {
                     SpirvInfo info = new() { Code = code, Length = (nuint)bytes.Length, Entry = entry, Stage = vertex ? 0 : 1 };
                     uint* resources = stackalloc uint[4] { (uint)slots.Length, 0, 0, uniforms };
@@ -69,150 +136,37 @@ namespace WindEngine.Graphics.SDLGPU
                         code = code,
                         code_size = (nuint)bytes.Length,
                         entrypoint = entry,
-                        stage = stage,
-                        format = SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_SPIRV,
+                        stage = vertex ? SDL_GPUShaderStage.SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPUShaderStage.SDL_GPU_SHADERSTAGE_FRAGMENT,
+                        format = format,
                         num_samplers = (uint)slots.Length,
                         num_uniform_buffers = uniforms
                     };
                     shader = SDL_CreateGPUShader(device, &info);
                 }
-                if (shader == null)
-                {
-                    throw SdlGpuGraphicsDriver.Error($"create {name} shader");
-                }
+                if (shader == null) throw SdlGpuGraphicsDriver.Error($"create {name} shader");
 
-                result = new((nint)shader, uniforms, slots);
+                result = new((nint)shader, uniforms, slots, constants);
                 shaders.Add((name, source), result);
                 return result;
             }
         }
 
-        private sealed class Descriptor
+        private static byte[] Terminate(ReadOnlySpan<byte> source)
         {
-            internal int SetIndex, BindingIndex;
-            internal uint Storage;
-        }
-
-        private static IEnumerable<Descriptor> Descriptors(Span<uint> words)
-        {
-            if (words.Length < 5 || words[0] != 0x07230203)
-            {
-                throw new InvalidDataException("Expected a SPIR-V module.");
-            }
-
-            Dictionary<uint, Descriptor> variables = [];
-            for (int offset = 5; offset < words.Length;)
-            {
-                int length = (int)(words[offset] >> 16);
-                if (length == 0 || length > words.Length - offset)
-                {
-                    throw new InvalidDataException("Invalid SPIR-V instruction.");
-                }
-
-                int op = (int)(words[offset] & 65535);
-                if (op == 71 && length == 4 && words[offset + 2] is 33 or 34) // OpDecorate Binding / DescriptorSet
-                {
-                    uint id = words[offset + 1];
-                    if (!variables.TryGetValue(id, out Descriptor variable))
-                    {
-                        variables[id] = variable = new();
-                    }
-
-                    if (words[offset + 2] == 33)
-                    {
-                        variable.BindingIndex = offset + 3;
-                    }
-                    else
-                    {
-                        variable.SetIndex = offset + 3;
-                    }
-                }
-                if (op == 59 && length >= 4 && variables.TryGetValue(words[offset + 2], out Descriptor resource)) // OpVariable
-                {
-                    resource.Storage = words[offset + 3];
-                }
-
-                offset += length;
-            }
-            foreach (Descriptor variable in variables.Values)
-            {
-                if (variable.SetIndex == 0 || variable.BindingIndex == 0)
-                {
-                    throw new InvalidDataException("Incomplete SPIR-V binding.");
-                }
-            }
-
-            return variables.Values;
-        }
-
-        private static (uint Uniforms, int[] Slots) RemapGraphics(byte[] bytes, bool vertex)
-        {
-            Span<uint> words = MemoryMarshal.Cast<byte, uint>(bytes.AsSpan());
-            List<int> slots = [];
-            uint uniforms = 0;
-            foreach (Descriptor variable in Descriptors(words))
-            {
-                ref uint set = ref words[variable.SetIndex];
-                ref uint binding = ref words[variable.BindingIndex];
-                if (set != 0)
-                {
-                    throw new NotSupportedException("WindFX graphics resources must use space zero.");
-                }
-
-                if (variable.Storage == 2) // Uniform
-                {
-                    set = vertex ? 1u : 3u;
-                    binding = uniforms++;
-                }
-                else if (variable.Storage == 0 && !vertex && binding < RenderEffectPass.DefaultTextureSlotCount)
-                {
-                    if (slots.Contains((int)binding))
-                    {
-                        throw new InvalidDataException("Duplicate WindFX texture binding.");
-                    }
-
-                    set = 2;
-                    slots.Add((int)binding);
-                    binding = (uint)slots.Count - 1;
-                }
-                else
-                {
-                    throw new NotSupportedException("Expected a fragment sampler or a uniform buffer.");
-                }
-            }
-            if (uniforms > 1)
-            {
-                throw new NotSupportedException("WindFX uses one constant block per stage.");
-            }
-
-            return (uniforms, slots.ToArray());
+            byte[] bytes = new byte[source.Length + 1];
+            source.CopyTo(bytes);
+            return bytes;
         }
 
         internal SDL_GPUComputePipeline* Compute(WindFxShader shader, uint[] sets, uint[] bindings, uint[] metadata)
         {
-            byte[] bytes = shader.Data.ToArray();
-            Span<uint> words = MemoryMarshal.Cast<byte, uint>(bytes.AsSpan());
-            foreach (Descriptor variable in Descriptors(words))
-            {
-                int index = 0;
-                while (index < shader.Parameters.Count && (shader.Parameters[index].Space != words[variable.SetIndex] ||
-                    shader.Parameters[index].Binding != words[variable.BindingIndex]))
-                {
-                    index++;
-                }
-
-                if (index == shader.Parameters.Count)
-                {
-                    throw new InvalidDataException("Missing WindFX compute binding.");
-                }
-
-                words[variable.SetIndex] = sets[index];
-                words[variable.BindingIndex] = bindings[index];
-            }
+            bool legacy = !Matches(shader);
+            ReadOnlySpan<byte> bytes = legacy ? RemapCompute(shader, sets, bindings) : shader.Data.Span;
+            if (!legacy && FormatName == "msl") bytes = Terminate(bytes);
             fixed (byte* code = bytes, entry = Encoding.UTF8.GetBytes(shader.EntryPoint + "\0"))
             fixed (uint* resources = metadata)
             {
-                if (cross)
+                if (legacy && RequiresConversion())
                 {
                     SpirvInfo info = new() { Code = code, Length = (nuint)bytes.Length, Entry = entry, Stage = 2 };
                     return SDL_ShaderCross_CompileComputePipelineFromSPIRV(device, &info, resources, 0);
@@ -222,7 +176,7 @@ namespace WindEngine.Graphics.SDLGPU
                     code = code,
                     code_size = (nuint)bytes.Length,
                     entrypoint = entry,
-                    format = SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_SPIRV,
+                    format = format,
                     num_readonly_storage_buffers = metadata[2],
                     num_readwrite_storage_textures = metadata[3],
                     num_readwrite_storage_buffers = metadata[4],
@@ -238,33 +192,8 @@ namespace WindEngine.Graphics.SDLGPU
         public void Dispose()
         {
             foreach (Shader shader in shaders.Values)
-            {
                 SDL_ReleaseGPUShader(device, (SDL_GPUShader*)shader.Handle);
-            }
-
-            if (cross)
-            {
-                SDL_ShaderCross_Quit();
-            }
+            if (cross) SDL_ShaderCross_Quit();
         }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct SpirvInfo
-        {
-            internal byte* Code;
-            internal nuint Length;
-            internal byte* Entry;
-            internal int Stage;
-            internal uint Properties;
-        }
-
-        [DllImport("SDL3_shadercross", CallingConvention = CallingConvention.Cdecl)]
-        private static extern SDLBool SDL_ShaderCross_Init();
-        [DllImport("SDL3_shadercross", CallingConvention = CallingConvention.Cdecl)]
-        private static extern void SDL_ShaderCross_Quit();
-        [DllImport("SDL3_shadercross", CallingConvention = CallingConvention.Cdecl)]
-        private static extern SDL_GPUShader* SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(SDL_GPUDevice* device, SpirvInfo* info, uint* resources, uint properties);
-        [DllImport("SDL3_shadercross", CallingConvention = CallingConvention.Cdecl)]
-        private static extern SDL_GPUComputePipeline* SDL_ShaderCross_CompileComputePipelineFromSPIRV(SDL_GPUDevice* device, SpirvInfo* info, uint* resources, uint properties);
     }
 }

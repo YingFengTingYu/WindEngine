@@ -93,7 +93,7 @@ host.Run(services => new Game.Core.GameApp(services));
 
 `ForGame` 按应用标识选择用户数据和缓存目录。宿主提供高分屏、全屏、帧调度、键鼠、触控、手柄热插拔和振动、输入法、剪贴板、文件对话框、播放与录音、通知、辅助功能和语音。可设置 `EnableGravity` 启用设备上的加速度计。打包 macOS 应用并使用麦克风时，在 `Info.plist` 中提供 `NSMicrophoneUsageDescription`。
 
-图形由独立的 [WindEngine.Graphics.SDLGPU](../wiki/图形后端.md#windenginegraphicssdlgpu) 提供。默认的 `GraphicsBackend.Auto` 和 `GraphicsBackend.SDLGPU` 都由 SDL 选择驱动。可用 `options with { Backend = GraphicsBackend.Vulkan }` 指定驱动，实际结果见 `host.GraphicsBackendName`。
+图形由独立的 [WindEngine.Graphics.SDLGPU](../wiki/图形后端.md#windenginegraphicssdlgpu) 提供。默认的 `GraphicsBackend.Auto` 和 `GraphicsBackend.SDLGPU` 都由 SDL 选择驱动。可用 `options with { Backend = GraphicsBackend.Vulkan }` 指定驱动，实际结果见 `host.GraphicsBackendName`。可用 `-p:WindEngineEffectTarget=sdlgpu` 为三种桌面驱动[离线构建 WindFX](../资源构建.md#sdl-gpu-离线着色器)，已有 Vulkan 变体仍可加载。
 
 | 系统 | 可选驱动 | 示例发布 RID |
 | --- | --- | --- |

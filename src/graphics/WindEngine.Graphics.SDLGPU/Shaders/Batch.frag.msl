@@ -1,0 +1,22 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct main0_out
+{
+    float4 entryPointParam_main [[color(0)]];
+};
+
+struct main0_in
+{
+    float2 input_TexCoord [[user(locn0)]];
+    float4 input_Color [[user(locn1)]];
+};
+
+fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> SourceTexture [[texture(0)]], sampler SourceTextureSmplr [[sampler(0)]])
+{
+    main0_out out = {};
+    out.entryPointParam_main = SourceTexture.sample(SourceTextureSmplr, in.input_TexCoord) * in.input_Color;
+    return out;
+}

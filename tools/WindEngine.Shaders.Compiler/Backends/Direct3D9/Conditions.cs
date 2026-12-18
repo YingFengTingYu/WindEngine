@@ -31,6 +31,28 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
             return less ? Alu(Opcode.Cmp, Sub(x, y), Zero, One) : Alu(Opcode.Cmp, Sub(x, y), One, Zero);
         }
 
+        private Lane[] Select(Instruction test, Lane[] yes, Lane[] no)
+        {
+            Lane[] x = values[test.Args[2]], y = values[test.Args[3]];
+            Op op = NumericOps.FloatEquivalent(test.Op);
+            if (op is Op.FOrdEqual or Op.FOrdNotEqual)
+            {
+                var distance = Negate(Alu(Opcode.Abs, Sub(x, y)));
+                return op == Op.FOrdEqual ? Alu(Opcode.Cmp, distance, yes, no) : Alu(Opcode.Cmp, distance, no, yes);
+            }
+            if (op is Op.FOrdGreaterThan or Op.FOrdLessThanEqual)
+            {
+                (x, y) = (y, x);
+            }
+
+            if (op is Op.FOrdLessThan or Op.FOrdGreaterThan)
+            {
+                (yes, no) = (no, yes);
+            }
+
+            return Alu(Opcode.Cmp, Sub(x, y), yes, no);
+        }
+
         private Lane[] Select(Lane[] condition, Lane[] yes, Lane[] no)
         {
             if (yes.Length != no.Length || condition.Length != 1 && condition.Length != yes.Length)

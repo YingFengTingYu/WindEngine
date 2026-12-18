@@ -17,6 +17,7 @@ internal unsafe sealed partial class GxmProgram : IDisposable
     private SceGxmRegisteredProgram* vsId, fsId;
     private SceGxmVertexProgram* vertex;
     private SceGxmProgramParameter* wvp;
+    private readonly uint vertexUniformBytes, fragmentUniformBytes;
     private readonly Dictionary<int, nint> fragments = new();
 
     internal static byte[] Embedded(string name)
@@ -50,6 +51,8 @@ internal unsafe sealed partial class GxmProgram : IDisposable
             if (sceGxmProgramGetType(vs) != SceGxmProgramType.SCE_GXM_VERTEX_PROGRAM ||
                 sceGxmProgramGetType(fs) != SceGxmProgramType.SCE_GXM_FRAGMENT_PROGRAM)
                 throw new ArgumentException("Invalid GXP stage pair.");
+            vertexUniformBytes = sceGxmProgramGetDefaultUniformBufferSize(vs);
+            fragmentUniformBytes = sceGxmProgramGetDefaultUniformBufferSize(fs);
             SceGxmRegisteredProgram* id;
             Check(sceGxmShaderPatcherRegisterProgram(patcher, vs, &id));
             vsId = id;
@@ -127,19 +130,18 @@ internal unsafe sealed partial class GxmProgram : IDisposable
         return result;
     }
 
-    internal void Bind(SceGxmContext* context, int mode, int width, int height)
+    internal void Bind(GxmDevice device, SceGxmContext* context, int mode, int width, int height)
     {
         sceGxmSetVertexProgram(context, vertex);
         sceGxmSetFragmentProgram(context, Fragment(mode));
-        void* uniforms;
-        Check(sceGxmReserveVertexDefaultUniformBuffer(context, &uniforms));
+        void* uniforms = device.BindUniforms(vertexUniformBytes, fragment: false);
         // Map the top-left pixel origin to clip space, positive y down.
         float* matrix = stackalloc float[16]
         {
             2f/width,0,0,0, 0,-2f/height,0,0, 0,0,-2,0, -1,1,1,1
         };
         Check(sceGxmSetUniformDataF(uniforms, wvp, 0, 16, matrix));
-        BindParameters(context, uniforms);
+        BindParameters(device, context, uniforms);
     }
 
     public void Dispose()

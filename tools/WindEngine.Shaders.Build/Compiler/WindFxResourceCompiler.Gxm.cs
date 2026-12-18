@@ -7,7 +7,7 @@ internal sealed partial class WindFxResourceCompiler
 {
     private sealed class GxmTarget() : NativeTarget("gxm", "gxp", "slang-gxp", "spirv")
     {
-        internal override string CacheVersion => "2";
+        internal override string CacheVersion => "3";
         internal override bool HandlesCopies => true;
 
         internal override void Validate(WindFxTargetDescriptor target, WindFxSourceDescriptor descriptor)

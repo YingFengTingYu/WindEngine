@@ -57,6 +57,14 @@ float4 PSBranch(Pixel p) : SV_Target
     return v * p.color;
 }
 
+float4 PSGradient(Pixel p) : SV_Target
+{
+    float4 color = float4(Bias, Strength, 1);
+    if (p.uv.x > Strength)
+        color = SourceTexture.Sample(p.uv * Strength + Bias);
+    return color * p.color;
+}
+
 float4 PSReturns(Pixel p) : SV_Target
 {
     float4 v = SourceTexture.Sample(p.uv);
@@ -95,6 +103,12 @@ float4 PSTruncate(Pixel p) : SV_Target
     int n = int(-Strength * 3.75);
     float2 v = float2(n, int(Strength * 5)) * float2(-0.25, 0.25);
     return float4(v, Bias.y, 1) * p.color;
+}
+
+float4 PSVectorTruncate(Pixel p) : SV_Target
+{
+    float4 v = SourceTexture.Sample(p.uv) * float4(-5.5, 5.5, -5.5, 5.5);
+    return saturate(trunc(v) * 0.25 + float4(0.5, 0, 1.25, 0)) * p.color;
 }
 
 float4 PSNested(Pixel p) : SV_Target

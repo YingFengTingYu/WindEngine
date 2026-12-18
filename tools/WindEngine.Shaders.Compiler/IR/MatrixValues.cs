@@ -27,7 +27,8 @@ namespace WindEngine.Shaders.Compiler
         private static T[][] Transpose(T[][] columns) =>
             Enumerable.Range(0, columns[0].Length).Select(i => columns.Select(column => Component(column, i)).ToArray()).ToArray();
 
-        internal bool TryMatrix(Op op, int[] a, Func<T[], T[], T[]> multiply, Func<T[], T[], T[]> add, Func<T[], T[], T[]> dot)
+        internal bool TryMatrix(Op op, int[] a, Func<T[], T[], T[]> multiply, Func<T[], T[], T[]> add,
+            Func<T[], T[][], T[]> vectorTimesMatrix)
         {
             T[] Product(T[][] matrix, T[] right)
             {
@@ -51,7 +52,7 @@ namespace WindEngine.Shaders.Compiler
                     Add(a[1], Product(matrices[a[2]], this[a[3]]));
                     break;
                 case Op.VectorTimesMatrix:
-                    Add(a[1], matrices[a[3]].Select(column => dot(this[a[2]], column).Single()).ToArray());
+                    Add(a[1], vectorTimesMatrix(this[a[2]], matrices[a[3]]));
                     break;
                 case Op.MatrixTimesMatrix:
                     matrices.Add(a[1], matrices[a[3]].Select(column => Product(matrices[a[2]], column)).ToArray());

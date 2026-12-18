@@ -15,6 +15,8 @@ internal sealed unsafe class GxmDevice : IDisposable
     private SceGxmShaderPatcher* patcher;
     private readonly List<GxmMemory> vertexPages = new();
     private int page;
+    private readonly List<GxmMemory> uniformPages = new();
+    private int uniformPage, uniformOffset;
     private ushort* indices;
     private void* host;
     private bool initialized, submitted;
@@ -48,6 +50,26 @@ internal sealed unsafe class GxmDevice : IDisposable
         var block = new GxmMemory(size, kind);
         memory.Add(block);
         return block;
+    }
+
+    // The native default-uniform rings may wrap within a long scene. Give
+    // each draw a distinct mapped range until the GPU has consumed the scene.
+    internal void* BindUniforms(uint size, bool fragment)
+    {
+        int bytes = checked((int)size + 15) & ~15;
+        if (bytes == 0) throw new InvalidOperationException("Empty GXM default uniform buffer.");
+        while (uniformPage < uniformPages.Count && bytes > uniformPages[uniformPage].Length - uniformOffset)
+        {
+            uniformPage++;
+            uniformOffset = 0;
+        }
+        if (uniformPage == uniformPages.Count)
+            uniformPages.Add(Allocate(Math.Max(64 * 1024, bytes)));
+        void* buffer = (byte*)uniformPages[uniformPage].Address + uniformOffset;
+        uniformOffset += bytes;
+        if (fragment) Check(sceGxmSetFragmentDefaultUniformBuffer(context, buffer));
+        else Check(sceGxmSetVertexDefaultUniformBuffer(context, buffer));
+        return buffer;
     }
 
     private void CreateContext()
@@ -121,7 +143,7 @@ internal sealed unsafe class GxmDevice : IDisposable
             float x = target.Width * .5f, y = target.Height * .5f;
             sceGxmSetViewport(context, x, x, y, -y, .5f, .5f);
         }
-        program.Bind(context, mode, target.Width, target.Height);
+        program.Bind(this, context, mode, target.Width, target.Height);
         var descriptor = source.Texture;
         var filter = linear ? SceGxmTextureFilter.SCE_GXM_TEXTURE_FILTER_LINEAR : SceGxmTextureFilter.SCE_GXM_TEXTURE_FILTER_POINT;
         Check(sceGxmTextureSetMinFilter(&descriptor, filter));
@@ -149,6 +171,7 @@ internal sealed unsafe class GxmDevice : IDisposable
         EndScene();
         if (!submitted) return;
         sceGxmFinish(context);
+        uniformPage = uniformOffset = 0;
         submitted = false;
     }
 

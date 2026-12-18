@@ -121,13 +121,13 @@ internal unsafe sealed partial class GxmProgram
         }
     }
 
-    private void BindParameters(SceGxmContext* context, void* vertexBuffer)
+    private void BindParameters(GxmDevice device, SceGxmContext* context, void* vertexBuffer)
     {
         void* fragmentBuffer = null;
         foreach (var u in uniforms)
         {
             if (u.Fragment && fragmentBuffer == null)
-                Check(sceGxmReserveFragmentDefaultUniformBuffer(context, &fragmentBuffer));
+                fragmentBuffer = device.BindUniforms(fragmentUniformBytes, fragment: true);
             fixed (float* data = &constants[u.Offset])
                 Check(sceGxmSetUniformDataF(u.Fragment ? fragmentBuffer : vertexBuffer,
                     (SceGxmProgramParameter*)u.Parameter, 0, u.Count, data));

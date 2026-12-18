@@ -133,6 +133,8 @@ GXM API 版本为 1。外部 GXP 使用 Shaders 下示例的 aPosition、aTexcoo
 
 当前支持精灵顶点和片元程序。按示例依次提供 float2 位置、float2 UV、float4 颜色。顶点输出位置、UV 和颜色，片元输出单一 float4。支持 F32 标量和向量、float4x4、常见数学函数、比较、动态分支、循环和二维采样。`Int` 常量、类型转换和小整数计数使用 F32 运算，不提供完整的整数精度或溢出语义。三角函数通过范围归约和多项式求值，大角度会损失精度。默认纹理在槽 0，`wvp` 保留给引擎。不支持计算、任意顶点布局、非零显式 LOD 或寄存器溢出。遇到不支持的指令会终止编译。
 
+[GXM 次程序](../../tools/WindEngine.Shaders.Compiler/Backends/Gxm/SecondaryProgram.cs) 可以先计算只依赖常量和 uniform 的不可变结果。编译器先为 uniform、采样器状态和字面量预留空间，再按活跃区间分配次程序的结果。主程序仍要读取的值会一直保留到次程序结束。若 128 个标量位置放不下额外结果，计算留在主程序。纹理采样、依赖顶点或像素输入的计算、分支跳转和循环变量更新始终在主程序。生成 GXP 后会检查 1.5 格式的两个指令区间，预编译输入允许 4 字节对齐。
+
 ### 着色器回归
 
 ```powershell
@@ -142,7 +144,9 @@ dotnet run --project tests/VitaSlang -c Release -p:VitaVerify=exit "-p:Vita3KPat
 
 2026-12-17，第一条验证 copy 反向阶段、Slang 重复编译的确定性以及错误后端、非零 LOD、参数宽度的拒绝，生成 Sample.windfx。第二条在 portable Vulkan 1x、同步编译和表面同步下安装 WIND00004。首次只看到蓝色变化，原因是 COLOR0 需要四个浮点分量。改为 float4 后在 08:04:50 读回六点，按测试顺序为 ff0b0703、ff0a5064、ff0e2206、ff0a5064、ff38220c、ff0a1432，覆盖纹理坐标偏移、Gain 参数和带比较的动态循环，managed-exit 0。
 
-`./tests/VitaShaders/test-managed-gxm.ps1 -Vita3KPath $exe` 还会生成 [跨后端测试效果](../../tests/RenderEffectBlend/ManagedShaders.slang)，通过 `VitaShaderProbe` 仅在这次验证中将其装入 WIND00004。脚本验证矩阵、分支、循环变量交换、嵌套循环、取整、三角函数、光照数学和原有的纹理样例。Vita3K Vulkan 下已通过 30 项区域像素检查，尚未在实机验证。
+`./tests/VitaShaders/test-managed-gxm.ps1 -Vita3KPath $exe` 还会生成 [跨后端测试效果](../../tests/RenderEffectBlend/ManagedShaders.slang)，通过 `VitaShaderProbe` 仅在这次验证中将其装入 WIND00004。脚本验证矩阵、分支、循环变量交换、嵌套循环、取整、三角函数、光照数学、同一帧内更新 uniform、四分量正负数取整、分支内计算 UV 后采样和原有的纹理样例。Vita3K Vulkan 下已通过 37 项区域像素检查及单个场景内的 6,144 次 uniform 更新，尚未在实机验证。
+
+[GxmDevice](../../src/graphics/WindEngine.Graphics.Gxm/GxmDevice.cs) 使用 [VitaSDK 的默认 uniform 缓冲区接口](https://github.com/vitasdk/vita-headers/blob/master/include/psp2/gxm.h#L1423-L1427) 为每次绘制绑定独立的顶点和片元参数，避免[环形缓冲区回绕](https://github.com/Vita3K/Vita3K/blob/1cc3d4b1a/vita3k/modules/SceGxm/SceGxm.cpp#L3863-L3896)覆盖尚未执行的绘制。设备按需分配至少 64 KiB 的映射页，每次分配按 16 字节对齐。调用 `sceGxmFinish` 等待 GPU 完成后才能复用这些页。已分配的页保留到设备释放，内存占用随两次同步之间的参数总量峰值增长。
 
 测试在一个目标的不同区域绘制后一次读回。在 Vita3K 中，反复清屏并逐帧读取同一个小离屏目标时，CPU 可能读到上一帧的颜色，而将该目标画到屏幕后的读回正常。请区分这两种读回路径。
 
@@ -204,7 +208,7 @@ VitaHost 通过 VitaGraphicsDrivers 创建后端，Graphics 和 BeforePresent �
 
 ### USSE 编码回归
 
-把物理寄存器编码与虚拟寄存器分配分开，固定指令模板、谓词、操作数修饰和 GLSL 扩展操作均有名称。Vita3K 的 WIND00004、FLIP00003 shaderlog 提供指令字对照。覆盖向量 swizzle、写掩码、比较、倒数、采样、颜色转换、未对齐及越界寄存器、向前和向后跳转、20 位有符号位移边界。采样后的指令保留模拟器反汇编中的 NOP，未推断实机同步行为。
+把物理寄存器编码与虚拟寄存器分配分开，固定指令模板、谓词、操作数修饰和 GLSL 扩展操作均有名称。Vita3K 的 WIND00004、FLIP00003 shaderlog 提供指令字对照。覆盖向量 swizzle、写掩码、比较、条件选择、四分量点积、倒数、采样、颜色转换、未对齐及越界寄存器、向前和向后跳转、20 位有符号位移边界。采样后的指令保留模拟器反汇编中的 NOP，未推断实机同步行为。
 
 普通 SDK 上 `dotnet run --project tests/WindEngine.Tests -c Release` 从基线 380 项增至 382 项，.NET 10.0.16 全部通过。`dotnet run --project tests/VitaShaders -c Release` 的复制与 Slang 生成测试通过。
 

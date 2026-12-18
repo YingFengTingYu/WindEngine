@@ -108,6 +108,7 @@ namespace WindEngine.Shaders.Compiler.Spirv
                         inFunction = true;
                         break;
                     case Op.ExtInstImport when Text(a, 1) == "GLSL.std.450": module.Glsl = a[0]; break;
+                    case Op.Decorate when a[1] == 42: module.HasNoContraction = true; break;
                     case Op.Decorate when a[1] is 11 or 30 or 33 or 34:
                         if (a.Length < 3)
                         {
@@ -160,6 +161,11 @@ namespace WindEngine.Shaders.Compiler.Spirv
             }
 
             ControlFlow.Prepare(module);
+            foreach (var current in module.Blocks)
+            {
+                VectorExpressions.PairAngles(module, current.Instructions);
+            }
+
             return module;
         }
 

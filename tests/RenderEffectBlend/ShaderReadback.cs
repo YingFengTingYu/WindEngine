@@ -10,7 +10,7 @@ internal static class ShaderReadback
     public static void Run(RenderContext context, string directory, bool loops)
     {
         var driver = context.GraphicsDriver;
-        const int width = 128, height = 32, size = 4;
+        const int width = 128, height = 32, size = 4, columns = width / size;
         using var target = driver.CreateRenderTarget(width, height);
         using var texture = driver.CreateImage(1, 1);
         using var reverse = driver.CreateImage(1, 1);
@@ -47,6 +47,9 @@ internal static class ShaderReadback
         Draw("Index", 0, 255, 255);
         Draw("Vertex", 128, 191, 64);
         Draw("Truncate", 64, 128, 32);
+        Draw("VectorTruncate", 64, 128, 64);
+        Draw("VectorTruncate", 0, 128, 255, 0xff4080c0);
+        Draw("VectorTruncate", 128, 0, 255, 0xff402010);
         Draw("Trig", 128, 255, 128);
         Draw("Remainder", 64, 96, 128);
         Draw("Roots", 128, 64, 128);
@@ -55,8 +58,15 @@ internal static class ShaderReadback
         Draw("Ramp", 128, 255, 64);
         Draw("Normal", 128, 128, 64);
         Draw("Optics", 77, 243, 128);
+        // Uniform-only work must observe a new value even within the same frame.
+        effect.SetFloat("Strength", .25f);
+        Draw("Roots", 64, 45, 180);
+        Draw("Ramp", 40, 0, 64);
+        effect.SetFloat("Strength", .5f);
         Draw("Branch", 128, 192, 64);
         Draw("Branch", 32, 64, 96, 0xff4080c0);
+        Draw("Gradient", 64, 128, 192);
+        Draw("Gradient", 192, 128, 64, 0xff4080c0);
         Draw("Returns", 128, 192, 64, 0xff4080c0);
         Draw("Returns", 192, 64, 128);
         Draw("Returns", 16, 32, 128, 0xff402010);
@@ -86,6 +96,8 @@ internal static class ShaderReadback
             Draw("Loop", 0, 0, 0);
         }
 
+        static (int X, int Y) Region(int index) => (index % columns * size, index / columns * size);
+
         void Draw(string technique, int red, int green, int blue, uint input = 0xffc08040)
         {
             var source = input switch
@@ -98,7 +110,9 @@ internal static class ShaderReadback
             {
                 if (state.IsDone || effect.GetCurrentTechniqueName() != technique)
                     throw new InvalidOperationException($"Missing shader technique {technique}.");
-                graphics.DrawImage(source, new Rect(expected.Count * size, 0, size, size), new Rect(0, 0, 1, 1));
+                var (x, y) = Region(expected.Count);
+                if (y + size > height) throw new InvalidOperationException("Shader readback target is full.");
+                graphics.DrawImage(source, new Rect(x, y, size, size), new Rect(0, 0, 1, 1));
             }
             expected.Add((technique, red, green, blue));
         }
@@ -109,10 +123,13 @@ internal static class ShaderReadback
         int failures = 0;
         for (int i = 0; i < expected.Count; i++)
         {
-            var (technique, red, green, blue) = expected[i];
+            var (technique, r, g, b) = expected[i];
+            var (x, y) = Region(i);
             for (int j = 0; j < size * size; j++)
             {
-                int p = pixels[i * size + j % size + (j / size) * width];
+                // Half of a Gradient tile samples computed UVs, the rest uses the uniform color.
+                var (red, green, blue) = technique == "Gradient" && j % size < size / 2 ? (16, 32, 128) : (r, g, b);
+                int p = pixels[x + j % size + (y + j / size) * width];
                 if (Math.Abs((byte)p - red) > 1 || Math.Abs((byte)(p >> 8) - green) > 1 ||
                     Math.Abs((byte)(p >> 16) - blue) > 1 || (byte)(p >> 24) != 255)
                 {

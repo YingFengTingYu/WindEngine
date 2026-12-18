@@ -57,6 +57,46 @@ try
     Console.WriteLine("Slang GXP pixels OK");
 #if VITA_SHADER_PROBE
     ShaderReadback.Run(context, "/app0:/", true);
+
+    // This pass allocates 112 fragment uniform bytes per draw. Exercise more
+    // than one 512 KiB ring in one scene and verify the earliest draws too.
+    void CheckUniforms()
+    {
+        const int columns = 96, rows = 64, width = columns * 2;
+        using var resource = new RenderEffectDefinition();
+        if (!resource.LoadFromMemory(File.ReadAllBytes("/app0:/ManagedShaders.windfx")))
+            throw new InvalidDataException(resource.LastError);
+        using var surface = driver.CreateRenderTarget(width, rows * 2);
+        using var dark = driver.CreateImage(1, 1);
+        driver.SetImageData(dark, [unchecked((int)0xff402010)]);
+        using var scope = context.BorrowGraphics(surface);
+        var graphics = scope.Graphics;
+        var shader = graphics.GetEffect(resource);
+        shader.SetCurrentTechnique("Returns");
+        shader.SetFloat("Strength", .5f);
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        graphics.Clear(Color.Black);
+        for (int i = 0; i < columns * rows; i++)
+        {
+            shader.SetVector2("Bias", (i & 255) / 255f, (i >> 8) / 32f);
+            using var state = new RenderEffectAutoState(graphics, shader);
+            if (state.IsDone) throw new InvalidOperationException("Missing Returns pass.");
+            graphics.DrawImage(dark, new Rect(i % columns * 2, i / columns * 2, 2, 2), new Rect(0, 0, 1, 1));
+        }
+        driver.EndFrame();
+        var data = new int[width * rows * 2];
+        driver.GetImageData(surface, data);
+        for (int i = 0; i < data.Length; i++)
+        {
+            int draw = i / width / 2 * columns + i % width / 2;
+            int color = data[i];
+            if (Math.Abs((byte)color - (draw & 255)) > 1 || Math.Abs((byte)(color >> 8) - (draw >> 8) * 8) > 1 ||
+                Math.Abs((byte)(color >> 16) - 128) > 1 || (byte)(color >> 24) != 255)
+                throw new Exception($"Uniform mismatch at draw {draw}, pixel {i}, got {color:x8}.");
+        }
+        Console.WriteLine($"PASS {columns * rows} GXM uniform updates in one scene");
+    }
+    CheckUniforms();
 #endif
     return 0;
 }

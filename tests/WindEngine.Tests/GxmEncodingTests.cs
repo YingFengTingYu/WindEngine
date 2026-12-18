@@ -17,18 +17,23 @@ internal static class GxmEncodingTests
         Check(0x09800080f2009104UL, Usse.Arithmetic(new(Bank.Temp, 16), 1, Alu.Add, sa8, 1, sa8, 0, predicate: Predicate.P0));
         Check(0x4888868100038206UL, Usse.Test(r8, new(Bank.Temp, 12), Comparison.Less));
         Check(0x4888828130038404UL, Usse.Test(new(Bank.Temp, 16), sa8, Comparison.NotEqual));
-        Check(0x30800008c0000202UL, Usse.Complex(ScalarOp.Reciprocal, 0, 2, sa8, 1));
-        Check(0x30800208c0000202UL, Usse.Complex(ScalarOp.InverseSqrt, 0, 2, sa8, 1));
-        Check(0x30800408c0000202UL, Usse.Complex(ScalarOp.Log2, 0, 2, sa8, 1));
-        Check(0x30800608c0000202UL, Usse.Complex(ScalarOp.Exp2, 0, 2, sa8, 1));
+        Check(0x30800008c0000202UL, Usse.Complex(ScalarOp.Reciprocal, r0, 2, sa8, 1));
+        Check(0x30800208c0000202UL, Usse.Complex(ScalarOp.InverseSqrt, r0, 2, sa8, 1));
+        Check(0x30800408c0000202UL, Usse.Complex(ScalarOp.Log2, r0, 2, sa8, 1));
+        Check(0x30800608c0000202UL, Usse.Complex(ScalarOp.Exp2, r0, 2, sa8, 1));
         Check(0xe080c400c0800100UL, Usse.Sample(4, 0, 4));
         Check(0x40840d7e0019840aUL, Usse.PackColor(pa0, r8));
+        // VMOVC uses different bank bits for the predicate and each input.
+        Check(0x38c04526a304108bUL, Usse.Conditional(new(Bank.Primary, 2), 3, new(Bank.Primary, 2),
+            new(Bank.Primary, 4), new(Bank.Primary, 22), Comparison.Less));
+        Reject(() => Usse.Conditional(r0, 7, pa0, r8, sa8, Comparison.Equal));
+        Reject(() => Usse.Arithmetic(r0, 3, Alu.Dot, r8, xyzw, sa8, 4));
         Reject(() => Usse.Sample(0, 1, 4));
         Reject(() => Usse.Sample(128, 0, 4));
         Reject(() => Usse.PackColor(pa0, new(Bank.Secondary, 126)));
         Reject(() => Usse.Arithmetic(r0, 16, Alu.Add, r8, 0, sa8, 0));
         Reject(() => Usse.Arithmetic(r0, 1, Alu.Add, r8, 4096, sa8, 0));
-        Reject(() => Usse.Complex(ScalarOp.Reciprocal, 0, 2, sa8, 4));
+        Reject(() => Usse.Complex(ScalarOp.Reciprocal, r0, 2, sa8, 4));
     }
 
     public static void Branches()

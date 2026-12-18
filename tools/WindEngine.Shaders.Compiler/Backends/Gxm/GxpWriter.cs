@@ -26,6 +26,7 @@ namespace WindEngine.Shaders.Compiler.Gxm
             internal const int PhaseCounts = 0x38;
             internal const int InstructionCount = 0x3c;
             internal const int Instructions = 0x40;
+            internal const int SecondaryCount = 0x44;
             internal const int SecondaryStart = 0x48;
             internal const int SecondaryEnd = 0x4c;
             internal const int DataBufferSize = 0x5c;
@@ -50,30 +51,29 @@ namespace WindEngine.Shaders.Compiler.Gxm
         private sealed record Parameter(string Name, Category Category, int Components, int Index, int Count = 1);
         private readonly List<Parameter> parameters = [];
         private readonly Dictionary<int, int> samplerBase = [];
-        private readonly List<int> literals = [];
+        private readonly LiteralPool literalPool = new();
+        private int[] literalLayout = [];
         private int uniformCount, literalStart;
         private Lane zero, one;
 
         private Lane Literal(int bits)
         {
-            int i = literals.IndexOf(bits);
-            if (i < 0)
-            {
-                i = literals.Count;
-                literals.Add(bits);
-            }
-            return new(Sa(literalStart + (i & ~3)), i & 3);
+            int i = literalPool.Intern(bits);
+            return expressions.Literal(new(Sa(literalStart + (i & ~3)), i & 3), bits);
         }
 
         private byte[] Serialize(ReadOnlySpan<byte> spirv)
         {
-            ulong[] code = Assemble();
+            (literalLayout, var literals) = literalPool.Compact(words.SelectMany(w => w.Registers)
+                .Where(r => r.Bank == Bank.Secondary && r.Index >= literalStart)
+                .Select(r => (r.Index - literalStart) / 4));
             int totalSa = (literalStart + literals.Count + 3) & ~3;
             if (totalSa > 128)
             {
                 throw new InvalidDataException($"GXP needs {totalSa} secondary registers (maximum 128)");
             }
 
+            var (code, secondary) = Assemble(totalSa);
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             int Position() => checked((int)stream.Position);
@@ -113,16 +113,17 @@ namespace WindEngine.Shaders.Compiler.Gxm
 
             Field(Header.TextureFlags, units); // dependent reads, four bits per unit
             Field(Header.ParameterCount, parameters.Count);
-            Field(Header.RegisterCounts, totalSa << 16 | (vertex ? 12 : 6));
+            Field(Header.RegisterCounts, (totalSa + secondaryScratch) << 16 | (vertex ? 12 : 6));
             Field(Header.TempCount, tempCount);
             Field(Header.PhaseCounts, 1 << 16); // one primary phase, no secondary temporaries
             Field(Header.InstructionCount, code.Length);
+            Field(Header.SecondaryCount, secondary.Length);
             Field(Header.DataBufferSize, totalSa - uniformCount);
             Field(Header.DefaultUniformSize, uniformCount);
             Field(Header.CompilerVersion, 0x33dc << 4);
             Field(Header.LiteralCount, literals.Count);
             Field(Header.DependentSamplerCount, samplerBase.Count);
-            Field(Header.ContainerCount, (uniformCount != 0 ? 1 : 0) + 1);
+            Field(Header.ContainerCount, (uniformCount != 0 ? 1 : 0) + (totalSa > uniformCount ? 1 : 0));
             Pointer(Header.Varyings);
             if (vertex)
             {
@@ -149,7 +150,17 @@ namespace WindEngine.Shaders.Compiler.Gxm
                 writer.Write(0x10);
                 writer.Write(0);
             }
+            if (secondary.Length != 0)
+            {
+                Align(8);
+            }
+
             Pointer(Header.SecondaryStart);
+            foreach (ulong word in secondary)
+            {
+                writer.Write(word);
+            }
+
             Pointer(Header.SecondaryEnd);
             Align(8);
             Pointer(Header.Instructions);
@@ -179,8 +190,11 @@ namespace WindEngine.Shaders.Compiler.Gxm
                 writer.Write(DefaultUniformContainer);
                 writer.Write(uniformCount << 16);
             }
-            writer.Write(LiteralContainer);
-            writer.Write((totalSa - uniformCount) << 16 | uniformCount);
+            if (totalSa > uniformCount)
+            {
+                writer.Write(LiteralContainer);
+                writer.Write((totalSa - uniformCount) << 16 | uniformCount);
+            }
             Pointer(Header.Parameters);
             int table = Position();
             foreach (var p in parameters)

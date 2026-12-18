@@ -41,6 +41,33 @@ namespace WindEngine.Shaders.Compiler.Gxm
             {
                 throw new InvalidDataException($"Wrong GXP stage for {stage} in {file}");
             }
+
+            // The v1.5 header uses field-relative byte offsets and instruction
+            // counts in 64-bit words. Existing copy inputs may be 4-byte aligned.
+            if (BinaryPrimitives.ReadUInt16LittleEndian(code[Header.Version..]) == 0x0501)
+            {
+                static uint Read(ReadOnlySpan<byte> data, int offset) =>
+                    BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
+
+                long primary = Header.Instructions + (long)Read(code, Header.Instructions);
+                long end = primary + 8L * Read(code, Header.InstructionCount);
+                if (primary < Header.Length || end <= primary || end > size)
+                {
+                    throw new InvalidDataException($"Invalid GXP primary instruction range in {file}");
+                }
+
+                uint count = Read(code, Header.SecondaryCount);
+                if (count != 0)
+                {
+                    long start = Header.SecondaryStart + (long)Read(code, Header.SecondaryStart);
+                    long stop = Header.SecondaryEnd + (long)Read(code, Header.SecondaryEnd);
+                    if (start < Header.Length || stop != start + 8L * count || stop > size ||
+                        start < end && primary < stop)
+                    {
+                        throw new InvalidDataException($"Invalid GXP secondary instruction range in {file}");
+                    }
+                }
+            }
         }
     }
 }

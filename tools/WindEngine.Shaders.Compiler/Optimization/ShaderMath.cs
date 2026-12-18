@@ -21,11 +21,14 @@ namespace WindEngine.Shaders.Compiler
         protected abstract T[] Select(T[] condition, T[] yes, T[] no);
         protected virtual T[] Mad(T[] x, T[] y, T[] z) => Add(Mul(x, y), z);
 
+        protected virtual T[] SelectNegative(T[] test, T[] negative, T[] nonnegative) =>
+            Select(Compare(Op.FOrdLessThan, test, Constant(0, test.Length)), negative, nonnegative);
+
         private T[] Constant(float value, int count = 1) =>
             Enumerable.Repeat(Literal(BitConverter.SingleToInt32Bits(value)), count).ToArray();
-        private T[] Negate(T[] x) => Sub(Constant(0), x);
+        protected virtual T[] Negate(T[] x) => Sub(Constant(0), x);
         private T[] Floor(T[] x) => Sub(x, Frac(x));
-        private T[] Clamp(T[] x, T[] low, T[] high) => Min(Max(x, low), high);
+        protected virtual T[] Clamp(T[] x, T[] low, T[] high) => Min(Max(x, low), high);
         private T[] Sqrt(T[] x) => Scalar(ScalarOp.Reciprocal, Scalar(ScalarOp.InverseSqrt, x));
         private T[] Length(T[] x) => x.Length == 1 ? Abs(x) : Sqrt(Dot(x, x));
 
@@ -37,27 +40,55 @@ namespace WindEngine.Shaders.Compiler
             }
 
             T[] result = Floor(Abs(x));
-            return Select(Compare(Op.FOrdLessThan, x, Constant(0, x.Length)), Negate(result), result);
+            return SelectNegative(x, Negate(result), result);
         }
 
         internal T[] Remainder(T[] x, T[] y, bool signed)
         {
+            // RCP is approximate. Truncating x * RCP(y) can turn an exact
+            // multiple into a remainder almost as large as the divisor. Start
+            // at the nearest multiple, then use the residual to choose the side.
             T[] quotient = Mul(x, Scalar(ScalarOp.Reciprocal, y));
-            return Sub(x, Mul(y, Truncate(quotient, signed)));
+            T[] nearest = Floor(Add(signed ? Abs(quotient) : quotient, Constant(0.5f)));
+            if (signed)
+            {
+                // OpFRem takes the sign of the dividend.
+                T[] divisor = Abs(y);
+                T[] distance = Sub(Abs(x), Mul(nearest, divisor));
+                T[] magnitude = SelectNegative(distance, Add(distance, divisor), distance);
+                return SelectNegative(x, Negate(magnitude), magnitude);
+            }
+
+            // OpFMod takes the sign of the divisor.
+            T[] residual = Sub(x, Mul(nearest, y));
+            T[] relative = SelectNegative(y, Negate(residual), residual);
+            return SelectNegative(relative, Add(residual, y), residual);
         }
 
         // Fold a periodic input to [-pi/2, pi/2]. The odd ninth-degree Taylor
         // polynomial has a truncation error below 4e-6 on this interval. As on
         // the GPU, the phase loses precision for very large float arguments.
-        private T[] Sin(T[] angle, bool cosine)
+        private T[] Sin(T[] angle, T[] offset)
         {
-            T[] phase = Frac(Mad(angle, Constant(1 / MathF.Tau), Constant(cosine ? 0.5f : 0.25f)));
+            T[] phase = Frac(Mad(angle, Constant(1 / MathF.Tau), offset));
             T[] x = Mad(Abs(Sub(phase, Constant(0.5f))), Constant(-MathF.Tau), Constant(MathF.PI / 2));
             T[] x2 = Mul(x, x);
             T[] p = Mad(x2, Constant(1f / 362880), Constant(-1f / 5040));
             p = Mad(x2, p, Constant(1f / 120));
             p = Mad(x2, p, Constant(-1f / 6));
             return Mul(x, Mad(x2, p, Constant(1)));
+        }
+
+        private T[] Tan(T[] angle)
+        {
+            // Evaluate sine and cosine in parallel in the same polynomial.
+            if (angle.Length <= 2)
+            {
+                int n = angle.Length;
+                var pair = Sin([.. angle, .. angle], [.. Constant(0.25f, n), .. Constant(0.5f, n)]);
+                return Mul(pair[..n], Scalar(ScalarOp.Reciprocal, pair[n..]));
+            }
+            return Mul(Sin(angle, Constant(0.25f)), Scalar(ScalarOp.Reciprocal, Sin(angle, Constant(0.5f))));
         }
 
         private T[] Sign(T[] x)
@@ -89,12 +120,22 @@ namespace WindEngine.Shaders.Compiler
             T[] k = Sub(Constant(1), Mul(Mul(eta, eta), Sub(Constant(1), Mul(n, n))));
             T[] scale = Mad(eta, n, Sqrt(Max(Constant(0), k)));
             T[] result = Sub(Mul(eta, incident), Mul(scale, normal));
-            return Select(Compare(Op.FOrdLessThan, k, Constant(0)), Constant(0, result.Length), result);
+            return SelectNegative(k, Constant(0, result.Length), result);
         }
 
-        internal T[] Intrinsic(int[] args, ShaderValues<T> values)
+        internal T[] Intrinsic(Instruction instruction, ShaderValues<T> values)
         {
+            int[] args = instruction.Args;
             var op = (GlslOp)args[3];
+            if (instruction.PairedAngle is { } paired)
+            {
+                T[] first = values[args[4]], second = values[paired.Args[4]];
+                static float Phase(GlslOp operation) => operation == GlslOp.Sin ? 0.25f : 0.5f;
+                var angles = Sin([.. first, .. second],
+                    [.. Constant(Phase(op), first.Length), .. Constant(Phase((GlslOp)paired.Args[3]), second.Length)]);
+                values.Add(paired.Args[1], angles[first.Length..]);
+                return angles[..first.Length];
+            }
             int operands = op switch
             {
                 GlslOp.FClamp or GlslOp.SClamp or GlslOp.UClamp or GlslOp.FMix or GlslOp.Fma or
@@ -121,9 +162,9 @@ namespace WindEngine.Shaders.Compiler
                 GlslOp.Fract => Frac(x),
                 GlslOp.Radians => Mul(x, Constant(MathF.PI / 180)),
                 GlslOp.Degrees => Mul(x, Constant(180 / MathF.PI)),
-                GlslOp.Sin => Sin(x, false),
-                GlslOp.Cos => Sin(x, true),
-                GlslOp.Tan => Mul(Sin(x, false), Scalar(ScalarOp.Reciprocal, Sin(x, true))),
+                GlslOp.Sin => Sin(x, Constant(0.25f)),
+                GlslOp.Cos => Sin(x, Constant(0.5f)),
+                GlslOp.Tan => Tan(x),
                 GlslOp.Pow => Scalar(ScalarOp.Exp2, Mul(Scalar(ScalarOp.Log2, x), Y())),
                 GlslOp.Exp => Scalar(ScalarOp.Exp2, Mul(x, Constant(1 / MathF.Log(2)))),
                 GlslOp.Log => Mul(Scalar(ScalarOp.Log2, x), Constant(MathF.Log(2))),
@@ -142,7 +183,7 @@ namespace WindEngine.Shaders.Compiler
                 GlslOp.Distance => Length(Sub(x, Y())),
                 GlslOp.Cross => Cross(x, Y()),
                 GlslOp.Normalize => Mul(x, Scalar(ScalarOp.InverseSqrt, Dot(x, x))),
-                GlslOp.FaceForward => Select(Compare(Op.FOrdLessThan, Dot(Z(), Y()), Constant(0)), x, Negate(x)),
+                GlslOp.FaceForward => SelectNegative(Dot(Z(), Y()), x, Negate(x)),
                 GlslOp.Reflect => Sub(x, Mul(Mul(Constant(2), Dot(Y(), x)), Y())),
                 GlslOp.Refract => Refract(x, Y(), Z()),
                 _ => throw new InvalidDataException($"Unsupported GLSL.std.450 operation {op}.")

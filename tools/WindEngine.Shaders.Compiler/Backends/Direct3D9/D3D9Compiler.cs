@@ -11,11 +11,14 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
         private readonly int major;
         private readonly ShaderValues<Lane> values = new();
         private readonly Dictionary<int, (Reg Register, int Width)> outputs = [];
-        private readonly Dictionary<int, Lane> literals = [];
+        private readonly LiteralPool literals = new();
+        private readonly VectorExpressions<Lane> expressions = new();
+        private readonly Dictionary<VectorKey<Lane>, Reg> materialized = [];
         private int uniformCount;
 
-        private D3D9Compiler(ShaderStage stage, int shaderModel)
+        private D3D9Compiler(ShaderStage stage, int shaderModel, HashSet<StructuredFlow.Selection> flatten)
         {
+            this.flatten = flatten;
             math = new(this);
             vertex = stage == ShaderStage.Vertex;
             major = shaderModel is 2 or 3 ? shaderModel : throw new ArgumentOutOfRangeException(nameof(shaderModel));
@@ -26,10 +29,22 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
         {
             ArgumentNullException.ThrowIfNull(parameters);
             var module = SpirvReader.Read(spirv, stage);
-            var compiler = new D3D9Compiler(stage, shaderModel);
-            compiler.Bind(module, parameters);
-            compiler.Lower(module);
-            return compiler.Encode();
+            var graph = module.Blocks.Count > 1 ? StructuredFlow.Build(module) : null;
+            // Swizzling, aliasing and folding determine the final coordinate bank.
+            // Retry if a conditional TEXLD on r# or a flatten hint requires a
+            // branchless selection. Each retry marks at least one more branch.
+            HashSet<StructuredFlow.Selection> flatten = [];
+            D3D9Compiler compiler;
+            int previous;
+            do
+            {
+                previous = flatten.Count;
+                compiler = new D3D9Compiler(stage, shaderModel, flatten);
+                compiler.Bind(module, parameters);
+                compiler.Lower(module, graph);
+            } while (flatten.Count != previous);
+
+            return compiler.Encode(!module.HasNoContraction);
         }
 
         public static void ValidateBinary(ReadOnlySpan<byte> code, ShaderStage stage, string file = "D3D9")
@@ -139,12 +154,8 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
 
         private Lane Literal(int bits)
         {
-            if (!literals.TryGetValue(bits, out var lane))
-            {
-                lane = new Lane(new Reg(Bank.Const, uniformCount + literals.Count / 4), literals.Count % 4);
-                literals.Add(bits, lane);
-            }
-            return lane;
+            int i = literals.Intern(bits);
+            return expressions.Literal(new(new Reg(Bank.Const, uniformCount + i / 4), i % 4), bits);
         }
 
         private void Bind(ShaderModule module, IReadOnlyList<ShaderParameter> parameters)

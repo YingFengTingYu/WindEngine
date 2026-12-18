@@ -5,7 +5,7 @@ namespace WindEngine.Shaders.Compiler.Gxm
         // These values are hardware fields. The allocator only deals in virtual
         // registers and resolves them to scalar indices just before encoding.
         internal enum Bank { Temp = 0, Output = 1, Primary = 2, Secondary = 3 }
-        internal enum Alu { Mul = 0, Add = 1, Frac = 2, Min = 5, Max = 6 }
+        internal enum Alu { Mul = 0, Add = 1, Frac = 2, Min = 5, Max = 6, Dot = 7 }
         internal enum Modifier { None = 0, Negate = 1, Absolute = 2 }
         internal enum Predicate { Always = 0, P0 = 1, NotP0 = 5 }
         internal enum Comparison { Less, Greater, LessEqual, GreaterEqual, Equal, NotEqual }
@@ -18,6 +18,7 @@ namespace WindEngine.Shaders.Compiler.Gxm
             internal const ulong Phase = 0xfa44070000000000UL;
             internal const ulong EmitVertex = 0xfb275000a0200000UL;
             internal const ulong SampleNop = 0xf800094000000000UL;
+            internal const ulong SecondaryEnd = 0xf804014000000000UL;
 
             private const ulong BranchRelative = 0xf800004000000000UL;
             private const ulong V32Nmad = 0x0880000000000000UL;
@@ -68,6 +69,10 @@ namespace WindEngine.Shaders.Compiler.Gxm
                 {
                     throw new InvalidDataException("Invalid USSE write mask or swizzle");
                 }
+                if (op == Alu.Dot && (mask & (mask - 1)) != 0)
+                {
+                    throw new InvalidDataException("A USSE dot product requires a single destination lane.");
+                }
                 // Source 1 has four 3-bit lane selectors split over four fields.
                 // Source 2 uses a compact pattern (xxxx .. wwww, or xyzw).
                 ulong lanes = Bits(swizzle >> 10, 53) | Bits(swizzle >> 9 & 1, 50) |
@@ -95,7 +100,7 @@ namespace WindEngine.Shaders.Compiler.Gxm
                     BankAt(a, 30) | BankAt(b, 28) | Pair(a.Index, 7) | Pair(b.Index, 0);
             }
 
-            internal static ulong Complex(ScalarOp op, int temp, int mask, PhysicalReg src, int component)
+            internal static ulong Complex(ScalarOp op, PhysicalReg dst, int mask, PhysicalReg src, int component)
             {
                 if ((uint)op > 3 || (uint)component > 3 || mask is not (1 or 2 or 4 or 8))
                 {
@@ -103,7 +108,31 @@ namespace WindEngine.Shaders.Compiler.Gxm
                 }
 
                 return VComp | Bits((int)op, 41) | Bits(component, 35) | BankAt(src, 30) |
-                                Pair(temp, 21) | Pair(src.Index, 7) | (uint)mask;
+                                BankAt(dst, 32) | Pair(dst.Index, 21) | Pair(src.Index, 7) | (uint)mask;
+            }
+
+            // VMOVC.F32 selects one pair at a time. The condition uses a
+            // separate bank selector, with the low bit in the extension field.
+            internal static ulong Conditional(PhysicalReg dst, int mask, PhysicalReg test, PhysicalReg yes, PhysicalReg no,
+                Comparison comparison)
+            {
+                if (mask is not (1 or 3))
+                {
+                    throw new InvalidDataException("Invalid USSE conditional mask.");
+                }
+
+                int mode = comparison switch
+                {
+                    Comparison.Equal => 0,
+                    Comparison.NotEqual => 1,
+                    Comparison.Less => 2,
+                    Comparison.LessEqual => 3,
+                    _ => throw new InvalidDataException("Unsupported USSE zero test.")
+                };
+                return 0x3880452000000000UL | Bits(mode >> 1, 54) | Bits(mode & 1, 39) |
+                    Bits((int)test.Bank & 1, 50) | Bits((int)test.Bank >> 1, 34) |
+                    BankAt(dst, 32) | BankAt(yes, 30) | BankAt(no, 28) | Bits(mask, 24) |
+                    Pair(dst.Index, 18) | Pair(test.Index, 12) | Pair(yes.Index, 6) | Pair(no.Index, 0);
             }
 
             // Both destination and coordinates are TEMP. Only the destination

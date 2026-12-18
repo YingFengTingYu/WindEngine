@@ -11,6 +11,8 @@ namespace WindEngine.Shaders.Compiler.Gxm
             protected override Lane[] Scalar(ScalarOp op, Lane[] value) => shader.Complex(op, value);
             protected override Lane[] Compare(Op op, Lane[] x, Lane[] y) => shader.Compare(op, x, y);
             protected override Lane[] Select(Lane[] condition, Lane[] yes, Lane[] no) => shader.Select(condition, yes, no);
+            protected override Lane[] SelectNegative(Lane[] test, Lane[] negative, Lane[] nonnegative) =>
+                shader.Conditional(test, negative, nonnegative, Comparison.Less);
             protected override Lane[] Sub(Lane[] x, Lane[] y) => shader.Sub(x, y);
             protected override Lane[] Add(Lane[] x, Lane[] y) => shader.Binary(Alu.Add, x, y);
             protected override Lane[] Mul(Lane[] x, Lane[] y) => shader.Binary(Alu.Mul, x, y);
@@ -18,12 +20,15 @@ namespace WindEngine.Shaders.Compiler.Gxm
             protected override Lane[] Max(Lane[] x, Lane[] y) => shader.Binary(Alu.Max, x, y);
             protected override Lane[] Abs(Lane[] x) => shader.Binary(Alu.Add, x, [shader.zero], Modifier.Absolute);
             protected override Lane[] Frac(Lane[] x) => shader.Binary(Alu.Frac, x, x);
-            protected override Lane[] Dot(Lane[] x, Lane[] y) => shader.Reduce(Alu.Add, Mul(x, y));
+            protected override Lane[] Dot(Lane[] x, Lane[] y) => shader.Dot(x, y);
         }
 
         private readonly ShaderValues<Lane> values = new();
         private readonly PhiCopies<Reg, Lane> phis = new();
-        private readonly Dictionary<int, Reg> outputs = [];
+        private readonly Dictionary<int, int> outputs = [];
+        private bool straightLine;
+        private bool allowDot;
+        private Dictionary<int, Instruction> directComparisons = [];
         private readonly List<Instruction> body = [];
         private bool vertex;
         private int glsl;
@@ -33,6 +38,9 @@ namespace WindEngine.Shaders.Compiler.Gxm
         {
             glsl = module.Glsl;
             body.AddRange(module.Instructions);
+            straightLine = module.Blocks.Count == 1;
+            allowDot = !module.HasNoContraction;
+            directComparisons = ControlFlow.DirectComparisons(module, branches: true, selects: true);
             if (vertex)
             {
                 parameters.Add(new("aPosition", Category.Attribute, 4, 0));
@@ -54,8 +62,8 @@ namespace WindEngine.Shaders.Compiler.Gxm
                             throw new InvalidDataException($"Unsupported GXM output at location {location}");
                         }
 
-                        outputs.Add(location, Temp());
-                        values.Add(id, Vector(outputs[location], width));
+                        outputs.Add(location, id);
+                        values.Add(id, Vector(Temp(), width));
                     }
                     else
                     {
@@ -148,27 +156,33 @@ namespace WindEngine.Shaders.Compiler.Gxm
 
         private Lane[] Compare(Op op, Lane[] a, Lane[] b)
         {
-            var dst = Temp();
-            Move(dst, Splat(zero, a.Length));
-            for (int i = 0; i < a.Length; i++)
+            if (op is Op.FOrdGreaterThan or Op.FOrdGreaterThanEqual)
             {
-                Test(a[i], b[i], op);
-                Move(dst, [one], Predicate.P0, i);
+                (a, b) = (b, a);
             }
-            return Vector(dst, a.Length);
+
+            var relation = op switch
+            {
+                Op.FOrdEqual => Comparison.Equal,
+                Op.FOrdNotEqual => Comparison.NotEqual,
+                Op.FOrdGreaterThan or Op.FOrdLessThan => Comparison.Less,
+                Op.FOrdGreaterThanEqual or Op.FOrdLessThanEqual => Comparison.LessEqual,
+                _ => throw new InvalidDataException("Unsupported GXM selection condition.")
+            };
+            return Conditional(Sub(a, b), Splat(one, a.Length), Splat(zero, a.Length), relation);
         }
 
-        private Lane[] Select(Lane[] condition, Lane[] yes, Lane[] no)
+        private Lane[] Select(Instruction test, Lane[] yes, Lane[] no)
         {
             var dst = Temp();
             Move(dst, no);
-            for (int i = 0; i < condition.Length; i++)
-            {
-                Test(condition[i], zero, Op.FOrdNotEqual);
-                Move(dst, condition.Length == 1 ? yes : [yes[i]], Predicate.P0, i);
-            }
+            Test(values[test.Args[2]].Single(), values[test.Args[3]].Single(), NumericOps.FloatEquivalent(test.Op));
+            Move(dst, yes, Predicate.P0);
             return Vector(dst, yes.Length);
         }
+
+        private Lane[] Select(Lane[] condition, Lane[] yes, Lane[] no) =>
+            Conditional(condition, yes, no, Comparison.NotEqual);
 
         private void Edge(int from, int to, int next)
         {
@@ -182,6 +196,29 @@ namespace WindEngine.Shaders.Compiler.Gxm
             {
                 Jump(to);
             }
+        }
+
+        private Lane[] Dot(Lane[] a, Lane[] b) => allowDot && a.Length == 4 && b.Length == 4
+            ? VectorTimesMatrix(a, [b])
+            : Reduce(Alu.Add, Binary(Alu.Mul, a, b));
+
+        private Lane[] VectorTimesMatrix(Lane[] vector, Lane[][] columns)
+        {
+            if (!allowDot || vector.Length != 4 || columns.Any(column => column.Length != 4))
+            {
+                return columns.Select(column => Reduce(Alu.Add, Binary(Alu.Mul, vector, column)).Single()).ToArray();
+            }
+
+            // V32NMAD's dot form reads all four components and writes one.
+            // Pack the products directly into successive lanes of one register.
+            Reg left = Materialize(vector);
+            var dst = Result(vector, columns.SelectMany(column => column).ToArray());
+            for (int i = 0; i < columns.Length; i++)
+            {
+                Arithmetic(dst, 1 << i, Alu.Dot, left, 0x688, Materialize(columns[i]), 4);
+            }
+
+            return Vector(dst, columns.Length);
         }
 
         private Lane[] Reduce(Alu op, Lane[] input) =>
@@ -228,6 +265,7 @@ namespace WindEngine.Shaders.Compiler.Gxm
                     values.Replace(id, Binary(Alu.Add, scaled, Vector(Sa(12), 2)));
                 }
             }
+            HashSet<int> written = [];
             int block = 0;
             int finish = --synthetic;
             for (int pc = 0; pc < body.Count; pc++)
@@ -237,12 +275,25 @@ namespace WindEngine.Shaders.Compiler.Gxm
                 int next = pc + 1 < body.Count && body[pc + 1].Op == Op.Label ? body[pc + 1].Args[0] : 0;
                 switch (op)
                 {
-                    case Op.Label: Mark(block = a[0]); continue;
+                    case Op.Label:
+                        expressions.BeginBlock();
+                        materialized.Clear();
+                        Mark(block = a[0]);
+                        continue;
                     case Op.SelectionMerge or Op.LoopMerge or Op.Phi: continue;
                     case Op.Switch when a.Length == 2: Edge(block, a[1], next); continue;
                     case Op.Branch: Edge(block, a[0], next); continue;
                     case Op.BranchConditional:
-                        Test(values[a[0]].Single(), zero, Op.FOrdNotEqual);
+                        if (directComparisons.TryGetValue(a[0], out var comparison))
+                        {
+                            Test(values[comparison.Args[2]].Single(), values[comparison.Args[3]].Single(),
+                                                        NumericOps.FloatEquivalent(comparison.Op));
+                        }
+                        else
+                        {
+                            Test(values[a[0]].Single(), zero, Op.FOrdNotEqual);
+                        }
+
                         if (next == a[1] && !phis.Has(block, a[2]))
                         {
                             Jump(a[2], Predicate.NotP0);
@@ -269,12 +320,33 @@ namespace WindEngine.Shaders.Compiler.Gxm
 
                         continue;
                     case Op.Store:
-                        Move(values[a[0]][0].Reg, values[a[1]]);
+                        if (!outputs.ContainsValue(a[0]) || values[a[0]].Length != values[a[1]].Length)
+                        {
+                            throw new InvalidDataException("Invalid GXM output type.");
+                        }
+
+                        written.Add(a[0]);
+                        // In a single block a store can retain the original lanes.
+                        // Control-flow joins need a stable destination on every path.
+                        if (straightLine)
+                        {
+                            values.Replace(a[0], values[a[1]]);
+                        }
+                        else
+                        {
+                            Move(values[a[0]][0].Reg, values[a[1]]);
+                        }
+
                         continue;
                 }
+                if (a.Length >= 2 && directComparisons.GetValueOrDefault(a[1]) == body[pc])
+                {
+                    continue;
+                }
+
                 if (values.TryAlias(op, a) || values.TryMatrix(op, a,
-                    (x, y) => Binary(Alu.Mul, x, y), (x, y) => Binary(Alu.Add, x, y),
-                    (x, y) => Reduce(Alu.Add, Binary(Alu.Mul, x, y))))
+                                    (x, y) => Binary(Alu.Mul, x, y), (x, y) => Binary(Alu.Add, x, y),
+                                    VectorTimesMatrix))
                 {
                     continue;
                 }
@@ -289,8 +361,8 @@ namespace WindEngine.Shaders.Compiler.Gxm
                     Op.FMul or Op.VectorTimesScalar => Binary(Alu.Mul, Arg(2), Arg(3)),
                     Op.FRem or Op.FMod => math.Remainder(Arg(2), Arg(3), op == Op.FRem),
                     Op.FDiv => Binary(Alu.Mul, Arg(2), Complex(ScalarOp.Reciprocal, Arg(3))),
-                    Op.Dot => Reduce(Alu.Add, Binary(Alu.Mul, Arg(2), Arg(3))),
-                    Op.ExtInst when a[2] == glsl => math.Intrinsic(a, values),
+                    Op.Dot => Dot(Arg(2), Arg(3)),
+                    Op.ExtInst when a[2] == glsl => math.Intrinsic(body[pc], values),
                     Op.ImageSampleImplicitLod when a.Length == 4 || a[4] == 0 => Sample(values.Samplers[a[2]], Arg(3)),
                     Op.ImageSampleExplicitLod when a.Length == 6 && a[4] == 2 && Arg(5).Single() == zero =>
                         Sample(values.Samplers[a[2]], Arg(3)),
@@ -301,6 +373,7 @@ namespace WindEngine.Shaders.Compiler.Gxm
                     Op.LogicalOr => Binary(Alu.Max, Arg(2), Arg(3)),
                     Op.Any => Reduce(Alu.Max, Arg(2)),
                     Op.All => Reduce(Alu.Min, Arg(2)),
+                    Op.Select when directComparisons.TryGetValue(a[2], out var test) => Select(test, Arg(3), Arg(4)),
                     Op.Select => Select(Arg(2), Arg(3), Arg(4)),
                     _ => throw new InvalidDataException($"Unsupported GXM SPIR-V Op{op} at instruction {pc}")
                 };
@@ -308,6 +381,11 @@ namespace WindEngine.Shaders.Compiler.Gxm
             }
 
             Mark(finish);
+            if (outputs.Count == 0 || written.Count != outputs.Count)
+            {
+                throw new InvalidDataException("Missing GXM shader output.");
+            }
+
             if (vertex)
             {
                 if (!outputs.ContainsKey(-1) || !outputs.ContainsKey(0) || !outputs.ContainsKey(1))
@@ -315,14 +393,14 @@ namespace WindEngine.Shaders.Compiler.Gxm
                     throw new InvalidDataException("GXM sprite vertex output requires position, uv and color");
                 }
 
-                Move(Output(0), Vector(outputs[-1]));
-                Move(Output(4), Vector(outputs[1]));
-                Move(Output(8), Vector(outputs[0], 2));
+                Move(Output(0), values[outputs[-1]]);
+                Move(Output(4), values[outputs[1]]);
+                Move(Output(8), values[outputs[0]]);
                 Emit(() => Usse.EmitVertex);
             }
             else
             {
-                PackColor(Pa(0), Vector(outputs[0]));
+                PackColor(Pa(0), values[outputs[0]]);
             }
         }
     }

@@ -30,21 +30,35 @@ if (!generated.AsSpan().SequenceEqual(RenderEffectCompiler.CompileFile(sample + 
 // Decode the on-disk layout independently of the writer's offset constants.
 var programs = WindFxDocument.Read(generated).Techniques.SelectMany(t => t.Passes).SelectMany(p => p.Shaders).ToArray();
 if (programs.Length != 4) throw new Exception("Expected two vertex and fragment pairs");
+int secondaryPrograms = 0;
 foreach (var program in programs)
 {
     var data = program.Data.Span;
     int length = BinaryPrimitives.ReadInt32LittleEndian(data[8..]);
     int count = BinaryPrimitives.ReadInt32LittleEndian(data[0x3c..]);
     int start = checked(0x40 + BinaryPrimitives.ReadInt32LittleEndian(data[0x40..]));
+    int secondaryCount = BinaryPrimitives.ReadInt32LittleEndian(data[0x44..]);
+    int secondaryStart = checked(0x48 + BinaryPrimitives.ReadInt32LittleEndian(data[0x48..]));
+    int secondaryEnd = checked(0x4c + BinaryPrimitives.ReadInt32LittleEndian(data[0x4c..]));
     int parameters = checked(0x28 + BinaryPrimitives.ReadInt32LittleEndian(data[0x28..]));
     int parameterCount = BinaryPrimitives.ReadInt32LittleEndian(data[0x24..]);
     if (!data.StartsWith("GXP\0"u8) || length > data.Length || data.Length - length > 3 ||
         ((data[0x14] & 1) != 0) != (program.Stage == WindFxShaderStage.Fragment) ||
         count < 1 || start < 0x9c || start % 8 != 0 || start + 8L * count > parameters ||
+        secondaryCount < 0 || secondaryStart < 0x9c || secondaryEnd > start ||
+        secondaryStart + 8L * secondaryCount != secondaryEnd ||
         parameterCount < 1 || parameters + 16L * parameterCount > length ||
         BinaryPrimitives.ReadUInt64LittleEndian(data[start..]) != 0xfa44070000000000UL)
         throw new Exception($"Invalid generated GXP tables for {program.Stage}");
+    if (secondaryCount > 0)
+    {
+        secondaryPrograms++;
+        if (secondaryStart % 8 != 0 ||
+            BinaryPrimitives.ReadUInt64LittleEndian(data[(secondaryEnd - 8)..]) != 0xf804014000000000UL)
+            throw new Exception("Invalid GXP secondary program alignment or terminator.");
+    }
 }
+if (secondaryPrograms == 0) throw new Exception("Uniform calculations were not moved into a secondary program.");
 File.WriteAllBytes(sample, generated);
 
 var temp = Directory.CreateTempSubdirectory("wind-gxp-");

@@ -7,7 +7,11 @@ namespace WindEngine.Shaders.Compiler
         internal abstract record Node;
         internal sealed record Block(BasicBlock Code) : Node;
         internal sealed record Edge(int From, int To) : Node;
-        internal sealed record Selection(int Condition, List<Node> True, List<Node> False) : Node;
+        internal sealed record Selection(int Condition, List<Node> True, List<Node> False, int Control) : Node
+        {
+            internal bool Flatten => (Control & 1) != 0;
+            internal bool DontFlatten => (Control & 2) != 0;
+        }
         internal sealed record Loop(List<Node> Body) : Node;
         internal sealed record Break : Node;
 
@@ -99,7 +103,8 @@ namespace WindEngine.Shaders.Compiler
                     Region(nodes, target, join, loop, depth + 1);
                     return nodes;
                 }
-                result.Add(new Selection(block.Instructions[^1].Args[0], Branch(yes), Branch(no)));
+                int control = block.Instructions[^2] is { Op: Op.SelectionMerge, Args: var args } ? args[1] : 0;
+                result.Add(new Selection(block.Instructions[^1].Args[0], Branch(yes), Branch(no), control));
                 label = join;
             }
         }

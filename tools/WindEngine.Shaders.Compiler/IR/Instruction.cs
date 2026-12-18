@@ -25,7 +25,10 @@ namespace WindEngine.Shaders.Compiler
         BranchConditional = 250, Switch = 251, Return = 253
     }
 
-    internal sealed record Instruction(Op Op, int[] Args);
+    internal sealed record Instruction(Op Op, int[] Args)
+    {
+        internal Instruction? PairedAngle { get; init; }
+    }
     // GLSL.std.450 instruction numbers used by the Slang frontend.
     internal enum GlslOp
     {

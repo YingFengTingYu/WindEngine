@@ -15,6 +15,9 @@ namespace WindEngine.Shaders.Compiler
     {
         internal ShaderStage Stage { get; } = stage;
         internal int Glsl { get; set; }
+        // The lowering passes can share intermediate operations between IDs.
+        // Preserve the strictest contraction requirement across the whole stage.
+        internal bool HasNoContraction { get; set; }
         internal Dictionary<int, Instruction> Types { get; } = [];
         internal Dictionary<int, int> Widths { get; } = [];
         internal Dictionary<int, string> Names { get; } = [];

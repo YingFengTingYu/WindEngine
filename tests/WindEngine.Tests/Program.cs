@@ -110,6 +110,15 @@ void RunShaderChecks()
     Run("GXM USSE signed branch displacements", GxmEncodingTests.Branches);
     Run("Managed shader backends share SPIR-V control flow and vector allocation", ShaderCompilerTests.SharedPipeline);
     Run("D3D9 SM2/3 bytecode and validation", ShaderCompilerTests.Bytecode);
+    Run("Shader constant folding, register compaction and precision", ShaderCompilerTests.Optimizations);
+    Run("Independent and dependent shader trigonometric expressions", ShaderCompilerTests.VectorMath);
+    Run("Shader remainder signs and approximate reciprocals", ShaderCompilerTests.RemainderBoundaries);
+    Run("SM2 source swizzles and per-instruction read limits", ShaderCompilerTests.ShaderModel2Operands);
+    Run("D3D9 SM2 dependent texture reads and previous register writes", ShaderCompilerTests.TextureDependencies);
+    Run("D3D9 implicit texture gradients and dynamic branches", ShaderCompilerTests.TextureGradients);
+    Run("D3D9 register pressure during MAD contraction", ShaderCompilerTests.RegisterPressure);
+    Run("GXM secondary register pressure and primary fallback", ShaderCompilerTests.SecondaryRegisters);
+    Run("Shader early returns and explicit dynamic branching", ShaderCompilerTests.ReturnSelection);
     Run("Shader loops, phi inputs and malformed control flow", ShaderCompilerTests.ControlFlowAndDiagnostics);
     if (OperatingSystem.IsWindows() && Environment.Is64BitProcess)
         Run("SDL GPU offline graphics and compute variants", SdlGpuShaderTests.Compile);

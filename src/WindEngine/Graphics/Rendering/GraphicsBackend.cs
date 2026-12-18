@@ -15,6 +15,7 @@ namespace WindEngine.Graphics.Rendering
         Deko3d,
         Gxm,
         Direct3D8,
-        SDLGPU
+        SDLGPU,
+        Direct3D10
     }
 }

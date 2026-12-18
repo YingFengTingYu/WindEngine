@@ -30,7 +30,7 @@ namespace WindEngine.Graphics.Direct3D11
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsMemorySource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext Context => RenderDevice.Context;
 
@@ -158,7 +158,7 @@ namespace WindEngine.Graphics.Direct3D11
         GraphicsProfile IGraphicsProfileSource.Profile => new(
             fullNpot ? FeatureSupport.Native : FeatureSupport.Limited,
             ShaderPipeline: true, MaxPrimitivesPerBatch: MaxIndices / 3);
-        public bool SupportsRenderEffects => !Level9 && HasHandle(this.batchPixelShader);
+        public bool SupportsRenderEffects => HasHandle(this.batchPixelShader);
         public int MaxAssetTextureWidth => selectedFeatureLevel switch
         {
             D3DFeatureLevel.Level91 or D3DFeatureLevel.Level92 => 2048,
@@ -174,16 +174,11 @@ namespace WindEngine.Graphics.Direct3D11
             _ => 8
         };
         private Image[] effectTextures = [];
-        internal uint EffectFeatureVersion => selectedFeatureLevel switch
-        {
-            D3DFeatureLevel.Level110 => 1100,
-            D3DFeatureLevel.Level101 => 1010,
-            D3DFeatureLevel.Level93 => 930,
-            D3DFeatureLevel.Level92 => 920,
-            D3DFeatureLevel.Level91 => 910,
-            _ => 1000
-        };
-        public string SelectedFeatureLevel => FormatFeatureLevel(this.selectedFeatureLevel);
+        internal D3DFeatureLevel FeatureLevel => selectedFeatureLevel;
+        internal uint EffectFeatureVersion => selectedFeatureLevel.Version();
+        public string SelectedFeatureLevel => selectedFeatureLevel.Display();
+        private GraphicsDeviceCapabilities deviceCapabilities;
+        GraphicsDeviceCapabilities IGraphicsDeviceFeatureSource.DeviceCapabilities => deviceCapabilities;
         public bool SupportsBc7Textures => this.supportsBc7Textures;
 
         public void Present()
@@ -743,41 +738,6 @@ namespace WindEngine.Graphics.Direct3D11
             }
         }
 
-        private static D3DFeatureLevel GetMaximumFeatureLevel()
-        {
-            string configuredLevel = Environment.GetEnvironmentVariable("PVZ_D3D11_MAX_FEATURE_LEVEL");
-            if (string.IsNullOrWhiteSpace(configuredLevel))
-            {
-                return D3DFeatureLevel.Level110;
-            }
-
-            string normalizedLevel = configuredLevel.Trim().Replace('.', '_').ToLowerInvariant();
-            return normalizedLevel switch
-            {
-                "11" or "11_0" or "fl11" or "fl11_0" => D3DFeatureLevel.Level110,
-                "10_1" or "fl10_1" => D3DFeatureLevel.Level101,
-                "10" or "10_0" or "fl10" or "fl10_0" => D3DFeatureLevel.Level100,
-                "9_3" or "fl9_3" => D3DFeatureLevel.Level93,
-                "9_2" or "fl9_2" => D3DFeatureLevel.Level92,
-                "9_1" or "fl9_1" => D3DFeatureLevel.Level91,
-                _ => throw new InvalidOperationException($"Unsupported PVZ_D3D11_MAX_FEATURE_LEVEL value '{configuredLevel}'. Use 11_0, 10_1, 10_0, 9_3, 9_2, or 9_1.")
-            };
-        }
-
-        private static string FormatFeatureLevel(D3DFeatureLevel featureLevel)
-        {
-            return featureLevel switch
-            {
-                D3DFeatureLevel.Level110 => "11.0",
-                D3DFeatureLevel.Level101 => "10.1",
-                D3DFeatureLevel.Level100 => "10.0",
-                D3DFeatureLevel.Level93 => "9.3",
-                D3DFeatureLevel.Level92 => "9.2",
-                D3DFeatureLevel.Level91 => "9.1",
-                _ => $"0x{(uint)featureLevel:X4}"
-            };
-        }
-
         private bool SupportsTextureFormat(DxgiFormat format, bool mipmapped = false)
         {
             uint support = 0;
@@ -808,50 +768,53 @@ namespace WindEngine.Graphics.Direct3D11
 
         private void CreateDeviceResources(nint coreWindow, bool useWarp)
         {
-            D3DFeatureLevel maximumFeatureLevel = GetMaximumFeatureLevel();
-            // CoreWindow cannot fall back to the Win32 D3D9 driver. Preserve the desktop minimum
-            // unless an explicit diagnostic cap requests the downlevel pipeline.
-            bool allowLevel9 = coreWindow != 0 || maximumFeatureLevel < D3DFeatureLevel.Level100;
-            ReadOnlySpan<D3DFeatureLevel> candidates =
-            [
-                D3DFeatureLevel.Level110, D3DFeatureLevel.Level101, D3DFeatureLevel.Level100,
-                D3DFeatureLevel.Level93, D3DFeatureLevel.Level92, D3DFeatureLevel.Level91
-            ];
-            D3DFeatureLevel* featureLevels = stackalloc D3DFeatureLevel[candidates.Length];
-            uint featureLevelCount = 0;
-            foreach (var level in candidates)
-                if (level <= maximumFeatureLevel && (allowLevel9 || level >= D3DFeatureLevel.Level100))
-                    featureLevels[featureLevelCount++] = level;
+            var levels = Direct3DLevels.Requested("D3D11", D3DFeatureLevel.Level91, D3DFeatureLevel.Level121);
+            var type = useWarp ? D3DDriverType.Warp : D3DDriverType.Hardware;
+            SwapChainDesc description = new()
+            {
+                BufferDesc = new ModeDesc
+                {
+                    Width = (uint)Math.Max(1, this.host.BackBufferWidth),
+                    Height = (uint)Math.Max(1, this.host.BackBufferHeight),
+                    RefreshRate = new Rational(0, 1),
+                    Format = DxgiFormat.FormatB8G8R8A8Unorm,
+                    ScanlineOrdering = ModeScanlineOrder.Unspecified,
+                    Scaling = ModeScaling.Unspecified
+                },
+                SampleDesc = new SampleDesc(1, 0),
+                BufferUsage = 0x20,
+                BufferCount = 2,
+                OutputWindow = this.host.WindowHandle,
+                Windowed = true,
+                SwapEffect = SwapEffect.Discard
+            };
             IDXGISwapChain* nativeSwapChain = null;
             ID3D11Device* nativeDevice = null;
             ID3D11DeviceContext* nativeContext = null;
             D3DFeatureLevel createdFeatureLevel = default;
             int result;
-            if (coreWindow != 0 || host.WindowHandle == 0)
+            fixed (D3DFeatureLevel* candidates = levels)
             {
-                result = D3D11CoreWindow.CreateDevice(null, useWarp ? D3DDriverType.Warp : D3DDriverType.Hardware, null, 0x20, featureLevels, featureLevelCount, D3D11Api.SdkVersion, &nativeDevice, &createdFeatureLevel, &nativeContext);
-            }
-            else
-            {
-                SwapChainDesc description = new()
+                int start = 0;
+                while (true)
                 {
-                    BufferDesc = new ModeDesc
-                    {
-                        Width = (uint)Math.Max(1, this.host.BackBufferWidth),
-                        Height = (uint)Math.Max(1, this.host.BackBufferHeight),
-                        RefreshRate = new Rational(0, 1),
-                        Format = DxgiFormat.FormatB8G8R8A8Unorm,
-                        ScanlineOrdering = ModeScanlineOrder.Unspecified,
-                        Scaling = ModeScaling.Unspecified
-                    },
-                    SampleDesc = new SampleDesc(1, 0),
-                    BufferUsage = 0x20,
-                    BufferCount = 2,
-                    OutputWindow = this.host.WindowHandle,
-                    Windowed = true,
-                    SwapEffect = SwapEffect.Discard
-                };
-                result = D3D11Api.GetApi().CreateDeviceAndSwapChain(null, useWarp ? D3DDriverType.Warp : D3DDriverType.Hardware, null, 0x20, featureLevels, featureLevelCount, D3D11Api.SdkVersion, &description, &nativeSwapChain, &nativeDevice, &createdFeatureLevel, &nativeContext);
+                    uint count = (uint)(levels.Length - start);
+                    result = coreWindow != 0 || host.WindowHandle == 0
+                        ? D3D11CoreWindow.CreateDevice(null, type, null, 0x20, candidates + start, count,
+                            D3D11Api.SdkVersion, &nativeDevice, &createdFeatureLevel, &nativeContext)
+                        : D3D11Api.GetApi().CreateDeviceAndSwapChain(null, type, null, 0x20, candidates + start, count,
+                            D3D11Api.SdkVersion, &description, &nativeSwapChain, &nativeDevice, &createdFeatureLevel, &nativeContext);
+                    // Runtimes before 11.3 and 11.1 reject an unknown level with E_INVALIDARG
+                    // instead of skipping it. Retry without crossing the requested minimum.
+                    if (result != unchecked((int)0x80070057) || levels[start] <= D3DFeatureLevel.Level110 || count == 1) break;
+                    ComInterop.Release(nativeSwapChain);
+                    ComInterop.Release(nativeContext);
+                    ComInterop.Release(nativeDevice);
+                    nativeSwapChain = null;
+                    nativeContext = null;
+                    nativeDevice = null;
+                    start++;
+                }
             }
 
             this.swapChain.Handle = nativeSwapChain;
@@ -864,6 +827,12 @@ namespace WindEngine.Graphics.Direct3D11
             }
 
             this.selectedFeatureLevel = createdFeatureLevel;
+            GraphicsFeature features = Level9 ? GraphicsFeature.None : GraphicsFeature.GeometryShader;
+            if (selectedFeatureLevel >= D3DFeatureLevel.Level110)
+                features |= GraphicsFeature.Tessellation | GraphicsFeature.ComputeShader;
+            else if (!Level9 && device.SupportsCompute4X())
+                features |= GraphicsFeature.ComputeShader;
+            deviceCapabilities = new(features, GraphicsDeviceCapabilities.Direct3DQueries);
             fullNpot = !Level9 || device.SupportsFullNpot();
             this.supportsBc7Textures = SupportsTextureFormat(DxgiFormat.FormatBC7Unorm);
             Debug.Log(DebugType.Info, $"[D3D11] Created {(useWarp ? "WARP" : "hardware")} device at feature level {SelectedFeatureLevel}; shaders={(this.selectedFeatureLevel >= D3DFeatureLevel.Level110 ? "SM5" : Level9 ? "SM4 level_9_1" : "SM4")}; BC7={this.supportsBc7Textures}.");
@@ -1672,10 +1641,9 @@ namespace WindEngine.Graphics.Direct3D11
             }
         }
 
-        private static bool IsD3D11RenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
-        {
-            return shader != null && shader.Stage == stage && shader.CodeKind == WindFxShaderCodeKind.Binary && string.Equals(shader.Backend, "d3d11", StringComparison.OrdinalIgnoreCase) && string.Equals(shader.Format, "dxbc", StringComparison.OrdinalIgnoreCase);
-        }
+        private bool IsD3D11RenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
+            => shader != null && shader.Stage == stage && RenderDevice.MatchesRenderEffectBackend(shader.Backend, "d3d11") &&
+                Direct3DShaders.ScoreGraphics(shader, FeatureLevel) >= 0;
 
         private void DrawClearRect(Rect rect)
         {

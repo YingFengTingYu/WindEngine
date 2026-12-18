@@ -31,7 +31,7 @@ namespace WindEngine.Graphics.Direct3D12
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D12GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsMemorySource, IGraphicsBudgetSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D12GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxAssetTextureWidth => 16384;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
@@ -164,14 +164,16 @@ namespace WindEngine.Graphics.Direct3D12
         }
 
         // The caller keeps the CoreWindow COM reference alive through construction.
-        public D3D12GraphicsDriver(IGraphicsDriverHost host, nint coreWindow)
+        public D3D12GraphicsDriver(IGraphicsDriverHost host, nint coreWindow) : this(host, coreWindow, false) { }
+
+        internal D3D12GraphicsDriver(IGraphicsDriverHost host, nint coreWindow, bool useWarp)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             RenderDevice = new D3D12RenderDevice(this);
             try
             {
-                CreateDeviceResources(coreWindow);
-                if (SupportsComputeShaderModel())
+                CreateDeviceResources(coreWindow, useWarp);
+                if (ShaderModel >= 0x60)
                     this.computeDevice = new D3D12ComputeDevice(this, SupportsComputeStorageImages());
                 this.supportsBc7Textures = ProbeBc7TextureSupport();
             }
@@ -193,7 +195,7 @@ namespace WindEngine.Graphics.Direct3D12
         public int PreferredBackBufferHeight { get; private set; } = 600;
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
-        public bool SupportsRenderEffects => true;
+        public bool SupportsRenderEffects => ShaderModel >= 0x51;
 
         public void Present()
         {
@@ -794,10 +796,12 @@ namespace WindEngine.Graphics.Direct3D12
             }
         }
 
-        private void CreateDeviceResources(nint coreWindow)
+        private void CreateDeviceResources(nint coreWindow, bool useWarp)
         {
             Check(this.dxgi.CreateDXGIFactory2(0, out this.factory));
-            this.device = CreateBestDevice(this.factory);
+            var requested = Direct3DLevels.Requested("D3D12", D3DFeatureLevel.Level110, D3DFeatureLevel.Level122);
+            this.device = CreateBestDevice(this.factory, requested[^1], useWarp);
+            DetectFeatures(requested);
             CommandQueueDesc commandQueueDescription = new(CommandListType.Direct);
             Check(this.device.CreateCommandQueue(ref commandQueueDescription, out this.commandQueue));
             for (int i = 0; i < this.commandAllocators.Length; i++)
@@ -824,8 +828,21 @@ namespace WindEngine.Graphics.Direct3D12
             GetWhitePixelImage();
         }
 
-        private ComPtr<ID3D12Device> CreateBestDevice(ComPtr<IDXGIFactory4> factory)
+        private ComPtr<ID3D12Device> CreateBestDevice(ComPtr<IDXGIFactory4> factory, D3DFeatureLevel minimum, bool useWarp)
         {
+            if (useWarp)
+            {
+                Check(factory.EnumWarpAdapter(out ComPtr<IDXGIAdapter1> warp));
+                try
+                {
+                    if (!IsSoftwareAdapter(warp)) throw new InvalidOperationException("DXGI did not return a WARP adapter.");
+                    Check(d3d12.CreateDevice<IDXGIAdapter1, ID3D12Device>(warp, minimum, out ComPtr<ID3D12Device> software));
+                    SetMemoryAdapter(warp.Handle);
+                    return software;
+                }
+                finally { DisposeIfSet(warp); }
+            }
+
             if (Succeeded(factory.QueryInterface(out ComPtr<IDXGIFactory6> factory6)))
             {
                 try
@@ -844,7 +861,7 @@ namespace WindEngine.Graphics.Direct3D12
                                 continue;
                             }
 
-                            if (Succeeded(this.d3d12.CreateDevice<IDXGIAdapter1, ID3D12Device>(adapter, D3DFeatureLevel.Level110, out ComPtr<ID3D12Device> result)))
+                            if (Succeeded(this.d3d12.CreateDevice<IDXGIAdapter1, ID3D12Device>(adapter, minimum, out ComPtr<ID3D12Device> result)))
                             {
                                 SetMemoryAdapter(adapter.Handle);
                                 return result;
@@ -880,7 +897,7 @@ namespace WindEngine.Graphics.Direct3D12
                             continue;
                         }
 
-                        if (Succeeded(this.d3d12.CreateDevice<IDXGIAdapter1, ID3D12Device>(adapter, D3DFeatureLevel.Level110, out ComPtr<ID3D12Device> result)))
+                        if (Succeeded(this.d3d12.CreateDevice<IDXGIAdapter1, ID3D12Device>(adapter, minimum, out ComPtr<ID3D12Device> result)))
                         {
                             SetMemoryAdapter(adapter.Handle);
                             return result;
@@ -899,7 +916,7 @@ namespace WindEngine.Graphics.Direct3D12
 
             Guid deviceGuid = ID3D12Device.Guid;
             void* nativeDevice = null;
-            Check(this.d3d12.CreateDevice((IUnknown*)null, D3DFeatureLevel.Level110, &deviceGuid, &nativeDevice));
+            Check(this.d3d12.CreateDevice((IUnknown*)null, minimum, &deviceGuid, &nativeDevice));
             return D3D12Compat.Attach((ID3D12Device*)nativeDevice);
         }
 
@@ -1943,10 +1960,9 @@ namespace WindEngine.Graphics.Direct3D12
             }
         }
 
-        private static bool IsD3D12RenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
-        {
-            return shader != null && shader.Stage == stage && shader.CodeKind == WindFxShaderCodeKind.Binary && string.Equals(shader.Backend, "d3d12", StringComparison.OrdinalIgnoreCase) && string.Equals(shader.Format, "dxil", StringComparison.OrdinalIgnoreCase);
-        }
+        private bool IsD3D12RenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
+            => shader != null && shader.Stage == stage && RenderDevice.MatchesRenderEffectBackend(shader.Backend, "d3d12") &&
+                Direct3DShaders.ScoreD3D12(shader, ShaderModel) >= 0;
 
         private void ApplySrv(GpuDescriptorHandle srv)
         {

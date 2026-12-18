@@ -11,13 +11,6 @@ public unsafe sealed partial class D3D12GraphicsDriver
     private readonly D3D12ComputeDevice computeDevice;
     public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
 
-    private bool SupportsComputeShaderModel()
-    {
-        const uint shaderModelFeature = 7;
-        uint shaderModel = 0x60;
-        return device.CheckDeviceFeature(shaderModelFeature, &shaderModel, sizeof(uint)) >= 0 && shaderModel >= 0x60;
-    }
-
     private bool SupportsComputeStorageImages()
     {
         const uint formatSupportFeature = 3, typedStore = 0x80;
@@ -36,6 +29,8 @@ public unsafe sealed partial class D3D12GraphicsDriver
     private sealed class D3D12ComputeDevice(D3D12GraphicsDriver driver, bool storageImages) : ComputeDevice(driver, "d3d12", "dxil", 1200,
         new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))
     {
+        internal override int ScoreShader(WindFxShader shader)
+            => base.ScoreShader(shader) >= 0 ? Direct3DShaders.ScoreD3D12(shader, driver.ShaderModel) : -1;
         internal override bool IsRenderThread => driver.host.IsRenderThread;
         internal override bool SupportsStorageImagesCore => storageImages;
 

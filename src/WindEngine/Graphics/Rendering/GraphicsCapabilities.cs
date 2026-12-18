@@ -5,6 +5,43 @@ using WindEngine.Textures.Layout;
 
 namespace WindEngine.Graphics.Rendering;
 
+/// <summary>Features exposed by the active graphics API, even if WindEngine has no high-level API for them yet.</summary>
+[Flags]
+public enum GraphicsFeature
+{
+    None = 0,
+    GeometryShader = 1,
+    Tessellation = 2,
+    ComputeShader = 4,
+    RayTracing = 8,
+    MeshShader = 16
+}
+
+/// <summary>Device capabilities for this context. An unreported feature is unknown, not a hardware limitation.</summary>
+public readonly struct GraphicsDeviceCapabilities
+{
+    public GraphicsFeature Features { get; }
+    public GraphicsFeature KnownFeatures { get; }
+
+    internal GraphicsDeviceCapabilities(GraphicsFeature features, GraphicsFeature known)
+    {
+        Features = features;
+        KnownFeatures = known | features;
+    }
+
+    /// <summary>True if the driver reports all requested features.</summary>
+    public bool Supports(GraphicsFeature features) => (Features & features) == features;
+    public bool IsKnown(GraphicsFeature features) => (KnownFeatures & features) == features;
+
+    internal const GraphicsFeature Direct3DQueries = GraphicsFeature.GeometryShader | GraphicsFeature.Tessellation |
+        GraphicsFeature.ComputeShader | GraphicsFeature.RayTracing | GraphicsFeature.MeshShader;
+}
+
+internal interface IGraphicsDeviceFeatureSource
+{
+    GraphicsDeviceCapabilities DeviceCapabilities { get; }
+}
+
 public enum FeatureSupport { Unsupported, Emulated, Limited, Native }
 public enum TextureUsage { Sampled, RenderTarget }
 public enum GeometrySubmission { DynamicBuffers, ClientArrays, UserPrimitives }
@@ -93,6 +130,8 @@ internal readonly record struct GraphicsProfile(FeatureSupport Npot, bool FixedF
 public readonly struct GraphicsCapabilities
 {
     private readonly IGraphicsDriver driver;
+    /// <summary>Native capabilities, independent of which rendering paths are implemented.</summary>
+    public GraphicsDeviceCapabilities Device { get; }
     public TextureCapabilities Textures { get; }
     public PipelineCapabilities Pipeline { get; }
     public TargetCapabilities Targets { get; }
@@ -103,6 +142,8 @@ public readonly struct GraphicsCapabilities
     internal GraphicsCapabilities(IGraphicsDriver driver)
     {
         this.driver = driver;
+        Device = driver is IGraphicsDeviceFeatureSource sourceDevice ? sourceDevice.DeviceCapabilities :
+            new(driver.ComputeDevice == null ? GraphicsFeature.None : GraphicsFeature.ComputeShader, GraphicsFeature.None);
         var profile = driver is IGraphicsProfileSource source ? source.Profile : new GraphicsProfile(FeatureSupport.Native);
         var textures = driver as IAssetTextureDriver;
         Textures = new(textures?.MaxAssetTextureWidth ?? TextureLayout.MaxSide, textures?.MaxAssetTextureHeight ?? TextureLayout.MaxSide,

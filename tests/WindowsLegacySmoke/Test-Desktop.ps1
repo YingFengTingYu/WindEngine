@@ -1,13 +1,19 @@
+param([switch]$D3D10Levels)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
+if ($D3D10Levels) {
+    $effects = "$root/artifacts/windows-legacy/effects/effects.catalog"
+    dotnet run --project "$root/tools/WindEngine.Pack" -c Release -- bundle "$root/tests/RenderEffectBlend/GraphicsEffects.pack.json" $effects --effect-target d3d10
+    if ($LASTEXITCODE) { throw 'Could not build the D3D10 test effect bundle' }
+}
 foreach ($arch in 'x86', 'x64') {
     # Keep the two PE entry points in distinct intermediate and output directories.
     $stage = "$root/artifacts/windows-legacy/smoke-$arch"
     dotnet build "$PSScriptRoot/WindowsLegacySmoke.csproj" -c Release "-p:PlatformTarget=$arch" --artifacts-path $stage
     if ($LASTEXITCODE) { throw "Windows.Legacy build failed for $arch" }
     $dir = "$stage/bin/WindowsLegacySmoke/release"
-    foreach ($name in 'WindEngine', 'WindEngine.Graphics.Direct3D8', 'WindEngine.Graphics.Direct3D9', 'WindEngine.Graphics.OpenGL', 'WindEngine.Platforms.Windows.Legacy',
+    foreach ($name in 'WindEngine', 'WindEngine.Graphics.Direct3D8', 'WindEngine.Graphics.Direct3D9', 'WindEngine.Graphics.Direct3D10', 'WindEngine.Graphics.OpenGL', 'WindEngine.Platforms.Windows.Legacy',
         'ILBackport.Desktop', 'Legacy', 'ZstdSharp', 'StbImageSharp', 'StbTrueTypeSharp',
         'NLayer', 'Markdig', 'System.Text.Json', 'System.Text.Encodings.Web', 'Microsoft.Bcl.AsyncInterfaces',
         'System.Memory', 'System.IO.Pipelines') {
@@ -37,6 +43,11 @@ foreach ($arch in 'x86', 'x64') {
     }
     & "$dir/WindowsLegacySmoke.exe" @probeArgs
     if ($LASTEXITCODE) { throw "Windows.Legacy smoke failed for $arch" }
+    if (Test-Path -LiteralPath "$env:WINDIR/$system32/d3d10.dll") {
+        if ($D3D10Levels) { & "$dir/WindowsLegacySmoke.exe" $bits --d3d10-levels $effects }
+        else { & "$dir/WindowsLegacySmoke.exe" $bits --d3d10 }
+        if ($LASTEXITCODE) { throw "Windows.Legacy D3D10 failed for $arch" }
+    }
     $previous = $env:WINDENGINE_GL_FIXED_FUNCTION
     try {
         $env:WINDENGINE_GL_FIXED_FUNCTION = '0'

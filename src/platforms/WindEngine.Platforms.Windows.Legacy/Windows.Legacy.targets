@@ -12,6 +12,7 @@
         <!-- Only the conversion inputs use Release. Debug emits a shared Span temporary in ClipTriangles. -->
         <_LegacySupport>$(_LegacyStage)/bin/ILBackport.Desktop/release/ILBackport.Desktop.dll</_LegacySupport>
         <WindEngineLegacyLibraries>$(_LegacyStage)/bin/WindEngine.Graphics.Direct3D9/ilbackport/release/net35/WindEngine.Graphics.Direct3D9</WindEngineLegacyLibraries>
+        <WindEngineLegacyD3D10Libraries>$(_LegacyStage)/bin/WindEngine.Graphics.Direct3D10/ilbackport/release/net35/WindEngine.Graphics.Direct3D10</WindEngineLegacyD3D10Libraries>
         <WindEngineLegacyD3D8Libraries>$(_LegacyStage)/bin/WindEngine.Graphics.Direct3D8/ilbackport/release/net35/WindEngine.Graphics.Direct3D8</WindEngineLegacyD3D8Libraries>
         <WindEngineLegacyOpenGLLibraries>$(_LegacyStage)/bin/WindEngine.Graphics.OpenGL/ilbackport/release_net10.0/net35/WindEngine.Graphics.OpenGL</WindEngineLegacyOpenGLLibraries>
     </PropertyGroup>
@@ -22,6 +23,7 @@
               Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <Reference Include="WindEngine" HintPath="$(WindEngineLegacyLibraries)/WindEngine.dll" Private="true" />
         <Reference Include="WindEngine.Graphics.Direct3D9" HintPath="$(WindEngineLegacyLibraries)/WindEngine.Graphics.Direct3D9.dll" Private="true" />
+        <Reference Include="WindEngine.Graphics.Direct3D10" HintPath="$(WindEngineLegacyD3D10Libraries)/WindEngine.Graphics.Direct3D10.dll" Private="true" />
         <Reference Include="WindEngine.Graphics.Direct3D8" HintPath="$(WindEngineLegacyD3D8Libraries)/WindEngine.Graphics.Direct3D8.dll" Private="true" />
         <Reference Include="WindEngine.Graphics.OpenGL" HintPath="$(WindEngineLegacyOpenGLLibraries)/WindEngine.Graphics.OpenGL.dll" Private="true" />
         <Reference Include="ILBackport.Desktop" HintPath="$(WindEngineLegacyLibraries)/ILBackport.Desktop.dll" Private="true" />
@@ -59,6 +61,9 @@
         <ItemGroup>
             <_LegacyRenderer Include="WindEngine.Graphics.Direct3D9">
                 <ConvertedDir>$(WindEngineLegacyLibraries)</ConvertedDir>
+            </_LegacyRenderer>
+            <_LegacyRenderer Include="WindEngine.Graphics.Direct3D10">
+                <ConvertedDir>$(WindEngineLegacyD3D10Libraries)</ConvertedDir>
             </_LegacyRenderer>
             <_LegacyRenderer Include="WindEngine.Graphics.Direct3D8">
                 <ConvertedDir>$(WindEngineLegacyD3D8Libraries)</ConvertedDir>

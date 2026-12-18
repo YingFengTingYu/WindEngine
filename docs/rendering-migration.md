@@ -9,7 +9,7 @@
 
 ## dev.73 绘制接口
 
-更新平台包、构建工具、测试包和游戏依赖后，重新生成资源访问代码。核心绘制类型仍在 `WindEngine` 包。八个后端分别使用 `WindEngine.Graphics.Direct3D9`、`Direct3D11`、`Direct3D12`、`OpenGL`、`Vulkan`、`WebGPU`、`Metal`、`Deko3d` 对应的完整包名，见[各平台实现](wiki/图形后端.md)。例如，手工创建 WARP 设备时引用 `WindEngine.Graphics.Direct3D11` 包并导入同名命名空间。
+更新平台包、构建工具、测试包和游戏依赖后，重新生成资源访问代码。核心绘制类型仍在 `WindEngine` 包。各后端分别使用 `WindEngine.Graphics.Direct3D9`、`Direct3D10`、`Direct3D11`、`Direct3D12`、`OpenGL`、`Vulkan`、`WebGPU`、`Metal`、`Deko3d` 对应的完整包名，见[各平台实现](wiki/图形后端.md)。例如，手工创建 WARP 设备时引用 `WindEngine.Graphics.Direct3D11` 包并导入同名命名空间。
 
 | 导入命名空间 | 用途 |
 | --- | --- |

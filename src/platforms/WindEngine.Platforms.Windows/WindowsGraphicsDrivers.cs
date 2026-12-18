@@ -61,6 +61,7 @@ namespace WindEngine.Platforms.Windows
         {
             var drivers = new WindowsGraphicsDrivers()
                 .Register(GraphicsBackend.Direct3D11, host => new D3D11WindowsGraphicsBackend(host))
+                .Register(GraphicsBackend.Direct3D10, host => new D3D10WindowsGraphicsBackend(host))
                 .Register(GraphicsBackend.Direct3D9, host => new D3D9WindowsGraphicsBackend(host))
                 .Register(GraphicsBackend.Direct3D12, host => new D3D12WindowsGraphicsBackend(host))
                 .Register(GraphicsBackend.Vulkan, host => new VulkanWindowsGraphicsBackend(host))

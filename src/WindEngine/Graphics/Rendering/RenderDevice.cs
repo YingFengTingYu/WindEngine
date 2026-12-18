@@ -78,6 +78,9 @@ namespace WindEngine.Graphics.Rendering
         public virtual bool SupportsRenderEffects => false;
         public virtual string RenderEffectBackend => string.Empty;
         public virtual uint RenderEffectApiVersion => 0;
+        // Direct3D consumes the packed snapshot as an HLSL cbuffer. Other backends
+        // may convert numeric values themselves or use float-only registers.
+        internal virtual bool UsesNativeIntegerConstants => false;
         protected virtual int RenderEffectTextureSlotCount => RenderEffectPass.DefaultTextureSlotCount;
 
         public RenderTargetBinding CurrentTargets => currentContext;

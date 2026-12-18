@@ -53,16 +53,6 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
         Warp = 5
     }
 
-    internal enum D3DFeatureLevel
-    {
-        Level91 = 0x9100,
-        Level92 = 0x9200,
-        Level93 = 0x9300,
-        Level100 = 0xA000,
-        Level101 = 0xA100,
-        Level110 = 0xB000
-    }
-
     [Flags]
     internal enum FormatSupport : uint
     {

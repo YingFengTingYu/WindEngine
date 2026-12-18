@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 using WindEngine.Graphics.Direct3D11.Interop;
 using System;
 using System.Runtime.InteropServices;
@@ -264,13 +265,18 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
             return hresult;
         }
 
+        // Both feature records contain one BOOL.
         public static bool SupportsFullNpot(this ComPtr<ID3D11Device> device)
+            => CheckBooleanFeature(device, 7); // D3D11_FEATURE_D3D9_OPTIONS
+
+        public static bool SupportsCompute4X(this ComPtr<ID3D11Device> device)
+            => CheckBooleanFeature(device, 4); // D3D11_FEATURE_D3D10_X_HARDWARE_OPTIONS
+
+        private static bool CheckBooleanFeature(ComPtr<ID3D11Device> device, uint feature)
         {
-            // ID3D11Device::CheckFeatureSupport, D3D11_FEATURE_DATA_D3D9_OPTIONS contains one BOOL.
-            const uint d3d9Options = 7;
             int supported = 0;
             var check = (delegate* unmanaged[Stdcall]<ID3D11Device*, uint, void*, uint, int>)GetVTable(device)[33];
-            return check(device.Handle, d3d9Options, &supported, sizeof(int)) >= 0 && supported != 0;
+            return check(device.Handle, feature, &supported, sizeof(int)) >= 0 && supported != 0;
         }
 
         public static int CheckFormatSupport(this ComPtr<ID3D11Device> device, Format format, ref uint support)

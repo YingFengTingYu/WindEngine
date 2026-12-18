@@ -13,6 +13,10 @@ namespace WindEngine.Build
             Shaders.NativeShaderLibraries.EnsureLoaded();
             foreach ((string backend, string type, string profile, string shader) in new[]
             {
+                ("Direct3D10", "D3D10ShaderBytecodeSm4", "4_0", "Batch"),
+                ("Direct3D10", "D3D10ShaderBytecodeLevel91", "4_0_level_9_1", "Batch"),
+                ("Direct3D10", "D3D10MeshShaderBytecode", "4_0", "Mesh"),
+                ("Direct3D10", "D3D10MeshShaderBytecodeLevel91", "4_0_level_9_1", "Mesh"),
                 ("Direct3D11", "D3D11ShaderBytecode", "5_0", "Batch"),
                 ("Direct3D11", "D3D11ShaderBytecodeSm4", "4_0", "Batch"),
                 ("Direct3D11", "D3D11ShaderBytecodeLevel91", "4_0_level_9_1", "Batch"),

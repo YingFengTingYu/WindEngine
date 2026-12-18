@@ -2,6 +2,7 @@ using WindEngine.Input;
 #if MACOS || IOS
 using WindEngine.Graphics.Metal;
 #else
+using WindEngine.Graphics.Direct3D10;
 using WindEngine.Graphics.Direct3D11;
 using WindEngine.Graphics.Direct3D12;
 using WindEngine.Graphics.Direct3D8;
@@ -56,8 +57,9 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     public T InvokeOnRenderThread<T>(Func<T> action) => action();
     public IGraphicsDriver CreateDriver() => Environment.GetCommandLineArgs().Skip(1).FirstOrDefault()?.ToUpperInvariant() switch
     {
+        "DIRECT3D10" => new D3D10GraphicsDriver(this, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
         "DIRECT3D11" => new D3D11GraphicsDriver(this, 0, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
-        "DIRECT3D12" => new D3D12GraphicsDriver(this),
+        "DIRECT3D12" => new D3D12GraphicsDriver(this, 0, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
         "DIRECT3D8" => CreateD3D8(Environment.GetCommandLineArgs()),
         "DIRECT3D9" when Environment.GetCommandLineArgs().Contains("--legacy") =>
             new D3D9GraphicsDriver(this, new D3D9CompatibilityOptions

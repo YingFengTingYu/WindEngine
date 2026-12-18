@@ -13,12 +13,14 @@ public unsafe sealed partial class D3D11GraphicsDriver
 
     public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
 
-    private sealed class D3D11ComputeDevice(D3D11GraphicsDriver driver) : ComputeDevice(driver, "d3d11", "dxbc", 1100,
+    private sealed class D3D11ComputeDevice(D3D11GraphicsDriver driver) : ComputeDevice(driver, "d3d11", "dxbc", driver.EffectFeatureVersion,
         new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))
     {
         private const uint TypedUnorderedAccessView = 0x02000000;
         private const uint StructuredBufferMiscFlag = 0x40;
         private const uint BufferViewDimension = 1;
+        internal override int ScoreShader(WindFxShader shader)
+            => base.ScoreShader(shader) >= 0 && Direct3DShaders.IsCompute(shader, 0x50) ? 0 : -1;
         internal override bool IsRenderThread => driver.host.IsRenderThread;
 
         internal override bool SupportsStorageImagesCore

@@ -2,6 +2,8 @@
 
 这个实验宿主面向 Windows 上的 .NET Framework 3.5。WinForms 负责窗口、键鼠和消息循环，默认用 Direct3D9 绘制。宿主编译成 AnyCPU，应用程序选择 x86 或 x64。
 
+x86 和 x64 均可传入 `GraphicsBackend.Direct3D10`，使用独立的 [D3D10 / 10.1 驱动](../../../docs/wiki/图形后端.md#windenginegraphicsdirect3d10)。设备按运行库和硬件能力协商 FL 10.1 至 9.1。FL 9.x 的自定义效果需附带 `sm_4_0_level_9_1` 或适用的 `sm_4_0_level_9_3` 变体。
+
 在 x86 或 x64 进程上都可以通过构造函数选择桌面 OpenGL。宿主通过 WGL 创建上下文，优先使用可编程路径。旧设备最低支持 OpenGL 1.1 固定管线 2D。通过 `host.Context.Capabilities` 查询实际能力，缺少 FBO 时直接向窗口绘制。
 
 ```csharp
@@ -11,7 +13,9 @@ using WindEngine.Platforms.Windows.Legacy;
 using var host = new WindowsLegacyHost("Game", 800, 600, GraphicsBackend.OpenGL);
 ```
 
-传入 `GraphicsBackend.Auto` 时依次尝试 Direct3D9、[Direct3D8](../../../docs/wiki/图形后端.md#windenginegraphicsdirect3d8) 和 OpenGL。x64 进程跳过 Direct3D8，显式指定它时构造函数抛出 `PlatformNotSupportedException`。显式选择 OpenGL 时不会切到 Direct3D。设置环境变量 `WINDENGINE_GL_FIXED_FUNCTION=1` 可强制使用兼容上下文的固定管线。
+在 .NET Framework 3.5 中直接绘制网格时，从 `host.Context.GraphicsDriver` 取得 `D3D10GraphicsDriver`，用局部变量和 `ref` 传递矩阵。ILBackport 转换后，旧版 C# 调用方无法直接使用 `IStaticMeshDevice` 上带 `in` 的签名。参见[网格读回测试](../../../tests/WindowsLegacySmoke/Program.cs)。
+
+传入 `GraphicsBackend.Auto` 时依次尝试 Direct3D10、Direct3D9、[Direct3D8](../../../docs/wiki/图形后端.md#windenginegraphicsdirect3d8) 和 OpenGL。x64 进程跳过 Direct3D8，显式指定它时构造函数抛出 `PlatformNotSupportedException`。显式选择 OpenGL 时不会切到 Direct3D。设置环境变量 `WINDENGINE_GL_FIXED_FUNCTION=1` 可强制使用兼容上下文的固定管线。
 
 老设备部署前要检查 `host.Context.Capabilities.Textures.MaxSize`。例如设备上限为 1024 时，可在资源清单设置 `maxTextureSize` 为 1024，并限制图集的 `maxSize`。单张精灵本身超限时还需缩小或切分，单独减小图集页面无法解决。缺少边缘钳制扩展的 OpenGL 1.1 使用最近邻采样，避免放大时边缘变暗。
 
@@ -25,6 +29,8 @@ using var host = new WindowsLegacyHost("Game", 800, 600, GraphicsBackend.OpenGL)
 dotnet build src/platforms/WindEngine.Platforms.Windows.Legacy -c Release
 pwsh ./tests/WindowsLegacySmoke/Test-Desktop.ps1
 ```
+
+给测试脚本加 `-D3D10Levels` 会在 x86 和 x64 下分别强制 D3D10.1 的五个等级，并单测原生 D3D10.0。脚本用 `--effect-target d3d10` 构建[七份图形特效](../../../tests/RenderEffectBlend/GraphicsEffects.pack.json)。每个等级均验证参数、采样、混色和实例化网格的像素，FL 9.3 及以上还会读回两个颜色目标。该选项需要支持全部等级的设备。默认测试只运行自动协商选出的 D3D10 等级。
 
 测试分别构建 32 位和 64 位可执行程序，检查 DLL 的位数标记，在 CLR 2 启动窗口。它会解码 PNG、向自身窗口发送键鼠消息、从工作线程调用渲染线程、改变窗口大小，画带透明叠色的纹理，读取像素，并检查取消关闭和绘制异常后的资源释放。应用模式还测试视口变化、JSON 设置读写及退出清理。
 

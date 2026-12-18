@@ -25,7 +25,9 @@ PixelInput VSMain(VertexInput input)
 {
     PixelInput output;
     float4 clip = Row0 * input.Position.x + Row1 * input.Position.y + Row2 * input.Position.z + Row3;
+#ifndef WIND_D3D_BATCH
     clip.z = 2.0 * clip.z - clip.w;
+#endif
     output.Position = clip;
     output.TexCoord = input.TexCoord;
     bool prepared = Tint.a <= -1.0;
@@ -33,6 +35,20 @@ PixelInput VSMain(VertexInput input)
     output.Emission = prepared ? input.Additive : float3(0, 0, 0);
     return output;
 }
+#ifdef WIND_D3D_BATCH
+// A Direct3D WindFX draw receives a 2D batch, with no Z or additive vertex field.
+// Preserve D3D clip space and reuse the same tint, region, sampling and alpha test.
+PixelInput VSBatch(float2 position : POSITION, float2 uv : TEXCOORD0, float4 color : COLOR0)
+{
+    VertexInput input;
+    input.Position = float3(position, 0);
+    input.TexCoord = uv;
+    input.Color = color;
+    input.Additive = 0;
+    return VSMain(input);
+}
+#endif
+
 float4 SampleRegion(float2 uv)
 {
     return SourceTexture.Sample(UvRegion.xy + UvRegion.zw * uv);

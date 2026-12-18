@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace WindEngine.Graphics.Rendering
 {
@@ -155,6 +156,7 @@ namespace WindEngine.Graphics.Rendering
         private readonly Dictionary<string, ParameterBinding> bindings = new(StringComparer.Ordinal);
         private readonly Dictionary<string, float[]> values = new(StringComparer.Ordinal);
         private readonly float[] constants;
+        private readonly List<int> integerSlots;
         internal Dictionary<string, Image> Textures { get; private set; }
         internal void SetTexture(string name, Image image)
         {
@@ -164,7 +166,7 @@ namespace WindEngine.Graphics.Rendering
             else next[name] = image;
             Textures = next.Count == 0 ? null : next;
         }
-        internal RenderEffectParameterBlock(IReadOnlyList<WindFxParameter> definitions)
+        internal RenderEffectParameterBlock(IReadOnlyList<WindFxParameter> definitions, bool nativeIntegers = false)
         {
             int offset = 0;
             foreach (WindFxParameter definition in definitions)
@@ -182,6 +184,8 @@ namespace WindEngine.Graphics.Rendering
                 }
 
                 this.bindings[definition.Name] = new ParameterBinding(offset, componentCount);
+                if (nativeIntegers && definition.Type == WindFxParameterType.Int)
+                    (integerSlots ??= []).Add(offset);
                 offset += componentCount;
             }
 
@@ -231,6 +235,18 @@ namespace WindEngine.Graphics.Rendering
         internal void CreateSnapshot(out RenderEffectParameterSnapshot snapshot)
         {
             snapshot = new RenderEffectParameterSnapshot(this.constants);
+            // Preserve numeric values in the public block and encode the integer bits only for upload.
+            if (integerSlots != null)
+                foreach (int slot in integerSlots)
+                    snapshot[slot] = new IntegerConstant { Value = (int)constants[slot] }.Bits;
+        }
+
+        // The CLR 2 backport does not have BitConverter.Int32BitsToSingle.
+        [StructLayout(LayoutKind.Explicit)]
+        private struct IntegerConstant
+        {
+            [FieldOffset(0)] public int Value;
+            [FieldOffset(0)] public float Bits;
         }
 
         private readonly record struct ParameterBinding(int Offset, int ComponentCount);
@@ -309,6 +325,20 @@ namespace WindEngine.Graphics.Rendering
         }
 
         public abstract int GetParameterBySemantic(uint semantic, Span<float> destination);
+        /// <summary>Whether the current technique (including a resolved fallback) has compatible passes on this device.</summary>
+        public virtual bool IsSupported => !string.IsNullOrEmpty(GetCurrentTechniqueName());
+
+        /// <summary>Checks the named technique itself, without following fallbacks or changing state.</summary>
+        public virtual bool IsTechniqueSupported(string name)
+            => IsSupported && string.Equals(GetCurrentTechniqueName(), name, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Reports which technique would be selected, including fallbacks, without changing the active technique.</summary>
+        public virtual bool TryResolveTechnique(string name, out string actual)
+        {
+            actual = IsTechniqueSupported(name) ? name : string.Empty;
+            return actual.Length != 0;
+        }
+
         public abstract void SetCurrentTechnique(string name, bool checkValid = true);
         public abstract string GetCurrentTechniqueName();
         public int Begin(out RenderEffectRunHandle runHandle)
@@ -543,7 +573,7 @@ namespace WindEngine.Graphics.Rendering
                 throw new InvalidOperationException("The render effect definition has not been loaded.");
             }
 
-            this.parameters = new RenderEffectParameterBlock(definition.WindFx.Parameters);
+            this.parameters = new RenderEffectParameterBlock(definition.WindFx.Parameters, device.UsesNativeIntegerConstants);
             foreach (WindFxTechnique technique in definition.WindFx.Techniques)
             {
                 List<RenderEffectPass> passes = [];
@@ -604,27 +634,39 @@ namespace WindEngine.Graphics.Rendering
                 return;
             }
 
-            CompiledTechnique selected = FindTechnique(name);
-            if (!checkValid)
-            {
-                this.currentTechnique = selected;
-                return;
-            }
+            this.currentTechnique = checkValid ? ResolveTechnique(name) : FindTechnique(name);
+        }
 
-            if (selected?.IsValid == true)
-            {
-                this.currentTechnique = selected;
-                return;
-            }
+        public override bool IsSupported
+        {
+            get { ThrowIfDisposed(); return currentTechnique?.IsValid == true; }
+        }
 
-            HashSet<string> visited = new(StringComparer.OrdinalIgnoreCase);
-            while (selected != null && !selected.IsValid && visited.Add(selected.Definition.Name))
-            {
-                string fallback = selected.Definition.Fallback;
-                selected = string.IsNullOrWhiteSpace(fallback) ? null : FindTechnique(fallback);
-            }
+        public override bool IsTechniqueSupported(string name)
+        {
+            ThrowIfDisposed();
+            return FindTechnique(name)?.IsValid == true;
+        }
 
-            this.currentTechnique = selected?.IsValid == true ? selected : null;
+        public override bool TryResolveTechnique(string name, out string actual)
+        {
+            ThrowIfDisposed();
+            var resolved = ResolveTechnique(name);
+            actual = resolved?.Definition.Name ?? string.Empty;
+            return resolved != null;
+        }
+
+        private CompiledTechnique ResolveTechnique(string name)
+        {
+            // A valid chain cannot visit more techniques than the document contains.
+            // Bounding the walk also handles cycles without allocating a visited set.
+            for (int remaining = techniques.Count; remaining > 0 && !string.IsNullOrWhiteSpace(name); remaining--)
+            {
+                var technique = FindTechnique(name);
+                if (technique == null || technique.IsValid) return technique;
+                name = technique.Definition.Fallback;
+            }
+            return null;
         }
 
         public override string GetCurrentTechniqueName()

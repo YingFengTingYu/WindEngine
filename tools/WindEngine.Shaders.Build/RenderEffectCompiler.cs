@@ -4,7 +4,7 @@ namespace WindEngine.Build
 {
     public sealed class RenderEffectCompiler : IResourceCompiler
     {
-        private WindFxResourceCompiler.NativeTarget? selectedTarget;
+        private WindFxResourceCompiler.EffectTarget? selectedTarget;
 
         public string? Target
         {
@@ -27,7 +27,7 @@ namespace WindEngine.Build
         public static byte[] CompileFile(string path, string target) =>
             CompileFileCore(path, WindFxResourceCompiler.SelectTarget(target));
 
-        private static byte[] CompileFileCore(string path, WindFxResourceCompiler.NativeTarget? target)
+        private static byte[] CompileFileCore(string path, WindFxResourceCompiler.EffectTarget? target)
         {
             path = Path.GetFullPath(path);
             if (target != null && OperatingSystem.IsWindows() && path.EndsWith(".windfx", StringComparison.OrdinalIgnoreCase)

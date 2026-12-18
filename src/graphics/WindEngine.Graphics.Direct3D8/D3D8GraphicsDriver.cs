@@ -17,7 +17,7 @@ public sealed class D3D8CompatibilityOptions
 }
 
 /// <summary>Windowed Direct3D 8 / 8.1 HAL renderer using pretransformed vertices and one texture stage.</summary>
-public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGraphicsDriver,
+public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource,
     IGraphicsProfileSource, IGraphicsBudgetSource, IAssetTextureDriver, IAssetTextureMipLimit
 {
     private readonly IGraphicsDriverHost host;
@@ -60,6 +60,7 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
     public int PreferredBackBufferHeight { get; private set; }
     public bool CanToggleFullScreen => host.CanToggleFullScreen;
     public bool IsFullScreen => host.IsFullScreen;
+    GraphicsDeviceCapabilities IGraphicsDeviceFeatureSource.DeviceCapabilities => new(GraphicsFeature.None, GraphicsDeviceCapabilities.Direct3DQueries);
     public bool SupportsRenderEffects => false;
     public int MaxColorTargets => supportsTargets ? 1 : 0;
     public int MaxAssetTextureWidth => limits.MaxWidth;

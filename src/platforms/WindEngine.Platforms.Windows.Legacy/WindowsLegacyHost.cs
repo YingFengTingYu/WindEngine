@@ -7,6 +7,7 @@ using WindEngine.App;
 using WindEngine.App.Storage;
 using GameApplication = WindEngine.App.Application;
 using WindEngine.Graphics.Direct3D8;
+using WindEngine.Graphics.Direct3D10;
 using WindEngine.Graphics.Direct3D9;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Drawing;
@@ -51,8 +52,8 @@ namespace WindEngine.Platforms.Windows.Legacy
         public WindowsLegacyHost(string title, int width, int height, GraphicsBackend backend,
             int updatesPerSecond = 60, bool verticalSync = true)
         {
-            if (backend is not (GraphicsBackend.Direct3D9 or GraphicsBackend.Direct3D8 or GraphicsBackend.OpenGL or GraphicsBackend.Auto))
-                throw new NotSupportedException("Windows.Legacy supports Direct3D9, Direct3D8 and OpenGL.");
+            if (backend is not (GraphicsBackend.Direct3D10 or GraphicsBackend.Direct3D9 or GraphicsBackend.Direct3D8 or GraphicsBackend.OpenGL or GraphicsBackend.Auto))
+                throw new NotSupportedException("Windows.Legacy supports Direct3D10, Direct3D9, Direct3D8 and OpenGL.");
             if (backend == GraphicsBackend.Direct3D8 && IntPtr.Size != 4)
                 throw new PlatformNotSupportedException("Direct3D 8 requires an x86 process.");
             this.backend = backend;
@@ -223,7 +224,7 @@ namespace WindEngine.Platforms.Windows.Legacy
 
             string failures = "";
             Exception lastError = null;
-            foreach (var candidate in new[] { GraphicsBackend.Direct3D9, GraphicsBackend.Direct3D8, GraphicsBackend.OpenGL })
+            foreach (var candidate in new[] { GraphicsBackend.Direct3D10, GraphicsBackend.Direct3D9, GraphicsBackend.Direct3D8, GraphicsBackend.OpenGL })
             {
                 if (candidate == GraphicsBackend.Direct3D8 && IntPtr.Size != 4) continue;
                 try { return CreateDriver(candidate); }
@@ -238,6 +239,13 @@ namespace WindEngine.Platforms.Windows.Legacy
 
         private IGraphicsDriver CreateDriver(GraphicsBackend selected)
         {
+            if (selected == GraphicsBackend.Direct3D10)
+            {
+                var d10 = new D3D10GraphicsDriver(this);
+                resizeDriver = d10.OnClientSizeChanged;
+                presentDriver = d10.Present;
+                return d10;
+            }
             if (selected == GraphicsBackend.Direct3D9)
             {
                 var d9 = new D3D9GraphicsDriver(this);

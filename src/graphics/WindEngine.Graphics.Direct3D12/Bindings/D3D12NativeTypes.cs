@@ -30,11 +30,6 @@ namespace WindEngine.Graphics.Direct3D12.Bindings
         FormatB4G4R4A4Unorm = 115
     }
 
-    internal enum D3DFeatureLevel
-    {
-        Level110 = 0xB000
-    }
-
     internal enum CommandListType
     {
         Direct = 0

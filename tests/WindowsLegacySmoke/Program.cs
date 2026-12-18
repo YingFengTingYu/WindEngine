@@ -1,10 +1,16 @@
 using System;
 using System.IO;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using WindEngine.App;
+using WindEngine.Assets;
+using WindEngine.Assets.Storage;
+using WindEngine.Resources;
+using WindEngine.Resources.Loaders;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Direct3D8;
+using WindEngine.Graphics.Direct3D10;
 using WindEngine.Graphics.Direct3D9;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
@@ -175,7 +181,101 @@ internal static class Program
         finally { WglNative.ReleaseDC(window, dc); }
     }
 
-    private static void TestWindow(GraphicsBackend backend, bool generic = false)
+    private static void CheckD3D10Effect(RenderContext context, string catalog)
+    {
+        var driver = context.GraphicsDriver;
+        using var resources = new ResourceManager();
+        resources.Register(new RenderEffectResourceLoader());
+        if (catalog == null)
+        {
+            var storage = new LooseAssetStorage(name => typeof(Program).Assembly.GetManifestResourceStream(name)
+                ?? throw new FileNotFoundException(name));
+            resources.Mount(new AssetPackage("wind.spine", "spine.catalog", storage));
+        }
+        else
+        {
+            ShaderReadback.RunCatalog(context, resources, catalog);
+            using var targets = ShaderReadback.LoadEffect(resources, "TwoTargets");
+            var mrt = driver.RenderDevice.GetEffect(targets.Value);
+            Check(mrt.IsSupported == (driver.MaxColorTargets > 1), "Legacy D3D10 MRT support");
+            if (mrt.IsSupported) CheckTwoTargets(context, mrt);
+        }
+        using var shader = catalog == null ? resources.Get<RenderEffectDefinition>(new ResourceId("wind.spine", "TwoColor")).Load()
+            : ShaderReadback.LoadEffect(resources, "SpineTwoColor");
+        var effect = driver.RenderDevice.GetEffect(shader.Value);
+        Check(effect.IsSupported && effect.TryResolveTechnique("Default", out _), "Legacy D3D10 WindFX");
+        using var image = driver.CreateImage(1, 1);
+        driver.SetImageData(image, new[] { unchecked((int)0xff000000) });
+        using var target = driver.CreateRenderTarget(8, 8);
+        var scope = context.BorrowGraphics(target);
+        try
+        {
+            var graphics = scope.Graphics;
+            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            graphics.Clear(Color.Black);
+            effect.SetColor("DarkColor", new Color(255, 0, 0));
+            using (var state = new RenderEffectAutoState(graphics, effect))
+                graphics.DrawImage(image, 0, 0, 8, 8);
+            driver.EndFrame();
+            var pixels = new int[64];
+            driver.GetImageData(target, pixels);
+            Check((uint)pixels[36] == 0xff0000ff, "Legacy D3D10 effect pixel");
+            // Exercise the converted mesh pipeline and its 10Level9 instance fallback on CLR 2.
+            var meshes = (D3D10GraphicsDriver)driver;
+            var vertices = new MeshVertex3D[]
+            {
+                new(new(-1, -1, .5f), default, default, Vector4.One),
+                new(new(1, -1, .5f), default, default, Vector4.One),
+                new(new(0, 1, .5f), default, default, Vector4.One)
+            };
+            using var mesh = meshes.CreateMesh(vertices, new uint[] { 0, 1, 2 });
+            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            graphics.Clear(Color.Black);
+            meshes.ClearDepth();
+            var shifted = Matrix4x4.Identity;
+            shifted.M41 = 3;
+            // The CLR 2 conversion lowers the concrete driver's readonly reference to ref.
+            var projection = Matrix4x4.Identity;
+            meshes.DrawInstances(mesh, new[] { shifted, Matrix4x4.Identity },
+                ref projection, null, new Vector4(0, 1, 0, 1));
+            driver.EndFrame();
+            driver.GetImageData(target, pixels);
+            Check((uint)pixels[36] == 0xff00ff00 && (uint)pixels[0] == 0xff000000, "Legacy D3D10 mesh pixels");
+            string expected = Environment.GetEnvironmentVariable("WINDENGINE_D3D10_MIN_FEATURE_LEVEL");
+            if (expected != null && expected == Environment.GetEnvironmentVariable("WINDENGINE_D3D10_MAX_FEATURE_LEVEL"))
+                Check(driver.RenderDevice.RenderEffectApiVersion == int.Parse(expected.Replace(".", "").Replace("_", "")) * 10, "D3D10 feature level");
+            Console.WriteLine("PASS D3D10 WindFX {0}", driver.RenderDevice.RenderEffectApiVersion);
+        }
+        finally { scope.Dispose(); }
+    }
+
+    private static void CheckTwoTargets(RenderContext context, RenderEffect effect)
+    {
+        var driver = context.GraphicsDriver;
+        using var source = driver.CreateImage(1, 1);
+        using var detail = driver.CreateImage(1, 1);
+        driver.SetImageData(source, new[] { unchecked((int)0xff0000ff) });
+        driver.SetImageData(detail, new[] { unchecked((int)0xff00ff00) });
+        using var first = driver.CreateRenderTarget(4, 4);
+        using var second = driver.CreateRenderTarget(4, 4);
+        var scope = context.BorrowGraphics(first, second);
+        try
+        {
+            driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+            effect.SetTexture("DetailTexture", detail);
+            using (var state = new RenderEffectAutoState(scope.Graphics, effect))
+                scope.Graphics.DrawImage(source, 0, 0, 4, 4);
+            driver.EndFrame();
+        }
+        finally { scope.Dispose(); }
+        var pixels = new int[16];
+        driver.GetImageData(first, pixels);
+        Check((uint)pixels[5] == 0xff0000ff, "Legacy D3D10 first color target");
+        driver.GetImageData(second, pixels);
+        Check((uint)pixels[5] == 0xff00ff00, "Legacy D3D10 second color target");
+    }
+
+    private static void TestWindow(GraphicsBackend backend, bool generic = false, string effectCatalog = null)
     {
         using var host = new WindowsLegacyHost(WindEngine.Generated.AppInfo.Title, 480, 288, backend);
         if (generic && !SelectGenericOpenGL(host.WindowHandle))
@@ -197,12 +297,14 @@ internal static class Program
             bool expected = backend switch
             {
                 GraphicsBackend.Direct3D8 => driver is D3D8GraphicsDriver,
+                GraphicsBackend.Direct3D10 => driver is D3D10GraphicsDriver,
                 GraphicsBackend.Direct3D9 => driver is D3D9GraphicsDriver,
                 GraphicsBackend.OpenGL => driver is OpenGLGraphicsDriver,
                 _ => false
             };
             Check(expected && host.IsRenderThread, "Unexpected graphics driver or thread");
             var caps = host.Context.Capabilities;
+            if (backend == GraphicsBackend.Direct3D10) CheckD3D10Effect(host.Context, effectCatalog);
             if (backend == GraphicsBackend.OpenGL)
             {
                 Check(wglGetCurrentContext() != IntPtr.Zero, "Missing WGL context");
@@ -451,6 +553,27 @@ internal static class Program
         {
             Console.WriteLine("CLR {0}, {1} bit", Environment.Version, IntPtr.Size * 8);
             Check(Environment.Version.Major == 2 && (args.Length == 0 || int.Parse(args[0]) == IntPtr.Size * 8), "Runtime");
+            if (Array.IndexOf(args, "--d3d10-levels") >= 0)
+            {
+                string catalog = args.Length > 2 ? args[2] : null;
+                Environment.SetEnvironmentVariable("WINDENGINE_D3D10_RUNTIME", null);
+                foreach (string level in new[] { "9.1", "9.2", "9.3", "10.0", "10.1" })
+                {
+                    Environment.SetEnvironmentVariable("WINDENGINE_D3D10_MIN_FEATURE_LEVEL", level);
+                    Environment.SetEnvironmentVariable("WINDENGINE_D3D10_MAX_FEATURE_LEVEL", level);
+                    TestWindow(GraphicsBackend.Direct3D10, effectCatalog: catalog);
+                }
+                Environment.SetEnvironmentVariable("WINDENGINE_D3D10_RUNTIME", "10.0");
+                Environment.SetEnvironmentVariable("WINDENGINE_D3D10_MIN_FEATURE_LEVEL", "10.0");
+                Environment.SetEnvironmentVariable("WINDENGINE_D3D10_MAX_FEATURE_LEVEL", "10.0");
+                TestWindow(GraphicsBackend.Direct3D10, effectCatalog: catalog);
+                return 0;
+            }
+            if (Array.IndexOf(args, "--d3d10") >= 0)
+            {
+                TestWindow(GraphicsBackend.Direct3D10);
+                return 0;
+            }
             if (Array.IndexOf(args, "--opengl") >= 0)
             {
                 TestWindow(GraphicsBackend.OpenGL, Array.IndexOf(args, "--generic") >= 0);

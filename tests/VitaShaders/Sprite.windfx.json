@@ -1,5 +1,6 @@
 {
   "Name": "Sprite",
+  "Source": "Sprite.slang",
   "Parameters": [ { "Name": "tex", "Type": "Texture" } ],
   "Targets": [
     {
@@ -9,7 +10,10 @@
       "CodeKind": "Binary",
       "VertexSource": "../../src/graphics/WindEngine.Graphics.Gxm/Shaders/texture_v.gxp",
       "FragmentSource": "../../src/graphics/WindEngine.Graphics.Gxm/Shaders/{entry}.gxp"
-    }
+    },
+    { "Backend": "d3d10,d3d11", "Format": "dxbc", "Target": "dxbc", "Profile": "sm_4_0_level_9_1", "CodeKind": "Binary" },
+    { "Backend": "d3d10,d3d11", "Format": "dxbc", "Target": "dxbc", "Profile": "sm_4_0", "CodeKind": "Binary" },
+    { "Backend": "d3d11,d3d12", "Format": "dxbc", "Target": "dxbc", "Profile": "sm_5_0", "CodeKind": "Binary" }
   ],
   "Techniques": [
     { "Name": "Default", "Passes": [ { "Name": "Sprite", "VertexEntry": "texture_v", "FragmentEntry": "texture_f" } ] }

@@ -70,10 +70,14 @@ namespace WindEngine.Build.Shaders
                     {
                         if (passDescriptor.IsCompute)
                         {
-                            if (CreateComputeTarget(target) is { } computeTarget &&
-                                !shaders.Any(shader => shader.Backend.Equals(computeTarget.Backend, StringComparison.OrdinalIgnoreCase) &&
-                                    shader.MinimumApiVersion == computeTarget.MinimumApiVersion && shader.MaximumApiVersion == computeTarget.MaximumApiVersion))
-                                AddShaderVariant(shaders, descriptor, passDescriptor, computeTarget, descriptorDirectory, source, WindFxShaderStage.Compute);
+                            foreach (string backend in BackendNames(target.Backend))
+                            {
+                                if (CreateComputeTarget(target, backend) is { } computeTarget &&
+                                    !shaders.Any(shader => shader.Backend.Equals(computeTarget.Backend, StringComparison.OrdinalIgnoreCase) &&
+                                        shader.Profile == computeTarget.Profile && shader.MinimumApiVersion == computeTarget.MinimumApiVersion &&
+                                        shader.MaximumApiVersion == computeTarget.MaximumApiVersion))
+                                    AddShaderVariant(shaders, descriptor, passDescriptor, computeTarget, descriptorDirectory, source, WindFxShaderStage.Compute);
+                            }
                         }
                         else
                         {
@@ -106,11 +110,11 @@ namespace WindEngine.Build.Shaders
             return WindFxDocument.TryRead(data, out WindFxDocument? document, out _) && string.Equals(document.SourceHash, sourceHash, StringComparison.OrdinalIgnoreCase);
         }
 
-        private static WindFxTargetDescriptor? CreateComputeTarget(WindFxTargetDescriptor target)
+        private static WindFxTargetDescriptor? CreateComputeTarget(WindFxTargetDescriptor target, string backendName)
         {
-            var native = NativeTargets.FirstOrDefault(t => t.MatchesBackend(target.Backend));
+            var native = NativeTargets.FirstOrDefault(t => t.MatchesBackend(backendName));
             if (native != null) return native.ComputeTarget(target);
-            string backend = target.Backend.ToLowerInvariant();
+            string backend = backendName.ToLowerInvariant();
             var (format, compilerTarget, profile, minimum, codeKind) = backend switch
             {
                 "d3d11" => ("dxbc", "dxbc", "sm_5_0", 1100u, WindFxShaderCodeKind.Binary),
@@ -122,6 +126,8 @@ namespace WindEngine.Build.Shaders
                 "opengles" => ("glsl-es", "glsl", "glsl_450", 310u, WindFxShaderCodeKind.Source),
                 _ => (string.Empty, string.Empty, string.Empty, 0u, WindFxShaderCodeKind.Binary)
             };
+            if (backend == "d3d12" && target.Profile.StartsWith("sm_6_", StringComparison.OrdinalIgnoreCase))
+                profile = target.Profile.ToLowerInvariant();
             minimum = Math.Max(minimum, target.MinimumApiVersion);
             if (format.Length == 0 || (target.MaximumApiVersion != 0 && target.MaximumApiVersion < minimum))
                 return null;
@@ -177,6 +183,8 @@ namespace WindEngine.Build.Shaders
             bool copyTarget = target.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase);
             bool d3d9Target = target.Compiler.Equals("slang-d3d9", StringComparison.OrdinalIgnoreCase);
             bool hlslccTarget = target.Compiler.Equals("slang-hlslcc", StringComparison.OrdinalIgnoreCase);
+            bool downlevel = !copyTarget && target.Target.Equals("dxbc", StringComparison.OrdinalIgnoreCase) &&
+                target.Profile is "sm_4_0_level_9_1" or "sm_4_0_level_9_3";
             string? variantProfile = native == null ? target.Profile : native.ResolveProfile(target.Profile, stage);
             if (variantProfile == null || d3d9Target && !D3D9ProfileMatchesStage(target.Profile, stage))
             {
@@ -219,7 +227,7 @@ namespace WindEngine.Build.Shaders
             }
             else
             {
-                string slangTarget = native?.SlangTarget ?? (d3d9Target || hlslccTarget ? "hlsl" : target.Target);
+                string slangTarget = native?.SlangTarget ?? (d3d9Target || hlslccTarget || downlevel ? "hlsl" : target.Target);
                 if (string.IsNullOrWhiteSpace(slangTarget))
                 {
                     throw new InvalidDataException($"WindFX target '{target.Backend}' does not specify a Slang target.");
@@ -238,7 +246,7 @@ namespace WindEngine.Build.Shaders
                 // Slang loads downstream native compilers itself, so give it explicit library paths.
                 string compilerDirectory = Path.GetDirectoryName(typeof(WindFxResourceCompiler).Assembly.Location)!;
                 arguments.AddRange(["-dxc-path", compilerDirectory.Replace('\\', '/'), "-glslang-path", compilerDirectory.Replace('\\', '/')]);
-                string compileProfile = native?.CompileProfile ?? (d3d9Target || target.CompileProfile == "-"
+                string compileProfile = native?.CompileProfile ?? (downlevel ? "sm_4_0" : d3d9Target || target.CompileProfile == "-"
                     ? string.Empty : string.IsNullOrWhiteSpace(target.CompileProfile) ? target.Profile : target.CompileProfile);
                 if (!string.IsNullOrWhiteSpace(compileProfile))
                 {
@@ -277,6 +285,15 @@ namespace WindEngine.Build.Shaders
                         native.ValidateVariants(variants, sourcePath);
                         shaders.AddRange(variants);
                         return;
+                    }
+                    else if (downlevel)
+                    {
+                        // Slang emits HLSL and reflection. FXC validates the downlevel restrictions
+                        // and writes the 10Level9 program alongside the regular SM4 bytecode.
+                        string hlsl = Encoding.UTF8.GetString(NormalizeGeneratedSource(data)).TrimEnd('\0');
+                        string profile = (stage == WindFxShaderStage.Vertex ? "vs_" : "ps_") + target.Profile[3..];
+                        data = D3DCompiler.Compile(hlsl, entryPoint, Path.GetFileName(sourcePath) + ".hlsl", profile,
+                            ShaderFlags.EnableStrictness | ShaderFlags.OptimizationLevel3 | ShaderFlags.PackMatrixRowMajor).ToArray();
                     }
                     else if (d3d9Target)
                     {

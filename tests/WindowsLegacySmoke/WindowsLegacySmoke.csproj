@@ -6,6 +6,10 @@
         <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../RenderEffectBlend/ShaderReadback.cs" Link="ShaderReadback.cs" />
+        <EmbeddedResource Include="../../src/animation/WindEngine.Animation.Spine/compiled/*.catalog;../../src/animation/WindEngine.Animation.Spine/compiled/*.bundle" LogicalName="%(Filename)%(Extension)" />
+    </ItemGroup>
     <Import Project="../../src/platforms/WindEngine.Platforms.Windows.Legacy/Windows.Legacy.targets" />
     <PropertyGroup>
         <WindEngineAppPlatform>windows</WindEngineAppPlatform>

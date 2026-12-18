@@ -17,20 +17,15 @@ namespace WindEngine.Graphics.Direct3D11
 
         public override bool SupportsRenderEffects => this.driver.SupportsRenderEffects;
         public override string RenderEffectBackend => "d3d11";
+        internal override bool UsesNativeIntegerConstants => true;
         public override uint RenderEffectApiVersion => driver.EffectFeatureVersion;
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {
             int score = base.ScoreRenderEffectShader(shader, stage);
-            if (score < 0) return score;
-            uint feature = shader.Profile switch
-            {
-                "sm_4_0" or "vs_4_0" or "ps_4_0" => 1000,
-                "sm_4_1" or "vs_4_1" or "ps_4_1" => 1010,
-                "sm_5_0" or "vs_5_0" or "ps_5_0" => 1100,
-                _ => 0
-            };
-            return feature <= RenderEffectApiVersion ? score + (int)feature : -1;
+            if (score < 0) return -1;
+            int rank = Direct3DShaders.ScoreGraphics(shader, driver.FeatureLevel);
+            return rank < 0 ? -1 : score + rank;
         }
 
         protected override void OnRenderEffectStateChanged(RenderEffectPass pass, RenderEffectParameterSnapshot parameters, RenderTargetBinding context)

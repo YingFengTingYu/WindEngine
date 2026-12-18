@@ -215,8 +215,8 @@ namespace WindEngine.Build
             if (args.Length < 3 || args[0] != "bundle")
             {
                 Console.Error.WriteLine("windpack shaders <repository> [--backend sdlgpu]");
-                Console.Error.WriteLine("windpack effect <input.windfx.json> <output.windfx> [--effect-target gxm|deko3d|d3d9|sdlgpu | --deko3d-header <file>]");
-                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d|d3d9|sdlgpu]");
+                Console.Error.WriteLine("windpack effect <input.windfx.json> <output.windfx> [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|sdlgpu | --deko3d-header <file>]");
+                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|sdlgpu]");
                 return 2;
             }
 

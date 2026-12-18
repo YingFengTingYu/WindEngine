@@ -5,6 +5,7 @@
     </Folder>
     <Folder Name="/Graphics/">
         <Project Path="src/graphics/WindEngine.Graphics.Deko3d/WindEngine.Graphics.Deko3d.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Direct3D10/WindEngine.Graphics.Direct3D10.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D11/WindEngine.Graphics.Direct3D11.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D12/WindEngine.Graphics.Direct3D12.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D8/WindEngine.Graphics.Direct3D8.csproj" />

@@ -51,6 +51,33 @@
             "Compiler": "slang-uam",
             "Profile": "maxwell",
             "CodeKind": "Binary"
+        },
+        {
+            "Backend": "d3d10,d3d11",
+            "Format": "dxbc",
+            "Target": "dxbc",
+            "Profile": "sm_4_0_level_9_1",
+            "CodeKind": "Binary",
+            "VertexEntry": "VSBatch",
+            "Arguments": ["-DWIND_D3D_BATCH=1"]
+        },
+        {
+            "Backend": "d3d10,d3d11",
+            "Format": "dxbc",
+            "Target": "dxbc",
+            "Profile": "sm_4_0",
+            "CodeKind": "Binary",
+            "VertexEntry": "VSBatch",
+            "Arguments": ["-DWIND_D3D_BATCH=1"]
+        },
+        {
+            "Backend": "d3d11,d3d12",
+            "Format": "dxbc",
+            "Target": "dxbc",
+            "Profile": "sm_5_0",
+            "CodeKind": "Binary",
+            "VertexEntry": "VSBatch",
+            "Arguments": ["-DWIND_D3D_BATCH=1"]
         }
     ]
 }

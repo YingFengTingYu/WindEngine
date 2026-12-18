@@ -8,6 +8,7 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="..\DxgiMemory.cs" Link="Interop\DxgiMemory.cs" />
+        <InternalsVisibleTo Include="RenderEffectBlend" />
         <ProjectReference Include="..\..\WindEngine\WindEngine.csproj" />
     </ItemGroup>
 </Project>

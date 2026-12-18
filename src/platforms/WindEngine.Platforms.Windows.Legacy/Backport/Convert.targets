@@ -1,6 +1,6 @@
 <Project>
     <PropertyGroup>
-        <_LegacyGraphics Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D9' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D8' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.OpenGL'">true</_LegacyGraphics>
+        <_LegacyGraphics Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D10' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D9' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.Direct3D8' or '$(MSBuildProjectName)' == 'WindEngine.Graphics.OpenGL'">true</_LegacyGraphics>
     </PropertyGroup>
     <!-- Only the isolated modern build requested by Windows.Legacy imports this file. -->
     <PropertyGroup Condition="'$(MSBuildProjectName)' == 'WindEngine' or '$(_LegacyGraphics)' == 'true'">

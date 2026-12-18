@@ -28,7 +28,8 @@ var generated = RenderEffectCompiler.CompileFile(sample + ".json");
 if (!generated.AsSpan().SequenceEqual(RenderEffectCompiler.CompileFile(sample + ".json")))
     throw new Exception("GXP generation must be deterministic.");
 // Decode the on-disk layout independently of the writer's offset constants.
-var programs = WindFxDocument.Read(generated).Techniques.SelectMany(t => t.Passes).SelectMany(p => p.Shaders).ToArray();
+var programs = WindFxDocument.Read(generated).Techniques.SelectMany(t => t.Passes)
+    .SelectMany(p => p.Shaders).Where(s => s.Backend == "gxm").ToArray();
 if (programs.Length != 4) throw new Exception("Expected two vertex and fragment pairs");
 int secondaryPrograms = 0;
 foreach (var program in programs)

@@ -1,0 +1,49 @@
+{
+  "package": "wind.tests.effects",
+  "namespace": "WindEngine.Tests",
+  "class": "GraphicsEffects",
+  "resources": [
+    {
+      "id": "ManagedShaders",
+      "group": "effects",
+      "type": "wind.effect",
+      "source": "ManagedShaders.windfx.json"
+    },
+    {
+      "id": "Sample",
+      "group": "effects",
+      "type": "wind.effect",
+      "source": "../VitaSlang/Sample.windfx.json"
+    },
+    {
+      "id": "Sprite",
+      "group": "effects",
+      "type": "wind.effect",
+      "source": "../VitaShaders/Sprite.windfx.json"
+    },
+    {
+      "id": "Batch",
+      "group": "effects",
+      "type": "wind.effect",
+      "source": "../../src/graphics/WindEngine.Graphics.Deko3d/Shaders/Batch.windfx.json"
+    },
+    {
+      "id": "Mesh",
+      "group": "effects",
+      "type": "wind.effect",
+      "source": "../../src/graphics/WindEngine.Graphics.Deko3d/Shaders/Mesh.windfx.json"
+    },
+    {
+      "id": "SpineTwoColor",
+      "group": "effects",
+      "type": "wind.effect",
+      "source": "../../src/animation/WindEngine.Animation.Spine/Shaders/SpineTwoColor.windfx.json"
+    },
+    {
+      "id": "TwoTargets",
+      "group": "effects",
+      "type": "wind.effect",
+      "source": "TwoTargets.windfx.json"
+    }
+  ]
+}

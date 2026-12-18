@@ -51,13 +51,14 @@ if (requestedApi == "Direct3D8" && args.Contains("--process"))
     D3D8Readback.CheckProcess();
     return;
 }
-if (requestedApi == "Direct3D11" && args.Contains("--fl9"))
+if (requestedApi is "Direct3D10" or "Direct3D11" or "Direct3D12" &&
+    (args.Contains("--levels") || args.Contains("--fl9") || args.Any(a => a.StartsWith("--level="))))
 {
-    using var downlevelHost = new GraphicsHost();
-    D3D11Level9Readback.Run(downlevelHost, RunMeshChecks);
+    using var levelHost = new GraphicsHost();
+    Direct3DLevelReadback.Run(levelHost, requestedApi, args, RunChecks);
     return;
 }
-if (requestedApi is "OpenGL" or "Vulkan" || requestedApi == "Direct3D8" && args.Contains("--host"))
+if (requestedApi is "OpenGL" or "Vulkan" || (requestedApi is "Direct3D8" or "Direct3D10" or "Direct3D11" or "Direct3D12") && args.Contains("--host"))
 {
     if (requestedApi == "Direct3D8" && args.Length == 2) checks = LegacyReadback.VerifyDrawing;
     var requested = Enum.Parse<GraphicsBackend>(args[0]);
@@ -100,10 +101,22 @@ void RunChecks(RenderContext context)
         $"{formats.Count(f => f.Upload.Support == FeatureSupport.Native)} native formats, {caps.Geometry}");
     using var resources = new ResourceManager();
     resources.Register(new RenderEffectResourceLoader());
-    var storage = new LooseAssetStorage(name => typeof(ProbeApp).Assembly.GetManifestResourceStream(name)
-        ?? throw new FileNotFoundException(name));
-    resources.Mount(new AssetPackage("wind.spine", "spine.catalog", storage));
-    using var shader = resources.Get<RenderEffectDefinition>(new ResourceId("wind.spine", "TwoColor")).Load();
+    var catalog = args.FirstOrDefault(a => a.StartsWith("--effect-catalog="))?["--effect-catalog=".Length..];
+    if (catalog == null)
+    {
+        var storage = new LooseAssetStorage(name => typeof(ProbeApp).Assembly.GetManifestResourceStream(name)
+            ?? throw new FileNotFoundException(name));
+        resources.Mount(new AssetPackage("wind.spine", "spine.catalog", storage));
+    }
+    else
+    {
+        ShaderReadback.RunCatalog(context, resources, catalog);
+    }
+    using var shader = catalog == null ? resources.Get<RenderEffectDefinition>(new ResourceId("wind.spine", "TwoColor")).Load()
+        : ShaderReadback.LoadEffect(resources, "SpineTwoColor");
+    using var targets = catalog == null ? null : ShaderReadback.LoadEffect(resources, "TwoTargets");
+    if (targets != null && context.RenderDevice.GetEffect(targets.Value).IsSupported != (driver.MaxColorTargets > 1))
+        throw new InvalidOperationException("TwoTargets support disagrees with the available color targets.");
 
     // GetImageData returns packed ABGR. Start each pixel at opaque gray and shade the source half red.
     (DrawMode Mode, uint Pixel)[] cases =
@@ -128,6 +141,8 @@ void RunChecks(RenderContext context)
     var effect = graphics.GetEffect(external ?? shader.Value);
     driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
     graphics.Clear(new Color(128, 128, 128));
+    if (!effect.IsSupported || !effect.IsTechniqueSupported("Default"))
+        throw new InvalidOperationException("SpineTwoColor has no compatible Default technique.");
     effect.SetColor("DarkColor", new Color(128, 0, 0));
     using (var state = new RenderEffectAutoState(graphics, effect))
     {
@@ -158,17 +173,21 @@ void RunChecks(RenderContext context)
         using var second = driver.CreateRenderTarget(4, 2);
         using var detail = driver.CreateImage(1, 1);
         driver.SetImageData(detail, [unchecked((int)0xff00ff00)]);
-        using var definition = new RenderEffectDefinition();
-        using var bytes = new MemoryStream();
-        using var embedded = effectDirectory == null ? typeof(ProbeApp).Assembly.GetManifestResourceStream("TwoTargets.windfx")!
-            : File.OpenRead(Path.Combine(effectDirectory, "TwoTargets.windfx"));
-        embedded.CopyTo(bytes);
-        if (!definition.LoadFromMemory(bytes.ToArray())) throw new InvalidDataException(definition.LastError);
+        using var definition = targets == null ? new RenderEffectDefinition() : null;
+        if (definition != null)
+        {
+            using var bytes = new MemoryStream();
+            using var embedded = effectDirectory == null ? typeof(ProbeApp).Assembly.GetManifestResourceStream("TwoTargets.windfx")!
+                : File.OpenRead(Path.Combine(effectDirectory, "TwoTargets.windfx"));
+            embedded.CopyTo(bytes);
+            if (!definition.LoadFromMemory(bytes.ToArray())) throw new InvalidDataException(definition.LastError);
+        }
         using var mrtScope = context.BorrowGraphics(first, second);
         var mrt = mrtScope.Graphics;
         if (driver.RenderDevice.CurrentTargets != mrt.Targets || mrt.Targets.TargetCount != 2)
             throw new Exception("MRT acquisition did not bind both attachments.");
-        var two = mrt.GetEffect(definition);
+        var two = mrt.GetEffect(targets?.Value ?? definition);
+        if (!two.IsSupported) throw new InvalidOperationException("Missing compatible MRT shaders.");
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
         using (var copy = mrt.Borrow())
         {
@@ -219,10 +238,14 @@ void RunChecks(RenderContext context)
     RunMeshChecks(context);
 #if SDL3
     CheckSkinning(context);
+#elif WINDOWS
+    if (context.RenderDevice.RenderEffectBackend is "d3d10" or "d3d11" or "d3d12" &&
+        context.Capabilities.Mesh.Skinning == FeatureSupport.Native)
+        CheckSkinning(context);
 #endif
 }
 
-#if SDL3
+#if SDL3 || WINDOWS
 static void CheckSkinning(RenderContext context)
 {
     var device = (ISkinnedMeshDevice)context.GraphicsDriver;
@@ -248,7 +271,7 @@ static void CheckSkinning(RenderContext context)
     context.GraphicsDriver.GetImageData(target, pixels);
     if (pixels[264] != -1 || pixels[280] != -1 || (uint)pixels[272] != 0xff000000)
         throw new Exception("Each skinned draw must retain its joint palette.");
-    Console.WriteLine("PASS SDL GPU skinning");
+    Console.WriteLine($"PASS {context.RenderDevice.RenderEffectBackend} GPU skinning");
 }
 #endif
 

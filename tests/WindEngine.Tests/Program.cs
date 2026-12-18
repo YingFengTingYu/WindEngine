@@ -106,6 +106,7 @@ if (args is ["--shaders"])
 void RunShaderChecks()
 {
     Run("Spine shaders use optional RenderEffect resources", SpineShader);
+    Run("WindFX integer parameters retain HLSL constant-buffer bits", IntegerEffectConstants);
     Run("GXM USSE vector operations, sampling and register bounds", GxmEncodingTests.Instructions);
     Run("GXM USSE signed branch displacements", GxmEncodingTests.Branches);
     Run("Managed shader backends share SPIR-V control flow and vector allocation", ShaderCompilerTests.SharedPipeline);
@@ -1232,6 +1233,57 @@ static void UnloadFailures()
     manager.Unmount("fault");
 }
 
+static void IntegerEffectConstants()
+{
+    WindFxParameter[] inputs =
+    [
+        new() { Name = "Strength", Type = WindFxParameterType.Float, DefaultValue = [.5f] },
+        new() { Name = "Transform", Type = WindFxParameterType.Matrix4x4 },
+        new() { Name = "Bias", Type = WindFxParameterType.Vector2, DefaultValue = [.25f, .75f] },
+        new() { Name = "Iterations", Type = WindFxParameterType.Int, DefaultValue = [3] },
+        new() { Name = "Offset", Type = WindFxParameterType.Int, DefaultValue = [-1] }
+    ];
+    var native = new RenderEffectParameterBlock(inputs, nativeIntegers: true);
+    native.CreateSnapshot(out var before);
+    Assert(before[0] == .5f && before[20] == .25f && before[21] == .75f);
+    Assert(BitConverter.SingleToInt32Bits(before[22]) == 3 && BitConverter.SingleToInt32Bits(before[23]) == -1);
+    native.SetParameter("Iterations", [6]);
+    native.CreateSnapshot(out var after);
+    Assert(BitConverter.SingleToInt32Bits(after[22]) == 6 && BitConverter.SingleToInt32Bits(before[22]) == 3);
+    Assert(native.Constants.Span[22] == 6 && native.Values["Iterations"][0] == 6);
+
+    var numeric = new RenderEffectParameterBlock(inputs);
+    numeric.CreateSnapshot(out var plain);
+    Assert(plain[22] == 3 && plain[23] == -1);
+}
+
+static void Direct3DVariants(WindFxDocument effect)
+{
+    const string path = "SpineTwoColor.windfx";
+    var document = WindEngine.Build.Shaders.WindFxDocument.Read(WindFxDocument.Write(effect));
+    var ten = WindEngine.Build.Shaders.WindFxResourceCompiler.SelectTarget("D3D10")!;
+    var eleven = WindEngine.Build.Shaders.WindFxResourceCompiler.SelectTarget("d3d11")!;
+    var twelve = WindEngine.Build.Shaders.WindFxResourceCompiler.SelectTarget("d3d12")!;
+    ten.ValidateDocument(document, path);
+    eleven.ValidateDocument(document, path);
+    twelve.ValidateDocument(document, path);
+
+    var programs = document.Techniques.Single().Passes.Single().Shaders
+        .Where(s => s.Stage == WindEngine.Build.Shaders.WindFxShaderStage.Vertex && s.Backend.StartsWith("d3d1"))
+        .ToDictionary(s => s.Profile);
+    var downlevel = programs["sm_4_0_level_9_1"];
+    var sm4 = programs["sm_4_0"];
+    var sm5 = programs["sm_5_0"];
+    var sm6 = programs["sm_6_0"];
+    ten.ValidateVariants([sm4 with { Profile = "" }], path);
+    Throws<InvalidDataException>(() => ten.ValidateVariants([downlevel with { Profile = "sm_4_0" }], path));
+    Throws<InvalidDataException>(() => ten.ValidateVariants([sm5 with { Backend = "d3d10", Profile = "sm_4_0" }], path));
+    Throws<InvalidDataException>(() => eleven.ValidateVariants([sm6 with { Backend = "d3d11" }], path));
+    Throws<InvalidDataException>(() => twelve.ValidateVariants([sm4 with { Backend = "d3d12" }], path));
+    Throws<InvalidDataException>(() => twelve.ValidateVariants([sm6 with { Data = sm6.Data[..32] }], path));
+    Throws<InvalidDataException>(() => twelve.ValidateVariants([sm5 with { Stage = WindEngine.Build.Shaders.WindFxShaderStage.Fragment }], path));
+}
+
 static void SpineShader()
 {
     IGraphicsDriver driver = TestGraphics.Create(new TestHost());
@@ -1240,10 +1292,11 @@ static void SpineShader()
     app.Initialize();
     ResourceLease<RenderEffectDefinition> lease = new SpineResources(app.Resources).TwoColor.Load();
     RenderEffectDefinition definition = lease.Value;
-    HashSet<string> backends = definition.WindFx.Techniques.SelectMany(technique => technique.Passes).SelectMany(pass => pass.FragmentShaders).Select(shader => shader.Backend).ToHashSet();
+    HashSet<string> backends = definition.WindFx.Techniques.SelectMany(technique => technique.Passes).SelectMany(pass => pass.FragmentShaders).SelectMany(shader => shader.Backend.Split(',')).ToHashSet();
     foreach (string backend in new[]
     {
         "d3d9",
+        "d3d10",
         "d3d11",
         "d3d12",
         "opengl",
@@ -1261,6 +1314,7 @@ static void SpineShader()
         Assert(backends.Contains(backend), "Missing Spine shader: " + backend);
     }
 
+    Direct3DVariants(definition.WindFx);
     var twoColor = definition.WindFx.Techniques.Single(t => t.Name == "Default").Passes.Single(p => p.Name == "TwoColor");
     foreach (var stage in new[] { WindFxShaderStage.Vertex, WindFxShaderStage.Fragment })
     {

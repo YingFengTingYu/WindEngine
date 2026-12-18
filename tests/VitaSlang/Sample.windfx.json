@@ -6,5 +6,10 @@
         {"Name":"Default", "Passes":[{"Name":"Tint", "VertexEntry":"VSMain","FragmentEntry":"PSMain"}]},
         {"Name":"Loop", "Passes":[{"Name":"Dynamic", "VertexEntry":"VSMain","FragmentEntry":"PSLoop"}]}
     ],
-    "Targets": [{"Backend":"gxm", "Format":"gxp", "Compiler":"slang-gxp", "CodeKind":"Binary"}]
+    "Targets": [
+        {"Backend":"gxm", "Format":"gxp", "Compiler":"slang-gxp", "CodeKind":"Binary"},
+        {"Backend":"d3d10,d3d11","Format":"dxbc","Target":"dxbc","Profile":"sm_4_0_level_9_1","CodeKind":"Binary","Arguments":["-DWIND_LEVEL_9=1"]},
+        {"Backend":"d3d10,d3d11","Format":"dxbc","Target":"dxbc","Profile":"sm_4_0","CodeKind":"Binary"},
+        {"Backend":"d3d11,d3d12","Format":"dxbc","Target":"dxbc","Profile":"sm_5_0","CodeKind":"Binary"}
+    ]
 }

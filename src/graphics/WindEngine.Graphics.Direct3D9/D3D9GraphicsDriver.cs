@@ -28,12 +28,13 @@ namespace WindEngine.Graphics.Direct3D9
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IAssetTextureMipLimit, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IAssetTextureMipLimit, IMultisampleRenderTargetDriver
     {
         private bool supportsTargets;
         private bool SeparateAlpha => (textureCaps.PrimitiveMiscCaps & 0x20000) != 0;
         private bool HasShaders => !limits.DisableShaders && (textureCaps.VertexShaderVersion & 0xffff) >= 0x200 &&
             (textureCaps.PixelShaderVersion & 0xffff) >= 0x200;
+        GraphicsDeviceCapabilities IGraphicsDeviceFeatureSource.DeviceCapabilities => new(GraphicsFeature.None, GraphicsDeviceCapabilities.Direct3DQueries);
         public bool SupportsRenderEffects => HasShaders && effectVertexDeclaration != null;
         private const uint RequirePow2 = 2, SquareOnly = 0x20, ConditionalNpot = 0x100;
         private TextureCapabilities TextureLimits => new(MaxAssetTextureWidth, MaxAssetTextureHeight,

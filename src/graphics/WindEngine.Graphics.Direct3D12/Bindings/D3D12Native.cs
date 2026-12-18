@@ -1,3 +1,4 @@
+using WindEngine.Graphics.Rendering;
 using WindEngine.Graphics.Direct3D12.Interop;
 using System;
 using System.Runtime.InteropServices;
@@ -197,6 +198,15 @@ namespace WindEngine.Graphics.Direct3D12.Bindings
         public static int MakeWindowAssociation(this ComPtr<IDXGIFactory4> factory, IntPtr window, uint flags)
         {
             return ((delegate* unmanaged[Stdcall]<IDXGIFactory4*, IntPtr, uint, int>)GetVTable(factory)[8])(factory.Handle, window, flags);
+        }
+
+        public static int EnumWarpAdapter(this ComPtr<IDXGIFactory4> factory, out ComPtr<IDXGIAdapter1> adapter)
+        {
+            Guid id = IDXGIAdapter1.Guid;
+            IDXGIAdapter1* result = null;
+            int hr = ((delegate* unmanaged[Stdcall]<IDXGIFactory4*, Guid*, IDXGIAdapter1**, int>)GetVTable(factory)[27])(factory.Handle, &id, &result);
+            adapter = new() { Handle = result };
+            return hr;
         }
 
         public static int EnumAdapters1(this ComPtr<IDXGIFactory1> factory, uint index, ref ComPtr<IDXGIAdapter1> adapter)

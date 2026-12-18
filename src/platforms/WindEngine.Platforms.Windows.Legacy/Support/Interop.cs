@@ -15,7 +15,9 @@ namespace ILBackport.Desktop
 
         public static bool TryLoad(string name, out IntPtr module)
         {
-            if (name == System.IO.Path.Combine(Environment.SystemDirectory, "d3d8.dll") ||
+            if (name == System.IO.Path.Combine(Environment.SystemDirectory, "d3d10.dll") ||
+                name == System.IO.Path.Combine(Environment.SystemDirectory, "d3d10_1.dll") ||
+                name == System.IO.Path.Combine(Environment.SystemDirectory, "d3d8.dll") ||
                 name == System.IO.Path.Combine(Environment.SystemDirectory, "opengl32.dll"))
             {
                 module = LoadLibraryW(name);

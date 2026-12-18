@@ -50,7 +50,10 @@ float4 PSVertex(Pixel p) : SV_Target
 float4 PSBranch(Pixel p) : SV_Target
 {
     float4 v = SourceTexture.Sample(p.uv);
-    [branch] if (v.r > Strength)
+#ifndef WIND_LEVEL_9
+    [branch]
+#endif
+    if (v.r > Strength)
         v.rgb = v.bgr * Strength;
     else
         v.rgb = v.gbr;
@@ -75,6 +78,16 @@ float4 PSReturns(Pixel p) : SV_Target
 
 float4 PSIntLoop(Pixel p) : SV_Target
 {
+#ifdef WIND_LEVEL_9
+    // FL 9.x cannot execute the dynamic loop. After skipping i=2, the sum
+    // after n iterations is n*(n-1)/16 - 1/4. Stop at the first sum >= Strength.
+    float k = floor(0.5 + sqrt(4.25 + 16.0 * max(0.0, Strength)));
+    float stop = k + (k * (k - 1.0) * 0.0625 - 0.25 < Strength ? 1.0 : 0.0);
+    stop = Strength <= 0.0 ? 0.0 : Strength <= 0.125 ? 2.0 : stop;
+    float n = min(max(float(Iterations), 0.0), stop);
+    float sum = n * (n - 1.0) * 0.0625 - (n >= 3.0 ? 0.25 : 0.0);
+    return float4(sum, Bias, 1) * p.color;
+#else
     float sum = 0.0;
     [loop] for (int i = 0; i < Iterations; i++)
     {
@@ -83,10 +96,16 @@ float4 PSIntLoop(Pixel p) : SV_Target
         sum += i * 0.125;
     }
     return float4(sum, Bias, 1) * p.color;
+#endif
 }
 
 float4 PSSwap(Pixel p) : SV_Target
 {
+#ifdef WIND_LEVEL_9
+    float4 v = SourceTexture.Sample(p.uv);
+    bool odd = frac(max(float(Iterations), 0.0) * 0.5) > 0.0;
+    return (odd ? v.yxzw : v) * p.color;
+#else
     float4 v = SourceTexture.Sample(p.uv);
     float a = v.x, b = v.y;
     [loop] for (int i = 0; i < Iterations; i++)
@@ -96,6 +115,7 @@ float4 PSSwap(Pixel p) : SV_Target
         b = tmp;
     }
     return float4(a, b, v.zw) * p.color;
+#endif
 }
 
 float4 PSTruncate(Pixel p) : SV_Target
@@ -113,11 +133,16 @@ float4 PSVectorTruncate(Pixel p) : SV_Target
 
 float4 PSNested(Pixel p) : SV_Target
 {
+#ifdef WIND_LEVEL_9
+    float n = max(float(Iterations), 0.0);
+    return float4(n * (n - 1.0) * 0.0625, Bias, 1) * p.color;
+#else
     float sum = 0;
     [loop] for (int j = 0; j < Iterations; j++)
         [loop] for (int i = 0; i < j; i++)
             sum += 0.125;
     return float4(sum, Bias, 1) * p.color;
+#endif
 }
 
 float4 PSRoots(Pixel p) : SV_Target

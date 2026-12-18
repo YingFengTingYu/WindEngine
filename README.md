@@ -44,7 +44,12 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 ## 原生平台与第三方宿主
 
-原生平台入口位于 [src/platforms](src/platforms)，使用 `WindEngine.Platforms.*`。跨平台的 [SDL2 宿主](src/hosts/WindEngine.Hosts.SDL2) 位于 `src/hosts`，使用 `WindEngine.Hosts.SDL2`。只需要该宿主时运行 `./build/pack-local.ps1 -Hosts SDL2`。
+原生平台入口位于 [src/platforms](src/platforms)，使用 `WindEngine.Platforms.*`。桌面宿主有 [SDL2](src/hosts/WindEngine.Hosts.SDL2) 和 [SDL3](src/hosts/WindEngine.Hosts.SDL3)。`WindEngine.Hosts.SDL3` 支持 Windows、macOS、Linux，自动引用独立图形库 [WindEngine.Graphics.SDLGPU](src/graphics/WindEngine.Graphics.SDLGPU)。详见 [SDL3 接入和发布](docs/platforms/桌面与UWP.md#sdl3)。
+
+```powershell
+dotnet run --project samples/Hello/hosts/Hello.SDL3 -- Auto 120 --msaa
+./build/pack-local.ps1 -Hosts SDL3
+```
 
 从 dev.99 起，[Switch](docs/platforms/OpenHarmony与Switch.md#switch) 和 [PS Vita](docs/platforms/Vita.md) 的自制软件平台包分别使用 `WindEngine.Platforms.Switch.Homebrew` 和 `WindEngine.Platforms.Vita.Homebrew`。升级时同步修改 NuGet 引用和 C# 的 `using`。Deko3d 和 Gxm 图形包名称不变。
 

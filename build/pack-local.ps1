@@ -2,7 +2,7 @@ param(
     [string]$Configuration = 'Release',
     [string]$Version,
     [string[]]$Platforms = @(),
-    [ValidateSet('SDL2')][string[]]$Hosts = @(),
+    [ValidateSet('SDL2','SDL3')][string[]]$Hosts = @(),
     [switch]$IncludeHotfixILRuntime
 )
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 # Selecting either group explicitly skips the defaults for both groups.
 if (!$PSBoundParameters.ContainsKey('Platforms') -and !$PSBoundParameters.ContainsKey('Hosts')) {
     $Platforms = @('Windows', 'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'OpenHarmony')
-    $Hosts = @('SDL2')
+    $Hosts = @('SDL2','SDL3')
     if ([int]((dotnet --version).Split('.')[0]) -ge 11) {
         $Platforms += 'visionOS'
         # The libnx workload is installed into its own Windows SDK root.
@@ -25,8 +25,8 @@ if ($Platforms -contains 'WP7') {
 if ($Platforms -contains 'Windows.Legacy') {
     throw 'Windows.Legacy is source-only. See its platform README for ILBackport setup.'
 }
-if ('SDL' -in $Platforms -or 'SDL2' -in $Platforms) {
-    throw 'SDL2 is a host. Use -Hosts SDL2 and include only native platforms in -Platforms.'
+if ('SDL' -in $Platforms -or 'SDL2' -in $Platforms -or 'SDL3' -in $Platforms) {
+    throw 'SDL2 and SDL3 are hosts. Use -Hosts SDL2,SDL3 and include only native platforms in -Platforms.'
 }
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
@@ -40,6 +40,7 @@ $Platforms = @($Platforms | ForEach-Object {
     if ($_ -in 'Switch', 'Vita') { "$_.Homebrew" } else { $_ }
 } | Select-Object -Unique)
 $vitaOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'Vita.Homebrew' -and !$Hosts.Count
+if ('SDL3' -in $Hosts) { $backends += 'SDLGPU' }
 if ($vitaOnly) { $backends = @() }
 if ('Vita.Homebrew' -in $Platforms) { $backends += 'Gxm' }
 foreach ($backend in $backends) {
@@ -51,8 +52,10 @@ if (@($Platforms | Where-Object { $_ -in 'iOS', 'tvOS', 'MacCatalyst', 'macOS' }
 foreach ($platform in $Platforms) {
     $projects += "src/platforms/WindEngine.Platforms.$platform/WindEngine.Platforms.$platform.csproj"
 }
-if ('SDL2' -in $Hosts) {
-    $projects += 'src/hosts/WindEngine.Hosts.SDL2/WindEngine.Hosts.SDL2.csproj'
+foreach ($selectedHost in 'SDL2', 'SDL3') {
+    if ($selectedHost -in $Hosts) {
+        $projects += "src/hosts/WindEngine.Hosts.$selectedHost/WindEngine.Hosts.$selectedHost.csproj"
+    }
 }
 # The Vita-only workload can be installed in a CLI with no desktop/mobile workloads.
 if (!$vitaOnly) {

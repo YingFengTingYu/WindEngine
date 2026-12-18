@@ -534,6 +534,65 @@
                 "sha256": "869692af094c57fb7258c57fe26820c759319603321d0ffeb278de3651763ded",
                 "source": "provenance/fonts.json"
             }
+        ],
+        "SDL3": [
+            {
+                "file": "licenses/components/SDL3/ppy-LICENCE",
+                "sha256": "45e6d072aa8b425080dbcd6a96208feaf8f7dad0180ccc54fc0c97db6f5d86e0",
+                "source": "https://raw.githubusercontent.com/ppy/SDL3-CS/442a5a2346600f574f654e95a12d6bf4305a4732/LICENCE"
+            },
+            {
+                "file": "licenses/components/SDL-Input/SDL-License.txt",
+                "sha256": "273a729da0adef93ac9cd0e15e9e7efd8f5aca7844b1fda78b1b290fe64fa5e0",
+                "source": "SDL 3 / LICENSE.txt"
+            }
+        ],
+        "SDL_shadercross": [
+            {
+                "file": "licenses/components/SDL_shadercross/LGPL-2.1-or-later.txt",
+                "sha256": "6a2a162bacab6a73185d2ab3ff3c784a2797e19af390b5fcc092c03f703753dc",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / LGPL-2.1-or-later.txt"
+            },
+            {
+                "file": "licenses/components/SDL_shadercross/LICENSE-LLVM.txt",
+                "sha256": "729615317e28dd03907e46f0fc3b5e88f7853cee61d1a1471d2749335516b46f",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / LICENSE-LLVM.txt"
+            },
+            {
+                "file": "licenses/components/SDL_shadercross/LICENSE-MS.txt",
+                "sha256": "192bf58455908e46758b4552846c0b8c31416b12fcbe62bcf0045c0ac5a3cb98",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / LICENSE-MS.txt"
+            },
+            {
+                "file": "licenses/components/SDL_shadercross/LICENSE.TXT",
+                "sha256": "05f32c081b3c75cd2cc2a0655b571ba94ebcfc64e9ccca6e5a9e36d6cb67e540",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / LICENSE.TXT"
+            },
+            {
+                "file": "licenses/components/SDL_shadercross/SDL3-CS-LICENSE",
+                "sha256": "4b278cd7d29bfb4f5fe0de03c8d25d0e421eef545c82cb80e8f8cab014f5ca06",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / SDL3-CS-LICENSE"
+            },
+            {
+                "file": "licenses/components/SDL_shadercross/SDL_shadercross-LICENSE.txt",
+                "sha256": "0fca9a9680aa2f3fedf3157ac21fac7a4ab4f334f78656e8e1d34721cb82c549",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / SDL_shadercross-LICENSE.txt"
+            },
+            {
+                "file": "licenses/components/SDL_shadercross/SPIRV-Cross-LICENSE",
+                "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / SPIRV-Cross-LICENSE"
+            },
+            {
+                "file": "licenses/components/SDL_shadercross/ThirdPartyNotices.txt",
+                "sha256": "87539fdc00b6350520942dbb0683c56acba5e38f5ddbcded046a6958a1386188",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / ThirdPartyNotices.txt"
+            },
+            {
+                "file": "licenses/components/SDL_shadercross/vkd3d-COPYING",
+                "sha256": "89225f0e07d10e2078e163d23592bace77a88a806b9b0807661924a1cbc042d7",
+                "source": "SDL3-CS.MacOS.Shadercross 3.0.0.15 / vkd3d-COPYING"
+            }
         ]
     },
     "packages": {
@@ -683,6 +742,12 @@
         "WindEngine.Particles.Cocos.Build": {
             "components": [
                 "Cocos2d-x"
+            ]
+        },
+        "WindEngine.Graphics.SDLGPU": {
+            "components": [
+                "SDL3",
+                "SDL_shadercross"
             ]
         }
     }

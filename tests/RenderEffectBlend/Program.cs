@@ -13,7 +13,14 @@ if (args.Contains("--legacy")) Environment.SetEnvironmentVariable("WINDENGINE_GL
 Action<RenderContext> checks = args.Contains("--memory") ? MemoryReadback.Run : args.Contains("--textures") ? TextureReadback.Run
     : args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
     : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? ComputeReadback.Run : RunChecks;
-#if VISIONOS
+#if SDL3
+var backend = Enum.Parse<GraphicsBackend>(args.FirstOrDefault(a => !a.StartsWith("--")) ?? "Auto", true);
+var options = new WindEngine.Hosts.SDL3.SdlWindowOptions("SDL GPU render test", Path.GetTempPath(), 64, 32,
+    Backend: backend, EnableAudio: false) { DebugGpu = args.Contains("--debug") };
+using var sdl = new WindEngine.Hosts.SDL3.SdlHost(options);
+Console.WriteLine(sdl.GraphicsBackendName);
+sdl.Run(services => new ProbeApp(services, checks));
+#elif VISIONOS
 using var host = new WindEngine.Platforms.visionOS.VisionOSHost(
     services => args.Contains("--services") ? new VisionServicesProbe(services) : new ProbeApp(services, checks),
     new(EnableAudio: args.Contains("--services")));
@@ -194,7 +201,40 @@ static void RunChecks(RenderContext context)
         if (output.Any(pixel => (uint)pixel != 0xffffffff)) throw new Exception("Clearing a named texture left stale samples.");
     }
     RunMeshChecks(context);
+#if SDL3
+    CheckSkinning(context);
+#endif
 }
+
+#if SDL3
+static void CheckSkinning(RenderContext context)
+{
+    var device = (ISkinnedMeshDevice)context.GraphicsDriver;
+    var white = System.Numerics.Vector4.One;
+    MeshVertex3D[] vertices =
+    [
+        new(new(-.3f, -.6f, .5f), default, default, white),
+        new(new(.3f, -.6f, .5f), default, default, white),
+        new(new(0, .6f, .5f), default, default, white)
+    ];
+    MeshSkinWeights weight = new(1, 0, 0, 0, System.Numerics.Vector4.UnitX);
+    using var skin = device.CreateSkinnedMesh(vertices, [0, 1, 2], [weight, weight, weight], 2);
+    using var target = context.GraphicsDriver.CreateRenderTarget(32, 16);
+    using var scope = context.BorrowGraphics(target);
+    context.GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+    scope.Graphics.Clear(Color.Black);
+    device.ClearDepth();
+    var identity = System.Numerics.Matrix4x4.Identity;
+    foreach (float offset in new[] { -.5f, .5f })
+        device.DrawSkinnedMesh(skin, [identity, System.Numerics.Matrix4x4.CreateTranslation(offset, 0, 0)], identity, null, white);
+    context.GraphicsDriver.EndFrame();
+    int[] pixels = new int[512];
+    context.GraphicsDriver.GetImageData(target, pixels);
+    if (pixels[264] != -1 || pixels[280] != -1 || (uint)pixels[272] != 0xff000000)
+        throw new Exception("Each skinned draw must retain its joint palette.");
+    Console.WriteLine("PASS SDL GPU skinning");
+}
+#endif
 
 static void RunMeshChecks(RenderContext context)
 {

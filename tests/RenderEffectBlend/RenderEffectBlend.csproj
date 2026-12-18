@@ -7,6 +7,8 @@
         <TargetFramework Condition="'$(WindEngineAppleTarget)' == 'net10.0-ios'">net10.0-ios</TargetFramework>
         <ApplicationId Condition="'$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">org.windengine.tests.rendereffectblend</ApplicationId>
         <TargetFramework Condition="'$(WindEngineTestTarget)' == 'visionos'">net11.0</TargetFramework>
+        <TargetFramework Condition="'$(WindEngineTestTarget)' == 'sdl3'">net10.0</TargetFramework>
+        <DefineConstants Condition="'$(WindEngineTestTarget)' == 'sdl3'">$(DefineConstants);SDL3</DefineConstants>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <PropertyGroup Condition="'$(WindEngineTestTarget)' == 'visionos'">
@@ -19,7 +21,10 @@
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.visionOS/WindEngine.Platforms.visionOS.csproj" />
     </ItemGroup>
     <Import Condition="'$(WindEngineTestTarget)' == 'visionos'" Project="../../src/platforms/WindEngine.Platforms.visionOS/buildTransitive/WindEngine.Platforms.visionOS.targets" />
-    <ItemGroup Condition="'$(WindEngineTestTarget)' != 'visionos' and '$(TargetFramework)' != 'net10.0-macos' and '$(TargetFramework)' != 'net10.0-ios'">
+    <ItemGroup Condition="'$(WindEngineTestTarget)' == 'sdl3'">
+        <ProjectReference Include="../../src/hosts/WindEngine.Hosts.SDL3/WindEngine.Hosts.SDL3.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(WindEngineTestTarget)' != 'sdl3' and '$(WindEngineTestTarget)' != 'visionos' and '$(TargetFramework)' != 'net10.0-macos' and '$(TargetFramework)' != 'net10.0-ios'">
         <ProjectReference Include="../../src/hosts/WindEngine.Hosts.SDL2/WindEngine.Hosts.SDL2.csproj" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">

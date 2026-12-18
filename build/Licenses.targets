@@ -262,4 +262,17 @@
         <None Include="$(WindEngineRoot)licenses/components/Cocos2d-x/ParticleSystem-NOTICE.txt" Pack="true" PackagePath="licenses/Cocos2d-x/" Link="licenses/Cocos2d-x/ParticleSystem-NOTICE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/Cocos2d-x/ParticleSystemQuad-NOTICE.txt" Pack="true" PackagePath="licenses/Cocos2d-x/" Link="licenses/Cocos2d-x/ParticleSystemQuad-NOTICE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.SDLGPU'">
+        <None Include="$(WindEngineRoot)licenses/components/SDL3/ppy-LICENCE" Pack="true" PackagePath="licenses/SDL3/" Link="licenses/SDL3/ppy-LICENCE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-License.txt" Pack="true" PackagePath="licenses/SDL3/" Link="licenses/SDL3/SDL-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LGPL-2.1-or-later.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LGPL-2.1-or-later.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE-LLVM.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE-LLVM.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE-MS.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE-MS.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/LICENSE.TXT" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/LICENSE.TXT" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SDL3-CS-LICENSE" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SDL3-CS-LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SDL_shadercross-LICENSE.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SDL_shadercross-LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/SPIRV-Cross-LICENSE" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/SPIRV-Cross-LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/ThirdPartyNotices.txt" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/ThirdPartyNotices.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/SDL_shadercross/vkd3d-COPYING" Pack="true" PackagePath="licenses/SDL_shadercross/" Link="licenses/SDL_shadercross/vkd3d-COPYING" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+    </ItemGroup>
 </Project>

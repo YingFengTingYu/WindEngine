@@ -30,6 +30,14 @@ Release 的 `win-x86` 版本通过 YY-Thunks 和 VC-LTL 针对 Windows XP 5.1 �
 
 Web、旧版 iOS、OpenHarmony 和 Switch 使用各自的 Native AOT 工具链。各平台发布入口见 [平台包与发布](../../docs/平台包与发布.md)。
 
+### SDL3 桌面宿主
+
+```powershell
+dotnet run --project samples/Hello/hosts/Hello.SDL3 -- Auto 120 --msaa
+```
+
+[Hello.SDL3](hosts/Hello.SDL3) 使用独立的 SDL GPU 图形库。首个参数可选 `Auto`、`Direct3D12`、`Metal` 或 `Vulkan`。第二个参数限制帧数，省略后手动关闭。支持的系统和动态库见 [SDL3 发布说明](../../docs/platforms/桌面与UWP.md#sdl3)。
+
 ### SDL2 桌面宿主
 
 ```powershell

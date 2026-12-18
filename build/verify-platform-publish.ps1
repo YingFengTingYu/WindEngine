@@ -3,14 +3,23 @@ param(
     [ValidateSet('linux-x64','linux-arm64','linux-riscv64','linux-loongarch64','linux-musl-x64','linux-musl-arm64','linux-musl-riscv64','linux-musl-loongarch64')]
     [string[]]$Target = @('linux-x64','linux-arm64','linux-riscv64','linux-loongarch64','linux-musl-x64','linux-musl-arm64','linux-musl-riscv64','linux-musl-loongarch64'),
     [string]$PackageFeed = "$PSScriptRoot/../artifacts/packages",
-    [Alias('Platform')][ValidateSet('SDL2','Linux')][string]$Backend = 'SDL2'
+    [string]$Version,
+    [Alias('Platform')][ValidateSet('SDL2','SDL3','Linux')][string]$Backend = 'SDL2'
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-$version = ([xml](Get-Content "$repo/Directory.Build.props" -Raw)).Project.PropertyGroup.Version
+if (!$Version) { $Version = ([xml](Get-Content "$repo/Directory.Build.props" -Raw)).Project.PropertyGroup.Version }
+if ($Backend -eq 'SDL3') {
+    $supported = @('linux-x64','linux-arm64')
+    if (!$PSBoundParameters.ContainsKey('Target')) { $Target = $supported }
+    foreach ($rid in $Target) {
+        if ($rid -notin $supported) { throw "No bundled SDL3 runtime for $rid." }
+    }
+}
 $package, $hostType = switch ($Backend) {
     'Linux' { 'WindEngine.Platforms.Linux', 'LinuxHost' }
     'SDL2'  { 'WindEngine.Hosts.SDL2', 'SdlHost' }
+    'SDL3'  { 'WindEngine.Hosts.SDL3', 'SdlHost' }
 }
 $root = Join-Path ([IO.Path]::GetTempPath()) ("platform-consumer-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $root | Out-Null
@@ -33,14 +42,14 @@ try {
         @"
     <Project Sdk="Microsoft.NET.Sdk">
       <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
-      <ItemGroup><PackageReference Include="$package" Version="$version" /></ItemGroup>
+      <ItemGroup><PackageReference Include="$package" Version="$Version" /></ItemGroup>
       <ItemGroup><None Update="probe.txt" TargetPath="wind-assets/probe.txt" CopyToOutputDirectory="Always" /></ItemGroup>
     </Project>
 "@ | Set-Content "$game/Game.csproj"
         'WindEngine package consumer' | Set-Content "$game/probe.txt"
-        if ($Backend -eq 'SDL2') {
+        if ($Backend -in 'SDL2','SDL3') {
             # Keep real SDL interop reachable during trimming, without opening a window during the test.
-            'using WindEngine.Hosts.SDL2; if (args.Length != 0) new SdlHost(SdlWindowOptions.ForGame("Probe", "wind-probe")).Dispose();' | Set-Content "$game/Program.cs"
+            'using {0}; if (args.Length != 0) new SdlHost(SdlWindowOptions.ForGame("Probe", "wind-probe")).Dispose();' -f $package | Set-Content "$game/Program.cs"
         } else {
             "System.Console.WriteLine(typeof($package.$hostType).FullName);" | Set-Content "$game/Program.cs"
         }
@@ -55,7 +64,9 @@ try {
             if (Test-Path "$game/published/Game.dll") { throw "$rid published a managed application." }
         } finally { $stream.Dispose() }
         if (@(Get-Content "$game/publish-hooks.txt").Count -ne 1) { throw "$rid ran Publish hooks more than once." }
-        if (Get-ChildItem "$game/published" -Recurse -File -Filter '*SDL*.so*') {
+        if ($Backend -eq 'SDL3') {
+            if (!(Test-Path "$game/published/libSDL3.so")) { throw "$rid is missing libSDL3.so." }
+        } elseif (Get-ChildItem "$game/published" -Recurse -File -Filter '*SDL*.so*') {
             throw "$rid unexpectedly bundled an SDL library."
         }
         Write-Output "$Backend $rid verified"

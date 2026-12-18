@@ -21,6 +21,10 @@ internal static class TextureReadback
             string[] targets = ["etc2-rgba", "astc4x4"];
             var (_, bcMips) = AssetBasisTexture.Transcode(bytes, "bc1", opaque: true);
             if (uploader.SupportsAssetTexture("bc1", bcMips)) targets = [.. targets, "bc1", "bc3"];
+#elif SDL3
+            string[] targets = ["bc1", "bc3", "astc4x4"];
+            targets = targets.Where(name => context.Capabilities.QueryTextureFormat(name, 8, 4, 4).Support == FeatureSupport.Native).ToArray();
+            if (targets.Length == 0) throw new Exception("Expected BC or ASTC support on the SDL GPU device.");
 #else
             string[] targets = ["bc1", "bc3"];
 #endif
@@ -45,16 +49,20 @@ internal static class TextureReadback
                 var pixels = new int[32];
                 driver.GetImageData(output, pixels);
                 Check(pixels, fixture, target);
+#if WINDOWS || SDL3
 #if WINDOWS
                 if (driver is WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver or WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver)
+#endif
                 {
-                    // Both drivers expose locked, pitched BC rows to the CPU decoder.
+                    // A direct read must return decoded pixels without replacing the mip chain.
                     driver.GetImageData(texture, pixels);
                     Check(pixels, fixture, target);
+                    if (context.Memory.TextureBytes != previousBytes + mips.Sum(level => (long)level.Length))
+                        throw new Exception("Reading a compressed texture replaced its storage.");
                     var prefix = new int[6];
                     driver.GetImageData(texture, prefix);
                     if (!prefix.AsSpan().SequenceEqual(pixels.AsSpan(0, 6)))
-                        throw new Exception("Direct3D partial readback changed the pixel order.");
+                        throw new Exception("Partial readback changed the pixel order.");
 
                     // A partial edit promotes the compressed texture. Untouched texels must survive.
                     int[] edited = new int[32];
@@ -62,7 +70,7 @@ internal static class TextureReadback
                     driver.SetImageData(texture, new Rect(1, 0, 1, 1), new[] { pixels[1] });
                     driver.GetImageData(texture, edited);
                     if (!pixels.AsSpan().SequenceEqual(edited))
-                        throw new Exception("Direct3D promotion changed pixels outside the edit.");
+                        throw new Exception("Texture promotion changed pixels outside the edit.");
                 }
 #endif
                 Console.WriteLine($"PASS {fixture} -> {target}, native upload and readback");

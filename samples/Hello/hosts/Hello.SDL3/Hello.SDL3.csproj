@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <!-- The Windows-to-Linux SDK enables AOT in its own build. -->
+        <PublishAot Condition="'$(Configuration)' == 'Release' And ('$(OS)' != 'Windows_NT' Or !$(RuntimeIdentifier.StartsWith('linux-')))">true</PublishAot>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(WindEngineRoot)src/hosts/WindEngine.Hosts.SDL3/WindEngine.Hosts.SDL3.csproj" />
+        <ProjectReference Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/WindEngine.Animation.Spine.csproj" />
+        <None Include="$(WindEngineRoot)src/animation/WindEngine.Animation.Spine/LICENSE" Link="licenses/Spine/LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/hosts/WindEngine.Hosts.SDL3/buildTransitive/WindEngine.Hosts.SDL3.targets" />
+    <PropertyGroup>
+        <WindEngineAppPlatform>sdl3</WindEngineAppPlatform>
+    </PropertyGroup>
+    <Import Project="../../Application.props" />
+    <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
+</Project>

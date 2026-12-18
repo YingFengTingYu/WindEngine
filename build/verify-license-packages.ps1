@@ -10,6 +10,7 @@ $portablePlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'p
 $classicMonoPlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'classic-mono-platform-packages.txt')
 # Workload TFMs can contain the normalized SDK platform version (e.g. vita1.0).
 $specialFrameworks = @{
+    'WindEngine.Hosts.SDL3' = 'net10\.0'
     'WindEngine.Graphics.Gxm' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Vita.Homebrew' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Switch.Homebrew' = 'net11\.0-libnx(?:\d+(?:\.\d+)*)?'
@@ -77,8 +78,10 @@ foreach ($package in $packages) {
         if ($name -like 'WindEngine.Platforms.*.Homebrew' -and !$archive.GetEntry("buildTransitive/$name.targets")) {
             throw "Missing buildTransitive/$name.targets in $name."
         }
-        if ($name -in $multiTargetPackages) {
-            foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
+        if ($name -in $multiTargetPackages -or $name -eq 'WindEngine.Graphics.SDLGPU') {
+            $frameworks = @('net8.0', 'net10.0')
+            if ($name -in $multiTargetPackages) { $frameworks += 'netstandard2.1' }
+            foreach ($framework in $frameworks) {
                 if (!$archive.GetEntry("lib/$framework/$name.dll")) {
                     throw "$name is missing its $framework assembly."
                 }
@@ -106,6 +109,7 @@ foreach ($package in $packages) {
         foreach ($entry in $archive.Entries) {
             if ($entry.FullName -match '^lib/net(?!10\.)' -and
                 !($specialFrameworks.ContainsKey($name) -and $entry.FullName -cmatch ('^lib/' + $specialFrameworks[$name] + '/')) -and
+                !($name -eq 'WindEngine.Graphics.SDLGPU' -and $entry.FullName -cmatch '^lib/net8\.0/') -and
                 !($name -in $multiTargetPackages -and $entry.FullName -cmatch '^lib/(?:net8\.0|netstandard2\.1)/') -and
                 !(($name -in $portablePlatformPackages -or $name -in $classicMonoPlatformPackages) -and $entry.FullName -cmatch '^lib/netstandard2\.1/')) {
                 throw "Unexpected library target in $name : $($entry.FullName)"

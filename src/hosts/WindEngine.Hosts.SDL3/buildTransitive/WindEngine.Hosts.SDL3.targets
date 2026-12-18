@@ -1,0 +1,4 @@
+<Project>
+    <Import Project="../tools/windows-publish/SelectLinuxSdk.targets" Condition="Exists('$(MSBuildThisFileDirectory)../tools/windows-publish/SelectLinuxSdk.targets')" />
+    <Import Project="../../../../tools/WindEngine.Publish/Platform/SelectLinuxSdk.targets" Condition="!Exists('$(MSBuildThisFileDirectory)../tools/windows-publish/SelectLinuxSdk.targets')" />
+</Project>

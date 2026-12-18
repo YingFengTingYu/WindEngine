@@ -1,4 +1,4 @@
-# Windows、SDL2 与 UWP
+# Windows、SDL3、SDL2 与 UWP
 
 [平台目录与共享游戏项目](../平台包与发布.md)
 
@@ -76,6 +76,39 @@ dotnet publish Game.Windows -c Release -r win-x86 -p:PublishAot=true -o dist/win
 ```
 
 在目标 XP 机器上检查启动、D3D9、音频和资源。其他原生 DLL 也必须支持 XP。发布时把 `Game.content` 或对应的 `wind-assets/`、VC-LTL 和 YY-Thunks 的许可随程序分发。[VC-LTL](https://github.com/Chuyu-Team/VC-LTL5) · [YY-Thunks](https://github.com/Chuyu-Team/YY-Thunks)
+
+## SDL3
+
+在 Windows、macOS 或 Linux 上创建 `net10.0` 的可执行项目，引用 `WindEngine.Hosts.SDL3` 和自己的游戏类库。用 WindEngine.Build 生成应用信息和图标时，将 `WindEngineAppPlatform` 设为 `sdl3`。完整项目见 [Hello.SDL3](../../samples/Hello/hosts/Hello.SDL3)。
+
+在主线程创建、运行和释放宿主。将下面的游戏类型换成项目里的 `Application` 子类。
+
+```csharp
+using WindEngine.Hosts.SDL3;
+
+var options = SdlWindowOptions.ForGame("Game", "org.example.game");
+using var host = new SdlHost(options);
+host.Run(services => new Game.Core.GameApp(services));
+```
+
+`ForGame` 按应用标识选择用户数据和缓存目录。宿主提供高分屏、全屏、帧调度、键鼠、触控、手柄热插拔和振动、输入法、剪贴板、文件对话框、播放与录音、通知、辅助功能和语音。可设置 `EnableGravity` 启用设备上的加速度计。打包 macOS 应用并使用麦克风时，在 `Info.plist` 中提供 `NSMicrophoneUsageDescription`。
+
+图形由独立的 [WindEngine.Graphics.SDLGPU](../wiki/图形后端.md#windenginegraphicssdlgpu) 提供。默认的 `GraphicsBackend.Auto` 和 `GraphicsBackend.SDLGPU` 都由 SDL 选择驱动。可用 `options with { Backend = GraphicsBackend.Vulkan }` 指定驱动，实际结果见 `host.GraphicsBackendName`。
+
+| 系统 | 可选驱动 | 示例发布 RID |
+| --- | --- | --- |
+| Windows | Direct3D12、Vulkan | `win-x64` |
+| macOS | Metal | `osx-arm64`、`osx-x64` |
+| Linux | Vulkan | `linux-x64`、`linux-arm64`（glibc） |
+
+在仓库根目录可运行示例，第二个参数指定运行帧数。下面的发布命令在 Windows x64 上生成 NativeAOT 示例。
+
+```powershell
+dotnet run --project samples/Hello/hosts/Hello.SDL3 -- Auto 120 --msaa
+dotnet publish samples/Hello/hosts/Hello.SDL3 -c Release -r win-x64 -o dist/win-x64
+```
+
+发布时分发完整目录，保留 SDL3 动态库、目标平台的着色器转换依赖和许可文件。Windows x64 跨编译到 Linux 的 NativeAOT 发布使用[发布 SDK](../../tools/WindEngine.Publish/README.md)，需要同时准备对应的 SDK 包源和目标架构的 SDL3 动态库。
 
 ## SDL2
 

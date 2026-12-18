@@ -226,7 +226,61 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
                     throw new InvalidDataException($"Unsupported D3D9 storage class {storage} or resource type.");
                 }
             }
+            GroupLiterals(module);
             values.BindConstants(module, Literal);
+        }
+
+        // Keep the most constrained tuples together in a single DEF. Binding
+        // unrelated scalars first can split a matrix operand across registers.
+        private void GroupLiterals(ShaderModule module)
+        {
+            var constants = module.FloatConstants;
+            if (constants.Count < 2)
+            {
+                return;
+            }
+
+            foreach (var inst in module.Constants)
+            {
+                if (inst.Op == Op.ConstantComposite && inst.Args.Length == 6 && inst.Args.Skip(2).All(constants.ContainsKey))
+                {
+                    foreach (int id in inst.Args.AsSpan(2))
+                    {
+                        literals.Intern(constants[id]);
+                    }
+                }
+            }
+            foreach (var inst in module.Instructions)
+            {
+                if (inst.Op == Op.FMul && inst.Paired is { } other)
+                {
+                    Pair(inst.Args[3], other.Args[3]);
+                }
+            }
+            foreach (var inst in module.Constants)
+            {
+                if (inst.Op == Op.ConstantComposite && inst.Args.Length == 4)
+                {
+                    Pair(inst.Args[2], inst.Args[3]);
+                }
+            }
+
+            void Pair(int first, int second)
+            {
+                if (!constants.TryGetValue(first, out int x) || !constants.TryGetValue(second, out int y))
+                {
+                    return;
+                }
+                // ps_2_0 can read xy or wz into the low pair. Reverse the
+                // second float2 when only the upper half is free.
+                if (!vertex && major == 2 && literals.Count % 4 == 2)
+                {
+                    (x, y) = (y, x);
+                }
+
+                literals.Intern(x);
+                literals.Intern(y);
+            }
         }
 
         private void BindStream(int id, bool input, int location, int width)

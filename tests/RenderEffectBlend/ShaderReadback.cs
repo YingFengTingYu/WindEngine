@@ -15,6 +15,12 @@ internal static class ShaderReadback
         using var texture = driver.CreateImage(1, 1);
         using var reverse = driver.CreateImage(1, 1);
         using var dark = driver.CreateImage(1, 1);
+        // Distinguish wrong coordinate banks, constant UVs and swapped axes.
+        using var grid = driver.CreateImage(size, size);
+        var texels = new int[size * size];
+        for (int i = 0; i < texels.Length; i++)
+            texels[i] = unchecked((int)0xff800000) | ((i / size + 1) * 32 << 8) | (i % size + 1) * 32;
+        driver.SetImageData(grid, texels);
         driver.SetImageData(texture, [unchecked((int)0xffc08040)]);
         driver.SetImageData(reverse, [unchecked((int)0xff4080c0)]);
         driver.SetImageData(dark, [unchecked((int)0xff402010)]);
@@ -58,6 +64,17 @@ internal static class ShaderReadback
         Draw("Ramp", 128, 255, 64);
         Draw("Normal", 128, 128, 64);
         Draw("Optics", 77, 243, 128);
+        Draw("SparseMix", 110, 48, 128);
+        Draw("SparseMix", 110, 112, 128, 0xff4080c0);
+        Draw("Project", 221, 128, 93);
+        Draw("Project", 128, 221, 93, 0xff4080c0);
+        Draw("Project", 128, 64, 31, 0xff402010);
+        Draw("CastChain", 64, 191, 128);
+        Draw("CastChain", 191, 64, 128, 0xff4080c0);
+        Draw("CastChain", 0, 64, 0, 0xff402010);
+        Draw("DirectUv", 32, 32, 128);
+        Draw("SwappedUv", 32, 32, 128);
+        Draw("Shared", 24, 60, 128); // texel (1, 2) tinted by (3/8, 5/8)
         // Uniform-only work must observe a new value even within the same frame.
         effect.SetFloat("Strength", .25f);
         Draw("Roots", 64, 45, 180);
@@ -100,7 +117,8 @@ internal static class ShaderReadback
 
         void Draw(string technique, int red, int green, int blue, uint input = 0xffc08040)
         {
-            var source = input switch
+            bool useGrid = technique is "DirectUv" or "SwappedUv" or "Shared";
+            var source = useGrid ? grid : input switch
             {
                 0xffc08040 => texture, 0xff4080c0 => reverse, 0xff402010 => dark,
                 _ => throw new ArgumentOutOfRangeException(nameof(input))
@@ -112,7 +130,8 @@ internal static class ShaderReadback
                     throw new InvalidOperationException($"Missing shader technique {technique}.");
                 var (x, y) = Region(expected.Count);
                 if (y + size > height) throw new InvalidOperationException("Shader readback target is full.");
-                graphics.DrawImage(source, new Rect(x, y, size, size), new Rect(0, 0, 1, 1));
+                int extent = useGrid ? size : 1;
+                graphics.DrawImage(source, new Rect(x, y, size, size), new Rect(0, 0, extent, extent));
             }
             expected.Add((technique, red, green, blue));
         }
@@ -128,12 +147,18 @@ internal static class ShaderReadback
             for (int j = 0; j < size * size; j++)
             {
                 // Half of a Gradient tile samples computed UVs, the rest uses the uniform color.
-                var (red, green, blue) = technique == "Gradient" && j % size < size / 2 ? (16, 32, 128) : (r, g, b);
+                var (red, green, blue) = technique switch
+                {
+                    "Gradient" when j % size < size / 2 => (16, 32, 128),
+                    "DirectUv" => (r * (j % size + 1), g * (j / size + 1), b),
+                    "SwappedUv" => (r * (j / size + 1), g * (j % size + 1), b),
+                    _ => (r, g, b)
+                };
                 int p = pixels[x + j % size + (y + j / size) * width];
                 if (Math.Abs((byte)p - red) > 1 || Math.Abs((byte)(p >> 8) - green) > 1 ||
                     Math.Abs((byte)(p >> 16) - blue) > 1 || (byte)(p >> 24) != 255)
                 {
-                    Console.WriteLine($"{technique} [{i}] got {p:X8}, expected FF{blue:X2}{green:X2}{red:X2}.");
+                    Console.WriteLine($"{technique} [{i}] ({j % size}, {j / size}) got {p:X8}, expected FF{blue:X2}{green:X2}{red:X2}.");
                     failures++;
                     break;
                 }

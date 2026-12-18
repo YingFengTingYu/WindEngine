@@ -8,6 +8,7 @@ namespace WindEngine.Shaders.Compiler
     internal abstract class ShaderMath<T> where T : struct
     {
         protected abstract T Literal(int bits);
+        protected virtual bool ProjectGeometry => true;
         protected abstract T[] Scalar(ScalarOp op, T[] value);
         protected abstract T[] Abs(T[] x);
         protected abstract T[] Frac(T[] x);
@@ -32,7 +33,88 @@ namespace WindEngine.Shaders.Compiler
         private T[] Sqrt(T[] x) => Scalar(ScalarOp.Reciprocal, Scalar(ScalarOp.InverseSqrt, x));
         private T[] Length(T[] x) => x.Length == 1 ? Abs(x) : Sqrt(Dot(x, x));
 
-        internal T[] Truncate(T[] x, bool signed)
+        internal T[] Product(Instruction instruction, ShaderValues<T> values)
+        {
+            int[] a = instruction.Args;
+            if (instruction.Paired is not { } other)
+            {
+                return Mul(values[a[2]], values[a[3]]);
+            }
+
+            T[] x = values[a[2]], first = values[a[3]], second = values[other.Args[3]];
+            if (x.Length != 1 || first.Length != 1 || second.Length != 1)
+            {
+                throw new InvalidDataException("Expected scalar SPIR-V multiplication operands.");
+            }
+
+            var pair = Mul(x, [first[0], second[0]]);
+            values.Add(other.Args[1], [pair[1]]);
+            return [pair[0]];
+        }
+
+        private static T[] Project(T[] value, VectorProjection? projection)
+        {
+            if (projection == null || value.Length == 1)
+            {
+                return value;
+            }
+
+            if (value.Length != projection.Width)
+            {
+                throw new InvalidDataException("Incompatible SPIR-V vector operand width.");
+            }
+
+            return projection.Lanes.Select(i => value[i]).ToArray();
+        }
+
+        private static T[] Expand(T[] result, VectorProjection? projection)
+        {
+            if (projection == null)
+            {
+                return result;
+            }
+
+            if (result.Length != projection.Lanes.Length)
+            {
+                throw new InvalidDataException("Incompatible SPIR-V vector result width.");
+            }
+
+            // Keep the original indices for extracts and shuffles.
+            T[] expanded = new T[projection.Width];
+            for (int i = 0; i < result.Length; i++)
+            {
+                expanded[projection.Lanes[i]] = result[i];
+            }
+
+            return expanded;
+        }
+
+        internal T[] Divide(Instruction instruction, ShaderValues<T> values)
+        {
+            var projection = instruction.Projection;
+            T[] x = Project(values[instruction.Args[2]], projection);
+            T[] y = Project(values[instruction.Args[3]], projection);
+            var result = instruction.Op == Op.FDiv ? Mul(x, Scalar(ScalarOp.Reciprocal, y)) :
+                Remainder(x, y, instruction.Op == Op.FRem);
+            return Expand(result, projection);
+        }
+
+        internal T[] ConvertToInteger(Instruction instruction, ShaderValues<T> values)
+        {
+            T[] x = Project(values[instruction.Args[2]], instruction.Projection);
+            bool signed = instruction.Op == Op.ConvertFToS;
+            if (instruction.Paired is not { } other)
+            {
+                return Expand(Truncate(x, signed), instruction.Projection);
+            }
+
+            T[] y = Project(values[other.Args[2]], other.Projection);
+            var pair = Truncate([.. x, .. y], signed);
+            values.Add(other.Args[1], Expand(pair[x.Length..], other.Projection));
+            return Expand(pair[..x.Length], instruction.Projection);
+        }
+
+        private T[] Truncate(T[] x, bool signed)
         {
             if (!signed)
             {
@@ -103,20 +185,24 @@ namespace WindEngine.Shaders.Compiler
             return Mul(Mul(t, t), Mad(Constant(-2), t, Constant(3)));
         }
 
-        private T[] Cross(T[] x, T[] y)
+        private T[] Cross(T[] x, T[] y, int[]? components)
         {
             if (x.Length != 3 || y.Length != 3)
             {
                 throw new InvalidDataException("Cross requires two float3 vectors.");
             }
 
+            if (components != null)
+            {
+                T[] Part(T[] value, int shift) => components.Select(i => value[(i + shift) % 3]).ToArray();
+                return Sub(Mul(Part(x, 1), Part(y, 2)), Mul(Part(x, 2), Part(y, 1)));
+            }
             T[] Rotate(T[] v) => [v[1], v[2], v[0]];
             return Rotate(Sub(Mul(x, Rotate(y)), Mul(Rotate(x), y)));
         }
 
-        private T[] Refract(T[] incident, T[] normal, T[] eta)
+        private T[] Refract(T[] incident, T[] normal, T[] eta, T[] n)
         {
-            T[] n = Dot(normal, incident);
             T[] k = Sub(Constant(1), Mul(Mul(eta, eta), Sub(Constant(1), Mul(n, n))));
             T[] scale = Mad(eta, n, Sqrt(Max(Constant(0), k)));
             T[] result = Sub(Mul(eta, incident), Mul(scale, normal));
@@ -127,14 +213,15 @@ namespace WindEngine.Shaders.Compiler
         {
             int[] args = instruction.Args;
             var op = (GlslOp)args[3];
-            if (instruction.PairedAngle is { } paired)
+            if (instruction.Paired is { } paired)
             {
-                T[] first = values[args[4]], second = values[paired.Args[4]];
+                T[] first = Project(values[args[4]], instruction.Projection);
+                T[] second = Project(values[paired.Args[4]], paired.Projection);
                 static float Phase(GlslOp operation) => operation == GlslOp.Sin ? 0.25f : 0.5f;
                 var angles = Sin([.. first, .. second],
                     [.. Constant(Phase(op), first.Length), .. Constant(Phase((GlslOp)paired.Args[3]), second.Length)]);
-                values.Add(paired.Args[1], angles[first.Length..]);
-                return angles[..first.Length];
+                values.Add(paired.Args[1], Expand(angles[first.Length..], paired.Projection));
+                return Expand(angles[..first.Length], instruction.Projection);
             }
             int operands = op switch
             {
@@ -149,10 +236,18 @@ namespace WindEngine.Shaders.Compiler
                 throw new InvalidDataException($"Unsupported or malformed GLSL.std.450 operation {op}.");
             }
 
-            T[] x = values[args[4]];
-            T[] Y() => values[args[5]];
-            T[] Z() => values[args[6]];
-            return op switch
+            // Keep complete vectors for reductions. Only the per-component
+            // arithmetic that follows the reduction can be narrowed.
+            // Reflect reuses both dot operands directly in the multiply and
+            // subtraction. Splitting either one forces another vector copy.
+            bool keepVector = op == GlslOp.Reflect ||
+                !ProjectGeometry && op is GlslOp.Refract or GlslOp.FaceForward or GlslOp.Normalize;
+            var projection = keepVector ? null : instruction.Projection;
+            T[] original = values[args[4]];
+            T[] x = Project(original, projection);
+            T[] Y() => Project(values[args[5]], projection);
+            T[] Z() => Project(values[args[6]], projection);
+            T[] result = op switch
             {
                 GlslOp.Trunc => Truncate(x, true),
                 GlslOp.FAbs or GlslOp.SAbs => Abs(x),
@@ -181,13 +276,14 @@ namespace WindEngine.Shaders.Compiler
                 GlslOp.SmoothStep => SmoothStep(x, Y(), Z()),
                 GlslOp.Length => Length(x),
                 GlslOp.Distance => Length(Sub(x, Y())),
-                GlslOp.Cross => Cross(x, Y()),
-                GlslOp.Normalize => Mul(x, Scalar(ScalarOp.InverseSqrt, Dot(x, x))),
-                GlslOp.FaceForward => SelectNegative(Dot(Z(), Y()), x, Negate(x)),
-                GlslOp.Reflect => Sub(x, Mul(Mul(Constant(2), Dot(Y(), x)), Y())),
-                GlslOp.Refract => Refract(x, Y(), Z()),
+                GlslOp.Cross => Cross(original, values[args[5]], projection?.Lanes),
+                GlslOp.Normalize => Mul(x, Scalar(ScalarOp.InverseSqrt, Dot(original, original))),
+                GlslOp.FaceForward => SelectNegative(Dot(values[args[6]], values[args[5]]), x, Negate(x)),
+                GlslOp.Reflect => Sub(x, Mul(Mul(Constant(2), Dot(values[args[5]], original)), Y())),
+                GlslOp.Refract => Refract(x, Y(), Z(), Dot(values[args[5]], original)),
                 _ => throw new InvalidDataException($"Unsupported GLSL.std.450 operation {op}.")
             };
+            return Expand(result, projection);
         }
     }
 }

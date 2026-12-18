@@ -36,7 +36,7 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
                     continue;
                 }
                 // ps_2_0 requires a single full, unmodified MOV to oC#.
-                if (major == 2 && op.Destination!.Value.Bank != Bank.Temp)
+                if (!vertex && major == 2 && op.Destination!.Value.Bank != Bank.Temp)
                 {
                     continue;
                 }
@@ -100,6 +100,94 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
 
             int index = 0;
             operations.RemoveAll(_ => removed[index++]);
+            DistributeArithmetic();
+        }
+
+        // A vector assembled by N partial MOVs and consumed once by a
+        // component-wise ALU can often be computed with N masked ALUs.
+        // Keep the original vector if any of the new reads conflict.
+        private void DistributeArithmetic()
+        {
+            int[] reads = new int[nextTemp], writes = new int[nextTemp];
+            foreach (var op in operations)
+            {
+                if (op.Destination is { Bank: Bank.Temp } dst)
+                {
+                    writes[dst.Index]++;
+                }
+
+                foreach (var source in op.Sources)
+                {
+                    if (source.Reg.Bank == Bank.Temp)
+                    {
+                        reads[source.Reg.Index]++;
+                    }
+                }
+            }
+
+            int count = 0;
+            for (int i = 0; i < operations.Count; i++)
+            {
+                Operation op = operations[i];
+                if (op.Opcode is Opcode.Mul or Opcode.Add && (TryDistribute(op, 0) || TryDistribute(op, 1)))
+                {
+                    continue;
+                }
+
+                operations[count++] = op;
+            }
+            operations.RemoveRange(count, operations.Count - count);
+
+            bool TryDistribute(Operation op, int arg)
+            {
+                Source value = op.Sources[arg], other = op.Sources[1 - arg];
+                if (value is not { Reg.Bank: Bank.Temp, Swizzle: 0xe4, Absolute: false } ||
+                    value.Reg == op.Destination || other.Reg == op.Destination || reads[value.Reg.Index] != 1)
+                {
+                    return false;
+                }
+
+                int n = writes[value.Reg.Index];
+                if (n is < 2 or > 4 || count < n)
+                {
+                    return false;
+                }
+
+                int remaining = op.Mask;
+                for (int k = count - n; k < count; k++)
+                {
+                    var mov = operations[k];
+                    if (mov.Opcode != Opcode.Mov || mov.Destination != value.Reg || mov.Saturate ||
+                        (mov.Mask & remaining) != mov.Mask || mov.Sources[0].Reg == value.Reg ||
+                        mov.Sources[0].Reg == op.Destination || Conflicts(mov.Sources[0], [other]))
+                    {
+                        return false;
+                    }
+
+                    remaining &= ~mov.Mask;
+                }
+                if (remaining != 0)
+                {
+                    return false;
+                }
+
+                for (int k = count - n; k < count; k++)
+                {
+                    var mov = operations[k];
+                    var part = mov.Sources[0];
+                    if (value.Negate)
+                    {
+                        part = part with { Negate = !part.Negate };
+                    }
+
+                    operations[k] = op with
+                    {
+                        Mask = mov.Mask,
+                        Sources = arg == 0 ? [part, other] : [other, part]
+                    };
+                }
+                return true;
+            }
         }
 
         private bool CanDelay(Operation op, int from, int to)

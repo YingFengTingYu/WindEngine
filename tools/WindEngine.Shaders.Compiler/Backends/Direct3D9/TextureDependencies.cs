@@ -110,8 +110,7 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
                     {
                         // Like the SM2 TEXLD r0, r0, s0 idiom, a dying
                         // coordinate can be replaced by the sampled color.
-                        if (until[k] > i || until[k] == i && op.Opcode == Opcode.Cmp ||
-                            orders[k] > budget[id])
+                        if (until[k] > i || orders[k] > budget[id])
                         {
                             continue;
                         }

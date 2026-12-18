@@ -111,6 +111,10 @@ void RunShaderChecks()
     Run("Managed shader backends share SPIR-V control flow and vector allocation", ShaderCompilerTests.SharedPipeline);
     Run("D3D9 SM2/3 bytecode and validation", ShaderCompilerTests.Bytecode);
     Run("Shader constant folding, register compaction and precision", ShaderCompilerTests.Optimizations);
+    Run("D3D9 sprite vertex fetch components", ShaderCompilerTests.VertexFetch);
+    Run("Undefined SPIR-V components and null vectors", ShaderCompilerTests.UndefinedLanes);
+    Run("Partial vector roots and full-vector consumers", ShaderCompilerTests.ProjectedRoots);
+    Run("Vector quotient and remainder across two shuffle sources", ShaderCompilerTests.ProjectedDivision);
     Run("Independent and dependent shader trigonometric expressions", ShaderCompilerTests.VectorMath);
     Run("Shader remainder signs and approximate reciprocals", ShaderCompilerTests.RemainderBoundaries);
     Run("SM2 source swizzles and per-instruction read limits", ShaderCompilerTests.ShaderModel2Operands);

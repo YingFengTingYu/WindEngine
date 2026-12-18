@@ -43,6 +43,11 @@ namespace WindEngine.Shaders.Compiler.Spirv
                     throw new InvalidDataException($"Truncated SPIR-V instruction Op{op} at word {i}.");
                 }
 
+                if (op is Op.Undef or Op.ConstantNull && count != 3)
+                {
+                    throw new InvalidDataException($"Invalid SPIR-V Op{op} at word {i}.");
+                }
+
                 int[] a = source.Slice(i + 1, count - 1).ToArray();
                 i += count;
                 var inst = new Instruction(op, a);
@@ -72,6 +77,11 @@ namespace WindEngine.Shaders.Compiler.Spirv
                         throw new InvalidDataException($"Expected a label before Op{op}.");
                     }
 
+                    if (op == Op.Undef)
+                    {
+                        module.Constants.Add(inst);
+                        continue;
+                    }
                     block.Instructions.Add(inst);
                     if (op is Op.Branch or Op.BranchConditional or Op.Switch or Op.Return)
                     {
@@ -141,7 +151,13 @@ namespace WindEngine.Shaders.Compiler.Spirv
                         }
 
                         break;
-                    case Op.Constant or Op.ConstantTrue or Op.ConstantFalse or Op.ConstantComposite:
+                    case Op.Constant or Op.ConstantTrue or Op.ConstantFalse or Op.ConstantComposite or Op.ConstantNull or Op.Undef:
+                        if (op == Op.Constant && module.FloatWidth(a[0]) == 1 &&
+                            !module.FloatConstants.TryAdd(a[1], a[2]))
+                        {
+                            throw new InvalidDataException($"Duplicate SPIR-V constant %{a[1]}.");
+                        }
+
                         module.Constants.Add(inst);
                         break;
                     case Op.Variable:
@@ -161,10 +177,7 @@ namespace WindEngine.Shaders.Compiler.Spirv
             }
 
             ControlFlow.Prepare(module);
-            foreach (var current in module.Blocks)
-            {
-                VectorExpressions.PairAngles(module, current.Instructions);
-            }
+            VectorExpressions.GroupOperations(module);
 
             return module;
         }
@@ -172,7 +185,7 @@ namespace WindEngine.Shaders.Compiler.Spirv
         private static int MinOperands(Op op) => op switch
         {
             Op.Label or Op.Branch or Op.TypeStruct or Op.TypeBool => 1,
-            Op.TypeFloat or Op.TypeSampledImage or Op.ConstantTrue or Op.ConstantFalse or Op.Name or Op.Decorate or
+            Op.Undef or Op.ConstantNull or Op.TypeFloat or Op.TypeSampledImage or Op.ConstantTrue or Op.ConstantFalse or Op.Name or Op.Decorate or
             Op.ExtInstImport or Op.Store or Op.Switch or Op.SelectionMerge => 2,
             Op.MemberName or Op.MemberDecorate or Op.EntryPoint or Op.TypeInt or Op.TypeVector or Op.TypeMatrix or
             Op.Transpose or Op.SNegate or Op.ConvertFToS or Op.ConvertFToU or Op.ConvertSToF or Op.ConvertUToF or

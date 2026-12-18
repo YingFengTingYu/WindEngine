@@ -4,10 +4,10 @@ namespace WindEngine.Shaders.Compiler
     // Numeric values match SPIR-V. Operands are retained as words to preserve literal bits.
     internal enum Op
     {
-        Name = 5, MemberName = 6, ExtInstImport = 11, ExtInst = 12, EntryPoint = 15,
+        Undef = 1, Name = 5, MemberName = 6, ExtInstImport = 11, ExtInst = 12, EntryPoint = 15,
         TypeBool = 20, TypeInt = 21, TypeFloat = 22, TypeVector = 23, TypeMatrix = 24, TypeImage = 25,
         TypeSampledImage = 27, TypeStruct = 30, TypePointer = 32,
-        ConstantTrue = 41, ConstantFalse = 42, Constant = 43, ConstantComposite = 44,
+        ConstantTrue = 41, ConstantFalse = 42, Constant = 43, ConstantComposite = 44, ConstantNull = 46,
         Function = 54, FunctionEnd = 56, Variable = 59, Load = 61, Store = 62, AccessChain = 65,
         Decorate = 71, MemberDecorate = 72, VectorShuffle = 79, CompositeConstruct = 80, CompositeExtract = 81, CompositeInsert = 82, CopyObject = 83, Transpose = 84,
         ImageSampleImplicitLod = 87, ImageSampleExplicitLod = 88,
@@ -25,9 +25,12 @@ namespace WindEngine.Shaders.Compiler
         BranchConditional = 250, Switch = 251, Return = 253
     }
 
+    internal sealed record VectorProjection(int Width, int[] Lanes);
+
     internal sealed record Instruction(Op Op, int[] Args)
     {
-        internal Instruction? PairedAngle { get; init; }
+        internal Instruction? Paired { get; init; }
+        internal VectorProjection? Projection { get; init; }
     }
     // GLSL.std.450 instruction numbers used by the Slang frontend.
     internal enum GlslOp

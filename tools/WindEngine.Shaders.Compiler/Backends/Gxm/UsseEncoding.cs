@@ -135,11 +135,19 @@ namespace WindEngine.Shaders.Compiler.Gxm
                     Pair(dst.Index, 18) | Pair(test.Index, 12) | Pair(yes.Index, 6) | Pair(no.Index, 0);
             }
 
-            // Both destination and coordinates are TEMP. Only the destination
-            // uses a scalar index. The sampler state is in the secondary bank.
-            internal static ulong Sample(int temp, int coord, int sampler) =>
-                Sample2DF32 | Bits((int)Bank.Secondary, 30) | Scalar(temp, 21) |
-                Pair(coord, 14) | Pair(sampler, 7);
+            // SMP src0 has a single bank bit when the extension is clear.
+            // The TEMP destination is scalar-indexed, both sources use pairs.
+            internal static ulong Sample(int temp, PhysicalReg coord, int sampler)
+            {
+                if (coord.Bank is not (Bank.Temp or Bank.Primary))
+                {
+                    throw new InvalidDataException("SMP requires TEMP or PA coordinates.");
+                }
+
+                return Sample2DF32 | Bits(coord.Bank == Bank.Primary ? 1 : 0, 34) |
+                                    Bits((int)Bank.Secondary, 30) | Scalar(temp, 21) |
+                                    Pair(coord.Index, 14) | Pair(sampler, 7);
+            }
 
             // Convert two consecutive F32 pairs to one half4 fragment output.
             internal static ulong PackColor(PhysicalReg dst, PhysicalReg src) =>

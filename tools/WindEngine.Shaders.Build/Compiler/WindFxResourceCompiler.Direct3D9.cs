@@ -7,7 +7,7 @@ internal sealed partial class WindFxResourceCompiler
 {
     private sealed class D3D9Target() : NativeTarget("d3d9", "d3d9-bytecode", "slang-d3d9-managed", "spirv")
     {
-        internal override string CacheVersion => "3";
+        internal override string CacheVersion => "4";
 
         internal override void SelectDescriptor(WindFxTargetDescriptor target)
         {

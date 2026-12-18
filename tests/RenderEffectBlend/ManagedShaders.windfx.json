@@ -27,6 +27,12 @@
         {"Name":"Normal","Passes":[{"Name":"Normal","VertexEntry":"VSMain","FragmentEntry":"PSNormal"}]},
         {"Name":"Optics","Passes":[{"Name":"Optics","VertexEntry":"VSMain","FragmentEntry":"PSOptics"}]},
         {"Name":"Nested","Passes":[{"Name":"Nested","VertexEntry":"VSMain","FragmentEntry":"PSNested"}]},
+        {"Name":"SparseMix","Passes":[{"Name":"SparseMix","VertexEntry":"VSMain","FragmentEntry":"PSSparseMix"}]},
+        {"Name":"Project","Passes":[{"Name":"Project","VertexEntry":"VSMain","FragmentEntry":"PSProject"}]},
+        {"Name":"CastChain","Passes":[{"Name":"CastChain","VertexEntry":"VSMain","FragmentEntry":"PSCastChain"}]},
+        {"Name":"DirectUv","Passes":[{"Name":"DirectUv","VertexEntry":"VSMain","FragmentEntry":"PSDirectUv"}]},
+        {"Name":"SwappedUv","Passes":[{"Name":"SwappedUv","VertexEntry":"VSMain","FragmentEntry":"PSSwappedUv"}]},
+        {"Name":"Shared","Passes":[{"Name":"Shared","VertexEntry":"VSShared","FragmentEntry":"PSDirectUv"}]},
         {"Name":"Vertex","Passes":[{"Name":"Vertex","VertexEntry":"VSMatrix","FragmentEntry":"PSVertex"}]}
     ],
     "Targets": [

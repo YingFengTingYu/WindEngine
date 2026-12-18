@@ -135,7 +135,13 @@ GXM API 版本为 1。外部 GXP 使用 Shaders 下示例的 aPosition、aTexcoo
 
 [GXM 次程序](../../tools/WindEngine.Shaders.Compiler/Backends/Gxm/SecondaryProgram.cs) 可以先计算只依赖常量和 uniform 的不可变结果。编译器先为 uniform、采样器状态和字面量预留空间，再按活跃区间分配次程序的结果。主程序仍要读取的值会一直保留到次程序结束。若 128 个标量位置放不下额外结果，计算留在主程序。纹理采样、依赖顶点或像素输入的计算、分支跳转和循环变量更新始终在主程序。生成 GXP 后会检查 1.5 格式的两个指令区间，预编译输入允许 4 字节对齐。
 
+[USSE 代码生成](../../tools/WindEngine.Shaders.Compiler/Backends/Gxm/Usse.cs) 会优先把需要重排分量的操作数放在 `V32NMAD` 的第一个源位置。对没有分支的顶点程序，若一个主程序算术结果只用于一个输出、分量位置和掩码完全匹配，生成的指令可直接写到输出寄存器。两个输出共享结果时保留临时值。
+
+片元程序采样原始插值 UV 时，`SMP` 可以直接读取主属性寄存器。坐标需要重排或来自 uniform 时先写入临时寄存器。采样器状态仍保存在次属性寄存器。可对照 Vita3K 的 [SMP 字段定义](https://github.com/Vita3K/Vita3K/blob/master/tools/usse-decoder-gen/grammar.yaml#L1192-L1252) 和 [源寄存器解码](https://github.com/Vita3K/Vita3K/blob/master/vita3k/shader/src/usse_decode_helpers.cpp#L83-L95)。
+
 ### 着色器回归
+
+[着色器编译器对照](../着色器编译器对照.md) 分别统计 GXM 主程序和次程序的指令数，并说明参考输入的适配方式、Vita3K 回读结果和真机验证状态。
 
 ```powershell
 dotnet run --project tests/VitaShaders -c Release
@@ -144,7 +150,7 @@ dotnet run --project tests/VitaSlang -c Release -p:VitaVerify=exit "-p:Vita3KPat
 
 2026-12-17，第一条验证 copy 反向阶段、Slang 重复编译的确定性以及错误后端、非零 LOD、参数宽度的拒绝，生成 Sample.windfx。第二条在 portable Vulkan 1x、同步编译和表面同步下安装 WIND00004。首次只看到蓝色变化，原因是 COLOR0 需要四个浮点分量。改为 float4 后在 08:04:50 读回六点，按测试顺序为 ff0b0703、ff0a5064、ff0e2206、ff0a5064、ff38220c、ff0a1432，覆盖纹理坐标偏移、Gain 参数和带比较的动态循环，managed-exit 0。
 
-`./tests/VitaShaders/test-managed-gxm.ps1 -Vita3KPath $exe` 还会生成 [跨后端测试效果](../../tests/RenderEffectBlend/ManagedShaders.slang)，通过 `VitaShaderProbe` 仅在这次验证中将其装入 WIND00004。脚本验证矩阵、分支、循环变量交换、嵌套循环、取整、三角函数、光照数学、同一帧内更新 uniform、四分量正负数取整、分支内计算 UV 后采样和原有的纹理样例。Vita3K Vulkan 下已通过 37 项区域像素检查及单个场景内的 6,144 次 uniform 更新，尚未在实机验证。
+`./tests/VitaShaders/test-managed-gxm.ps1 -Vita3KPath $exe` 还会生成 [跨后端测试效果](../../tests/RenderEffectBlend/ManagedShaders.slang)，通过 `VitaShaderProbe` 仅在这次验证中将其装入 WIND00004。脚本验证矩阵、分支、循环变量交换、嵌套循环、取整、三角函数、光照数学、同一帧内更新 uniform、四分量正负数取整、分支内计算 UV 后采样和原有的纹理样例。部分向量读取覆盖 `lerp`、平方根和归一化，4×4 彩色纹理检查 UV 顺序及顶点输出之间的共享。Vita3K Vulkan 下已通过 48 项区域像素检查及单个场景内的 6,144 次 uniform 更新，尚未在实机验证。
 
 [GxmDevice](../../src/graphics/WindEngine.Graphics.Gxm/GxmDevice.cs) 使用 [VitaSDK 的默认 uniform 缓冲区接口](https://github.com/vitasdk/vita-headers/blob/master/include/psp2/gxm.h#L1423-L1427) 为每次绘制绑定独立的顶点和片元参数，避免[环形缓冲区回绕](https://github.com/Vita3K/Vita3K/blob/1cc3d4b1a/vita3k/modules/SceGxm/SceGxm.cpp#L3863-L3896)覆盖尚未执行的绘制。设备按需分配至少 64 KiB 的映射页，每次分配按 16 字节对齐。调用 `sceGxmFinish` 等待 GPU 完成后才能复用这些页。已分配的页保留到设备释放，内存占用随两次同步之间的参数总量峰值增长。
 

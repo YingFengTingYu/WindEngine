@@ -2,19 +2,152 @@ namespace WindEngine.Shaders.Compiler
 {
     internal static class VectorExpressions
     {
-        // Sine and cosine share a polynomial, differing only in phase. Group
-        // independent calls in one block. Never move loads, samples or control
-        // flow, or pair an angle that consumes the earlier result.
-        internal static void PairAngles(ShaderModule module, List<Instruction> code)
+        // A projection is safe only when every use selects known components.
+        // Unknown consumers (including phi nodes and stores) keep the full
+        // result. Scan the entire module, not just the producer's basic block.
+        private static void FindProjections(ShaderModule module)
         {
-            bool IsAngle(Instruction inst) => inst.PairedAngle == null && inst.Op == Op.ExtInst &&
-                inst.Args.Length == 5 &&
-                inst.Args[2] == module.Glsl && (GlslOp)inst.Args[3] is GlslOp.Sin or GlslOp.Cos;
+            static bool ComponentWise(Op op) => op is Op.FDiv or Op.FRem or Op.FMod or Op.ConvertFToS or Op.ConvertFToU;
+
+            Dictionary<int, (int Width, List<int> Lanes)> uses = [];
+            foreach (var inst in module.Instructions)
+            {
+                var a = inst.Args;
+                if ((ComponentWise(inst.Op) || inst.Op == Op.ExtInst && a[2] == module.Glsl) &&
+                    module.Widths.TryGetValue(a[0], out int width) && width is >= 2 and <= 4)
+                {
+                    uses[a[1]] = (width, []);
+                }
+            }
+            if (uses.Count == 0)
+            {
+                return;
+            }
+
+            // Keep the first consumer's order. Packing zx as xz would
+            // require extra MOVs on ps_2_0 and undo the saved ALU work.
+            void Use(int id, int lane)
+            {
+                if (!uses.TryGetValue(id, out var use))
+                {
+                    return;
+                }
+
+                if ((uint)lane >= use.Width)
+                {
+                    uses.Remove(id);
+                }
+                else if (!use.Lanes.Contains(lane))
+                {
+                    use.Lanes.Add(lane);
+                }
+            }
+
+            foreach (var inst in module.Instructions)
+            {
+                int[] a = inst.Args;
+                if (inst.Op == Op.CompositeExtract && a.Length == 4)
+                {
+                    Use(a[2], a[3]);
+                }
+                else if (inst.Op == Op.VectorShuffle && uses.TryGetValue(a[2], out var source))
+                {
+                    // Selectors index the concatenation of the two inputs.
+                    foreach (int index in a.AsSpan(4))
+                    {
+                        if (index == -1)
+                        {
+                            continue;
+                        }
+
+                        if (index < source.Width)
+                        {
+                            Use(a[2], index);
+                        }
+                        else
+                        {
+                            Use(a[3], index - source.Width);
+                        }
+                    }
+                }
+                else
+                {
+                    // Counting literal words as IDs can only inhibit a projection.
+                    int start = inst.Op == Op.ExtInst ? 4 : ComponentWise(inst.Op) ? 2 : 0;
+                    foreach (int word in a.AsSpan(start))
+                    {
+                        uses.Remove(word);
+                    }
+                }
+            }
+            foreach (var block in module.Blocks)
+            {
+                for (int i = 0; i < block.Instructions.Count; i++)
+                {
+                    var inst = block.Instructions[i];
+                    if ((ComponentWise(inst.Op) || inst.Op == Op.ExtInst) &&
+                        uses.TryGetValue(inst.Args[1], out var use) && use.Lanes.Count > 0 && use.Lanes.Count < use.Width)
+                    {
+                        block.Instructions[i] = inst with { Projection = new(use.Width, use.Lanes.ToArray()) };
+                    }
+                }
+            }
+        }
+
+        internal static void GroupOperations(ShaderModule module)
+        {
+            FindProjections(module);
+            foreach (var block in module.Blocks)
+            {
+                PairUnary(module, block.Instructions);
+                if (module.FloatConstants.Count > 1)
+                {
+                    PairScales(module, block.Instructions);
+                }
+            }
+        }
+
+        // Products of a common scalar with different literal coefficients
+        // can be evaluated together. All operands are available at the first
+        // multiply, so no instruction in between needs to be reordered.
+        private static void PairScales(ShaderModule module, List<Instruction> code)
+        {
+            Dictionary<int, int> pending = [];
+            int count = 0;
+            for (int i = 0; i < code.Count; i++)
+            {
+                var inst = code[i];
+                var a = inst.Args;
+                if (inst.Op == Op.FMul && module.Widths.GetValueOrDefault(a[0]) == 1 &&
+                    module.FloatConstants.ContainsKey(a[3]) && !module.FloatConstants.ContainsKey(a[2]))
+                {
+                    if (pending.Remove(a[2], out int at) && code[at].Args[3] != a[3])
+                    {
+                        code[at] = code[at] with { Paired = inst };
+                        continue;
+                    }
+                    pending.Add(a[2], count);
+                }
+                code[count++] = inst;
+            }
+            code.RemoveRange(count, code.Count - count);
+        }
+
+        // Sine and cosine share a polynomial. Float-to-integer conversions
+        // of the same signedness also share one component-wise sequence.
+        // Never cross loads, samples, control flow or an operand dependency.
+        private static void PairUnary(ShaderModule module, List<Instruction> code)
+        {
+            int Width(Instruction inst) => inst.Projection?.Lanes.Length ?? module.Widths.GetValueOrDefault(inst.Args[0], 4);
+            bool Candidate(Instruction inst) => inst.Paired == null &&
+                (inst.Op is Op.ConvertFToS or Op.ConvertFToU ||
+                inst.Op == Op.ExtInst && inst.Args.Length == 5 &&
+                inst.Args[2] == module.Glsl && (GlslOp)inst.Args[3] is GlslOp.Sin or GlslOp.Cos);
 
             for (int i = 0; i < code.Count; i++)
             {
                 var first = code[i];
-                if (!IsAngle(first) || !module.Widths.TryGetValue(first.Args[0], out int width) || width >= 4)
+                if (!Candidate(first) || Width(first) >= 4)
                 {
                     continue;
                 }
@@ -24,21 +157,22 @@ namespace WindEngine.Shaders.Compiler
                 for (int j = i + 1; j < code.Count; j++)
                 {
                     var next = code[j];
-                    if (IsAngle(next))
+                    if (next.Op == first.Op && Candidate(next))
                     {
-                        if (depends.Contains(next.Args[4]) || !module.Widths.TryGetValue(next.Args[0], out int other) ||
-                            width + other > 4)
+                        if (depends.Contains(next.Args[first.Op == Op.ExtInst ? 4 : 2]) ||
+                            Width(first) + Width(next) > 4)
                         {
                             break;
                         }
 
                         code.RemoveRange(i, j - i + 1);
-                        code.InsertRange(i, [.. before, first with { PairedAngle = next }, .. after]);
+                        code.InsertRange(i, [.. before, first with { Paired = next }, .. after]);
                         i = j - 1;
                         break;
                     }
                     if (next.Op is not (Op.FMul or Op.FAdd or Op.FSub or Op.FNegate or Op.VectorTimesScalar or
-                        Op.CompositeExtract or Op.CompositeConstruct or Op.VectorShuffle or Op.CopyObject))
+                        Op.CompositeExtract or Op.CompositeConstruct or Op.VectorShuffle or Op.CopyObject or
+                        Op.ConvertSToF or Op.ConvertUToF))
                     {
                         break;
                     }

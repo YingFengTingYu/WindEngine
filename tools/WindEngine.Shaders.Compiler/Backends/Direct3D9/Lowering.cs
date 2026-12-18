@@ -4,6 +4,9 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
     {
         private sealed class MathOps(D3D9Compiler shader) : ShaderMath<Lane>
         {
+            // Preserve the packed operands of DP3 / DP4. Projecting these
+            // vectors before the remaining ALU tends to introduce extra MOVs.
+            protected override bool ProjectGeometry => false;
             protected override Lane Literal(int bits) => shader.Literal(bits);
             protected override Lane[] Scalar(ScalarOp op, Lane[] value) => shader.Complex(op, value);
             protected override Lane[] Compare(Op op, Lane[] x, Lane[] y) => shader.Compare(op, x, y);
@@ -166,6 +169,17 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
             return new Source(dst);
         }
 
+        // Staging a scalar once also supplies every later broadcast, even
+        // when the original uses have different widths.
+        private Source Stage(Lane[] lanes)
+        {
+            if (lanes.All(l => l == lanes[0]))
+            {
+                return new Source(Materialize([lanes[0]]).Reg, 0);
+            }
+            return Materialize(lanes);
+        }
+
         private Source Read(Lane[] lanes)
         {
             if (lanes.Any(l => !l.SameSource(lanes[0])))
@@ -198,7 +212,19 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
                 // some banks per instruction. Stage the second one through r#.
                 if (Conflicts(source, sources.Take(i)))
                 {
-                    source = Materialize(args[i].Length == 1 ? Enumerable.Repeat(args[i][0], width).ToArray() : args[i]);
+                    // Reuse the staged scalar across scales or the staged
+                    // literal vector across all rows of a matrix product.
+                    if (i == 1 && sources[0].Reg.Bank == Bank.Const &&
+                        (op is Opcode.Mul or Opcode.Mad && sources[0].Reg.Index < uniformCount && source.Reg.Index >= uniformCount &&
+                            args[0].All(l => l == args[0][0]) ||
+                        op is Opcode.Dp3 or Opcode.Dp4 && sources[0].Reg.Index >= uniformCount))
+                    {
+                        sources[0] = Stage(args[0]);
+                    }
+                    else
+                    {
+                        source = Stage(args[i]);
+                    }
                 }
 
                 sources[i] = subtract && i == 1 ? source with { Negate = !source.Negate } : source;
@@ -246,13 +272,16 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
                 ScalarOp.Exp2 => Opcode.Exp,
                 _ => throw new InvalidDataException("Unsupported D3D9 scalar instruction.")
             };
-            Reg dst = Temp();
+            // Each instruction is scalar. Keeping independent virtual
+            // results lets a last-use MOV place it directly in a vector.
+            var result = new Lane[value.Length];
             for (int i = 0; i < value.Length; i++)
             {
-                Emit(opcode, dst, 1 << i, Read([value[i]]));
+                Reg dst = Temp();
+                Emit(opcode, dst, 1, Read([value[i]]));
+                result[i] = new Lane(dst, 0);
             }
-
-            return Vector(dst, value.Length);
+            return result;
         }
 
         private Lane[] Dot(Lane[] a, Lane[] b)
@@ -309,7 +338,7 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
                 Op.FAdd => Alu(Opcode.Add, Arg(2), Arg(3)),
                 Op.FSub => Sub(Arg(2), Arg(3)),
                 Op.FNegate => Negate(Arg(2)),
-                Op.ConvertFToS or Op.ConvertFToU => math.Truncate(Arg(2), op == Op.ConvertFToS),
+                Op.ConvertFToS or Op.ConvertFToU => math.ConvertToInteger(instruction, values),
                 Op.FOrdEqual or Op.FOrdNotEqual or Op.FOrdLessThan or Op.FOrdGreaterThan or
                     Op.FOrdLessThanEqual or Op.FOrdGreaterThanEqual => Compare(op, Arg(2), Arg(3)),
                 Op.LogicalNot => Sub(One, Arg(2)),
@@ -319,9 +348,8 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
                 Op.All => Reduce(Opcode.Min, Arg(2)),
                 Op.Select when directComparisons.TryGetValue(a[2], out var test) => Select(test, Arg(3), Arg(4)),
                 Op.Select => Select(Arg(2), Arg(3), Arg(4)),
-                Op.FMul or Op.VectorTimesScalar => Alu(Opcode.Mul, Arg(2), Arg(3)),
-                Op.FRem or Op.FMod => math.Remainder(Arg(2), Arg(3), op == Op.FRem),
-                Op.FDiv => Alu(Opcode.Mul, Arg(2), Complex(ScalarOp.Reciprocal, Arg(3))),
+                Op.FMul or Op.VectorTimesScalar => math.Product(instruction, values),
+                Op.FDiv or Op.FRem or Op.FMod => math.Divide(instruction, values),
                 Op.Dot => Dot(Arg(2), Arg(3)),
                 Op.ExtInst when a[2] == module.Glsl => math.Intrinsic(instruction, values),
                 Op.ImageSampleImplicitLod when a.Length == 4 || a[4] == 0 => Sample(values.Samplers[a[2]], Arg(3)),

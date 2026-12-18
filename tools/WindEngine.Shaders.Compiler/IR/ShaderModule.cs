@@ -29,6 +29,7 @@ namespace WindEngine.Shaders.Compiler
         internal Dictionary<int, int> Spaces { get; } = [];
         internal List<Variable> Variables { get; } = [];
         internal List<Instruction> Constants { get; } = [];
+        internal Dictionary<int, int> FloatConstants { get; } = [];
         internal List<BasicBlock> Blocks { get; } = [];
 
         internal int Location(int id) =>

@@ -7,6 +7,8 @@ namespace WindEngine.Shaders.Compiler
         private readonly Dictionary<int, int> indices = [];
         private readonly List<int> values = [];
 
+        internal int Count => values.Count;
+
         internal int Intern(int bits)
         {
             if (!indices.TryGetValue(bits, out int index))

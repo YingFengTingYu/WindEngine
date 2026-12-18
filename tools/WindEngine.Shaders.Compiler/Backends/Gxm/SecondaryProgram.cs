@@ -9,9 +9,10 @@ namespace WindEngine.Shaders.Compiler.Gxm
         private int secondaryScratch;
         private bool writingSecondary;
 
+        private bool Uniform(Lane lane) => lane.Reg.Bank == Bank.Secondary || uniformTemps.Contains(lane.Reg);
+
         private Reg Result(Lane[] left, Lane[]? right = null, Lane[]? third = null)
         {
-            bool Uniform(Lane lane) => lane.Reg.Bank == Bank.Secondary || uniformTemps.Contains(lane.Reg);
             var result = Temp();
             if (left.All(Uniform) && (right == null || right.All(Uniform)) && (third == null || third.All(Uniform)))
             {

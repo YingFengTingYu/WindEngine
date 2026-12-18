@@ -167,3 +167,47 @@ float4 PSRemainder(Pixel p) : SV_Target
     float2 v = fmod(float2(-2.25, 3.375), Strength);
     return float4(-v.x, v.y, tan(Strength * 0.927295218), 1) * p.color;
 }
+
+// Slang can leave the unused middle component undefined.
+float4 PSSparseMix(Pixel p) : SV_Target
+{
+    float3 a = float3(SourceTexture.Sample(p.uv).rg, Strength);
+    float3 b = float3(Bias.y, -Strength, Bias.x + 0.3);
+    return float4(lerp(a, b, Strength).zx, Strength, 1) * p.color;
+}
+
+float4 PSProject(Pixel p) : SV_Target
+{
+    float4 v = SourceTexture.Sample(p.uv);
+    // Only two roots are needed. The normal still depends on all four lanes.
+    return float4(sqrt(v).zx, normalize(v).y, 1) * p.color;
+}
+
+float4 PSCastChain(Pixel p) : SV_Target
+{
+    float4 v = SourceTexture.Sample(p.uv);
+    float x = int(v.r * 4.5);
+    float y = int(-v.b * 4.5);
+    float z = int((x - y) * Strength);
+    return float4(x, -y, z, 4) * 0.25 * p.color;
+}
+
+Pixel VSShared(Vertex v)
+{
+    Pixel p = VSMain(v);
+    // A shared temporary must survive both output writes.
+    float2 xy = v.color.rg * float2(0.375, 0.625);
+    p.uv = xy;
+    p.color = float4(xy, 1, 1);
+    return p;
+}
+
+float4 PSDirectUv(Pixel p) : SV_Target
+{
+    return SourceTexture.Sample(p.uv) * p.color;
+}
+
+float4 PSSwappedUv(Pixel p) : SV_Target
+{
+    return SourceTexture.Sample(p.uv.yx) * p.color;
+}

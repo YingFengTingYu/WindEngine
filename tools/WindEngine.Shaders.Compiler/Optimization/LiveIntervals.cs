@@ -1,15 +1,13 @@
 namespace WindEngine.Shaders.Compiler
 {
 
-    // All writes to a virtual register belong to the same interval. Only the
-    // backend can opt specific scalar registers into component allocation.
+    // Targets track a whole vector or one component per interval.
     internal sealed class LiveIntervals(int count)
     {
         private readonly int[] start = Enumerable.Repeat(int.MaxValue, count).ToArray();
         private readonly int[] end = Enumerable.Repeat(-1, count).ToArray();
 
-        // Arithmetic may overwrite a register on its last read. Sampling and
-        // other instructions with aliasing restrictions keep a single instant.
+        // Targets opt into overwriting a register after its last read.
         internal void Touch(int id, int pc, bool afterReads = false)
         {
             int time = pc * 2 + (afterReads ? 1 : 0);
@@ -37,16 +35,13 @@ namespace WindEngine.Shaders.Compiler
             return slots;
         }
 
-        internal bool TryAllocate(int limit, out int[] slots, out int used, out int failed) =>
-            TryAllocate(limit, [], out slots, out _, out used, out failed);
+        internal int Start(int id) => start[id];
+        internal int End(int id) => end[id];
 
-        internal bool TryAllocate(int limit, ReadOnlySpan<bool> scalar, out int[] slots,
-            out int[] components, out int used, out int failed)
+        internal bool TryAllocate(int limit, out int[] slots, out int used, out int failed)
         {
             slots = Enumerable.Repeat(-1, count).ToArray();
-            components = scalar.IsEmpty ? [] : new int[count];
-            int stride = scalar.IsEmpty ? 1 : 4;
-            int[] until = Enumerable.Repeat(-1, limit * stride).ToArray();
+            int[] until = Enumerable.Repeat(-1, limit).ToArray();
             used = 0;
             foreach (int id in Enumerable.Range(0, count).OrderBy(i => start[i]))
             {
@@ -55,34 +50,20 @@ namespace WindEngine.Shaders.Compiler
                     continue;
                 }
 
-                int width = !scalar.IsEmpty && scalar[id] ? 1 : stride;
-                int offset = 0;
-                for (; offset < until.Length; offset += width)
+                int slot = 0;
+                while (slot < until.Length && until[slot] >= start[id])
                 {
-                    int lane = 0;
-                    while (lane < width && until[offset + lane] < start[id])
-                    {
-                        lane++;
-                    }
-
-                    if (lane == width)
-                    {
-                        break;
-                    }
+                    slot++;
                 }
-                if (offset == until.Length)
+
+                if (slot == until.Length)
                 {
                     failed = start[id] / 2;
                     return false;
                 }
-                until.AsSpan(offset, width).Fill(end[id]);
-                slots[id] = offset / stride;
-                if (!scalar.IsEmpty)
-                {
-                    components[id] = offset % stride;
-                }
-
-                used = Math.Max(used, slots[id] + 1);
+                until[slot] = end[id];
+                slots[id] = slot;
+                used = Math.Max(used, slot + 1);
             }
             failed = -1;
             return true;

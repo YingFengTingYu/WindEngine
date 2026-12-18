@@ -82,6 +82,16 @@ namespace WindEngine.Shaders.Compiler.Direct3D9
                 throw new InvalidDataException("Duplicate D3D9 output write.");
             }
 
+            // The sprite declaration binds POSITION0 and TEXCOORD0 as
+            // D3DDECLTYPE_FLOAT2. Vertex fetch supplies the exact z=0, w=1.
+            if (vertex && data.Length == 4 &&
+                data[0] is { Reg: { Bank: Bank.Input, Index: 0 or 1 } input, Component: 0, Negate: false, Absolute: false } &&
+                data[1] == new Lane(input, 1) && expressions.Is([data[2]], 0) && expressions.Is([data[3]], 0x3f800000))
+            {
+                Emit(Opcode.Mov, dst, 15, new Source(input));
+                return;
+            }
+
             // SM3 allows each producer to write its own component mask.
             if (major == 3)
             {

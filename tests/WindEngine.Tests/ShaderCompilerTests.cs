@@ -153,6 +153,128 @@ internal static class ShaderCompilerTests
         }
     }
 
+    public static void VertexFetch()
+    {
+        // Pass the input xy through to position. Only the two FLOAT2 inputs
+        // supply the missing (0, 1) via vertex fetch. COLOR0 has real zw.
+        foreach (var (location, z, w) in new (uint, uint, uint)[]
+            { (0, 0, 1), (1, 0, 1), (2, 0, 1), (0, 1, 1), (0, 0, 0) })
+        {
+            uint type = location == 2 ? 6u : 14u;
+            uint[] words =
+            [
+                0x07230203, 0x00010000, 0, 17, 0, 0x20011, 1, 0x3000e, 0, 1,
+                0x7000f, 0, 1, 0x6e69616d, 0, 2, 12,
+                0x40047, 2, 11, 0, 0x40047, 12, 30, location,
+                0x20013, 3, 0x30021, 4, 3, 0x30016, 5, 32, 0x40017, 6, 5, 4, 0x40017, 14, 5, 2,
+                0x40020, 7, 3, 6, 0x4003b, 7, 2, 3, 0x40020, 11, 1, type, 0x4003b, 11, 12, 1,
+                0x4002b, 5, 8, 0, 0x4002b, 5, 9, 0x3f800000,
+                0x50036, 3, 1, 0, 4, 0x200f8, 10, 0x4003d, type, 13, 12,
+                0x7004f, 14, 15, 13, 13, 0, 1, 0x60050, 6, 16, 15, 8 + z, 8 + w,
+                0x3003e, 2, 16, 0x100fd, 0x10038
+            ];
+            foreach (int model in new[] { 2, 3 })
+            {
+                var code = D3D9Compiler.Compile(MemoryMarshal.AsBytes(words.AsSpan()), ShaderStage.Vertex, [], model);
+                D3D9Compiler.ValidateBinary(code, ShaderStage.Vertex);
+                var tokens = MemoryMarshal.Cast<byte, uint>(code.AsSpan());
+                bool direct = tokens.Length == (model == 2 ? 8 : 11) &&
+                    tokens[^4] == 0x02000001 && tokens[^2] == 0x90e40000 + location;
+                if (direct != (location < 2 && z == 0 && w == 1))
+                    throw new Exception("Vertex fetch must preserve explicit components and COLOR0.");
+            }
+        }
+    }
+
+    public static void UndefinedLanes()
+    {
+        var words = MemoryMarshal.Cast<byte, uint>(Fragment(liveInput: true)).ToArray().ToList();
+        words[3] = 19;
+        words.InsertRange(words.IndexOf(0x50036), [
+            0x30001, 5, 14, 0x7002c, 6, 15, 14, 8, 8, 14, // undef, 1, 1, undef
+            0x3002e, 6, 16 // null vector
+        ]);
+        words.InsertRange(words.IndexOf(0x3003e), [
+            0x9004f, 6, 17, 13, 15, 2, uint.MaxValue, 4, 5,
+            0x50081, 6, 18, 17, 16
+        ]);
+        words[^3] = 18;
+        byte[] Bytes() => MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(words)).ToArray();
+        var module = SpirvReader.Read(Bytes(), ShaderStage.Fragment);
+        var values = new ShaderValues<int>();
+        values.BindConstants(module, bits => bits);
+        values.Add(13, [1, 2, 3, 4]);
+        values.TryAlias(Op.VectorShuffle, module.Instructions.Single(x => x.Op == Op.VectorShuffle).Args);
+        if (!values[17].SequenceEqual([3, 0, 0, 0x3f800000]) || values[16].Any(bit => bit != 0))
+            throw new Exception("Undefined lanes must not overwrite defined ones.");
+        GxpCompiler.ValidateBinary(GxpCompiler.Compile(Bytes(), ShaderStage.Fragment, []), ShaderStage.Fragment);
+        foreach (int model in new[] { 2, 3 })
+            D3D9Compiler.ValidateBinary(D3D9Compiler.Compile(Bytes(), ShaderStage.Fragment, [], model), ShaderStage.Fragment);
+
+        int index = words.IndexOf(uint.MaxValue);
+        words[index] = 8; // Only 0xffffffff is an undefined shuffle component.
+        Reject(() => D3D9Compiler.Compile(Bytes(), ShaderStage.Fragment, []));
+        Reject(() => GxpCompiler.Compile(Bytes(), ShaderStage.Fragment, []));
+        words[index] = uint.MaxValue;
+        words[words.IndexOf(0x30001) + 1] = 7; // pointer
+        Reject(() => D3D9Compiler.Compile(Bytes(), ShaderStage.Fragment, []));
+        Reject(() => GxpCompiler.Compile(Bytes(), ShaderStage.Fragment, []));
+    }
+
+    public static void ProjectedRoots()
+    {
+        foreach (bool full in new[] { false, true })
+        {
+            // sqrt(input).zxzx. A second consumer of the full result
+            // prevents narrowing even when the shuffle appears first.
+            var words = MemoryMarshal.Cast<byte, uint>(Fragment(liveInput: true)).ToArray().ToList();
+            words[3] = 18;
+            words.InsertRange(words.IndexOf(0x3000e), [0x6000b, 14, 0x4c534c47, 0x6474732e, 0x3035342e, 0]);
+            words.InsertRange(words.IndexOf(0x3003e), [
+                0x6000c, 6, 15, 14, 31, 13,
+                0x9004f, 6, 16, 15, 15, 2, 0, 6, 4,
+                0x50081, 6, 17, 16, full ? 15u : 13u
+            ]);
+            words[^3] = 17;
+            var source = MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(words));
+            foreach (int model in new[] { 2, 3 })
+            {
+                var code = D3D9Compiler.Compile(source, ShaderStage.Fragment, [], model);
+                var tokens = MemoryMarshal.Cast<byte, uint>(code.AsSpan());
+                int roots = full ? 4 : 2;
+                if (tokens.Count(0x02000007u) != roots || tokens.Count(0x02000006u) != roots)
+                    throw new Exception("Only live square roots should emit RSQ/RCP pairs.");
+            }
+            GxpCompiler.ValidateBinary(GxpCompiler.Compile(source, ShaderStage.Fragment, []), ShaderStage.Fragment);
+        }
+    }
+
+    public static void ProjectedDivision()
+    {
+        foreach (uint remainder in new uint[] { 0x5008c, 0x5008d })
+        {
+            // Combine quotient.z and remainder.y from two float4 operands.
+            // FRem and FMod both need the same two reciprocal instructions.
+            var words = MemoryMarshal.Cast<byte, uint>(Fragment(liveInput: true)).ToArray().ToList();
+            words[3] = 17;
+            words.InsertRange(words.IndexOf(0x3003e), [
+                0x50088, 6, 14, 9, 13,
+                remainder, 6, 15, 9, 13,
+                0x9004f, 6, 16, 14, 15, 2, 5, 5, 2
+            ]);
+            words[^3] = 16;
+            var source = MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(words));
+            foreach (int model in new[] { 2, 3 })
+            {
+                var code = D3D9Compiler.Compile(source, ShaderStage.Fragment, [], model);
+                D3D9Compiler.ValidateBinary(code, ShaderStage.Fragment);
+                if (MemoryMarshal.Cast<byte, uint>(code.AsSpan()).Count(0x02000006u) != 2)
+                    throw new Exception("A two-source shuffle should retain only the selected reciprocals.");
+            }
+            GxpCompiler.ValidateBinary(GxpCompiler.Compile(source, ShaderStage.Fragment, []), ShaderStage.Fragment);
+        }
+    }
+
     public static void VectorMath()
     {
         foreach (bool chained in new[] { false, true })
@@ -172,7 +294,7 @@ internal static class ShaderCompilerTests
             words[^3] = 20;
             var source = MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(words));
             var program = SpirvReader.Read(source, ShaderStage.Fragment);
-            if (program.Instructions.Any(inst => inst.PairedAngle != null) == chained)
+            if (program.Instructions.Any(inst => inst.Op == Op.ExtInst && inst.Paired != null) == chained)
                 throw new Exception("Incorrect pairing of sine and cosine operands.");
             var code = D3D9Compiler.Compile(source, ShaderStage.Fragment, []);
             if (MemoryMarshal.Cast<byte, uint>(code.AsSpan()).Count(0x02000013u) != (chained ? 2 : 1))
@@ -412,23 +534,36 @@ internal static class ShaderCompilerTests
 
     public static void RegisterPressure()
     {
-        CheckPressure(7, scalar: false);
-        CheckPressure(13, scalar: true);
+        CheckPressure(7, width: 4);
+        CheckPressure(13, width: 2);
+        CheckPressure(13, width: 1);
     }
 
-    private static void CheckPressure(int pairs, bool scalar)
+    private static void CheckPressure(int pairs, int width)
     {
         // Seven products fit SM2's 12 TEMP slots. Deferring all seven MULs
         // into the final sum keeps fourteen different input vectors live.
         var words = MemoryMarshal.Cast<byte, uint>(Fragment(liveInput: true)).ToArray().ToList();
         words.RemoveRange(words.Count - 5, 5);
-        uint next = 14, input = 13;
-        if (scalar)
+        uint next = 14, input = 13, type = 6, one = 9;
+        if (width == 1)
         {
+            type = 5;
+            one = 8;
             input = next++;
             words.AddRange([0x50051, 5, input, 13, 0]); // extract input.x
         }
-        uint value = input, type = scalar ? 5u : 6u, one = scalar ? 8u : 9u;
+        if (width == 2)
+        {
+            // Thirteen live pairs require sharing xy and wz in SM2 even
+            // after undoing MAD contraction. Read both halves at the end.
+            type = next++;
+            one = next++;
+            input = next++;
+            words.InsertRange(words.IndexOf(0x50036), [0x40017, type, 5, 2, 0x5002c, type, one, 8, 8]);
+            words.AddRange([0x7004f, type, input, 13, 13, 0, 1]);
+        }
+        uint value = input;
         List<uint> products = [];
         for (int i = 0; i < pairs; i++)
         {
@@ -444,9 +579,12 @@ internal static class ShaderCompilerTests
             words.AddRange([0x50081, type, next, sum, product]);
             sum = next++;
         }
-        if (scalar)
+        if (width != 4)
         {
-            words.AddRange([0x70050, 6, next, sum, sum, sum, sum]);
+            if (width == 1)
+                words.AddRange([0x70050, 6, next, sum, sum, sum, sum]);
+            else
+                words.AddRange([0x50050, 6, next, sum, sum]);
             sum = next++;
         }
         words.AddRange([0x3003e, 2, sum, 0x100fd, 0x10038]);
@@ -456,7 +594,7 @@ internal static class ShaderCompilerTests
         {
             var code = D3D9Compiler.Compile(shader, ShaderStage.Fragment, [], model);
             D3D9Compiler.ValidateBinary(code, ShaderStage.Fragment);
-            if ((model == 3 || scalar) && !MemoryMarshal.Cast<byte, uint>(code.AsSpan()).Contains(0x04000004u))
+            if ((model == 3 || width == 1) && !MemoryMarshal.Cast<byte, uint>(code.AsSpan()).Contains(0x04000004u))
                 throw new Exception("Sufficient registers should allow MAD contraction.");
         }
     }

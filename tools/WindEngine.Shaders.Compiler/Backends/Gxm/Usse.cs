@@ -17,7 +17,7 @@ namespace WindEngine.Shaders.Compiler.Gxm
             value.Length == 1 ? Splat(value[0], count) : throw new InvalidDataException("Incompatible vector sizes");
 
         private sealed record Word(Func<ulong> Encode, Reg[] Registers, int? Target = null, bool Secondary = false,
-            bool WritesFirst = false);
+            bool WritesFirst = false, int ArithmeticMask = 0);
         private readonly List<Word> words = [];
         private readonly Dictionary<int, int> labels = [];
         private int[] allocation = [];
@@ -104,22 +104,70 @@ namespace WindEngine.Shaders.Compiler.Gxm
         }
 
         private void Arithmetic(Reg dst, int mask, Alu op, Reg a, int swizzle, Reg b, int pattern,
-            Modifier modifier = Modifier.None, Predicate pred = Predicate.Always) =>
-            EmitValue(() => Usse.Arithmetic(Physical(dst), mask, op, Physical(a), swizzle, Physical(b), pattern, modifier, pred),
-                dst, a, b);
+            Modifier modifier = Modifier.None, Predicate pred = Predicate.Always)
+        {
+            // Keep the destination late-bound so a final ALU can write
+            // directly to a vertex output before TEMP allocation.
+            Reg[] registers = [dst, a, b];
+            words.Add(new(() => Usse.Arithmetic(Physical(registers[0]), mask, op, Physical(a), swizzle,
+                Physical(b), pattern, modifier, pred), registers, Secondary: uniformTemps.Contains(dst),
+                WritesFirst: true, ArithmeticMask: pred == Predicate.Always ? mask : 0));
+        }
+
+        private bool TryWriteOutput(Reg dst, Reg src, int mask)
+        {
+            if (!straightLine || src.Bank != Bank.Temp ||
+                outputs.Values.Count(id => values[id].Any(lane => lane.Reg == src)) != 1)
+            {
+                return false;
+            }
+
+            // Output registers are write-only. Require one unpredicated
+            // primary definition and no other uses, including other streams.
+            Word? writer = null;
+            foreach (var word in words)
+            {
+                if (!word.Registers.Contains(src))
+                {
+                    continue;
+                }
+
+                if (writer != null || word.Secondary || word.ArithmeticMask != mask ||
+                                    word.Registers[0] != src || word.Registers.AsSpan(1).Contains(src))
+                {
+                    return false;
+                }
+
+                writer = word;
+            }
+            if (writer == null)
+            {
+                return false;
+            }
+
+            writer.Registers[0] = dst;
+            return true;
+        }
 
         private void Move(Reg dst, Lane[] value, Predicate predicate = Predicate.Always, int first = 0)
         {
             foreach (var r in value.Select(v => v.Reg).Distinct())
             {
                 int swizzle = 0, mask = 0;
+                bool aligned = true;
                 for (int i = 0; i < value.Length; i++)
                 {
                     if (value[i].Reg == r)
                     {
+                        aligned &= value[i].Component == first + i;
                         swizzle |= value[i].Component << (3 * (first + i));
                         mask |= 1 << (first + i);
                     }
+                }
+
+                if (dst.Bank == Bank.Output && aligned && predicate == Predicate.Always && TryWriteOutput(dst, r, mask))
+                {
+                    continue;
                 }
 
                 Arithmetic(dst, mask, Alu.Add, r, swizzle, zero.Reg, zero.Component, pred: predicate);
@@ -157,6 +205,18 @@ namespace WindEngine.Shaders.Compiler.Gxm
             int n = Math.Max(lhs.Length, rhs.Length);
             lhs = Expand(lhs, n);
             rhs = Expand(rhs, n);
+            // V32NMAD can freely swizzle its first source. The second
+            // supports only identity or a broadcast from one register.
+            if (modifier == Modifier.None && op is Alu.Add or Alu.Mul &&
+                !Identity(rhs) && !rhs.All(x => x == rhs[0]) &&
+                (Identity(lhs) || lhs.All(x => x == lhs[0])) &&
+                // Splitting a uniform across several ALUs must not move
+                // secondary work into the per-vertex or per-pixel program.
+                (rhs.All(x => x.Reg == rhs[0].Reg) || lhs.All(Uniform) || !rhs.All(Uniform)) &&
+                !materialized.ContainsKey(new VectorKey<Lane>(rhs)))
+            {
+                (lhs, rhs) = (rhs, lhs);
+            }
             int pattern = rhs.All(x => x == rhs[0]) ? rhs[0].Component : 4;
             var b = pattern == 4 ? Materialize(rhs) : rhs[0].Reg;
             var dst = Result(lhs, rhs);
@@ -226,15 +286,15 @@ namespace WindEngine.Shaders.Compiler.Gxm
                 throw new InvalidDataException("GXM requires fragment sampler2D");
             }
 
-            // SMP addresses coordinates in the primary TEMP bank only.
+            // Unmodified interpolated UVs are directly addressable in PA.
             var coord = uv[0].Reg;
-            if (!Identity(uv) || coord.Bank != Bank.Temp || uniformTemps.Contains(coord))
+            if (!Identity(uv) || coord.Bank is not (Bank.Temp or Bank.Primary) || uniformTemps.Contains(coord))
             {
                 coord = Temp();
                 Move(coord, uv);
             }
             var dst = Temp();
-            Emit(() => Usse.Sample(Number(dst), Number(coord), samplerBase[unit]), dst, coord);
+            Emit(() => Usse.Sample(Number(dst), Physical(coord), samplerBase[unit]), dst, coord);
             Emit(() => Usse.SampleNop);
             return Vector(dst);
         }

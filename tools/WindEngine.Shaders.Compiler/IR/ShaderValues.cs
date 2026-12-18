@@ -61,13 +61,25 @@ namespace WindEngine.Shaders.Compiler
                 {
                     Construct(a);
                 }
-                else if (op == Op.Constant && module.Types[a[0]].Op == Op.TypeInt)
+                else if (op is Op.Constant or Op.ConstantNull && module.Types.TryGetValue(a[0], out var type) && type.Op == Op.TypeInt)
                 {
-                    indices.Add(a[1], a[2]);
+                    indices.Add(a[1], op == Op.ConstantNull ? 0 : a[2]);
                     if (module.Types[a[0]].Args[2] == 0)
                     {
                         unsigned.Add(a[1]);
                     }
+                }
+                else if (op is Op.Undef or Op.ConstantNull)
+                {
+                    // Slang can leave dead lanes undefined, including inside a
+                    // constant vector. Choose zero for numeric values only.
+                    if (!module.Widths.TryGetValue(a[0], out int width) ||
+                        width > 1 && module.Widths.GetValueOrDefault(module.Types[a[0]].Args[1]) != 1)
+                    {
+                        throw new InvalidDataException($"Unsupported SPIR-V Op{op} type.");
+                    }
+
+                    Add(a[1], Enumerable.Repeat(literal(0), width).ToArray());
                 }
                 else
                 {
@@ -150,7 +162,8 @@ namespace WindEngine.Shaders.Compiler
                     break;
                 case Op.VectorShuffle:
                     var lanes = this[a[2]].Concat(this[a[3]]).ToArray();
-                    Add(a[1], a.Skip(4).Select(i => Component(lanes, i)).ToArray());
+                    // 0xffffffff denotes an undefined shuffle component.
+                    Add(a[1], a.Skip(4).Select(i => i == -1 ? literal!(0) : Component(lanes, i)).ToArray());
                     break;
                 default: return false;
             }

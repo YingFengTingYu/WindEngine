@@ -106,6 +106,8 @@ if (args is ["--shaders"])
 void RunShaderChecks()
 {
     Run("Spine shaders use optional RenderEffect resources", SpineShader);
+    Run("WindFX unchanged parameters preserve batches and validate textures", EffectBatchTests.Parameters);
+    Run("Spine two-color slots share single passes and preserve multi-pass order", EffectBatchTests.SpineSlots);
     Run("WindFX integer parameters retain native constant-buffer bits", IntegerEffectConstants);
     Run("WindFX attachment fallback is scoped to one run", EffectTargetFallback);
     Run("WebGL WindFX sharing, fallback and deferred release", () => BrowserTextureTests.EffectPrograms(false));
@@ -560,6 +562,7 @@ Console.WriteLine($"PASS: {passed} scenarios on {System.Runtime.InteropServices.
 void RunGraphics2D()
 {
     Run("Ordered clipped command geometry, state, UVs and matrices", GraphicsDrawingTests.Commands);
+    Run("Axis-aligned sprites match clipped quads and validate hidden textures", GraphicsDrawingTests.SpriteClipping);
     Run("Rectangle outlines cover each border pixel once within the fill bounds", GraphicsDrawingTests.RectangleOutlines);
     Run("CPU buffers, device locks, nested atlas uploads and invalidation", ImageTransferTests.Run);
     Run("Locked upload rescaling rolls back and retries on the same texture", ImageTransferTests.ScaleAndRetry);

@@ -6,11 +6,13 @@ namespace WindEngine.Graphics.Geometry
     public static class GeometryClipper
     {
         public const int MaxTriangleVertices = 7;
+        internal const int InvalidOutcode = 15;
+
         public static int GetOutcode(float x, float y, FRect clip)
         {
             if (!float.IsFinite(x) || !float.IsFinite(y))
             {
-                return 15;
+                return InvalidOutcode;
             }
 
             return (x < clip.X ? 1 : 0) | (x > clip.X + clip.Width ? 2 : 0) | (y < clip.Y ? 4 : 0) | (y > clip.Y + clip.Height ? 8 : 0);

@@ -122,6 +122,7 @@ void RunChecks(RenderContext context)
     if (external != null && !external.LoadFromMemory(File.ReadAllBytes(Path.Combine(effectDirectory!, "SpineTwoColor.windfx"))))
         throw new InvalidDataException(external.LastError);
     EffectLifetimeReadback.Run(context, external ?? shader.Value, args.Contains("--effect-stress") ? 128 : 2);
+    if (args.Contains("--effect-stress")) EffectLifetimeReadback.SpriteBatches(context, external ?? shader.Value);
 
     // GetImageData returns packed ABGR. Start each pixel at opaque gray and shade the source half red.
     (DrawMode Mode, uint Pixel)[] cases =

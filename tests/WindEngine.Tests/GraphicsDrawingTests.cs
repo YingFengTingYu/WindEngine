@@ -51,6 +51,47 @@ internal static class GraphicsDrawingTests
         Check(driver.ReadArgb(target).All(p => p == 0));
     }
 
+    public static void SpriteClipping()
+    {
+        var capture = new CommandRecorder();
+        var driver = new HeadlessGraphicsDriver(new TestHost(), capture);
+        using var render = new RenderContext(driver);
+        using var image = driver.CreateImage(8, 8);
+        Rect source = new(2, 1, 4, 6);
+        FRect clip = new(.25, .5, 8, 6);
+        foreach (bool mirror in new[] { false, true })
+        foreach (var dest in new FRect[]
+        {
+            clip, new(1.25, 2.5, 4, 3), new(-2, -2, 16, 12), new(-1, 1, 3, 2),
+            new(8.25, 0, 2, 2), new(10, 1, 4, 3), new(7, 6, -4, -5), new(9, 1, -3, 2),
+            new(.2499999999, .5, 8, 6), new(1, 6.49999, 2, 3)
+        })
+        {
+            // Compare with the general quad path, including the exact UVs after clipping.
+            capture.Reset();
+            capture.BltStretched(image, dest, source, clip, Color.White, 0, false, mirror);
+            var actual = capture.Commands.SelectMany(c => c.Vertices).ToArray();
+            capture.Reset();
+            float x = (float)dest.X, y = (float)dest.Y;
+            float right = (float)(dest.X + dest.Width), bottom = (float)(dest.Y + dest.Height);
+            float u = mirror ? .75f : .25f, u2 = 1 - u;
+            capture.BltTexturedQuad(image, [new(x, y, u, .125f), new(right, y, u2, .125f),
+                new(x, bottom, u, .875f), new(right, bottom, u2, .875f)], clip, Color.White, 0, 0, 0, true);
+            Check(actual.SequenceEqual(capture.Commands.SelectMany(c => c.Vertices)));
+        }
+
+        capture.Reset();
+        capture.BltStretched(image, new(double.NaN, 1, 3, 4), source, clip, Color.White, 0, false, false);
+        capture.BltStretched(image, new(1, 1, 3, double.PositiveInfinity), source, clip, Color.White, 0, false, false);
+        Check(capture.Commands.Count == 0);
+        image.Lock(Rect.Empty);
+        bool rejected = false;
+        try { capture.BltStretched(image, new(100, 100, 2, 2), source, clip, Color.White, 0, false, false); }
+        catch (InvalidOperationException) { rejected = true; }
+        finally { image.Unlock(); }
+        Check(rejected);
+    }
+
     public static void RectangleOutlines()
     {
         var driver = TestGraphics.Create(new TestHost(8, 8));

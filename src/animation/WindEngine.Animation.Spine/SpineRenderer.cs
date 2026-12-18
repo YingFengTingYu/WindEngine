@@ -43,6 +43,8 @@ namespace WindEngine.Animation.Spine
         private readonly RenderContext render;
         private readonly ResourceLease<RenderEffectDefinition> shaderLease;
         private readonly RenderEffect twoColorEffect;
+        private readonly RenderEffectAutoState twoColorState = new();
+        private Color? activeDarkColor;
         private bool disposed;
         public SpineRenderer(RenderContext render, ResourceManager resources)
         {
@@ -67,7 +69,8 @@ namespace WindEngine.Animation.Spine
             }
 
             disposed = true;
-            shaderLease.Dispose();
+            try { twoColorState.Dispose(); }
+            finally { shaderLease.Dispose(); }
         }
 
         public UnsupportedSpineFeatureBehavior UnsupportedFeatureBehavior { get; set; } = UnsupportedSpineFeatureBehavior.WarnAndSkip;
@@ -156,6 +159,7 @@ namespace WindEngine.Animation.Spine
             finally
             {
                 clipper.ClipEnd();
+                EndTwoColor();
             }
         }
 
@@ -237,25 +241,38 @@ namespace WindEngine.Animation.Spine
                 }
             }
 
-            if (darkColor.HasValue)
+            // Keep consecutive single-pass slots in draw order. Texture and blend changes
+            // are handled by the batcher, and a changed tint updates the active pass.
+            if (darkColor != activeDarkColor)
             {
-                twoColorEffect.SetColor("DarkColor", darkColor.Value);
-                using RenderEffectAutoState state = new(graphics, twoColorEffect);
-                if (state.IsDone)
+                if (darkColor.HasValue)
                 {
-                    throw new NotSupportedException("No Spine two-color shader was registered for this graphics backend.");
+                    twoColorEffect.SetColor("DarkColor", darkColor.Value);
+                    if (!activeDarkColor.HasValue) twoColorState.Reset(graphics, twoColorEffect);
+                    activeDarkColor = darkColor;
+                    if (twoColorState.IsDone)
+                        throw new NotSupportedException("No Spine two-color shader was registered for this graphics backend.");
                 }
+                else
+                {
+                    EndTwoColor();
+                }
+            }
 
-                do
-                {
-                    graphics.DrawTrianglesTex(texture, triangles.AsSpan(0, triangleCount), triangleCount, Color.White, (int)drawMode, graphics.TransX, graphics.TransY, graphics.LinearBlend, null);
-                }
-                while (state.NextPass());
-            }
-            else
+            // A multi-pass technique must finish all passes for this slot before the next slot.
+            do
             {
-                graphics.DrawTrianglesTex(texture, triangles.AsSpan(0, triangleCount), triangleCount, WindEngine.Graphics.Drawing.Color.White, (int)drawMode, graphics.TransX, graphics.TransY, graphics.LinearBlend, null);
+                graphics.DrawTrianglesTex(texture, triangles.AsSpan(0, triangleCount), triangleCount, Color.White, (int)drawMode, graphics.TransX, graphics.TransY, graphics.LinearBlend, null);
             }
+            while (twoColorState.PassCount > 1 && twoColorState.NextPass());
+            if (twoColorState.PassCount > 1) EndTwoColor();
+        }
+
+        private void EndTwoColor()
+        {
+            if (!activeDarkColor.HasValue) return;
+            activeDarkColor = null;
+            twoColorState.Reset();
         }
 
         private bool TryResolveBlendMode(Slot slot, out DrawMode drawMode)
@@ -275,6 +292,8 @@ namespace WindEngine.Animation.Spine
                     drawMode = DrawMode.Screen;
                     return true;
                 default:
+                    // A user warning callback can draw with the same context.
+                    EndTwoColor();
                     drawMode = DrawMode.Normal;
                     return HandleUnsupportedFeature($"blend:{slot.Data.BlendMode}", $"Spine slot '{slot.Data.Name}' uses an unknown blend mode and was skipped.");
             }

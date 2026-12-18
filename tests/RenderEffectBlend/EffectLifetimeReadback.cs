@@ -5,6 +5,47 @@ using WindEngine.Graphics.Rendering;
 
 internal static class EffectLifetimeReadback
 {
+    public static void SpriteBatches(RenderContext context, RenderEffectDefinition source)
+    {
+        var driver = context.GraphicsDriver;
+        using var target = driver.CreateRenderTarget(64, 64);
+        using var detail = driver.CreateRenderTarget(2, 1);
+        using var image = driver.CreateImage(1, 1);
+        driver.SetImageData(image, [unchecked((int)0xff000000)]);
+        using var scope = context.BorrowGraphics(target);
+        var g = scope.Graphics;
+        var effect = g.GetEffect(source);
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+        g.Clear(Color.Black);
+        using (var state = new RenderEffectAutoState(g, effect))
+        {
+            // Cross the SDL GPU vertex buffer capacity before changing the tint.
+            for (int i = 0; i < 4096; i++)
+            {
+                effect.SetColor("DarkColor", i < 3072 ? new Color(255, 0, 0) : new Color(0, 255, 0));
+                g.DrawImage(image, i % 64, i / 64);
+            }
+        }
+
+        g.DrawImage(image, 2, 0);
+        using (var nested = context.BorrowGraphics(detail))
+        {
+            nested.Graphics.Clear(new Color(0, 0, 255));
+            nested.Graphics.DrawImage(image, 1, 0);
+        }
+        g.DrawImage(detail, 0, 0);
+        driver.EndFrame();
+        var pixels = new int[4096];
+        driver.GetImageData(target, pixels);
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            uint expected = i switch { 0 => 0xffff0000, 1 or 2 => 0xff000000, < 3072 => 0xff0000ff, _ => 0xff00ff00 };
+            if ((uint)pixels[i] != expected)
+                throw new Exception($"Sprite batch pixel {i}: {pixels[i]:X8} instead of {expected:X8}.");
+        }
+        Console.WriteLine("PASS sprite batch rollover, tint and target changes");
+    }
+
     public static void Run(RenderContext context, RenderEffectDefinition source, int rounds)
     {
         var device = context.RenderDevice;

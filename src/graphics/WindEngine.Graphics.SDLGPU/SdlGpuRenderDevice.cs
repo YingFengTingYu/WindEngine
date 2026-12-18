@@ -45,7 +45,8 @@ namespace WindEngine.Graphics.SDLGPU
 
         protected override void OnBindTargets(RenderTargetBinding targets)
         {
-            Flush();
+            // DrawingContext binds on every draw. Queued vertices already include the camera transform.
+            if (targets != CurrentTargets) Flush();
             if (Context != null)
             {
                 Begin(Context.GetTargetCamera(targets));

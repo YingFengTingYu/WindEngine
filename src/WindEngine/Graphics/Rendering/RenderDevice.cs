@@ -71,6 +71,7 @@ namespace WindEngine.Graphics.Rendering
         private readonly ConditionalWeakTable<RenderEffectDefinition, RenderEffect> renderEffects = new();
         private RenderEffectPass activeRenderEffectPass;
         private RenderEffectParameterBlock activeRenderEffectParameters;
+        private ulong appliedParameterVersion;
         private RenderTargetBinding activeRenderEffectContext;
         protected Image CurrentImage => this.currentContext.Image;
         internal GraphicsMemory Memory { get; } = new();
@@ -119,9 +120,7 @@ namespace WindEngine.Graphics.Rendering
                 this.activeRenderEffectPass = state.Pass;
                 this.activeRenderEffectParameters = state.Parameters;
                 this.activeRenderEffectContext = state.Context;
-                RenderEffectParameterSnapshot snapshot = default;
-                this.activeRenderEffectParameters?.CreateSnapshot(out snapshot);
-                OnRenderEffectStateChanged(this.activeRenderEffectPass, snapshot, this.activeRenderEffectContext);
+                ApplyRenderEffectState();
             }
         }
 
@@ -234,18 +233,26 @@ namespace WindEngine.Graphics.Rendering
             this.activeRenderEffectPass = pass;
             this.activeRenderEffectParameters = parameters;
             this.activeRenderEffectContext = this.currentContext;
-            parameters.CreateSnapshot(out var snapshot);
-            OnRenderEffectStateChanged(pass, snapshot, this.activeRenderEffectContext);
+            ApplyRenderEffectState();
+        }
+
+        private void ApplyRenderEffectState()
+        {
+            RenderEffectParameterSnapshot snapshot = default;
+            activeRenderEffectParameters?.CreateSnapshot(out snapshot);
+            OnRenderEffectStateChanged(activeRenderEffectPass, snapshot, activeRenderEffectContext);
+            appliedParameterVersion = activeRenderEffectParameters?.Version ?? 0;
         }
 
         protected internal virtual void UpdateRenderEffectPassParameters(RenderEffectPass pass, RenderEffectParameterBlock parameters)
         {
             if (ReferenceEquals(this.activeRenderEffectPass, pass))
             {
+                // A previously valid texture can be locked or disposed between identical writes.
                 foreach (var texture in pass.TextureSlots) ValidateSample(texture);
+                if (ReferenceEquals(activeRenderEffectParameters, parameters) && appliedParameterVersion == parameters.Version) return;
                 this.activeRenderEffectParameters = parameters;
-                parameters.CreateSnapshot(out var snapshot);
-                OnRenderEffectStateChanged(pass, snapshot, this.activeRenderEffectContext);
+                ApplyRenderEffectState();
             }
         }
 
@@ -331,9 +338,19 @@ namespace WindEngine.Graphics.Rendering
                 return;
             }
 
+            ValidateSample(image);
+            // Opposite corners cover both extents of an axis-aligned quad, even with negative scale.
+            // Test the same float coordinates that MakeQuad will submit.
+            int first = GeometryClipper.GetOutcode((float)destRect.X, (float)destRect.Y, clipRect);
+            int last = GeometryClipper.GetOutcode((float)(destRect.X + destRect.Width), (float)(destRect.Y + destRect.Height), clipRect);
+            if ((first & last) != 0 || first == GeometryClipper.InvalidOutcode || last == GeometryClipper.InvalidOutcode) return;
+
             Span<TriVertex> quad = stackalloc TriVertex[4];
             MakeQuad(image, destRect, srcRect, mirror, quad);
-            BltTexturedQuad(image, quad, clipRect, color, drawMode, 0, 0, true);
+            if ((first | last) == 0)
+                SubmitTexturedQuad(image, quad, color, drawMode, 0, 0, true);
+            else
+                ClipQuad(image, quad, clipRect, color, drawMode, true);
         }
 
         public void BltRotated(Image image, float x, float y, Rect srcRect, FRect clipRect, Color color, int drawMode, double rotation, float rotationCenterX, float rotationCenterY)
@@ -414,6 +431,11 @@ namespace WindEngine.Graphics.Rendering
                 return;
             }
 
+            ClipQuad(texture, quad, clipRect, color, drawMode, blend);
+        }
+
+        private void ClipQuad(Image texture, ReadOnlySpan<TriVertex> quad, FRect clipRect, Color color, int drawMode, bool blend)
+        {
             Span<TriangleVertices> triangles = stackalloc TriangleVertices[2];
             triangles[0][0] = quad[0];
             triangles[0][1] = quad[1];
@@ -423,7 +445,7 @@ namespace WindEngine.Graphics.Rendering
             triangles[1][2] = quad[2];
             if (texture != null && activeRenderEffectPass == null &&
                 TrySubmitScissoredQuad(texture, triangles, clipRect, color, drawMode, blend)) return;
-            BltTriangles(texture, triangles, 2, clipRect, color, drawMode, 0, 0, blend);
+            ClipTriangles(texture, triangles, 2, clipRect, color, drawMode, 0, 0, blend);
         }
 
         protected virtual bool TrySubmitScissoredQuad(Image texture, Span<TriangleVertices> triangles, FRect clip, Color color, int drawMode, bool blend) => false;

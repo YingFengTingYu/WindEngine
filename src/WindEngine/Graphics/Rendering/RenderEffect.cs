@@ -162,13 +162,18 @@ namespace WindEngine.Graphics.Rendering
         private readonly int[] integers;
         internal IReadOnlyList<WindFxParameter> Definitions { get; }
         internal Dictionary<string, Image> Textures { get; private set; }
+        internal ulong Version { get; private set; }
+
         internal void SetTexture(string name, Image image)
         {
-            if (Textures != null && Textures.TryGetValue(name, out Image previous) && ReferenceEquals(previous, image)) return;
+            Image previous = null;
+            Textures?.TryGetValue(name, out previous);
+            if (ReferenceEquals(previous, image)) return;
             Dictionary<string, Image> next = Textures == null ? new(StringComparer.Ordinal) : new(Textures, StringComparer.Ordinal);
             if (image == null) next.Remove(name);
             else next[name] = image;
             Textures = next.Count == 0 ? null : next;
+            Version++;
         }
         internal RenderEffectParameterBlock(IReadOnlyList<WindFxParameter> definitions, bool nativeIntegers = false)
         {
@@ -237,18 +242,37 @@ namespace WindEngine.Graphics.Rendering
                 this.values[name] = destination;
             }
 
-            destination.AsSpan().Clear();
             source.CopyTo(destination);
+            destination.AsSpan(source.Length).Clear();
             if (!this.bindings.TryGetValue(name, out ParameterBinding binding))
             {
                 return;
             }
 
-            Span<float> constantDestination = this.constants.AsSpan(binding.Offset, binding.ComponentCount);
-            constantDestination.Clear();
-            source[..Math.Min(source.Length, binding.ComponentCount)].CopyTo(constantDestination);
+            // Compare the packed shader input, including zero-filled tails and exact native integers.
             if (integers != null && binding.Integer)
-                integers[binding.Offset] = exact ?? (int)constantDestination[0];
+            {
+                float numeric = source.IsEmpty ? 0 : source[0];
+                constants[binding.Offset] = numeric;
+                int value = exact ?? (int)numeric;
+                if (integers[binding.Offset] != value)
+                {
+                    integers[binding.Offset] = value;
+                    Version++;
+                }
+                return;
+            }
+
+            Span<float> packed = constants.AsSpan(binding.Offset, binding.ComponentCount);
+            bool changed = false;
+            for (int i = 0; i < packed.Length; i++)
+            {
+                float value = i < source.Length ? source[i] : 0;
+                if (IntegerBits(packed[i]) == IntegerBits(value)) continue;
+                packed[i] = value;
+                changed = true;
+            }
+            if (changed) Version++;
         }
 
         // Write directly to the caller. Returning the 64-float inline array by value
@@ -390,6 +414,8 @@ namespace WindEngine.Graphics.Rendering
             Start(graphics, effect, defaultPassCount);
         }
 
+        /// <summary>Number of passes in the current run, after resolving technique fallbacks.</summary>
+        public int PassCount => passCount;
         public bool IsDone => this.currentPass >= this.passCount;
         public bool PassUsesVertexShader => this.effect?.PassUsesVertexShader(this.currentPass) == true;
         public bool PassUsesPixelShader => this.effect?.PassUsesPixelShader(this.currentPass) == true;
@@ -653,12 +679,30 @@ namespace WindEngine.Graphics.Rendering
             ThrowIfDisposed();
             BclCompat.ThrowIfNullOrWhiteSpace(parameterName);
             if (image != null) BclCompat.ThrowIfDisposed(image.IsDisposed, image);
-            if (!definition.WindFx.Parameters.Any(p => p.Type == WindFxParameterType.Texture && p.Name == parameterName) &&
-                !this.techniques.Any(technique => technique.Passes.Any(pass => pass.PixelShader?.Parameters.Any(
-                parameter => parameter.Type == WindFxParameterType.Texture && parameter.Name == parameterName) == true)))
+            if (!HasTextureParameter(parameterName))
                 throw new ArgumentException($"No compiled fragment texture named '{parameterName}'.", nameof(parameterName));
             this.parameters.SetTexture(parameterName, image);
             this.activePass?.UpdateParameters(this.parameters);
+        }
+
+        private bool HasTextureParameter(string name)
+        {
+            // Avoid allocating capturing predicates for each binding, including repeated writes.
+            var declared = definition.WindFx.Parameters;
+            for (int i = 0; i < declared.Count; i++)
+                if (declared[i].Type == WindFxParameterType.Texture && declared[i].Name == name) return true;
+
+            foreach (var technique in techniques)
+            {
+                for (int i = 0; i < technique.Passes.Count; i++)
+                {
+                    var reflected = technique.Passes[i].PixelShader?.Parameters;
+                    if (reflected == null) continue;
+                    for (int j = 0; j < reflected.Count; j++)
+                        if (reflected[j].Type == WindFxParameterType.Texture && reflected[j].Name == name) return true;
+                }
+            }
+            return false;
         }
 
         public override void SetInt(string parameterName, int value)

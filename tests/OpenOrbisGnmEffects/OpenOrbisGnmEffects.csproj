@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-openorbis</TargetFramework>
+    <GnmRoot>$(MSBuildProjectDirectory)/../../src/graphics/WindEngine.Graphics.Gnm</GnmRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(GnmRoot)/WindEngine.Graphics.Gnm.csproj" />
+  </ItemGroup>
+  <Import Project="$(GnmRoot)/buildTransitive/WindEngine.Graphics.Gnm.targets" />
+  <Target Name="CompileGnmFixture" BeforeTargets="AssignTargetPaths">
+    <Error Condition="'$(WindGnmFixture)' == '' or !Exists('$(WindGnmFixture)')" Text="Set WindGnmFixture to the five-pass WindFX test asset." />
+    <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(GnmRoot)/tools/gnm/compile.ps1&quot; -Source &quot;$(WindGnmFixture)&quot; -OutputFile &quot;$(IntermediateOutputPath)input.windfx&quot; -Cache &quot;$(WindGnmCompilerCache)&quot;" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)input.windfx" LogicalName="input.windfx" />
+      <FileWrites Include="$(IntermediateOutputPath)input.windfx" />
+    </ItemGroup>
+  </Target>
+</Project>

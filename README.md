@@ -1,6 +1,6 @@
 # WindEngine
 
-WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。核心包、OpenGL、Spine、Tracker 音乐、Cocos 粒子、模型库以及模组 SDK 和 Lua、JavaScript 后端均支持 .NET 8 和 .NET 10。平台按运行时分别构建，Switch、Vita 和 visionOS 使用 .NET 11，Tizen TV 使用 .NET 8，BSD 和 Haiku 还提供经典 Mono 入口。各平台目标框架见[平台包与发布](docs/平台包与发布.md)。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
+WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。核心包、OpenGL、Spine、Tracker 音乐、Cocos 粒子、模型库以及模组 SDK 和 Lua、JavaScript 后端均支持 .NET 8 和 .NET 10。平台按运行时分别构建，Switch、Vita、[PS4](src/platforms/WindEngine.Platforms.PS4) 和 visionOS 使用 .NET 11，Tizen TV 使用 .NET 8，BSD 和 Haiku 还提供经典 Mono 入口。各平台目标框架见[平台包与发布](docs/平台包与发布.md)。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
 
 `WindEngine.App.Application` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，入口项目引用对应的 `WindEngine.Platforms.*` 或 `WindEngine.Hosts.*`。
 
@@ -23,7 +23,7 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 
 用 Slang 计算着色器生成动态等高线，在同一帧显示 GPU 输出。[计算着色器示例](samples/ComputeShader)
 
-使用 .NET 10 或兼容的更新版本 SDK。完整解决方案需要 .NET 11 SDK，以及 libnx、Vita 等相应的工作负载。仓库不通过 `global.json` 固定 SDK，Windows 可使用已安装的 .NET 11 SDK。构建双目标库时会同时生成两个版本的程序集。平台工作负载及原生工具链按目标安装，Web 构建也需要配齐 .NET 10 的 WASM 工具链。
+使用 .NET 10 或兼容的更新版本 SDK。完整解决方案需要 .NET 11 SDK，以及 libnx、Vita、OpenOrbis 等相应的工作负载。仓库不通过 `global.json` 固定 SDK，Windows 可使用已安装的 .NET 11 SDK。构建双目标库时会同时生成两个版本的程序集。平台工作负载及原生工具链按目标安装，Web 构建也需要配齐 .NET 10 的 WASM 工具链。
 
 ```powershell
 dotnet run --project tests/WindEngine.Tests -p:NuGetAudit=false

@@ -1,0 +1,8 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO init=0x00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO open=0x20000000 frames=512 rate=48000 channels=2
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO silent pcm16 blocks=8 samples=8192 first=347210 last=422392
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO close=0x00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO open=0x20000000 frames=512 rate=48000 channels=2
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO silent pcm16 blocks=8 samples=8192 first=480507 last=555212
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO close=0x00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO PASS exit=0

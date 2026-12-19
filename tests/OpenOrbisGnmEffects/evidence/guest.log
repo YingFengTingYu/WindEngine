@@ -1,0 +1,25 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX entered
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX parsed passes=5 backend=gnm
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX queued pass=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX queued pass=1
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX queued pass=2
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX queued pass=3
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX queued pass=4
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX queued pass=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX reading pixels
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 0 0 expected=80102040 actual=80102040
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 4 0 expected=80485060 actual=80485060
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 8 0 expected=80808080 actual=80808080
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 15 3 expected=80606480 actual=80606480
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 23 3 expected=ff90a0b0 actual=ff90a0b0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 20 3 expected=00000000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 31 3 expected=00000000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 38 2 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 43 7 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 45 0 expected=ffffc864 actual=ffffc864
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 48 0 expected=80808080 actual=80808080
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 0 0 expected=ff000007 actual=ff000007
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX pixel 1 0 expected=ff000000 actual=ff000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX flip confirmed
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX samples=13 failures=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNMFX PASS

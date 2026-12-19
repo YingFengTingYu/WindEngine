@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-openorbis</TargetFramework>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <Description>WindEngine host for PS4 homebrew using OpenOrbis and GNM.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.Gnm/WindEngine.Graphics.Gnm.csproj" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <InternalsVisibleTo Include="PS4Host" />
+        <None Update="README.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+</Project>

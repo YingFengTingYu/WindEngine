@@ -186,6 +186,15 @@
             "buildHost": "Samsung.Tizen.Sdk"
         },
         {
+            "id": "ps4",
+            "framework": "net11.0-openorbis",
+            "backends": [
+                "Gnm"
+            ],
+            "artifact": "eboot.bin + wind-assets",
+            "buildHost": "Windows x64 + .NET 11 OpenOrbis community workload"
+        },
+        {
             "id": "vita-homebrew",
             "framework": "net11.0-vita",
             "backends": [

@@ -1,0 +1,81 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed startup
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM copy-view x=2 y=0 expected=80002080 actual=80002080
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM rgb565 x=0 y=1 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM rejected render target feedback
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM atlas-tint-alpha x=16 y=15 expected=40001040 actual=40001040
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM clip x=25 y=15 expected=00000000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM clear-rect x=11 y=11 expected=00000000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM rotated-red x=78 y=44 expected=ff0000ff actual=ff0000ff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM rotated-green x=78 y=56 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM rotated-blue x=66 y=44 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM padded-additive-alpha x=40 y=70 expected=00002080 actual=00002080
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM camera-clear x=0 y=0 expected=ff000000 actual=ff000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM camera-offset x=8 y=12 expected=ffffffff actual=ffffffff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM submit frame=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM background x=20 y=20 expected=ff604020 actual=ff604020
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-red x=100 y=100 expected=ff0000ff actual=ff0000ff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-green x=290 y=100 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-blue x=100 y=290 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-white x=290 y=290 expected=ffffffff actual=ffffffff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM batch2 x=60 y=540 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM batch3 x=300 y=440 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM bilinear x=560 y=200 expected=ff808080 actual=ff808080
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM normal x=820 y=90 expected=ff304090 actual=ff304090
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM additive x=820 y=280 expected=ff6060a0 actual=ff6060a0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM screen x=820 y=450 expected=ff605890 actual=ff605890
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM inside x=430 y=440 expected=ffd20019 actual=ffd20019
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM outside x=655 y=630 expected=ff604020 actual=ff604020
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-green x=945 y=565 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-red x=1100 y=565 expected=ff0000ff actual=ff0000ff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-blue x=1100 y=670 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM multiply x=800 y=560 expected=ff302820 actual=ff302820
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM source-dest x=800 y=650 expected=ff6060a0 actual=ff6060a0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM before-update x=100 y=670 expected=ff3200c8 actual=ff3200c8
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM after-update x=250 y=670 expected=ff320065 actual=ff320065
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM flip frame=0 confirmed
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM submit frame=1
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM background x=20 y=20 expected=ff604020 actual=ff604020
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-red x=100 y=100 expected=ff0000ff actual=ff0000ff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-green x=290 y=100 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-blue x=100 y=290 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-white x=290 y=290 expected=ffffffff actual=ffffffff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM batch2 x=60 y=540 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM batch3 x=300 y=440 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM bilinear x=560 y=200 expected=ff808080 actual=ff808080
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM normal x=820 y=90 expected=ff304090 actual=ff304090
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM additive x=820 y=280 expected=ff6060a0 actual=ff6060a0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM screen x=820 y=450 expected=ff605890 actual=ff605890
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM inside x=430 y=440 expected=ffd24619 actual=ffd24619
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM outside x=655 y=630 expected=ff604020 actual=ff604020
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-green x=945 y=565 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-red x=1100 y=565 expected=ff0000ff actual=ff0000ff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-blue x=1100 y=670 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM multiply x=800 y=560 expected=ff302820 actual=ff302820
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM source-dest x=800 y=650 expected=ff6060a0 actual=ff6060a0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM before-update x=100 y=670 expected=ff3216c8 actual=ff3216c8
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM after-update x=250 y=670 expected=ff321665 actual=ff321665
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM flip frame=1 confirmed
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM submit frame=2
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM background x=20 y=20 expected=ff604020 actual=ff604020
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-red x=100 y=100 expected=ff0000ff actual=ff0000ff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-green x=290 y=100 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-blue x=100 y=290 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM point-white x=290 y=290 expected=ffffffff actual=ffffffff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM batch2 x=60 y=540 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM batch3 x=300 y=440 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM bilinear x=560 y=200 expected=ff808080 actual=ff808080
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM normal x=820 y=90 expected=ff304090 actual=ff304090
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM additive x=820 y=280 expected=ff6060a0 actual=ff6060a0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM screen x=820 y=450 expected=ff605890 actual=ff605890
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM inside x=430 y=440 expected=ffd28c19 actual=ffd28c19
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM outside x=655 y=630 expected=ff604020 actual=ff604020
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM vertex-rollover x=625 y=640 expected=ffd0b070 actual=ffd0b070
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-green x=945 y=565 expected=ff00ff00 actual=ff00ff00
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-red x=1100 y=565 expected=ff0000ff actual=ff0000ff
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM offscreen-blue x=1100 y=670 expected=ffff0000 actual=ffff0000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM multiply x=800 y=560 expected=ff302820 actual=ff302820
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM source-dest x=800 y=650 expected=ff6060a0 actual=ff6060a0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM before-update x=100 y=670 expected=ff322cc8 actual=ff322cc8
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM after-update x=250 y=670 expected=ff322c65 actual=ff322c65
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM flip frame=2 confirmed
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed PASS samples=72 flips=3

@@ -1,0 +1,14 @@
+[Render.Vulkan] <Info> (shadPS4:Main) vk_instance.cpp:689 CollectDeviceParameters: GPU_Model: Intel(R) Arc(TM) 140V GPU (16GB)
+[Render.Vulkan] <Info> (shadPS4:Main) vk_instance.cpp:691 CollectDeviceParameters: GPU_Vulkan_Driver: Intel Corporation 101.8132
+[Render.Vulkan] <Info> (shadPS4:Main) vk_instance.cpp:692 CollectDeviceParameters: GPU_Vulkan_Version: 1.4.325
+[Lib.VideoOut] <Info> (Game:Main) driver.cpp:154 RegisterBuffers: startIndex = 0, bufferNum = 2, pixelFormat = A8B8G8R8Srgb, aspectRatio = 0, tilingMode = 1, width = 1280, height = 720, pitchInPixel = 1280, option = 0x0
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:630 CompileModule: Compiling fs shader 0x374e28226e5e6bc2
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:630 CompileModule: Compiling vs shader 0xb9e7ad500e2097f1
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:351 GetGraphicsPipeline: Compiling graphics pipeline 0x2d3506d2889b45f2
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:351 GetGraphicsPipeline: Compiling graphics pipeline 0xeee4951d1cd6ca35
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:351 GetGraphicsPipeline: Compiling graphics pipeline 0x53d7828ed7d19232
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:351 GetGraphicsPipeline: Compiling graphics pipeline 0x4442bb9f341a0cf9
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:351 GetGraphicsPipeline: Compiling graphics pipeline 0x33ccb6f548c35d16
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:351 GetGraphicsPipeline: Compiling graphics pipeline 0xbef5861d01140485
+[Debug] <Critical> (Game:Main) process.cpp:326 exit: Unreachable code!
+Exiting with status code 0

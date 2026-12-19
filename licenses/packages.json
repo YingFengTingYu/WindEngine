@@ -180,6 +180,20 @@
                 "source": "https://github.com/frangarcj/open-shacccg/tree/26da8ebc44717147d002c60d4a80cd6604aace7f"
             }
         ],
+        "OpenGNM": [
+            {
+                "file": "licenses/components/OpenGNM/LICENSE",
+                "sha256": "4ef11e5f2fa4563cc95a209dc9ca4f9322f1cd19bad07082ee90594eda8664c6",
+                "source": "https://raw.githubusercontent.com/PS4-OpenGNM/opengnm/4b295ca54c82c83acf308d1c646a2dfa9ae57350/LICENSE"
+            }
+        ],
+        "opengnm-psbc": [
+            {
+                "file": "licenses/components/opengnm-psbc/LICENSE",
+                "sha256": "3abdeb196a1a67a5d4379f8b79597342e764eb3e14d1bc4d7784c72c2565300d",
+                "source": "https://raw.githubusercontent.com/kaaburgh/opengnm-psbc/685eace00c196b919e7983aa254385bc41ee26fb/LICENSE"
+            }
+        ],
         "SDL-GXM": [
             {
                 "file": "src/graphics/WindEngine.Graphics.Gxm/Shaders/LICENSE.txt",
@@ -665,6 +679,12 @@
         "WindEngine.Platforms.Linux": {
             "components": [
                 "SDL-Input"
+            ]
+        },
+        "WindEngine.Graphics.Gnm": {
+            "components": [
+                "OpenGNM",
+                "opengnm-psbc"
             ]
         },
         "WindEngine.Graphics.Gxm": {

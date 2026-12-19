@@ -16,6 +16,7 @@ if (!$PSBoundParameters.ContainsKey('Platforms') -and !$PSBoundParameters.Contai
         # These workloads may be installed in separate SDK roots.
         $sdkRoot = Split-Path (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
         if (Test-Path "$sdkRoot/packs/NativeAOT.iOSLegacy.Sdk.net11.0/*/Sdk/Sdk.props") { $Platforms += 'iOS.Legacy' }
+        if (Test-Path "$sdkRoot/packs/NativeAOT.OpenOrbis.Sdk/*/Sdk/Sdk.props") { $Platforms += 'PS4' }
         if (Test-Path "$sdkRoot/packs/NativeAOT.Libnx.Sdk") { $Platforms += 'Switch' }
         if (Test-Path "$sdkRoot/packs/NativeAOT.Vita.Sdk/*/Sdk/Sdk.props") { $Platforms += 'Vita' }
     }
@@ -40,10 +41,12 @@ $backends = @('Direct3D8', 'Direct3D9', 'Direct3D10', 'Direct3D11', 'Direct3D12'
 $Platforms = @($Platforms | ForEach-Object {
     if ($_ -in 'Switch', 'Vita') { "$_.Homebrew" } else { $_ }
 } | Select-Object -Unique)
+$ps4Only = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'PS4' -and !$Hosts.Count
 $vitaOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'Vita.Homebrew' -and !$Hosts.Count
 $iosLegacyOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'iOS.Legacy' -and !$Hosts.Count
 if ('SDL3' -in $Hosts) { $backends += 'SDLGPU' }
-if ($vitaOnly) { $backends = @() }
+if ($vitaOnly -or $ps4Only) { $backends = @() }
+if ('PS4' -in $Platforms) { $backends += 'Gnm' }
 if ($iosLegacyOnly) { $backends = @('OpenGL') }
 if ('Vita.Homebrew' -in $Platforms) { $backends += 'Gxm' }
 foreach ($backend in $backends) {
@@ -60,7 +63,7 @@ foreach ($selectedHost in 'SDL2', 'SDL3') {
     }
 }
 # Dedicated workload CLIs can lack unrelated desktop and mobile SDKs.
-if (!$vitaOnly -and !$iosLegacyOnly) {
+if (!$vitaOnly -and !$iosLegacyOnly -and !$ps4Only) {
     $projects += 'tests/WindEngine.Testing/WindEngine.Testing.csproj'
     $projects += 'src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj'
     $projects += 'src/WindEngine.ResourcePacks/WindEngine.ResourcePacks.csproj'

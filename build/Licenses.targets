@@ -54,6 +54,10 @@
         <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-Controller-List-License.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-Controller-List-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)licenses/components/SDL-Input/SDL-License.txt" Pack="true" PackagePath="licenses/SDL-Input/" Link="licenses/SDL-Input/SDL-License.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Gnm'">
+        <None Include="$(WindEngineRoot)licenses/components/OpenGNM/LICENSE" Pack="true" PackagePath="licenses/OpenGNM/" Link="licenses/OpenGNM/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/opengnm-psbc/LICENSE" Pack="true" PackagePath="licenses/opengnm-psbc/" Link="licenses/opengnm-psbc/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+    </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Graphics.Gxm'">
         <None Include="$(WindEngineRoot)src/graphics/WindEngine.Graphics.Gxm/Shaders/LICENSE.txt" Pack="true" PackagePath="licenses/SDL-GXM/" Link="licenses/SDL-GXM/LICENSE.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>

@@ -1,0 +1,44 @@
+<Project>
+    <ItemGroup Condition="'$(OutputType)' == 'Exe'">
+        <OpenOrbisSource Include="$(MSBuildThisFileDirectory)../Native/wind_gnm.c" />
+        <OpenOrbisModule Include="SceGnmDriver" />
+    </ItemGroup>
+
+    <!-- Optional host-side conversion. A plain 2D program needs no shader tools. -->
+    <PropertyGroup>
+        <WindGnmCompilerCache Condition="'$(WindGnmCompilerCache)' == ''">$(LOCALAPPDATA)/WindEngine/Gnm</WindGnmCompilerCache>
+        <_WindGnmDriverRoot>$(MSBuildThisFileDirectory)..</_WindGnmDriverRoot>
+    </PropertyGroup>
+    <Target Name="_WindGnmCollectAssets">
+        <Error Condition="!Exists('$(WindGnmAssetRoot)')" Text="Missing WindGnmAssetRoot directory $(WindGnmAssetRoot)." />
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindGnmAssetProperty)', '^[a-zA-Z_][a-zA-Z0-9_]*$'))"
+               Text="Set WindGnmAssetProperty to the name of the content directory property used by your project reference." />
+        <PropertyGroup>
+            <_WindGnmStage>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)wind-gnm', '$(MSBuildProjectDirectory)'))</_WindGnmStage>
+        </PropertyGroup>
+        <ItemGroup>
+            <_WindGnmTools Include="$(_WindGnmDriverRoot)/tools/gnm/compile.ps1;$(_WindGnmDriverRoot)/Native/Shaders/windfx/*.py;$(_WindGnmDriverRoot)/Native/Shaders/generate.py;$(_WindGnmDriverRoot)/Native/Shaders/sprite.h" />
+            <_WindGnmInput Include="$(WindGnmAssetRoot)/**/*" />
+            <_WindGnmAssets Include="@(_WindGnmInput)">
+                <Destination>$(_WindGnmStage)/%(_WindGnmInput.RecursiveDir)%(_WindGnmInput.Filename)%(_WindGnmInput.Extension)</Destination>
+            </_WindGnmAssets>
+            <_WindGnmEffect Include="@(_WindGnmAssets->WithMetadataValue('Extension', '.windfx'))" />
+            <_WindGnmCopy Include="@(_WindGnmAssets)" Exclude="@(_WindGnmEffect)" />
+            <FileWrites Include="@(_WindGnmAssets->'%(Destination)')" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_WindGnmCopy)" DestinationFiles="@(_WindGnmCopy->'%(Destination)')" SkipUnchangedFiles="true" />
+    </Target>
+
+    <Target Name="_WindGnmCompileEffects" Inputs="%(_WindGnmEffect.FullPath);@(_WindGnmTools)" Outputs="%(_WindGnmEffect.Destination)">
+        <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(_WindGnmDriverRoot)/tools/gnm/compile.ps1&quot; -Source &quot;%(_WindGnmEffect.FullPath)&quot; -OutputFile &quot;%(_WindGnmEffect.Destination)&quot; -Cache &quot;$(WindGnmCompilerCache)&quot;" />
+    </Target>
+
+    <Target Name="WindGnmPrepareAssets" BeforeTargets="AssignProjectConfiguration" DependsOnTargets="ResolvePackageDependenciesForBuild;_WindGnmCollectAssets;_WindGnmCompileEffects"
+            Condition="'$(OutputType)' == 'Exe' and '$(WindGnmAssetRoot)' != '' and '$(DesignTimeBuild)' != 'true'">
+        <ItemGroup>
+            <ProjectReference>
+                <AdditionalProperties>%(ProjectReference.AdditionalProperties);$(WindGnmAssetProperty)=$(_WindGnmStage)</AdditionalProperties>
+            </ProjectReference>
+        </ItemGroup>
+    </Target>
+</Project>

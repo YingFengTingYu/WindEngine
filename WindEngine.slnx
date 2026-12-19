@@ -11,6 +11,7 @@
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D12/WindEngine.Graphics.Direct3D12.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D8/WindEngine.Graphics.Direct3D8.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj" />
+        <Project Path="src/graphics/WindEngine.Graphics.Gnm/WindEngine.Graphics.Gnm.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Gxm/WindEngine.Graphics.Gxm.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" />
         <Project Path="src/graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
@@ -30,6 +31,7 @@
         <Project Path="src/platforms/WindEngine.Platforms.MacCatalyst/WindEngine.Platforms.MacCatalyst.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.macOS/WindEngine.Platforms.macOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.OpenHarmony/WindEngine.Platforms.OpenHarmony.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.PS4/WindEngine.Platforms.PS4.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Switch.Homebrew/WindEngine.Platforms.Switch.Homebrew.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.tvOS/WindEngine.Platforms.tvOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.visionOS/WindEngine.Platforms.visionOS.csproj" />
@@ -77,6 +79,11 @@
     </Folder>
     <Folder Name="/Tests/">
         <Project Path="tests/WindEngine.PackStudio.Tests/WindEngine.PackStudio.Tests.csproj" />
+        <Project Path="tests/OpenOrbisGnm/OpenOrbisGnm.csproj" />
+        <Project Path="tests/OpenOrbisGnmEffects/OpenOrbisGnmEffects.csproj">
+            <Build Project="false" />
+        </Project>
+        <Project Path="tests/PS4Host/PS4Host.csproj" />
         <Project Path="tests/VitaGxm/VitaGxm.csproj" />
         <Project Path="tests/VitaHost/VitaHost.csproj" />
         <Project Path="tests/VitaShaders/VitaShaders.csproj" />

@@ -15,3 +15,5 @@ if ($LASTEXITCODE) { throw "Publish failed" }
 The project converts the supplied WindFX to GFX7 under `obj`. It tests five graphics programs, changes several uniforms within one frame, selects a named texture, switches two render targets and reads back 13 pixels. Each channel permits at most one unit of rounding. The recorded shadPS4 run matched all expected bytes exactly. It also waited for a VideoOut flip. No hardware test was performed.
 
 The compiler cache can be selected via `-p:WindGnmCompilerCache=C:\cache\gnm`. See the driver README for the supported shader profile and the two pinned host archives.
+
+To test the published driver, add `-p:WindGnmPackageVersion=<local-version>`, omit `-p:OpenOrbisFormat=Eboot` and pass `"$out/app/OpenOrbisGnmEffects.pkg"` to the runner. The [regression log](evidence/regression/guest.txt) records the sampled colors. The [runner result](evidence/regression/result.json) includes the package hash, guest status and emulator revision.

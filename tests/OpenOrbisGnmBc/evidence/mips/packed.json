@@ -1,0 +1,24 @@
+{
+  "emulator": "v.0.21.0",
+  "commit": "11557f2eb60b3b00712c8887c30852de7615d6df",
+  "emulatorSha256": "a2ed2e18ec5998d23b72a627815f42575c6cb40402e61b2be4641c3a638a4324",
+  "image": "eboot.bin",
+  "imageSha256": "178e547b0e8fe6e40b5de40c29ee716507faa7d2e3d8e43c17a38958da5f677f",
+  "readback": true,
+  "gameArguments": [
+    "--packed"
+  ],
+  "timeoutSeconds": 45,
+  "timedOut": false,
+  "hostExitCode": -2147483645,
+  "hostExitHex": "0x80000003",
+  "guestExitCode": 0,
+  "expectedGuestExitCode": 0,
+  "unexpectedCritical": 0,
+  "expectedMarkers": [
+    "GNM packed BC PASS 8 formats"
+  ],
+  "missingMarkers": [],
+  "passed": true,
+  "packageSha256": "ddbb6273cd44be3d31fafc2bc2c4bb86f860991c67cb5637bcb2dfa632e0c2f4"
+}

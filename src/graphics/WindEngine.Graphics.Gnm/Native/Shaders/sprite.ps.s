@@ -2,11 +2,15 @@
 ; v[0:1] carry the perspective-correct center interpolation coordinates.
 .text
 s_mov_b32 m0, s12
+; Derivatives require helpers for the uncovered pixels in each quad.
+s_mov_b64 s[14:15], exec
+s_wqm_b64 exec, exec
 v_interp_p1_f32 v2, v0, attr0.x
 v_interp_p1_f32 v3, v0, attr0.y
 v_interp_p2_f32 v2, v1, attr0.x
 v_interp_p2_f32 v3, v1, attr0.y
-image_sample_lz v[4:7], v[2:3], s[0:7], s[8:11] dmask:0xf
+image_sample v[4:7], v[2:3], s[0:7], s[8:11] dmask:0xf
+s_mov_b64 exec, s[14:15]
 v_interp_p1_f32 v8, v0, attr1.x
 v_interp_p1_f32 v9, v0, attr1.y
 v_interp_p1_f32 v10, v0, attr1.z

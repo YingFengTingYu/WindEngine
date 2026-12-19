@@ -4,11 +4,11 @@
 
 ## 使用
 
-安装 [SDK 和模板](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.2)。开发引擎时先备好 .NET 8、10、11 的引用包以及 .NET 11.0.101 SDK，然后安装社区工作负载。在 WindEngine 根目录的 PowerShell 7.3 以上终端中执行下列命令。示例中的 `$Sdk` 为安装目录。
+安装 [SDK 和模板](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.3)。开发引擎时先备好 .NET 8、10、11 的引用包以及 .NET 11.0.101 SDK，然后安装社区工作负载。在 WindEngine 根目录的 PowerShell 7.3 以上终端中执行下列命令。示例中的 `$Sdk` 为安装目录。
 
 ```powershell
 . "$Sdk/activate.ps1"
-$version = '0.1.0-dev.99.ps4.5'
+$version = '0.1.0-dev.99.ps4.6'
 ./build/pack-local.ps1 -Platforms PS4 -Version $version
 dotnet new openorbis -n GnmDemo -o artifacts/GnmDemo
 dotnet add artifacts/GnmDemo package WindEngine.Platforms.PS4 --version $version
@@ -47,23 +47,46 @@ dotnet publish artifacts/GnmDemo -c Release -o artifacts/GnmDemo-out
 
 ### 应用信息
 
-安装相同版本的 `WindEngine.Build` 后，在入口项目设置 `<WindEngineAppPlatform>ps4</WindEngineAppPlatform>`。构建工具将 `ApplicationTitle`、`ApplicationDisplayVersion` 的主次版本和 `WindEngineAppTitle` 传给 SDK。图标沿用现有的 `WindEngineAppIconSource` 或分层配置，合成 512 × 512 PNG。显式指定的 `OpenOrbisTitle`、`OpenOrbisVersion`、`OpenOrbisIcon` 优先。请为分发的应用指定稳定的 `OpenOrbisTitleId` 和 `OpenOrbisContentId`，参见 [SDK 打包设置](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/blob/v11.0.1-preview.2/workload/README.md#发布与运行)。
+安装相同版本的 `WindEngine.Build` 后，在入口项目设置 `<WindEngineAppPlatform>ps4</WindEngineAppPlatform>`。构建工具将 `ApplicationTitle`、`ApplicationDisplayVersion` 的主次版本和 `WindEngineAppTitle` 传给 SDK。图标沿用现有的 `WindEngineAppIconSource` 或分层配置，合成 512 × 512 PNG。显式指定的 `OpenOrbisTitle`、`OpenOrbisVersion`、`OpenOrbisIcon` 优先。请为分发的应用指定稳定的 `OpenOrbisTitleId` 和 `OpenOrbisContentId`，参见 [SDK 打包设置](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/blob/v11.0.1-preview.3/workload/README.md#发布与运行)。
 
 独立仓库引用本地包时，将 WindEngine 的 `artifacts/packages` 目录加入 NuGet 源。源码项目的原生源导入方式可参考 [PS4Host 测试](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/PS4Host)。
 
 ## 平台行为
 
-- 使用 [GNM 驱动](https://github.com/YingFengTingYu/WindEngine/tree/main/src/graphics/WindEngine.Graphics.Gnm)，固定全屏 1280 × 720 双缓冲。主线程负责绘制、轮询输入、提交和翻页。可配置逻辑分辨率。支持 2D 批绘、离屏纹理、局部上传、读回和有限的精灵 WindFX。其他图形后端会显式报错。
-- [手柄映射](https://github.com/YingFengTingYu/WindEngine/blob/main/src/platforms/WindEngine.Platforms.PS4/Input.md)使用已登录用户的标准手柄。模拟器验证了第一个虚拟手柄及合成输入，未验证物理手柄和四人同时接入。无触屏、鼠标、键盘或振动支持。系统状态只使用已核对的前缀。
-- 音频经 `SceAudioOut` 主端口提交 48 kHz、16 位立体声。测试中在真实混音结束后将输出静音，验证了直接音源、音乐总线、暂停、恢复、重新打开和关闭。未做听感测试。
-- 只读资源从 `/app0` 打开，应用数据默认使用 `/data/WindEngine`。应用应指定独立目录。小文件先写入同目录的暂存文件，刷盘再重命名。只验证模拟器可写挂载，不依赖系统 SaveData 服务。正式应用需自行确定挂载可用性和持久性。测试脚本使用独立配置目录。
-- 目前只验收离线场景。底层 SDK 对不支持的动态加载、安全随机、联网和部分文件操作返回明确错误。
+`PS4HostOptions` 默认使用全屏 1280 × 720、标准手柄、立体声音频和应用自己的 `/data` 目录。需要 1080p、系统存档或手柄输入文字时可以按需开启。
+
+```csharp
+var options = new PS4HostOptions
+{
+    OutputWidth = 1920, OutputHeight = 1080,
+    LogicalWidth = 1280, LogicalHeight = 720,
+    StorageDirectory = "/data/GnmDemo",
+    SaveDataSlot = "Profile1",
+    EnableSoftwareKeyboard = true
+};
+```
+
+- [GNM 驱动](https://github.com/YingFengTingYu/WindEngine/tree/main/src/graphics/WindEngine.Graphics.Gnm)提供 720p 和 1080p 两档全屏输出。逻辑尺寸独立设置。主线程负责绘制、轮询输入、提交和翻页。其他图形后端会显式报错。
+- [输入与手柄映射](https://github.com/YingFengTingYu/WindEngine/blob/main/src/platforms/WindEngine.Platforms.PS4/Input.md)支持四名登录用户和双马达指令。触摸板按下始终映射到 Back。触点、物理键盘、鼠标及手柄软件键盘分别通过 `MapTouchpadToScreen`、`EnableKeyboard`、`EnableMouse`、`EnableSoftwareKeyboard` 开启。模拟器可能记录软件键盘提交的文本，请勿输入密码。
+- 音频通过 `SceAudioOut` 主端口提交 48 kHz、16 位立体声。`MuteAudio` 在最终提交前清零，适合自动测试。`EnableAudio = false` 可完全关闭设备。
+- 启动及恢复时读取显示安全区和确认键配置。系统界面覆盖或切换至后台时，宿主会暂停游戏、停止振动、使音频静音并刷新设置，返回时等按键松开再恢复输入。可选的 `SystemEvent` 回调会接管进程级事件队列，每帧最多消费 16 个原始事件。回调期间才能使用事件数据，留空时应用可以自行读取队列。
+- 平台层依赖 SDK 的 `OpenOrbis.Bindings`。部分系统服务、键鼠、输入法和存档接口使用针对 [shadPS4 v.0.21.0](https://github.com/shadps4-emu/shadPS4/tree/11557f2eb60b3b00712c8887c30852de7615d6df) 核对的 `OpenOrbis.ShadPS4` 声明。真机 ABI 和实际行为均未验证。
+
+### 资源与存档
+
+资源从 `/app0` 只读打开。请为每个项目指定独立的绝对路径 `StorageDirectory`，默认值为 `/data/WindEngine`。未指定 `SaveDataSlot` 时，存档和设置仍在其 `userdata` 子目录。小文件先写入临时文件，刷盘后在同一挂载点内重命名。
+
+指定 `SaveDataSlot` 时，宿主把 `Storage.UserData` 和默认注册表放在初始登录用户的 `SceSaveData` 槽位。槽名限 1 至 31 个 ASCII 字母、数字、短横线或下划线。首次写入创建，`SaveDataBlocks` 默认 96，允许 96 至 32768，每块 32 KiB。已有槽保持原大小。每次读写串行挂载并卸载，读取不存在的存档返回 `null`，其他挂载错误会抛出异常。缓存和内容仍保存在 `StorageDirectory`。启用系统存档不会自动迁移旧文件。
+
+模拟器测试使用独立用户目录。通过 `run-shadps4.ps1 -ProfileSource 上一次运行的user目录` 可将存档复制到另一个新的测试配置。请保持 Title ID 和槽名一致。
 
 ## 验收
 
+在 WindEngine 旁检出与 SDK 版本匹配的 `NativeAOT_OpenOrbis`，供原生对照读取公开声明。运行脚本及精简日志见 [PS4Host 验收](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/PS4Host)。
+
 ```powershell
-./tests/PS4Host/test.ps1 -Sdk $Sdk
+./tests/PS4Host/test.ps1 -Sdk $Sdk -Port ../NativeAOT_OpenOrbis -StressSeconds 120
 ./tests/OpenOrbisGnm/test.ps1 -NegativeControl
 ```
 
-第一项先跑原生手柄和静音音频对照，再从 [PS4Host.pkg 的解包结果](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/PS4Host/evidence/pkg)检查 C# 输入、音频、主循环、存档和后台 GC。第二项对照原生和托管帧，验证 61 / 72 个采样、三次翻页以及关闭读回的失败用例。独立 WindFX 测试使用外部五遍着色器样本，详见 [OpenOrbisGnmEffects](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/OpenOrbisGnmEffects)。Flipside 的主机项目和回放工具见 [FlipsideReloaded](https://github.com/YingFengTingYu/FlipsideReloaded/tree/main/tests/Flipside.PS4.Replay)。
+第一项会先跑原生对照，再从同一份 `PS4Host.pkg` 验证输入、实际输出的非静音 PCM、显式暂停恢复、存档跨进程读取及 GC。第二项比较原生和托管图形结果。另见 [WindFX 测试](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/OpenOrbisGnmEffects)和 [Flipside 回放](https://github.com/YingFengTingYu/FlipsideReloaded/tree/main/tests/Flipside.PS4.Replay)。

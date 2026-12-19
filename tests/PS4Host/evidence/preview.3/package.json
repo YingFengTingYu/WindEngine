@@ -1,0 +1,20 @@
+{
+  "titleId": "WHST10001",
+  "contentId": "IV0000-WHST10001_00-WINDENGINEHOST01",
+  "version": "01.00",
+  "titles": {
+    "TITLE": "PS4Host"
+  },
+  "files": [
+    "eboot.bin",
+    "sce_sys/param.sfo",
+    "sce_sys/icon0.png",
+    "wind-assets/823e441f73a1b68e5fc2adc88e6478569368759373630f6a95f11765430d2e86.bundle",
+    "wind-assets/d359c2468ccb60d39b97013a3a445f1e28862523c99c31803edcad4b1d2c36c8.bundle",
+    "wind-assets/engine.catalog"
+  ],
+  "ebootSha256": "e016a6519d9604619ac596733252f94036919a0e6ba730957d861ebc4ec5f77e",
+  "iconSha256": "8afaa150fa44f0091ae8d4f7973cc35ede602d696fb1b61087530cf5e7440238",
+  "pkgSha256": "d26441ae9f93d7b93e82859b01fa12c984be0e94b156f0b39fca2ba10772b640",
+  "checks": 28
+}

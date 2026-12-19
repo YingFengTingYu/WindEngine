@@ -26,6 +26,9 @@ if ($Emulator) { $run.Emulator = $Emulator }
 & "$PSScriptRoot/build.ps1" -Out "$Output/control-build"
 $run.Eboot = "$Output/control-build/eboot.bin"
 & $runner @run -Output "$Output/control" -Readback -Expect 'GNM BC PASS 8 formats 56 samples 1 flip'
+& $runner @run -Output "$Output/mips" -Readback -GameArguments '--mips' -Expect 'GNM mips PASS 9 formats 70 samples 1920x1080'
+Copy-Item -LiteralPath "$Output/mips/result.json" -Destination "$logs/mips-control.json"
+Copy-Item -LiteralPath "$Output/mips/guest.log" -Destination "$logs/mips-control.log"
 Copy-Item -LiteralPath "$Output/control-build/readelf.txt" -Destination "$logs/control-readelf.txt"
 Copy-Item -LiteralPath "$Output/control/result.json" -Destination "$logs/control.json"
 Copy-Item -LiteralPath "$Output/control/guest.log" -Destination "$logs/control.log"
@@ -78,6 +81,7 @@ if ($NegativeControl) {
     exact = $exact
     formats = $counts
     rgba8Sha256 = (Get-FileHash -LiteralPath "$Output/control/user/data/gnm-bc.rgba").Hash.ToLowerInvariant()
+    mipsRgba8Sha256 = (Get-FileHash -LiteralPath "$Output/mips/user/data/gnm-mips.rgba").Hash.ToLowerInvariant()
     negativeControl = [bool]$NegativeControl
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$logs/control-summary.json"
 Write-Host "GNM BC native control passed $($samples.Count) samples ($exact exact)."

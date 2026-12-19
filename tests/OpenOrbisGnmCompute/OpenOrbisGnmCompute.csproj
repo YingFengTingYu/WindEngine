@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0-openorbis</TargetFramework>
+        <GnmRoot>$(MSBuildProjectDirectory)/../../src/graphics/WindEngine.Graphics.Gnm</GnmRoot>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(GnmRoot)/WindEngine.Graphics.Gnm.csproj" Condition="'$(WindGnmPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Graphics.Gnm" Version="$(WindGnmPackageVersion)" Condition="'$(WindGnmPackageVersion)' != ''" />
+        <Compile Include="../RenderEffectBlend/ComputeReadback.cs" Link="ComputeReadback.cs" />
+        <ComputeFixture Include="../RenderEffectBlend/Compute.windfx;../../samples/ComputeShader/shaders/Contours.windfx" />
+    </ItemGroup>
+    <Import Project="$(GnmRoot)/buildTransitive/WindEngine.Graphics.Gnm.targets" Condition="'$(WindGnmPackageVersion)' == ''" />
+    <Target Name="CompileGnmComputeFixtures" BeforeTargets="AssignTargetPaths">
+        <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(_WindGnmDriverRoot)/tools/gnm/compile.ps1&quot; -Source &quot;%(ComputeFixture.FullPath)&quot; -OutputFile &quot;$(IntermediateOutputPath)%(ComputeFixture.Filename).windfx&quot; -Cache &quot;$(WindGnmCompilerCache)&quot;" />
+        <ItemGroup>
+            <EmbeddedResource Include="$(IntermediateOutputPath)Compute.windfx" LogicalName="Compute.windfx" />
+            <EmbeddedResource Include="$(IntermediateOutputPath)Contours.windfx" LogicalName="Contours.windfx" />
+            <FileWrites Include="$(IntermediateOutputPath)Compute.windfx;$(IntermediateOutputPath)Contours.windfx" />
+        </ItemGroup>
+    </Target>
+</Project>

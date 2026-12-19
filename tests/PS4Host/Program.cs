@@ -7,6 +7,20 @@ using WindEngine.Platforms.PS4;
 
 try
 {
+    if (args.Length > 0)
+    {
+        switch (args[0])
+        {
+            case "multi": MultiplayerChecks.Run(); break;
+            case "ime": ImeChecks.Run(); break;
+            case "mouse": case "keyboard": HidChecks.Run(args[0] == "mouse"); break;
+            case "save": case "restore": SaveChecks.Run(args[0] == "restore"); break;
+            case "tone": AudioChecks.PlayStereo(); break;
+            case "stress": StressChecks.Run(int.Parse(args[1])); break;
+            default: throw new ArgumentException("Unknown PS4Host probe.");
+        }
+        return 0;
+    }
     int input = PadChecks.Run();
     if (input != 0) throw new Exception($"Controller test failed with {input}");
     int audio = AudioChecks.Run();
@@ -29,6 +43,18 @@ try
     {
         if (!host.IsRenderThread || !host.IsFullScreen || host.DisplayWidth != 1280 || host.DisplayHeight != 720)
             throw new Exception("Display contract mismatch");
+        var app = (Probe)host.Application;
+        if (!PS4System.Poll(out int pending) || pending != 0 ||
+            PS4System.TryReceive((_, _) => throw new Exception("Unexpected system event.")) ||
+            PS4System.SafeArea(1280, 720) != default || PS4System.Insets(1280, 720, .9f) != new WindEngine.UI.Geometry.UiThickness(64, 36))
+            throw new Exception("Unexpected status, safe area or queued events.");
+        Console.WriteLine("PS4HOST empty event queue, safe area and synthetic 90% insets PASS");
+        host.ApplyActivity(false);
+        host.ApplyActivity(false);
+        if (app.IsActive || app.Changes != 1 || app.Tick(TimeSpan.Zero)) throw new Exception("Suspend failed");
+        host.ApplyActivity(true);
+        if (!app.IsActive || app.Changes != 2) throw new Exception("Resume failed");
+        Console.WriteLine("PS4HOST simulated suspend, duplicate status and resume PASS");
         host.Run();
         if (drawn < 10 || host.AudioFramesSubmitted < 512) throw new Exception("No video or audio progress");
         Console.WriteLine($"PS4HOST frames={drawn} audio={host.AudioFramesSubmitted}");
@@ -52,6 +78,8 @@ sealed class Probe(AppHostServices services, string root) : Application(services
 {
     private int frames;
     private Task<int> worker;
+    internal int Changes { get; private set; }
+    protected override void OnActiveChanged(bool active) => Changes++;
 
     protected override void OnInitialize()
     {

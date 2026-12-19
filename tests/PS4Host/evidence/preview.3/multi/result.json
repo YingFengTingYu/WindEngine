@@ -1,0 +1,30 @@
+{
+  "emulator": "v.0.21.0",
+  "commit": "11557f2eb60b3b00712c8887c30852de7615d6df",
+  "emulatorSha256": "a2ed2e18ec5998d23b72a627815f42575c6cb40402e61b2be4641c3a638a4324",
+  "image": "eboot.bin",
+  "imageSha256": "ca7572b709fe2e8fac14745a1311abf79b7e7305b9bad6b800eb96559280b80a",
+  "readback": false,
+  "gameArguments": [],
+  "timeoutSeconds": 45,
+  "timedOut": false,
+  "hostExitCode": -2147483645,
+  "hostExitHex": "0x80000003",
+  "guestExitCode": 0,
+  "expectedGuestExitCode": 0,
+  "unexpectedCritical": 0,
+  "expectedMarkers": [
+    "MULTI PASS exit=0"
+  ],
+  "missingMarkers": [],
+  "passed": true,
+  "inputBindings": [
+    "cross:1 = n",
+    "circle:2 = b",
+    "square:3 = v",
+    "triangle:4 = c",
+    "touchpad_center:1 = space",
+    "touchpad_left:3 = l"
+  ],
+  "processStarted": true
+}

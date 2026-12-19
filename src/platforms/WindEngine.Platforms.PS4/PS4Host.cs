@@ -13,10 +13,30 @@ public sealed record PS4HostOptions
     public GraphicsBackend GraphicsBackend { get; init; } = GraphicsBackend.Auto;
     public int LogicalWidth { get; init; } = 1280;
     public int LogicalHeight { get; init; } = 720;
+    /// <summary>Use 1280 × 720 or 1920 × 1080 for the VideoOut buffers.</summary>
+    public int OutputWidth { get; init; } = 1280;
+    public int OutputHeight { get; init; } = 720;
     public string StorageDirectory { get; init; } = "/data/WindEngine";
+    /// <summary>Opt in to the initial user's SceSaveData slot for user data and settings.
+    /// Null preserves existing StorageDirectory saves. Cache and content stay outside the slot.</summary>
+    public string SaveDataSlot { get; init; }
+    /// <summary>Size in 32 KiB blocks when creating a new slot. Existing slots retain their size.</summary>
+    public int SaveDataBlocks { get; init; } = 96;
+    /// <summary>Route controller touchpad contacts to the application's touch input.
+    /// The touchpad click remains the Back button independently.</summary>
+    public bool MapTouchpadToScreen { get; init; }
+    /// <summary>Read HID key snapshots and US-layout text. Requires native keyboard mode in shadPS4.</summary>
+    public bool EnableKeyboard { get; init; }
+    /// <summary>Open the system editor for controller text entry. Secure fields require a physical keyboard.</summary>
+    public bool EnableSoftwareKeyboard { get; init; }
+    /// <summary>Read a merged relative mouse. Requires native mouse mode in shadPS4.</summary>
+    public bool EnableMouse { get; init; }
     public bool EnableAudio { get; init; } = true;
     /// <summary>Mix normally and silence the output just before submission.</summary>
     public bool MuteAudio { get; init; }
+    /// <summary>Opt in to consuming the process-wide SceSystemService queue on the application thread.
+    /// Leave null when another event reader owns the queue.</summary>
+    public PS4SystemEventHandler SystemEvent { get; init; }
     /// <summary>Runs on the render thread after EndFrame and before the VideoOut flip.</summary>
     public Action<GnmGraphicsDriver> BeforePresent { get; init; }
 }
@@ -27,6 +47,7 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
     private readonly AppLoop loop = new();
     private readonly AutoResetEvent wake = new(false);
     private readonly PS4InputSource input;
+    private readonly PS4SaveData saveData;
     private readonly PS4AudioDevice audio;
     private readonly SoftwareCursor cursor;
     private bool started, disposed;
@@ -61,15 +82,18 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
 
             string root = Path.GetFullPath(Options.StorageDirectory);
             Directory.CreateDirectory(root);
-            var user = new PS4UserData(root);
+            input = new PS4InputSource(Options);
+            if (Options.SaveDataSlot != null)
+                saveData = new PS4SaveData(Options.SaveDataSlot, Options.SaveDataBlocks);
+            GameUserData user = saveData is null ? new PS4UserData(root) : saveData;
             registry ??= new UserDataRegistry(user);
             var storage = new GameStorage(user, Path.Combine(root, "cache"), Path.Combine(root, "content"));
             loop.SetWakeCallback(() => wake.Set());
-            input = new PS4InputSource();
-            Graphics = new GnmGraphicsDriver();
+            Graphics = new GnmGraphicsDriver(Options.OutputWidth, Options.OutputHeight);
             if (Options.EnableAudio) audio = new PS4AudioDevice(Options.MuteAudio);
             Application = AppHostServices.Create(create, new(Graphics, input, registry,
-                request => cursor?.Set(request), Audio: audio, MusicDecoders: musicDecoders, Loop: loop)
+                request => cursor?.Set(request), TextInput: input.TextInput,
+                Audio: audio, MusicDecoders: musicDecoders, Loop: loop)
             {
                 Storage = storage,
                 OpenResourceFile = OpenAsset,
@@ -78,7 +102,8 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
             });
             Application.UI.Services.SwapConfirmAndBack = PS4System.CircleConfirms;
             cursor = new SoftwareCursor(Application.Render);
-            Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight);
+            Application.Resize(BackBufferWidth, BackBufferHeight, Options.LogicalWidth, Options.LogicalHeight,
+                PS4System.SafeArea(BackBufferWidth, BackBufferHeight));
             Application.Cursor.Refresh();
             Application.Initialize();
         }
@@ -98,29 +123,70 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
         return File.OpenRead("/app0/" + relative);
     }
 
+    internal void ApplyActivity(bool active)
+    {
+        loop.VerifyAccess();
+        if (active == Application.IsActive) return;
+        audio?.SetActive(active);
+        if (!active) input.SuppressUntilReleased();
+        // Application.SetActive already resets the input dispatcher and its gesture history.
+        Application.SetActive(active);
+        if (Application.IsDisposed) return;
+        if (active) RefreshDisplaySettings();
+        else if (!Application.Registry.Flush()) throw new IOException("Could not flush settings on suspend.");
+    }
+
+    private void RefreshDisplaySettings()
+    {
+        Application.UI.Services.SwapConfirmAndBack = PS4System.CircleConfirms;
+        Application.SetSafeAreaInsets(PS4System.SafeArea(BackBufferWidth, BackBufferHeight));
+    }
+
+    private void ReceiveEvent(int type, ReadOnlySpan<byte> parameters)
+    {
+        using var scope = loop.Enter();
+        if (type is PS4System.OnResume or PS4System.DisplaySafeAreaUpdate) RefreshDisplaySettings();
+        if (!disposed && !Application.IsDisposed) Options.SystemEvent(type, parameters);
+    }
+
+    private void RepeatKey(WindEngine.Input.KeyCode key) => Application.UI.HandleKeyDown(key);
+
     public void Run()
     {
         loop.VerifyAccess();
         ObjectDisposedException.ThrowIf(disposed, this);
         if (started) throw new InvalidOperationException("Host already used.");
         started = true;
+        PS4SystemEventHandler receive = Options.SystemEvent != null ? ReceiveEvent : null;
         long previous = Stopwatch.GetTimestamp();
         while (!disposed && !Application.IsDisposed && !Application.ExitRequested)
         {
-            bool active = PS4System.IsActive;
+            bool active = PS4System.Poll(out int events);
+            if (receive != null)
+            {
+                for (int i = 0; i < Math.Min(events, 16); ++i)
+                    if (!PS4System.TryReceive(receive) || disposed || Application.IsDisposed || Application.ExitRequested) break;
+                if (disposed || Application.IsDisposed || Application.ExitRequested) break;
+            }
             if (active != Application.IsActive)
             {
-                audio?.SetActive(active);
-                Application.SetActive(active);
-                Application.Input.Reset();
-                if (active) Application.UI.Services.SwapConfirmAndBack = PS4System.CircleConfirms;
-                else Application.Registry.Flush();
+                ApplyActivity(active);
+                if (disposed || Application.IsDisposed || Application.ExitRequested) break;
                 previous = Stopwatch.GetTimestamp();
             }
+            if (active) input.Update();
             long now = Stopwatch.GetTimestamp();
             bool drawn = Application.Tick(Stopwatch.GetElapsedTime(previous, now));
             previous = now;
             if (Application.IsDisposed) break;
+            if (active && !Application.ExitRequested && input.TextInput is { Enabled: true } keys)
+            {
+                using var scope = loop.Enter();
+                bool editing = keys.Editing;
+                keys.PumpText(RepeatKey);
+                if (editing != keys.Editing && !disposed) input.SuppressUntilReleased();
+            }
+            if (disposed || Application.IsDisposed) break;
             if (drawn)
             {
                 var point = input.GetMouseState().Position;
@@ -151,6 +217,7 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
         cleanup.Dispose(loop);
         cleanup.Dispose(wake);
         cleanup.Dispose(audio);
+        cleanup.Dispose(saveData);
         cleanup.Dispose(input);
         cleanup.Dispose(Graphics);
         cleanup.ThrowIfFailed("PS4 host cleanup failed.");

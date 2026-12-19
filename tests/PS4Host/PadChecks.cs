@@ -52,7 +52,7 @@ internal static unsafe class PadChecks
         Console.WriteLine($"PAD C# {RuntimeInformation.RuntimeIdentifier} page={Environment.SystemPageSize}");
         if (RuntimeInformation.RuntimeIdentifier != "openorbis-x64" || Environment.SystemPageSize != 16384)
             return 10;
-        if (!VerifyMapping()) return 1;
+        if (!VerifyMapping() || !VerifyTouchpad()) return 1;
         Console.WriteLine("PAD C# synthetic button, stick, trigger, disconnected and intercepted reports passed");
         for (int pass = 0; pass < 2; ++pass)
         {
@@ -61,23 +61,70 @@ internal static unsafe class PadChecks
             if (input.MaximumTouchCount != 0 || input.GetTouchState().Count != 0 ||
                 input.GetKeyboardState() != InputKeyboardState.Empty || input.GetMouseState().AnyButtonPressed ||
                 input.SupportsGamepadVibration) return 2;
+            source.Update();
             InputGamePadFrame frame = input.GetGamePads();
             int user = frame[0].DeviceId;
             for (int i = 0; i < 8; ++i)
             {
+                source.Update();
                 frame = input.GetGamePads();
                 var state = frame[0];
                 if (!state.IsConnected || state.IsKeyboard || state.DeviceId != user || user < 0 ||
                     state.Type != InputGamePadType.PlayStation) return 3;
                 var caps = input.GetGamepadCapabilities(state);
                 if (!caps.IsConnected || caps.Axes != GamepadAxes.All ||
-                    caps.Buttons != (Buttons)0xf3ff || caps.Rumble != GamepadRumble.None) return 4;
+                    caps.Buttons != (Buttons)0xf3ff || caps.Rumble != GamepadRumble.DualMotor) return 4;
                 if (i == 7)
                     Console.WriteLine($"PAD C# pass={pass + 1} user={user} buttons=0x{(int)state.Buttons:x4} L={state.LeftStick.X},{state.LeftStick.Y} R={state.RightStick.X},{state.RightStick.Y} L2={state.LeftTrigger} R2={state.RightTrigger}");
             }
+            if (!input.SupportsGamepadVibration || PS4InputSource.Level(.5f) != 128 ||
+                input.SetGamepadVibration(-1, .1f, .2f, TimeSpan.FromMilliseconds(10))) return 5;
+            if (!input.SetGamepadVibration(user, .2f, .1f, TimeSpan.FromMilliseconds(160)) ||
+                !source.IsVibrating(user)) return 6;
+            Thread.Sleep(60);
+            if (!input.SetGamepadVibration(user, .1f, .2f, TimeSpan.FromMilliseconds(240))) return 7;
+            Thread.Sleep(140);
+            if (!source.IsVibrating(user)) return 8;
+            long deadline = Environment.TickCount64 + 2000;
+            while (source.IsVibrating(user) && Environment.TickCount64 < deadline) Thread.Sleep(5);
+            if (source.IsVibrating(user)) return 9;
+            if (!input.SetGamepadVibration(user, .2f, .1f, TimeSpan.FromMilliseconds(500))) return 11;
+            source.SuppressUntilReleased();
+            if (source.IsVibrating(user) || input.GetGamePads()[0].IsConnected) return 12;
         }
+        Console.WriteLine("PAD C# touch IDs and motor replace, timed stop and suspend PASS");
         Console.WriteLine("PAD C# WindEngine IInputSource open, poll, close and reopen passed");
         Console.WriteLine("PAD C# PASS exit=0");
         return 0;
+    }
+
+    private static bool VerifyTouchpad()
+    {
+        var panel = new PS4Touchpad(1280, 720);
+        OpenOrbis.OrbisPadTouchData sample = default;
+        sample.fingers = 2;
+        sample.touch[0] = new() { finger = 7, x = 960, y = 471 };
+        sample.touch[1] = new() { finger = 8, x = 1920, y = 942 };
+        panel.Update(0, sample, 1920, 942);
+        panel.Update(1, sample, 1920, 942);
+        if (panel.Events.Count != 4 || panel.Events[0].Position != new InputPoint(640, 360) ||
+            panel.Events[1].Position != new InputPoint(1279, 719) ||
+            panel.Events[0].Id == panel.Events[2].Id || panel.Events[1].Id == panel.Events[3].Id) return false;
+        panel.BeginFrame();
+        (sample.touch[0], sample.touch[1]) = (sample.touch[1], sample.touch[0]);
+        sample.touch[1].x = 480;
+        panel.Update(0, sample, 1920, 942);
+        if (panel.Events.Count != 1 || panel.Events[0] is not
+            { Id: 7, State: InputTouchState.Moved, HasPreviousPosition: true, PreviousPosition.X: 640, Position.X: 320 }) return false;
+        panel.BeginFrame();
+        sample.fingers = 1;
+        panel.Update(0, sample, 1920, 942);
+        panel.Cancel(1);
+        if (panel.Events.Count != 3 || panel.Events[0].State != InputTouchState.Released ||
+            panel.Events[1].State != InputTouchState.Invalid || panel.Events[2].State != InputTouchState.Invalid) return false;
+        panel.BeginFrame();
+        sample.fingers = 3;
+        panel.Update(0, sample, 1920, 942);
+        return panel.Events.Count == 1 && panel.Events[0].State == InputTouchState.Invalid;
     }
 }

@@ -13,12 +13,48 @@ internal sealed unsafe class PS4InputSource : IInputSource, IDisposable
 {
     private const int UserNotLoggedIn = unchecked((int)0x809b0081);
 
-    private readonly record struct Port(int User, int Handle, bool Owned);
-    private readonly Port?[] ports = new Port?[InputGamePadFrame.Capacity];
+    private const uint Intercepted = 0x80000000;
+    private sealed class Port
+    {
+        internal readonly int User, Handle;
+        internal readonly bool Owned;
+        internal readonly GamepadVibrationTimer Vibration;
+        internal bool Suppress, Active;
+        internal volatile bool Vibrating;
+        internal ushort TouchWidth, TouchHeight;
+
+        internal Port(int user, int handle, bool owned)
+        {
+            User = user;
+            Handle = handle;
+            Owned = owned;
+            Vibration = new(SetMotors);
+        }
+
+        private bool SetMotors(int user, float low, float high)
+        {
+            OrbisPadVibeParam motors = new() { lgMotor = Level(low), smMotor = Level(high) };
+            if (user != User || scePadSetVibration(Handle, &motors) < 0) return false;
+            Vibrating = motors.lgMotor != 0 || motors.smMotor != 0;
+            return true;
+        }
+
+        internal void Suspend()
+        {
+            Active = false;
+            Suppress = true;
+            Vibration.SetVibration(User, 0, 0, TimeSpan.Zero);
+        }
+    }
+
+    private readonly Port[] ports = new Port[InputGamePadFrame.Capacity];
     private readonly bool ownsUserService;
+    private readonly PS4Touchpad touchpad;
+    private readonly PS4Hid hid;
+    private InputGamePadFrame frame;
     private bool disposed;
 
-    internal PS4InputSource()
+    internal PS4InputSource(PS4HostOptions options = null)
     {
         int status = sceUserServiceInitialize(null);
         if (status != ORBIS_USER_SERVICE_ERROR_ALREADY_INITIALIZED)
@@ -26,35 +62,87 @@ internal sealed unsafe class PS4InputSource : IInputSource, IDisposable
             Check(status, nameof(sceUserServiceInitialize));
             ownsUserService = true;
         }
-        status = scePadInit();
-        if (status < 0 && ownsUserService) sceUserServiceTerminate();
-        Check(status, nameof(scePadInit));
+        try
+        {
+            Check(scePadInit(), nameof(scePadInit));
+            if (options?.MapTouchpadToScreen == true) touchpad = new(options.OutputWidth, options.OutputHeight);
+            if (options is { EnableKeyboard: true } or { EnableMouse: true } or { EnableSoftwareKeyboard: true })
+                hid = new(options);
+        }
+        catch (Exception failure)
+        {
+            throw DisposalBatch.Preserve(failure, Dispose);
+        }
     }
 
-    public int? MaximumTouchCount => 0;
-    public InputKeyboardState GetKeyboardState() => InputKeyboardState.Empty;
-    public InputMouseState GetMouseState() => new(new(-1, -1), default, default, 0);
-    public IReadOnlyList<InputTouch> GetTouchState() => Array.Empty<InputTouch>();
+    internal PS4Keyboard TextInput => hid?.Keyboard;
+    public int? MaximumTouchCount => touchpad == null ? 0 : ports.Length * ORBIS_PAD_MAX_TOUCH_NUM;
+    public InputKeyboardState GetKeyboardState() => TextInput?.State ?? InputKeyboardState.Empty;
+    public InputMouseState GetMouseState() => hid?.Mouse ?? new(new(-1, -1), default, default, 0);
+    public bool TryDequeueMouseState(out InputMouseState state)
+    {
+        state = default;
+        return hid != null && hid.TryDequeue(out state);
+    }
+    public IReadOnlyList<InputTouch> GetTouchState() => touchpad != null ? touchpad.Events : Array.Empty<InputTouch>();
+    public InputGamePadFrame GetGamePads() => frame;
+    public bool SupportsGamepadVibration => Array.Exists(ports, static port => port is { Active: true });
     public GamepadCapabilities GetGamepadCapabilities(InputGamePadState state) =>
         state.IsConnected && !state.IsKeyboard
-            ? new(true, "PS4 controller", GamepadRumble.None, DecodeButtons(uint.MaxValue), GamepadAxes.All)
+            ? new(true, "PS4 controller", Find(state.DeviceId) is { Active: true } ? GamepadRumble.DualMotor : GamepadRumble.None,
+                DecodeButtons(uint.MaxValue), GamepadAxes.All)
             : default;
 
-    public InputGamePadFrame GetGamePads()
+    internal static byte Level(float strength) => (byte)MathF.Round(Math.Clamp(strength, 0, 1) * 255);
+
+    private Port Find(int user)
+    {
+        foreach (var port in ports)
+            if (port != null && port.User == user) return port;
+        return null;
+    }
+
+    internal bool IsVibrating(int deviceId) => Find(deviceId)?.Vibrating == true;
+
+    public bool SetGamepadVibration(int deviceId, float leftMotor, float rightMotor, TimeSpan duration)
+    {
+        if (!float.IsFinite(leftMotor) || !float.IsFinite(rightMotor)) return false;
+        return Find(deviceId) is { Active: true } port &&
+            port.Vibration.SetVibration(deviceId, leftMotor, rightMotor, duration);
+    }
+
+    public void DiscardPendingInput()
+    {
+        touchpad?.Reset();
+        hid?.Discard();
+    }
+
+    internal void SuppressUntilReleased()
+    {
+        frame = default;
+        foreach (var port in ports) port?.Suspend();
+        hid?.Suspend();
+        touchpad?.Reset();
+    }
+
+    internal void Update()
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         OrbisUserServiceLoginUserIdList users = default;
         Check(sceUserServiceGetLoginUserIdList(&users), nameof(sceUserServiceGetLoginUserIdList));
+        touchpad?.BeginFrame();
+        int firstUser = -1;
         // Retire old slots first. A user may move to a different index on logout.
         for (int i = 0; i < ports.Length; ++i)
             if (ports[i] is Port previous && previous.User != users.userId[i])
                 Check(Close(i), nameof(scePadClose));
 
-        InputGamePadFrame frame = default;
+        frame = default;
         for (int i = 0; i < ports.Length; ++i)
         {
             int user = users.userId[i];
             if (user < 0) continue;
+            if (firstUser < 0) firstUser = user;
             if (ports[i] is not Port port)
             {
                 int handle = scePadOpen(user, ORBIS_PAD_PORT_TYPE_STANDARD, 0, null);
@@ -68,10 +156,15 @@ internal sealed unsafe class PS4InputSource : IInputSource, IDisposable
 
             OrbisPadData sample = default;
             int result = scePadReadState(port.Handle, &sample);
-            if (result == ORBIS_PAD_ERROR_DEVICE_NOT_CONNECTED) continue;
+            if (result == ORBIS_PAD_ERROR_DEVICE_NOT_CONNECTED)
+            {
+                port.Suspend();
+                touchpad?.Cancel(i);
+                continue;
+            }
             if (result is ORBIS_PAD_ERROR_INVALID_HANDLE or ORBIS_PAD_ERROR_DEVICE_NO_HANDLE)
             {
-                ports[i] = null;
+                Close(i, invalid: true);
                 continue;
             }
             if (result == UserNotLoggedIn)
@@ -80,16 +173,60 @@ internal sealed unsafe class PS4InputSource : IInputSource, IDisposable
                 continue;
             }
             Check(result, nameof(scePadReadState));
+            if (TextInput?.Editing == true)
+            {
+                sample.buttons = Intercepted;
+                if (port.Active) port.Suspend();
+                port.Suppress = true;
+                frame[i] = Decode(user, sample);
+                touchpad?.Cancel(i);
+                continue;
+            }
             frame[i] = Decode(user, sample);
+            if (sample.connected == 0 || (sample.buttons & Intercepted) != 0)
+            {
+                port.Suspend();
+                touchpad?.Cancel(i);
+                continue;
+            }
+            if (port.Suppress)
+            {
+                var input = frame[i];
+                if (input.Buttons != Buttons.None || sample.touch.fingers != 0 || input.LeftTrigger > .05f ||
+                    input.RightTrigger > .05f || !Centered(input.LeftStick) || !Centered(input.RightStick))
+                {
+                    frame[i] = new InputGamePadState(user, Buttons.None, default) { Type = InputGamePadType.PlayStation };
+                    continue;
+                }
+                port.Suppress = false;
+            }
+            // OPTIONS reopens a dismissed editor without sending the same press to the game.
+            if (user == firstUser && TextInput is { CanRequest: true } keys && (frame[i].Buttons & Buttons.Start) != 0)
+            {
+                ((ISoftwareKeyboardHandler)keys).RequestSoftwareKeyboard(false);
+                frame[i] = frame[i] with { Buttons = frame[i].Buttons & ~Buttons.Start };
+            }
+            if (!port.Active && touchpad != null)
+            {
+                OrbisPadInformation info = default;
+                int query = scePadGetControllerInformation(port.Handle, &info);
+                if (query == ORBIS_PAD_ERROR_DEVICE_NOT_CONNECTED) continue;
+                Check(query, nameof(scePadGetControllerInformation));
+                port.TouchWidth = info.touchResolutionX;
+                port.TouchHeight = info.touchResolutionY;
+            }
+            port.Active = true;
+            touchpad?.Update(i, sample.touch, port.TouchWidth, port.TouchHeight);
         }
-        return frame;
+        hid?.Update(firstUser);
+
+        static bool Centered(InputPoint value) => Math.Abs(value.X) <= .2f && Math.Abs(value.Y) <= .2f;
     }
 
     internal static InputGamePadState Decode(int user, in OrbisPadData sample)
     {
         if (sample.connected == 0) return default;
-        const uint intercepted = 0x80000000;
-        if ((sample.buttons & intercepted) != 0)
+        if ((sample.buttons & Intercepted) != 0)
             return new InputGamePadState(user, Buttons.None, default) { Type = InputGamePadType.PlayStation };
         return new InputGamePadState(user, DecodeButtons(sample.buttons),
             new(Axis(sample.leftStick.x), -Axis(sample.leftStick.y)), sample.analogButtons.l2 / 255f, sample.analogButtons.r2 / 255f,
@@ -119,11 +256,14 @@ internal sealed unsafe class PS4InputSource : IInputSource, IDisposable
         return buttons;
     }
 
-    private int Close(int index)
+    private int Close(int index, bool invalid = false)
     {
         if (ports[index] is not Port port) return 0;
         ports[index] = null;
-        if (!port.Owned) return 0;
+        touchpad?.Cancel(index);
+        // Synchronize with any delayed stop before releasing the native handle.
+        port.Vibration.Dispose();
+        if (invalid || !port.Owned) return 0;
         int status = scePadClose(port.Handle);
         return status == ORBIS_PAD_ERROR_INVALID_HANDLE ? 0 : status;
     }
@@ -132,11 +272,16 @@ internal sealed unsafe class PS4InputSource : IInputSource, IDisposable
     {
         if (disposed) return;
         disposed = true;
-        int error = 0;
-        for (int i = 0; i < ports.Length; ++i) error = Math.Min(error, Close(i));
-        int status = ownsUserService ? sceUserServiceTerminate() : 0;
-        Check(error, nameof(scePadClose));
-        Check(status, nameof(sceUserServiceTerminate));
+        frame = default;
+        DisposalBatch cleanup = new();
+        cleanup.Dispose(hid);
+        for (int i = 0; i < ports.Length; ++i)
+        {
+            int slot = i;
+            cleanup.Run(() => Check(Close(slot), nameof(scePadClose)));
+        }
+        if (ownsUserService) cleanup.Run(() => Check(sceUserServiceTerminate(), nameof(sceUserServiceTerminate)));
+        cleanup.ThrowIfFailed("PS4 input cleanup failed.");
     }
 
     private static void Check(int status, string operation)

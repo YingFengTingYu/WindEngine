@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Out,
+    [string]$Probe = "$PSScriptRoot/probe.c",
     [string]$Toolchain = $env:OO_PS4_TOOLCHAIN,
     [string]$Native = "$PSScriptRoot/../../../src/graphics/WindEngine.Graphics.Gnm/Native"
 )
@@ -15,7 +16,7 @@ $src = (Resolve-Path -LiteralPath $Native).Path
 $flags = @('--target=x86_64-ps4-elf', '-march=x86-64-v2', '-fPIC', '-O2',
            '-Wall', '-Wextra', '-Werror', '-std=c11', '-isysroot', $Toolchain, '-isystem', "$Toolchain/include", "-I$src")
 clang @flags -c "$src/wind_gnm.c" -o "$Out/wind_gnm.o"
-clang @flags -c "$PSScriptRoot/probe.c" -o "$Out/probe.o"
+clang @flags -c $Probe -o "$Out/probe.o"
 llvm-ar rcs "$Out/libwind_gnm.a" "$Out/wind_gnm.o"
 ld.lld -m elf_x86_64 -pie --script "$Toolchain/link.x" --eh-frame-hdr -L $lib -o "$Out/probe.elf" "$Out/probe.o" "$Out/libwind_gnm.a" -lc -lkernel -lSceGnmDriver -lSceVideoOut "$lib/crt1.o" "$lib/crti.o" "$lib/crtn.o"
 # create-fself embeds its input name in the module metadata.

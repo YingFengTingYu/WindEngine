@@ -1,0 +1,2 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] SAVE C# restore=False system slot, overwrite, UTF-8, background files and separate cache PASS
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] SAVE PASS exit=0

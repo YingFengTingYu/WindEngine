@@ -1,0 +1,4 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] HID WAIT press
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] HID WAIT release
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] HID keyboard B, N, committed text and release
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] HID PASS exit=0

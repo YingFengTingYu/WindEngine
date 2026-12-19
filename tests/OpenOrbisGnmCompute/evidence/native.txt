@@ -1,0 +1,4 @@
+GNM compute dispatching
+GNM compute buffers first=4 last=516 guard=130
+GNM compute pixels left=ff0000ff right=ff00ff00
+GNM compute PASS

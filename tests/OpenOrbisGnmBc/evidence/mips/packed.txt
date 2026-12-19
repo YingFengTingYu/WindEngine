@@ -1,0 +1,9 @@
+GNM packed BC bc1 mips=4 expected=ffffffff actual=ffffffff
+GNM packed BC bc2 mips=4 expected=ffffffff actual=ffffffff
+GNM packed BC bc3 mips=4 expected=ffffffff actual=ffffffff
+GNM packed BC bc4 mips=4 expected=ff0000ff actual=ff0000ff
+GNM packed BC bc5 mips=4 expected=ff00ffff actual=ff00ffff
+GNM packed BC bc6h-ufloat mips=4 expected=ff80ff40 actual=ff80ff40
+GNM packed BC bc7 mips=4 expected=ffffffff actual=ffffffff
+GNM packed BC bc6h-sfloat mips=4 expected=ff80ff00 actual=ff80ff00
+GNM packed BC PASS 8 formats

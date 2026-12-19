@@ -1,0 +1,16 @@
+{
+  "native": {
+    "samples": 61,
+    "exact": 61,
+    "rgba8Sha256": "b3ad96f42378a531940d44c873893453dfaf76a62a1795466301d07ce9b19354"
+  },
+  "managed": {
+    "samples": 72,
+    "exact": 72,
+    "rgba8Sha256": "b3ad96f42378a531940d44c873893453dfaf76a62a1795466301d07ce9b19354"
+  },
+  "sameFrame": true,
+  "pngSha256": "0010e65352b1904b8c639236f26bbb5a327872db64bace4f43e876559f1507ac",
+  "clang": "clang version 18.1.8 (https://github.com/llvm/llvm-project.git 3b5b5c1ec4a3095ab096dd780e84d7ab81f3d7ff)",
+  "dotnet": "11.0.101"
+}

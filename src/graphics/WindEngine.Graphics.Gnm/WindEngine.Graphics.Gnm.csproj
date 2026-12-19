@@ -4,11 +4,11 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <!-- compile.ps1 is invoked by the optional shader target, never during NuGet installation. -->
         <NoWarn>$(NoWarn);NU5111</NoWarn>
-        <Description>WindEngine 2D graphics driver for OpenOrbis using GNM and VideoOut.</Description>
+        <Description>WindEngine graphics and compute driver for OpenOrbis using GNM and VideoOut.</Description>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <None Update="README.md" Pack="true" PackagePath="/" />
-        <None Update="Native/*.c;Native/*.h;Native/Shaders/*.s;Native/Shaders/*.h;Native/Shaders/generate.py;Native/Shaders/windfx/*.py;tools/gnm/*.ps1;buildTransitive/*.targets" Pack="true" PackagePath="%(Identity)" />
+        <None Update="Native/*.c;Native/*.h;Native/*.inc;Native/Shaders/*.s;Native/Shaders/*.h;Native/Shaders/generate.py;Native/Shaders/windfx/*.py;tools/gnm/*.ps1;buildTransitive/*.targets" Pack="true" PackagePath="%(Identity)" />
     </ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
 # WindEngine.Graphics.Gnm
 
-OpenOrbis 社区工具链的 WindEngine 2D 图形后端。类库以 `net11.0` 构建。运行需要 [NativeAOT_OpenOrbis](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis) 的社区目标 `net11.0-openorbis` 和公开 OpenOrbis 工具链。shadPS4 已完成图形测试，PS4 真机未验证。
+OpenOrbis 社区工具链的 WindEngine 图形与计算后端。类库以 `net11.0` 构建。运行需要 [NativeAOT_OpenOrbis](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis) 的社区目标 `net11.0-openorbis` 和公开 OpenOrbis 工具链。shadPS4 已完成下述测试，PS4 真机未验证。
 
 ## 使用
 
@@ -25,10 +25,12 @@ driver.Present();
 
 ## 范围
 
-* VideoOut 固定为 1280 × 720 双缓冲，逻辑分辨率由 `RenderContext` 映射。
-* GNM 负责三角形、纹理采样、预乘色调和混合。支持点采样、双线性过滤、图集视图、任意尺寸 RGBA8 纹理、局部更新和单个离屏颜色附件。支持 Normal、Additive、Multiply、Screen、SourceAlphaDestinationAlpha 五种绘制模式。
+* VideoOut 默认使用 1280 × 720 双缓冲。启动时可指定 `new GnmGraphicsDriver(1920, 1080)`。其他物理尺寸会抛出异常。运行时的逻辑分辨率由 `RenderContext` 映射。
+* GNM 负责三角形、纹理采样、预乘色调和混合。支持点采样、双线性过滤、图集视图、非二次幂 RGBA8 纹理、局部更新和两个同尺寸单采样离屏颜色附件。支持 Normal、Additive、Multiply、Screen、SourceAlphaDestinationAlpha 五种绘制模式。
 * 原生层使用公开 GNM 导入函数和 PM4，命令提交以 GPU 完成标签同步，翻页检查 VideoOut 状态。等待均有超时。禁止同时绘制和采样同一附件。
-* 使用 WindEngine 的几何裁剪。支持下述精灵 WindFX 子集。硬件裁剪模式、MSAA、深度与计算着色器暂未实现。
+* 精灵矩形在可直接映射到像素坐标时使用 GNM 硬件裁剪，其他情况交给 WindEngine 按几何裁剪。批次切换会重置裁剪区域。
+* `context.CreateSceneRenderTarget(width, height, enableMsaa: true)` 请求 4× MSAA。用 `ActualSampleCount` 检查结果。绘制使用平铺的多重采样颜色附件，结束后在 GPU 上解析至单采样 RGBA8。CPU 回读时另走一次 GPU 复制，正常纹理采样直接使用解析结果。
+* `IDynamicMeshDevice` 支持静态索引网格、动态顶点更新、矩阵变换、贴图、Alpha 剔除与混合。按需分配 D32 深度附件。每帧开始绘制网格前调用 `ClearDepth()`，混合网格只测试深度。见仓库 `tests/OpenOrbisGnmScene`。
 * 在 shadPS4 v.0.21.0 中验证 GPU 回读时，用 NativeAOT_OpenOrbis 的 `eng/run-shadps4.ps1 -Readback` 启用精确回读和线性图像回读。
 
 ## 压缩纹理
@@ -43,9 +45,9 @@ driver.Present();
 | `bc5` | RG，返回 (R, G, 0, 1) | 16 字节 |
 | `bc6h-ufloat`（别名 `bc6h`）、`bc6h-sfloat` | 无符号或有符号浮点 RGB，A 为 1 | 16 字节 |
 
-支持各轴 1 到 4096 的二维纹理，包括不足一个块和非 4 倍数的尺寸。输入每块行紧密排列，保留边缘完整块。直接调用 `CreateAssetTexture` 时只传一个 `AssetMip`，偏移量相对于传入的内存。BC 纹理只读，不能锁定、局部更新或用作渲染目标。可绘制到 RGBA8 附件再回读。
+支持各轴 1 到 4096 的二维纹理，包括不足一个块和非 4 倍数的尺寸。输入每块行紧密排列，保留边缘完整块。直接调用 `CreateAssetTexture` 时按从大到小的顺序传入各级 `AssetMip`，每级偏移相对于传入的内存，物理排列可逆序或带间隙。BC 纹理与多级 RGBA8 纹理只读，不能锁定、局部更新或用作渲染目标。可绘制到 RGBA8 附件再回读。
 
-内置精灵和 WindFX 采样第 0 级。对多级资源，上传规划器只取基级，`driver.GetCapabilities().QueryTextureFormat("bc7", 256, 256, 4)` 返回 `Limited`、`bc7` 和 1 级。单级返回 `Native`。当前编码没有单独的 BC sRGB 或 BC4/BC5 SNORM 变体。见仓库 `tests/OpenOrbisGnmBc` 的原生与 C# 对照。
+RGBA8 和表中八种 BC 编码均支持完整或部分 mip 链。例如 `driver.GetCapabilities().QueryTextureFormat("bc7", 256, 256, 4)` 返回 `Native`、`bc7` 和 4 级。内置精灵按纹理坐标导数选级，线性模式下对相邻级做三线性过滤。WindFX 还可显式指定 LOD。当前编码没有单独的 BC sRGB 或 BC4/BC5 SNORM 变体。见仓库 `tests/OpenOrbisGnmBc` 的原生与 C# 对照。
 
 ## WindFX
 
@@ -70,11 +72,17 @@ driver.Present();
 ./tools/gnm/compile.ps1 -Source ./input.windfx -OutputFile ./obj/output.windfx
 ```
 
-当前仅支持精灵效果的子集。每个图形 pass 需要一对 Vulkan SPIR-V 二进制变体。顶点程序须直接输出 `(position.xy, 0, 1)`、UV 和顶点色。像素程序可用 UV、顶点色、一个 2D 合并采样器（set 0、binding 0）和至多 16 个顺序排列的 `float4` 常量（set 0、binding 1），写入一个 RGBA8 附件。支持单级纹理、常见向量运算、分支和循环。浮点除法使用倒数乘法，末位精度可能与其他后端不同。编译器拒绝不支持的指令、绑定或着色器形状。每批绘制使用独立常量快照，命名纹理优先于默认精灵纹理。
+图形 pass 需要一对 Vulkan SPIR-V 二进制变体。顶点程序须直接输出 `(position.xy, 0, 1)`、UV 和顶点色。像素程序支持 UV、顶点色、最多两个 2D 合并采样器和 16 个顺序排列的 `float4` 常量。set 0 的前一或两个 binding 绑定采样器，下一位置可绑定常量缓冲区。每批绘制使用独立快照，命名纹理优先于默认精灵纹理，解除第二纹理绑定后默认为白色。
+
+同时写入两个 RGBA8 附件时，通过 `context.BorrowGraphics(first, second)` 创建图形上下文，效果输出 `SV_Target0`、`SV_Target1`。两个附件必须是独立、同尺寸的单采样渲染目标。禁止在绘制中采样任一附件及其子视图。见 `tests/OpenOrbisGnmTargets` 和 `tests/RenderEffectBlend/TwoTargets.slang`。
+
+计算 pass 使用 Vulkan SPIR-V 生成 `gnm / gfx700-compute` 二进制，通过 `context.ComputeDevice` 创建管线、绑定资源和调度。支持常量、只读或读写存储缓冲区以及只写 RGBA8 二维图像。绑定使用 set 0 的槽位 0 到 7，按槽号升序最多占 16 个用户标量寄存器（每个缓冲区 4 个，每张图像 8 个）。每组最多 1024 个线程。计算在图形队列提交，返回时已同步，可在同一帧绘制结果。暂不支持组共享内存、原子操作、线程组屏障及需要临时显存的程序。见 `tests/OpenOrbisGnmCompute`。
+
+两类着色器均支持常见向量运算、分支、循环及部分数学函数。浮点除法使用倒数乘法，末位精度可能与其他后端不同。编译器拒绝不支持的指令、绑定或着色器形状。
 
 ## 着色器与来源
 
-`Native/Shaders/sprite.vs.s` 与 `sprite.ps.s` 是为这个驱动编写的 GFX7 汇编，顶点阶段读取 32 字节的顶点，像素阶段插值纹理坐标和颜色，使用 `image_sample_lz` 采样，再将相乘的结果输出到 RGBA8 附件。普通项目直接编译带有生成表 `sprite.h` 的原生源文件，无需安装着色器编译器。
+`Native/Shaders/sprite.vs.s`、`sprite.ps.s`、`mesh.vs.s` 与 `mesh.ps.s` 是为这个驱动编写的 GFX7 汇编。像素程序在完整像素四元组中用 `image_sample` 计算实际 LOD，再恢复覆盖掩码。普通项目直接编译带有生成表 `sprite.h` 的原生源文件，无需安装着色器编译器。
 
 维护者可用 Python 3 和包含 AMDGPU 后端的 LLVM 20 验证生成表。在 Ubuntu 24.04 上验证过的包为 `llvm-20_20.1.2-0ubuntu1~24.04.3_amd64.deb`，SHA-256 为 `b7ca50166943d94c786611ebe7a0dd8f5b9a9b1f81025620cf9dfcd8aac84563`。
 

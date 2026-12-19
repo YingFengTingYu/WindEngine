@@ -1,23 +1,18 @@
 using WindEngine.Graphics.Imaging;
 using WindEngine.Textures;
 using WindEngine.Textures.Formats;
+using WindEngine.Textures.Layout;
 
 namespace WindEngine.Graphics.Gnm;
 
-public sealed partial class GnmGraphicsDriver : IAssetTextureDriver, IAssetTextureMipLimit
+public sealed partial class GnmGraphicsDriver : IAssetTextureDriver
 {
     bool IAssetTextureDriver.ConsumesUploadBeforeReturn => true;
-
-    // Sprite shaders explicitly sample LOD zero. Let the planner keep the base
-    // level in its original encoding, including when it follows smaller mips.
-    int IAssetTextureMipLimit.GetMipLimit(string encoding, IReadOnlyList<AssetMip> mips) => 1;
 
     private static bool TryLayout(string encoding, IReadOnlyList<AssetMip> mips, int length, out GnmFormat format)
     {
         format = GnmFormat.Invalid;
-        if (mips is not { Count: 1 } || mips[0] is not { } mip ||
-            mip.Width is < 1 or > 4096 || mip.Height is < 1 or > 4096 ||
-            mip.Length <= 0 || mip.Offset < 0 || mip.Offset > length - mip.Length)
+        if (mips is not { Count: >= 1 and <= TextureLayout.MaxLevels })
             return false;
 
         encoding = TextureFormatInfo.CanonicalName(encoding);
@@ -34,8 +29,15 @@ public sealed partial class GnmGraphicsDriver : IAssetTextureDriver, IAssetTextu
             "bc7" => GnmFormat.Bc7,
             _ => GnmFormat.Invalid
         };
-        return format != GnmFormat.Invalid &&
-            TextureFormatInfo.Get(encoding).Measure(mip.Width, mip.Height) == (mip.RowPitch, mip.Length);
+        if (format == GnmFormat.Invalid) return false;
+        var levels = mips as AssetMip[] ?? mips.ToArray();
+        if (Array.IndexOf(levels, null) >= 0) return false;
+        try
+        {
+            TextureLayout.ValidateStorage(new(encoding, "premultiplied", "linear", levels), length);
+            return true;
+        }
+        catch (InvalidDataException) { return false; }
     }
 
     public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips) =>
@@ -48,10 +50,14 @@ public sealed partial class GnmGraphicsDriver : IAssetTextureDriver, IAssetTextu
             throw new ArgumentException($"Unsupported or invalid GNM texture layout: {encoding}", nameof(mips));
 
         var mip = mips[0];
-        var bytes = data.Span.Slice((int)mip.Offset, mip.Length);
-        if (format != GnmFormat.Rgba8)
-            return new Surface(this, mip.Width, mip.Height, false, format, bytes);
+        if (format != GnmFormat.Rgba8 || mips.Count > 1)
+        {
+            Span<int> offsets = stackalloc int[mips.Count];
+            for (int i = 0; i < offsets.Length; ++i) offsets[i] = checked((int)mips[i].Offset);
+            return new Surface(this, mip.Width, mip.Height, false, format, data.Span, offsets);
+        }
 
+        var bytes = data.Span.Slice((int)mip.Offset, mip.Length);
         var image = new Surface(this, mip.Width, mip.Height, false);
         try
         {

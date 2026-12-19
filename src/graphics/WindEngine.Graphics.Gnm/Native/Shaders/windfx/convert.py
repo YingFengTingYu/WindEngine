@@ -1,4 +1,4 @@
-"""Append GNM variants to WindFX sprite effects. Only compile trusted shader assets."""
+"""Append GNM graphics and compute variants. Only compile trusted WindFX assets."""
 import argparse
 import hashlib
 import json
@@ -11,7 +11,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from generate import program
-from spirv import check_vertex, fragment, require
+from spirv import check_vertex, lower, require
+from compute import ComputeInterface
 
 def toolchain():
     import llvmlite
@@ -33,9 +34,10 @@ def compile_vertex(src):
     return struct.pack(f'<{len(words)}I', *words)
 
 
-def compile_fragment(src, tools):
+def compile_shader(src, tools, reflection):
     llvm, machine = tools
-    ir, constant_bytes = fragment(src)
+    compute = ComputeInterface(reflection) if reflection['stage'] == 'Compute' else None
+    ir, constant_bytes, table, targets = lower(src, compute)
     module = llvm.parse_assembly(ir)
     module.verify()
     # AMDGPU lowering rewrites the module. Never run it twice on the same IR.
@@ -45,17 +47,25 @@ def compile_fragment(src, tools):
         sections = {s.name(): s.data() for s in binary.sections() if s.name()}
     require(not any(s.startswith(b'.rel') for s in sections), 'Unresolved shader relocation')
     require(re.search(r'\.scratch_memory_size:\s*0\s', asm), 'Shader requires scratch storage')
-    resource = int(re.search(r"\(SPI_SHADER_PGM_RSRC1_PS\)'\s*:\s*(0x[0-9a-f]+)", asm)[1], 16)
+    register = 'COMPUTE_PGM_RSRC1' if compute else 'SPI_SHADER_PGM_RSRC1_PS'
+    resource = int(re.search(rf"\({register}\)'\s*:\s*(0x[0-9a-f]+)", asm)[1], 16)
     require(resource & ~0x3ff == 0x2f0000, 'Unexpected shader mode')
-    code = program(sections[b'.text'], 0)
-    require(len(code) <= 16384, 'Shader exceeds the 16 KiB sprite profile')
-    print(f'PS {len(code)} bytes  SGPR blocks={1 + ((resource >> 6) & 15)}  '
+    code = program(sections[b'.text'], 4 if compute else 0)
+    require(len(code) <= 16384, 'Shader exceeds the 16 KiB profile')
+    stage = 'CS' if compute else 'PS'
+    print(f'{stage} {len(code)} bytes  SGPR blocks={1 + ((resource >> 6) & 15)}  '
           f'VGPR blocks={1 + (resource & 63)}  constants={constant_bytes} bytes')
+    if compute:
+        return struct.pack('<4s7I', b'GCS1', resource & 0x3ff, len(code), compute.layout, *compute.group, 0) + code
+    if table or targets > 1:
+        layout = (int(table) << 16) | ((targets - 1) << 17)
+        return struct.pack('<4sIII', b'GPS2', layout | (resource & 0x3ff), constant_bytes, len(code)) + code
     return struct.pack('<4sIII', b'GPS1', resource & 0x3ff, constant_bytes, len(code)) + code
 
 
 def variant(src, code):
-    return dict(src, backend='gnm', format='gfx700-sprite', profile='ps4-gfx7',
+    fmt = 'gfx700-compute' if src['stage'] == 'Compute' else 'gfx700-sprite'
+    return dict(src, backend='gnm', format=fmt, profile='ps4-gfx7',
                 minimumApiVersion=1, maximumApiVersion=1, codeKind='Binary',
                 dataLength=len(code))
 
@@ -90,21 +100,21 @@ def convert(data, tools):
                 if (s['backend'], s['format'], s['codeKind']) != ('vulkan', 'spirv', 'Binary'):
                     continue
                 stage = s['stage']
-                require(stage in ('Vertex', 'Fragment') and stage not in compiled,
-                        'Expected one SPIR-V graphics pair per pass')
-                key = stage, src
+                require(stage in ('Vertex', 'Fragment', 'Compute') and stage not in compiled,
+                        'Expected a single SPIR-V shader per stage')
+                key = stage, src, json.dumps(s.get('parameters')), json.dumps(s.get('threadGroupSize'))
                 if key not in cache:
-                    cache[key] = compile_vertex(src) if stage == 'Vertex' else compile_fragment(src, tools)
+                    cache[key] = compile_vertex(src) if stage == 'Vertex' else compile_shader(src, tools, s)
                 code = cache[key]
                 compiled[stage] = variant(s, code), code
             if original:
-                require(set(compiled) == {'Vertex', 'Fragment'}, 'Missing Vulkan SPIR-V graphics pair')
+                require(set(compiled) in ({'Vertex', 'Fragment'}, {'Compute'}), 'Missing Vulkan graphics or compute stage')
                 passes += 1
             p['shaders'] = original
             for out, blob in compiled.values():
                 append(out, blob)
                 p['shaders'].append(out)
-    require(passes > 0, 'No graphics passes found')
+    require(passes > 0, 'No compatible WindFX passes found')
     manifest = json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf-8')
     offset = (64 + len(manifest) + 15) & ~15
     header = struct.pack('<8I', magic, version, 64, offset + len(packed), 64, len(manifest), offset, len(packed))

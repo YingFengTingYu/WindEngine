@@ -1,0 +1,6 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME WAIT edit
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME accepted replacement [0..3) length=4
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME WAIT reopen
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME WAIT cancel
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME cancel, abort, stale editor and secure refusal PASS
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME PASS exit=0

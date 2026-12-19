@@ -1,0 +1,8 @@
+Texture encoder for 'bc1': BCnEncoder.
+Texture encoder for 'bc2': BCnEncoder.
+Texture encoder for 'bc3': BCnEncoder.
+Texture encoder for 'bc4': managed TextureCompressor.
+Texture encoder for 'bc5': managed TextureCompressor.
+Texture encoder for 'bc6h-ufloat': DirectXTex.
+Texture encoder for 'bc7': BCnEncoder.
+Texture encoder for 'bc6h-sfloat': DirectXTex.

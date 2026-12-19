@@ -1,0 +1,37 @@
+[
+  {
+    "path": "home/1000/savedata/WHST10001/WindManagedTest/userdata/settings.json",
+    "originalSha256": "ea1695fc33d18d342d4e6fbf31b589ed3bc3c51ea1d422264b04205ba42694f4",
+    "restoredSha256": "ea1695fc33d18d342d4e6fbf31b589ed3bc3c51ea1d422264b04205ba42694f4"
+  },
+  {
+    "path": "home/1000/savedata/WHST10001/WindManagedTest/userdata/slots/1.dat",
+    "originalSha256": "2443630b4620165c8b173e7265e17526fe2787ae594364dd6d839ad58f2fc007",
+    "restoredSha256": "2443630b4620165c8b173e7265e17526fe2787ae594364dd6d839ad58f2fc007"
+  },
+  {
+    "path": "home/1000/savedata/WHST10001/WindManagedTest/userdata/slots/bg0.dat",
+    "originalSha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+    "restoredSha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+  },
+  {
+    "path": "home/1000/savedata/WHST10001/WindManagedTest/userdata/slots/bg1.dat",
+    "originalSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+    "restoredSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+  },
+  {
+    "path": "home/1000/savedata/WHST10001/WindManagedTest/userdata/slots/bg2.dat",
+    "originalSha256": "dbc1b4c900ffe48d575b5da5c638040125f65db0fe3e24494b76ea986457d986",
+    "restoredSha256": "dbc1b4c900ffe48d575b5da5c638040125f65db0fe3e24494b76ea986457d986"
+  },
+  {
+    "path": "home/1000/savedata/WHST10001/WindManagedTest/userdata/slots/bg3.dat",
+    "originalSha256": "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5",
+    "restoredSha256": "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5"
+  },
+  {
+    "path": "data/PS4Host/cache/visit.txt",
+    "originalSha256": "ed5b8120601641c516d02ed9dc643a59648524248d5e2af877da39ea253c723e",
+    "restoredSha256": "ed5b8120601641c516d02ed9dc643a59648524248d5e2af877da39ea253c723e"
+  }
+]

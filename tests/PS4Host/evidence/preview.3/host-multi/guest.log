@@ -1,0 +1,11 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT attach
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI users=1000,1001 video=1920x1080
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT full
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI users=1000,1001,1002,1003
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT press
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI touch id=1 px=960,538.8535 logical=640,359.2357
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI touch id=513 px=480,538.8535 logical=320,359.2357
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI buttons=1020/2000/4020/8000 independent vibration accepted
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT release
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT detach
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI PASS exit=0

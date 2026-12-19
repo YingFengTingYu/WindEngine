@@ -1,0 +1,10 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME round=0 init=0x0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME WAIT edit
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME round=0 result=0 length=4
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME WAIT reopen
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME round=1 init=0x0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME WAIT cancel
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME round=1 result=1 length=3
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME round=2 init=0x0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME round=2 result=2 length=3
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] IME PASS exit=0

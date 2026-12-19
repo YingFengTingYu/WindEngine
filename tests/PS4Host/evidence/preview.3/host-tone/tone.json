@@ -1,0 +1,27 @@
+{
+  "driver": "SDL disk",
+  "format": "F32LE",
+  "sampleRate": 48000,
+  "frames": 55296,
+  "frequencyHz": [
+    375,
+    750
+  ],
+  "peak": [
+    0.0625,
+    0.03125
+  ],
+  "exactStereoBursts": [
+    {
+      "start": 2048,
+      "frames": 16384,
+      "precedingSilence": 1024
+    },
+    {
+      "start": 28672,
+      "frames": 16896,
+      "precedingSilence": 10240
+    }
+  ],
+  "captureSha256": "747731ff0f949adc876a8d14d80e3f5a9a5ab0af6a2627055d5ecf99d21549ab"
+}

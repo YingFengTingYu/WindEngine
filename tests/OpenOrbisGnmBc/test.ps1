@@ -62,6 +62,17 @@ $summary = Get-Content -LiteralPath "$logs/control-summary.json" -Raw | ConvertF
 if ($frame.Length -ne 1280 * 720 * 4 -or $summary.rgba8Sha256 -ne $sha) {
     throw 'Native and managed frames differ.'
 }
+& $runner @run -Readback -Output "$Output/mips" -GameArguments '--mips' -Expect 'GNM mips PASS 9 formats 70 samples 1920x1080'
+Copy-Item -LiteralPath "$Output/mips/guest.log" -Destination "$logs/mips.log"
+Copy-Item -LiteralPath "$Output/mips/result.json" -Destination "$logs/mips.json"
+$mipsFrame = Get-Item -LiteralPath "$Output/mips/user/data/gnm-mips.rgba"
+$mipsNative = @(Read-Samples "$logs/mips-control.log")
+$mipsManaged = @(Read-Samples "$logs/mips.log")
+if ($mipsNative.Count -ne 69 -or $mipsManaged.Count -ne 69 -or
+    (Compare-Object $mipsNative $mipsManaged -CaseSensitive -SyncWindow 0) -or
+    $mipsFrame.Length -ne 1920 * 1080 * 4 -or (Get-FileHash -LiteralPath $mipsFrame.FullName).Hash -ne $summary.mipsRgba8Sha256) {
+    throw 'Native and managed 1080p mip and scissor tests differ.'
+}
 if ($NegativeControl) {
     & $runner @run -Output "$Output/disabled" -ExpectedExitCode 2 -Expect 'Pixel bc1 top-left'
     $positive = Get-Content -LiteralPath "$logs/managed.json" -Raw | ConvertFrom-Json
@@ -109,6 +120,11 @@ if ($PackageVersion) {
         Copy-Item 'obj/Release/net11.0-openorbis/openorbis/audit.log' "$logs/package-audit.log"
         Copy-Item -LiteralPath "$Output/package/guest.log" -Destination "$logs/package.log"
         Copy-Item -LiteralPath "$Output/package/result.json" -Destination "$logs/package.json"
+        & $runner @run -Readback -Output "$Output/package-mips" -GameArguments '--mips' -Expect 'GNM mips PASS 9 formats 70 samples 1920x1080'
+        if ((Get-FileHash "$Output/package-mips/user/data/gnm-mips.rgba").Hash -ne $summary.mipsRgba8Sha256) {
+            throw 'The packaged renderer produced a different 1080p frame.'
+        }
+        Copy-Item -LiteralPath "$Output/package-mips/result.json" -Destination "$logs/mips-package.json"
 
         # Exercise the public image encoders and build targets separately from the exact block fixtures.
         & "$PSScriptRoot/make-inputs.ps1" -Directory "$consumer/BcGame/inputs"
@@ -136,9 +152,11 @@ if ($PackageVersion) {
     exactPerProgram = $summary.exact
     managedLimitSamples = 32
     nativeAndManagedRgba8Sha256 = $sha
+    samples1080p = 70
+    nativeAndManaged1080pSha256 = $summary.mipsRgba8Sha256
     negativeControl = [bool]$NegativeControl
     checkedPackageVersion = $PackageVersion
     packedFormats = if ($PackageVersion) { 8 } else { 0 }
     hardwareVerified = $false
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$logs/summary.json"
-Write-Host "GNM BC passed. Native and C# agree on 56 samples and the entire frame. 32 size checks passed. Logs: $logs"
+Write-Host "GNM BC passed. Native and C# agree on 126 samples and both 720p and 1080p frames. 32 size checks passed. Logs: $logs"

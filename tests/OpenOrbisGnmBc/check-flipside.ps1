@@ -28,10 +28,23 @@ if (!$run.passed -or !$run.readback -or $run.guestExitCode -ne 0 -or $run.imageS
 }
 $effects = $Matches[0]
 $frames = Get-Content -LiteralPath "$Game/frames.json" -Raw | ConvertFrom-Json
+$ready = [regex]::Matches($guest, '\[PS4\] ready (\d+)x(\d+)\b')
+if ($ready.Count -ne 1 -or $ready[0].Value -cnotin '[PS4] ready 1280x720','[PS4] ready 1920x1080') {
+    throw 'Expected one supported PS4 output size in the guest log.'
+}
+$width = [int]$ready[0].Groups[1].Value
+$height = [int]$ready[0].Groups[2].Value
+$pixels = $width * $height
 foreach ($name in 'title','race') {
+    $frame = $frames.$name
+    $captures = [regex]::Matches($guest, "\[PS4\] captured $name pixels=(\d+)\b")
+    if ($captures.Count -ne 1 -or [int]$captures[0].Groups[1].Value -ne $pixels -or
+        $frame.width -ne $width -or $frame.height -ne $height -or $frame.format -cne 'RGBA8') {
+        throw "Unexpected $name frame metadata for ${width}x$height."
+    }
     $raw = Get-Item -LiteralPath "$temp/flipside-$name.rgba"
-    if ($raw.Length -ne 1280 * 720 * 4 -or (Get-FileHash -LiteralPath $raw.FullName).Hash -ne $frames.$name.sha256 -or
-        $frames.$name.sampledColors -lt 32) { throw "Invalid $name readback." }
+    if ($raw.Length -ne $pixels * 4 -or (Get-FileHash -LiteralPath $raw.FullName).Hash -ne $frame.sha256 -or
+        $frame.sampledColors -lt 32) { throw "Invalid $name readback." }
 }
 if ($frames.title.sha256 -eq $frames.race.sha256) { throw 'Unexpected identical readbacks.' }
 

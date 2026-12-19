@@ -1,0 +1,4 @@
+Compute readback and same-frame draw passed (GnmGraphicsDriver).
+GNM Contours t=0 pixels=5723 center=ff4e460f maxError=1 outside=0
+GNM Contours t=1.25 pixels=5723 center=ff71803d maxError=1 outside=0
+GNM compute PASS

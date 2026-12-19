@@ -12,7 +12,7 @@ public sealed partial class GnmGraphicsDriver
         public override string RenderEffectBackend => "gnm";
         public override uint RenderEffectApiVersion => 1;
         public override bool SupportsRenderEffects => true;
-        protected override int RenderEffectTextureSlotCount => 1;
+        protected override int RenderEffectTextureSlotCount => 2;
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage) =>
             shader.CodeKind == WindFxShaderCodeKind.Binary && shader.Format == "gfx700-sprite"
@@ -25,41 +25,54 @@ public sealed partial class GnmGraphicsDriver
         {
             owner.FlushDraws();
             owner.selected = null;
-            owner.namedSource = null;
+            owner.namedSource = owner.namedDetail = null;
             if (pass?.Program == null) return;
             var program = owner.programs[pass.Program];
-            if (program.Sampler != null && pass.NamedTextures != null &&
-                pass.NamedTextures.TryGetValue(program.Sampler, out var image))
-            {
-                ValidateSample(image);
-                owner.namedSource = image;
-            }
+            if (program.Dual && context.TargetCount != 2)
+                throw new NotSupportedException("This GNM effect requires two color attachments.");
+            owner.namedSource = pass.TextureSlots.Length != 0 ? pass.TextureSlots[0] : null;
+            if (program.Table)
+                owner.namedDetail = pass.TextureSlots[1] ?? Context.WhiteImage;
             program.SetConstants(parameters);
             owner.selected = program;
         }
 
         protected override void OnBindTargets(RenderTargetBinding targets)
         {
-            if (targets.TargetCount != 1) throw new NotSupportedException("GNM supports one color attachment.");
+            if (targets.TargetCount > 2) throw new NotSupportedException("GNM supports two color attachments.");
             var next = targets.IsScreen ? null : (Surface)owner.RequireDevice(targets.Image);
-            if (next?.Compressed == true) throw new NotSupportedException("GNM cannot render to a BC texture.");
-            if (next == owner.target) return;
+            var second = targets.TargetCount > 1 ? (Surface)owner.RequireDevice(targets.GetTarget(1)) : null;
+            if (next?.Immutable == true) throw new NotSupportedException("GNM cannot render to a BC or mipmapped texture.");
+            if (next == owner.target && second == owner.secondTarget) return;
             owner.FlushDraws();
             owner.target = next;
+            owner.secondTarget = second;
         }
 
-        private void Select(Image image, int mode, bool linear)
+        private void Select(Image image, int mode, bool linear, GnmScissor? clip = null)
         {
-            if (CurrentImage is { IsDisposed: true }) throw new ObjectDisposedException("Render target");
+            for (int i = 0; i < CurrentTargets.TargetCount; ++i)
+                if (CurrentTargets.GetTarget(i) is { IsDisposed: true }) throw new ObjectDisposedException("Render target");
             if (mode < Replace || mode > (int)DrawMode.SourceAlphaDestinationAlpha)
                 throw new NotSupportedException($"Unsupported GNM draw mode {mode}.");
             ValidateSample(image);
             var source = (Surface)owner.RequireDevice(image ?? Context.WhiteImage);
-            if (owner.source == source && owner.mode == mode && owner.linear == linear) return;
+            Surface detail = null;
+            if (mode != Replace && owner.selected?.Dual == true && owner.secondTarget == null)
+                throw new InvalidOperationException("Bind both targets before drawing the GNM effect.");
+            if (mode != Replace && owner.selected?.Table == true)
+            {
+                ValidateSample(owner.namedDetail);
+                detail = (Surface)owner.RequireDevice(owner.namedDetail);
+            }
+            if (owner.source == source && owner.detail == detail && owner.mode == mode &&
+                owner.linear == linear && owner.scissor == clip) return;
             owner.FlushDraws();
             owner.source = source;
+            owner.detail = detail;
             owner.mode = mode;
             owner.linear = linear;
+            owner.scissor = clip;
         }
 
         public override void Clear(Color color)
@@ -81,11 +94,31 @@ public sealed partial class GnmGraphicsDriver
             if (owner.immediate) owner.FlushDraws();
         }
 
+        protected override bool TrySubmitScissoredQuad(Image texture, Span<TriangleVertices> triangles,
+            FRect clip, Color color, int drawMode, bool blend)
+        {
+            // WindEngine clips before applying the camera. Only substitute a GPU
+            // scissor when those logical coordinates already denote screen pixels.
+            var map = Context.GetTargetTransform(CurrentTargets);
+            if (owner.target?.ActualSampleCount > 1 || (map.HasValue && map.Value != RenderTargetTransform.Identity) ||
+                (Context.GetTargetCamera(CurrentTargets) ?? owner.camera).HasValue)
+                return false;
+            var area = PixelBounds(clip).Intersection(new Rect(0, 0, owner.ViewportWidth, owner.ViewportHeight));
+            if (!area.IsEmpty())
+                Submit(texture, triangles, 2, color, drawMode, 0, 0, blend,
+                    new GnmScissor(area.X, area.Y, area.X + area.Width, area.Y + area.Height));
+            return true;
+        }
+
         protected override void SubmitTriangles(Image texture, Span<TriangleVertices> vertices, int numTriangles,
-            Color color, int drawMode, float tx, float ty, bool blend)
+            Color color, int drawMode, float tx, float ty, bool blend) =>
+            Submit(texture, vertices, numTriangles, color, drawMode, tx, ty, blend, null);
+
+        private void Submit(Image texture, Span<TriangleVertices> vertices, int numTriangles,
+            Color color, int drawMode, float tx, float ty, bool blend, GnmScissor? clip)
         {
             if (drawMode != Replace && owner.namedSource != null) texture = owner.namedSource;
-            Select(texture, drawMode, blend);
+            Select(texture, drawMode, blend, clip);
             float sx = 2f / owner.ViewportWidth, sy = 2f / owner.ViewportHeight;
             var camera = Context.GetTargetCamera(CurrentTargets) ?? owner.camera;
             var mapping = Context.GetTargetTransform(CurrentTargets);

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0-openorbis</TargetFramework>
+        <GnmRoot>$(MSBuildProjectDirectory)/../../src/graphics/WindEngine.Graphics.Gnm</GnmRoot>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(GnmRoot)/WindEngine.Graphics.Gnm.csproj" Condition="'$(WindGnmPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Graphics.Gnm" Version="$(WindGnmPackageVersion)" Condition="'$(WindGnmPackageVersion)' != ''" />
+    </ItemGroup>
+    <Import Project="$(GnmRoot)/buildTransitive/WindEngine.Graphics.Gnm.targets" Condition="'$(WindGnmPackageVersion)' == ''" />
+    <Target Name="CompileGnmTargetFixture" BeforeTargets="AssignTargetPaths">
+        <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(_WindGnmDriverRoot)/tools/gnm/compile.ps1&quot; -Source &quot;$(MSBuildProjectDirectory)/../RenderEffectBlend/TwoTargets.windfx&quot; -OutputFile &quot;$(IntermediateOutputPath)TwoTargets.windfx&quot; -Cache &quot;$(WindGnmCompilerCache)&quot;" />
+        <ItemGroup>
+            <EmbeddedResource Include="$(IntermediateOutputPath)TwoTargets.windfx" LogicalName="TwoTargets.windfx" />
+            <FileWrites Include="$(IntermediateOutputPath)TwoTargets.windfx" />
+        </ItemGroup>
+    </Target>
+</Project>

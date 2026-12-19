@@ -1,0 +1,2 @@
+GNM targets primary=ff000000/ff00ff00 secondary=ff00ff00/ff000000
+GNM targets PASS

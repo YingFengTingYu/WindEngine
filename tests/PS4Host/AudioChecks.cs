@@ -3,6 +3,54 @@ using WindEngine.Platforms.PS4;
 
 internal static class AudioChecks
 {
+    internal static void PlayStereo()
+    {
+        using (var device = new PS4AudioDevice())
+        {
+            IAudioDevice mixer = device;
+            var left = new ToneSource(0, 64, .0625f);
+            var right = new ToneSource(1, 32, .03125f);
+            mixer.RegisterSource(left, AudioBus.Direct);
+            mixer.RegisterSource(right, AudioBus.Music);
+            for (int i = 0; i < 2; ++i)
+            {
+                long start = device.NonSilentFrames;
+                device.SetActive(true);
+                PumpUntil(() => device.NonSilentFrames >= start + 16384);
+                device.SetActive(false);
+                long paused = device.SubmittedFrames;
+                PumpUntil(() => device.SubmittedFrames >= paused + 10240);
+            }
+            mixer.UnregisterSource(left, AudioBus.Direct);
+            mixer.UnregisterSource(right, AudioBus.Music);
+            Console.WriteLine($"TONE C# stereo direct 375 Hz, music 750 Hz, submitted={device.SubmittedFrames} active={device.NonSilentFrames}");
+
+            void PumpUntil(Func<bool> done)
+            {
+                long limit = Environment.TickCount64 + 5000;
+                while (!done())
+                {
+                    device.PumpAudio();
+                    if (Environment.TickCount64 >= limit) throw new TimeoutException("Tone output stalled.");
+                    Thread.Sleep(3);
+                }
+            }
+        }
+        Console.WriteLine("TONE PASS exit=0");
+    }
+
+    sealed class ToneSource(int channel, int halfPeriod, float amplitude) : IPcmSource
+    {
+        private int frame;
+        public bool IsActive => true;
+
+        public void MixInto(float[] destination, int frameCount)
+        {
+            for (int i = 0; i < frameCount; ++i, ++frame)
+                destination[2 * i + channel] += (frame & halfPeriod) == 0 ? amplitude : -amplitude;
+        }
+    }
+
     internal static int Run()
     {
         try

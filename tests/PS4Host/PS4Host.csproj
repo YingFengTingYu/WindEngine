@@ -2,6 +2,8 @@
     <PropertyGroup>
         <TargetFramework>net11.0-openorbis</TargetFramework>
         <OutputType>Exe</OutputType>
+        <OpenOrbisTitleId>WHST10001</OpenOrbisTitleId>
+        <OpenOrbisContentId>IV0000-WHST10001_00-WINDENGINEHOST01</OpenOrbisContentId>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.PS4/WindEngine.Platforms.PS4.csproj" />

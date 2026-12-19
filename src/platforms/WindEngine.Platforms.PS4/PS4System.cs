@@ -1,18 +1,49 @@
 using OpenOrbis;
 using static OpenOrbis.OrbisSystemServiceParamId;
+using WindEngine.UI.Geometry;
+using Events = OpenOrbis.ShadPS4.SystemService;
 
 namespace WindEngine.Platforms.PS4;
 
+/// <summary>The event body is only valid during the callback. Layout depends on the native event type.</summary>
+public delegate void PS4SystemEventHandler(int eventType, ReadOnlySpan<byte> parameters);
+
 internal static unsafe class PS4System
 {
-    internal static bool IsActive
+    internal const int OnResume = 0x10000000, DisplaySafeAreaUpdate = 0x10000005;
+    private const int NoEvent = unchecked((int)0x80a10004);
+
+    internal static bool Poll(out int events)
     {
-        get
-        {
-            int rc = SystemService.GetStatus(out var status);
-            if (rc < 0) throw new InvalidOperationException($"sceSystemServiceGetStatus failed (0x{rc:x8}).");
-            return status.is_system_ui_overlaid == 0 && status.is_in_background_execution == 0;
-        }
+        int rc = SystemService.GetStatus(out var status);
+        if (rc < 0) throw new InvalidOperationException($"sceSystemServiceGetStatus failed (0x{rc:x8}).");
+        events = status.event_num;
+        return status.is_system_ui_overlaid == 0 && status.is_in_background_execution == 0;
+    }
+
+    internal static bool TryReceive(PS4SystemEventHandler handler)
+    {
+        Events.OrbisSystemServiceEvent value = default;
+        int rc = Events.sceSystemServiceReceiveEvent(&value);
+        if (rc == NoEvent) return false;
+        if (rc < 0) throw new IOException($"sceSystemServiceReceiveEvent failed (0x{rc:x8}).");
+        handler(value.eventType, new ReadOnlySpan<byte>(value.param, 8192));
+        return true;
+    }
+
+    internal static UiThickness SafeArea(int width, int height)
+    {
+        Events.OrbisSystemServiceDisplaySafeAreaInfo info = default;
+        int rc = Events.sceSystemServiceGetDisplaySafeAreaInfo(&info);
+        if (rc < 0) throw new IOException($"sceSystemServiceGetDisplaySafeAreaInfo failed (0x{rc:x8}).");
+        return Insets(width, height, info.ratio);
+    }
+
+    internal static UiThickness Insets(int width, int height, float ratio)
+    {
+        if (!(ratio > 0 && ratio <= 1)) throw new InvalidDataException("Invalid PS4 safe-area ratio.");
+        float margin = (1 - ratio) * .5f;
+        return new(MathF.Round(width * margin), MathF.Round(height * margin));
     }
 
     internal static bool CircleConfirms

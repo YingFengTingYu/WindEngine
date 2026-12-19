@@ -1,5 +1,9 @@
 # OpenOrbis GNM 图形对照
 
+本页的基础用例覆盖 720p、常用绘制与翻页。另见 [1080p、纹理 mip 链与裁剪](../OpenOrbisGnmBc)、[多重采样与深度网格](../OpenOrbisGnmScene)、[计算着色器](../OpenOrbisGnmCompute)、[多渲染目标](../OpenOrbisGnmTargets)和 [WindFX 精灵](../OpenOrbisGnmEffects)。`./tests/OpenOrbisGnm/test-gpu.ps1 -Port C:/OpenOrbis` 一次运行场景、计算、多渲染目标三组原生和纯 C# PKG 测试。
+
+本轮[基础回归结果](evidence/regression/comparison.json)中，原生 61 个点、C# 72 个点均逐字节一致，两张完整帧的散列相同。[原生](evidence/regression/control.json)和[托管](evidence/regression/managed.json)均记录客体退出码 0，[关闭回读的负例](evidence/regression/readback-off.json)按预期记录 2。另有[托管发布审计](evidence/regression/audit.txt)。
+
 在安装了 [NativeAOT_OpenOrbis](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis) 社区 SDK 和配套 shadPS4 的 Windows x64 机器上，用 PowerShell 7.3 以上版本，从 WindEngine 仓库根目录执行。将激活脚本路径替换成本机的安装位置。
 
 ```powershell

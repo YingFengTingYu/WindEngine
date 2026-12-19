@@ -1,0 +1,18 @@
+GNM scene 41x27 storage=32768
+GNM scene 41x27 partial=0/80 center=ffffffff last=ff000000
+GNM scene 41x27 mirror=ff000000/ffffffff sample=ff000000/ffffffff
+GNM scene 23x19 storage=32768
+GNM scene 23x19 partial=0/46 center=ffffffff last=ff000000
+GNM scene 23x19 mirror=ff000000/ffffffff sample=ff000000/ffffffff
+GNM scene 257x131 storage=294912
+GNM scene 257x131 partial=0/538 center=ffffffff last=ff000000
+GNM scene 257x131 mirror=ff000000/ffffffff sample=ff000000/ffffffff
+GNM depth 1x opaque=ff0000ff corner=ff000000
+GNM depth 1x blend=ff80007f
+GNM depth 1x after-update=ff00ff00
+GNM static 1x atlas=ff0000ff fog=ff00ffff
+GNM depth 4x opaque=ff0000ff corner=ff000000
+GNM depth 4x blend=ff80007f
+GNM depth 4x after-update=ff00ff00
+GNM static 4x atlas=ff0000ff fog=ff00ffff
+GNM scene PASS

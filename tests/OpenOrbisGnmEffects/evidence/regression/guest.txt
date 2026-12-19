@@ -1,0 +1,25 @@
+GNMFX entered
+GNMFX parsed passes=5 backend=gnm
+GNMFX queued pass=0
+GNMFX queued pass=1
+GNMFX queued pass=2
+GNMFX queued pass=3
+GNMFX queued pass=4
+GNMFX queued pass=0
+GNMFX reading pixels
+GNMFX pixel 0 0 expected=80102040 actual=80102040
+GNMFX pixel 4 0 expected=80485060 actual=80485060
+GNMFX pixel 8 0 expected=80808080 actual=80808080
+GNMFX pixel 15 3 expected=80606480 actual=80606480
+GNMFX pixel 23 3 expected=ff90a0b0 actual=ff90a0b0
+GNMFX pixel 20 3 expected=00000000 actual=00000000
+GNMFX pixel 31 3 expected=00000000 actual=00000000
+GNMFX pixel 38 2 expected=ff00ff00 actual=ff00ff00
+GNMFX pixel 43 7 expected=ff00ff00 actual=ff00ff00
+GNMFX pixel 45 0 expected=ffffc864 actual=ffffc864
+GNMFX pixel 48 0 expected=80808080 actual=80808080
+GNMFX pixel 0 0 expected=ff000007 actual=ff000007
+GNMFX pixel 1 0 expected=ff000000 actual=ff000000
+GNMFX flip confirmed
+GNMFX samples=13 failures=0
+GNMFX PASS

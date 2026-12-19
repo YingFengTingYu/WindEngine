@@ -25,12 +25,18 @@
     } while (0)
 #define RGBA(r, g, b, a) ((uint32_t)(r) | ((uint32_t)(g) << 8) | ((uint32_t)(b) << 16) | ((uint32_t)(a) << 24))
 
-static const char *names[] = {"", "bc1", "bc2", "bc3", "bc4", "bc5", "bc6h-ufloat", "bc7", "bc6h-sfloat"};
+static const char *names[] = {"rgba8888", "bc1", "bc2", "bc3", "bc4", "bc5", "bc6h-ufloat", "bc7", "bc6h-sfloat"};
 
 // Construct constant-color blocks from endpoints and zero indices. No
 // decompression or host-side image upload is involved in the comparison.
 static uint32_t block(uint8_t *data, int format, int index)
 {
+    if (format == WIND_GNM_RGBA8)
+    {
+        const uint32_t colors[] = {0xff0000ff, 0xff00ff00, 0xffff0000, 0xffffffff};
+        memcpy(data, &colors[index], 4);
+        return colors[index];
+    }
     if (format <= WIND_GNM_BC3)
     {
         const uint16_t endpoints[] = {0xf800, 0x07e0, 0x001f, 0xffff};
@@ -118,9 +124,118 @@ static int compare(const uint32_t *pixels, int pitch, int format, const char *na
     return 0;
 }
 
-int main(void)
+static void rectangle(WindGnmVertex *v, float x, float y, float width, float height, float u_scale, float v_scale)
+{
+    for (int i = 0; i < 6; ++i)
+    {
+        float u = i == 1 || i == 3 || i == 4, t = i == 2 || i == 4 || i == 5;
+        v[i] = (WindGnmVertex){2.f * (x + u * width) / 1920 - 1, 1 - 2.f * (y + t * height) / 1080,
+                             u * u_scale, t * v_scale, 1, 1, 1, 1};
+    }
+}
+
+// Each mip has its own color. Enlarge the UV derivatives in powers of two
+// to select distinct levels without changing the destination coverage.
+static int mips(void)
+{
+    WindGnm *gpu;
+    WindGnmVertex v[6];
+    WindGnmImage *bg, *images[9], *bad;
+    uint32_t *pixels, expected[9][4];
+    int pitch, failures = 0;
+    uint64_t bytes;
+    REJECT(wind_gnm_open_display(1920, 720, &gpu));
+    CHECK(wind_gnm_open_display(1920, 1080, &gpu));
+    CHECK(wind_gnm_create_image(gpu, 1, 1, &bg));
+    CHECK(wind_gnm_map(gpu, bg, &pixels, &pitch));
+    *pixels = 0xff201008;
+    rectangle(v, 0, 0, 1920, 1080, 1, 1);
+    CHECK(wind_gnm_draw(gpu, NULL, bg, v, 6, WIND_GNM_COPY, 0));
+    uint8_t data[16384];
+    for (int f = 0; f <= 8; ++f)
+    {
+        int unit = f == 0 ? 4 : f == WIND_GNM_BC1 || f == WIND_GNM_BC4 ? 8 : 16;
+        int dim = f == 0 ? 1 : 4;
+        int offsets[7], offset = 3;
+        memset(data, 0, sizeof(data));
+        for (int i = 6; i >= 0; --i)
+        {
+            int width = 67 >> i, height = i == 6 ? 1 : 33 >> i;
+            int count = ((width + dim - 1) / dim) * ((height + dim - 1) / dim);
+            offsets[i] = offset;
+            for (int b = 0; b < count; ++b)
+            {
+                expected[f][i % 4] = block(data + offset, f, i % 4);
+                offset += unit;
+            }
+        }
+        REJECT(wind_gnm_create_texture(gpu, 67, 33, f, data, offset - 1, offsets, 7, &bad, &bytes));
+        REJECT(wind_gnm_create_texture(gpu, 67, 33, f, data, offset, (int[]){0, 1}, 2, &bad, &bytes));
+        REJECT(wind_gnm_create_texture(gpu, 1, 1, f, data, offset, (int[]){0, 16}, 2, &bad, &bytes));
+        CHECK(wind_gnm_create_texture(gpu, 67, 33, f, data, offset, offsets, 7, &images[f], &bytes));
+        if (bytes != (f == 0 ? 49152 : 16384))
+            return 4;
+        memset(data, 0, sizeof(data));
+        REJECT(wind_gnm_map(gpu, images[f], &pixels, &pitch));
+        for (int i = 0; i < 7; ++i)
+        {
+            rectangle(v, 32 + 196 * i, 20 + 108 * f, 128, 80, (float)(128 << i) / 67, (float)(80 << i) / 33);
+            CHECK(wind_gnm_draw(gpu, NULL, images[f], v, 6, WIND_GNM_COPY, 0));
+        }
+    }
+    // Trilinear filtering between red and green. GFX texture derivatives
+    // choose LOD log2(sqrt(2)) = 0.5. Small fixed-point errors are allowed.
+    rectangle(v, 1430, 20, 100, 80, 141.421356f / 67, 0);
+    CHECK(wind_gnm_draw(gpu, NULL, images[0], v, 6, WIND_GNM_COPY, 1));
+    WindGnmRect rect = {1600, 900, 1710, 987};
+    rectangle(v, 1536, 864, 384, 216, 1, 1);
+    REJECT(wind_gnm_draw_batch(gpu, NULL, images[0], v, 6, WIND_GNM_COPY, 0, NULL, NULL, 0,
+                               &(WindGnmRect){1600, 900, 1921, 950}));
+    CHECK(wind_gnm_draw_batch(gpu, NULL, images[0], v, 6, WIND_GNM_COPY, 0, NULL, NULL, 0, &rect));
+    rectangle(v, 1880, 1040, 40, 40, 80.f / 67, 80.f / 33);
+    CHECK(wind_gnm_draw(gpu, NULL, images[0], v, 6, WIND_GNM_COPY, 0));
+    CHECK(wind_gnm_map(gpu, NULL, &pixels, &pitch));
+    for (int f = 0; f <= 8; ++f)
+        for (int i = 0; i < 7; ++i)
+        {
+            char name[12];
+            snprintf(name, sizeof(name), "mip%d", i);
+            failures += compare(pixels, pitch, f, name, 96 + 196 * i, 60 + 108 * f, expected[f][i % 4]);
+        }
+    uint32_t tri = pixels[60 * pitch + 1480];
+    printf("GNM trilinear actual=%08x\n", tri);
+    if ((tri >> 16) != 0xff00 || abs((int)(tri & 255) - 128) > 4 || abs((int)((tri >> 8) & 255) - 128) > 4)
+        ++failures;
+    failures += compare(pixels, pitch, 0, "inside", 1600, 900, 0xff0000ff);
+    failures += compare(pixels, pitch, 0, "inside", 1709, 986, 0xff0000ff);
+    failures += compare(pixels, pitch, 0, "outside", 1599, 900, 0xff201008);
+    failures += compare(pixels, pitch, 0, "outside", 1710, 986, 0xff201008);
+    failures += compare(pixels, pitch, 0, "outside", 1709, 987, 0xff201008);
+    failures += compare(pixels, pitch, 0, "reset", 1919, 1079, 0xff00ff00);
+    if (!failures)
+    {
+        FILE *out = fopen("/data/gnm-mips.rgba", "wb");
+        if (!out)
+            return 6;
+        for (int y = 0; y < 1080; ++y)
+            if (fwrite(pixels + y * pitch, 4, 1920, out) != 1920)
+                return 6;
+        if (fclose(out))
+            return 6;
+    }
+    CHECK(wind_gnm_present(gpu));
+    CHECK(wind_gnm_close(gpu));
+    if (failures)
+        return 2;
+    puts("GNM mips PASS 9 formats 70 samples 1920x1080");
+    return 0;
+}
+
+int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
+    if (argc == 2 && !strcmp(argv[1], "--mips"))
+        return mips();
     WindGnm *gpu;
     WindGnmImage *white, *textures[8][3], *bad;
     WindGnmVertex v[6];

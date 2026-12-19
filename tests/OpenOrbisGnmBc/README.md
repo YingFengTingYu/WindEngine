@@ -20,7 +20,7 @@ $sdk = 'C:/OpenOrbis'
 可选的 NuGet 验收再执行一次 `dotnet new openorbis`、`dotnet add package WindEngine.Graphics.Gnm`、`dotnet publish`。临时项目只复制本目录的 `Program.cs`，先单独检查驱动，再添加 `WindEngine.Build` 和测试资源重新发布。脚本验证两个包的 SHA-512 均与本地源一致，并从默认的 `BcGame.pkg` 解包执行。需要 OpenOrbis SDK 11.0.1-preview.2 或更高版本。打包工具需要 .NET 10 运行时。源码有变化时换一个未在缓存中使用过的版本号。
 
 ```powershell
-$version = '0.1.0-dev.99.ps4.5'
+$version = '0.1.0-dev.99.ps4.6'
 ./build/pack-local.ps1 -Platforms PS4 -Version $version
 ./tests/OpenOrbisGnmBc/test.ps1 -Port $sdk -PackageVersion $version -NegativeControl
 ```
@@ -38,7 +38,11 @@ $version = '0.1.0-dev.99.ps4.5'
 | 第三列 | 1 × 1，检查小于一个块的纹理 |
 | 第四列 | 257 × 131，仅填充最后一个块。检查行填充、边缘采样和 GNM 页对齐分配量。8 字节块占 49,152 字节，16 字节块占 81,920 字节 |
 
-后两列用 `IAssetTextureDriver` 直接上传，输入偏移为 3，返回后立刻清空源数组。C# 同时检查错误的大小、行距和偏移、截断数据、无效映射、写入、渲染目标、内存释放以及普通 RGBA8 的行复制。多级资源通过规划器只上传基级。能力查询对单级返回 `Native`，多级返回 `Limited`，不接受独立的 BC sRGB 或 BC4/5 SNORM 编码。映射依据见[引擎编码表](../../src/WindEngine/Textures/Formats/TextureFormatInfo.cs)与[模拟器格式表](https://github.com/shadps4-emu/shadPS4/blob/11557f2eb60b3b00712c8887c30852de7615d6df/src/video_core/renderer_vulkan/liverpool_to_vk.cpp#L736-L769)。
+后两列用 `IAssetTextureDriver` 直接上传，输入偏移为 3，返回后立刻清空源数组。C# 同时检查错误的大小、行距和偏移、截断数据、无效映射、写入、渲染目标、内存释放以及普通 RGBA8 的行复制。有效单级和多级资源均返回 `Native`，不接受独立的 BC sRGB 或 BC4/5 SNORM 编码。映射依据见[引擎编码表](../../src/WindEngine/Textures/Formats/TextureFormatInfo.cs)与[模拟器格式表](https://github.com/shadps4-emu/shadPS4/blob/11557f2eb60b3b00712c8887c30852de7615d6df/src/video_core/renderer_vulkan/liverpool_to_vk.cpp#L736-L769)。
+
+同一程序带 `--mips` 运行时，使用 1920 × 1080 VideoOut。RGBA8 和八种 BC 编码各用一条 67 × 33 至 1 × 1 的七级链，反向排列源数据。分别改变每个矩形的 UV 导数，从 GPU 读回 63 个不同级别的样本，再检查一次半级三线性混合及六个裁剪内、裁剪外和恢复后的点。两次运行还会比较完整帧的 SHA-256。见[1080p 汇总](evidence/mips/summary.json)和[托管回读](evidence/mips/mips.txt)。
+
+新一轮运行的 1080p [原生](evidence/mips/mips-control.json)、[源码 C#](evidence/mips/mips.json) 和 [NuGet 模板 PKG](evidence/mips/mips-package.json) 均记录客体退出码 0。下文保留早期 720p 和游戏回放证据，游戏图集无需为此测试重新编码。
 
 [汇总](evidence/summary.json)记录每个程序的 56 个采样，55 个精确一致。BC2 的双线性 alpha 为 161，四个端点的均值为 161.5，与取整到 162 的参考值相差 1。原生、源码引用和包引用三次运行的 1280 × 720 RGBA8 帧逐字节一致。关闭 GPU 回读后，同一份原生和托管镜像均按预期以 2 退出。固定版模拟器记录客体状态后以 `0x80000003` 结束，日志分别记录宿主与客体状态。
 
@@ -101,4 +105,4 @@ try {
 }
 ```
 
-检查实际发布的 `Flipside.catalog`、图集分配大小、游戏镜像、标题和比赛画面、模拟器退出状态及比赛结果。两张画面的散列会随绘制时序变化，不进行跨回放像素比较。资源清单里的基级总字节数不包含运行时的其他分配，也不代表峰值占用。
+检查实际发布的 `Flipside.catalog`、图集分配大小、游戏镜像、标题和比赛画面、模拟器退出状态及比赛结果。脚本从客体日志读取 1280 × 720 或 1920 × 1080 的实际输出尺寸，核对两次抓帧的像素数、RGBA8 元数据、字节数和 SHA-256。Flipside 回放脚本加 `-FullHd` 可测 1080p。两张画面的散列会随绘制时序变化，不进行跨回放像素比较。资源清单里的基级总字节数不包含运行时的其他分配，也不代表峰值占用。

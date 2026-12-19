@@ -71,6 +71,12 @@ internal static class Program
                 Console.WriteLine("GNM managed BC limits PASS 8 formats 32 samples 1 flip");
                 return 0;
             }
+            if (args is ["--mips"])
+            {
+                Mips();
+                Console.WriteLine("GNM mips PASS 9 formats 70 samples 1920x1080");
+                return 0;
+            }
             Require(args.Length == 0, "Unexpected arguments");
             Run();
             Console.WriteLine("GNM managed BC PASS 8 formats 56 samples 1 flip");
@@ -110,7 +116,9 @@ internal static class Program
             Require(!driver.SupportsAssetTexture("bc1", [bad]), "Invalid block descriptor");
             Reject<ArgumentException>(() => driver.CreateAssetTexture("bc1", [bad], new byte[16]), "invalid BC layout");
         }
-        Require(!driver.SupportsAssetTexture("bc1", [mip, new(2, 2, 8, 8, 8)]) &&
+        Require(driver.SupportsAssetTexture("bc1", [mip, new(2, 2, 8, 8, 8)]) &&
+            !driver.SupportsAssetTexture("bc1", [mip, new(2, 2, 7, 8, 8)]) &&
+            !driver.SupportsAssetTexture("bc1", [mip, new(2, 1, 8, 8, 8)]) &&
             !driver.SupportsAssetTexture("bc4-snorm", [mip]) && !driver.SupportsAssetTexture("bc1-srgb", [mip]),
             "Unsupported encodings or levels");
         Reject<ArgumentException>(() => driver.CreateAssetTexture("bc1", [mip with { Offset = 1 }], new byte[8]),
@@ -241,6 +249,94 @@ internal static class Program
         driver.Present();
     }
 
+    private static void Mips()
+    {
+        Reject<ArgumentException>(() => new GnmGraphicsDriver(1920, 720), "mixed resolution");
+        using var driver = new GnmGraphicsDriver(1920, 1080);
+        Require(driver.DisplayWidth == 1920 && driver.DisplayHeight == 1080 &&
+            driver.BackBufferWidth == 1920 && driver.BackBufferHeight == 1080 &&
+            driver.PreferredBackBufferWidth == 1920 && driver.PreferredBackBufferHeight == 1080, "VideoOut dimensions");
+        using var context = new RenderContext(driver);
+        var device = driver.RenderDevice;
+        var caps = driver.GetCapabilities();
+        var screen = new FRect(0, 0, 1920, 1080);
+        Fixture[] samples = [new("rgba8888", "ff0000ff00ff00ff0000ffffffffffff",
+            [0xff0000ff, 0xff00ff00, 0xffff0000, 0xffffffff]), .. Formats];
+        void Draw(Image image, int x, int y, int w, int h, float u, float v, FRect clip, bool linear = false)
+        {
+            Span<TriVertex> vertices = stackalloc TriVertex[4]
+            {
+                new(x, y, 0, 0), new(x + w, y, u, 0), new(x, y + h, 0, v), new(x + w, y + h, u, v)
+            };
+            device.BltTexturedQuad(image, vertices, clip, Color.White, -1, 0, 0, linear);
+        }
+
+        driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Scissor, null);
+        device.Clear(new Color(8, 16, 32));
+        long baseline = context.Memory.TextureBytes;
+        var images = new DeviceImage[samples.Length];
+        for (int f = 0; f < samples.Length; ++f)
+        {
+            var format = samples[f];
+            var blocks = Convert.FromHexString(format.Hex);
+            int unit = blocks.Length / 4, dim = f == 0 ? 1 : 4;
+            Require(caps.QueryTextureFormat(format.Name, 67, 33, 7) ==
+                new AssetTextureSupport(FeatureSupport.Native, format.Name, 7), $"Mip capability {format.Name}");
+            Require(caps.QueryTextureFormat(format.Name, 4096, 1, 13).Levels == 13, "Max mip count");
+            var levels = new AssetMip[7];
+            var data = new byte[16384];
+            int offset = 3;
+            for (int i = levels.Length - 1; i >= 0; --i)
+            {
+                int width = 67 >> i, height = Math.Max(1, 33 >> i);
+                int pitch = ((width + dim - 1) / dim) * unit;
+                int length = pitch * ((height + dim - 1) / dim);
+                levels[i] = new(width, height, offset, length, pitch);
+                for (int n = 0; n < length; n += unit)
+                    blocks.AsSpan((i % 4) * unit, unit).CopyTo(data.AsSpan(offset + n));
+                offset += length;
+            }
+            Reject<ArgumentException>(() => driver.CreateAssetTexture(format.Name, levels, data.AsMemory(0, offset - 1)),
+                "truncated mip chain");
+            long start = context.Memory.TextureBytes;
+            images[f] = driver.CreateAssetTexture(format.Name, levels, data.AsMemory(0, offset));
+            Array.Clear(data);
+            Require(context.Memory.TextureBytes - start == (f == 0 ? 49152 : 16384), "Padded mip storage");
+            Reject<NotSupportedException>(() => driver.GetImageData(images[f], new int[67 * 33]), "mutable mip chain");
+            for (int i = 0; i < levels.Length; ++i)
+                Draw(images[f], 32 + 196 * i, 20 + 108 * f, 128, 80, (128 << i) / 67f, (80 << i) / 33f, screen);
+        }
+        Draw(images[0], 1430, 20, 100, 80, 141.421356f / 67, 0, screen, true);
+        Draw(images[0], 1536, 864, 384, 216, 1, 1, new FRect(1600, 900, 110, 87));
+        Draw(images[0], 1880, 1040, 40, 40, 80f / 67, 80f / 33, screen);
+        driver.EndFrame();
+        var pixels = new int[1920 * 1080];
+        driver.ReadBackBuffer(pixels);
+        void Pixel(string name, int x, int y, uint expected)
+        {
+            uint actual = (uint)pixels[x + 1920 * y];
+            Console.WriteLine($"GNM BC {name} x={x} y={y} expected={expected:x8} actual={actual:x8}");
+            Require(actual == expected, $"Pixel {name}");
+        }
+        for (int f = 0; f < samples.Length; ++f)
+            for (int i = 0; i < 7; ++i)
+                Pixel($"{samples[f].Name} mip{i}", 96 + 196 * i, 60 + 108 * f, samples[f].Colors[i % 4]);
+        uint tri = (uint)pixels[60 * 1920 + 1480];
+        Console.WriteLine($"GNM trilinear actual={tri:x8}");
+        Require((tri >> 16) == 0xff00 && Math.Abs((byte)tri - 128) <= 4 &&
+            Math.Abs((byte)(tri >> 8) - 128) <= 4, "Trilinear blend");
+        Pixel("rgba8888 inside", 1600, 900, 0xff0000ff);
+        Pixel("rgba8888 inside", 1709, 986, 0xff0000ff);
+        Pixel("rgba8888 outside", 1599, 900, 0xff201008);
+        Pixel("rgba8888 outside", 1710, 986, 0xff201008);
+        Pixel("rgba8888 outside", 1709, 987, 0xff201008);
+        Pixel("rgba8888 reset", 1919, 1079, 0xff00ff00);
+        File.WriteAllBytes("/data/gnm-mips.rgba", MemoryMarshal.AsBytes(pixels.AsSpan()));
+        driver.Present();
+        foreach (var image in images) image.Dispose();
+        Require(context.Memory.TextureBytes == baseline, "Leaked mip storage");
+    }
+
     private static void Limits()
     {
         // Expected allocation in 16 KiB pages, independently tabulated by block size.
@@ -307,7 +403,7 @@ internal static class Program
             int size = blocks.Length / 4;
             Require(caps.QueryTextureFormat(name, 5, 7) == new AssetTextureSupport(FeatureSupport.Native, name, 1), name);
             Require(caps.QueryTextureFormat(name, 5, 7, 2) ==
-                new AssetTextureSupport(FeatureSupport.Limited, name, 1), $"Mip selection {name}");
+                new AssetTextureSupport(FeatureSupport.Native, name, 2), $"Mip selection {name}");
 
             long before = context.Memory.TextureBytes;
             using var lease = manager.Get<Image>(new("probe", name)).Load();
@@ -317,7 +413,7 @@ internal static class Program
             using var tiny = Upload(driver, name, 1, 1, 16384, blocks.AsSpan(0, size));
             int storage = size == 8 ? 49152 : 81920;
             using var padded = Upload(driver, name, 257, 131, storage, blocks.AsSpan(2 * size, size));
-            Console.WriteLine($"GNM managed BC {name} bundle=5x7 levels=2 upload=1 paddedBytes={storage}");
+            Console.WriteLine($"GNM managed BC {name} bundle=5x7 levels=2 upload=2 paddedBytes={storage}");
             int y = 10 + i * 88;
             Quad(device, main, 16, y, false);
             Quad(device, main, 240, y, true, 4f / 5, 4f / 7);

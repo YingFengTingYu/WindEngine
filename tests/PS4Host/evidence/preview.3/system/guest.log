@@ -1,0 +1,2 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] SYSTEM safe area status=0x0 ratio=1.00 event=0x80a10004
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] SYSTEM PASS exit=0

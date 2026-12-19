@@ -4,15 +4,19 @@
 
 ## 环境
 
-在 Apple 芯片 Mac 上使用 Xcode、visionOS SDK、.NET 11、Python 3.9 及以上版本。模拟器测试还需要 Apple Vision Pro 运行时。SDK 源码和版本见 [platform-toolchains.json](../../provenance/platform-toolchains.json)。此分支依赖本地实验版 macios workload 的 `VisionOSRegistrarAssembly`、Audio Queue 和 Metal 绑定。旧版 SDK 可能无法注册平台程序集中的代理。
+使用 Apple 芯片 Mac、Xcode 27.2（含 visionOS SDK）、arm64 .NET SDK 11.0.100 和 Python 3.9 及以上版本。模拟器测试还需要 Apple Vision Pro 运行时。
 
-解压本地 SDK 归档，在解压目录打开终端。下面的命令创建独立的 CLI，后续终端只需重新加载 `activate.sh`。
+本版使用 [NativeAOT_Apple 27.2.293 Preview 1](https://github.com/YingFengTingYu/NativeAOT_Apple/releases/tag/visionos-27.2.293-preview.1) 社区预览版。平台依赖该版的程序集注册、Audio Queue 和 Metal 绑定。[工具链清单](../../provenance/platform-toolchains.json) 记录了发布标签、两个仓库的提交、离线包及平台 DLL 的 SHA-256。
+
+在新目录下载并校验安装脚本。脚本会校验 ZIP 并创建独立 CLI。离线安装时把 Release 中的原始 ZIP 放在脚本旁边，跳过下载命令。新终端只需重新运行 `source`。
 
 ```sh
-python3 visionos-macios/bootstrap.py --output "$PWD/cli"
-source "$PWD/cli/activate.sh"
-dotnet workload install visionos --source "$VISIONOS_WORKLOAD_FEED" --skip-manifest-update
+curl -fL --retry 3 -O https://github.com/YingFengTingYu/NativeAOT_Apple/releases/download/visionos-27.2.293-preview.1/install-visionos.sh
+echo '3eebcc7878911feb5235fb1cf45b949412dee044360ff636d4795c1aaa5e857c  install-visionos.sh' | shasum -a 256 -c - &&
+  bash ./install-visionos.sh
+source "$HOME/.local/share/NativeAOT_Apple/visionos-27.2.293/activate.sh"
 dotnet workload list
+dotnet new list visionos
 ```
 
 ## 模拟器
@@ -71,6 +75,6 @@ dotnet publish samples/Hello/platforms/Hello.visionOS/Hello.visionOS.csproj -c R
 python3 tests/RenderEffectBlend/verify-visionos.py "$VISION_SIM" --sdk
 ```
 
-测试会检查编译器引用的 SDK、发布清单中的注册器和回调、场景配置以及签名，再在模拟器运行渲染、计算、文字、MSAA、纹理、系统服务和文本编辑用例。程序化编辑测试覆盖 UTF-16 选区和组合文本，使用实际系统输入法和硬件的验证仍需单独进行。
+测试会先核对工具链清单中的工作负载版本和平台 DLL 校验值，再检查编译器引用的 SDK、发布清单中的注册器和回调、场景配置以及签名，再在模拟器运行渲染、计算、文字、MSAA、纹理、系统服务和文本编辑用例。程序化编辑测试覆盖 UTF-16 选区和组合文本，使用实际系统输入法和硬件的验证仍需单独进行。
 
 设置 `SIMCTL_CHILD_WINDENGINE_VISIONOS_DIAGNOSTICS=1` 后用 `xcrun simctl launch --console` 启动应用，可以记录场景切换、触摸、呈现次数和音频缓冲区统计。默认关闭此诊断。

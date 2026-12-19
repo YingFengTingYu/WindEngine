@@ -45,7 +45,7 @@
     },
     "visionOS": {
         "repository": "https://github.com/YingFengTingYu/NativeAOT_Apple.git",
-        "branch": "codex/visionos-managed-1219",
+        "branch": "codex/visionos",
         "commit": "23c58eb9e72e33c3a412aab419fe606771630bba",
         "framework": "11.0.0",
         "deploymentTarget": "1.0",
@@ -55,11 +55,17 @@
         ],
         "requirements": [
             "Apple silicon macOS",
-            "Xcode with visionOS SDKs",
+            "Xcode with visionOS SDK 27.2",
             ".NET 11 SDK",
             "Python 3.9+",
-            "NativeAOT.visionOS.Macios.Sdk with VisionOSRegistrarAssembly (local build)"
+            "NativeAOT.visionOS.Macios.Sdk with VisionOSRegistrarAssembly"
         ],
-        "workloadVersion": "27.2.293"
+        "workloadVersion": "27.2.293",
+        "tag": "visionos-27.2.293-preview.1",
+        "maciosCommit": "01be50938cb30ae4d6b186a04df4beea8a9c06cb",
+        "dotnetSdk": "11.0.100",
+        "archive": "NativeAOT.visionOS.Macios.Sdk.net11.0-27.2.293-osx-arm64.zip",
+        "archiveSha256": "eedf89bfee3179206194c9321f21d7a4df91214f1b6e76e33297c437a51bf09b",
+        "platformAssemblySha256": "1e7a185af159303a4d882dac3dc790ff91bf8dff40b2b515ba3202dae285712d"
     }
 }

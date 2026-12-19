@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build and run the Metal pixel checks on a booted Apple Vision Pro simulator."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import plistlib
@@ -37,12 +38,17 @@ def main():
     if args.runtime and not args.sdk:
         parser.error('Install the visionOS workload and use --sdk.')
     props += ['-p:RuntimeIdentifier=visionossimulator-arm64']
-    subprocess.run(['dotnet', 'publish', project, '-m:1', *props, '-o', output], check=True)
     fields = 'TargetDir,IntermediateOutputPath,VisionOSPackRoot,VisionOSBaseFramework'
     values = json.loads(subprocess.check_output(
         ['dotnet', 'msbuild', project, '-nologo', *props, '-getProperty:' + fields]))['Properties']
     platform = Path(values['TargetDir']) / 'Microsoft.visionOS.dll'
     expected = Path(values['VisionOSPackRoot']) / 'lib' / values['VisionOSBaseFramework'] / platform.name
+    pin = json.loads((ROOT.parents[1] / 'provenance/platform-toolchains.json').read_text())['visionOS']
+    if (Path(values['VisionOSPackRoot']).resolve().name != pin['workloadVersion']
+            or not expected.is_file()
+            or hashlib.sha256(expected.read_bytes()).hexdigest() != pin['platformAssemblySha256']):
+        raise RuntimeError(f"Expected the visionOS workload from {pin['tag']}. See docs/platforms/visionOS.md.")
+    subprocess.run(['dotnet', 'publish', project, '-m:1', *props, '-o', output], check=True)
     inputs = ROOT / values['IntermediateOutputPath'].replace('\\', '/') / 'visionos.registrar.inputs'
     references = [Path(line.split('=', 1)[1]).resolve()
                   for line in inputs.read_text(encoding='utf-8-sig').splitlines() if line.startswith('reference=')]

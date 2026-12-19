@@ -107,7 +107,7 @@ open /path/to/Game.macOS.app
 
 ### 目标和工具链
 
-平台包和应用入口使用 `net11.0-ioslegacy`。游戏共享类库可以继续使用 `net10.0`。在 Apple 芯片 Mac 上激活 NativeAOT_Apple 的独立 .NET 11 CLI，用 `dotnet workload list` 确认存在 `ioslegacy`。本次使用工作负载 9.3.4、现代 Clang 和 iPhoneOS 9.3 真机 SDK，详见[工具链记录](../../provenance/platform-toolchains.json)。部署下限为 iOS 7.0，真机回归使用 iOS 10.0.2。旧版模拟器不受支持。
+平台包和应用入口使用 `net11.0-ioslegacy`。游戏共享类库可以继续使用 `net10.0`。在 Apple 芯片 Mac 上激活 NativeAOT_Apple 的独立 .NET 11 CLI，用 `dotnet workload list` 确认存在 `ioslegacy`。下列发布目录约定使用工作负载 9.3.7。真机回归使用工作负载 9.3.4、现代 Clang 和 iPhoneOS 9.3 真机 SDK，详见[工具链记录](../../provenance/platform-toolchains.json)。部署下限为 iOS 7.0，真机回归使用 iOS 10.0.2。旧版模拟器不受支持。
 
 ### 创建入口
 
@@ -117,7 +117,7 @@ open /path/to/Game.macOS.app
 
 ### 构建和发布
 
-在激活工作负载的终端，从 WindEngine 根目录执行以下命令。两个示例默认选择 ARM64 并关闭签名。创建自己的入口时，普通构建请指定真机 RID 或像[示例项目](../../samples/Hello/platforms/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)一样设置默认值。
+在激活工作负载的终端，从 WindEngine 根目录执行以下命令。两个示例默认关闭签名。普通构建选择 ARM64 真机，发布选择 ARMv7 和 ARM64 双架构。创建自己的入口时，普通构建请指定真机 RID 或像[示例项目](../../samples/Hello/platforms/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)一样设置默认值。
 
 ```sh
 app=samples/Hello/platforms/Hello.iOS.Legacy
@@ -128,7 +128,7 @@ dotnet publish "$app" -c Release -r ioslegacy-universal
 dotnet publish samples/UiGallery/platforms/UiGallery.iOS.Legacy -c Release -r ioslegacy-arm64
 ```
 
-`ioslegacy-arm`、`ioslegacy-arm64` 和 `ioslegacy-universal` 分别生成 ARMv7、ARM64 和双架构程序。默认情况下，`dotnet build` 生成 APP，真机 `dotnet publish` 同时生成 APP 和 IPA。用 `BuildIpa` 强制开启或关闭 IPA，用 `ArchiveOnBuild=true` 另存本地归档。
+`ioslegacy-arm`、`ioslegacy-arm64` 和 `ioslegacy-universal` 分别生成 ARMv7、ARM64 和双架构程序。普通 `dotnet build` 默认生成 APP。直接运行 `dotnet publish` 时，APP 和 dSYM 位于项目的 `bin/Release/net11.0-ioslegacy/ioslegacy-universal/` 下。其 `publish/` 子目录包含 IPA 和 dSYM 副本。用 `-o` 更改发布目录时，APP 仍在构建目录。`BuildIpa=false` 关闭 IPA 打包，`CopyDSYMToPublishDirectory=false` 关闭符号复制，`ArchiveOnBuild=true` 独立生成 Xcode 归档。
 
 `EnableCodeSigning=false` 仍可生成含 `Payload/<名称>.app` 的未签名 IPA，安装前需自行签名。启用签名时设置 `EnableCodeSigning=true`、`CodesignKey` 和指向描述文件的 `CodesignProvision`。按需传入 `CodesignEntitlements`。
 

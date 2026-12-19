@@ -17,6 +17,7 @@ CASES = [
     (['--msaa-fallback'], '23×19, requested 4×, actual 1×: PASS'),
     (['--textures'], 'PASS UastcLdr4x4.ktx2 -> astc4x4'),
     (['--services'], 'visionOS services: PASS'),
+    (['--editor'], 'visionOS UIKit edits, composition and focus: PASS'),
 ]
 
 

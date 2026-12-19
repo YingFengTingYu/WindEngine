@@ -66,9 +66,20 @@ public sealed class WindScene : UIWindowSceneDelegate
         }
     }
 
-    private static void Destroy(UIScene scene) =>
-        UIApplication.SharedApplication.RequestSceneSessionDestruction(scene.Session, null,
-            error => Console.Error.WriteLine(error.LocalizedDescription));
+    private void Destroy(UIScene scene)
+    {
+        // UIKit rejects session destruction for a single-scene manifest. Detach
+        // the window after the frame callback returns so the drawable stays valid.
+        var app = UIApplication.SharedApplication;
+        if (app.SupportsMultipleScenes)
+            app.RequestSceneSessionDestruction(scene.Session, null, error =>
+            {
+                Console.Error.WriteLine(error.LocalizedDescription);
+                Close();
+            });
+        else
+            NSOperationQueue.MainQueue.AddOperation(Close);
+    }
 
     internal void Draw(MTKView sender)
     {
@@ -138,7 +149,12 @@ public sealed class WindScene : UIWindowSceneDelegate
         owner.Editor.Attach(null);
         cleanup.Dispose(editor);
         cleanup.Dispose(frames);
-        if (Window != null) Window.RootViewController = null;
+        if (Window != null)
+        {
+            Window.Hidden = true;
+            Window.RootViewController = null;
+            Window.WindowScene = null;
+        }
         cleanup.Dispose(view);
         cleanup.Dispose(device);
         cleanup.Dispose(Window);

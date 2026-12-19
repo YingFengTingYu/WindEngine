@@ -19,6 +19,17 @@ enum
 };
 enum
 {
+    WIND_GNM_BC1 = 1,
+    WIND_GNM_BC2,
+    WIND_GNM_BC3,
+    WIND_GNM_BC4,
+    WIND_GNM_BC5,
+    WIND_GNM_BC6H_UFLOAT,
+    WIND_GNM_BC7,
+    WIND_GNM_BC6H_SFLOAT
+};
+enum
+{
     WIND_GNM_COPY = -1,
     WIND_GNM_NORMAL,
     WIND_GNM_ADDITIVE,
@@ -30,6 +41,10 @@ enum
 int wind_gnm_open(WindGnm **result);
 int wind_gnm_close(WindGnm *device);
 int wind_gnm_create_image(WindGnm *device, int width, int height, WindGnmImage **result);
+// Immutable, sampled only. Supply exactly one tightly packed mip in complete
+// 4x4 blocks. Width and height are the logical dimensions in texels.
+int wind_gnm_create_bc(WindGnm *device, int width, int height, int format, const void *blocks, int byte_count,
+                       WindGnmImage **result, uint64_t *storage_bytes);
 int wind_gnm_free_image(WindGnm *device, WindGnmImage *image);
 // The returned RGBA8 pointer is valid until the next draw or disposal.
 // The pitch is in pixels, including row padding.

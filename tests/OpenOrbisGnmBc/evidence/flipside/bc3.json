@@ -1,0 +1,35 @@
+{
+  "package": "WindEngine.Graphics.Gnm/0.1.0-dev.99.ps4.4",
+  "encoding": "bc3",
+  "catalogSha256": "75d09545cdf9e2ea67d899529190e37519476fd34b9a4a5289ba64cb70b3c408",
+  "pages": 12,
+  "baseLevelBytes": 50331648,
+  "directAllocationCalls": {
+    "fourMiB": 18,
+    "sixteenMiB": 0
+  },
+  "emulator": "v.0.21.0",
+  "emulatorCommit": "11557f2eb60b3b00712c8887c30852de7615d6df",
+  "imageSha256": "27bc2034b2e954310225cf403a988446c499e77a28a8c82bf5f5c8a488f05928",
+  "guestExitCode": 0,
+  "hostExitHex": "0x80000003",
+  "effects": "effects gpu=True panes=6566 glow=22149 lighten=6673 fallback=0",
+  "race": "finish=2660 winner=0 score=1331 checksum=239D3D68",
+  "frames": {
+    "title": {
+      "width": 1280,
+      "height": 720,
+      "format": "RGBA8",
+      "sampledColors": 1844,
+      "sha256": "1470B65A4635D6A4F0B90D24509EABFB3105C6CF44FDF6A2CBE5DB1814F7FF98"
+    },
+    "race": {
+      "width": 1280,
+      "height": 720,
+      "format": "RGBA8",
+      "sampledColors": 1527,
+      "sha256": "0224585FB596D65C692FA61E08783D9A03729379292C90976675F1B753F84D7C"
+    }
+  },
+  "hardwareVerified": false
+}

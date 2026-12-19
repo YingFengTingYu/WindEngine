@@ -68,16 +68,30 @@ public sealed unsafe partial class GnmGraphicsDriver : GraphicsImageAccess, IGra
     private sealed class Surface : DeviceImage
     {
         internal readonly nint Handle;
+        internal readonly bool Compressed;
 
-        internal Surface(GnmGraphicsDriver owner, int width, int height, bool renderTarget)
+        internal Surface(GnmGraphicsDriver owner, int width, int height, bool renderTarget,
+            GnmFormat format = GnmFormat.Rgba8, ReadOnlySpan<byte> blocks = default)
             : base(owner, width, height, renderTarget)
         {
             try
             {
-                Check(GnmNative.CreateImage(owner.device, width, height, out Handle), "create image");
-                // The native allocator rounds each row to 64 texels and each mapping to 16 KiB.
-                long bytes = ((width + 63) & ~63) * 4L * height;
-                SetStorageBytes((bytes + 16383) & ~16383L);
+                Compressed = format != GnmFormat.Rgba8;
+                if (Compressed)
+                {
+                    ulong storage;
+                    fixed (byte* data = blocks)
+                        Check(CreateBc(owner.device, width, height, format, data, blocks.Length, out Handle, out storage),
+                            "upload BC image");
+                    SetStorageBytes(checked((long)storage));
+                }
+                else
+                {
+                    Check(GnmNative.CreateImage(owner.device, width, height, out Handle), "create image");
+                    // The native allocator rounds each row to 64 texels and each mapping to 16 KiB.
+                    long bytes = ((width + 63) & ~63) * 4L * height;
+                    SetStorageBytes((bytes + 16383) & ~16383L);
+                }
                 owner.images.Add(this);
             }
             catch
@@ -132,6 +146,8 @@ public sealed unsafe partial class GnmGraphicsDriver : GraphicsImageAccess, IGra
     private Span<byte> Pixels(Surface surface, out int pitch)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        if (surface?.Compressed == true)
+            throw new NotSupportedException("BC textures are immutable. Draw to an RGBA8 target for readback.");
         // First enqueue ordered draws which reference this image. The native map waits
         // only for referenced images, so unrelated atlas uploads do not stall the GPU.
         if (surface == source || surface == target) FlushDraws();

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0-openorbis</TargetFramework>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Gnm/WindEngine.Graphics.Gnm.csproj" />
+    </ItemGroup>
+    <Import Project="../../src/graphics/WindEngine.Graphics.Gnm/buildTransitive/WindEngine.Graphics.Gnm.targets" />
+</Project>

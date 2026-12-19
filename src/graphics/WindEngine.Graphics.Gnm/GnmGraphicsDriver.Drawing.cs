@@ -42,6 +42,7 @@ public sealed partial class GnmGraphicsDriver
         {
             if (targets.TargetCount != 1) throw new NotSupportedException("GNM supports one color attachment.");
             var next = targets.IsScreen ? null : (Surface)owner.RequireDevice(targets.Image);
+            if (next?.Compressed == true) throw new NotSupportedException("GNM cannot render to a BC texture.");
             if (next == owner.target) return;
             owner.FlushDraws();
             owner.target = next;

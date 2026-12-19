@@ -31,6 +31,22 @@ driver.Present();
 * 使用 WindEngine 的几何裁剪。支持下述精灵 WindFX 子集。硬件裁剪模式、MSAA、深度与计算着色器暂未实现。
 * 在 shadPS4 v.0.21.0 中验证 GPU 回读时，用 NativeAOT_OpenOrbis 的 `eng/run-shadps4.ps1 -Readback` 启用精确回读和线性图像回读。
 
+## 压缩纹理
+
+在资源清单中设置 `"textureFormat": "bc7"`，或单独为图集设置 `"format": "bc7"`。内置资源加载器把压缩块交给 GNM，上传时仅复制并对齐块行。纹理由 GPU 采样，显存统计包含实际的行填充和 16 KiB 内存对齐。需要读写 CPU 像素的图集请保留 `rgba8888`。
+
+| 资源编码 | 采样结果 | 每个 4 × 4 块 |
+|---|---|---|
+| `bc1` | RGB 和可选的 1 位透明度 | 8 字节 |
+| `bc2`、`bc3`、`bc7` | RGBA | 16 字节 |
+| `bc4` | R，返回 (R, 0, 0, 1) | 8 字节 |
+| `bc5` | RG，返回 (R, G, 0, 1) | 16 字节 |
+| `bc6h-ufloat`（别名 `bc6h`）、`bc6h-sfloat` | 无符号或有符号浮点 RGB，A 为 1 | 16 字节 |
+
+支持各轴 1 到 4096 的二维纹理，包括不足一个块和非 4 倍数的尺寸。输入每块行紧密排列，保留边缘完整块。直接调用 `CreateAssetTexture` 时只传一个 `AssetMip`，偏移量相对于传入的内存。BC 纹理只读，不能锁定、局部更新或用作渲染目标。可绘制到 RGBA8 附件再回读。
+
+内置精灵和 WindFX 采样第 0 级。对多级资源，上传规划器只取基级，`driver.GetCapabilities().QueryTextureFormat("bc7", 256, 256, 4)` 返回 `Limited`、`bc7` 和 1 级。单级返回 `Native`。当前编码没有单独的 BC sRGB 或 BC4/BC5 SNORM 变体。见仓库 `tests/OpenOrbisGnmBc` 的原生与 C# 对照。
+
 ## WindFX
 
 驱动通过 WindEngine 的 `RenderEffectProgram` 和材质接口选择 `gnm / gfx700-sprite / ps4-gfx7` 变体。着色器是本机程序，请只编译和加载可信资源。内置 2D 管线与已包含 GNM 变体的资源可以在没有额外编译工具的环境下发布。

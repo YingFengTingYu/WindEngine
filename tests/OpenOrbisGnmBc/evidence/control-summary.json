@@ -1,0 +1,48 @@
+{
+  "samples": 56,
+  "exact": 55,
+  "formats": {
+    "bc1": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc2": {
+      "samples": 7,
+      "exact": 6,
+      "maxChannelError": 1
+    },
+    "bc3": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc4": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc5": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc6h-ufloat": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc7": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc6h-sfloat": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    }
+  },
+  "rgba8Sha256": "33baffbd644b4220f28e0b0c0b0e57cd70a460b83e82e9492ab3f01d2e69a179",
+  "negativeControl": true
+}

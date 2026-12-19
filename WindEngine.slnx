@@ -80,6 +80,7 @@
     <Folder Name="/Tests/">
         <Project Path="tests/WindEngine.PackStudio.Tests/WindEngine.PackStudio.Tests.csproj" />
         <Project Path="tests/OpenOrbisGnm/OpenOrbisGnm.csproj" />
+        <Project Path="tests/OpenOrbisGnmBc/OpenOrbisGnmBc.csproj" />
         <Project Path="tests/OpenOrbisGnmEffects/OpenOrbisGnmEffects.csproj">
             <Build Project="false" />
         </Project>

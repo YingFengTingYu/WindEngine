@@ -1,0 +1,66 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC control entered
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 storage=49152 rejected invalid size, map and target
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc2 storage=81920 rejected invalid size, map and target
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc3 storage=81920 rejected invalid size, map and target
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc4 storage=49152 rejected invalid size, map and target
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc5 storage=81920 rejected invalid size, map and target
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-ufloat storage=81920 rejected invalid size, map and target
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc7 storage=81920 rejected invalid size, map and target
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-sfloat storage=81920 rejected invalid size, map and target
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 top-left x=20 y=11 expected=ff0000ff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 top-right x=213 y=11 expected=ff00ff00 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 bottom-left x=20 y=78 expected=ffff0000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 bottom-right x=213 y=78 expected=00000000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 linear x=300 y=50 expected=bf404040 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 tiny x=580 y=40 expected=ff0000ff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 padded x=800 y=50 expected=ffff0000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc2 top-left x=20 y=99 expected=880000ff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc2 top-right x=213 y=99 expected=9900ff00 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc2 bottom-left x=20 y=166 expected=aaff0000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc2 bottom-right x=213 y=166 expected=bbffffff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc2 linear x=300 y=138 expected=a2808080 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc2 tiny x=580 y=128 expected=880000ff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc2 padded x=800 y=138 expected=aaff0000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc3 top-left x=20 y=187 expected=830000ff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc3 top-right x=213 y=187 expected=a300ff00 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc3 bottom-left x=20 y=254 expected=c3ff0000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc3 bottom-right x=213 y=254 expected=e3ffffff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc3 linear x=300 y=226 expected=b3808080 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc3 tiny x=580 y=216 expected=830000ff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc3 padded x=800 y=226 expected=c3ff0000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc4 top-left x=20 y=275 expected=ff000020 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc4 top-right x=213 y=275 expected=ff000050 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc4 bottom-left x=20 y=342 expected=ff000080 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc4 bottom-right x=213 y=342 expected=ff0000b0 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc4 linear x=300 y=314 expected=ff000068 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc4 tiny x=580 y=304 expected=ff000020 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc4 padded x=800 y=314 expected=ff000080 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc5 top-left x=20 y=363 expected=ff00e020 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc5 top-right x=213 y=363 expected=ff00c050 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc5 bottom-left x=20 y=430 expected=ff00a080 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc5 bottom-right x=213 y=430 expected=ff0080b0 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc5 linear x=300 y=402 expected=ff00b068 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc5 tiny x=580 y=392 expected=ff00e020 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc5 padded x=800 y=402 expected=ff00a080 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-ufloat top-left x=20 y=451 expected=ff204080 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-ufloat top-right x=213 y=451 expected=ff802040 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-ufloat bottom-left x=20 y=518 expected=ff408020 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-ufloat bottom-right x=213 y=518 expected=ff000000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-ufloat linear x=300 y=490 expected=ff383838 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-ufloat tiny x=580 y=480 expected=ff204080 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-ufloat padded x=800 y=490 expected=ff408020 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc7 top-left x=20 y=539 expected=c0806040 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc7 top-right x=213 y=539 expected=d06040c0 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc7 bottom-left x=20 y=606 expected=e0408060 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc7 bottom-right x=213 y=606 expected=f0803020 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc7 linear x=300 y=578 expected=d8685460 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc7 tiny x=580 y=568 expected=c0806040 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc7 padded x=800 y=578 expected=e0408060 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-sfloat top-left x=20 y=627 expected=ff3f8220 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-sfloat top-right x=213 y=627 expected=ff203f82 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-sfloat bottom-left x=20 y=694 expected=ff82203f actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-sfloat bottom-right x=213 y=694 expected=ff000000 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-sfloat linear x=300 y=666 expected=ff383838 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-sfloat tiny x=580 y=656 expected=ff3f8220 actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc6h-sfloat padded x=800 y=666 expected=ff82203f actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC FAIL pixel mismatches=55

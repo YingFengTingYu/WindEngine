@@ -1,0 +1,28 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] [PS4] ready 1280x720
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] driver=GnmGraphicsDriver requestedEffects=True
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] draw=mtv gpu=False panes=0 glow=0 lighten=0 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] draw=nitrome gpu=False panes=0 glow=0 lighten=0 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] draw=title gpu=True panes=1 glow=5 lighten=0 fallback=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] [PS4] captured title pixels=921600
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] draw=mode gpu=True panes=29 glow=145 lighten=112 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] draw=double gpu=True panes=64 glow=320 lighten=236 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=0 gpu=True panes=0 glow=0 lighten=0 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] draw=race gpu=True panes=2 glow=3 lighten=2 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=250 gpu=True panes=688 glow=1519 lighten=771 fallback=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] [PS4] captured race pixels=921600
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=500 gpu=True panes=1358 glow=4499 lighten=1705 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=750 gpu=True panes=1958 glow=6908 lighten=2305 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=1000 gpu=True panes=2558 glow=9433 lighten=2905 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=1250 gpu=True panes=3158 glow=11065 lighten=3505 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=1500 gpu=True panes=3758 glow=13292 lighten=4105 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=1750 gpu=True panes=4362 glow=15275 lighten=4709 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=2000 gpu=True panes=4962 glow=17261 lighten=5309 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=2250 gpu=True panes=5562 glow=19230 lighten=5639 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] tick=2500 gpu=True panes=6162 glow=21075 lighten=6252 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] draw=p1win gpu=True panes=6552 glow=22107 lighten=6673 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] finish=2660 winner=0 score=1331 checksum=239D3D68
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] effects gpu=True panes=6566 glow=22149 lighten=6673 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] draw=title gpu=True panes=6595 glow=22238 lighten=6673 fallback=0
+[Tty] <Error> (Game:Main) logger.cpp:60 log_flush: [stderr] [REPLAY] PASS returned to title
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] [PS4] audio submitted=5749760 mixed=5461600
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] [PS4] host disposed

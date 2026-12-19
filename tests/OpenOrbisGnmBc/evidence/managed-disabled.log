@@ -1,0 +1,15 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC layout, access restrictions and RGBA upload passed
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC bc1 bundle=5x7 levels=2 upload=1 paddedBytes=49152
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC bc2 bundle=5x7 levels=2 upload=1 paddedBytes=81920
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC bc3 bundle=5x7 levels=2 upload=1 paddedBytes=81920
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC bc4 bundle=5x7 levels=2 upload=1 paddedBytes=49152
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC bc5 bundle=5x7 levels=2 upload=1 paddedBytes=81920
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC bc6h-ufloat bundle=5x7 levels=2 upload=1 paddedBytes=81920
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC bc7 bundle=5x7 levels=2 upload=1 paddedBytes=81920
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC bc6h-sfloat bundle=5x7 levels=2 upload=1 paddedBytes=81920
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC loaded 8 reverse-order mip chains
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM BC bc1 top-left x=20 y=11 expected=ff0000ff actual=00000000
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] GNM managed BC FAIL System.InvalidOperationException: Pixel bc1 top-left
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout]    at Program.<>c__DisplayClass11_0.<Run>g__Pixel|1(String, Int32, Int32, Int32, Program.<>c__DisplayClass11_2&)
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout]    at Program.Run()
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout]    at Program.Main(String[] args)

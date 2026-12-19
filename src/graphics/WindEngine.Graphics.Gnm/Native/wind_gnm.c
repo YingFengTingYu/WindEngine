@@ -27,8 +27,13 @@ enum
     PKT_EVENT_WRITE_EOP = 0x47,
     PKT_ACQUIRE_MEM = 0x58,
     FORMAT_RGBA8 = 10,
+    FORMAT_BC1 = 35,
+    FORMAT_BC6 = 40,
     LINEAR_ALIGNED = 8,
     XYZW = 4 | (5 << 3) | (6 << 6) | (7 << 9),
+    XYZ1 = 4 | (5 << 3) | (6 << 6) | (1 << 9),
+    XY01 = 4 | (5 << 3) | (1 << 9),
+    X001 = 4 | (1 << 9),
 };
 _Static_assert(sizeof(WindGnmVertex) == 32, "vertex ABI");
 _Static_assert(sizeof(sprite_vs) <= 256 && sizeof(sprite_ps) <= 256, "shader slots");
@@ -44,6 +49,7 @@ struct WindGnmImage
 {
     Direct memory;
     uint32_t width, height, pitch;
+    uint32_t data_format, number_format, swizzle;
     WindGnm *owner;
     WindGnmImage *next;
     uint64_t used;
@@ -115,6 +121,8 @@ static int create_storage(WindGnm *g, WindGnmImage *img, int width, int height)
     img->width = width;
     img->height = height;
     img->pitch = (width + 63u) & ~63u;
+    img->data_format = FORMAT_RGBA8;
+    img->swizzle = XYZW;
     return allocate(&img->memory, (size_t)img->pitch * height * 4u);
 }
 
@@ -137,6 +145,68 @@ int wind_gnm_create_image(WindGnm *g, int width, int height, WindGnmImage **resu
     img->next = g->images;
     g->images = img;
     *result = img;
+    return 0;
+}
+
+int wind_gnm_create_bc(WindGnm *g, int width, int height, int format, const void *blocks, int byte_count,
+                       WindGnmImage **result, uint64_t *storage_bytes)
+{
+    if (!result || !storage_bytes)
+        return INVALID_ARGUMENT;
+    *result = NULL;
+    *storage_bytes = 0;
+    if (!g || !blocks || width < 1 || width > 4096 || height < 1 || height > 4096 || format < WIND_GNM_BC1 ||
+        format > WIND_GNM_BC6H_SFLOAT)
+        return INVALID_ARGUMENT;
+    if (g->error)
+        return g->error;
+
+    const uint32_t block_bytes = format == WIND_GNM_BC1 || format == WIND_GNM_BC4 ? 8u : 16u;
+    const uint32_t cols = (width + 3u) / 4, rows = (height + 3u) / 4;
+    const uint32_t row_bytes = cols * block_bytes;
+    if (byte_count != (int)(row_bytes * rows))
+        return INVALID_ARGUMENT;
+
+    // Linear-aligned GFX7 surfaces use 8-block row and 64-block slice
+    // granularity for both 64-bit and 128-bit BC blocks. T# pitch is in texels.
+    uint32_t stride = (cols + 7u) & ~7u;
+    while ((stride * rows) % 64)
+        stride += 8;
+    WindGnmImage *img = calloc(1, sizeof(*img));
+    if (!img)
+        return OUT_OF_MEMORY;
+    int status = allocate(&img->memory, (size_t)stride * rows * block_bytes);
+    if (status)
+    {
+        free(img);
+        return status;
+    }
+    uint8_t *dst = img->memory.base;
+    const uint8_t *src = blocks;
+    for (uint32_t y = 0; y < rows; ++y)
+    {
+        memcpy(dst, src, row_bytes);
+        memset(dst + row_bytes, 0, stride * block_bytes - row_bytes);
+        dst += stride * block_bytes;
+        src += row_bytes;
+    }
+
+    img->owner = g;
+    img->width = width;
+    img->height = height;
+    img->pitch = stride * 4;
+    // DATA_FORMAT BC1..BC7 is contiguous. BC6 uses NUM_FORMAT UNORM
+    // for unsigned float and SNORM for signed float on this generation.
+    img->data_format = format == WIND_GNM_BC6H_SFLOAT ? FORMAT_BC6 : FORMAT_BC1 + format - 1;
+    img->number_format = format == WIND_GNM_BC6H_SFLOAT;
+    img->swizzle = format == WIND_GNM_BC4           ? X001
+                   : format == WIND_GNM_BC5         ? XY01
+                   : img->data_format == FORMAT_BC6 ? XYZ1
+                                                    : XYZW;
+    img->next = g->images;
+    g->images = img;
+    *result = img;
+    *storage_bytes = img->memory.bytes;
     return 0;
 }
 
@@ -392,8 +462,8 @@ int wind_gnm_draw_effect(WindGnm *g, WindGnmImage *dst, WindGnmImage *src, const
     if (program &&
         (program->owner != g || constant_bytes != (int)program->constant_bytes || (!constants && constant_bytes)))
         return INVALID_ARGUMENT;
-    if (!g || !vertices || !src || src->owner != g || (dst && dst->owner != g) || src == dst || count <= 0 ||
-        count > VERTICES || count % 3 || mode < -1 || mode > WIND_GNM_SOURCE_DEST_ALPHA)
+    if (!g || !vertices || !src || src->owner != g || (dst && (dst->owner != g || dst->data_format != FORMAT_RGBA8)) ||
+        src == dst || count <= 0 || count > VERTICES || count % 3 || mode < -1 || mode > WIND_GNM_SOURCE_DEST_ALPHA)
         return INVALID_ARGUMENT;
     if (g->error)
         return g->error;
@@ -425,11 +495,12 @@ int wind_gnm_draw_effect(WindGnm *g, WindGnmImage *dst, WindGnmImage *src, const
     // SPI_SHADER_USER_DATA_VS_0: float4 vertex buffer, stride 32.
     WORDS(pm4(PKT_SET_SH_REG, 5), (0xb130 - 0xb000) / 4, v, (v >> 32) | (32u << 16), count,
           XYZW | (7u << 12) | (14u << 15) | (4u << 27));
-    // SPI_SHADER_USER_DATA_PS_0: one linear 2D RGBA texture and a
+    // SPI_SHADER_USER_DATA_PS_0: one linear 2D RGBA or BC texture and a
     // clamp-to-edge sampler. Both point and bilinear modes sample level 0.
-    WORDS(pm4(PKT_SET_SH_REG, 13), (0xb030 - 0xb000) / 4, t >> 8, (FORMAT_RGBA8 << 20) | (1u << 30),
+    WORDS(pm4(PKT_SET_SH_REG, 13), (0xb030 - 0xb000) / 4, t >> 8,
+          (src->data_format << 20) | (src->number_format << 26) | (1u << 30),
           (src->width - 1u) | ((src->height - 1u) << 14) | (7u << 28),
-          XYZW | (LINEAR_ALIGNED << 20) | (1u << 26) | (9u << 28), (src->pitch - 1u) << 13, 0, 0, 0,
+          src->swizzle | (LINEAR_ALIGNED << 20) | (1u << 26) | (9u << 28), (src->pitch - 1u) << 13, 0, 0, 0,
           2u | (2u << 3) | (2u << 6), 0, linear ? (5u << 20) : 0, 0);
     if (program)
     {
@@ -495,7 +566,7 @@ int wind_gnm_finish(WindGnm *g)
 
 int wind_gnm_map(WindGnm *g, WindGnmImage *img, uint32_t **address, int *pitch)
 {
-    if (!g || !address || !pitch || (img && img->owner != g))
+    if (!g || !address || !pitch || (img && (img->owner != g || img->data_format != FORMAT_RGBA8)))
         return INVALID_ARGUMENT;
     if (g->error)
         return g->error;

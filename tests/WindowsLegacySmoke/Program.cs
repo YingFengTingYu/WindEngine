@@ -241,9 +241,6 @@ internal static class Program
             driver.EndFrame();
             driver.GetImageData(target, pixels);
             Check((uint)pixels[36] == 0xff00ff00 && (uint)pixels[0] == 0xff000000, "Legacy D3D10 mesh pixels");
-            string expected = Environment.GetEnvironmentVariable("WINDENGINE_D3D10_MIN_FEATURE_LEVEL");
-            if (expected != null && expected == Environment.GetEnvironmentVariable("WINDENGINE_D3D10_MAX_FEATURE_LEVEL"))
-                Check(driver.RenderDevice.RenderEffectApiVersion == int.Parse(expected.Replace(".", "").Replace("_", "")) * 10, "D3D10 feature level");
             Console.WriteLine("PASS D3D10 WindFX {0}", driver.RenderDevice.RenderEffectApiVersion);
         }
         finally { scope.Dispose(); }
@@ -275,9 +272,15 @@ internal static class Program
         Check((uint)pixels[5] == 0xff00ff00, "Legacy D3D10 second color target");
     }
 
-    private static void TestWindow(GraphicsBackend backend, bool generic = false, string effectCatalog = null)
+    private static void TestWindow(GraphicsBackend backend, bool generic = false, string effectCatalog = null,
+        string featureLevel = null, bool originalOnly = false, bool fixedFunction = false)
     {
-        using var host = new WindowsLegacyHost(WindEngine.Generated.AppInfo.Title, 480, 288, backend);
+        using var host = new WindowsLegacyHost(WindEngine.Generated.AppInfo.Title, 480, 288, backend)
+        {
+            D3D10FeatureLevel = featureLevel,
+            UseOriginalD3D10 = originalOnly,
+            UseFixedFunctionOpenGL = fixedFunction
+        };
         if (generic && !SelectGenericOpenGL(host.WindowHandle))
         {
             Console.WriteLine("SKIP no double-buffered generic OpenGL format");
@@ -304,11 +307,16 @@ internal static class Program
             };
             Check(expected && host.IsRenderThread, "Unexpected graphics driver or thread");
             var caps = host.Context.Capabilities;
-            if (backend == GraphicsBackend.Direct3D10) CheckD3D10Effect(host.Context, effectCatalog);
+            if (backend == GraphicsBackend.Direct3D10)
+            {
+                if (featureLevel != null)
+                    Check(driver.RenderDevice.RenderEffectApiVersion == int.Parse(featureLevel.Replace(".", "")) * 10, "D3D10 feature level");
+                CheckD3D10Effect(host.Context, effectCatalog);
+            }
             if (backend == GraphicsBackend.OpenGL)
             {
                 Check(wglGetCurrentContext() != IntPtr.Zero, "Missing WGL context");
-                if (Environment.GetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION") == "1")
+                if (fixedFunction)
                     Check(caps.Pipeline.FixedFunction && !caps.Pipeline.RenderEffects, "Expected fixed-function OpenGL");
                 if (generic)
                     Check(driver.RenderDevice.RenderEffectApiVersion == 110 && caps.Pipeline.FixedFunction &&
@@ -556,17 +564,9 @@ internal static class Program
             if (Array.IndexOf(args, "--d3d10-levels") >= 0)
             {
                 string catalog = args.Length > 2 ? args[2] : null;
-                Environment.SetEnvironmentVariable("WINDENGINE_D3D10_RUNTIME", null);
                 foreach (string level in new[] { "9.1", "9.2", "9.3", "10.0", "10.1" })
-                {
-                    Environment.SetEnvironmentVariable("WINDENGINE_D3D10_MIN_FEATURE_LEVEL", level);
-                    Environment.SetEnvironmentVariable("WINDENGINE_D3D10_MAX_FEATURE_LEVEL", level);
-                    TestWindow(GraphicsBackend.Direct3D10, effectCatalog: catalog);
-                }
-                Environment.SetEnvironmentVariable("WINDENGINE_D3D10_RUNTIME", "10.0");
-                Environment.SetEnvironmentVariable("WINDENGINE_D3D10_MIN_FEATURE_LEVEL", "10.0");
-                Environment.SetEnvironmentVariable("WINDENGINE_D3D10_MAX_FEATURE_LEVEL", "10.0");
-                TestWindow(GraphicsBackend.Direct3D10, effectCatalog: catalog);
+                    TestWindow(GraphicsBackend.Direct3D10, effectCatalog: catalog, featureLevel: level);
+                TestWindow(GraphicsBackend.Direct3D10, effectCatalog: catalog, featureLevel: "10.0", originalOnly: true);
                 return 0;
             }
             if (Array.IndexOf(args, "--d3d10") >= 0)
@@ -576,7 +576,8 @@ internal static class Program
             }
             if (Array.IndexOf(args, "--opengl") >= 0)
             {
-                TestWindow(GraphicsBackend.OpenGL, Array.IndexOf(args, "--generic") >= 0);
+                TestWindow(GraphicsBackend.OpenGL, Array.IndexOf(args, "--generic") >= 0,
+                    fixedFunction: Array.IndexOf(args, "--fixed") >= 0);
                 return 0;
             }
             Decode();

@@ -16,6 +16,12 @@ using WindEngine.Build;
 using WindEngine.Fonts;
 using WindEngine.Resources;
 
+if (args is [.., "--hardware"])
+{
+    TestGraphics.UseHardware = true;
+    args = args[..^1];
+}
+
 int passed = 0;
 if (args is ["--capabilities"])
 {

@@ -15,7 +15,12 @@ using WindEngine.UI.Geometry;
 
 namespace WindEngine.Platforms.visionOS
 {
-    public sealed record VisionOSHostOptions(int Width = 960, int Height = 540, bool EnableAudio = true, int MaxFramesPerSecond = 60);
+    public sealed record VisionOSHostOptions(int Width = 960, int Height = 540, bool EnableAudio = true, int MaxFramesPerSecond = 60)
+    {
+        /// <summary>Log scene transitions, touches, presentation counts and audio buffer statistics for this host.</summary>
+        public bool EnableDiagnostics { get; init; }
+        public MetalDriverOptions Metal { get; init; }
+    }
 
     public sealed class VisionOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
     {
@@ -37,7 +42,7 @@ namespace WindEngine.Platforms.visionOS
         private LegacyAudioDevice? audio;
         private IRegistry? registry;
         private LegacyAccessibility? accessibility;
-        internal static readonly bool Diagnostics = Environment.GetEnvironmentVariable("WINDENGINE_VISIONOS_DIAGNOSTICS") == "1";
+        internal bool Diagnostics => options.EnableDiagnostics;
         private int presented;
         private double lastTime;
         private bool running;
@@ -103,7 +108,7 @@ namespace WindEngine.Platforms.visionOS
             var device = view.Device ?? throw new NotSupportedException("Metal device unavailable.");
             DrawableWidth = size.Width;
             DrawableHeight = size.Height;
-            graphics = new MetalGraphicsDriver(this, (nint)device.Handle, MetalPlatform.VisionOS, global::VisionOS.Platform.IsSimulator);
+            graphics = new MetalGraphicsDriver(this, (nint)device.Handle, MetalPlatform.VisionOS, global::VisionOS.Platform.IsSimulator, options.Metal);
             loop = new AppLoop(Wake);
             string bundle = NSBundle.MainBundle.ResourcePath ?? throw new DirectoryNotFoundException("App bundle");
             string data = DirectoryPath(NSSearchPathDirectory.NSApplicationSupportDirectory);
@@ -115,7 +120,7 @@ namespace WindEngine.Platforms.visionOS
 
             Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Scene?.Window?.RootViewController);
             registry = new UserDataRegistry(storage.UserData);
-            audio = options.EnableAudio ? new LegacyAudioDevice() : null;
+            audio = options.EnableAudio ? new LegacyAudioDevice(Diagnostics) : null;
             Application = AppHostServices.Create(createApp, new(graphics, input, registry, _ => { }, editor,
                 audio, musicDecoders, loop)
             {

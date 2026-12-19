@@ -21,18 +21,13 @@ public static unsafe class D3D10Support
         return unavailableReason == null;
     }
 
-    internal static void Create(SwapChainDesc* description, bool warp, out ComPtr<ID3D10Device> device,
+    internal static void Create(SwapChainDesc* description, bool warp, string requestedLevel, bool originalOnly,
+        out ComPtr<ID3D10Device> device,
         out ComPtr<IDXGISwapChain> swapChain, out D3DFeatureLevel level, out bool useDevice1)
     {
         if (!TryProbe(out string reason)) throw new DllNotFoundException(reason);
-        bool originalOnly = Environment.GetEnvironmentVariable("WINDENGINE_D3D10_RUNTIME") switch
-        {
-            null or "" or "auto" => false,
-            "10.0" => true,
-            _ => throw new InvalidOperationException("WINDENGINE_D3D10_RUNTIME must be auto or 10.0.")
-        };
         var type = warp ? D3DDriverType.Warp : D3DDriverType.Hardware;
-        var levels = Direct3DLevels.Requested("D3D10", D3DFeatureLevel.Level91, D3DFeatureLevel.Level101);
+        var levels = Direct3DLevels.Requested(D3DFeatureLevel.Level91, D3DFeatureLevel.Level101, requestedLevel);
         int last = unchecked((int)0x887A0004); // DXGI_ERROR_UNSUPPORTED
         foreach (var requested in levels)
         {

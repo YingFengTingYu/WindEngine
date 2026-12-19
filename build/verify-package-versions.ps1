@@ -1,0 +1,52 @@
+#requires -Version 7.2
+param(
+    [string]$Version,
+    [string]$Feed = "$PSScriptRoot/../artifacts/packages"
+)
+$ErrorActionPreference = 'Stop'
+if (!$Version) {
+    $Version = ([xml](Get-Content -LiteralPath "$PSScriptRoot/../Directory.Build.props" -Raw)).Project.PropertyGroup.Version
+}
+function Read-PackageXml([IO.Compression.ZipArchiveEntry]$Entry) {
+    $stream = $Entry.Open()
+    try {
+        $document = [xml]::new()
+        $document.Load($stream)
+        return $document
+    } finally { $stream.Dispose() }
+}
+
+$packages = @(Get-ChildItem -LiteralPath $Feed -File -Filter 'WindEngine.*.nupkg')
+if (!$packages.Count) { throw "No WindEngine packages in $Feed." }
+$hosts = 'WindEngine.Hosts.SDL2', 'WindEngine.Hosts.SDL3', 'WindEngine.Platforms.Linux'
+$dependencies = 0
+$selectors = 0
+foreach ($file in $packages) {
+    $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+    try {
+        $spec = @($zip.Entries | Where-Object FullName -Match '^[^/]+\.nuspec$')
+        if ($spec.Count -ne 1) { throw "Expected one root .nuspec in $($file.Name)." }
+        $xml = Read-PackageXml $spec[0]
+        $metadata = $xml.package.metadata
+        $id = $metadata.id
+        if ($metadata.version -cne $Version -or $file.Name -ne "$id.$Version.nupkg") {
+            throw "$($file.Name) declares $id $($metadata.version). Expected $id $Version."
+        }
+        # NuGet writes a version per framework dependency group.
+        foreach ($dep in $xml.SelectNodes("//*[local-name()='dependency']")) {
+            if ($dep.id -notmatch '^WindEngine($|\.)') { continue }
+            if ($dep.version -cnotin $Version, "[$Version]") {
+                throw "$id references $($dep.id) $($dep.version). Expected $Version."
+            }
+            $dependencies++
+        }
+        if ($id -in $hosts) {
+            $entry = $zip.GetEntry('tools/windows-publish/Version.props')
+            if (!$entry) { throw "$id is missing the Linux publish SDK version." }
+            $sdkVersion = (Read-PackageXml $entry).Project.PropertyGroup.WindPublishSdkVersion
+            if ($sdkVersion -cne $Version) { throw "$id selects publish SDK $sdkVersion. Expected $Version." }
+            $selectors++
+        }
+    } finally { $zip.Dispose() }
+}
+Write-Output "PASS $Version ($($packages.Count) packages, $dependencies internal dependencies, $selectors Linux SDK selectors)."

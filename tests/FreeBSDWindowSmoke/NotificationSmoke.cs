@@ -5,10 +5,11 @@ using WindEngine.Platforms.FreeBSD.Notifications;
 
 internal static class NotificationSmoke
 {
-    internal static void Run(string variant)
+    internal static void Run(string variant, string fixture)
     {
+        if (variant is not ("actions" or "no-actions" or "unavailable"))
+            throw new ArgumentException("Expected actions, no-actions or unavailable.", nameof(variant));
         var activations = new List<string>();
-        string fixture = Environment.GetEnvironmentVariable("WINDENGINE_TEST_DBUS_ADDRESS");
         using var desktop = fixture == null || variant == "unavailable"
             ? FreeBSDNotifications.TryCreate("WindEngine test", activations.Add)
             : FreeBSDNotifications.TryConnect("WindEngine test", activations.Add,

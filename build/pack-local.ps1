@@ -3,7 +3,8 @@ param(
     [string]$Version,
     [string[]]$Platforms = @(),
     [ValidateSet('SDL2','SDL3')][string[]]$Hosts = @(),
-    [switch]$IncludeHotfixILRuntime
+    [switch]$IncludeHotfixILRuntime,
+    [string]$OutputDirectory = "$PSScriptRoot/../artifacts/packages"
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
@@ -33,7 +34,7 @@ if ('SDL' -in $Platforms -or 'SDL2' -in $Platforms -or 'SDL3' -in $Platforms) {
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 }
-$feed = Join-Path $repoRoot 'artifacts/packages'
+$feed = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $feed -Force | Out-Null
 $projects = @('src/WindEngine/WindEngine.csproj')
 $backends = @('Direct3D8', 'Direct3D9', 'Direct3D10', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'Metal', 'WebGPU', 'Deko3d')
@@ -96,6 +97,6 @@ foreach ($project in $projects) {
     }
 }
 if ($IncludeHotfixILRuntime) {
-    & (Join-Path $PSScriptRoot 'pack-hotfix-ilruntime.ps1') -Version $Version
+    & (Join-Path $PSScriptRoot 'pack-hotfix-ilruntime.ps1') -Version $Version -OutputDirectory $feed
 }
 Write-Output "Local feed: $feed"

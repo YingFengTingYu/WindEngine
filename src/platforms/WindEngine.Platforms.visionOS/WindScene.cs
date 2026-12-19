@@ -122,12 +122,12 @@ public sealed class WindScene : UIWindowSceneDelegate
 
     public override void DidEnterBackground(UIScene scene)
     {
-        if (VisionOSHost.Diagnostics) Console.WriteLine("[Scene] entered background");
+        if (host?.Diagnostics == true) Console.WriteLine("[Scene] entered background");
     }
 
     public override void WillEnterForeground(UIScene scene)
     {
-        if (VisionOSHost.Diagnostics) Console.WriteLine("[Scene] entering foreground");
+        if (host?.Diagnostics == true) Console.WriteLine("[Scene] entering foreground");
     }
 
     public override void DidDisconnect(UIScene scene) => Close();

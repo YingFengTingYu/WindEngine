@@ -48,15 +48,10 @@ foreach ($arch in 'x86', 'x64') {
         else { & "$dir/WindowsLegacySmoke.exe" $bits --d3d10 }
         if ($LASTEXITCODE) { throw "Windows.Legacy D3D10 failed for $arch" }
     }
-    $previous = $env:WINDENGINE_GL_FIXED_FUNCTION
-    try {
-        $env:WINDENGINE_GL_FIXED_FUNCTION = '0'
-        & "$dir/WindowsLegacySmoke.exe" $bits --opengl --generic
-        if ($LASTEXITCODE) { throw "Windows.Legacy OpenGL 1.1 failed for $arch" }
-        foreach ($fixed in '0', '1') {
-            $env:WINDENGINE_GL_FIXED_FUNCTION = $fixed
-            & "$dir/WindowsLegacySmoke.exe" $bits --opengl
-            if ($LASTEXITCODE) { throw "Windows.Legacy OpenGL failed for $arch (fixed=$fixed)" }
-        }
-    } finally { $env:WINDENGINE_GL_FIXED_FUNCTION = $previous }
+    & "$dir/WindowsLegacySmoke.exe" $bits --opengl --generic
+    if ($LASTEXITCODE) { throw "Windows.Legacy OpenGL 1.1 failed for $arch" }
+    & "$dir/WindowsLegacySmoke.exe" $bits --opengl
+    if ($LASTEXITCODE) { throw "Windows.Legacy OpenGL failed for $arch" }
+    & "$dir/WindowsLegacySmoke.exe" $bits --opengl --fixed
+    if ($LASTEXITCODE) { throw "Windows.Legacy fixed-function OpenGL failed for $arch" }
 }

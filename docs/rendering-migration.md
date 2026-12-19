@@ -64,13 +64,11 @@ await render.GraphicsDriver.GetImageDataAsync(target, result);
 
 ## 像素基准与复测
 
-Windows 全量回归使用 Direct3D 11 WARP 和无交换链的离屏附件。整帧基准为 `0x4BED44CF`。设置 `WIND_TEST_HARDWARE=1` 后，二维场景同时生成 WARP 参考图，每个通道的差值上限为 1，仍对参考图检查完整哈希。本次在 32×32 的场景中只有 8 个通道相差 1。原有纯色混合探针仍精确比较，文本等价绘制要求非空并按各用例校验。TIFF 长条字形扩大到 12 ppem，覆盖了双倍分辨率字形不能放入 1024 宽图集页的情况。每个 Emoji 在独立的 40×40 区域内验证，批量回读以减少同步。
+Windows 全量回归使用 Direct3D 11 WARP 和无交换链的离屏附件。整帧基准为 `0x4BED44CF`。在测试参数末尾追加 `--hardware` 后，二维场景同时生成 WARP 参考图，每个通道的差值上限为 1，仍对参考图检查完整哈希。本次在 32×32 的场景中只有 8 个通道相差 1。原有纯色混合探针仍精确比较，文本等价绘制要求非空并按各用例校验。TIFF 长条字形扩大到 12 ppem，覆盖了双倍分辨率字形不能放入 1024 宽图集页的情况。每个 Emoji 在独立的 40×40 区域内验证，批量回读以减少同步。
 
 ```powershell
 dotnet run --project tests/WindEngine.Tests -c Release
-$env:WIND_TEST_HARDWARE = '1'
-dotnet run --project tests/WindEngine.Tests -c Release --no-build -- --graphics-2d
-Remove-Item Env:WIND_TEST_HARDWARE
+dotnet run --project tests/WindEngine.Tests -c Release --no-build -- --graphics-2d --hardware
 dotnet run --project tests/RenderEffectBlend -c Release -- Direct3D11 --warp --fonts
 dotnet run --project tests/RenderEffectBlend -c Release --no-build -- Direct3D11 --warp
 node --test tests/Browser/*.test.mjs

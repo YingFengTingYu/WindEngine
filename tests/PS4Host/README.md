@@ -11,7 +11,7 @@ $env:DOTNET_PROCESSOR_COUNT = '2'
 ./tests/PS4Host/test.ps1 -Sdk C:/oo/sdk -Port ../NativeAOT_OpenOrbis -StressSeconds 120
 ```
 
-默认使用项目引用。要复现下方的包测试，先用 `./build/pack-local.ps1 -Platforms PS4 -Version 0.1.0-dev.99.sdk.4` 准备本地包，再给测试命令追加 `-PackageVersion 0.1.0-dev.99.sdk.4`。脚本会核对还原的核心、GNM 和平台包的 SHA-512。每次改动源码后建议换用新版本号，避免命中旧缓存。
+默认使用项目引用。要测试本地包，请在引擎仓库根目录运行 `./build/pack-local.ps1 -Platforms PS4`，再给测试命令追加 `-PackageVersion $version`。用 `$version = ([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version` 读取统一版本。脚本会核对还原的核心、GNM 和平台包的 SHA-512。重新打包同一版本时，请使用新的 NuGet 缓存目录。
 
 每次运行使用新的输出目录。默认位于 `artifacts/ps4host/<时间戳>`。可传入未存在的 `-Out` 目录，省略 `-StressSeconds` 则跳过长测。先用公开的 C 头及库生成原生对照，再调用一次 `dotnet publish`。所有托管模式从同一份 `PS4Host.pkg` 解包运行。脚本核对 PKG、eboot 哈希、退出码和预期日志标记，最后仅收集 `evidence` 子目录中的精简记录。其余输出包含测试用户目录、ELF、链接图和 PCM，复核后可删除该次测试目录。
 

@@ -294,11 +294,10 @@ GXM 实现 `IAssetTextureDriver`。原始数据在返回前复制完成，可立
 
 ### 固定场景计时
 
-测试项目不指定版本时仍引用工作树的驱动。指定 `GxmBenchmarkVersion` 后只编译 SceneTiming.cs 和相应版本的 NuGet 包。先把两个版本放到 `artifacts/packages`，在 PowerShell 中执行
+测试项目不指定版本时仍引用工作树的驱动。指定 `GxmBenchmarkVersion` 后只编译 SceneTiming.cs 和相应版本的 NuGet 包。在单独的测试包源中准备两个版本，设置 `$before` 和 `$after` 为各自的版本号，在 PowerShell 中执行
 
 ```powershell
-foreach ($n in 11,12,12,11) {
-    $v = "0.1.0-dev.95.vita.$n"
+foreach ($v in $before, $after, $after, $before) {
     dotnet run --project tests/VitaGxm -c Release "-p:GxmBenchmarkVersion=$v" -p:VitaVerify=exit "-p:Vita3KPath=$exe"
     Select-String -Path (Join-Path (Split-Path $exe) 'portable/vita3k.log') -Pattern 'GXM timing'
 }
@@ -391,7 +390,7 @@ WIND00001 安装核对 eboot 后退出 0，同包另启动三次均通过。另�
 要复测已打包的版本，在新终端将 `$exe` 指向专用的 Vita3K.exe，将 `$version` 改为本地包源中的同一版本。省略版本属性可以验证项目引用。
 
 ```powershell
-$version = '0.1.0-dev.99.sdk.4'
+$version = ([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version
 dotnet run --project tests/VitaGxm -c Release "-p:WindGxmPackageVersion=$version" `
     -p:GxmMemoryStress=true -p:VitaVerify=exit "-p:Vita3KPath=$exe"
 dotnet run --project tests/VitaHost -c Release "-p:WindPlatformPackageVersion=$version" `

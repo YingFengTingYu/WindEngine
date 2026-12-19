@@ -22,8 +22,8 @@ $sdk = 'C:/OpenOrbis'
 可选的 NuGet 验收再执行一次 `dotnet new openorbis`、`dotnet add package WindEngine.Graphics.Gnm`、`dotnet publish`。临时项目只复制本目录的 `Program.cs`，先单独检查驱动，再添加 `WindEngine.Build` 和测试资源重新发布。脚本验证两个包的 SHA-512 均与本地源一致，并从默认的 `BcGame.pkg` 解包执行。需要 OpenOrbis SDK 11.0.1-preview.2 或更高版本。打包工具需要 .NET 10 运行时。源码有变化时换一个未在缓存中使用过的版本号。
 
 ```powershell
-$version = '0.1.0-dev.99.sdk.4'
-./build/pack-local.ps1 -Platforms PS4 -Version $version
+$version = ([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version
+./build/pack-local.ps1 -Platforms PS4
 ./tests/OpenOrbisGnmBc/test.ps1 -Port $sdk -PackageVersion $version -NegativeControl
 ```
 

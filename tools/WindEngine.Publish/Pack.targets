@@ -1,0 +1,18 @@
+<Project>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)Platform/*" Pack="true" PackagePath="tools/windows-publish/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Embed this host's resolved NuGet version, including a command-line Version override.
+       A consuming game's Version belongs to the game. -->
+  <Target Name="WindPackPublishSdkVersion" BeforeTargets="_GetPackageFiles">
+    <PropertyGroup>
+      <_WindVersionFile>$(BaseIntermediateOutputPath)$(Configuration)/windows-publish/Version.props</_WindVersionFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_WindVersionFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="&lt;Project&gt;&lt;PropertyGroup&gt;&lt;WindPublishSdkVersion&gt;$(PackageVersion)&lt;/WindPublishSdkVersion&gt;&lt;/PropertyGroup&gt;&lt;/Project&gt;" />
+    <ItemGroup>
+      <None Include="$(_WindVersionFile)" Pack="true" PackagePath="tools/windows-publish/Version.props" />
+    </ItemGroup>
+  </Target>
+</Project>

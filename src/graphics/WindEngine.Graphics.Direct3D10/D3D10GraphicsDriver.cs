@@ -114,12 +114,15 @@ namespace WindEngine.Graphics.Direct3D10
         public DeviceImage OffscreenBuffer { get; private set; }
 
         public D3D10GraphicsDriver(IGraphicsDriverHost host, bool useWarp = false)
+            : this(host, useWarp, null, false) { }
+
+        internal D3D10GraphicsDriver(IGraphicsDriverHost host, bool useWarp, string requestedLevel, bool originalOnly)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             RenderDevice = new D3D10RenderDevice(this);
             try
             {
-                CreateDeviceResources(useWarp);
+                CreateDeviceResources(useWarp, requestedLevel, originalOnly);
             }
             catch
             {
@@ -754,7 +757,7 @@ namespace WindEngine.Graphics.Direct3D10
             }
         }
 
-        private void CreateDeviceResources(bool useWarp)
+        private void CreateDeviceResources(bool useWarp, string requestedLevel, bool originalOnly)
         {
             SwapChainDesc description = new()
             {
@@ -772,7 +775,7 @@ namespace WindEngine.Graphics.Direct3D10
                 Windowed = true,
                 SwapEffect = SwapEffect.Discard
             };
-            D3D10Support.Create(host.WindowHandle == 0 ? null : &description, useWarp,
+            D3D10Support.Create(host.WindowHandle == 0 ? null : &description, useWarp, requestedLevel, originalOnly,
                 out device, out swapChain, out selectedFeatureLevel, out bool device1);
             UsesDevice1 = device1;
             ColorTargetFormat = device1 && SupportsTextureFormat(DxgiFormat.FormatB8G8R8A8Unorm, renderTarget: true)

@@ -120,13 +120,16 @@ namespace WindEngine.Graphics.Direct3D11
 
         // The caller keeps the CoreWindow COM reference alive through construction.
         public D3D11GraphicsDriver(IGraphicsDriverHost host, nint coreWindow, bool useWarp = false)
+            : this(host, coreWindow, useWarp, null) { }
+
+        internal D3D11GraphicsDriver(IGraphicsDriverHost host, nint coreWindow, bool useWarp, string requestedLevel)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             this.flipSwapChain = coreWindow != 0;
             RenderDevice = new D3D11RenderDevice(this);
             try
             {
-                CreateDeviceResources(coreWindow, useWarp);
+                CreateDeviceResources(coreWindow, useWarp, requestedLevel);
                 if (this.selectedFeatureLevel >= D3DFeatureLevel.Level110)
                     this.computeDevice = new D3D11ComputeDevice(this);
             }
@@ -766,9 +769,9 @@ namespace WindEngine.Graphics.Direct3D11
             }
         }
 
-        private void CreateDeviceResources(nint coreWindow, bool useWarp)
+        private void CreateDeviceResources(nint coreWindow, bool useWarp, string requestedLevel)
         {
-            var levels = Direct3DLevels.Requested("D3D11", D3DFeatureLevel.Level91, D3DFeatureLevel.Level121);
+            var levels = Direct3DLevels.Requested(D3DFeatureLevel.Level91, D3DFeatureLevel.Level121, requestedLevel);
             var type = useWarp ? D3DDriverType.Warp : D3DDriverType.Hardware;
             SwapChainDesc description = new()
             {

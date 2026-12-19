@@ -1,10 +1,14 @@
-param([string]$Version)
+param(
+    [string]$Version,
+    [string]$Feed = "$PSScriptRoot/../artifacts/packages"
+)
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 }
+$net8And10 = 'WindEngine.Graphics.SDLGPU', 'WindEngine.ResourcePacks'
 $multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
 $portablePlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'portable-platform-packages.txt')
 $classicMonoPlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'classic-mono-platform-packages.txt')
@@ -14,12 +18,15 @@ $specialFrameworks = @{
     'WindEngine.Graphics.Gxm' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Vita.Homebrew' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Switch.Homebrew' = 'net11\.0-libnx(?:\d+(?:\.\d+)*)?'
-    'WindEngine.Platforms.visionOS' = 'net11\.0'
+    'WindEngine.Graphics.Gnm' = 'net11\.0'
+    'WindEngine.Platforms.PS4' = 'net11\.0-openorbis(?:\d+(?:\.\d+)*)?'
+    'WindEngine.Platforms.iOS.Legacy' = 'net11\.0-ioslegacy(?:\d+(?:\.\d+)*)?'
+    'WindEngine.Platforms.visionOS' = 'net11\.0-visionos(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Tizen' = 'net8\.0-tizen10\.0'
 }
 $manifest = Get-Content (Join-Path $repoRoot 'licenses/packages.json') -Raw | ConvertFrom-Json -AsHashtable
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$packages = @(Get-ChildItem (Join-Path $repoRoot "artifacts/packages/*.$Version.nupkg") -Exclude "ManagedILInterpreter.$Version.nupkg")
+$packages = @(Get-ChildItem -LiteralPath $Feed -File -Filter "*.$Version.nupkg" -Exclude "ManagedILInterpreter.$Version.nupkg")
 if ($packages.Count -eq 0) {
     throw "No local packages for $Version."
 }
@@ -36,16 +43,45 @@ foreach ($package in $packages) {
             $expected["licenses/$component/$([IO.Path]::GetFileName($file.file))"] = $file.sha256
         }
     }
+    if ($name -match '^WindEngine\.Publish\.(linux-.+)$') {
+        # Publish SDKs package a toolchain. Its license list comes from the same
+        # manifests as prepare-syslib.py, independently of the managed packages.
+        $rid = $Matches[1]
+        $tools = Join-Path $repoRoot 'tools/WindEngine.Publish'
+        $sources = Get-Content "$tools/syslibs.json" -Raw | ConvertFrom-Json -AsHashtable
+        if (!$sources.Contains($rid)) { throw "Unknown publish target $rid." }
+        $texts = Get-Content "$tools/licenses.json" -Raw | ConvertFrom-Json -AsHashtable
+        $libc = if ($rid -like 'linux-musl-*') { 'musl' } else { 'glibc' }
+        foreach ($path in $texts.Keys) {
+            if ($path.Split('/')[0] -in 'gcc', $libc) {
+                $expected["licenses/syslib/$path"] = $texts[$path].sha256
+            }
+        }
+        # An empty hash denotes a notice extracted from a pinned archive.
+        foreach ($source in $sources[$rid]) {
+            foreach ($path in $source.files.Values) {
+                if ($path -like 'licenses/*') { $expected["licenses/syslib/" + $path.Substring('licenses/'.Length)] = '' }
+            }
+        }
+        $expected['licenses/llvm/LICENSE.TXT'] = ''
+        if ($rid -match '-(riscv64|loongarch64)$') {
+            $expected['licenses/dotnet/LICENSE.TXT'] = ''
+            $expected['licenses/dotnet/THIRD-PARTY-NOTICES.TXT'] = ''
+        }
+    }
     $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
     try {
         $actual = @($archive.Entries | Where-Object { $_.FullName.StartsWith('licenses/', [StringComparison]::Ordinal) })
         if ($actual.Count -ne $expected.Count) {
             throw "$name has unexpected license files: $($actual.Count), expected $($expected.Count)."
         }
+        $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         foreach ($entry in $actual) {
+            if (!$seen.Add($entry.FullName) -or !$entry.Length) { throw "$name contains a duplicate or empty license $($entry.FullName)." }
             if (!$expected.ContainsKey($entry.FullName)) {
                 throw "$name contains unrelated license $($entry.FullName)."
             }
+            if (!$expected[$entry.FullName]) { continue }
             $stream = $entry.Open()
             try {
                 $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant()
@@ -78,7 +114,7 @@ foreach ($package in $packages) {
         if ($name -like 'WindEngine.Platforms.*.Homebrew' -and !$archive.GetEntry("buildTransitive/$name.targets")) {
             throw "Missing buildTransitive/$name.targets in $name."
         }
-        if ($name -in $multiTargetPackages -or $name -eq 'WindEngine.Graphics.SDLGPU') {
+        if ($name -in $multiTargetPackages -or $name -in $net8And10) {
             $frameworks = @('net8.0', 'net10.0')
             if ($name -in $multiTargetPackages) { $frameworks += 'netstandard2.1' }
             foreach ($framework in $frameworks) {
@@ -109,7 +145,7 @@ foreach ($package in $packages) {
         foreach ($entry in $archive.Entries) {
             if ($entry.FullName -match '^lib/net(?!10\.)' -and
                 !($specialFrameworks.ContainsKey($name) -and $entry.FullName -cmatch ('^lib/' + $specialFrameworks[$name] + '/')) -and
-                !($name -eq 'WindEngine.Graphics.SDLGPU' -and $entry.FullName -cmatch '^lib/net8\.0/') -and
+                !($name -in $net8And10 -and $entry.FullName -cmatch '^lib/net8\.0/') -and
                 !($name -in $multiTargetPackages -and $entry.FullName -cmatch '^lib/(?:net8\.0|netstandard2\.1)/') -and
                 !(($name -in $portablePlatformPackages -or $name -in $classicMonoPlatformPackages) -and $entry.FullName -cmatch '^lib/netstandard2\.1/')) {
                 throw "Unexpected library target in $name : $($entry.FullName)"

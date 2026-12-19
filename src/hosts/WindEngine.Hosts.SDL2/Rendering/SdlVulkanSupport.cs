@@ -1,7 +1,6 @@
 namespace WindEngine.Hosts.SDL2
 {
     using System;
-    using System.IO;
     using System.Runtime.InteropServices;
 
     internal static class SdlVulkanSupport
@@ -48,21 +47,6 @@ namespace WindEngine.Hosts.SDL2
 
         private static bool TryResolveLibrary(out string libraryName, out string unavailableReason)
         {
-            string configuredLibrary = Environment.GetEnvironmentVariable("WINDENGINE_VULKAN_LIBRARY");
-            if (!string.IsNullOrWhiteSpace(configuredLibrary))
-            {
-                if (File.Exists(configuredLibrary) || CanLoad(configuredLibrary))
-                {
-                    libraryName = configuredLibrary;
-                    unavailableReason = null;
-                    return true;
-                }
-
-                libraryName = null;
-                unavailableReason = $"WINDENGINE_VULKAN_LIBRARY points to an unavailable library: {configuredLibrary}";
-                return false;
-            }
-
             string[] candidates = OperatingSystem.IsWindows() ? ["vulkan-1.dll"] : ["libvulkan.so.1", "libvulkan.so"];
             foreach (string candidate in candidates)
             {

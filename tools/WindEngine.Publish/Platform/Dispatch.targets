@@ -1,8 +1,14 @@
 <Project>
-  <Import Project="Version.props" />
+  <Import Project="Version.props" Condition="Exists('$(MSBuildThisFileDirectory)Version.props')" />
   <!-- Restore excludes package build imports. Restore the game's AOT graph with the
        selected SDK imported directly, keeping its assets separate from ordinary builds. -->
   <Target Name="Publish" Condition="'$(IsPublishable)' == 'true'">
+    <!-- Source-based samples have no packed Version.props. Use the engine's version. -->
+    <XmlPeek Condition="'$(WindPublishSdkVersion)' == ''" XmlInputPath="$(_WindPlatformPublishDir)../../../Directory.Build.props"
+             Query="/Project/PropertyGroup/Version/text()">
+      <Output TaskParameter="Result" PropertyName="WindPublishSdkVersion" />
+    </XmlPeek>
+    <Error Condition="'$(WindPublishSdkVersion)' == ''" Text="The WindEngine publish SDK version is missing." />
     <!-- The MSBuild SDK resolver discovers NuGet.Config independently of RestoreConfigFile.
          With an explicit restore config, download the SDK through NuGet using the same sources as the game. -->
     <PropertyGroup Condition="'$(RestoreConfigFile)' != ''">
@@ -18,6 +24,7 @@
       <_WindEntryProperties>
         _WindPublishEntryProject=$(MSBuildProjectFullPath);
         _WindSdkProps=$(_WindSdkProps);
+        _WindSelectedPublishSdkVersion=$(WindPublishSdkVersion);
         _WindPlatformPublishTarget=$(_WindPlatformPublishTarget);
         _IsPublishing=true;
         _WindPreviousBeforeProps=$([MSBuild]::Escape('$(CustomBeforeDirectoryBuildProps)'));

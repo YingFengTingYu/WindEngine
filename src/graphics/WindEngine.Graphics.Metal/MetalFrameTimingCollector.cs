@@ -4,8 +4,6 @@ namespace WindEngine.Graphics.Metal
 
     internal sealed class MetalFrameTimingCollector
     {
-        private const string TimingStatsEnvironmentVariable = "LAWN_METAL_TIMING_STATS";
-        private const int DefaultSampleFrames = 1200;
         private readonly double[] tickMilliseconds;
         private readonly double[] renderMilliseconds;
         private readonly double[] drawableAcquireMilliseconds;
@@ -17,7 +15,7 @@ namespace WindEngine.Graphics.Metal
         private readonly double[] frameIntervalMilliseconds;
         private int sampleCount;
         private long tickCalls;
-        private MetalFrameTimingCollector(int sampleFrames)
+        internal MetalFrameTimingCollector(int sampleFrames)
         {
             this.tickMilliseconds = new double[sampleFrames];
             this.renderMilliseconds = new double[sampleFrames];
@@ -28,23 +26,6 @@ namespace WindEngine.Graphics.Metal
             this.presentMilliseconds = new double[sampleFrames];
             this.frameCpuMilliseconds = new double[sampleFrames];
             this.frameIntervalMilliseconds = new double[sampleFrames];
-        }
-
-        public static MetalFrameTimingCollector? CreateFromEnvironment()
-        {
-            string? value = Environment.GetEnvironmentVariable(TimingStatsEnvironmentVariable);
-            if (string.IsNullOrWhiteSpace(value) || value.Equals("0", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase) || value.Equals("off", StringComparison.OrdinalIgnoreCase))
-            {
-                return null;
-            }
-
-            int sampleFrames = DefaultSampleFrames;
-            if (int.TryParse(value, out int parsedFrames))
-            {
-                sampleFrames = Math.Max(2, parsedFrames);
-            }
-
-            return new MetalFrameTimingCollector(sampleFrames);
         }
 
         public void Record(int frameTickCalls, double tickMs, double renderMs, double drawableAcquireMs, double finalEncodeMs, double presentDrawableMs, double commitMs, double presentMs, double frameCpuMs, double frameIntervalMs)

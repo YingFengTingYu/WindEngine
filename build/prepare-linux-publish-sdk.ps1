@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$Feed,
     [ValidateSet('linux-x64', 'linux-arm64', 'linux-riscv64', 'linux-loongarch64',
                  'linux-musl-x64', 'linux-musl-arm64', 'linux-musl-riscv64', 'linux-musl-loongarch64')]
-    [string]$RuntimeIdentifier = 'linux-x64'
+    [string]$RuntimeIdentifier = 'linux-x64',
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,6 +34,7 @@ try {
     $llvmDirectory = [IO.Path]::GetFileNameWithoutExtension($archive)
     $arguments = @{
         Target = $RuntimeIdentifier
+        Version = $Version
         SysLib = Join-Path $work "syslib/$RuntimeIdentifier"
         LlvmMingw = Join-Path $work $llvmDirectory
         OutputDirectory = $Feed

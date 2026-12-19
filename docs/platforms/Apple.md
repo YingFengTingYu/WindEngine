@@ -143,16 +143,16 @@ out="$PWD/artifacts/metal-probe"
 dotnet run --project tests/WindEngine.Tests -- --metal-shaders "$out/effects"
 dotnet publish tests/RenderEffectBlend -c Release -r osx-arm64 \
   -p:WindEngineTestTarget=metal -p:WindEngineTestAot=true -o "$out/app"
-export MTL_DEBUG_LAYER=1
 "$out/app/RenderEffectBlend" --effects="$out/effects"
 "$out/app/RenderEffectBlend" --effects="$out/effects" --legacy
+"$out/app/RenderEffectBlend" --effects="$out/effects" --metal-commands=classic
 "$out/app/RenderEffectBlend" --effects="$out/effects" --compute
 "$out/app/RenderEffectBlend" --msaa
 ```
 
-可分别用 `WINDENGINE_METAL_COMMANDS=classic` 和 `WINDENGINE_METAL_COMMANDS=4` 比较支持 Metal 4 的设备上的两种提交方式。`--legacy` 检查 MSL 1.1、1.2、2.0，iOS 还检查 1.0。更多选项见 [Metal 驱动](../wiki/图形后端.md#windenginegraphicsmetal)。
+测试程序默认自动选择命令队列。支持 Metal 4 的设备可以再运行一次 `--metal-commands=4`，与 `--metal-commands=classic` 比较。`--legacy` 为每个驱动单独设置 MSL 上限，检查 1.1、1.2、2.0，iOS 还检查 1.0。前后各创建一次不限版本的驱动，确认版本、命令队列和计时选项没有受其他实例影响。更多选项见 [Metal 驱动](../wiki/图形后端.md#windenginegraphicsmetal)。
 
-**iOS 模拟器。** 安装和 Xcode 匹配的 .NET 10 iOS 工作负载，启动一台 arm64 iPhone 模拟器。在仓库根目录运行以下脚本。可将模拟器 UDID 作为第一个参数传入。脚本在临时目录构建 NativeAOT，组装和签名模拟器应用，检查低版本和默认版本的像素断言。
+**iOS 模拟器。** 安装和 Xcode 匹配的 .NET 10 iOS 工作负载，启动一台 arm64 iPhone 模拟器。在仓库根目录运行以下脚本。可将模拟器 UDID 作为第一个参数传入。脚本在临时目录构建 NativeAOT，组装和签名模拟器应用，检查低版本、传统队列和自动协商的像素断言。
 
 ```sh
 tests/RenderEffectBlend/run-metal-ios.sh

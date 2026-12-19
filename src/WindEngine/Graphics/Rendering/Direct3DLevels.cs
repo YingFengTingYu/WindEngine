@@ -27,8 +27,8 @@ internal static class Direct3DLevels
     internal static string Display(this D3DFeatureLevel level)
         => $"{(int)level >> 12}.{((int)level >> 8) & 15}";
 
-    // Descending, inclusive. Equal bounds request a single level for diagnostics.
-    internal static D3DFeatureLevel[] Requested(string backend, D3DFeatureLevel floor, D3DFeatureLevel ceiling)
+    // Normally prefer the highest supported level. Tests can request one level per device.
+    internal static D3DFeatureLevel[] Requested(D3DFeatureLevel floor, D3DFeatureLevel ceiling, string requestedLevel)
     {
         D3DFeatureLevel[] levels =
         [
@@ -37,27 +37,9 @@ internal static class Direct3DLevels
             D3DFeatureLevel.Level100, D3DFeatureLevel.Level93, D3DFeatureLevel.Level92, D3DFeatureLevel.Level91
         ];
 
-        D3DFeatureLevel Read(string bound, D3DFeatureLevel defaultLevel)
-        {
-            string name = $"WINDENGINE_{backend}_{bound}_FEATURE_LEVEL";
-            string value = Environment.GetEnvironmentVariable(name);
-            if (string.IsNullOrWhiteSpace(value) && backend == "D3D11" && bound == "MAX")
-            {
-                name = "PVZ_D3D11_MAX_FEATURE_LEVEL";
-                value = Environment.GetEnvironmentVariable(name);
-            }
-            if (string.IsNullOrWhiteSpace(value)) return defaultLevel;
-            string normalized = value.Trim().Replace('_', '.').ToLowerInvariant();
-            if (normalized.StartsWith("fl", StringComparison.Ordinal)) normalized = normalized.Substring(2);
-            if (normalized is "10" or "11" or "12") normalized += ".0";
-            foreach (var level in levels)
-                if (level >= floor && level <= ceiling && level.Display() == normalized) return level;
-            throw new InvalidOperationException($"Unsupported {name} value '{value}'. Expected {floor.Display()} through {ceiling.Display()}.");
-        }
-
-        var min = Read("MIN", floor);
-        var max = Read("MAX", ceiling);
-        if (min > max) throw new InvalidOperationException($"{backend} minimum feature level exceeds the maximum.");
-        return levels.Where(level => level >= min && level <= max).ToArray();
+        var requested = levels.Where(level => level >= floor && level <= ceiling &&
+            (requestedLevel == null || level.Display() == requestedLevel)).ToArray();
+        if (requested.Length == 0) throw new ArgumentOutOfRangeException(nameof(requestedLevel));
+        return requested;
     }
 }

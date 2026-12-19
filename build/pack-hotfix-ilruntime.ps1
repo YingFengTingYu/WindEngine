@@ -1,4 +1,7 @@
-param([string]$Version)
+param(
+    [string]$Version,
+    [string]$OutputDirectory = "$PSScriptRoot/../artifacts/packages"
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -10,7 +13,7 @@ $revision = '7473e4daab05e5989fbca6ffde894a9284bce18b'
 $work = Join-Path $repo 'artifacts/hotfix-ilruntime'
 $source = Join-Path $work "ILRuntime-$revision"
 $tool = Join-Path $work 'tools'
-$feed = Join-Path $repo 'artifacts/packages'
+$feed = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $work,$feed -Force | Out-Null
 
 if (!(Test-Path -LiteralPath (Join-Path $source 'ILRuntime/ILRuntime.csproj'))) {

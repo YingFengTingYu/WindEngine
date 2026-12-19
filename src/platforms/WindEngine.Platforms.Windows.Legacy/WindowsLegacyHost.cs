@@ -36,6 +36,9 @@ namespace WindEngine.Platforms.Windows.Legacy
         private bool active = true;
         private readonly GraphicsBackend backend;
         private IGraphicsDriver driver;
+        internal string D3D10FeatureLevel { get; set; }
+        internal bool UseOriginalD3D10 { get; set; }
+        internal bool UseFixedFunctionOpenGL { get; set; }
         private WglContext wgl;
         private Action resizeDriver, presentDriver;
         private TimeSpan last;
@@ -241,7 +244,7 @@ namespace WindEngine.Platforms.Windows.Legacy
         {
             if (selected == GraphicsBackend.Direct3D10)
             {
-                var d10 = new D3D10GraphicsDriver(this);
+                var d10 = new D3D10GraphicsDriver(this, false, D3D10FeatureLevel, UseOriginalD3D10);
                 resizeDriver = d10.OnClientSizeChanged;
                 presentDriver = d10.Present;
                 return d10;
@@ -261,7 +264,7 @@ namespace WindEngine.Platforms.Windows.Legacy
                 return d8;
             }
 
-            var context = WglContext.Create(WindowHandle);
+            var context = WglContext.Create(WindowHandle, UseFixedFunctionOpenGL);
             try
             {
                 context.SetVerticalSync(VerticalSync);

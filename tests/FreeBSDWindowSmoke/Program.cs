@@ -8,9 +8,15 @@ using WindEngine.Input;
 using WindEngine.Platforms.FreeBSD;
 using WindEngine.Platforms.FreeBSD.Audio;
 
-if (args is ["--notifications", var variant])
+if (args is ["--notifications", var variant, ..])
 {
-    NotificationSmoke.Run(variant);
+    string fixture = args switch
+    {
+        [_, _] => null,
+        [_, _, "--fixture-address", var address] when !string.IsNullOrWhiteSpace(address) => address,
+        _ => throw new ArgumentException("Expected --notifications <actions|no-actions|unavailable> [--fixture-address <address>].")
+    };
+    NotificationSmoke.Run(variant, fixture);
     return;
 }
 

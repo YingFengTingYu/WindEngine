@@ -91,4 +91,11 @@ python3 tests/RenderEffectBlend/verify-visionos.py "$VISION_SIM" --sdk
 
 测试会先核对工具链清单中的工作负载版本和平台 DLL 校验值，再检查编译器引用的 SDK、发布清单中的注册器和回调、场景配置以及签名，再在模拟器运行渲染、计算、文字、MSAA、纹理、系统服务和文本编辑用例。程序化编辑测试覆盖 UTF-16 选区和组合文本，使用实际系统输入法和硬件的验证仍需单独进行。
 
-设置 `SIMCTL_CHILD_WINDENGINE_VISIONOS_DIAGNOSTICS=1` 后用 `xcrun simctl launch --console-pty` 启动应用，可以记录场景切换、触摸、呈现次数和音频缓冲区统计。默认关闭此诊断。
+场景切换、触摸、呈现次数和音频缓冲区统计默认关闭。创建宿主时传入 `new VisionOSHostOptions { EnableDiagnostics = true }` 可为该实例启用记录。还可通过 `VisionOSHostOptions.Metal` 单独配置[驱动统计和版本限制](../wiki/图形后端.md#windenginegraphicsmetal)。
+
+验证脚本只为系统服务用例传入 `--diagnostics` 并检查首帧的音频统计。手动复跑已安装的测试程序可用以下命令。
+
+```sh
+xcrun simctl launch --terminate-running-process --console-pty "$VISION_SIM" \
+  org.windengine.tests.rendereffectblend --services --diagnostics
+```

@@ -21,7 +21,7 @@ codesign --force --sign - "$app"
 xcrun simctl install "$simulator" "$app"
 
 run_probe() {
-    SIMCTL_CHILD_MTL_DEBUG_LAYER=1 xcrun simctl launch --console "$simulator" \
+    xcrun simctl launch --console "$simulator" \
         org.windengine.tests.rendereffectblend -app-arg=Metal "$@" 2>&1 | tee "$work/run.log"
     if grep -Ei 'unhandled|assertion failed|SIGABRT' "$work/run.log"; then exit 1; fi
 }
@@ -31,5 +31,8 @@ for version in 100 110 120 200; do
     grep -q "metal API $version, .* color targets: PASS" "$work/run.log"
 done
 grep -q 'Compute readback and same-frame draw passed' "$work/run.log"
+grep -q 'Metal driver options isolated: PASS' "$work/run.log"
+run_probe -app-arg=--metal-commands=classic
+grep -q 'Metal command queue classic, MSL ' "$work/run.log"
 run_probe
 grep -q 'PASS metal GPU skinning' "$work/run.log"

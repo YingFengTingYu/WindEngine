@@ -10,10 +10,10 @@ namespace WindEngine.Platforms.Windows
         private readonly WglContext context;
         private readonly OpenGLGraphicsDriver graphicsDriver;
         private readonly WindowsHost app;
-        public OpenGLWindowsGraphicsBackend(WindowsHost app)
+        public OpenGLWindowsGraphicsBackend(WindowsHost app, bool fixedFunction = false)
         {
             this.app = app;
-            this.context = WglContext.Create(app.WindowHandle);
+            this.context = WglContext.Create(app.WindowHandle, fixedFunction);
             try
             {
                 this.graphicsDriver = new OpenGLGraphicsDriver(app, this.context.Gl);

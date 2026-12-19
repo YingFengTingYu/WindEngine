@@ -77,6 +77,11 @@ Build `tests/FreeBSDWindowSmoke/FreeBSDWindowSmoke.csproj` as a framework-depend
   preference/fallback and missing desktop services. On FreeBSD it also verifies
   a pixel round trip through the anonymous Wayland shared-memory buffer, dynamic
   symbol lookup, and a rooted managed callback passed to the FreeBSD C library.
+- With Python GI installed, run
+  `dbus-run-session -- python3 tests/FreeBSDWindowSmoke/check-notifications.py dotnet /path/to/FreeBSDWindowSmoke.dll`
+  to test notification delivery and activation in a private session. To use an
+  existing isolated test bus, pass `--fixture-address ADDRESS` before the
+  `dotnet` command. The test runner forwards this address only to the test executable.
 - On FreeBSD compile `tests/FreeBSDWindowSmoke/freebsd-abi.c` with
   `cc -std=gnu11 -Wall -Wextra -Werror freebsd-abi.c -o freebsd-abi`; then run
   `./freebsd-abi > abi.txt` and `dotnet FreeBSDWindowSmoke.dll --abi abi.txt` to

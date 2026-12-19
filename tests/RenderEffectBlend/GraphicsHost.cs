@@ -29,22 +29,45 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     public void ToggleFullScreen() { }
 
 #if MACOS || IOS || METAL
+    private readonly MetalCommandMode commands;
+
+    public GraphicsHost(string[] args)
+    {
+        commands = args.SingleOrDefault(arg => arg.StartsWith("--metal-commands=", StringComparison.Ordinal)) switch
+        {
+            null or "--metal-commands=auto" => MetalCommandMode.Auto,
+            "--metal-commands=classic" => MetalCommandMode.Classic,
+            "--metal-commands=4" => MetalCommandMode.Metal4,
+            _ => throw new ArgumentException("Expected --metal-commands=auto, classic or 4.")
+        };
+    }
+
     public int DrawableWidth => DisplayWidth;
     public int DrawableHeight => DisplayHeight;
     public void InvokeOnMainThread(Action action) => action();
     public T InvokeOnMainThread<T>(Func<T> action) => action();
     public void SetSystemCursor(MouseCursorType cursorType) { }
     public void SetCursorRgba(byte[] rgba, int width, int height, int hotSpotX, int hotSpotY) { }
+    public MetalGraphicsDriver CreateDriver(uint? maxShaderApiVersion = null, int timingSampleFrames = 0)
+    {
+        var options = new MetalDriverOptions
+        {
+            CommandMode = commands, MaxShaderApiVersion = maxShaderApiVersion, TimingSampleFrames = timingSampleFrames
+        };
 #if IOS
-    public IGraphicsDriver CreateDriver() => MetalGraphicsDriver.CreateDefault(this, MetalPlatform.IOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR);
+        return MetalGraphicsDriver.CreateDefault(this, MetalPlatform.IOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR, options);
 #else
-    public IGraphicsDriver CreateDriver() => MetalGraphicsDriver.CreateDefault(this, MetalPlatform.MacOS);
+        return MetalGraphicsDriver.CreateDefault(this, MetalPlatform.MacOS, false, options);
 #endif
+    }
     public void Dispose() { }
 #else
-    public GraphicsHost()
+    private readonly string[] args;
+
+    public GraphicsHost(params string[] args)
     {
-        if (Environment.GetCommandLineArgs().Contains("--offscreen")) return;
+        this.args = args;
+        if (args.Contains("--offscreen")) return;
         WindowHandle = CreateWindowExW(0, "STATIC", "RenderEffectBlend", 0x80000000, 0, 0,
             DisplayWidth, DisplayHeight, 0, 0, 0, 0);
         if (WindowHandle == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -56,13 +79,13 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     public bool IsRenderThread => true;
     public void InvokeOnRenderThread(Action action) => action();
     public T InvokeOnRenderThread<T>(Func<T> action) => action();
-    public IGraphicsDriver CreateDriver() => Environment.GetCommandLineArgs().Skip(1).FirstOrDefault()?.ToUpperInvariant() switch
+    public IGraphicsDriver CreateDriver(string requestedLevel = null) => args.FirstOrDefault()?.ToUpperInvariant() switch
     {
-        "DIRECT3D10" => new D3D10GraphicsDriver(this, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
-        "DIRECT3D11" => new D3D11GraphicsDriver(this, 0, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
-        "DIRECT3D12" => new D3D12GraphicsDriver(this, 0, useWarp: Environment.GetCommandLineArgs().Contains("--warp")),
-        "DIRECT3D8" => CreateD3D8(Environment.GetCommandLineArgs()),
-        "DIRECT3D9" when Environment.GetCommandLineArgs().Contains("--legacy") =>
+        "DIRECT3D10" => new D3D10GraphicsDriver(this, args.Contains("--warp"), requestedLevel, args.Contains("--d3d10-original")),
+        "DIRECT3D11" => new D3D11GraphicsDriver(this, 0, args.Contains("--warp"), requestedLevel),
+        "DIRECT3D12" => new D3D12GraphicsDriver(this, 0, args.Contains("--warp"), requestedLevel, args.Contains("--dxbc")),
+        "DIRECT3D8" => CreateD3D8(args),
+        "DIRECT3D9" when args.Contains("--legacy") =>
             new D3D9GraphicsDriver(this, new D3D9CompatibilityOptions
             {
                 ForcePowerOfTwo = true, DisableShaders = true, DisableVertexBuffers = true, MaxPrimitivesPerBatch = 1

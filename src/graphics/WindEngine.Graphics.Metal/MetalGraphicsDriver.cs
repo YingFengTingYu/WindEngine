@@ -37,8 +37,6 @@ namespace WindEngine.Graphics.Metal
         private const int VertexUploadFrameCount = 4;
         private const int DefaultVertexUploadBufferBytes = 4 * 1024 * 1024;
         private const int VertexUploadAlignment = 256;
-        private const int DefaultFrameStatsInterval = 120;
-        private const string FrameStatsEnvironmentVariable = "WINDENGINE_METAL_FRAME_STATS";
         private enum MetalFlushReason
         {
             Other,
@@ -143,25 +141,32 @@ namespace WindEngine.Graphics.Metal
             => disposed ? default : GraphicsBudgetEstimate.FromHost(host, trackedBytes);
         /// <summary>Creates a driver on the system default device for hosts without Apple SDK bindings.</summary>
         public static MetalGraphicsDriver CreateDefault(IMetalGraphicsHost host, MetalPlatform platform, bool isSimulator = false)
+            => CreateDefault(host, platform, isSimulator, default);
+
+        public static MetalGraphicsDriver CreateDefault(IMetalGraphicsHost host, MetalPlatform platform, bool isSimulator, MetalDriverOptions options)
         {
             nint handle = MetalDevice.CreateSystemDefault();
-            try { return new MetalGraphicsDriver(host, handle, platform, isSimulator); }
+            try { return new MetalGraphicsDriver(host, handle, platform, isSimulator, options); }
             finally { ObjC.objc_release(handle); }
         }
 
         /// <param name="deviceHandle">A borrowed id&lt;MTLDevice&gt;. The driver retains its own reference.</param>
         public MetalGraphicsDriver(IMetalGraphicsHost host, nint deviceHandle, MetalPlatform platform = MetalPlatform.MacOS, bool isSimulator = false)
+            : this(host, deviceHandle, platform, isSimulator, default) { }
+
+        public MetalGraphicsDriver(IMetalGraphicsHost host, nint deviceHandle, MetalPlatform platform, bool isSimulator, MetalDriverOptions options)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             if (deviceHandle == 0) throw new ArgumentException("A Metal device is required.", nameof(deviceHandle));
             if (!Environment.Is64BitProcess) throw new PlatformNotSupportedException("Metal requires a 64-bit process.");
+            options.Validate();
             device = new MetalDevice(deviceHandle, platform, isSimulator);
             try
             {
                 compileOptions = new MTLCompileOptions();
-                batchLibrary = CreateBatchLibrary(device, compileOptions, out uint apiVersion);
+                batchLibrary = CreateBatchLibrary(device, compileOptions, options.MaxShaderApiVersion, out uint apiVersion);
                 ShaderApiVersion = apiVersion;
-                features = MetalFeatures.Query(device, apiVersion);
+                features = MetalFeatures.Query(device, apiVersion, options);
                 this.commandQueue = device.CreateCommandQueue(features.UseMetal4) ?? throw new InvalidOperationException("Metal failed to create a command queue.");
                 for (int i = 0; i < this.vertexUploadBuffers.Length; i++)
                 {
@@ -175,8 +180,9 @@ namespace WindEngine.Graphics.Metal
                 this.replacePipeline = CreatePipelineState(false);
                 this.samplerState = CreateSamplerState();
                 this.quadIndexBuffer = CreateQuadIndexBuffer();
-                this.frameStatsInterval = GetFrameStatsInterval();
-                this.timingCollector = MetalFrameTimingCollector.CreateFromEnvironment();
+                this.frameStatsInterval = options.FrameStatsInterval;
+                if (options.TimingSampleFrames > 0)
+                    this.timingCollector = new MetalFrameTimingCollector(options.TimingSampleFrames);
                 RenderDevice = new MetalRenderDevice(this);
                 if (features.Compute) this.computeDevice = new MetalComputeDevice(this);
             }
@@ -1534,27 +1540,6 @@ namespace WindEngine.Graphics.Metal
         private static string FormatFlushReasons(MetalFrameStats stats)
         {
             return $"state:{stats.StateChangeFlushes}/" + $"capacity:{stats.CapacityFlushes}/" + $"end:{stats.EndFrameFlushes}/" + $"present:{stats.PresentFlushes}/" + $"context:{stats.ContextSwitchFlushes}/" + $"boundary:{stats.DrawBoundaryFlushes}/" + $"clear:{stats.ClearFlushes}/" + $"upload:{stats.TextureUploadFlushes}/" + $"read:{stats.TextureReadbackFlushes}/" + $"other:{stats.OtherFlushes}";
-        }
-
-        private static int GetFrameStatsInterval()
-        {
-            string? value = Environment.GetEnvironmentVariable(FrameStatsEnvironmentVariable);
-            if (string.IsNullOrWhiteSpace(value) || value.Equals("0", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase) || value.Equals("off", StringComparison.OrdinalIgnoreCase))
-            {
-                return 0;
-            }
-
-            if (value.Equals("1", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase) || value.Equals("on", StringComparison.OrdinalIgnoreCase))
-            {
-                return DefaultFrameStatsInterval;
-            }
-
-            if (int.TryParse(value, out int interval))
-            {
-                return Math.Max(1, interval);
-            }
-
-            return DefaultFrameStatsInterval;
         }
 
         private static string FormatByteCount(long bytes)

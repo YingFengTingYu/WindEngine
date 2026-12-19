@@ -20,18 +20,17 @@ namespace WindEngine.Platforms.Windows
         private IntPtr renderingContext;
         private IntPtr openGLLibrary;
         private bool disposed;
-        private WglContext(IntPtr windowHandle, IntPtr deviceContext, IntPtr renderingContext, IntPtr openGLLibrary)
+        private WglContext(IntPtr windowHandle, IntPtr deviceContext, IntPtr renderingContext, IntPtr openGLLibrary, bool fixedFunction)
         {
             this.windowHandle = windowHandle;
             this.deviceContext = deviceContext;
             this.renderingContext = renderingContext;
             this.openGLLibrary = openGLLibrary;
             this.ownerThreadId = Thread.CurrentThread.ManagedThreadId;
-            Gl = ForceFixedFunction ? GL.GetFixedFunctionApi(GetProcAddress) : GL.GetApi(GetProcAddress);
+            Gl = fixedFunction ? GL.GetFixedFunctionApi(GetProcAddress) : GL.GetApi(GetProcAddress);
             this.driverDescription = $"{Gl.GetStringS(StringName.Vendor)} / {Gl.GetStringS(StringName.Renderer)} / {Gl.GetStringS(StringName.Version)}";
         }
 
-        private static bool ForceFixedFunction => Environment.GetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION") == "1";
         public GL Gl { get; }
 
         public void SetVerticalSync(bool enabled)
@@ -44,7 +43,7 @@ namespace WindEngine.Platforms.Windows
             }
         }
 
-        public static WglContext Create(IntPtr windowHandle)
+        public static WglContext Create(IntPtr windowHandle, bool fixedFunction = false)
         {
             if (windowHandle == IntPtr.Zero)
             {
@@ -101,7 +100,7 @@ namespace WindEngine.Platforms.Windows
                 }
 
                 IntPtr createContextAddress = WglNative.GetProcAddress("wglCreateContextAttribsARB");
-                if (!ForceFixedFunction && !IsInvalidProcAddress(createContextAddress))
+                if (!fixedFunction && !IsInvalidProcAddress(createContextAddress))
                 {
                     var createContext = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int*, IntPtr>)createContextAddress;
                     int[] contextAttributes = [WglNative.ContextMajorVersionArb, 4, WglNative.ContextMinorVersionArb, 3, WglNative.ContextProfileMaskArb, WglNative.ContextCoreProfileBitArb, 0];
@@ -137,7 +136,7 @@ namespace WindEngine.Platforms.Windows
 
                 if (!NativeLibrary.TryLoad(Path.Combine(Environment.SystemDirectory, "opengl32.dll"), out openGLLibrary))
                     throw new DllNotFoundException("System opengl32.dll is unavailable.");
-                return new WglContext(windowHandle, deviceContext, renderingContext, openGLLibrary);
+                return new WglContext(windowHandle, deviceContext, renderingContext, openGLLibrary, fixedFunction);
             }
             catch
             {

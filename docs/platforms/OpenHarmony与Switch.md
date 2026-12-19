@@ -1,6 +1,6 @@
 # OpenHarmony 与 Switch
 
-[系统工作负载 preview.4 的实测记录](../../tests/SwitchOutput/evidence.txt)使用 `-PackageVersion 0.1.0-dev.99.sdk.4`。脚本核对四个 NuGet 包的 SHA-512，运行三个原生对照和四组 C# 输出测试。Eden v0.2.1 Vulkan 的七次进程退出码均为 0。四组输出共检查 12 帧、72 个像素，以及触摸和鼠标快照、五组非法尺寸。真机与实体外设未验证。
+[系统工作负载 preview.4 的实测记录](../../tests/SwitchOutput/evidence.txt)保留了当时使用的测试包版本。脚本核对四个 NuGet 包的 SHA-512，运行三个原生对照和四组 C# 输出测试。Eden v0.2.1 Vulkan 的七次进程退出码均为 0。四组输出共检查 12 帧、72 个像素，以及触摸和鼠标快照、五组非法尺寸。真机与实体外设未验证。
 
 Deko3D 没有严重诊断。EGL 的 `eglQuerySurface` 在原生探针中报告 0×0，实际尺寸由 libnx 窗口和边缘像素核对。Eden 在原生 OpenGL 三角形和两个托管 OpenGL 用例中各报告 16 次着色器解码和 3 次同步点断言，具体指令值有差异。脚本以同轮原生对照限制这两类诊断的次数，其他严重诊断会让测试失败。
 
@@ -76,7 +76,7 @@ dotnet workload list
     <LibnxVersion>1.0.0</LibnxVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WindEngine.Platforms.Switch.Homebrew" Version="0.1.0-dev.99" />
+    <PackageReference Include="WindEngine.Platforms.Switch.Homebrew" Version="0.1.0-dev.100" />
     <ProjectReference Include="../Game.Core/Game.Core.csproj" />
   </ItemGroup>
 </Project>

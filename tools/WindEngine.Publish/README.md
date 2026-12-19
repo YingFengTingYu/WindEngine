@@ -27,7 +27,7 @@ $feed = "$engine/artifacts/packages"
 
 Windows x64 runner 可执行 `./build/prepare-linux-publish-sdk.ps1 -RuntimeIdentifier linux-loongarch64 -Feed <本次作业包源>`，为一个 RID 准备并打包工具链。需要 Python 3.11+、Git 和 .NET SDK。社区架构还需要带 C++、CMake 和 Ninja 的 Visual Studio。下方列出手动制包时的输入。
 
-以下步骤面向发布 SDK 的维护者。日常发布游戏直接消费制好的 NuGet 包。`build/pack-windows-aot.ps1` 一次创建一个目标包，默认写入 `artifacts/packages`，版本取 [Platform/Version.props](Platform/Version.props)。各目标可以分别制作。
+以下步骤面向发布 SDK 的维护者。日常发布游戏直接消费制好的 NuGet 包。`build/pack-windows-aot.ps1` 一次创建一个目标包，默认写入 `artifacts/packages`，默认使用 [Directory.Build.props](../../Directory.Build.props) 中的引擎版本。各目标可以分别制作。若使用 `-Version`，请与平台包和宿主包保持一致。
 
 [工具链锁文件](toolchains.json)记录 Windows LLVM 和社区 SDK 的下载地址及 SHA-256。解压前用 `Get-FileHash -Algorithm SHA256` 核对。社区工具链保留 Linux ELF 数据文件，全程使用 Windows 程序处理它们。
 

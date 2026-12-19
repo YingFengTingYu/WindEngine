@@ -6,7 +6,7 @@
 
 // The embedding library is provided by the installed Mono runtime. Keep it loaded
 // until process exit; Mono retains process-wide state after JIT cleanup.
-inline int wind_haiku_run_mono(const char* runtime, char* game, const void* services)
+inline int wind_haiku_run_mono(const char* runtime, char* game, const void* services, char* argument)
 {
     if (runtime[0] != '/' || game[0] != '/') {
         std::fputs("Mono runtime and game paths must be absolute.\n", stderr);
@@ -45,8 +45,8 @@ inline int wind_haiku_run_mono(const char* runtime, char* game, const void* serv
         char address[3 * sizeof(uintptr_t) + 1];
         std::snprintf(address, sizeof(address), "%" PRIuPTR, reinterpret_cast<uintptr_t>(services));
         // mono_jit_exec uses argv[0] as the assembly path, not a Main argument.
-        char* arguments[] = {game, option, address, nullptr};
-        result = run(domain, assembly, 3, arguments);
+        char* arguments[] = {game, option, address, argument, nullptr};
+        result = run(domain, assembly, argument ? 4 : 3, arguments);
     } else {
         std::fprintf(stderr, "Cannot load the Mono game: %s\n", game);
     }

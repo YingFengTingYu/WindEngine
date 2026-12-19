@@ -10,7 +10,7 @@
 ./tests/OpenOrbisGnm/test-gpu.ps1 -Port C:/OpenOrbis -Test Skin,Scene -SkinNegativeControl
 ```
 
-默认使用源码引用。要验证本地包，在 `artifacts/packages` 准备相同版本的 WindEngine 与 WindEngine.Graphics.Gnm，追加 `-PackageVersion <版本>`。脚本会核对还原的 GNM 包与本地源的 SHA-512。[本轮记录](evidence/summary.json)使用独立工作负载 `11.0.1-preview.4` 与本地 `0.1.0-dev.99.sdk.4` 测试包，版本号仅识别此次构建。摘要的 `packageSha256` 对应 GNM NuGet 包，托管运行日志中的同名字段对应应用 PKG。
+默认使用源码引用。要验证本地包，在 `artifacts/packages` 准备相同版本的 WindEngine 与 WindEngine.Graphics.Gnm，追加 `-PackageVersion <版本>`。脚本会核对还原的 GNM 包与本地源的 SHA-512。[本轮记录](evidence/summary.json)使用独立工作负载 `11.0.1-preview.4`，本地测试包的版本见记录。摘要的 `packageSha256` 对应 GNM NuGet 包，托管运行日志中的同名字段对应应用 PKG。
 
 ## 验证内容
 

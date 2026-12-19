@@ -10,16 +10,6 @@ using WindEngine.Resources;
 
 var effectDirectory = args.FirstOrDefault(a => a.StartsWith("--effects="))?["--effects=".Length..];
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
-#if MACOS || IOS || METAL
-if (args.Contains("--legacy"))
-{
-    using var metalHost = new GraphicsHost();
-    MetalLegacyReadback.Run(metalHost, RunChecks);
-    return;
-}
-#else
-if (args.Contains("--legacy")) Environment.SetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION", "1");
-#endif
 Action<RenderContext> checks = args.Contains("--memory") ? MemoryReadback.Run : args.Contains("--textures") ? TextureReadback.Run
     : args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
     : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? context => ComputeReadback.Run(context, effectDirectory) : RunChecks;
@@ -40,14 +30,16 @@ sdl.Run(services => new ProbeApp(services, checks));
 using var host = new WindEngine.Platforms.visionOS.VisionOSHost(
     services => args.Contains("--editor") ? new VisionEditorProbe(services) :
         args.Contains("--services") ? new VisionServicesProbe(services) : new ProbeApp(services, checks),
-    new(EnableAudio: args.Contains("--services")));
+    new(EnableAudio: args.Contains("--services")) { EnableDiagnostics = args.Contains("--diagnostics") });
 Environment.ExitCode = host.Run();
 #elif !MACOS && !IOS && !METAL
 string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");
 if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
 {
     bool capture = requestedApi == "SdlCapture";
-    if (capture) Environment.SetEnvironmentVariable("SDL_AUDIODRIVER", "dummy");
+    if (capture && WindEngine.Hosts.SDL2.SdlNative.SetHintWithPriority("SDL_AUDIODRIVER", "dummy",
+        WindEngine.Hosts.SDL2.SdlHintPriority.Override) != WindEngine.Hosts.SDL2.SdlBool.True)
+        throw new InvalidOperationException("Could not select SDL's dummy capture driver.");
     var api = capture ? GraphicsBackend.OpenGLES : Enum.Parse<GraphicsBackend>(requestedApi);
     var options = new WindEngine.Hosts.SDL2.SdlWindowOptions("SDL2 render test", Path.GetTempPath(), 64, 32, Backend: api, EnableAudio: false);
     using var sdl = new WindEngine.Hosts.SDL2.SdlHost(options);
@@ -64,7 +56,7 @@ if (requestedApi == "Direct3D8" && args.Contains("--process"))
 if (requestedApi is "Direct3D10" or "Direct3D11" or "Direct3D12" &&
     (args.Contains("--levels") || args.Contains("--fl9") || args.Any(a => a.StartsWith("--level="))))
 {
-    using var levelHost = new GraphicsHost();
+    using var levelHost = new GraphicsHost(args);
     Direct3DLevelReadback.Run(levelHost, requestedApi, args, RunChecks);
     return;
 }
@@ -73,13 +65,24 @@ if (requestedApi is "OpenGL" or "Vulkan" || (requestedApi is "Direct3D8" or "Dir
     if (requestedApi == "Direct3D8" && args.Length == 2) checks = LegacyReadback.VerifyDrawing;
     var requested = Enum.Parse<GraphicsBackend>(args[0]);
     var options = new WindEngine.Platforms.Windows.WindowOptions("Render effect test", Path.GetTempPath(), 64, 32, Backend: requested, EnableAudio: false);
-    using var windows = new WindEngine.Platforms.Windows.WindowsHost(options);
+    var drivers = requested == GraphicsBackend.OpenGL && args.Contains("--legacy")
+        ? new WindEngine.Platforms.Windows.WindowsGraphicsDrivers().Register(requested,
+            app => new WindEngine.Platforms.Windows.OpenGLWindowsGraphicsBackend(app, fixedFunction: true))
+        : null;
+    using var windows = new WindEngine.Platforms.Windows.WindowsHost(options, drivers);
     windows.Run(services => new ProbeApp(services, checks));
     return;
 }
 #endif
 #if WINDOWS || MACOS || IOS || METAL
-using var host = new GraphicsHost();
+using var host = new GraphicsHost(args);
+#if MACOS || IOS || METAL
+if (args.Contains("--legacy"))
+{
+    MetalLegacyReadback.Run(host, RunChecks);
+    return;
+}
+#endif
 using var standalone = new RenderContext(host.CreateDriver());
 #if WINDOWS
 if (standalone.GraphicsDriver is WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver &&

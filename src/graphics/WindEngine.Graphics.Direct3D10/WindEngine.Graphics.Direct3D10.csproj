@@ -6,6 +6,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="WindEngine.Platforms.Windows.Legacy" />
         <InternalsVisibleTo Include="RenderEffectBlend" />
         <ProjectReference Include="..\..\WindEngine\WindEngine.csproj" />
     </ItemGroup>

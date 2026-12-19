@@ -6,11 +6,13 @@ namespace WindEngine;
 
 public static class TestGraphics
 {
+    public static bool UseHardware { get; set; }
+
     public static IGraphicsDriver Create(IGraphicsDriverHost host)
     {
         if (OperatingSystem.IsBrowser()) return new WebGLGraphicsDriver(new TestWebGLHost(), host.BackBufferWidth, host.BackBufferHeight, offscreen: true);
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Use D3D11 on Windows or WebGL in a browser.");
-        return new D3D11GraphicsDriver(host, 0, useWarp: Environment.GetEnvironmentVariable("WIND_TEST_HARDWARE") != "1");
+        return new D3D11GraphicsDriver(host, 0, useWarp: !UseHardware);
     }
 
     public static int[] ReadArgb(this IGraphicsDriver driver, Image image)

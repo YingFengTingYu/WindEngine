@@ -20,7 +20,7 @@ sh run-haiku.sh /absolute/path/to/dotnet/host/fxr/10.x.y/libhostfxr.so
 
 Keep `Game.content` beside the managed entry assembly. Entry projects referencing this host and `WindEngine.Build` publish the archive without a RID, including CoreCLR entry libraries with `EnableDynamicLoading=true`. Use `-p:WindEnginePublishContentArchive=false` for loose assets.
 
-To draw the sample's test rectangle and multilingual text and exit after 240 frames, launch with `WINDENGINE_HAIKU_SMOKE=1`.
+The default `Run` entry displays Hello until the window closes. Append `--smoke` to the `run-haiku.sh` command to select `RunSmoke`, which draws a rectangle and multilingual text and exits after 240 frames. Append `--desktop-smoke` to select the interactive `RunDesktopSmoke` entry.
 
 The launcher accepts a runtime configuration, assembly path, assembly-qualified entry type and entry method. Implement the entry method as `[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])] public static int Run(nint services)` and call `new HaikuHost(services, options).Run(createApp)`. The native application looper stays responsive; the managed worker owns the engine and GL context. The size/version-checked C ABI passes only scalars, fixed-width buffers and function pointers.
 
@@ -37,7 +37,7 @@ cd /path/to/hello-mono
 ./windengine-haiku --mono /absolute/path/to/libmonosgen-2.0.so.1 "$PWD/Hello.Haiku.dll"
 ```
 
-In Mono mode, the launcher runs a managed `Main(string[] args)` on the engine worker and supplies `--haiku-host-services` and the process-local ABI table address. See the sample for parsing and passing the address to `HaikuHost`. The portable sample defaults to the 240-frame rendering smoke test; `WINDENGINE_HAIKU_DESKTOP_SMOKE=1` still selects the desktop interaction test. Do not invoke its entry assembly directly with `mono`: it needs the native Haiku launcher and service table.
+In Mono mode, the launcher runs a managed `Main(string[] args)` on the engine worker and supplies `--haiku-host-services` and the process-local ABI table address. It forwards one optional argument after the address. The portable sample opens the same Hello screen by default. Append `--smoke` or `--desktop-smoke` after `"$PWD/Hello.Haiku.dll"` to select a test. Use the native Haiku launcher for the service table required by `HaikuHost`.
 
 The 240-frame portable Hello smoke passed with classic Mono 6.12 and Mesa software OpenGL in a Linux fixture that provided the native ABI. This did not validate Haiku's Application/Media/OpenGL Kits or the unmerged Haiku runtime. The Haiku-native results below describe the CoreCLR path.
 
@@ -51,10 +51,10 @@ Cross-built the launcher against the official Haiku hrev60623 headers and Mesa 2
 
 Use an installed Haiku disk or mount a real BFS image for the runtime and sample. The writable shadow directories on the live CD failed to execute copied ELF files (`Could not map image: Invalid Argument`), even for byte-identical binaries that ran from a mounted BFS disk. No native library or executable is included in the NuGet package; it contains the managed platform assemblies and the launcher source.
 
-For a desktop interaction smoke test set `WINDENGINE_HAIKU_DESKTOP_SMOKE=1` instead of the frame-only smoke. The sample asks you to open a file with a name containing `测试` and body `WindEngine File Panel`, cancel a second panel, then save `保存-test.txt`. The saved file should contain just `WindEngine Save Panel` (the source starts at a nonzero offset). The fixture also requests a notification while running.
+With `--desktop-smoke`, the sample asks you to open a file with a name containing `测试` and body `WindEngine File Panel`, cancel a second panel, then save `保存-test.txt`. The saved file should contain just `WindEngine Save Panel` (the source starts at a nonzero offset). The fixture also requests a notification while running.
 
 The desktop interaction smoke passed on Haiku hrev60623 under QEMU: opened and read a UTF-8 filename, canceled the next panel, confirmed Tracker's own overwrite prompt, and replaced the saved file with the exact stream suffix. The notification was visible in the native notification server. On this community .NET build, `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` bypassed the long ICU-version search in the minimal live guest; it is not part of the platform package.
 
-Run `WINDENGINE_HAIKU_INPUT_SMOKE=1 ./windengine-haiku --native-smoke` for protocol and capability checks. The test sends synthetic native input-method messages through the real window looper, verifies preedit, commit, stop and candidate caret replies, installs a native bitmap cursor, and reports the joystick count, screen retrace capability and negotiated microphone rate/frames. This is not a test of a particular installed IME or physical input device.
+Run `./windengine-haiku --native-smoke --input` for protocol and capability checks. The test sends synthetic native input-method messages through the real window looper, verifies preedit, commit, stop and candidate caret replies, installs a native bitmap cursor, and reports the joystick count, screen retrace capability and negotiated microphone rate/frames. Testing an installed IME or physical input device requires a separate check.
 
 In the QEMU input smoke, the IME protocol and custom cursor checks passed, no controller was attached, and the virtual display reported no retrace semaphore. The virtual HDA input negotiated 96 kHz but supplied no frames or read errors during a three-second probe, including with a host synthetic audio source configured. Captured audio and physical joystick/retrace behavior have not been validated.

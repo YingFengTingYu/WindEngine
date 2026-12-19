@@ -166,13 +166,14 @@ namespace WindEngine.Graphics.Direct3D12
         // The caller keeps the CoreWindow COM reference alive through construction.
         public D3D12GraphicsDriver(IGraphicsDriverHost host, nint coreWindow) : this(host, coreWindow, false) { }
 
-        internal D3D12GraphicsDriver(IGraphicsDriverHost host, nint coreWindow, bool useWarp)
+        internal D3D12GraphicsDriver(IGraphicsDriverHost host, nint coreWindow, bool useWarp,
+            string requestedLevel = null, bool forceDxbc = false)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             RenderDevice = new D3D12RenderDevice(this);
             try
             {
-                CreateDeviceResources(coreWindow, useWarp);
+                CreateDeviceResources(coreWindow, useWarp, requestedLevel, forceDxbc);
                 if (ShaderModel >= 0x60)
                     this.computeDevice = new D3D12ComputeDevice(this, SupportsComputeStorageImages());
                 this.supportsBc7Textures = ProbeBc7TextureSupport();
@@ -799,12 +800,12 @@ namespace WindEngine.Graphics.Direct3D12
             }
         }
 
-        private void CreateDeviceResources(nint coreWindow, bool useWarp)
+        private void CreateDeviceResources(nint coreWindow, bool useWarp, string requestedLevel, bool forceDxbc)
         {
             Check(this.dxgi.CreateDXGIFactory2(0, out this.factory));
-            var requested = Direct3DLevels.Requested("D3D12", D3DFeatureLevel.Level110, D3DFeatureLevel.Level122);
+            var requested = Direct3DLevels.Requested(D3DFeatureLevel.Level110, D3DFeatureLevel.Level122, requestedLevel);
             this.device = CreateBestDevice(this.factory, requested[^1], useWarp);
-            DetectFeatures(requested);
+            DetectFeatures(requested, forceDxbc);
             CommandQueueDesc commandQueueDescription = new(CommandListType.Direct);
             Check(this.device.CreateCommandQueue(ref commandQueueDescription, out this.commandQueue));
             for (int i = 0; i < this.commandAllocators.Length; i++)

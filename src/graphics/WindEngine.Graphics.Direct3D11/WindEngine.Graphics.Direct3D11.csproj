@@ -6,6 +6,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="RenderEffectBlend" />
         <Compile Include="..\DxgiMemory.cs" Link="Interop\DxgiMemory.cs" />
         <ProjectReference Include="..\..\WindEngine\WindEngine.csproj" />
     </ItemGroup>

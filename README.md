@@ -29,6 +29,7 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 dotnet run --project tests/WindEngine.Tests -p:NuGetAudit=false
 # 同时选择原生平台与第三方宿主。两项都省略时构建默认集合。
 ./build/pack-local.ps1 -Platforms @('Windows','Linux','Web') -Hosts SDL2
+./build/verify-package-versions.ps1
 ./build/verify-license-packages.ps1
 ./build/verify-packages.ps1
 ./build/verify-resource-pipeline.ps1

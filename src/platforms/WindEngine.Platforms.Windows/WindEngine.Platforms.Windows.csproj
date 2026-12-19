@@ -4,6 +4,7 @@
         <EnableWindowsTargeting>true</EnableWindowsTargeting>
     </PropertyGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="RenderEffectBlend" />
         <InternalsVisibleTo Include="WindowsWindowSmoke" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.Direct3D8/WindEngine.Graphics.Direct3D8.csproj" />

@@ -21,94 +21,83 @@ internal static class Direct3DLevelReadback
         if (args.FirstOrDefault(a => a.StartsWith("--level=")) is { } choice)
             levels = levels.Where(l => l == choice[8..].Replace('_', '.')).ToArray();
         if (levels.Length == 0) throw new ArgumentException("Invalid test level for " + backend);
-        string prefix = "WINDENGINE_D3D" + backend[^2..];
-        string min = prefix + "_MIN_FEATURE_LEVEL", max = prefix + "_MAX_FEATURE_LEVEL";
-        string previousMin = Environment.GetEnvironmentVariable(min), previousMax = Environment.GetEnvironmentVariable(max);
         string maximumD3D12 = null;
         string mode = args.Contains("--warp") ? "WARP" : "hardware";
-        try
+        foreach (var level in levels)
         {
-            foreach (var level in levels)
+            Console.WriteLine($"{backend} {mode} requesting FL {level}");
+            IGraphicsDriver createdDriver;
+            try { createdDriver = host.CreateDriver(level); }
+            catch (System.Runtime.InteropServices.COMException error) when (
+                error.HResult == unchecked((int)0x887A0004) && maximumD3D12 != null &&
+                Version.Parse(level) > Version.Parse(maximumD3D12))
             {
-                Environment.SetEnvironmentVariable(min, level);
-                Environment.SetEnvironmentVariable(max, level);
-                Console.WriteLine($"{backend} {mode} requesting FL {level}");
-                IGraphicsDriver createdDriver;
-                try { createdDriver = host.CreateDriver(); }
-                catch (System.Runtime.InteropServices.COMException error) when (
-                    error.HResult == unchecked((int)0x887A0004) && maximumD3D12 != null &&
-                    Version.Parse(level) > Version.Parse(maximumD3D12))
-                {
-                    // In a sweep only, a previous probe established the real adapter limit.
-                    // Explicit --level= requests and other failures must always fail the test.
-                    Console.WriteLine($"{backend} {mode} FL {level} UNSUPPORTED (maximum {maximumD3D12})");
-                    continue;
-                }
-                using var context = new RenderContext(createdDriver);
-                if (createdDriver is D3D12GraphicsDriver d12) maximumD3D12 = d12.MaximumFeatureLevel;
-                var driver = context.GraphicsDriver;
-                string created = driver switch
-                {
-                    D3D10GraphicsDriver ten => ten.SelectedFeatureLevel,
-                    D3D11GraphicsDriver eleven => eleven.SelectedFeatureLevel,
-                    D3D12GraphicsDriver twelve => twelve.SelectedFeatureLevel,
-                    _ => throw new InvalidOperationException("Wrong driver")
-                };
-                if (created != level) throw new InvalidOperationException($"Requested {level} but got {created}.");
-                string detail = driver switch
-                {
-                    D3D10GraphicsDriver ten => ten.UsesDevice1 ? "ID3D10Device1" : "ID3D10Device",
-                    D3D12GraphicsDriver twelve => $"maximum {twelve.MaximumFeatureLevel}, SM {twelve.ShaderModel:X}",
-                    _ => "ID3D11Device"
-                };
-                if (driver is D3D10GraphicsDriver tenDriver &&
-                    Environment.GetEnvironmentVariable("WINDENGINE_D3D10_RUNTIME") == "10.0" && tenDriver.UsesDevice1)
-                    throw new Exception("Did not use the original 10.0 runtime.");
-                int version = int.Parse(level.Replace(".", "")) * 10;
-                var caps = context.Capabilities;
-                bool compute = driver switch
-                {
-                    D3D12GraphicsDriver twelve => twelve.ShaderModel >= 0x60,
-                    D3D11GraphicsDriver => version >= 1100,
-                    _ => false
-                };
-                int side = version switch { < 930 => 2048, 930 => 4096, < 1100 => 8192, _ => 16384 };
-                int targets = version switch { < 930 => 1, 930 => 4, _ => 8 };
-                Console.WriteLine($"Selected {created} ({detail}), device {caps.Device.Features}, compute {caps.Compute}");
-                if (context.RenderDevice.RenderEffectApiVersion != (driver is D3D12GraphicsDriver ? 1200 : version) ||
-                    !caps.Pipeline.ProgrammableShaders || !caps.Pipeline.RenderEffects || caps.Compute != compute ||
-                    !caps.Device.IsKnown(GraphicsFeature.GeometryShader | GraphicsFeature.Tessellation | GraphicsFeature.ComputeShader) ||
-                    caps.Device.Supports(GraphicsFeature.GeometryShader) != (version >= 1000) ||
-                    caps.Device.Supports(GraphicsFeature.Tessellation) != (version >= 1100) ||
-                    version >= 1100 && !caps.Device.Supports(GraphicsFeature.ComputeShader) ||
-                    (version < 1000 || driver is D3D10GraphicsDriver) && caps.Device.Supports(GraphicsFeature.ComputeShader) ||
-                    !caps.Mesh.StaticMesh || !caps.Mesh.DynamicMesh ||
-                    (caps.Mesh.Skinning == FeatureSupport.Emulated) != (version < 1000) ||
-                    (caps.Geometry.Instancing == FeatureSupport.Emulated) != (version < 1000) ||
-                    caps.Textures.MaxSize != side || caps.Targets.MaxColorTargets != targets ||
-                    caps.QueryTexture(side + 1, 1).Available || !caps.QueryTexture(side, side).Available ||
-                    caps.QueryTextureFormat("rgba8888", side + 1, 1).Support != FeatureSupport.Unsupported)
-                    throw new InvalidOperationException("Incorrect Direct3D capabilities.");
-                if (caps.Textures.Npot == FeatureSupport.Limited && caps.QueryTextureFormat("rgba8888", 5, 3, 3).Levels != 1)
-                    throw new InvalidOperationException("Conditional NPOT texture retained its mip chain.");
-                if (version < 1000) LegacyReadback.VerifyDrawing(context);
-                runChecks(context);
-                if (version == 910) CheckWideMesh(context, driver);
-                CheckEffectQueries(context);
-                if (compute) ComputeReadback.Run(context);
-                switch (driver)
-                {
-                    case D3D10GraphicsDriver ten: ten.Present(); break;
-                    case D3D11GraphicsDriver eleven: eleven.Present(); break;
-                    case D3D12GraphicsDriver twelve: twelve.Present(); break;
-                }
-                Console.WriteLine($"{backend} FL {level} PASS");
+                // In a sweep only, a previous probe established the real adapter limit.
+                // Explicit --level= requests and other failures must always fail the test.
+                Console.WriteLine($"{backend} {mode} FL {level} UNSUPPORTED (maximum {maximumD3D12})");
+                continue;
             }
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(min, previousMin);
-            Environment.SetEnvironmentVariable(max, previousMax);
+            using var context = new RenderContext(createdDriver);
+            if (createdDriver is D3D12GraphicsDriver d12) maximumD3D12 = d12.MaximumFeatureLevel;
+            var driver = context.GraphicsDriver;
+            string created = driver switch
+            {
+                D3D10GraphicsDriver ten => ten.SelectedFeatureLevel,
+                D3D11GraphicsDriver eleven => eleven.SelectedFeatureLevel,
+                D3D12GraphicsDriver twelve => twelve.SelectedFeatureLevel,
+                _ => throw new InvalidOperationException("Wrong driver")
+            };
+            if (created != level) throw new InvalidOperationException($"Requested {level} but got {created}.");
+            string detail = driver switch
+            {
+                D3D10GraphicsDriver ten => ten.UsesDevice1 ? "ID3D10Device1" : "ID3D10Device",
+                D3D12GraphicsDriver twelve => $"maximum {twelve.MaximumFeatureLevel}, SM {twelve.ShaderModel:X}",
+                _ => "ID3D11Device"
+            };
+            if (driver is D3D10GraphicsDriver tenDriver &&
+                args.Contains("--d3d10-original") && tenDriver.UsesDevice1)
+                throw new Exception("Did not use the original 10.0 runtime.");
+            if (args.Contains("--dxbc") && driver is D3D12GraphicsDriver { ShaderModel: not 0x51 })
+                throw new Exception("Did not select the shader model 5.1 path.");
+            int version = int.Parse(level.Replace(".", "")) * 10;
+            var caps = context.Capabilities;
+            bool compute = driver switch
+            {
+                D3D12GraphicsDriver twelve => twelve.ShaderModel >= 0x60,
+                D3D11GraphicsDriver => version >= 1100,
+                _ => false
+            };
+            int side = version switch { < 930 => 2048, 930 => 4096, < 1100 => 8192, _ => 16384 };
+            int targets = version switch { < 930 => 1, 930 => 4, _ => 8 };
+            Console.WriteLine($"Selected {created} ({detail}), device {caps.Device.Features}, compute {caps.Compute}");
+            if (context.RenderDevice.RenderEffectApiVersion != (driver is D3D12GraphicsDriver ? 1200 : version) ||
+                !caps.Pipeline.ProgrammableShaders || !caps.Pipeline.RenderEffects || caps.Compute != compute ||
+                !caps.Device.IsKnown(GraphicsFeature.GeometryShader | GraphicsFeature.Tessellation | GraphicsFeature.ComputeShader) ||
+                caps.Device.Supports(GraphicsFeature.GeometryShader) != (version >= 1000) ||
+                caps.Device.Supports(GraphicsFeature.Tessellation) != (version >= 1100) ||
+                version >= 1100 && !caps.Device.Supports(GraphicsFeature.ComputeShader) ||
+                (version < 1000 || driver is D3D10GraphicsDriver) && caps.Device.Supports(GraphicsFeature.ComputeShader) ||
+                !caps.Mesh.StaticMesh || !caps.Mesh.DynamicMesh ||
+                (caps.Mesh.Skinning == FeatureSupport.Emulated) != (version < 1000) ||
+                (caps.Geometry.Instancing == FeatureSupport.Emulated) != (version < 1000) ||
+                caps.Textures.MaxSize != side || caps.Targets.MaxColorTargets != targets ||
+                caps.QueryTexture(side + 1, 1).Available || !caps.QueryTexture(side, side).Available ||
+                caps.QueryTextureFormat("rgba8888", side + 1, 1).Support != FeatureSupport.Unsupported)
+                throw new InvalidOperationException("Incorrect Direct3D capabilities.");
+            if (caps.Textures.Npot == FeatureSupport.Limited && caps.QueryTextureFormat("rgba8888", 5, 3, 3).Levels != 1)
+                throw new InvalidOperationException("Conditional NPOT texture retained its mip chain.");
+            if (version < 1000) LegacyReadback.VerifyDrawing(context);
+            runChecks(context);
+            if (version == 910) CheckWideMesh(context, driver);
+            CheckEffectQueries(context);
+            if (compute) ComputeReadback.Run(context);
+            switch (driver)
+            {
+                case D3D10GraphicsDriver ten: ten.Present(); break;
+                case D3D11GraphicsDriver eleven: eleven.Present(); break;
+                case D3D12GraphicsDriver twelve: twelve.Present(); break;
+            }
+            Console.WriteLine($"{backend} FL {level} PASS");
         }
     }
 

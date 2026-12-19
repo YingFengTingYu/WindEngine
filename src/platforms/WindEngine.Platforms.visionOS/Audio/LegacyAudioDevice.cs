@@ -8,12 +8,14 @@ namespace WindEngine.Platforms.visionOS.Audio
     {
         protected override IMusicBus Music => music;
         private readonly BufferedPcmBus music;
+        private readonly bool diagnostics;
         private readonly float[] mixBuffer = new float[2048];
         private readonly AudioOutputLimiter limiter = new AudioOutputLimiter(44100);
         public override AudioFormat MixFormat { get; } = new AudioFormat(44100, 2);
 
-        internal LegacyAudioDevice()
+        internal LegacyAudioDevice(bool diagnostics)
         {
+            this.diagnostics = diagnostics;
             music = new BufferedPcmBus(MixFormat, 2048, 11025, 22050, true);
         }
 
@@ -29,7 +31,7 @@ namespace WindEngine.Platforms.visionOS.Audio
             limiter.ProcessFloat32(mixBuffer.AsSpan(0, count), count / 2);
             mixBuffer.AsSpan(0, count).CopyTo(destination);
             destination[count..].Clear();
-            if (!VisionOSHost.Diagnostics) return;
+            if (!diagnostics) return;
             bool loud = false, bad = false;
             foreach (float value in destination)
             {

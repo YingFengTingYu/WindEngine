@@ -1,8 +1,15 @@
 """Run inside an isolated dbus-run-session with /usr/bin/python3 and Python GI."""
+import argparse
 import os
 import subprocess
-import sys
 from gi.repository import Gio, GLib
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--fixture-address", help="Explicit address of an isolated test bus")
+parser.add_argument("command", nargs=argparse.REMAINDER, help="Command to launch FreeBSDWindowSmoke")
+args = parser.parse_args()
+if not args.command:
+    parser.error("expected a command such as dotnet FreeBSDWindowSmoke.dll")
 
 SERVICE = "org.freedesktop.Notifications"
 PATH = "/org/freedesktop/Notifications"
@@ -16,7 +23,7 @@ XML = """<node><interface name="org.freedesktop.Notifications">
 <arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="as"/>
 <arg direction="in" type="a{sv}"/><arg direction="in" type="i"/><arg direction="out" type="u"/>
 </method></interface></node>"""
-fixture_address = os.environ.get("WINDENGINE_TEST_DBUS_ADDRESS")
+fixture_address = args.fixture_address
 bus = Gio.DBusConnection.new_for_address_sync(
     fixture_address, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
     None, None) if fixture_address else Gio.bus_get_sync(Gio.BusType.SESSION, None)
@@ -65,9 +72,12 @@ registration = bus.register_object(PATH, node.interfaces[0], method, None, None)
 for variant in ("actions", "no-actions", "unavailable"):
     seen.clear()
     env = dict(os.environ)
+    command = [*args.command, "--notifications", variant]
     if variant == "unavailable":
         env.pop("DBUS_SESSION_BUS_ADDRESS", None)
-    child = subprocess.Popen([*sys.argv[1:], "--notifications", variant], env=env)
+    elif fixture_address:
+        command.extend(["--fixture-address", fixture_address])
+    child = subprocess.Popen(command, env=env)
     loop = GLib.MainLoop()
     def poll():
         if child.poll() is None:

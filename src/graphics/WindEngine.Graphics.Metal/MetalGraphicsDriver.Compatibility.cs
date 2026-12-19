@@ -13,18 +13,12 @@ public unsafe sealed partial class MetalGraphicsDriver : IGraphicsProfileSource,
     GraphicsProfile IGraphicsProfileSource.Profile => new(FeatureSupport.Native, NoMsaa: !features.Msaa4x, ShaderPipeline: true);
     GraphicsDeviceCapabilities IGraphicsDeviceFeatureSource.DeviceCapabilities => features.Hardware;
 
-    private static MetalLibrary CreateBatchLibrary(MetalDevice device, MTLCompileOptions options, out uint apiVersion)
+    private static MetalLibrary CreateBatchLibrary(MetalDevice device, MTLCompileOptions options, uint? maxApiVersion, out uint apiVersion)
     {
         // The SDK default is the runtime's upper bound. Never set an unrecognized enum on an old OS.
         uint standard = options.LanguageVersion;
         uint max = (standard >> 16) * 100 + (standard & 0xffff) * 10;
-        var cap = Environment.GetEnvironmentVariable("WINDENGINE_METAL_MAX_MSL");
-        if (!string.IsNullOrEmpty(cap))
-        {
-            if (!Version.TryParse(cap, out var version) || version.Major is < 1 or > 4 || version.Minor > 9)
-                throw new ArgumentException("WINDENGINE_METAL_MAX_MSL requires a major.minor version.");
-            max = Math.Min(max, (uint)(version.Major * 100 + version.Minor * 10));
-        }
+        if (maxApiVersion is uint cap) max = Math.Min(max, cap);
         uint min = device.IsMac ? 110u : 100u;
         NSError? error = null;
         ReadOnlySpan<uint> versions = [410, 400, 320, 310, 300, 240, 230, 220, 210, 200, 120, 110, 100];
@@ -52,7 +46,7 @@ public unsafe sealed partial class MetalGraphicsDriver : IGraphicsProfileSource,
         bool Compute, bool UseMetal4, bool InlineBytes, GraphicsDeviceCapabilities Hardware, bool Packed, bool Pvrtc,
         bool Etc, bool Astc, bool AstcHdr, bool Bc)
     {
-        internal static MetalFeatures Query(MetalDevice device, uint api)
+        internal static MetalFeatures Query(MetalDevice device, uint api, MetalDriverOptions options)
         {
             bool Family(int id) => device.Supports("supportsFamily:", id);
             bool Legacy(int id) => device.Supports("supportsFeatureSet:", id);
@@ -69,14 +63,7 @@ public unsafe sealed partial class MetalGraphicsDriver : IGraphicsProfileSource,
             bool pvrtc = packed && device.Platform != MetalPlatform.VisionOS;
             bool msaa = modern && device.Supports("supportsTextureSampleCount:", IMultisampleRenderTargetDriver.SampleCount);
             bool metal4 = device.HasSelector("newMTL4CommandQueue") && Family(5002);
-            bool use4 = Environment.GetEnvironmentVariable("WINDENGINE_METAL_COMMANDS") switch
-            {
-                "classic" => false,
-                "4" when !metal4 => throw new NotSupportedException("Metal 4 command submission is unavailable on this device."),
-                "4" => true,
-                null or "" or "auto" => metal4 && api >= 400,
-                _ => throw new ArgumentException("WINDENGINE_METAL_COMMANDS must be auto, classic or 4.")
-            };
+            bool use4 = options.UseMetal4(metal4, api);
             GraphicsFeature hardware = GraphicsFeature.ComputeShader;
             if (device.Flag("supportsRaytracing")) hardware |= GraphicsFeature.RayTracing;
             if (families && Family(5001) && (mac2 || Family(1007))) hardware |= GraphicsFeature.MeshShader;

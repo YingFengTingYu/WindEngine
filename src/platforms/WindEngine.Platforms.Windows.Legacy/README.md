@@ -15,7 +15,7 @@ using var host = new WindowsLegacyHost("Game", 800, 600, GraphicsBackend.OpenGL)
 
 在 .NET Framework 3.5 中直接绘制网格时，从 `host.Context.GraphicsDriver` 取得 `D3D10GraphicsDriver`，用局部变量和 `ref` 传递矩阵。ILBackport 转换后，旧版 C# 调用方无法直接使用 `IStaticMeshDevice` 上带 `in` 的签名。参见[网格读回测试](../../../tests/WindowsLegacySmoke/Program.cs)。
 
-传入 `GraphicsBackend.Auto` 时依次尝试 Direct3D10、Direct3D9、[Direct3D8](../../../docs/wiki/图形后端.md#windenginegraphicsdirect3d8) 和 OpenGL。x64 进程跳过 Direct3D8，显式指定它时构造函数抛出 `PlatformNotSupportedException`。显式选择 OpenGL 时不会切到 Direct3D。设置环境变量 `WINDENGINE_GL_FIXED_FUNCTION=1` 可强制使用兼容上下文的固定管线。
+传入 `GraphicsBackend.Auto` 时依次尝试 Direct3D10、Direct3D9、[Direct3D8](../../../docs/wiki/图形后端.md#windenginegraphicsdirect3d8) 和 OpenGL。x64 进程跳过 Direct3D8，显式指定它时构造函数抛出 `PlatformNotSupportedException`。显式选择 OpenGL 时不会切到 Direct3D。[WindowsLegacySmoke](../../../tests/WindowsLegacySmoke/Test-Desktop.ps1) 通过 `--opengl --fixed` 对当前测试窗口强制使用固定管线。
 
 老设备部署前要检查 `host.Context.Capabilities.Textures.MaxSize`。例如设备上限为 1024 时，可在资源清单设置 `maxTextureSize` 为 1024，并限制图集的 `maxSize`。单张精灵本身超限时还需缩小或切分，单独减小图集页面无法解决。缺少边缘钳制扩展的 OpenGL 1.1 使用最近邻采样，避免放大时边缘变暗。
 

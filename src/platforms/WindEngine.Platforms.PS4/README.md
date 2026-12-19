@@ -7,8 +7,8 @@
 安装 [SDK 和模板](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.4)。开发引擎时先备好 .NET 8、10、11 的引用包以及 .NET 11.0.101 SDK，然后安装社区工作负载。在 WindEngine 根目录的 PowerShell 7.3 以上终端中执行下列命令。系统工作负载可直接使用 `dotnet`。使用独立版时先运行 `. "$Sdk/activate.ps1"`，其中 `$Sdk` 为安装目录。
 
 ```powershell
-$version = '0.1.0-dev.99.sdk.4'
-./build/pack-local.ps1 -Platforms PS4 -Version $version
+$version = ([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version
+./build/pack-local.ps1 -Platforms PS4
 dotnet new openorbis -n GnmDemo -o artifacts/GnmDemo
 dotnet add artifacts/GnmDemo package WindEngine.Platforms.PS4 --version $version
 ```

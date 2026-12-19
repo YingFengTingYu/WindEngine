@@ -11,8 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot/..").Path
 if (!$Version) {
-    $versions = ([xml](Get-Content "$repo/tools/WindEngine.Publish/Platform/Version.props" -Raw)).Project.PropertyGroup
-    $Version = $versions.WindPublishSdkVersion
+    $Version = ([xml](Get-Content -LiteralPath "$repo/Directory.Build.props" -Raw)).Project.PropertyGroup.Version
 }
 $source = "$repo/tools/WindEngine.Publish"
 $work = [IO.Path]::GetFullPath($WorkingDirectory)

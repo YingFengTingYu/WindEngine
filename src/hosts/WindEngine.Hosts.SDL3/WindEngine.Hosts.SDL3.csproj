@@ -7,6 +7,6 @@
         <ProjectReference Include="../../graphics/WindEngine.Graphics.SDLGPU/WindEngine.Graphics.SDLGPU.csproj" />
         <InternalsVisibleTo Include="WindEngine.Tests.SDL3" />
         <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
-        <None Include="../../../tools/WindEngine.Publish/Platform/*" Pack="true" PackagePath="tools/windows-publish/%(Filename)%(Extension)" />
     </ItemGroup>
+    <Import Project="../../../tools/WindEngine.Publish/Pack.targets" />
 </Project>

@@ -18,7 +18,7 @@ CASES = [
     (['--fonts'], 'PASS font readback on metal'),
     (['--msaa-fallback'], '23×19, requested 4×, actual 1×: PASS'),
     (['--textures'], 'PASS UastcLdr4x4.ktx2 -> astc4x4'),
-    (['--services'], 'visionOS services: PASS'),
+    (['--services', '--diagnostics'], 'visionOS services: PASS'),
     (['--editor'], 'visionOS UIKit edits, composition and focus: PASS'),
 ]
 
@@ -84,7 +84,11 @@ def main():
                     deadline = time.monotonic() + 45
                     while time.monotonic() < deadline:
                         output = log.read_text(errors='replace')
-                        if expected in output:
+                        diagnostics = '--diagnostics' in flags
+                        if not diagnostics and '[Host] present=' in output:
+                            raise RuntimeError(f'Unexpected visionOS host diagnostics: {output}')
+                        if expected in output and (not diagnostics or re.search(
+                                r'\[Host\] present=1 .* audio=\d+ audible=\d+ invalid=\d+', output)):
                             if not flags:
                                 msl = re.search(r'Metal command queue (?:classic|4), MSL (\d+)', output)
                                 if not msl or int(msl[1]) < 200 or f'metal API {msl[1]}, {expected}' not in output:

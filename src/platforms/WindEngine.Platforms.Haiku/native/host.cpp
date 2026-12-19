@@ -817,7 +817,7 @@ bool smoke_input()
     return mark && committed && stopped && position && cursor && pads >= 0 && pads <= 4;
 }
 
-int smoke()
+int smoke(bool includeInput)
 {
     if (open_window("WindEngine Haiku native smoke", 640, 360) != 0 || lock_gl() != 0) return 1;
     std::printf("Haiku OpenGL %s (%s)\n", glGetString(GL_VERSION), glGetString(GL_RENDERER));
@@ -833,9 +833,7 @@ int smoke()
         pass ? "PASS" : "FAIL");
     char data[4096], cache[4096];
     pass = directory(0, data, sizeof(data)) > 0 && directory(1, cache, sizeof(cache)) > 0 && pass;
-    if (const char* extended = std::getenv("WINDENGINE_HAIKU_INPUT_SMOKE")) {
-        if (std::strcmp(extended, "1") == 0) pass = smoke_input() && pass;
-    }
+    if (includeInput) pass = smoke_input() && pass;
     return pass ? 0 : 1;
 }
 
@@ -847,8 +845,8 @@ public:
     void ReadyToRun() override
     {
         worker = std::thread([this] {
-            if (nativeSmoke) result = smoke();
-            else if (monoMode) result = wind_haiku_run_mono(args[2], args[3], &services);
+            if (nativeSmoke) result = smoke(args[2] != nullptr);
+            else if (monoMode) result = wind_haiku_run_mono(args[2], args[3], &services, args[4]);
             else {
                 auto entry = load_game(args);
                 result = entry ? entry(&services) : 1;
@@ -939,11 +937,14 @@ private:
 
 int main(int argc, char** argv)
 {
-    bool nativeSmoke = argc == 2 && std::strcmp(argv[1], "--native-smoke") == 0;
+    bool nativeSmoke = argc > 1 && std::strcmp(argv[1], "--native-smoke") == 0;
     bool monoMode = argc > 1 && std::strcmp(argv[1], "--mono") == 0;
-    if (monoMode ? argc != 4 : (argc != 6 && !nativeSmoke)) {
+    if ((nativeSmoke && argc != 2 && !(argc == 3 && std::strcmp(argv[2], "--input") == 0))
+        || (monoMode && argc != 4 && argc != 5)
+        || (!nativeSmoke && !monoMode && argc != 6)) {
         std::fprintf(stderr, "Usage: %s /absolute/libhostfxr.so /absolute/Game.runtimeconfig.json /absolute/Game.dll 'Type, Game' Method\n", argv[0]);
-        std::fprintf(stderr, "   or: %s --mono /absolute/libmonosgen-2.0.so.1 /absolute/Game.Mono.exe\n", argv[0]);
+        std::fprintf(stderr, "   or: %s --mono /absolute/libmonosgen-2.0.so.1 /absolute/Game.Mono.exe [argument]\n", argv[0]);
+        std::fprintf(stderr, "   or: %s --native-smoke [--input]\n", argv[0]);
         return 2;
     }
     glLibrary = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);

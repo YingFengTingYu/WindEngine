@@ -1,9 +1,5 @@
 <Project>
   <Import Project="$(_WindPreviousBeforeProps)" Condition="'$(_WindPreviousBeforeProps)' != ''" />
-  <Import Project="Version.props" />
-  <PropertyGroup>
-    <_WindSelectedPublishSdkVersion>$(WindPublishSdkVersion)</_WindSelectedPublishSdkVersion>
-  </PropertyGroup>
   <Import Project="Sdk.props" Sdk="WindEngine.Publish.$(_WindPlatformPublishTarget)" Version="$(_WindSelectedPublishSdkVersion)"
           Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)' And '$(_WindSdkProps)' == ''" />
   <Import Project="$(_WindSdkProps)" Condition="'$(MSBuildProjectFullPath)' == '$(_WindPublishEntryProject)' And '$(_WindSdkProps)' != ''" />

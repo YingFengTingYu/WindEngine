@@ -166,7 +166,7 @@ internal static class GraphicsDrawingTests
     public static void Pixels()
     {
         var pixels = DrawScene(TestGraphics.Create(new TestHost()));
-        if (Environment.GetEnvironmentVariable("WIND_TEST_HARDWARE") == "1")
+        if (TestGraphics.UseHardware)
         {
             var reference = DrawScene(new D3D11GraphicsDriver(new TestHost(), 0, useWarp: true));
             // Hardware texture interpolation may round the least significant bit differently.

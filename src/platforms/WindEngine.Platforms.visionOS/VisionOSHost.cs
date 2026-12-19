@@ -37,6 +37,8 @@ namespace WindEngine.Platforms.visionOS
         private LegacyAudioDevice? audio;
         private IRegistry? registry;
         private LegacyAccessibility? accessibility;
+        internal static readonly bool Diagnostics = Environment.GetEnvironmentVariable("WINDENGINE_VISIONOS_DIAGNOSTICS") == "1";
+        private int presented;
         private double lastTime;
         private bool running;
         private bool disposed;
@@ -162,6 +164,8 @@ namespace WindEngine.Platforms.visionOS
             if (!Application.IsDisposed)
             {
                 graphics.Present();
+                if (Diagnostics && (++presented == 1 || presented % 120 == 0))
+                    Console.WriteLine($"[Host] present={presented} active={Application.IsActive} size={size.Width}x{size.Height} {audio?.Statistics}");
                 accessibility?.Update(size.Width, size.Height, Application.IsActive);
             }
             return !Application.IsDisposed && !Application.ExitRequested;
@@ -189,6 +193,8 @@ namespace WindEngine.Platforms.visionOS
                 lastTime = 0;
                 input.CancelAll();
                 Application?.SetActive(active);
+                if (Diagnostics)
+                    Console.WriteLine($"[Host] scene active={(active ? 1 : 0)} game={Application?.IsActive} present={presented} {audio?.Statistics}");
                 if (!active) registry?.Flush();
             }
             catch (Exception error) { Fail(error); }
@@ -202,6 +208,7 @@ namespace WindEngine.Platforms.visionOS
 
         internal void Touch(int phase, nuint id, float x, float y)
         {
+            if (Diagnostics && phase != 1) Console.WriteLine($"[Host] touch={phase} x={x:F1} y={y:F1}");
             try { input.Handle(phase, id, x, y); }
             catch (Exception error) { Fail(error); }
         }

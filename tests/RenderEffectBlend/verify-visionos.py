@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import tempfile
 import time
@@ -12,7 +13,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 APP = 'org.windengine.tests.rendereffectblend'
 CASES = [
-    ([], 'metal API 200, 4 color targets: PASS'),
+    ([], '4 color targets: PASS'),
     (['--compute'], 'Compute readback and same-frame draw passed'),
     (['--fonts'], 'PASS font readback on metal'),
     (['--msaa-fallback'], '23×19, requested 4×, actual 1×: PASS'),
@@ -32,7 +33,6 @@ def main():
     parser.add_argument('--runtime', type=Path, help=argparse.SUPPRESS)  # Older SDK checks also pass this with --sdk.
     parser.add_argument('--sdk', action='store_true', help='Use the installed visionOS workload (default)')
     args = parser.parse_args()
-    output = ROOT / 'bin/visionos-tests'
     project = ROOT / 'RenderEffectBlend.csproj'
     props = ['-p:WindEngineTestTarget=visionos', '-p:Configuration=Release']
     if args.runtime and not args.sdk:
@@ -48,7 +48,7 @@ def main():
             or not expected.is_file()
             or hashlib.sha256(expected.read_bytes()).hexdigest() != pin['platformAssemblySha256']):
         raise RuntimeError(f"Expected the visionOS workload from {pin['tag']}. See docs/platforms/visionOS.md.")
-    subprocess.run(['dotnet', 'publish', project, '-m:1', *props, '-o', output], check=True)
+    subprocess.run(['dotnet', 'build', project, '-m:1', *props], check=True)
     inputs = ROOT / values['IntermediateOutputPath'].replace('\\', '/') / 'visionos.registrar.inputs'
     references = [Path(line.split('=', 1)[1]).resolve()
                   for line in inputs.read_text(encoding='utf-8-sig').splitlines() if line.startswith('reference=')]
@@ -67,7 +67,7 @@ def main():
         if callback not in native:
             raise RuntimeError(f'Missing SDK registration for {callback}')
     print(f'Checked compiler reference and platform assembly {expected.resolve()}', flush=True)
-    app = output / 'RenderEffectBlend.app'
+    app = Path(values['TargetDir']) / 'RenderEffectBlend.app'
     info = plistlib.loads((app / 'Info.plist').read_bytes())
     scenes = info['UIApplicationSceneManifest']['UISceneConfigurations']['UIWindowSceneSessionRoleApplication']
     if info['CFBundleIdentifier'] != APP or scenes[0]['UISceneDelegateClassName'] != 'WindScene':
@@ -78,13 +78,17 @@ def main():
         for index, (flags, expected) in enumerate(CASES):
             log = Path(folder) / f'{index}.log'
             with log.open('w') as stream, subprocess.Popen(
-                    ['xcrun', 'simctl', 'launch', '--terminate-running-process', '--console',
+                    ['xcrun', 'simctl', 'launch', '--terminate-running-process', '--console-pty',
                      args.device, APP, *flags], stdout=stream, stderr=subprocess.STDOUT) as process:
                 try:
                     deadline = time.monotonic() + 45
                     while time.monotonic() < deadline:
                         output = log.read_text(errors='replace')
                         if expected in output:
+                            if not flags:
+                                msl = re.search(r'Metal command queue (?:classic|4), MSL (\d+)', output)
+                                if not msl or int(msl[1]) < 200 or f'metal API {msl[1]}, {expected}' not in output:
+                                    raise RuntimeError(f'Unexpected Metal shader API: {output}')
                             print(output, flush=True)
                             break
                         if process.poll() is not None or 'Exception' in output or 'failed assertion' in output:

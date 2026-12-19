@@ -1,6 +1,5 @@
 <Project>
     <PropertyGroup>
-        <WindVisionSigningIdentity Condition="'$(WindVisionSigningIdentity)' == ''">-</WindVisionSigningIdentity>
         <WindPython Condition="'$(WindPython)' == ''">python3</WindPython>
     </PropertyGroup>
     <PropertyGroup Condition="'$(TargetFramework)' != '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'visionos'">

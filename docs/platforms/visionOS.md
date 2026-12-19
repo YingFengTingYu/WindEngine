@@ -6,29 +6,29 @@
 
 使用 Apple 芯片 Mac、Xcode 27.2（含 visionOS SDK）、arm64 .NET SDK 11.0.100 和 Python 3.9 及以上版本。模拟器测试还需要 Apple Vision Pro 运行时。
 
-本版使用 [NativeAOT_Apple 27.2.293 Preview 1](https://github.com/YingFengTingYu/NativeAOT_Apple/releases/tag/visionos-27.2.293-preview.1) 社区预览版。平台依赖该版的程序集注册、Audio Queue 和 Metal 绑定。[工具链清单](../../provenance/platform-toolchains.json) 记录了发布标签、两个仓库的提交、离线包及平台 DLL 的 SHA-256。
+本版使用 [NativeAOT_Apple 27.2.294 Preview 1](https://github.com/YingFengTingYu/NativeAOT_Apple/releases/tag/visionos-27.2.294-preview.1) 社区预览版。平台依赖该版的程序集注册、Audio Queue 和 Metal 绑定。[工具链清单](../../provenance/platform-toolchains.json) 记录了发布标签、两个仓库的提交、离线包及平台 DLL 的 SHA-256。
 
 在新目录下载并校验安装脚本。脚本会校验 ZIP 并创建独立 CLI。离线安装时把 Release 中的原始 ZIP 放在脚本旁边，跳过下载命令。新终端只需重新运行 `source`。
 
 ```sh
-curl -fL --retry 3 -O https://github.com/YingFengTingYu/NativeAOT_Apple/releases/download/visionos-27.2.293-preview.1/install-visionos.sh
-echo '3eebcc7878911feb5235fb1cf45b949412dee044360ff636d4795c1aaa5e857c  install-visionos.sh' | shasum -a 256 -c - &&
+curl -fL --retry 3 -O https://github.com/YingFengTingYu/NativeAOT_Apple/releases/download/visionos-27.2.294-preview.1/install-visionos.sh
+echo '752e9feb1baf410503ad20f23090449a7ee45798bac40521a6a02e1be925aeed  install-visionos.sh' | shasum -a 256 -c - &&
   bash ./install-visionos.sh
-source "$HOME/.local/share/NativeAOT_Apple/visionos-27.2.293/activate.sh"
+source "$HOME/.local/share/NativeAOT_Apple/visionos-27.2.294/activate.sh"
 dotnet workload list
 dotnet new list visionos
 ```
 
 ## 模拟器
 
-从 WindEngine 仓库根目录运行。将 `VISION_SIM` 设置为已启动的模拟器 UDID。
+从 WindEngine 仓库根目录运行。将 `VISION_SIM` 设置为已启动的模拟器 UDID。模拟器用 `dotnet build` 生成带临时签名的 `.app`。从 27.2.294 起，`dotnet publish` 只接受真机目标。
 
 ```sh
 xcrun simctl list devices booted
 project=samples/Hello/platforms/Hello.visionOS
-dotnet publish "$project/Hello.visionOS.csproj" -c Release -r visionossimulator-arm64 -o "$project/bin/simulator"
-xcrun simctl install "$VISION_SIM" "$project/bin/simulator/Hello.visionOS.app"
-xcrun simctl launch --terminate-running-process --console "$VISION_SIM" org.windengine.hello.visionos
+dotnet build "$project/Hello.visionOS.csproj" -c Release -r visionossimulator-arm64
+xcrun simctl install "$VISION_SIM" "$project/bin/Release/net11.0-visionos/visionossimulator-arm64/Hello.visionOS.app"
+xcrun simctl launch --terminate-running-process --console-pty "$VISION_SIM" org.windengine.hello.visionos
 ```
 
 | 示例 | 项目 | 应用标识 |
@@ -61,13 +61,27 @@ return host.Run();
 
 附加 Info.plist 字段可通过 `WindVisionInfoPlist` 提供。宿主负责写入标识、版本和场景配置。使用麦克风前需要提供 `NSMicrophoneUsageDescription`，应用主动启动录音时才会请求权限。通知权限也须由应用明确请求。
 
-## 真机构建
+## 真机发布
+
+工作负载默认开启签名。要发布可用于已注册设备的开发包，请配置匹配应用标识的签名身份、描述文件路径和权限文件路径。下例使用引擎属性，也可以直接设置 SDK 的 `CodesignKey`、`CodesignProvision` 和 `CodesignEntitlements`。
 
 ```sh
-dotnet publish samples/Hello/platforms/Hello.visionOS/Hello.visionOS.csproj -c Release -r visionos-arm64 -o artifacts/visionos-device
+project=samples/Hello/platforms/Hello.visionOS
+dotnet publish "$project/Hello.visionOS.csproj" -c Release -r visionos-arm64 -o artifacts/visionos-device \
+  -p:WindVisionSigningIdentity="$SIGNING_IDENTITY" \
+  -p:WindVisionProvisioningProfile="$PROFILE_PATH" \
+  -p:WindVisionEntitlements="$ENTITLEMENTS_PATH"
 ```
 
-默认使用临时签名，产物用于检查架构、资源和签名结构。安装到已注册设备需设置对应的应用标识、`WindVisionSigningIdentity`、`WindVisionProvisioningProfile` 和 `WindVisionEntitlements`。配置 `WindEngineAppPlatform=visionos` 和图标后，资源脚本通过 Xcode actool 编译分层图标。工作负载负责链接、打包和签名。
+没有签名材料时可显式关闭签名。生成的 IPA 需要签名后才能安装。
+
+```sh
+dotnet publish samples/Hello/platforms/Hello.visionOS/Hello.visionOS.csproj -c Release -r visionos-arm64 -p:EnableCodeSigning=false -o artifacts/visionos-device
+```
+
+发布目录 `artifacts/visionos-device` 默认包含 `Hello.visionOS.ipa` 和 `Hello.visionOS.app.dSYM`。IPA 内的应用位于 `Payload/Hello.visionOS.app`。构建后的 `.app` 保留在项目的 `bin/Release/net11.0-visionos/visionos-arm64/` 下。只需要应用目录时用 `dotnet build`，也可以用 `-p:BuildIpa=false` 跳过发布 IPA。
+
+配置 `WindEngineAppPlatform=visionos` 和图标后，资源脚本通过 Xcode actool 编译分层图标。工作负载负责链接、打包和签名。
 
 ## 验证
 
@@ -77,4 +91,4 @@ python3 tests/RenderEffectBlend/verify-visionos.py "$VISION_SIM" --sdk
 
 测试会先核对工具链清单中的工作负载版本和平台 DLL 校验值，再检查编译器引用的 SDK、发布清单中的注册器和回调、场景配置以及签名，再在模拟器运行渲染、计算、文字、MSAA、纹理、系统服务和文本编辑用例。程序化编辑测试覆盖 UTF-16 选区和组合文本，使用实际系统输入法和硬件的验证仍需单独进行。
 
-设置 `SIMCTL_CHILD_WINDENGINE_VISIONOS_DIAGNOSTICS=1` 后用 `xcrun simctl launch --console` 启动应用，可以记录场景切换、触摸、呈现次数和音频缓冲区统计。默认关闭此诊断。
+设置 `SIMCTL_CHILD_WINDENGINE_VISIONOS_DIAGNOSTICS=1` 后用 `xcrun simctl launch --console-pty` 启动应用，可以记录场景切换、触摸、呈现次数和音频缓冲区统计。默认关闭此诊断。

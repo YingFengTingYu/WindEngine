@@ -24,6 +24,6 @@ foreach ($probe in 'pad','audio') {
 }
 dotnet publish "$PSScriptRoot/PS4Host.csproj" -c Release -o "$Out/publish" -p:ArtifactsPath="$Out/build" -p:NuGetAudit=false |
     Tee-Object -FilePath "$Out/publish.log"
-& "$Sdk/run-shadps4.ps1" "$Out/publish/eboot.bin" -Output "$Out/logs/host" -TimeoutSeconds 90 -Expect @(
+& "$Sdk/run-shadps4.ps1" "$Out/publish/PS4Host.pkg" -Output "$Out/logs/host" -TimeoutSeconds 90 -Expect @(
     'PAD C# PASS exit=0','AUDIO.CS PASS exit=0','PS4HOST saves and UTF-8 settings PASS',
     'PS4HOST background cache and GC PASS','PS4HOST PASS exit=0')

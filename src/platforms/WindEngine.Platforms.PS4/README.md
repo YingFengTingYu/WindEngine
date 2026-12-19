@@ -1,14 +1,14 @@
 # WindEngine.Platforms.PS4
 
-社区自制软件后端，面向 [NativeAOT_OpenOrbis](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis) 和公开的 OpenOrbis v0.5.4。目标框架 `net11.0-openorbis`，Windows x64 构建，shadPS4 v.0.21.0 SDL 已运行，PS4 真机未验证。输出是独立的 `eboot.bin` 和项目资源，未生成主机安装包。
+社区自制软件后端，面向 [NativeAOT_OpenOrbis](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis) 和公开的 OpenOrbis v0.5.4。目标框架 `net11.0-openorbis`，Windows x64 构建，shadPS4 v.0.21.0 SDL 已运行，PS4 真机未验证。`dotnet publish` 默认输出包含程序、图标与资源的 OpenOrbis 自制软件 `.pkg`。
 
 ## 使用
 
-安装 [SDK 和模板](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.1)。开发引擎时先备好 .NET 8、10、11 的引用包以及 .NET 11.0.101 SDK，然后安装社区工作负载。在 WindEngine 根目录的 PowerShell 7.3 以上终端中执行下列命令。示例中的 `$Sdk` 为安装目录。
+安装 [SDK 和模板](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.2)。开发引擎时先备好 .NET 8、10、11 的引用包以及 .NET 11.0.101 SDK，然后安装社区工作负载。在 WindEngine 根目录的 PowerShell 7.3 以上终端中执行下列命令。示例中的 `$Sdk` 为安装目录。
 
 ```powershell
 . "$Sdk/activate.ps1"
-$version = '0.1.0-dev.99.ps4.3'
+$version = '0.1.0-dev.99.ps4.5'
 ./build/pack-local.ps1 -Platforms PS4 -Version $version
 dotnet new openorbis -n GnmDemo -o artifacts/GnmDemo
 dotnet add artifacts/GnmDemo package WindEngine.Platforms.PS4 --version $version
@@ -40,8 +40,14 @@ sealed class Demo(AppHostServices services) : Application(services)
 
 ```powershell
 dotnet publish artifacts/GnmDemo -c Release -o artifacts/GnmDemo-out
-& "$Sdk/run-shadps4.ps1" artifacts/GnmDemo-out/eboot.bin -Expect 'GnmDemo finished'
+& "$Sdk/run-shadps4.ps1" artifacts/GnmDemo-out/GnmDemo.pkg -Expect 'GnmDemo finished'
 ```
+
+如果只需直接启动的 `eboot.bin` 和资源目录，使用 `dotnet publish artifacts/GnmDemo -p:OpenOrbisFormat=Eboot -o artifacts/GnmDemo-loose`。默认 PKG 可交给 SDK 的 `run-shadps4.ps1`。它会检查 PKG，再将新解出的 `eboot.bin` 交给 SDL 模拟器。
+
+### 应用信息
+
+安装相同版本的 `WindEngine.Build` 后，在入口项目设置 `<WindEngineAppPlatform>ps4</WindEngineAppPlatform>`。构建工具将 `ApplicationTitle`、`ApplicationDisplayVersion` 的主次版本和 `WindEngineAppTitle` 传给 SDK。图标沿用现有的 `WindEngineAppIconSource` 或分层配置，合成 512 × 512 PNG。显式指定的 `OpenOrbisTitle`、`OpenOrbisVersion`、`OpenOrbisIcon` 优先。请为分发的应用指定稳定的 `OpenOrbisTitleId` 和 `OpenOrbisContentId`，参见 [SDK 打包设置](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/blob/v11.0.1-preview.2/workload/README.md#发布与运行)。
 
 独立仓库引用本地包时，将 WindEngine 的 `artifacts/packages` 目录加入 NuGet 源。源码项目的原生源导入方式可参考 [PS4Host 测试](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/PS4Host)。
 
@@ -60,4 +66,4 @@ dotnet publish artifacts/GnmDemo -c Release -o artifacts/GnmDemo-out
 ./tests/OpenOrbisGnm/test.ps1 -NegativeControl
 ```
 
-第一项先跑原生手柄和静音音频对照，再检查 C# 输入、音频、主循环、存档和后台 GC。第二项对照原生和托管帧，验证 61 / 72 个采样、三次翻页以及关闭读回的失败用例。独立 WindFX 测试使用外部五遍着色器样本，详见 [OpenOrbisGnmEffects](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/OpenOrbisGnmEffects)。Flipside 的主机项目和回放工具见 [FlipsideReloaded](https://github.com/YingFengTingYu/FlipsideReloaded/tree/main/tests/Flipside.PS4.Replay)。
+第一项先跑原生手柄和静音音频对照，再从 [PS4Host.pkg 的解包结果](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/PS4Host/evidence/pkg)检查 C# 输入、音频、主循环、存档和后台 GC。第二项对照原生和托管帧，验证 61 / 72 个采样、三次翻页以及关闭读回的失败用例。独立 WindFX 测试使用外部五遍着色器样本，详见 [OpenOrbisGnmEffects](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/OpenOrbisGnmEffects)。Flipside 的主机项目和回放工具见 [FlipsideReloaded](https://github.com/YingFengTingYu/FlipsideReloaded/tree/main/tests/Flipside.PS4.Replay)。

@@ -1,0 +1,22 @@
+RAW sha256=6f1740be7a0554c3c474823f5c79ab9c15c5f1c0a6f7d8ec375ea6f1558081ff entry=0x4f790 interp=none needed=libSceAudioOut.so,libSceGnmDriver.so,libScePad.so,libSceSystemService.so,libSceUserService.so,libSceVideoOut.so,libSceRandom.so,libkernel.so
+OELF sha256=bd190a53a4aec6c25d323f1898fe9fbb9dd6c99d548fce5c0fd51de61d1956c7 entry=0x4f790 interp=/libexec/ld-elf.so.1 needed=libkernel.prx,libSceGnmDriver.prx,libScePad.prx,libSceSystemService.prx,libSceUserService.prx,libSceVideoOut.prx,libSceRandom.prx,libSceAudioOut.prx
+SCE modules=libkernel,libSceGnmDriver,libScePad,libSceSystemService,libSceUserService,libSceVideoOut,libSceRandom,libSceAudioOut imports=libkernel,libSceGnmDriver,libScePad,libSceSystemService,libSceUserService,libSceVideoOut,libSceRandom,libSceAudioOut
+MAPPINGS alloc=30 zeroFill=1 tls=5 pageTail=0 pageSize=16384
+SELF sha256=af6389e5ac45c1f64037541f79da654b51f203ab57ee9be2c2911c1edb853e4b embeddedHeaders=match matchedSegments=4
+MAP OpenOrbis/lib/crt1.o,crti.o,crtn.o,libc.a
+ILC g_requiredCpuFeatures=0x00000000
+ISA sections=.text,__managedcode,__unbox,.init,.fini,.plt codeBytes=4514555 decoded=1317093 linearOnly=197318 fs0Loads=55 invalid=0 forbidden=0 review=0
+FEATURES INTEL8086=181256 INTEL186=67 INTEL386=238394 INTEL486=218 X64=860897 BMI1=8 CMOV=3161 CPUID=9 FPU=88 MULTIBYTENOP=1271 PAUSE=68 POPCNT=13 SSE=22331 SSE2=8321 SSE3=148 SSE4_1=571 SSE4_2=35 SSSE3=241 XSAVE=3
+DISPATCH .text+0x42b1a minipal_getcpufeatures cpuid
+DISPATCH .text+0x42b23 minipal_getcpufeatures cpuid
+DISPATCH .text+0x42b68 minipal_getcpufeatures xgetbv
+DISPATCH .text+0x42b8f minipal_getcpufeatures cpuid
+DISPATCH .text+0x42b9d minipal_getcpufeatures cpuid
+DISPATCH .text+0x42bc7 minipal_getcpufeatures cpuid
+DISPATCH .text+0x42cbf minipal_getcpufeatures cpuid
+DISPATCH .text+0x42d3a minipal_getcpufeatures cpuid
+DISPATCH .text+0x42d5e minipal_getcpufeatures cpuid
+DISPATCH .text+0x42d94 minipal_getcpufeatures cpuid
+DISPATCH .text+0x42d19 minipal_getcpufeatures xgetbv
+DISPATCH .text+0x42c0a minipal_getcpufeatures xgetbv
+PASS OpenOrbis ELF, SELF and static Jaguar ISA checks

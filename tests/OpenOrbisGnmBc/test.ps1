@@ -32,7 +32,7 @@ pwsh -NoProfile -NonInteractive -File "$PSScriptRoot/Control/test.ps1" @control
 Get-ChildItem -LiteralPath "$Output/native/logs" -File | Copy-Item -Destination $logs
 
 $feed = [IO.Directory]::CreateDirectory("$PSScriptRoot/../../artifacts/packages").FullName
-dotnet publish "$PSScriptRoot/OpenOrbisGnmBc.csproj" "-p:ArtifactsPath=$Output/build" -o "$Output/app" |
+dotnet publish "$PSScriptRoot/OpenOrbisGnmBc.csproj" -p:OpenOrbisFormat=Eboot "-p:ArtifactsPath=$Output/build" -o "$Output/app" |
     Tee-Object -FilePath "$Output/publish.log"
 $obj = "$Output/build/obj/OpenOrbisGnmBc/release/openorbis"
 if (!(Select-String -LiteralPath "$obj/audit.log" -SimpleMatch 'PASS OpenOrbis ELF, SELF and static Jaguar ISA checks')) {
@@ -101,7 +101,7 @@ if ($PackageVersion) {
         Copy-Item -LiteralPath "$PSScriptRoot/Program.cs" -Destination 'Program.cs'
         dotnet publish | Tee-Object -FilePath "$Output/package-publish.log"
         Test-RestoredPackage WindEngine.Graphics.Gnm
-        $run.Eboot = (Resolve-Path 'bin/Release/net11.0-openorbis/publish/eboot.bin').Path
+        $run.Eboot = (Resolve-Path 'bin/Release/net11.0-openorbis/publish/BcGame.pkg').Path
         & $runner @run -Readback -Output "$Output/package" -Expect 'GNM managed BC PASS 8 formats 56 samples 1 flip'
         if ((Get-FileHash "$Output/package/user/data/gnm-managed-bc.rgba").Hash -ne $sha) {
             throw 'The packaged renderer produced a different frame.'
@@ -124,7 +124,7 @@ if ($PackageVersion) {
         Select-String -LiteralPath "$Output/packed-publish.log" -SimpleMatch 'Texture encoder for' |
             ForEach-Object { $_.Line.Trim() } | Set-Content -LiteralPath "$logs/encoders.log"
         Copy-Item 'obj/Release/net11.0-openorbis/openorbis/audit.log' "$logs/packed-audit.log"
-        $run.Eboot = "$Output/packed-app/eboot.bin"
+        $run.Eboot = "$Output/packed-app/BcGame.pkg"
         & $runner @run -Readback -Output "$Output/packed" -GameArguments @('--packed') -Expect 'GNM packed BC PASS 8 formats'
         Copy-Item -LiteralPath "$Output/packed/guest.log" -Destination "$logs/packed.log"
         Copy-Item -LiteralPath "$Output/packed/result.json" -Destination "$logs/packed.json"

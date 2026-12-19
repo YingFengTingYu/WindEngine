@@ -7,10 +7,10 @@
 & ./tests/OpenOrbisGnm/test.ps1 -NegativeControl
 ```
 
-`test.ps1` 首先编译 `Control/probe.c`，它是独立原生对照的入口。探针和 C# 应用使用同一份 [GNM 设备代码](../../src/graphics/WindEngine.Graphics.Gnm/Native/wind_gnm.c)。原生对照完成后，由 `dotnet publish` 生成 C# 的 `eboot.bin`。单独发布托管图形测试可执行以下命令。
+`test.ps1` 首先编译 `Control/probe.c`，它是独立原生对照的入口。探针和 C# 应用使用同一份 [GNM 设备代码](../../src/graphics/WindEngine.Graphics.Gnm/Native/wind_gnm.c)。原生对照完成后，由 `dotnet publish -p:OpenOrbisFormat=Eboot` 生成 C# 的 `eboot.bin`。单独发布托管图形测试可执行以下命令。
 
 ```powershell
-dotnet publish ./tests/OpenOrbisGnm/OpenOrbisGnm.csproj -c Release
+dotnet publish ./tests/OpenOrbisGnm/OpenOrbisGnm.csproj -c Release -p:OpenOrbisFormat=Eboot
 ```
 
 两个程序分别检查三次显示翻页，读取并保存第三帧的完整 1280 × 720 RGBA8 缓冲区。原生对照检查 61 个采样点，托管程序额外覆盖图集视图复制、RGB565 导入、预乘透明度、局部裁剪与擦除、相机平移、旋转精灵和带边距的纹理子区域。每个通道允许一个单位的舍入误差。另外会对两张完整回读的 SHA-256 做相等检查。渲染过程不会从原生对照读取图像数据。

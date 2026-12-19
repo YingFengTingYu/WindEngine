@@ -14,6 +14,7 @@
         <_WindFlatAppleIconArg Condition="'$(_WindComposerPlatform)' == 'true' and '$(_WindUseComposerIcon)' != 'true'">--flat-apple</_WindFlatAppleIconArg>
         <AppIcon Condition="'$(WindEngineAppIconPlatform)' == 'ios' or '$(WindEngineAppIconPlatform)' == 'maccatalyst' or '$(WindEngineAppIconPlatform)' == 'tvos' or '$(_WindUseComposerIcon)' == 'true'">$(WindEngineAppIconName)</AppIcon>
         <VitaIcon Condition="'$(WindEngineAppIconPlatform)' == 'vita' and '$(VitaIcon)' == ''">$(WindEngineAppIconOutput)/$(WindEngineAppIconName).png</VitaIcon>
+        <OpenOrbisIcon Condition="'$(WindEngineAppIconPlatform)' == 'ps4' and '$(OpenOrbisIcon)' == ''">$(WindEngineAppIconOutput)/$(WindEngineAppIconName).png</OpenOrbisIcon>
         <WindSwitchIcon Condition="'$(WindEngineAppIconPlatform)' == 'switch' and '$(WindSwitchIcon)' == ''">$(WindEngineAppIconOutput)/$(WindEngineAppIconName).jpg</WindSwitchIcon>
         <_WindUwpGeneratedIcons Condition="'$(WindEngineAppIconPlatform)' == 'uwp'">$(WindEngineAppIconOutput)/Assets</_WindUwpGeneratedIcons>
         <_WindLegacyAppIconOptions Condition="'$(WindEngineAppIconPlatform)' == 'ios-legacy'">--app-icons &quot;$(WindEngineAppIconOutput)&quot; --app-icon-name &quot;$(WindEngineAppIconName)&quot;</_WindLegacyAppIconOptions>

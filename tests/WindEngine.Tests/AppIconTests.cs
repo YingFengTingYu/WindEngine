@@ -18,7 +18,7 @@ internal static class AppIconTests
             WriteMaster(foreground, [255, 0, 0, 128]);
             const string name = "app_icon";
             string[] platforms = ["windows", "uwp", "linux", "android", "macos", "ios", "ios-legacy", "maccatalyst",
-                "tvos", "openharmony", "switch", "web", "png", "vita", "visionos", "tizen", "wp7",
+                "tvos", "openharmony", "switch", "web", "png", "vita", "ps4", "visionos", "tizen", "wp7",
                 "freebsd", "netbsd", "openbsd", "haiku"];
             foreach (string platform in platforms)
             {
@@ -35,6 +35,7 @@ internal static class AppIconTests
             CheckPixel(File.ReadAllBytes(FileAt("wp7/Icon.png")), 62, 62, [128, 0, 127, 255]);
             CheckPixel(File.ReadAllBytes(FileAt("wp7/Background.png")), 173, 173, [128, 0, 127, 255]);
             CheckPixel(File.ReadAllBytes(FileAt("tizen/shared/res/app_icon.png")), 117, 117, [128, 0, 127, 255]);
+            CheckPixel(File.ReadAllBytes(FileAt("ps4/app_icon.png")), 512, 512, [128, 0, 127, 255]);
             var vita = File.ReadAllBytes(FileAt("vita/app_icon.png"));
             if (vita[25] != 3 || BinaryPrimitives.ReadInt32BigEndian(vita.AsSpan(16)) != 128 ||
                 BinaryPrimitives.ReadInt32BigEndian(vita.AsSpan(20)) != 128) throw new Exception("Expected 128x128 indexed Vita artwork.");

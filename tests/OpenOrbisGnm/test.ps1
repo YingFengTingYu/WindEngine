@@ -55,7 +55,7 @@ if ($NegativeControl) {
 # The repository's NuGet.Config declares this local feed, which may be empty on a fresh clone.
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot/../../artifacts/packages")
 # Only dotnet publish builds, audits and links the C# executable.
-dotnet publish "$PSScriptRoot/OpenOrbisGnm.csproj" -c Release -o "$Output/publish" "-p:ArtifactsPath=$Output/build" |
+dotnet publish "$PSScriptRoot/OpenOrbisGnm.csproj" -p:OpenOrbisFormat=Eboot -c Release -o "$Output/publish" "-p:ArtifactsPath=$Output/build" |
     Tee-Object -FilePath "$Output/publish.log"
 & $runner @run -Eboot "$Output/publish/eboot.bin" -Output "$Output/managed" -Readback -Expect 'GNM managed PASS samples=72 flips=3'
 $managed = Save-GnmRun managed 72 'gnm-managed.rgba'

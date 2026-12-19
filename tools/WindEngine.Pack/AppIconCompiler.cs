@@ -113,6 +113,9 @@ namespace WindEngine.Build
                     foreach (int size in new[] { 16, 32 })
                         files.Write($"haiku/icon-{size}.rgba", path => File.WriteAllBytes(path, ResizePixels(flat, size, size)));
                     break;
+                case "ps4":
+                    files.Png(name + ".png", flat, 512, opaque: true);
+                    break;
                 case "vita":
                     files.Write(name + ".png", path => WriteVitaIcon(path, ResizePixels(flat, 128, 128)));
                     break;

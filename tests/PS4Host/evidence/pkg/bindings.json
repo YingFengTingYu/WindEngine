@@ -1,0 +1,49 @@
+{
+  "kernel": [
+    "sceKernelAllocateDirectMemory",
+    "sceKernelGetProcessTime",
+    "sceKernelMapDirectMemory",
+    "sceKernelMunmap",
+    "sceKernelReleaseDirectMemory",
+    "sceKernelUsleep"
+  ],
+  "SceAudioOut": [
+    "sceAudioOutClose",
+    "sceAudioOutInit",
+    "sceAudioOutOpen",
+    "sceAudioOutOutput"
+  ],
+  "SceGnmDriver": [
+    "sceGnmDrawIndexAuto",
+    "sceGnmDrawInitDefaultHardwareState350",
+    "sceGnmSetPsShader350",
+    "sceGnmSetVsShader",
+    "sceGnmSubmitCommandBuffers",
+    "sceGnmSubmitDone"
+  ],
+  "ScePad": [
+    "scePadClose",
+    "scePadGetHandle",
+    "scePadInit",
+    "scePadOpen",
+    "scePadReadState"
+  ],
+  "SceSystemService": [
+    "sceSystemServiceGetStatus",
+    "sceSystemServiceParamGetInt"
+  ],
+  "SceUserService": [
+    "sceUserServiceGetLoginUserIdList",
+    "sceUserServiceInitialize",
+    "sceUserServiceTerminate"
+  ],
+  "SceVideoOut": [
+    "sceVideoOutClose",
+    "sceVideoOutGetFlipStatus",
+    "sceVideoOutOpen",
+    "sceVideoOutRegisterBuffers",
+    "sceVideoOutSetBufferAttribute",
+    "sceVideoOutSubmitFlip",
+    "sceVideoOutUnregisterBuffers"
+  ]
+}

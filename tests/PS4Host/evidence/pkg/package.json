@@ -1,0 +1,20 @@
+{
+  "titleId": "DNET45406",
+  "contentId": "IV0000-DNET45406_00-DE18F4BFC4D2EB37",
+  "version": "01.00",
+  "titles": {
+    "TITLE": "PS4Host"
+  },
+  "files": [
+    "eboot.bin",
+    "sce_sys/param.sfo",
+    "sce_sys/icon0.png",
+    "wind-assets/823e441f73a1b68e5fc2adc88e6478569368759373630f6a95f11765430d2e86.bundle",
+    "wind-assets/d359c2468ccb60d39b97013a3a445f1e28862523c99c31803edcad4b1d2c36c8.bundle",
+    "wind-assets/engine.catalog"
+  ],
+  "ebootSha256": "af6389e5ac45c1f64037541f79da654b51f203ab57ee9be2c2911c1edb853e4b",
+  "iconSha256": "8afaa150fa44f0091ae8d4f7973cc35ede602d696fb1b61087530cf5e7440238",
+  "pkgSha256": "1165c65698597db768a7170c43d2e3761547de9393d137126510768133ea991e",
+  "checks": 28
+}

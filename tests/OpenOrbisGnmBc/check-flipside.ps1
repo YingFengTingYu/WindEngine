@@ -9,7 +9,16 @@ $ErrorActionPreference = 'Stop'
 $Game = (Resolve-Path -LiteralPath $Game).Path
 $run = Get-Content -LiteralPath "$Game/run/result.json" -Raw | ConvertFrom-Json
 $guest = Get-Content -LiteralPath "$Game/run/guest.log" -Raw
-$sha = (Get-FileHash -LiteralPath "$Game/app/eboot.bin").Hash.ToLowerInvariant()
+$app = "$Game/app"
+$temp = "$Game/run/user/temp"
+if ($run.packageSha256) {
+    if ((Get-FileHash -LiteralPath "$app/Flipside.PS4.pkg").Hash -ne $run.packageSha256) { throw 'Wrong replay package.' }
+    $app = "$Game/run/package/uroot"
+    $titleId = (Get-Content -LiteralPath "$Game/package.json" -Raw | ConvertFrom-Json).titleId
+    if ($titleId -cnotmatch '^[A-Z]{4}[0-9]{5}$') { throw 'Invalid replay title ID.' }
+    $temp = Join-Path $temp $titleId
+}
+$sha = (Get-FileHash -LiteralPath "$app/eboot.bin").Hash.ToLowerInvariant()
 if (!$run.passed -or !$run.readback -or $run.guestExitCode -ne 0 -or $run.imageSha256 -cne $sha -or
     !(Select-String -LiteralPath "$Game/audit.log" -SimpleMatch 'PASS OpenOrbis ELF, SELF and static Jaguar ISA checks') -or
     $guest -notmatch 'finish=2660 winner=0 score=1331 checksum=239D3D68' -or
@@ -20,7 +29,7 @@ if (!$run.passed -or !$run.readback -or $run.guestExitCode -ne 0 -or $run.imageS
 $effects = $Matches[0]
 $frames = Get-Content -LiteralPath "$Game/frames.json" -Raw | ConvertFrom-Json
 foreach ($name in 'title','race') {
-    $raw = Get-Item -LiteralPath "$Game/run/user/temp/flipside-$name.rgba"
+    $raw = Get-Item -LiteralPath "$temp/flipside-$name.rgba"
     if ($raw.Length -ne 1280 * 720 * 4 -or (Get-FileHash -LiteralPath $raw.FullName).Hash -ne $frames.$name.sha256 -or
         $frames.$name.sampledColors -lt 32) { throw "Invalid $name readback." }
 }
@@ -30,7 +39,7 @@ $project = Get-Content -LiteralPath "$Game/build/obj/Flipside.PS4/project.assets
 $gnm = @($project.libraries.Keys | Where-Object { $_ -cmatch '^WindEngine\.Graphics\.Gnm/' })
 if ($gnm.Count -ne 1) { throw 'Missing or ambiguous GNM package.' }
 [void][Reflection.Assembly]::LoadFrom("$Game/build/bin/Flipside.PS4/release/WindEngine.dll")
-$catalogPath = "$Game/app/wind-assets/Flipside.catalog"
+$catalogPath = "$app/wind-assets/Flipside.catalog"
 $inputFile = [IO.File]::OpenRead($catalogPath)
 try { $catalog = [WindEngine.Assets.Catalog.AssetMetadata]::ReadCatalog($inputFile) }
 finally { $inputFile.Dispose() }

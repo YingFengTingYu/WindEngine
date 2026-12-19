@@ -27,6 +27,13 @@
         <VitaTitle Condition="'$(VitaTitle)' == ''">$(ApplicationTitle)</VitaTitle>
         <VitaVersion Condition="'$(VitaVersion)' == '' and '$(_WindThreeParts)' == 'true'">$([System.Version]::Parse('$(ApplicationDisplayVersion)').Major.ToString('00')).$([System.Version]::Parse('$(ApplicationDisplayVersion)').Minor.ToString('00'))</VitaVersion>
     </PropertyGroup>
+    <PropertyGroup Condition="'$(WindEngineAppPlatform)' == 'ps4'">
+        <OpenOrbisTitle Condition="'$(OpenOrbisTitle)' == ''">$(ApplicationTitle)</OpenOrbisTitle>
+        <OpenOrbisVersion Condition="'$(OpenOrbisVersion)' == '' and '$(_WindThreeParts)' == 'true'">$([System.Version]::Parse('$(ApplicationDisplayVersion)').Major.ToString('00')).$([System.Version]::Parse('$(ApplicationDisplayVersion)').Minor.ToString('00'))</OpenOrbisVersion>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(WindEngineAppPlatform)' == 'ps4'">
+        <OpenOrbisLocalizedTitle Include="@(WindEngineAppTitle)" Exclude="@(OpenOrbisLocalizedTitle)" />
+    </ItemGroup>
     <Target Name="WindEngineApplicationMetadata" BeforeTargets="PrepareForBuild;_ComputeAndroidResourcePaths;_CollectBundleResources;_TizenGetTpkInfoFromManifest;CollectWindLegacyHost;WindEngineStagePhoneContent"
             Condition="'$(WindEngineAppPlatform)' != '' and '$(DesignTimeBuild)' != 'true'">
         <Error Condition="'$(WindEngineAppPlatform)' == 'vita' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(VitaVersion)', '^[0-9]{2}\.[0-9]{2}$'))" Text="Set VitaVersion in NN.NN format." />

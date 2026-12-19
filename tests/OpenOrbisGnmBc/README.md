@@ -7,7 +7,7 @@
 已安装系统 workload 时，在 WindEngine 根目录用 PowerShell 7.3 以上运行以下命令即可发布 C# 程序。普通应用通过 NuGet 自动获得原生目标，测试项目使用源码引用并导入同一份 targets。
 
 ```powershell
-dotnet publish ./tests/OpenOrbisGnmBc
+dotnet publish ./tests/OpenOrbisGnmBc -p:OpenOrbisFormat=Eboot
 ```
 
 完整对照还需要独立版 SDK 的工具链（含 `llvm-ar`、`llvm-readelf`）和配套的 shadPS4。把 `$sdk` 改为通过预览 ZIP 的 `install.ps1 -WithEmulator` 安装的独立目录。脚本在子进程里给纯 C 对照准备环境，托管程序使用当前终端选中的 `dotnet`。模拟器采用隔离配置和回读选项，不修改日常使用的配置。
@@ -17,10 +17,10 @@ $sdk = 'C:/OpenOrbis'
 ./tests/OpenOrbisGnmBc/test.ps1 -Port $sdk -NegativeControl
 ```
 
-可选的 NuGet 验收再执行一次 `dotnet new openorbis`、`dotnet add package WindEngine.Graphics.Gnm`、`dotnet publish`。临时项目只复制本目录的 `Program.cs`，先单独检查驱动，再添加 `WindEngine.Build` 和测试资源重新发布。脚本验证两个包的 SHA-512 均与本地源一致。打包工具需要 .NET 10 运行时。源码有变化时换一个未在缓存中使用过的版本号。
+可选的 NuGet 验收再执行一次 `dotnet new openorbis`、`dotnet add package WindEngine.Graphics.Gnm`、`dotnet publish`。临时项目只复制本目录的 `Program.cs`，先单独检查驱动，再添加 `WindEngine.Build` 和测试资源重新发布。脚本验证两个包的 SHA-512 均与本地源一致，并从默认的 `BcGame.pkg` 解包执行。需要 OpenOrbis SDK 11.0.1-preview.2 或更高版本。打包工具需要 .NET 10 运行时。源码有变化时换一个未在缓存中使用过的版本号。
 
 ```powershell
-$version = '0.1.0-dev.99.ps4.4'
+$version = '0.1.0-dev.99.ps4.5'
 ./build/pack-local.ps1 -Platforms PS4 -Version $version
 ./tests/OpenOrbisGnmBc/test.ps1 -Port $sdk -PackageVersion $version -NegativeControl
 ```
@@ -64,7 +64,18 @@ BC3 和 BC7 的基级比 RGBA8 小 75%。分配次数取自本次运行的模拟
 
 ### 复现
 
-使用 [FlipsideReloaded 的 PS4 回放](https://github.com/YingFengTingYu/FlipsideReloaded/tree/da252f85ae3c96c76e10d9d25c5d234955a4925d/tests/Flipside.PS4.Replay)和本地引擎包。游戏和素材另行准备。以下代码只改临时副本的资源清单。保持游戏目录与 WindEngine 平级，以便还原本地包。运行 `check-flipside.ps1` 需要能加载游戏的 .NET 10 引擎程序集的 PowerShell 7.6 以上。
+使用 [FlipsideReloaded 的 PS4 回放](https://github.com/YingFengTingYu/FlipsideReloaded/tree/main/tests/Flipside.PS4.Replay)和本地引擎包。游戏和素材另行准备。保持游戏目录与 WindEngine 平级，以便还原本地包。运行 `check-flipside.ps1` 需要能加载游戏的 .NET 10 引擎程序集的 PowerShell 7.6 以上。
+
+已有可信的 BC7 构建目录时，可只重建程序和 PKG。下面的 `$assets` 指向上次回放的 `Flipside.Game` 中间文件。检查脚本会校验实际启动镜像和 PKG 的哈希，再读取解出的资源及按 Title ID 隔离的画面。
+
+```powershell
+$assets = (Resolve-Path '../Flipside/artifacts/previous/game/build/obj/Flipside.Game/release/wind').Path
+$out = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+../Flipside/tests/Flipside.PS4.Replay/test.ps1 -Sdk $sdk -WindEngineVersion $version -Test Game -PackedAssets $assets -Out $out
+./tests/OpenOrbisGnmBc/check-flipside.ps1 -Game "$out/game" -Encoding bc7
+```
+
+要从源素材对照三种编码时再运行以下步骤。代码只修改临时副本的资源清单，三次都会重新编码。
 
 ```powershell
 $check = (Resolve-Path ./tests/OpenOrbisGnmBc/check-flipside.ps1).Path

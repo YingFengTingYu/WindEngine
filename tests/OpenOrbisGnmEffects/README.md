@@ -7,7 +7,7 @@ Activate the OpenOrbis workload in PowerShell 7.3+, then run from the engine roo
 ```powershell
 $fx = (Resolve-Path ./path/to/fixture.windfx).Path
 $out = Join-Path $PWD ("artifacts/gnm-effects-" + [guid]::NewGuid())
-dotnet publish ./tests/OpenOrbisGnmEffects -c Release "-p:WindGnmFixture=$fx" -o "$out/app"
+dotnet publish ./tests/OpenOrbisGnmEffects -c Release -p:OpenOrbisFormat=Eboot "-p:WindGnmFixture=$fx" -o "$out/app"
 if ($LASTEXITCODE) { throw "Publish failed" }
 & "$env:OPENORBIS_SDK/run-shadps4.ps1" -Eboot "$out/app/eboot.bin" -Output "$out/run" -Readback -Expect 'GNMFX PASS'
 ```

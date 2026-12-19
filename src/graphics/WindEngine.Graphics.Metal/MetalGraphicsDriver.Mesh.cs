@@ -1,8 +1,6 @@
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using Foundation;
-using global::Metal;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -11,21 +9,22 @@ namespace WindEngine.Graphics.Metal;
 public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
 {
     private HashSet<NativeMesh>? meshes;
-    private IMTLTexture? screenMeshDepth;
-    private IMTLRenderPipelineState? meshPipeline;
-    private IMTLRenderPipelineState? skinnedPipeline, instancePipeline;
-    private IMTLDepthStencilState? meshDepthState, readOnlyDepth;
-    private readonly IMTLRenderPipelineState?[] blendedPipelines = new IMTLRenderPipelineState?[3];
-    private readonly IMTLRenderPipelineState?[] multisampleMeshes = new IMTLRenderPipelineState?[6];
-    private IMTLSamplerState? meshSampler;
+    private MetalNativeTexture? screenMeshDepth;
+    private MetalRenderPipelineState? meshPipeline;
+    private MetalRenderPipelineState? skinnedPipeline, instancePipeline;
+    private MetalDepthStencilState? meshDepthState, readOnlyDepth;
+    private readonly MetalRenderPipelineState?[] blendedPipelines = new MetalRenderPipelineState?[3];
+    private readonly MetalRenderPipelineState?[] multisampleMeshes = new MetalRenderPipelineState?[6];
+    private MetalSamplerState? meshSampler;
     private bool meshPass;
 
-    public int MaxSkinJoints => 256;
+    public int MaxSkinJoints => ShaderApiVersion >= 200 ? 256 : 0;
 
     public IStaticMesh CreateSkinnedMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices,
         ReadOnlySpan<MeshSkinWeights> weights, int jointCount)
     {
         CheckMeshThread();
+        if (MaxSkinJoints == 0) throw new NotSupportedException("Metal GPU skinning requires MSL 2.0 or later.");
         MeshSkinWeights.Validate(vertices, indices, weights, jointCount, MaxSkinJoints);
         return UploadMesh(vertices, indices, false, weights, jointCount);
     }
@@ -79,7 +78,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         geometry.UploadGeneration = -1;
     }
 
-    private IMTLBuffer UploadMeshBuffer<T>(ReadOnlySpan<T> values) where T : unmanaged
+    private MetalBuffer UploadMeshBuffer<T>(ReadOnlySpan<T> values) where T : unmanaged
     {
         nuint size = checked((nuint)values.Length * (nuint)sizeof(T));
         var buffer = device.CreateBuffer(size, MTLResourceOptions.StorageModeShared | MTLResourceOptions.CpuCacheModeWriteCombined)
@@ -100,10 +99,17 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
-    public int MaxInstancesPerDraw => 256;
+    // The generated instance shader uses [[base_instance]], unavailable on Apple1/2.
+    public int MaxInstancesPerDraw => features.Instancing ? 256 : 1;
 
     public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
     {
+        if (MaxInstancesPerDraw == 1)
+        {
+            foreach (ref readonly var world in worlds)
+                DrawMesh(mesh, world * viewProjection, texture, tint, alphaCutoff);
+            return;
+        }
         while (!worlds.IsEmpty)
         {
             int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
@@ -204,9 +210,9 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         EndEncoder();
         using var pass = CreateRenderPassDescriptor(MTLLoadAction.Load, Color.Black);
         MetalTexture? target = IsScreenTarget ? null : GetTexture(currentContext.Image);
-        IMTLTexture? color = IsScreenTarget ? drawableTexture : target!.Texture;
+        MetalNativeTexture? color = IsScreenTarget ? drawableTexture : target!.Texture;
         if (color == null) return;
-        ref IMTLTexture? depth = ref (target == null ? ref screenMeshDepth : ref target.MeshDepth);
+        ref MetalNativeTexture? depth = ref (target == null ? ref screenMeshDepth : ref target.MeshDepth);
         if (depth == null || depth.Width != color.Width || depth.Height != color.Height)
         {
             using var descriptor = MTLTextureDescriptor.CreateTexture2DDescriptor(MTLPixelFormat.Depth32Float, color.Width, color.Height, false);
@@ -245,7 +251,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         meshSampler ??= CreateSamplerState(MTLSamplerAddressMode.Repeat);
     }
 
-    private IMTLRenderPipelineState CreateMeshPipeline(bool skinned, bool instanced = false, bool blended = false, nuint samples = 1)
+    private MetalRenderPipelineState CreateMeshPipeline(bool skinned, bool instanced = false, bool blended = false, nuint samples = 1)
     {
         using var vertex = instanced ? CreateMeshFunction("Mesh.instance.metal", "VSInstanced") : skinned ? CreateMeshFunction("Mesh.skin.metal", "VSSkinned") : CreateMeshFunction("Mesh.vert.metal", "VSMain");
         using var fragment = CreateMeshFunction("Mesh.frag.metal", "PSMain");
@@ -278,14 +284,12 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
             ?? throw new InvalidOperationException("Metal mesh pipeline creation failed: " + error?.LocalizedDescription);
     }
 
-    private IMTLFunction CreateMeshFunction(string resourceFile, string entry)
+    private MetalFunction CreateMeshFunction(string resourceFile, string entry)
     {
         using var source = typeof(MetalGraphicsDriver).Assembly.GetManifestResourceStream("WindEngine.Graphics.Metal." + resourceFile)
             ?? throw new InvalidDataException("Missing built-in Metal mesh shader " + resourceFile);
         using StreamReader reader = new(source);
-        using MTLCompileOptions options = new();
-        using var library = device.CreateLibrary(reader.ReadToEnd(), options, out var error)
-            ?? throw new InvalidOperationException("Metal mesh shader compilation failed: " + error?.LocalizedDescription);
+        using var library = CompileShader(reader.ReadToEnd(), "mesh");
         return library.CreateFunction(entry) ?? throw new InvalidOperationException("Missing Metal mesh function " + entry);
     }
 
@@ -300,7 +304,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     private void CheckMeshThread()
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        if (!NSThread.IsMain) throw new InvalidOperationException("Static meshes require the Metal render thread.");
+        if (!ObjC.IsMainThread) throw new InvalidOperationException("Static meshes require the Metal render thread.");
     }
 
     private void DisposeMeshResources()
@@ -334,7 +338,7 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         internal readonly MetalGraphicsDriver Owner = owner;
         internal readonly nuint Count = count;
         internal readonly int JointCount = jointCount;
-        internal IMTLBuffer? Vertices, Indices, SkinWeights;
+        internal MetalBuffer? Vertices, Indices, SkinWeights;
         internal MeshVertex3D[]? EditableVertices;
         internal nuint Offset;
         internal long UploadGeneration = -1;

@@ -8,10 +8,6 @@ using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.Metal
 {
-    using CoreAnimation;
-    using Foundation;
-    using global::Metal;
-    using MetalKit;
     using WindEngine;
     using System.Runtime.InteropServices;
     using System.Text.RegularExpressions;
@@ -58,43 +54,39 @@ namespace WindEngine.Graphics.Metal
         }
 
         private readonly IMetalGraphicsHost host;
-        private readonly IMTLDevice device;
+        private readonly MetalDevice device;
 
         GraphicsMemoryInfo IGraphicsMemorySource.QueryMemory()
         {
-#if !VISIONOS
-            if (!(OperatingSystem.IsMacOS() || OperatingSystem.IsIOSVersionAtLeast(16) ||
-                OperatingSystem.IsTvOSVersionAtLeast(16) || OperatingSystem.IsMacCatalystVersionAtLeast(16))) return default;
-#endif
             return new((long)device.RecommendedMaxWorkingSetSize, (long)device.CurrentAllocatedSize);
         }
-        private readonly IMTLCommandQueue commandQueue;
+        private readonly MetalCommandQueue commandQueue;
         private readonly MetalVertex[] vertices = new MetalVertex[MaxVertices];
         private PendingDrawCommand[] pendingDrawCommands = new PendingDrawCommand[1024];
         private RenderEffectParameterSnapshot[] renderEffectParameterSnapshots = new RenderEffectParameterSnapshot[16];
-        private readonly Dictionary<(RenderEffectProgram Program, DrawMode Mode, int Targets, nuint Samples), IMTLRenderPipelineState> renderEffectPipelines = [];
-        private readonly List<IMTLBuffer>[] vertexUploadBuffers = new List<IMTLBuffer>[VertexUploadFrameCount];
-        private readonly ManualResetEventSlim[] vertexUploadFrameReady = new ManualResetEventSlim[VertexUploadFrameCount];
-        private readonly Action<IMTLCommandBuffer>[] vertexUploadCompletionHandlers = new Action<IMTLCommandBuffer>[VertexUploadFrameCount];
+        private readonly Dictionary<(RenderEffectProgram Program, DrawMode Mode, int Targets, nuint Samples), MetalRenderPipelineState> renderEffectPipelines = [];
+        private readonly List<MetalBuffer>[] vertexUploadBuffers = new List<MetalBuffer>[VertexUploadFrameCount];
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, int Width, int Height), byte[]> cursorCache = [];
-        private readonly IMTLRenderPipelineState blendPipeline;
-        private readonly IMTLRenderPipelineState multiplyPipeline;
-        private readonly IMTLRenderPipelineState screenPipeline;
-        private readonly IMTLRenderPipelineState sourceAlphaDestinationAlphaPipeline;
-        private readonly IMTLRenderPipelineState replacePipeline;
-        private readonly IMTLSamplerState samplerState;
-        private readonly IMTLBuffer quadIndexBuffer;
+        private readonly MetalCommandBuffer?[] inFlight = new MetalCommandBuffer[VertexUploadFrameCount];
+        private readonly MetalRenderPipelineState blendPipeline;
+        private readonly MetalRenderPipelineState multiplyPipeline;
+        private readonly MetalRenderPipelineState screenPipeline;
+        private readonly MetalRenderPipelineState sourceAlphaDestinationAlphaPipeline;
+        private readonly MetalRenderPipelineState replacePipeline;
+        private readonly MetalSamplerState samplerState;
+        private readonly MetalBuffer quadIndexBuffer;
         private readonly int frameStatsInterval;
         private readonly MetalFrameTimingCollector? timingCollector;
-        private IMTLCommandBuffer? commandBuffer;
-        private IMTLRenderCommandEncoder? encoder;
-        private MTKView? drawableView;
-        private IMTLDrawable? drawable;
-        private IMTLTexture? drawableTexture;
+        private MetalCommandBuffer? commandBuffer;
+        private MetalRenderCommandEncoder? encoder;
+        private nint drawableView;
+        private bool drawableFromLayer;
+        private MetalDrawable? drawable;
+        private MetalNativeTexture? drawableTexture;
         private bool drawableAcquireAttempted;
-        private IMTLRenderPipelineState? appliedPipelineState;
-        private IMTLTexture? appliedFragmentTexture;
-        private IMTLSamplerState? appliedFragmentSampler;
+        private MetalRenderPipelineState? appliedPipelineState;
+        private MetalNativeTexture? appliedFragmentTexture;
+        private MetalSamplerState? appliedFragmentSampler;
         private bool appliedScissorValid;
         private MTLScissorRect appliedScissorRect;
         private readonly RenderConstantCache[] vertexConstantCaches = [new(), new(), new(), new(), new()];
@@ -149,30 +141,50 @@ namespace WindEngine.Graphics.Metal
 
         GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
             => disposed ? default : GraphicsBudgetEstimate.FromHost(host, trackedBytes);
-        public MetalGraphicsDriver(IMetalGraphicsHost host, IMTLDevice device)
+        /// <summary>Creates a driver on the system default device for hosts without Apple SDK bindings.</summary>
+        public static MetalGraphicsDriver CreateDefault(IMetalGraphicsHost host, MetalPlatform platform, bool isSimulator = false)
+        {
+            nint handle = MetalDevice.CreateSystemDefault();
+            try { return new MetalGraphicsDriver(host, handle, platform, isSimulator); }
+            finally { ObjC.objc_release(handle); }
+        }
+
+        /// <param name="deviceHandle">A borrowed id&lt;MTLDevice&gt;. The driver retains its own reference.</param>
+        public MetalGraphicsDriver(IMetalGraphicsHost host, nint deviceHandle, MetalPlatform platform = MetalPlatform.MacOS, bool isSimulator = false)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
-            this.device = device ?? throw new ArgumentNullException(nameof(device));
-            this.commandQueue = device.CreateCommandQueue() ?? throw new InvalidOperationException("Metal failed to create a command queue.");
-            for (int i = 0; i < this.vertexUploadBuffers.Length; i++)
+            if (deviceHandle == 0) throw new ArgumentException("A Metal device is required.", nameof(deviceHandle));
+            if (!Environment.Is64BitProcess) throw new PlatformNotSupportedException("Metal requires a 64-bit process.");
+            device = new MetalDevice(deviceHandle, platform, isSimulator);
+            try
             {
-                this.vertexUploadBuffers[i] = [];
-                this.vertexUploadFrameReady[i] = new ManualResetEventSlim(true);
-                int frameIndex = i;
-                this.vertexUploadCompletionHandlers[i] = _ => this.vertexUploadFrameReady[frameIndex].Set();
-            }
+                compileOptions = new MTLCompileOptions();
+                batchLibrary = CreateBatchLibrary(device, compileOptions, out uint apiVersion);
+                ShaderApiVersion = apiVersion;
+                features = MetalFeatures.Query(device, apiVersion);
+                this.commandQueue = device.CreateCommandQueue(features.UseMetal4) ?? throw new InvalidOperationException("Metal failed to create a command queue.");
+                for (int i = 0; i < this.vertexUploadBuffers.Length; i++)
+                {
+                    this.vertexUploadBuffers[i] = [];
+                }
 
-            this.blendPipeline = CreatePipelineState(true);
-            this.multiplyPipeline = CreatePipelineState(true, DrawMode.Multiply);
-            this.screenPipeline = CreatePipelineState(true, DrawMode.Screen);
-            this.sourceAlphaDestinationAlphaPipeline = CreatePipelineState(true, DrawMode.SourceAlphaDestinationAlpha);
-            this.replacePipeline = CreatePipelineState(false);
-            this.samplerState = CreateSamplerState();
-            this.quadIndexBuffer = CreateQuadIndexBuffer();
-            this.frameStatsInterval = GetFrameStatsInterval();
-            this.timingCollector = MetalFrameTimingCollector.CreateFromEnvironment();
-            RenderDevice = new MetalRenderDevice(this);
-            this.computeDevice = new MetalComputeDevice(this);
+                this.blendPipeline = CreatePipelineState(true);
+                this.multiplyPipeline = CreatePipelineState(true, DrawMode.Multiply);
+                this.screenPipeline = CreatePipelineState(true, DrawMode.Screen);
+                this.sourceAlphaDestinationAlphaPipeline = CreatePipelineState(true, DrawMode.SourceAlphaDestinationAlpha);
+                this.replacePipeline = CreatePipelineState(false);
+                this.samplerState = CreateSamplerState();
+                this.quadIndexBuffer = CreateQuadIndexBuffer();
+                this.frameStatsInterval = GetFrameStatsInterval();
+                this.timingCollector = MetalFrameTimingCollector.CreateFromEnvironment();
+                RenderDevice = new MetalRenderDevice(this);
+                if (features.Compute) this.computeDevice = new MetalComputeDevice(this);
+            }
+            catch
+            {
+                ReleaseDeviceResources();
+                throw;
+            }
         }
 
         public RenderDevice RenderDevice { get; }
@@ -186,21 +198,15 @@ namespace WindEngine.Graphics.Metal
         public int PreferredBackBufferHeight { get; private set; } = 600;
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
-        private bool SupportsApple3OrMac2 =>
-#if VISIONOS
-            device.SupportsFamily(MTLGPUFamily.Apple3);
-#else
-            device.SupportsFamily(MTLGpuFamily.Apple3) || device.SupportsFamily(MTLGpuFamily.Mac2);
-#endif
-
-        public int MaxAssetTextureWidth => SupportsApple3OrMac2 ? 16384 : 8192;
+        public int MaxAssetTextureWidth => features.MaxTextureSize;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
-        public int MaxColorTargets => 4;
+        public int MaxColorTargets => features.MaxColorTargets;
         public bool SupportsRenderEffects => true;
         public bool TimingStatsEnabled => this.timingCollector != null;
         private bool IsScreenTarget => this.currentContext.IsScreen;
 
-        public void BeginDrawableFrame(MTKView view)
+        /// <summary>The host keeps the MTKView or CAMetalLayer alive until Present. Acquire lazily on the first screen pass.</summary>
+        public void BeginDrawableFrame(nint view, bool isLayer = false)
         {
             if (this.disposed)
             {
@@ -217,6 +223,7 @@ namespace WindEngine.Graphics.Metal
             this.drawableTexture?.Dispose();
             this.drawable?.Dispose();
             this.drawableView = view;
+            this.drawableFromLayer = isLayer;
             this.drawable = null;
             this.drawableTexture = null;
             this.drawableAcquireAttempted = false;
@@ -263,11 +270,10 @@ namespace WindEngine.Graphics.Metal
             long finalEncodeEndTimestamp = this.timingCollector == null ? 0 : Stopwatch.GetTimestamp();
             double presentDrawableMs = 0.0;
             double commitMs = 0.0;
-            IMTLCommandBuffer? submittedCommandBuffer = this.commandBuffer;
-            IMTLDrawable? submittedDrawable = this.drawable;
-            IMTLTexture? submittedDrawableTexture = this.drawableTexture;
+            MetalCommandBuffer? submittedCommandBuffer = this.commandBuffer;
+            MetalDrawable? submittedDrawable = this.drawable;
+            MetalNativeTexture? submittedDrawableTexture = this.drawableTexture;
             int submittedUploadFrameIndex = this.vertexUploadFrameIndex;
-            bool commandBufferCommitted = false;
             try
             {
                 if (submittedCommandBuffer != null)
@@ -279,13 +285,15 @@ namespace WindEngine.Graphics.Metal
                     }
 
                     long presentDrawableEndTimestamp = this.timingCollector == null ? 0 : Stopwatch.GetTimestamp();
-                    if (submittedUploadFrameIndex >= 0)
-                    {
-                        submittedCommandBuffer.AddCompletedHandler(this.vertexUploadCompletionHandlers[submittedUploadFrameIndex]);
-                    }
-
                     submittedCommandBuffer.Commit();
-                    commandBufferCommitted = true;
+                    // Hold the submission (and its resources) until this ring slot is reused.
+                    if (submittedUploadFrameIndex < 0)
+                    {
+                        BeginVertexUploadFrame();
+                        submittedUploadFrameIndex = vertexUploadFrameIndex;
+                    }
+                    inFlight[submittedUploadFrameIndex] = submittedCommandBuffer;
+                    submittedCommandBuffer = null;
                     long commitEndTimestamp = this.timingCollector == null ? 0 : Stopwatch.GetTimestamp();
                     if (this.timingCollector != null)
                     {
@@ -296,14 +304,9 @@ namespace WindEngine.Graphics.Metal
             }
             finally
             {
-                if (!commandBufferCommitted && submittedUploadFrameIndex >= 0)
-                {
-                    this.vertexUploadFrameReady[submittedUploadFrameIndex].Set();
-                }
-
                 this.vertexUploadFrameIndex = -1;
                 this.commandBuffer = null;
-                this.drawableView = null;
+                this.drawableView = 0;
                 this.drawable = null;
                 this.drawableTexture = null;
                 submittedDrawableTexture?.Dispose();
@@ -355,12 +358,11 @@ namespace WindEngine.Graphics.Metal
             "etc1" or "etc2-rgb" => MTLPixelFormat.ETC2_RGB8,
             "etc2-rgba1" => MTLPixelFormat.ETC2_RGB8A1,
             "etc2-rgba" => MTLPixelFormat.EAC_RGBA8,
-#if !VISIONOS
+            // Keep native uploads for existing PowerVR assets on devices that support them.
             "pvrtc1-4" => MTLPixelFormat.PVRTC_RGBA_4BPP,
             "pvrtc1-2-rgba" => MTLPixelFormat.PVRTC_RGBA_2BPP,
             "pvrtc1-2-rgb" => MTLPixelFormat.PVRTC_RGB_2BPP,
             "pvrtc1-4-rgb" => MTLPixelFormat.PVRTC_RGB_4BPP,
-#endif
             "bc2" => (MTLPixelFormat)132,
             "bc4" => (MTLPixelFormat)140,
             "bc5" => (MTLPixelFormat)142,
@@ -379,10 +381,12 @@ namespace WindEngine.Graphics.Metal
 
         public bool SupportsAssetTexture(string encoding, IReadOnlyList<AssetMip> mips)
         {
-            if (!NSThread.IsMain) return InvokeOnMainThread(() => SupportsAssetTexture(encoding,mips));
+            if (!ObjC.IsMainThread) return InvokeOnMainThread(() => SupportsAssetTexture(encoding,mips));
+            if (mips.Count == 0) return false;
             var format = AssetFormat(encoding);
             if (format == MTLPixelFormat.Invalid) return false;
             var first = mips[0];
+            if (first.Width < 1 || first.Height < 1 || first.Width > MaxAssetTextureWidth || first.Height > MaxAssetTextureHeight) return false;
             bool pvrtc = TextureFormatInfo.IsPvrtc1(encoding);
             if (pvrtc && (!System.Numerics.BitOperations.IsPow2(first.Width) || !System.Numerics.BitOperations.IsPow2(first.Height))) return false;
             var key = (Format: format, RectangularPvrtc: pvrtc && first.Width != first.Height);
@@ -401,7 +405,9 @@ namespace WindEngine.Graphics.Metal
         public unsafe DeviceImage CreateAssetTexture(string encoding, IReadOnlyList<AssetMip> mips, ReadOnlyMemory<byte> data)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (!NSThread.IsMain) return InvokeOnMainThread(() => CreateAssetTexture(encoding,mips,data));
+            if (!ObjC.IsMainThread) return InvokeOnMainThread(() => CreateAssetTexture(encoding,mips,data));
+            if (!SupportsAssetTexture(encoding, mips))
+                throw new NotSupportedException($"Unsupported Metal asset texture '{encoding}'.");
             var first = mips[0];
             var texture = TryCreateNativeTexture(first.Width,first.Height,false,AssetFormat(encoding),mips.Count)
                 ?? throw new InvalidOperationException("Metal asset texture allocation failed.");
@@ -530,6 +536,8 @@ namespace WindEngine.Graphics.Metal
 
         private MetalTexture CreateNativeTexture(int width, int height, bool renderTarget, MTLPixelFormat pixelFormat)
         {
+            if (width > MaxAssetTextureWidth || height > MaxAssetTextureHeight)
+                throw new NotSupportedException($"Metal texture {width}x{height} exceeds the {MaxAssetTextureWidth} pixel limit.");
             MetalTexture? texture = TryCreateNativeTexture(width, height, renderTarget, pixelFormat);
             if (texture == null)
             {
@@ -541,22 +549,13 @@ namespace WindEngine.Graphics.Metal
 
         private MetalTexture? TryCreateNativeTexture(int width, int height, bool renderTarget, MTLPixelFormat pixelFormat, int mipCount = 1, bool storage = false)
         {
-            if (!NSThread.IsMain)
+            if (!ObjC.IsMainThread)
             {
                 return InvokeOnMainThread(() => TryCreateNativeTexture(width, height, renderTarget, pixelFormat, mipCount, storage));
             }
 
-            width = Math.Max(1, width);
-            height = Math.Max(1, height);
-#if VISIONOS
-            // Unsupported formats can trigger a Metal validation failure before allocation.
-            ulong raw = (ulong)pixelFormat;
-            if (pixelFormat == MTLPixelFormat.Invalid ||
-                (raw is >= 130 and <= 153 && !device.SupportsBCTextureCompression) ||
-                (raw is >= 222 and <= 236 && !device.SupportsFamily(MTLGPUFamily.Apple6)) ||
-                (raw is >= 40 and <= 42 && global::VisionOS.Platform.IsSimulator) ||
-                raw is >= 160 and <= 167) return null;
-#endif
+            if (width < 1 || height < 1 || width > MaxAssetTextureWidth || height > MaxAssetTextureHeight) return null;
+            if (!features.SupportsFormat(pixelFormat)) return null;
             using MTLTextureDescriptor descriptor = MTLTextureDescriptor.CreateTexture2DDescriptor(pixelFormat, (nuint)width, (nuint)height, mipCount > 1);
             descriptor.MipmapLevelCount = (nuint)mipCount;
             descriptor.StorageMode = GetTextureStorageMode(renderTarget);
@@ -566,7 +565,7 @@ namespace WindEngine.Graphics.Metal
                 descriptor.StorageMode = MTLStorageMode.Private;
                 descriptor.Usage |= MTLTextureUsage.ShaderWrite;
             }
-            IMTLTexture? texture = this.device.CreateTexture(descriptor);
+            MetalNativeTexture? texture = this.device.CreateTexture(descriptor);
             if (texture == null)
             {
                 return null;
@@ -592,7 +591,7 @@ namespace WindEngine.Graphics.Metal
                 throw new ArgumentException("Texture upload buffer is smaller than the destination region.", nameof(rgba));
             }
 
-            if (!NSThread.IsMain)
+            if (!ObjC.IsMainThread)
             {
                 byte[] copy = rgba[..byteCount].ToArray();
                 InvokeOnMainThread(() => UploadRgbaTextureData(texture, x, y, width, height, copy));
@@ -637,7 +636,7 @@ namespace WindEngine.Graphics.Metal
             if (texture.PixelFormat is not (MTLPixelFormat.RGBA8Unorm or MTLPixelFormat.BGRA8Unorm))
                 throw new NotSupportedException("Use the resource image for CPU access to a packed or compressed texture.");
 
-            if (!NSThread.IsMain)
+            if (!ObjC.IsMainThread)
             {
                 return InvokeOnMainThread(() => ReadTextureData(texture));
             }
@@ -648,7 +647,7 @@ namespace WindEngine.Graphics.Metal
             int rowByteCount = checked(texture.Width * 4);
             int alignedRowByteCount = Align(rowByteCount, 256);
             int readbackByteCount = checked(alignedRowByteCount * texture.Height);
-            using IMTLBuffer readbackBuffer = this.device.CreateBuffer((nuint)readbackByteCount, MTLResourceOptions.StorageModeShared) ?? throw new InvalidOperationException("Metal failed to create a texture readback buffer.");
+            using MetalBuffer readbackBuffer = this.device.CreateBuffer((nuint)readbackByteCount, MTLResourceOptions.StorageModeShared) ?? throw new InvalidOperationException("Metal failed to create a texture readback buffer.");
             SubmitReadback(blit => blit.CopyFromTexture(texture.Texture, 0, 0, new MTLOrigin(0, 0, 0),
                 new MTLSize(texture.Width, texture.Height, 1), readbackBuffer, 0, (nuint)alignedRowByteCount, (nuint)readbackByteCount));
 
@@ -996,18 +995,11 @@ namespace WindEngine.Graphics.Metal
             return new TextureRegion(sourceX / (float)texture.Width, sourceY / (float)texture.Height, image.GetWidth() * invScale / texture.Width, image.GetHeight() * invScale / texture.Height, 1.0f / texture.Width, 1.0f / texture.Height, texture.IsRenderTarget ? 1f : 0f);
         }
 
-        private IMTLRenderPipelineState CreatePipelineState(bool blend, DrawMode drawMode = DrawMode.Normal, nuint samples = 1)
+        private MetalRenderPipelineState CreatePipelineState(bool blend, DrawMode drawMode = DrawMode.Normal, nuint samples = 1)
         {
             NSError? error;
-            using MTLCompileOptions options = new();
-            using IMTLLibrary? library = this.device.CreateLibrary(ShaderSource, options, out error);
-            if (library == null)
-            {
-                throw new InvalidOperationException("Metal shader compilation failed: " + error?.LocalizedDescription);
-            }
-
-            using IMTLFunction? vertexFunction = library.CreateFunction("vertex_main");
-            using IMTLFunction? fragmentFunction = library.CreateFunction("fragment_main");
+            using MetalFunction? vertexFunction = batchLibrary.CreateFunction("vertex_main");
+            using MetalFunction? fragmentFunction = batchLibrary.CreateFunction("fragment_main");
             if (vertexFunction == null || fragmentFunction == null)
             {
                 throw new InvalidOperationException("Metal failed to resolve shader entry points.");
@@ -1020,7 +1012,7 @@ namespace WindEngine.Graphics.Metal
                 RasterSampleCount = samples
             };
             ConfigureColorAttachment(descriptor.ColorAttachments[0], blend, drawMode);
-            IMTLRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
+            MetalRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
             if (pipeline == null)
             {
                 throw new InvalidOperationException("Metal pipeline creation failed: " + error?.LocalizedDescription);
@@ -1051,10 +1043,10 @@ namespace WindEngine.Graphics.Metal
             }
         }
 
-        private IMTLRenderPipelineState? GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
+        private MetalRenderPipelineState? GetRenderEffectPipeline(RenderEffectPass pass, DrawMode drawMode)
         {
             var key = (pass.Program, drawMode, currentContext.TargetCount, CurrentSampleCount);
-            if (this.renderEffectPipelines.TryGetValue(key, out IMTLRenderPipelineState? cached))
+            if (this.renderEffectPipelines.TryGetValue(key, out MetalRenderPipelineState? cached))
             {
                 return cached;
             }
@@ -1069,21 +1061,10 @@ namespace WindEngine.Graphics.Metal
             try
             {
                 NSError? error;
-                using MTLCompileOptions options = new();
-                using IMTLLibrary? vertexLibrary = this.device.CreateLibrary(PrepareRenderEffectVertexShaderSource(vertexShader.GetSourceText()), options, out error);
-                if (vertexLibrary == null)
-                {
-                    throw new InvalidOperationException("Metal vertex shader compilation failed: " + error?.LocalizedDescription);
-                }
-
-                using IMTLLibrary? pixelLibrary = this.device.CreateLibrary(pixelShader.GetSourceText(), options, out error);
-                if (pixelLibrary == null)
-                {
-                    throw new InvalidOperationException("Metal fragment shader compilation failed: " + error?.LocalizedDescription);
-                }
-
-                using IMTLFunction? vertexFunction = vertexLibrary.CreateFunction(vertexShader.EntryPoint);
-                using IMTLFunction? fragmentFunction = pixelLibrary.CreateFunction(pixelShader.EntryPoint);
+                using var vertexLibrary = CompileShader(PrepareRenderEffectVertexShaderSource(vertexShader.GetSourceText()), "vertex");
+                using var pixelLibrary = CompileShader(pixelShader.GetSourceText(), "fragment");
+                using MetalFunction? vertexFunction = vertexLibrary.CreateFunction(vertexShader.EntryPoint);
+                using MetalFunction? fragmentFunction = pixelLibrary.CreateFunction(pixelShader.EntryPoint);
                 if (vertexFunction == null || fragmentFunction == null)
                 {
                     throw new InvalidOperationException("Metal failed to resolve render-effect shader entry points.");
@@ -1109,7 +1090,7 @@ namespace WindEngine.Graphics.Metal
                     RasterSampleCount = CurrentSampleCount
                 };
                 for (int i = 0; i < currentContext.TargetCount; i++) ConfigureColorAttachment(descriptor.ColorAttachments[i], true, drawMode);
-                IMTLRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
+                MetalRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
                 if (pipeline == null)
                 {
                     throw new InvalidOperationException("Metal render-effect pipeline creation failed: " + error?.LocalizedDescription);
@@ -1135,7 +1116,7 @@ namespace WindEngine.Graphics.Metal
             return Regex.Replace(source, @"\[\[buffer\((\d+)\)\]\]", match => $"[[buffer({int.Parse(match.Groups[1].Value) + 1})]]", RegexOptions.CultureInvariant);
         }
 
-        private IMTLSamplerState CreateSamplerState(MTLSamplerAddressMode addressMode = MTLSamplerAddressMode.ClampToEdge)
+        private MetalSamplerState CreateSamplerState(MTLSamplerAddressMode addressMode = MTLSamplerAddressMode.ClampToEdge)
         {
             using MTLSamplerDescriptor descriptor = new()
             {
@@ -1276,7 +1257,7 @@ namespace WindEngine.Graphics.Metal
                 drawIndexCount = checked(drawVertexCount / 4 * 6);
             }
 
-            IMTLRenderPipelineState? effectPipeline = !this.currentReplace && this.activeRenderEffectPass != null && this.currentContext == this.activeRenderEffectContext
+            MetalRenderPipelineState? effectPipeline = !this.currentReplace && this.activeRenderEffectPass != null && this.currentContext == this.activeRenderEffectContext
                 ? GetRenderEffectPipeline(this.activeRenderEffectPass, (DrawMode)this.currentDrawMode)
                 : null;
             EnsurePendingDrawCommandCapacity();
@@ -1336,7 +1317,7 @@ namespace WindEngine.Graphics.Metal
             }
 
             int uploadByteCount = checked(this.vertexCount * sizeof(MetalVertex));
-            IMTLBuffer buffer = AllocateVertexUploadBuffer(uploadByteCount, out UIntPtr uploadOffset);
+            MetalBuffer buffer = AllocateVertexUploadBuffer(uploadByteCount, out UIntPtr uploadOffset);
             fixed (MetalVertex* source = this.vertices)
             {
                 byte* destination = ((byte*)buffer.Contents) + (int)uploadOffset;
@@ -1389,7 +1370,7 @@ namespace WindEngine.Graphics.Metal
             DrawPendingGeometry(command);
         }
 
-        private IMTLRenderPipelineState GetBlendPipeline(int drawMode)
+        private MetalRenderPipelineState GetBlendPipeline(int drawMode)
         {
             return (DrawMode)drawMode switch
             {
@@ -1468,8 +1449,7 @@ namespace WindEngine.Graphics.Metal
         private void BeginVertexUploadFrame()
         {
             int nextFrameIndex = (this.lastVertexUploadFrameIndex + 1) % VertexUploadFrameCount;
-            this.vertexUploadFrameReady[nextFrameIndex].Wait();
-            this.vertexUploadFrameReady[nextFrameIndex].Reset();
+            RetireFrame(nextFrameIndex);
             this.lastVertexUploadFrameIndex = nextFrameIndex;
             ++vertexUploadGeneration;
             this.vertexUploadFrameIndex = nextFrameIndex;
@@ -1477,23 +1457,18 @@ namespace WindEngine.Graphics.Metal
             this.vertexUploadOffset = 0;
         }
 
-        private void ReleaseUnsubmittedVertexUploadFrame()
-        {
-            if (this.vertexUploadFrameIndex < 0)
-            {
-                return;
-            }
+        private void ReleaseUnsubmittedVertexUploadFrame() => vertexUploadFrameIndex = -1;
 
-            this.vertexUploadFrameReady[this.vertexUploadFrameIndex].Set();
-            this.vertexUploadFrameIndex = -1;
+        private void RetireFrame(int index)
+        {
+            using var commands = inFlight[index];
+            inFlight[index] = null;
+            commands?.WaitUntilCompleted();
         }
 
         private void WaitForVertexUploadFrames()
         {
-            foreach (ManualResetEventSlim frameReady in this.vertexUploadFrameReady)
-            {
-                frameReady.Wait();
-            }
+            for (int i = 0; i < inFlight.Length; i++) RetireFrame(i);
         }
 
         private void BeginFrameStats()
@@ -1599,7 +1574,7 @@ namespace WindEngine.Graphics.Metal
             return $"{bytes} B";
         }
 
-        private IMTLBuffer AllocateVertexUploadBuffer(int byteCount, out UIntPtr bufferOffset)
+        private MetalBuffer AllocateVertexUploadBuffer(int byteCount, out UIntPtr bufferOffset)
         {
             if (byteCount <= 0)
             {
@@ -1612,7 +1587,7 @@ namespace WindEngine.Graphics.Metal
             }
 
             int alignedByteCount = Align(byteCount, VertexUploadAlignment);
-            List<IMTLBuffer> frameBuffers = this.vertexUploadBuffers[this.vertexUploadFrameIndex];
+            List<MetalBuffer> frameBuffers = this.vertexUploadBuffers[this.vertexUploadFrameIndex];
             while (true)
             {
                 if (this.vertexUploadBufferIndex >= frameBuffers.Count)
@@ -1622,7 +1597,7 @@ namespace WindEngine.Graphics.Metal
                     RecordUploadBufferAllocation(bufferByteCount, false);
                 }
 
-                IMTLBuffer buffer = frameBuffers[this.vertexUploadBufferIndex];
+                MetalBuffer buffer = frameBuffers[this.vertexUploadBufferIndex];
                 int bufferLength = checked((int)buffer.Length);
                 if (bufferLength < byteCount)
                 {
@@ -1669,9 +1644,9 @@ namespace WindEngine.Graphics.Metal
             }
         }
 
-        private IMTLBuffer CreateVertexUploadBuffer(int byteCount)
+        private MetalBuffer CreateVertexUploadBuffer(int byteCount)
         {
-            IMTLBuffer? buffer = this.device.CreateBuffer((nuint)byteCount, MTLResourceOptions.CpuCacheModeWriteCombined | MTLResourceOptions.StorageModeShared);
+            MetalBuffer? buffer = this.device.CreateBuffer((nuint)byteCount, MTLResourceOptions.CpuCacheModeWriteCombined | MTLResourceOptions.StorageModeShared);
             if (buffer == null)
             {
                 throw new InvalidOperationException("Metal failed to create a vertex upload buffer.");
@@ -1680,7 +1655,7 @@ namespace WindEngine.Graphics.Metal
             return buffer;
         }
 
-        private IMTLBuffer CreateQuadIndexBuffer()
+        private MetalBuffer CreateQuadIndexBuffer()
         {
             ushort[] quadIndices = new ushort[MaxVertices / 4 * 6];
             for (int quad = 0; quad < MaxVertices / 4; quad++)
@@ -1696,7 +1671,7 @@ namespace WindEngine.Graphics.Metal
             }
 
             int byteCount = checked(quadIndices.Length * sizeof(ushort));
-            IMTLBuffer buffer = this.device.CreateBuffer((nuint)byteCount, MTLResourceOptions.StorageModeShared) ?? throw new InvalidOperationException("Metal failed to create the static quad index buffer.");
+            MetalBuffer buffer = this.device.CreateBuffer((nuint)byteCount, MTLResourceOptions.StorageModeShared) ?? throw new InvalidOperationException("Metal failed to create the static quad index buffer.");
             fixed (ushort* source = quadIndices)
             {
                 System.Buffer.MemoryCopy(source, (void*)buffer.Contents, byteCount, byteCount);
@@ -1733,15 +1708,15 @@ namespace WindEngine.Graphics.Metal
             }
 
             this.drawableAcquireAttempted = true;
-            if (this.drawableView == null)
+            if (this.drawableView == 0)
             {
                 return;
             }
 
             long drawableStartTimestamp = this.timingCollector == null ? 0 : Stopwatch.GetTimestamp();
-            this.drawable = this.drawableView.CurrentDrawable;
+            this.drawable = MetalDrawable.Acquire(drawableView, drawableFromLayer);
             this.drawableAcquireMilliseconds = this.timingCollector == null ? 0.0 : GetElapsedMilliseconds(drawableStartTimestamp, Stopwatch.GetTimestamp());
-            this.drawableTexture = (this.drawable as ICAMetalDrawable)?.Texture;
+            this.drawableTexture = this.drawable?.Texture;
             if (this.drawable != null)
             {
                 EnsureCommandBuffer();
@@ -1753,14 +1728,14 @@ namespace WindEngine.Graphics.Metal
             this.commandBuffer ??= this.commandQueue.CommandBuffer();
         }
 
-        private IMTLRenderCommandEncoder? CreateEncoder(MTLRenderPassDescriptor descriptor)
+        private MetalRenderCommandEncoder? CreateEncoder(MTLRenderPassDescriptor descriptor)
         {
             if (this.commandBuffer == null)
             {
                 return null;
             }
 
-            IMTLRenderCommandEncoder? created = this.commandBuffer.CreateRenderCommandEncoder(descriptor);
+            MetalRenderCommandEncoder? created = this.commandBuffer.CreateRenderCommandEncoder(descriptor);
             if (created != null)
             {
                 InvalidateEncoderState();
@@ -1778,7 +1753,7 @@ namespace WindEngine.Graphics.Metal
         private void EndEncoder()
         {
             meshPass = false;
-            IMTLRenderCommandEncoder? endingEncoder = this.encoder;
+            MetalRenderCommandEncoder? endingEncoder = this.encoder;
             this.encoder = null;
             if (endingEncoder == null)
             {
@@ -1812,7 +1787,7 @@ namespace WindEngine.Graphics.Metal
             }
         }
 
-        private void ApplyPipelineState(IMTLRenderPipelineState pipelineState)
+        private void ApplyPipelineState(MetalRenderPipelineState pipelineState)
         {
             if (this.encoder == null)
             {
@@ -1837,7 +1812,7 @@ namespace WindEngine.Graphics.Metal
             }
         }
 
-        private void ApplyFragmentTexture(IMTLTexture texture)
+        private void ApplyFragmentTexture(MetalNativeTexture texture)
         {
             if (this.encoder == null)
             {
@@ -1862,7 +1837,7 @@ namespace WindEngine.Graphics.Metal
             }
         }
 
-        private void ApplyFragmentSampler(IMTLSamplerState sampler)
+        private void ApplyFragmentSampler(MetalSamplerState sampler)
         {
             if (this.encoder == null)
             {
@@ -1887,7 +1862,7 @@ namespace WindEngine.Graphics.Metal
             }
         }
 
-        private void SetVertexBuffer(IMTLBuffer buffer, UIntPtr offset)
+        private void SetVertexBuffer(MetalBuffer buffer, UIntPtr offset)
         {
             if (this.encoder == null)
             {
@@ -1899,6 +1874,13 @@ namespace WindEngine.Graphics.Metal
             {
                 this.frameStats.VertexBufferSets++;
             }
+        }
+
+        private MetalBuffer UploadConstants(nint bytes, int count, out nuint offset)
+        {
+            var buffer = AllocateVertexUploadBuffer(count, out offset);
+            new ReadOnlySpan<byte>((void*)bytes, count).CopyTo(new Span<byte>((byte*)buffer.Contents + offset, count));
+            return buffer;
         }
 
         private void SetVertexBytes(IntPtr bytes, int byteCount, int index)
@@ -1918,7 +1900,13 @@ namespace WindEngine.Graphics.Metal
                 return;
             }
 
-            this.encoder.SetVertexBytes(bytes, (UIntPtr)byteCount, (UIntPtr)index);
+            if (features.InlineBytes && byteCount <= 4096)
+                encoder.SetVertexBytes(bytes, (nuint)byteCount, (nuint)index);
+            else
+            {
+                var buffer = UploadConstants(bytes, byteCount, out var offset);
+                encoder.SetVertexBuffer(buffer, offset, (nuint)index);
+            }
             if (this.frameStatsInterval > 0)
             {
                 this.frameStats.VertexBytesCalls++;
@@ -1942,7 +1930,13 @@ namespace WindEngine.Graphics.Metal
                 return;
             }
 
-            this.encoder.SetFragmentBytes(bytes, (UIntPtr)byteCount, (UIntPtr)index);
+            if (features.InlineBytes && byteCount <= 4096)
+                encoder.SetFragmentBytes(bytes, (nuint)byteCount, (nuint)index);
+            else
+            {
+                var buffer = UploadConstants(bytes, byteCount, out var offset);
+                encoder.SetFragmentBuffer(buffer, offset, (nuint)index);
+            }
             if (this.frameStatsInterval > 0)
             {
                 this.frameStats.FragmentBytesCalls++;
@@ -1986,7 +1980,7 @@ namespace WindEngine.Graphics.Metal
                 EnsureCommandBuffer();
             }
 
-            MTLRenderPassDescriptor descriptor = MTLRenderPassDescriptor.CreateRenderPassDescriptor();
+            MTLRenderPassDescriptor descriptor = new MTLRenderPassDescriptor(features.UseMetal4);
             MTLRenderPassColorAttachmentDescriptor attachment = descriptor.ColorAttachments[0];
             attachment.Texture = IsScreenTarget ? this.drawableTexture : GetTexture(this.currentContext.Image).Texture;
             attachment.LoadAction = IsScreenTarget && this.screenPassHasLoaded ? MTLLoadAction.Load : requestedLoadAction;
@@ -2117,23 +2111,14 @@ namespace WindEngine.Graphics.Metal
             return Math.Clamp(value, 0, 255) / 255f;
         }
 
-        private static MTLStorageMode GetTextureStorageMode(bool renderTarget)
+        private MTLStorageMode GetTextureStorageMode(bool renderTarget)
         {
             if (renderTarget)
             {
                 return MTLStorageMode.Private;
             }
 
-#if !VISIONOS
-            if (OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst())
-            {
-                // Apple MTLResource.h 允许 Mac Catalyst 13.0+；Intel 独显需要 Managed 纹理存储。
-#pragma warning disable CA1416
-                return MTLStorageMode.Managed;
-#pragma warning restore CA1416
-            }
-
-#endif
+            if (device.IsMac && !device.UnifiedMemory) return MTLStorageMode.Managed;
             return MTLStorageMode.Shared;
         }
 
@@ -2200,9 +2185,9 @@ namespace WindEngine.Graphics.Metal
             this.drawable?.Dispose();
             this.drawable = null;
             WaitForVertexUploadFrames();
-            foreach (List<IMTLBuffer> frameBuffers in this.vertexUploadBuffers)
+            foreach (List<MetalBuffer> frameBuffers in this.vertexUploadBuffers)
             {
-                foreach (IMTLBuffer buffer in frameBuffers)
+                foreach (MetalBuffer buffer in frameBuffers)
                 {
                     buffer.Dispose();
                 }
@@ -2210,23 +2195,31 @@ namespace WindEngine.Graphics.Metal
                 frameBuffers.Clear();
             }
 
-            this.quadIndexBuffer.Dispose();
+            ReleaseDeviceResources();
+        }
+
+        private void ReleaseDeviceResources()
+        {
+            this.quadIndexBuffer?.Dispose();
             DisposeMeshResources();
-            this.samplerState.Dispose();
+            this.samplerState?.Dispose();
             foreach (var pipeline in this.multisampleBatchPipelines.Values) pipeline.Dispose();
             this.multisampleBatchPipelines.Clear();
-            foreach (IMTLRenderPipelineState pipeline in this.renderEffectPipelines.Values)
+            foreach (MetalRenderPipelineState pipeline in this.renderEffectPipelines.Values)
             {
                 pipeline.Dispose();
             }
 
             this.renderEffectPipelines.Clear();
-            this.sourceAlphaDestinationAlphaPipeline.Dispose();
-            this.screenPipeline.Dispose();
-            this.multiplyPipeline.Dispose();
-            this.blendPipeline.Dispose();
-            this.replacePipeline.Dispose();
-            this.commandQueue.Dispose();
+            this.sourceAlphaDestinationAlphaPipeline?.Dispose();
+            this.screenPipeline?.Dispose();
+            this.multiplyPipeline?.Dispose();
+            this.blendPipeline?.Dispose();
+            this.replacePipeline?.Dispose();
+            batchLibrary?.Dispose();
+            compileOptions?.Dispose();
+            this.commandQueue?.Dispose();
+            device.Dispose();
         }
 
         private const string ShaderSource = """
@@ -2276,7 +2269,7 @@ namespace WindEngine.Graphics.Metal
         private readonly record struct TextureRegion(float OffsetX, float OffsetY, float ScaleX, float ScaleY, float TexelX, float TexelY, float FlipY);
         private struct PendingDrawCommand
         {
-            public IMTLRenderPipelineState? RenderEffectPipeline;
+            public MetalRenderPipelineState? RenderEffectPipeline;
             public Image[]? Textures;
             public int RenderEffectParameterSnapshotIndex;
             public int FirstVertex;
@@ -2366,7 +2359,7 @@ namespace WindEngine.Graphics.Metal
 
         internal sealed class MetalTexture : ITextureResource
         {
-            public MetalTexture(IMTLTexture texture, int width, int height, MTLPixelFormat pixelFormat, bool isRenderTarget)
+            public MetalTexture(MetalNativeTexture texture, int width, int height, MTLPixelFormat pixelFormat, bool isRenderTarget)
             {
                 Texture = texture ?? throw new ArgumentNullException(nameof(texture));
                 Width = width;
@@ -2375,14 +2368,14 @@ namespace WindEngine.Graphics.Metal
                 IsRenderTarget = isRenderTarget;
             }
 
-            public IMTLTexture Texture { get; private set; }
+            public MetalNativeTexture Texture { get; private set; }
             public int Width { get; }
             public int Height { get; }
             public MTLPixelFormat PixelFormat { get; }
             public bool IsRenderTarget { get; }
             public bool IsStorage { get; init; }
-            public IMTLTexture? MeshDepth;
-            public IMTLTexture? MultisampleColor;
+            public MetalNativeTexture? MeshDepth;
+            public MetalNativeTexture? MultisampleColor;
             public bool IsDisposed => Texture == null;
 
             public void Dispose()

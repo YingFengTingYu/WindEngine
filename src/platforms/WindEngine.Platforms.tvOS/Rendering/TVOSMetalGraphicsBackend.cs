@@ -27,7 +27,7 @@ namespace WindEngine.Platforms.tvOS
                 Paused = true,
                 UserInteractionEnabled = true
             };
-            graphicsDriver = new MetalGraphicsDriver(app, device);
+            graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.TvOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR);
             renderer = new TVOSMetalFrameRenderer(app);
             view.Delegate = renderer;
         }
@@ -46,7 +46,7 @@ namespace WindEngine.Platforms.tvOS
 
         public void BeginFrame()
         {
-            graphicsDriver.BeginDrawableFrame(view);
+            graphicsDriver.BeginDrawableFrame((nint)view.Handle);
         }
 
         public void Present()

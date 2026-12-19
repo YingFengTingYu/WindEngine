@@ -1,5 +1,5 @@
 using WindEngine.Input;
-#if MACOS || IOS
+#if MACOS || IOS || METAL
 using WindEngine.Graphics.Metal;
 #else
 using WindEngine.Graphics.Direct3D10;
@@ -10,14 +10,12 @@ using WindEngine.Graphics.Direct3D9;
 #endif
 using WindEngine.Graphics.Rendering;
 using WindEngine;
-#if MACOS || IOS
-using Metal;
-#else
+#if !MACOS && !IOS && !METAL
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 #endif
 
-#if MACOS || IOS
+#if MACOS || IOS || METAL
 internal sealed class GraphicsHost : IMetalGraphicsHost, IDisposable
 #else
 internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
@@ -30,15 +28,18 @@ internal sealed class GraphicsHost : IGraphicsDriverHost, IDisposable
     public void SetFullScreen(bool fullScreen) { }
     public void ToggleFullScreen() { }
 
-#if MACOS || IOS
+#if MACOS || IOS || METAL
     public int DrawableWidth => DisplayWidth;
     public int DrawableHeight => DisplayHeight;
     public void InvokeOnMainThread(Action action) => action();
     public T InvokeOnMainThread<T>(Func<T> action) => action();
     public void SetSystemCursor(MouseCursorType cursorType) { }
     public void SetCursorRgba(byte[] rgba, int width, int height, int hotSpotX, int hotSpotY) { }
-    public IGraphicsDriver CreateDriver() => new MetalGraphicsDriver(this,
-        MTLDevice.SystemDefault ?? throw new NotSupportedException("A Metal device is required."));
+#if IOS
+    public IGraphicsDriver CreateDriver() => MetalGraphicsDriver.CreateDefault(this, MetalPlatform.IOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR);
+#else
+    public IGraphicsDriver CreateDriver() => MetalGraphicsDriver.CreateDefault(this, MetalPlatform.MacOS);
+#endif
     public void Dispose() { }
 #else
     public GraphicsHost()

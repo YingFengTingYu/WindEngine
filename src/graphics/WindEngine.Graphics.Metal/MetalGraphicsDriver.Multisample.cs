@@ -1,26 +1,23 @@
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using Foundation;
-using global::Metal;
 
 namespace WindEngine.Graphics.Metal;
 
 public unsafe sealed partial class MetalGraphicsDriver
 {
-    private readonly Dictionary<(bool Replace, DrawMode Mode), IMTLRenderPipelineState> multisampleBatchPipelines = new();
+    private readonly Dictionary<(bool Replace, DrawMode Mode), MetalRenderPipelineState> multisampleBatchPipelines = new();
     private MetalTexture? multisampleTarget;
     private nuint CurrentSampleCount => multisampleTarget != null ? IMultisampleRenderTargetDriver.SampleCount : 1u;
 
     DeviceImage IMultisampleRenderTargetDriver.TryCreateMultisampleRenderTarget(int width, int height) =>
-        (NSThread.IsMain ? TryCreateMultisampleRenderTarget(width, height)
+        (ObjC.IsMainThread ? TryCreateMultisampleRenderTarget(width, height)
             : InvokeOnMainThread(() => TryCreateMultisampleRenderTarget(width, height)))!;
 
     private DeviceImage? TryCreateMultisampleRenderTarget(int width, int height)
     {
         const int samples = IMultisampleRenderTargetDriver.SampleCount;
-        if (!SupportsApple3OrMac2 ||
-            !this.device.SupportsTextureSampleCount(samples))
+        if (!features.Msaa4x)
             return null;
 
         MetalTexture? target = TryCreateNativeTexture(width, height, true, MTLPixelFormat.BGRA8Unorm);
@@ -47,7 +44,7 @@ public unsafe sealed partial class MetalGraphicsDriver
         }
     }
 
-    private IMTLRenderPipelineState GetMultisampleBatchPipeline(bool replace, int drawMode)
+    private MetalRenderPipelineState GetMultisampleBatchPipeline(bool replace, int drawMode)
     {
         DrawMode blendMode = (DrawMode)drawMode switch
         {

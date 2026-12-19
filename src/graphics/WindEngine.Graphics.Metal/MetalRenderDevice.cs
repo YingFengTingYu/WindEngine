@@ -18,11 +18,14 @@ namespace WindEngine.Graphics.Metal
         public override bool SupportsRenderEffects => this.driver.SupportsRenderEffects;
         internal override bool UsesNativeIntegerConstants => true;
         public override string RenderEffectBackend => "metal";
-        public override uint RenderEffectApiVersion => 200;
+        public override uint RenderEffectApiVersion => driver.ShaderApiVersion;
 
         protected override int ScoreRenderEffectShader(WindFxShader shader, WindFxShaderStage stage)
         {
-            return base.ScoreRenderEffectShader(shader, stage);
+            int score = base.ScoreRenderEffectShader(shader, stage);
+            if (score < 0 || shader.CodeKind != WindFxShaderCodeKind.Source ||
+                !string.Equals(shader.Format, "msl", StringComparison.OrdinalIgnoreCase)) return -1;
+            return score + (int)shader.MinimumApiVersion;
         }
 
         internal override bool CanBindRenderEffectPass(RenderEffectPass pass)

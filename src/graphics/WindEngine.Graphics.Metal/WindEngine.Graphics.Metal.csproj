@@ -1,17 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFrameworks>net10.0-macos;net10.0-ios;net10.0-tvos;net10.0-maccatalyst</TargetFrameworks>
-        <!-- A standalone visionOS SDK has no macOS/iOS workloads. Keep the other
-             Metal targets available in SDKs which also carry the Apple workloads. -->
-        <_WindHasAppleSdk Condition="'$(NativeAOTVisionOSTargetFramework)' != '' and Exists('$(NetCoreRoot)packs')">$([System.IO.Directory]::GetDirectories('$(NetCoreRoot)packs', 'Microsoft.macOS.Sdk.*').Length)</_WindHasAppleSdk>
-        <TargetFrameworks Condition="'$(NativeAOTVisionOSTargetFramework)' != '' and '$(_WindHasAppleSdk)' == '0'">$(NativeAOTVisionOSTargetFramework)</TargetFrameworks>
-        <TargetFrameworks Condition="'$(NativeAOTVisionOSTargetFramework)' != '' and '$(_WindHasAppleSdk)' != '0'">$(TargetFrameworks);$(NativeAOTVisionOSTargetFramework)</TargetFrameworks>
-        <TargetFrameworks Condition="'$(WindEngineMacOSPublish)' == 'true'">net10.0-macos</TargetFrameworks>
-        <TargetFrameworks Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('ios'))">net10.0-ios</TargetFrameworks>
-        <TargetFrameworks Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('tvos'))">net10.0-tvos</TargetFrameworks>
-        <TargetFrameworks Condition="'$(WindEngineMacCatalystPublish)' == 'true' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('maccatalyst'))">net10.0-maccatalyst</TargetFrameworks>
-        <TargetFrameworks Condition="'$(NativeAOTVisionOSTargetFramework)' != '' and ($(RuntimeIdentifier.StartsWith('visionos')) or '$(WindEngineVisionOSPublish)' == 'true')">$(NativeAOTVisionOSTargetFramework)</TargetFrameworks>
-        <TargetFrameworks Condition="'$(WindEngineAppleTarget)' != ''">$(WindEngineAppleTarget)</TargetFrameworks>
+        <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

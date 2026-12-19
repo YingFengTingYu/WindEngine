@@ -10,7 +10,16 @@ using WindEngine.Resources;
 
 var effectDirectory = args.FirstOrDefault(a => a.StartsWith("--effects="))?["--effects=".Length..];
 bool msaa = args.Contains("--msaa") || args.Contains("--msaa-fallback");
+#if MACOS || IOS || METAL
+if (args.Contains("--legacy"))
+{
+    using var metalHost = new GraphicsHost();
+    MetalLegacyReadback.Run(metalHost, RunChecks);
+    return;
+}
+#else
 if (args.Contains("--legacy")) Environment.SetEnvironmentVariable("WINDENGINE_GL_FIXED_FUNCTION", "1");
+#endif
 Action<RenderContext> checks = args.Contains("--memory") ? MemoryReadback.Run : args.Contains("--textures") ? TextureReadback.Run
     : args.Contains("--legacy") ? LegacyReadback.Run : msaa ? context => MultisampleReadback.Run(context, args.Contains("--msaa-fallback"))
     : args.Contains("--fonts") ? FontReadback.Run : args.Contains("--compute") ? context => ComputeReadback.Run(context, effectDirectory) : RunChecks;
@@ -33,7 +42,7 @@ using var host = new WindEngine.Platforms.visionOS.VisionOSHost(
         args.Contains("--services") ? new VisionServicesProbe(services) : new ProbeApp(services, checks),
     new(EnableAudio: args.Contains("--services")));
 Environment.ExitCode = host.Run();
-#elif !MACOS && !IOS
+#elif !MACOS && !IOS && !METAL
 string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");
 if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
 {
@@ -69,7 +78,7 @@ if (requestedApi is "OpenGL" or "Vulkan" || (requestedApi is "Direct3D8" or "Dir
     return;
 }
 #endif
-#if WINDOWS || MACOS || IOS
+#if WINDOWS || MACOS || IOS || METAL
 using var host = new GraphicsHost();
 using var standalone = new RenderContext(host.CreateDriver());
 #if WINDOWS
@@ -92,6 +101,11 @@ void RunChecks(RenderContext context)
     }
     var driver = context.GraphicsDriver;
     var caps = context.Capabilities;
+#if MACOS || IOS || METAL || VISIONOS
+    var metal = (WindEngine.Graphics.Metal.MetalGraphicsDriver)driver;
+    Console.WriteLine($"Metal command queue {(metal.UsesMetal4 ? "4" : "classic")}, MSL {metal.ShaderApiVersion}");
+    if (!caps.Device.Supports(GraphicsFeature.ComputeShader)) throw new Exception("Missing Metal device compute capability.");
+#endif
     var formats = caps.GetTextureFormats(32, 32);
     if (!caps.Pipeline.RenderEffects || !caps.QueryTexture(56, 8, TextureUsage.RenderTarget).Available ||
         !formats.Any(f => !f.Compressed && f.SourceEncoding == "rgba8888") ||
@@ -242,6 +256,8 @@ void RunChecks(RenderContext context)
     RunMeshChecks(context);
 #if SDL3
     CheckSkinning(context);
+#elif MACOS || IOS || METAL || VISIONOS
+    if (context.Capabilities.Mesh.Skinning == FeatureSupport.Native) CheckSkinning(context);
 #elif WINDOWS
     if (context.RenderDevice.RenderEffectBackend is "d3d10" or "d3d11" or "d3d12" &&
         context.Capabilities.Mesh.Skinning == FeatureSupport.Native)
@@ -249,7 +265,7 @@ void RunChecks(RenderContext context)
 #endif
 }
 
-#if SDL3 || WINDOWS
+#if SDL3 || WINDOWS || MACOS || IOS || METAL || VISIONOS
 static void CheckSkinning(RenderContext context)
 {
     var device = (ISkinnedMeshDevice)context.GraphicsDriver;

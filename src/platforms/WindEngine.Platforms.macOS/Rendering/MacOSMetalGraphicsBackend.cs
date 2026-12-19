@@ -32,7 +32,7 @@ namespace WindEngine.Platforms.macOS
             };
             view.DrawableSizeProvider = () => metalView.DrawableSize;
             view.AddSubview(metalView);
-            graphicsDriver = new MetalGraphicsDriver(app, device);
+            graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle);
             renderer = new MetalFrameRenderer(app);
             metalView.Delegate = renderer;
         }
@@ -52,7 +52,7 @@ namespace WindEngine.Platforms.macOS
 
         public void BeginFrame()
         {
-            graphicsDriver.BeginDrawableFrame(metalView);
+            graphicsDriver.BeginDrawableFrame((nint)metalView.Handle);
         }
 
         public void Present()

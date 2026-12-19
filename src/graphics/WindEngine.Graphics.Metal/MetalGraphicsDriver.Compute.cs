@@ -1,14 +1,12 @@
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-using Foundation;
-using global::Metal;
 
 namespace WindEngine.Graphics.Metal;
 
 public unsafe sealed partial class MetalGraphicsDriver
 {
-    private readonly MetalComputeDevice computeDevice;
-    public ComputeDevice ComputeDevice => disposed ? null! : computeDevice;
+    private readonly MetalComputeDevice? computeDevice;
+    public ComputeDevice? ComputeDevice => disposed ? null : computeDevice;
 
     private void UploadComputeImage(MetalTexture texture, int x, int y, int width, int height, ReadOnlySpan<byte> rgba)
     {
@@ -31,10 +29,10 @@ public unsafe sealed partial class MetalGraphicsDriver
         finally { blit.EndEncoding(); }
     }
 
-    private void SubmitReadback(Action<IMTLBlitCommandEncoder> encode)
+    private void SubmitReadback(Action<MetalBlitCommandEncoder> encode)
     {
         bool resumeFrame = commandBuffer != null;
-        using IMTLCommandBuffer pending = commandBuffer ?? commandQueue.CommandBuffer()
+        using MetalCommandBuffer pending = commandBuffer ?? commandQueue.CommandBuffer()
             ?? throw new InvalidOperationException("Metal could not create a readback command buffer.");
         commandBuffer = null;
         try
@@ -46,8 +44,6 @@ public unsafe sealed partial class MetalGraphicsDriver
 
             pending.Commit();
             pending.WaitUntilCompleted();
-            if (pending.Status == MTLCommandBufferStatus.Error)
-                throw new InvalidOperationException($"Metal readback failed: {pending.Error?.LocalizedDescription}");
         }
         finally
         {
@@ -57,16 +53,16 @@ public unsafe sealed partial class MetalGraphicsDriver
         }
     }
 
-    private sealed class MetalComputeDevice(MetalGraphicsDriver driver) : ComputeDevice(driver, "metal", "msl", 200, GetLimits(driver.device))
+    private sealed class MetalComputeDevice(MetalGraphicsDriver driver) : ComputeDevice(driver, "metal", "msl", driver.ShaderApiVersion, GetLimits(driver.device))
     {
-        private static ComputeLimits GetLimits(IMTLDevice device)
+        private static ComputeLimits GetLimits(MetalDevice device)
         {
             var size = device.MaxThreadsPerThreadgroup;
             return new(new((uint)size.Width, (uint)size.Height, (uint)size.Depth), (uint)size.Width,
                 new(uint.MaxValue, uint.MaxValue, uint.MaxValue));
         }
 
-        internal override bool IsRenderThread => NSThread.IsMain;
+        internal override bool IsRenderThread => ObjC.IsMainThread;
         internal override bool SupportsStorageImagesCore => true;
 
         internal override DeviceImage CreateStorageImageCore(int width, int height)
@@ -100,9 +96,7 @@ public unsafe sealed partial class MetalGraphicsDriver
                     !occupied.Add((image, parameter.Binding)))
                     throw new NotSupportedException($"Invalid Metal compute slot for '{parameter.Name}'.");
             }
-            using var options = new MTLCompileOptions();
-            using var library = driver.device.CreateLibrary(shader.GetSourceText(), options, out var libraryError)
-                ?? throw new InvalidOperationException($"Metal compute shader compilation failed: {libraryError?.LocalizedDescription}");
+            using var library = driver.CompileShader(shader.GetSourceText(), "compute");
             using var function = library.CreateFunction(shader.EntryPoint)
                 ?? throw new InvalidOperationException($"Metal compute entry '{shader.EntryPoint}' was not found.");
             var pipeline = driver.device.CreateComputePipelineState(function, out var pipelineError)
@@ -123,7 +117,7 @@ public unsafe sealed partial class MetalGraphicsDriver
             return (buffer, buffer.Dispose);
         }
 
-        private IMTLBuffer AllocateBuffer(int size, MTLResourceOptions options) => driver.device.CreateBuffer((nuint)size, options)
+        private MetalBuffer AllocateBuffer(int size, MTLResourceOptions options) => driver.device.CreateBuffer((nuint)size, options)
             ?? throw new InvalidOperationException("Metal could not allocate a compute buffer.");
 
         internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null!, null!);
@@ -135,7 +129,7 @@ public unsafe sealed partial class MetalGraphicsDriver
             driver.EndEncoder();
         }
 
-        private IMTLCommandBuffer BeginCommands()
+        private MetalCommandBuffer BeginCommands()
         {
             FinishDraws();
             driver.EnsureCommandBuffer();
@@ -148,7 +142,7 @@ public unsafe sealed partial class MetalGraphicsDriver
             using var upload = AllocateBuffer(data.Length, MTLResourceOptions.StorageModeShared);
             data.CopyTo(new Span<byte>((void*)upload.Contents, data.Length));
             using var blit = commands.BlitCommandEncoder ?? throw new InvalidOperationException("Metal could not create an upload encoder.");
-            try { blit.CopyFromBuffer(upload, 0, (IMTLBuffer)buffer.Native, 0, (nuint)data.Length); }
+            try { blit.CopyFromBuffer(upload, 0, (MetalBuffer)buffer.Native, 0, (nuint)data.Length); }
             finally { blit.EndEncoding(); }
         }
 
@@ -156,7 +150,7 @@ public unsafe sealed partial class MetalGraphicsDriver
         {
             FinishDraws();
             using var readback = AllocateBuffer(destination.Length, MTLResourceOptions.StorageModeShared);
-            driver.SubmitReadback(blit => blit.CopyFromBuffer((IMTLBuffer)buffer.Native, 0, readback, 0, (nuint)destination.Length));
+            driver.SubmitReadback(blit => blit.CopyFromBuffer((MetalBuffer)buffer.Native, 0, readback, 0, (nuint)destination.Length));
             new ReadOnlySpan<byte>((void*)readback.Contents, destination.Length).CopyTo(destination.Span);
             return ValueTask.CompletedTask;
         }
@@ -167,7 +161,7 @@ public unsafe sealed partial class MetalGraphicsDriver
             using var encoder = commands.ComputeCommandEncoder ?? throw new InvalidOperationException("Metal could not create a compute encoder.");
             try
             {
-                encoder.SetComputePipelineState((IMTLComputePipelineState)bindings.Pipeline.Native);
+                encoder.SetComputePipelineState((MetalComputePipelineState)bindings.Pipeline.Native);
                 for (int i = 0; i < bindings.Resources.Length; i++)
                 {
                     var resource = bindings.Resources[i];
@@ -175,7 +169,7 @@ public unsafe sealed partial class MetalGraphicsDriver
                     if (resource.Image != null)
                         encoder.SetTexture(GetStorageTexture(resource.Image).Texture, slot);
                     else
-                        encoder.SetBuffer((IMTLBuffer)resource.Buffer.Native, 0, slot);
+                        encoder.SetBuffer((MetalBuffer)resource.Buffer.Native, 0, slot);
                 }
                 var group = bindings.Pipeline.WorkgroupSize;
                 encoder.DispatchThreadgroups(new MTLSize((nint)x, (nint)y, (nint)z),

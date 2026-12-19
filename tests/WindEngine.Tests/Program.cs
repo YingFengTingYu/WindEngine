@@ -98,6 +98,11 @@ if (args is ["--spine-binary-endian"])
     Run("Spine binary floats preserve big-endian values", SpineBinaryEndianTests.Run);
     return;
 }
+if (args is ["--metal-shaders"] or ["--metal-shaders", _])
+{
+    Run("Metal shader variants respect MSL and author limits", () => MetalShaderTests.Compile(args.ElementAtOrDefault(1)));
+    return;
+}
 if (args is ["--shaders"])
 {
     RunShaderChecks();
@@ -105,6 +110,7 @@ if (args is ["--shaders"])
 }
 void RunShaderChecks()
 {
+    Run("Metal shader variants respect MSL and author limits", MetalShaderTests.Compile);
     Run("Spine shaders use optional RenderEffect resources", SpineShader);
     Run("WindFX unchanged parameters preserve batches and validate textures", EffectBatchTests.Parameters);
     Run("Spine two-color slots share single passes and preserve multi-pass order", EffectBatchTests.SpineSlots);

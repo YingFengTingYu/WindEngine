@@ -103,7 +103,7 @@ namespace WindEngine.Platforms.visionOS
             var device = view.Device ?? throw new NotSupportedException("Metal device unavailable.");
             DrawableWidth = size.Width;
             DrawableHeight = size.Height;
-            graphics = new MetalGraphicsDriver(this, device);
+            graphics = new MetalGraphicsDriver(this, (nint)device.Handle, MetalPlatform.VisionOS, global::VisionOS.Platform.IsSimulator);
             loop = new AppLoop(Wake);
             string bundle = NSBundle.MainBundle.ResourcePath ?? throw new DirectoryNotFoundException("App bundle");
             string data = DirectoryPath(NSSearchPathDirectory.NSApplicationSupportDirectory);
@@ -159,7 +159,7 @@ namespace WindEngine.Platforms.visionOS
             Notifications.Drain(payload => Application.Notifications.ReceiveActivation(payload));
             double delta = lastTime == 0 ? 1.0 / options.MaxFramesPerSecond : Math.Clamp(size.Timestamp - lastTime, 0, 0.25);
             lastTime = size.Timestamp;
-            graphics!.BeginDrawableFrame(view!);
+            graphics!.BeginDrawableFrame((nint)view!.Handle);
             Application!.Tick(TimeSpan.FromSeconds(delta));
             if (!Application.IsDisposed)
             {

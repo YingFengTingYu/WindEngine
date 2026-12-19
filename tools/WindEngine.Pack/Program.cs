@@ -223,8 +223,8 @@ namespace WindEngine.Build
                 Console.Error.WriteLine("windpack watch-player <pack.json> <game.wprofile> <output.wpack|output.wmod>");
                 Console.Error.WriteLine("windpack verify-player <archive> <game.wprofile>");
                 Console.Error.WriteLine("windpack shaders <repository> [--backend sdlgpu]");
-                Console.Error.WriteLine("windpack effect <input.windfx.json> <output.windfx> [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|sdlgpu | --deko3d-header <file>]");
-                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|sdlgpu]");
+                Console.Error.WriteLine("windpack effect <input.windfx.json> <output.windfx> [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|metal|sdlgpu | --deko3d-header <file>]");
+                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|metal|sdlgpu]");
                 return 2;
             }
 

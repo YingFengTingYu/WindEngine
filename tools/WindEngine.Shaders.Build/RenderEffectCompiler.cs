@@ -30,7 +30,7 @@ namespace WindEngine.Build
         private static byte[] CompileFileCore(string path, WindFxResourceCompiler.EffectTarget? target)
         {
             path = Path.GetFullPath(path);
-            if (target != null && OperatingSystem.IsWindows() && path.EndsWith(".windfx", StringComparison.OrdinalIgnoreCase)
+            if (target != null && (OperatingSystem.IsWindows() || target.Backend == "metal") && path.EndsWith(".windfx", StringComparison.OrdinalIgnoreCase)
                 && File.Exists(path + ".json"))
                 path += ".json";
 

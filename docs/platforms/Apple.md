@@ -129,19 +129,24 @@ dotnet msbuild Game.iOS.Legacy/Game.iOS.Legacy.csproj -restore -t:WindLegacyIOSP
 
 ## Metal 像素回归
 
-在 WindEngine 根目录运行。测试用真实 Metal 设备绘制离屏纹理并回读像素，覆盖混合、多个颜色附件、辅助纹理切换与清空、实例化网格、深度和光照。程序完成后退出。两端使用同一组断言。安装与 Xcode 匹配的 .NET 10 苹果工作负载。在同时装有多个 SDK 的 Mac 上，先用 `dotnet --version` 与 `dotnet workload list` 核对所选 SDK。
+在仓库根目录用 .NET 10 SDK 运行。以下命令在 Apple 芯片 Mac 上将纯 `net10.0` 测试程序发布成 NativeAOT 可执行文件，使用本机 GPU 离屏绘制并回读像素。先编译 Metal 专用 WindFX 资源，再分别检查系统默认路径、低版本、计算及多重采样。
 
 ```sh
-project=tests/RenderEffectBlend
-dotnet build "$project" -p:WindEngineAppleTarget=net10.0-macos -r osx-arm64
-"$project/bin/Debug/net10.0-macos/osx-arm64/RenderEffectBlend.app/Contents/MacOS/RenderEffectBlend"
+out="$PWD/artifacts/metal-probe"
+dotnet run --project tests/WindEngine.Tests -- --metal-shaders "$out/effects"
+dotnet publish tests/RenderEffectBlend -c Release -r osx-arm64 \
+  -p:WindEngineTestTarget=metal -p:WindEngineTestAot=true -o "$out/app"
+export MTL_DEBUG_LAYER=1
+"$out/app/RenderEffectBlend" --effects="$out/effects"
+"$out/app/RenderEffectBlend" --effects="$out/effects" --legacy
+"$out/app/RenderEffectBlend" --effects="$out/effects" --compute
+"$out/app/RenderEffectBlend" --msaa
 ```
 
-iOS 在一台已启动的 iPhone 模拟器上运行。以下命令不启动新设备。部署后检查控制台末尾的 Metal 像素测试结果，`simctl launch` 的成功退出仅表示应用已启动。
+可分别用 `WINDENGINE_METAL_COMMANDS=classic` 和 `WINDENGINE_METAL_COMMANDS=4` 比较支持 Metal 4 的设备上的两种提交方式。`--legacy` 检查 MSL 1.1、1.2、2.0，iOS 还检查 1.0。更多选项见 [Metal 驱动](../wiki/图形后端.md#windenginegraphicsmetal)。
+
+**iOS 模拟器。** 安装和 Xcode 匹配的 .NET 10 iOS 工作负载，启动一台 arm64 iPhone 模拟器。在仓库根目录运行以下脚本。可将模拟器 UDID 作为第一个参数传入。脚本在临时目录构建 NativeAOT，组装和签名模拟器应用，检查低版本和默认版本的像素断言。
 
 ```sh
-project=tests/RenderEffectBlend
-dotnet build "$project" -p:WindEngineAppleTarget=net10.0-ios -r iossimulator-arm64
-xcrun simctl install booted "$project/bin/Debug/net10.0-ios/iossimulator-arm64/RenderEffectBlend.app"
-xcrun simctl launch --console booted org.windengine.tests.rendereffectblend 2>&1 | grep -E 'metal API [0-9]+, [0-9]+ color targets: PASS'
+tests/RenderEffectBlend/run-metal-ios.sh
 ```

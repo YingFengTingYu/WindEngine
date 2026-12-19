@@ -28,7 +28,7 @@ namespace WindEngine.Platforms.iOS
                 Paused = true,
                 MultipleTouchEnabled = true
             };
-            graphicsDriver = new MetalGraphicsDriver(app, device);
+            graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.IOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR);
             renderer = new IOSMetalFrameRenderer(app);
             view.Delegate = renderer;
         }
@@ -47,7 +47,7 @@ namespace WindEngine.Platforms.iOS
 
         public void BeginFrame()
         {
-            graphicsDriver.BeginDrawableFrame(view);
+            graphicsDriver.BeginDrawableFrame((nint)view.Handle);
         }
 
         public void Present()

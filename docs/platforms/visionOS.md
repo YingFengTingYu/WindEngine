@@ -1,6 +1,6 @@
 # visionOS
 
-`WindEngine.Platforms.visionOS` 在 Apple Vision Pro 上创建一个可调整大小的 UIKit 窗口。入口项目使用 `net11.0-visionos`，可以引用 `net10.0` 游戏库。平台宿主通过 `Microsoft.visionOS.dll` 调用系统 API。图形驱动由 `WindEngine.Graphics.Metal` 独立编译。
+`WindEngine.Platforms.visionOS` 在 Apple Vision Pro 上创建一个可调整大小的 UIKit 窗口。入口项目使用 `net11.0-visionos`，可以引用 `net10.0` 游戏库。平台宿主通过 `Microsoft.visionOS.dll` 调用系统 API。宿主通过原生句柄把设备和视图交给通用的 `net10.0` 包 `WindEngine.Graphics.Metal`。
 
 ## 环境
 

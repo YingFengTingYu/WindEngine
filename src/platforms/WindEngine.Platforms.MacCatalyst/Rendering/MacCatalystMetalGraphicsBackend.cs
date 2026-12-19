@@ -28,7 +28,7 @@ namespace WindEngine.Platforms.MacCatalyst
                 Paused = true,
                 MultipleTouchEnabled = true
             };
-            graphicsDriver = new MetalGraphicsDriver(app, device);
+            graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.MacCatalyst);
             renderer = new MacCatalystMetalFrameRenderer(app);
             view.Delegate = renderer;
         }
@@ -47,7 +47,7 @@ namespace WindEngine.Platforms.MacCatalyst
 
         public void BeginFrame()
         {
-            graphicsDriver.BeginDrawableFrame(view);
+            graphicsDriver.BeginDrawableFrame((nint)view.Handle);
         }
 
         public void Present()

@@ -24,6 +24,8 @@ namespace WindEngine.Build.Shaders
             AppendHashValue(hash, CompilerSchemaVersion, Encoding.UTF8.GetBytes(CompilerSchemaVersion));
             if (descriptor.Techniques.Any(technique => technique.Passes.Any(pass => pass.IsCompute)))
                 AppendHashValue(hash, "compute", "3"u8);
+            if (descriptor.Targets.Any(t => t.Backend.Equals("metal", StringComparison.OrdinalIgnoreCase)))
+                AppendHashValue(hash, "metal-msl", "1"u8);
             if (SelectedTarget != null) AppendHashValue(hash, "target", Encoding.UTF8.GetBytes(SelectedTarget.Backend));
             foreach (var native in NativeTargets)
                 if (native.CacheVersion is { } version && descriptor.Targets.Any(t => native.MatchesCompiler(t.Compiler)))
@@ -39,14 +41,13 @@ namespace WindEngine.Build.Shaders
 
         public byte[] Compile(string descriptorPath, string sourceHash)
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                throw new PlatformNotSupportedException("WindFX source compilation is only enabled on Windows. Generate and commit the .windfx resource on Windows first.");
-            }
-
             WindFxSourceDescriptor descriptor = ReadDescriptor(descriptorPath, out _);
             var sourceTargets = descriptor.Targets.Where(t => !t.Compiler.Equals("copy", StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (sourceTargets.Length != 0)
+            bool metalOnly = descriptor.Targets.Count > 0 && descriptor.Targets.All(t =>
+                t.Backend.Equals("metal", StringComparison.OrdinalIgnoreCase) && t.Target.Equals("metal", StringComparison.OrdinalIgnoreCase));
+            if (!OperatingSystem.IsWindows() && !metalOnly)
+                throw new PlatformNotSupportedException("WindFX multi-backend compilation requires Windows. Select the Metal target or supply a compiled .windfx resource.");
+            if (sourceTargets.Length != 0 && !metalOnly)
                 NativeShaderLibraries.EnsureLoaded(requireDxc: sourceTargets.Any(t => CompilerFor(t)?.SlangTarget != "spirv"));
             ValidateDescriptor(descriptor, descriptorPath);
             string descriptorDirectory = GetParentPath(descriptorPath);
@@ -321,7 +322,11 @@ namespace WindEngine.Build.Shaders
                 }
             }
 
-            shaders.Add(Variant());
+            if (!copyTarget && target.Backend.Equals("metal", StringComparison.OrdinalIgnoreCase) &&
+                target.Format.Equals("msl", StringComparison.OrdinalIgnoreCase) && target.CodeKind == WindFxShaderCodeKind.Source)
+                shaders.AddRange(MetalVariants(Variant()));
+            else
+                shaders.Add(Variant());
         }
 
         private static byte[] NormalizeComputeGlsl(ReadOnlySpan<byte> data, bool es)

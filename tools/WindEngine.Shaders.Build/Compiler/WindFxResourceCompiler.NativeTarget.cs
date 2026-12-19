@@ -14,6 +14,7 @@ internal sealed partial class WindFxResourceCompiler
     {
         if (name is null) return null;
         string normalized = name.ToLowerInvariant();
+        if (normalized == "metal") return new MetalTarget();
         if (normalized is "d3d10" or "d3d11" or "d3d12") return new Direct3DTarget(normalized);
         return NativeTargets.FirstOrDefault(t => t.MatchesBackend(name))
             ?? throw new ArgumentException($"Unknown WindFX effect target '{name}'.", nameof(name));

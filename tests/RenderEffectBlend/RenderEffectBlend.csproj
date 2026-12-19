@@ -8,6 +8,9 @@
         <ApplicationId Condition="'$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">org.windengine.tests.rendereffectblend</ApplicationId>
         <TargetFramework Condition="'$(WindEngineTestTarget)' == 'sdl3'">net10.0</TargetFramework>
         <DefineConstants Condition="'$(WindEngineTestTarget)' == 'sdl3'">$(DefineConstants);SDL3</DefineConstants>
+        <TargetFramework Condition="'$(WindEngineTestTarget)' == 'metal'">net10.0</TargetFramework>
+        <DefineConstants Condition="'$(WindEngineTestTarget)' == 'metal'">$(DefineConstants);METAL</DefineConstants>
+        <PublishAot Condition="'$(WindEngineTestAot)' == 'true'">true</PublishAot>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <Import Project="$(WindEngineRoot)build/VisionOS.props" Condition="'$(WindEngineTestTarget)' == 'visionos'" />
@@ -23,10 +26,10 @@
     <ItemGroup Condition="'$(WindEngineTestTarget)' == 'sdl3'">
         <ProjectReference Include="../../src/hosts/WindEngine.Hosts.SDL3/WindEngine.Hosts.SDL3.csproj" />
     </ItemGroup>
-    <ItemGroup Condition="'$(WindEngineTestTarget)' != 'sdl3' and '$(WindEngineTestTarget)' != 'visionos' and '$(TargetFramework)' != 'net10.0-macos' and '$(TargetFramework)' != 'net10.0-ios'">
+    <ItemGroup Condition="'$(WindEngineTestTarget)' != 'metal' and '$(WindEngineTestTarget)' != 'sdl3' and '$(WindEngineTestTarget)' != 'visionos' and '$(TargetFramework)' != 'net10.0-macos' and '$(TargetFramework)' != 'net10.0-ios'">
         <ProjectReference Include="../../src/hosts/WindEngine.Hosts.SDL2/WindEngine.Hosts.SDL2.csproj" />
     </ItemGroup>
-    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' and '$(WindEngineTestTarget)' != 'metal'">
         <Compile Remove="GraphicsHost.cs" />
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
@@ -37,7 +40,7 @@
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D8/WindEngine.Graphics.Direct3D8.csproj" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Direct3D9/WindEngine.Graphics.Direct3D9.csproj" />
     </ItemGroup>
-    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">
+    <ItemGroup Condition="'$(WindEngineTestTarget)' == 'metal' or '$(TargetFramework)' == 'net10.0-macos' or '$(TargetFramework)' == 'net10.0-ios'">
         <PartialAppManifest Include="SceneManifest.plist" Condition="'$(TargetFramework)' == 'net10.0-ios'" />
         <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" />
     </ItemGroup>

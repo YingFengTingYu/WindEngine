@@ -6,6 +6,7 @@
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../../src/graphics/WindEngine.Graphics.Metal/MetalShaderSource.cs" Link="Compiler/MetalShaderSource.cs" />
         <InternalsVisibleTo Include="WindEngine.Tests" />
         <InternalsVisibleTo Include="VitaShaders" />
         <ProjectReference Include="../WindEngine.Shaders.Compiler/WindEngine.Shaders.Compiler.csproj" />

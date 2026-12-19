@@ -1,0 +1,6 @@
+[Render.Vulkan] <Info> (shadPS4:Main) vk_instance.cpp:689 CollectDeviceParameters: GPU_Model: Intel(R) Arc(TM) 140V GPU (16GB)
+[Render.Vulkan] <Info> (shadPS4:Main) vk_instance.cpp:691 CollectDeviceParameters: GPU_Vulkan_Driver: Intel Corporation 101.8132
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:630 CompileModule: Compiling vs shader 0xb9e7ad500e2097f1
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:630 CompileModule: Compiling vs shader 0x8592c1e3b8c7da76
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:630 CompileModule: Compiling vs shader 0xc403927ed6d069ed
+[Render.Vulkan] <Info> (shadPS4:GpuCommandProcessor) vk_pipeline_cache.cpp:630 CompileModule: Compiling vs shader 0x1af84c70699aaf63

@@ -1,0 +1,54 @@
+{
+  "formats": {
+    "bc1": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc2": {
+      "samples": 7,
+      "exact": 6,
+      "maxChannelError": 1
+    },
+    "bc3": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc4": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc5": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc6h-ufloat": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc7": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    },
+    "bc6h-sfloat": {
+      "samples": 7,
+      "exact": 7,
+      "maxChannelError": 0
+    }
+  },
+  "samplesPerProgram": 56,
+  "exactPerProgram": 55,
+  "managedLimitSamples": 32,
+  "nativeAndManagedRgba8Sha256": "33baffbd644b4220f28e0b0c0b0e57cd70a460b83e82e9492ab3f01d2e69a179",
+  "samples1080p": 70,
+  "nativeAndManaged1080pSha256": "906125b39e91583abd78f335fb708ae273df96a93242153ba18476d3e7e840ac",
+  "negativeControl": true,
+  "checkedPackageVersion": "0.1.0-dev.99.sdk.4",
+  "packedFormats": 8,
+  "hardwareVerified": false
+}

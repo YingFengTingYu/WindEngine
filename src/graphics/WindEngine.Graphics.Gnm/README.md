@@ -4,6 +4,8 @@ OpenOrbis 社区工具链的 WindEngine 图形与计算后端。类库以 `net11
 
 ## 使用
 
+在渲染线程调用 `GetDirectMemoryInfo()` 获取共享的直接内存池容量以及当前最大连续空闲块，单位为字节。查不到连续块时该字段为 `null`。自动预算最多使用内存池的四分之一。连续块信息可用时，预算还受已跟踪资源与该连续块总和的 75% 限制。该查询只反映采样时的分配条件，资源上传仍需处理分配失败。
+
 可执行项目引用此 NuGet 包后，`buildTransitive/WindEngine.Graphics.Gnm.targets` 将 `Native/wind_gnm.c`、`SceGnmDriver` 和 `SceVideoOut` 交给 OpenOrbis SDK 处理。使用源码项目引用时，在可执行项目中显式导入同一 targets 文件。入口仍然是 C#。示例在 WindEngine 仓库的 `tests/OpenOrbisGnm`。
 
 ```csharp
@@ -31,6 +33,8 @@ driver.Present();
 * 精灵矩形在可直接映射到像素坐标时使用 GNM 硬件裁剪，其他情况交给 WindEngine 按几何裁剪。批次切换会重置裁剪区域。
 * `context.CreateSceneRenderTarget(width, height, enableMsaa: true)` 请求 4× MSAA。用 `ActualSampleCount` 检查结果。绘制使用平铺的多重采样颜色附件，结束后在 GPU 上解析至单采样 RGBA8。CPU 回读时另走一次 GPU 复制，正常纹理采样直接使用解析结果。
 * `IDynamicMeshDevice` 支持静态索引网格、动态顶点更新、矩阵变换、贴图、Alpha 剔除与混合。按需分配 D32 深度附件。每帧开始绘制网格前调用 `ClearDepth()`，混合网格只测试深度。见仓库 `tests/OpenOrbisGnmScene`。
+* `ISkinnedMeshDevice` 的顶点着色器执行四权重线性混合蒙皮，每张网格最多 256 个关节。每个顶点的四个索引必须有效，权重非负、有限且总和为 1。创建后绑定姿势固定，每次 `DrawSkinnedMesh` 提供同样数量的关节矩阵。变换顺序为绑定位置、关节矩阵加权、世界视图投影矩阵，使用 `System.Numerics` 行向量约定。
+* 对普通静态或动态网格，`IStaticMeshDevice.DrawInstances` 每个硬件绘制最多处理 256 个世界矩阵，超出时自动分批。蒙皮与实例化是独立绘制路径。两者都在调用期间复制矩阵，返回后可立即复用数组。见仓库 `tests/OpenOrbisGnmSkin`。
 * 在 shadPS4 v.0.21.0 中验证 GPU 回读时，用 NativeAOT_OpenOrbis 的 `eng/run-shadps4.ps1 -Readback` 启用精确回读和线性图像回读。
 
 ## 压缩纹理
@@ -82,7 +86,7 @@ RGBA8 和表中八种 BC 编码均支持完整或部分 mip 链。例如 `driver
 
 ## 着色器与来源
 
-`Native/Shaders/sprite.vs.s`、`sprite.ps.s`、`mesh.vs.s` 与 `mesh.ps.s` 是为这个驱动编写的 GFX7 汇编。像素程序在完整像素四元组中用 `image_sample` 计算实际 LOD，再恢复覆盖掩码。普通项目直接编译带有生成表 `sprite.h` 的原生源文件，无需安装着色器编译器。
+`Native/Shaders/sprite.vs.s`、`sprite.ps.s`、`mesh.vs.s` 与 `mesh.ps.s` 是为这个驱动编写的 GFX7 汇编。`mesh.vs.s` 分别汇编为普通、蒙皮和实例化顶点程序。像素程序在完整像素四元组中用 `image_sample` 计算实际 LOD，再恢复覆盖掩码。普通项目直接编译带有生成表 `sprite.h` 的原生源文件，无需安装着色器编译器。
 
 维护者可用 Python 3 和包含 AMDGPU 后端的 LLVM 20 验证生成表。在 Ubuntu 24.04 上验证过的包为 `llvm-20_20.1.2-0ubuntu1~24.04.3_amd64.deb`，SHA-256 为 `b7ca50166943d94c786611ebe7a0dd8f5b9a9b1f81025620cf9dfcd8aac84563`。
 

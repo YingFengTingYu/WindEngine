@@ -7,7 +7,7 @@ namespace WindEngine.Graphics.Deko3d
     {
         private const string Library = "__Internal";
         [DllImport(Library, EntryPoint = "wind_dk_init")]
-        internal static extern int Initialize();
+        internal static extern int Initialize(int width, int height);
         [DllImport(Library, EntryPoint = "wind_dk_mesh_create")]
         internal static extern nint CreateMesh(MeshVertex3D* vertices, uint bytes, uint* indices, uint count);
         [DllImport(Library, EntryPoint = "wind_dk_mesh_create_skinned")]

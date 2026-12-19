@@ -1,0 +1,8 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD user-init=0x00000000 size=120 connected-offset=76
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD initial=1000 slots=1000,-1,-1,-1
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD handle=1
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD connected=1 type=0 class=0 dead-zone=1,1 touch=1920x942
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD sample=0 connected=1 buttons=0x00000000 L=128,128 R=128,128 L2=0 R2=0 time=391900
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD sample=7 connected=1 buttons=0x00000000 L=128,128 R=128,128 L2=0 R2=0 time=501163
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD 8/8 connected reports, closed handle rejected
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD PASS exit=0

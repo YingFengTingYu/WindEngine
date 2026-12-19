@@ -6,8 +6,11 @@
         <VitaTitle>Wind Host Test</VitaTitle>
         <VitaNativeHeapMiB>48</VitaNativeHeapMiB>
     </PropertyGroup>
-    <ItemGroup>
+    <ItemGroup Condition="'$(WindPlatformPackageVersion)' != ''">
+        <PackageReference Include="WindEngine.Platforms.Vita.Homebrew" Version="$(WindPlatformPackageVersion)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(WindPlatformPackageVersion)' == ''">
         <ProjectReference Include="../../src/platforms/WindEngine.Platforms.Vita.Homebrew/WindEngine.Platforms.Vita.Homebrew.csproj" />
     </ItemGroup>
-    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Vita.Homebrew/buildTransitive/WindEngine.Platforms.Vita.Homebrew.targets" />
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Vita.Homebrew/buildTransitive/WindEngine.Platforms.Vita.Homebrew.targets" Condition="'$(WindPlatformPackageVersion)' == ''" />
 </Project>

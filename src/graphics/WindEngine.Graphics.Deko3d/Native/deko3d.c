@@ -601,9 +601,9 @@ int wind_dk_compute_dispatch(ComputeProgram *program, const ComputeBinding *bind
     return !error_state;
 }
 
-int wind_dk_init(void)
+int wind_dk_init(int width, int height)
 {
-    if (device)
+    if (device || width <= 0 || height <= 0)
     {
         return 0;
     }
@@ -687,14 +687,14 @@ int wind_dk_init(void)
     }
     trace("[WIND-NX] deko3d.shaders.created\n");
     NWindow *window = nwindowGetDefault();
-    if (R_FAILED(nwindowSetDimensions(window, 1280, 720)))
+    if (R_FAILED(nwindowSetDimensions(window, width, height)))
     {
         goto fail;
     }
     const DkImage *images[2];
     for (int i = 0; i < 2; i++)
     {
-        if (!create_image(&frames[i], 1280, 720, 0, DkImageFlags_UsageRender | DkImageFlags_UsagePresent, 1))
+        if (!create_image(&frames[i], width, height, 0, DkImageFlags_UsageRender | DkImageFlags_UsagePresent, 1))
         {
             goto fail;
         }

@@ -1,10 +1,12 @@
 # PlayStation Vita
 
+早期实验包曾出现一次无效读取，原因尚未定位。系统 dev.3 的最终包又在同一配置中启动了 16 次，所有应用和模拟器退出码均为 0，四组像素、映射字节、释放与回退结果逐次一致。复测使用已通过安装校验的 WIND00001，每轮核对 `portable/fs/ux0/app/WIND00001/eboot.bin` 的 SHA-256 后，以 `--frontend sdl -l 1 -r WIND00001` 启动 Vita3K。每轮保存新的 `portable/vita3k.log`，检查同一验证标识的入口与退出、各项 `GXM MSAA` 输出、应用退出码及无效访问诊断。见[回归记录](../../tests/VitaGxm/evidence/system-dev.3.txt)。
+
 WindEngine.Platforms.Vita.Homebrew 与 WindEngine.Graphics.Gxm 分包，均使用 net11.0-vita。图形包只依赖引擎核心和 Vita 工作负载，平台包默认引用 GXM，并可注册其他图形驱动。SDK 使用与 NativeAOT_libnx 同起点的 [NativeAOT_vita](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita)。
 
 ## 在 Windows x64 项目中使用
 
-以下步骤使用 [NativeAOT_vita 11.0.1-dev.2 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2)。该版本包含[多线程退出修复](https://github.com/YingFengTingYu/NativeAOT_vita/commit/d1f87bd5922642ab2430802c8b6381d9cd75ab0e)。从 dev.1 升级后请重新生成 VPK。
+以下步骤使用 [NativeAOT_vita 11.0.1-dev.3 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.3)。升级后请重新生成 VPK。Full 运行时的 [`Vita.NativeThread.EnableCallbacks()`](https://github.com/YingFengTingYu/NativeAOT_vita/blob/vita-v11.0.1-dev.3/ports/vita/docs/threading.md) 允许普通原生用户线程进入托管代码。线程须有足够的栈、允许阻塞，并在原线程收到内核退出通知。请勿在 GXM、实时音频或任意系统回调线程上使用。
 
 1. 在 Windows x64 安装 .NET SDK 11.0.101。按[安装说明](https://github.com/YingFengTingYu/NativeAOT_vita/tree/codex/vita) 校验并执行预发行版的 `./install-vita.ps1 -System`。新终端用 `dotnet new vita` 创建项目，设置自己的 VitaTitleId。
 2. 版本跟随仓库的 `Directory.Build.props`，与其他平台共用同一版本，不追加平台后缀。在引擎仓库执行 `./build/pack-local.ps1 -Platforms Vita`，把 `artifacts/packages` 加到项目 NuGet 源。四个包使用相同版本号，保留 `.nupkg` 格式。
@@ -344,9 +346,57 @@ dotnet msbuild $project -nologo -t:_CheckForUnsupportedTargetPlatformIdentifier 
 
 安装 Vita 工作负载并正常解析时退出 0，禁用工作负载解析时返回 NETSDK1139。后者模拟无法识别目标平台的情况，未做无 Vita 工作负载的整套 IDE 加载测试。当前按统一解决方案的约定保留无条件包含，使用者需安装工作负载或按需构建项目。推荐使用上文的 11.0.1-dev.2。
 
-默认只有 GraphicsBackend.Gxm。支持 960×544 全屏横向显示、2D 精灵与三角形、离屏绘制和 WindFX 的 GXP 顶点与片元程序。当前只绑定单个颜色目标，未启用多重采样，启用 MSAA 请求时 RenderContext 会创建普通目标。Vita3K 中选择 Vulkan 只改变模拟器的宿主渲染。默认系统输入法提交最终文本，可选用内联键盘。剪贴板限应用内。实机系统事件、音频采集、传感器与外设仍需设备测试。
+默认只有 GraphicsBackend.Gxm。支持 960×544 全屏横向显示、2D 精灵与三角形、单颜色离屏目标、可选的 4× MSAA 和 WindFX 的 GXP 顶点与片元程序。Vita3K 中选择 Vulkan 只改变模拟器的宿主渲染。默认系统输入法提交最终文本，可选用内联键盘。剪贴板限应用内。实机系统事件、音频采集、传感器与外设仍需设备测试。
+
+### GXM 离屏 4× MSAA
+
+使用 `using var scene = context.CreateSceneRenderTarget(width, height, enableMsaa: true);`。检查 `scene.ActualSampleCount` 确认这次分配的采样数。缩小渲染分辨率时也可设置 `context.FrameMultisampling = true`。直接绘制到 960×544 屏幕仍是单采样。多采样目标支持 GPU 绘制，用作纹理或调用 `GetImageData` 时读取已解析的颜色。不能锁定或用 `SetImageData` 写入。
+
+驱动把 [SCE_GXM_MULTISAMPLE_4X](https://docs.vitasdk.org/group__SceGxmUser.html) 传给渲染目标和片元程序。视口保持逻辑尺寸，颜色面保留每个像素的 2×2 样本，场景结束后用一次无混合的 GPU 线性采样取四个预乘颜色的平均值。深度面使用 DF32，按 32×32 瓦片对齐。2D 绘制仍关闭深度写入。
+
+`Capabilities.Targets.Msaa4x` 报告 `Limited`。样本纹理任一边不能超过 4096，逻辑宽或高超过 2048、图形预算不足或 GXM 无法分配多采样资源时，RenderContext 会尝试普通目标，此时请求数为 4，实际数为 1。预算预估按首选内存的页大小计算。`Memory.RenderTargetBytes` 统计颜色、解析和深度缓冲的实际映射字节，包括行尾和页对齐，不含 GXM 句柄的内部开销。
+
+显式读取已读过又重绘的目标时，Vita3K 可能返回第一次的快照。驱动和 `ReadBackBuffer` 共用一块按需分配的 960×544 临时面，交替使用 960、968 像素行距以刷新[模拟器的表面缓存](https://github.com/Vita3K/Vita3K/blob/e2d52ccf8/vita3k/renderer/src/vulkan/surface_cache.cpp#L563-L576)。更大的区域分块读取。普通 GPU 采样和 Present 不会分配这块临时面。
 
 ## 平台验证记录
+
+### GXM 多采样和回读
+
+2026-12-19 在 Windows 上用 11.0.1-dev.3 独立版 SDK 和 [Vita3K](https://github.com/Vita3K/Vita3K/releases/tag/continuous) 4696-e2d52ccf8 验证。Windows 包 SHA-256 为 `00444b6ea2a9b69d9df8782ba2bf0c389b4c84ef0309c8d8ca7f2c06654f09ad`。独立 portable 配置使用 Vulkan、1× 分辨率、`memory-mapping: double-buffer`、`disable-surface-sync: false` 和 `async-pipeline-compilation: false`。在 WindEngine 根目录运行，`$port` 指向已准备好的 NativeAOT_vita 的 `ports/vita`，`$exe` 指向专用 Vita3K.exe。
+
+```powershell
+. "$port/activate.ps1"
+$env:NUGET_PACKAGES = "$HOME/.nuget/packages"
+$env:DisableTransitiveFrameworkReferenceDownloads = 'true'
+$out = Join-Path $env:TEMP 'WindEngine-VitaGxm'
+dotnet run --project tests/VitaGxm -c Release "-p:ArtifactsPath=$out" `
+    -p:GxmMemoryStress=true -p:VitaVerify=exit "-p:Vita3KPath=$exe"
+```
+
+WIND00001 安装核对 eboot 后退出 0，同包另启动三次均通过。另在新终端使用系统 11.0.1-dev.2 工作负载和独立输出目录执行同一条 `dotnet run`，退出 0，像素与内存结果一致。黑底白三角形在 1× 时只含黑白两色，4× 全图检查还读到三档部分覆盖。下表的映射字节只计对应的 4× 目标。
+
+| 逻辑尺寸 | 映射字节 | ¼ 覆盖 | ½ 覆盖 | ¾ 覆盖 |
+| --- | ---: | ---: | ---: | ---: |
+| 67×43 | 163840 | 20 | 62 | 20 |
+| 257×131 | 1662976 | 63 | 252 | 65 |
+| 480×272 | 4833280 | 136 | 484 | 136 |
+| 963×549 | 20152320 | 272 | 960 | 272 |
+
+测试还检查同帧立即采样与 CPU 读回逐像素一致、跨帧重绘、子图、预乘透明色、WindFX、反馈和 CPU 写入拒绝、尺寸和预算回退，以及释放后图形统计与可用 CDRAM 恢复。模拟器按[整 MiB 报告 CDRAM](https://github.com/Vita3K/Vita3K/blob/e2d52ccf8/vita3k/modules/SceSysmem/SceSysmem.cpp#L285-L288)。
+
+同版本模拟器上直接使用 GXM 自动降采样的对照包在 67×43 的 1×、4× 均读到 0 个灰阶像素。Vita3K 的 Vulkan [光栅化采样数固定为 1](https://github.com/Vita3K/Vita3K/blob/e2d52ccf8/vita3k/renderer/src/vulkan/pipeline_cache.cpp#L994-L996)，对保留样本的 GXM 目标通过[扩大渲染区域](https://github.com/Vita3K/Vita3K/blob/e2d52ccf8/vita3k/renderer/src/vulkan/context.cpp#L158-L162)和[调整视口](https://github.com/Vita3K/Vita3K/blob/e2d52ccf8/vita3k/renderer/src/state_set.cpp#L151-L162)近似模拟四个采样点。实机的样本布局、图像质量、内存占用和耗时仍待验证。
+
+[系统工作负载 dev.3 的 NuGet 回归](../../tests/VitaGxm/evidence/system-dev.3.txt)也在同版 Vita3K 通过。WIND00001 与 WIND00002 都核对了已安装的可执行文件，托管入口与应用均正常退出。四组多采样像素和映射字节与上表一致。宿主另测输入、系统存档槽、后台缓存与对话框。
+
+要复测已打包的版本，在新终端将 `$exe` 指向专用的 Vita3K.exe，将 `$version` 改为本地包源中的同一版本。省略版本属性可以验证项目引用。
+
+```powershell
+$version = '0.1.0-dev.99.sdk.4'
+dotnet run --project tests/VitaGxm -c Release "-p:WindGxmPackageVersion=$version" `
+    -p:GxmMemoryStress=true -p:VitaVerify=exit "-p:Vita3KPath=$exe"
+dotnet run --project tests/VitaHost -c Release "-p:WindPlatformPackageVersion=$version" `
+    -p:VitaVerify=exit "-p:Vita3KPath=$exe"
+```
 
 ### Vita 系统确认键和手柄信息
 

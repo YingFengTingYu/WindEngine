@@ -1,0 +1,44 @@
+.NET SDK 11.0.101, system vita 11.0.1-dev.3, WindEngine 0.1.0-dev.99.sdk.4
+Vita3K v0.2.1 4696-e2d52ccf8, Windows x64. Hardware not tested.
+
+VitaGxm.vpk SHA256=6AA7A332CF7F0F170ADAA24FBBD86243E43E55DCD42D34DC7A8457CB106B43EC
+[23:56:08.649] |I| [export_sceClibPrintf]: VITA_VERIFY c50714a0ba2d4141974f961bc6a4977e managed-entry
+[23:56:09.327] |I| [export_sceClibPrintf]: GXM scene reuse OK
+[23:56:09.360] |I| [export_sceClibPrintf]: GXM CPU update and vertex paging OK
+[23:56:09.429] |I| [export_sceClibPrintf]: GXM asset pixels OK 26
+[23:56:09.442] |I| [export_sceClibPrintf]: GXM MSAA 67x43 bytes=163840 partial=0/102 quarters=20,62,20
+[23:56:09.515] |I| [export_sceClibPrintf]: GXM MSAA 257x131 bytes=1662976 partial=0/380 quarters=63,252,65
+[23:56:09.589] |I| [export_sceClibPrintf]: GXM MSAA 480x272 bytes=4833280 partial=0/756 quarters=136,484,136
+[23:56:09.736] |I| [export_sceClibPrintf]: GXM MSAA 963x549 bytes=20152320 partial=0/1504 quarters=272,960,272
+[23:56:10.020] |I| [export_sceClibPrintf]: GXM MSAA reuse, WindFX, release and 4/1 fallback OK
+[23:56:10.020] |I| [export_sceClibPrintf]: GXM pixels and WindFX OK
+[23:56:10.032] |I| [export_sceClibPrintf]: VITA_VERIFY c50714a0ba2d4141974f961bc6a4977e managed-exit 0
+[23:56:10.035] |I| [sdl_frontend::run]: The app exited with code 0
+
+VitaHost.vpk SHA256=B792A09DB3B68FA3FA03645BEBF8F477C0F9C59AAD4DB489E38177AE1CC42F23
+[23:57:55.099] |I| [export_sceClibPrintf]: VITA_VERIFY 2ac0c6eba31744fdbe550f66c8278e24 managed-entry
+[23:57:55.126] |I| [export_sceClibPrintf]: Vita input reports, release gate and key repeat OK
+[23:57:55.594] |I| [export_sceClibPrintf]: Vita storage system slot OK previous=0
+[23:57:55.889] |I| [export_sceClibPrintf]: Vita background cache OK
+[23:57:55.908] |I| [export_sceClibPrintf]: Vita services dialog closed and log saved
+[23:57:55.956] |I| [export_sceClibPrintf]: Vita host OK
+[23:57:55.957] |I| [export_sceClibPrintf]: VITA_VERIFY 2ac0c6eba31744fdbe550f66c8278e24 managed-exit 0
+[23:57:55.958] |I| [sdl_frontend::run]: The app exited with code 0
+
+System dev.3 WIND00001 installed eboot SHA256=78F10B4EA3BC384470F3538DC2C29D5885C53F2E49C7AAAD3A8556EB93279353
+Relaunch 1 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 2 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 3 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 4 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 5 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 6 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 7 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 8 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 9 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 10 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 11 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 12 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 13 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 14 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 15 guest=0 emulator=0 identical MSAA results, no invalid access
+Relaunch 16 guest=0 emulator=0 identical MSAA results, no invalid access

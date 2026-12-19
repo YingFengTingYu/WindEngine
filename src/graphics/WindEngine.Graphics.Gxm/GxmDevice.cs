@@ -121,7 +121,8 @@ internal sealed unsafe class GxmDevice : IDisposable
         if (batch.IsEmpty) return;
         if (batch.Length > BatchSize || batch.Length % 3 != 0) throw new ArgumentException(nameof(batch));
         source = program.Source ?? source;
-        if (ReferenceEquals(source, target)) throw new InvalidOperationException("Cannot sample the current render target");
+        if (ReferenceEquals(source, target.Sampled)) throw new InvalidOperationException("Cannot sample the current render target");
+        if (scene != null && scene != target) EndScene();
         if (cursor + batch.Length > Capacity)
         {
             // A context finish alone may leave the display surface in flight.
@@ -133,17 +134,22 @@ internal sealed unsafe class GxmDevice : IDisposable
         var vertices = (GxmVertex*)vertexPages[page].Address;
         if (scene != target)
         {
-            EndScene();
             fixed (SceGxmColorSurface* color = &target.Color)
-                Check(sceGxmBeginScene(context, 0, target.NextScene(frameNumber), null, null, target.Sync, color, null));
+            fixed (SceGxmDepthStencilSurface* depth = &target.Depth)
+                Check(sceGxmBeginScene(context, 0, target.NextScene(frameNumber), null, null, target.Sync, color,
+                    target.DepthData != null ? depth : null));
             scene = target;
             sceGxmSetCullMode(context, SceGxmCullMode.SCE_GXM_CULL_NONE);
+            // The full target is valid. Default region clipping can drop a final
+            // one-pixel tile (for instance column 256 of a 257-pixel target).
+            sceGxmSetRegionClip(context, SceGxmRegionClipMode.SCE_GXM_REGION_CLIP_NONE,
+                0, 0, (uint)target.Width - 1, (uint)target.Height - 1);
             sceGxmSetFrontDepthWriteEnable(context, SceGxmDepthWriteMode.SCE_GXM_DEPTH_WRITE_DISABLED);
             sceGxmSetFrontDepthFunc(context, SceGxmDepthFunc.SCE_GXM_DEPTH_FUNC_ALWAYS);
             float x = target.Width * .5f, y = target.Height * .5f;
             sceGxmSetViewport(context, x, x, y, -y, .5f, .5f);
         }
-        program.Bind(this, context, mode, target.Width, target.Height);
+        program.Bind(this, context, mode, target);
         var descriptor = source.Texture;
         var filter = linear ? SceGxmTextureFilter.SCE_GXM_TEXTURE_FILTER_LINEAR : SceGxmTextureFilter.SCE_GXM_TEXTURE_FILTER_POINT;
         Check(sceGxmTextureSetMinFilter(&descriptor, filter));
@@ -159,6 +165,19 @@ internal sealed unsafe class GxmDevice : IDisposable
     private void EndScene()
     {
         if (scene == null) return;
+        if (scene.Resolved is { } resolved)
+        {
+            // A linear sample at each 2x2 block center averages all four premultiplied
+            // samples. Submit the resolve before exposing this target to other draws.
+            var source = scene;
+            SubmitScene();
+            Blit(source, resolved, new Rect(0, 0, source.Width, source.Height), true);
+        }
+        SubmitScene();
+    }
+
+    private void SubmitScene()
+    {
         Check(sceGxmEndScene(context, null, null));
         scene = null;
         submitted = true;
@@ -175,21 +194,28 @@ internal sealed unsafe class GxmDevice : IDisposable
         submitted = false;
     }
 
-    // Read through a non-scanout surface. A display buffer can remain in
-    // the presentation cache after it has been shown once. Only allocate
-    // this surface for a requested CPU readback.
-    internal GxmTexture CaptureBackBuffer(int replaceMode)
+    // The screen and previously read render targets may remain in a host cache.
+    // Use one non-scanout surface, only on explicit CPU readback.
+    internal GxmTexture Capture(GxmTexture source, Rect region)
     {
-        readback ??= new GxmTexture(Width, Height, true);
-        static GxmVertex Corner(float u, float v) => new()
-        {
-            X = u * Width, Y = v * Height, U = u, V = v, R = 1, G = 1, B = 1, A = 1
-        };
-        ReadOnlySpan<GxmVertex> quad = [Corner(0, 0), Corner(1, 0), Corner(0, 1),
-            Corner(1, 0), Corner(0, 1), Corner(1, 1)];
-        Draw(readback, BackBuffer, quad, replaceMode, false, Sprite);
+        readback ??= new GxmTexture(Width, Height, true, readback: true);
+        readback.PrepareReadback();
+        Blit(source, readback, region, false);
         Finish();
         return readback;
+    }
+
+    private void Blit(GxmTexture source, GxmTexture target, Rect region, bool linear)
+    {
+        GxmVertex Corner(float x, float y) => new()
+        {
+            X = x, Y = y, U = (region.X + x) / source.Width, V = (region.Y + y) / source.Height,
+            R = 1, G = 1, B = 1, A = 1
+        };
+        int w = region.Width, h = region.Height;
+        ReadOnlySpan<GxmVertex> quad = [Corner(0, 0), Corner(w, 0), Corner(0, h),
+            Corner(w, 0), Corner(0, h), Corner(w, h)];
+        Draw(target, source, quad, GxmProgram.Replace, linear, Sprite);
     }
 
     internal void Present(bool dialog = false)

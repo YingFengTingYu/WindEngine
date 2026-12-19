@@ -1,0 +1,10 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT attach
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI users=1000,1001 handles=1,2
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT full
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI users=1000,1001,1002,1003
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT press
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI buttons=0x104000/0x2000 touch=960,470 of 1920x942
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI buttons=0x108000/0x1000 touch=480,470
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT release
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI WAIT detach
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] MULTI PASS exit=0

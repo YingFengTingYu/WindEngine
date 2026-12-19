@@ -1,0 +1,3 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] HID WAIT press
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] HID mouse moved, down/up queued, wheel=120
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] HID PASS exit=0

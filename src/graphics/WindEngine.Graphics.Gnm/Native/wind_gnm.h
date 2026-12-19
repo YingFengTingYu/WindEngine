@@ -19,6 +19,11 @@ typedef struct
 } WindGnmMeshVertex;
 typedef struct
 {
+    uint16_t joints[4];
+    float weights[4];
+} WindGnmSkinWeights;
+typedef struct
+{
     float x, y, u, v; // clip coordinates and normalized texture coordinates
     float r, g, b, a; // premultiplied
 } WindGnmVertex;
@@ -30,7 +35,9 @@ typedef struct
 enum
 {
     WIND_GNM_WIDTH = 1280,
-    WIND_GNM_HEIGHT = 720
+    WIND_GNM_HEIGHT = 720,
+    WIND_GNM_MAX_JOINTS = 256,
+    WIND_GNM_MAX_INSTANCES = 256
 };
 enum
 {
@@ -57,6 +64,9 @@ enum
 int wind_gnm_open(WindGnm **result);
 int wind_gnm_open_display(int width, int height, WindGnm **result);
 int wind_gnm_close(WindGnm *device);
+// The direct heap is shared with CPU allocations. The second value is the
+// largest contiguous range at 16 KiB alignment, not the sum of free ranges.
+int wind_gnm_direct_memory(uint64_t *capacity, uint64_t *largest);
 int wind_gnm_create_image(WindGnm *device, int width, int height, WindGnmImage **result);
 // A sampled linear resolve plus four-sample color and D32 attachments.
 int wind_gnm_create_scene(WindGnm *device, int width, int height, WindGnmImage **result, uint64_t *resolve_bytes);
@@ -71,12 +81,22 @@ int wind_gnm_create_texture(WindGnm *device, int width, int height, int format, 
 int wind_gnm_free_image(WindGnm *device, WindGnmImage *image);
 int wind_gnm_create_mesh(WindGnm *device, const WindGnmMeshVertex *vertices, int vertex_count,
                          const uint32_t *indices, int index_count, WindGnmMesh **result);
+// Immutable bind vertices and one set of weights per vertex. All four
+// palette indices must be valid, including those with zero influence.
+int wind_gnm_create_skinned_mesh(WindGnm *device, const WindGnmMeshVertex *vertices, int vertex_count,
+                                 const uint32_t *indices, int index_count, const WindGnmSkinWeights *weights,
+                                 int joint_count, WindGnmMesh **result);
 int wind_gnm_update_mesh(WindGnm *device, WindGnmMesh *mesh, const WindGnmMeshVertex *vertices, int vertex_count);
 int wind_gnm_free_mesh(WindGnm *device, WindGnmMesh *mesh);
 // The 28 floats are matrix rows, tint, atlas offset and scale, then alpha
 // threshold, prepared fog flag and half-texel insets (zero for full textures).
 int wind_gnm_draw_mesh(WindGnm *device, WindGnmImage *target, WindGnmImage *texture, WindGnmMesh *mesh,
                        const float *constants);
+// Matrix tables are copied on submission. Rows are contiguous in memory.
+int wind_gnm_draw_skinned_mesh(WindGnm *device, WindGnmImage *target, WindGnmImage *texture, WindGnmMesh *mesh,
+                               const float *constants, const float *palette, int joint_count);
+int wind_gnm_draw_instances(WindGnm *device, WindGnmImage *target, WindGnmImage *texture, WindGnmMesh *mesh,
+                            const float *constants, const float *worlds, int instance_count);
 int wind_gnm_clear_depth(WindGnm *device, WindGnmImage *target, WindGnmImage *white, float depth);
 enum
 {

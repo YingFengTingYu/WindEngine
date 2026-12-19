@@ -40,8 +40,8 @@ namespace WindEngine.Platforms.Switch.Homebrew
         public Application Application { get; private set; }
         public SwitchHostOptions Options { get; }
         public nint WindowHandle => 0;
-        public int BackBufferWidth => 1280;
-        public int BackBufferHeight => 720;
+        public int BackBufferWidth => Options.OutputWidth;
+        public int BackBufferHeight => Options.OutputHeight;
         public int DisplayWidth => BackBufferWidth;
         public int DisplayHeight => BackBufferHeight;
         public bool IsFullScreen => true;
@@ -51,6 +51,11 @@ namespace WindEngine.Platforms.Switch.Homebrew
         {
             ArgumentNullException.ThrowIfNull(createApp);
             Options = options ?? throw new ArgumentNullException(nameof(options));
+            if ((options.OutputWidth, options.OutputHeight) is not ((1280, 720) or (1920, 1080)))
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), $"{options.OutputWidth}x{options.OutputHeight}",
+                    "Switch OutputWidth and OutputHeight must be 1280x720 or 1920x1080.");
+            }
             if (options.LogicalWidth < 1 || options.LogicalHeight < 1 || string.IsNullOrWhiteSpace(options.StorageDirectory))
             {
                 throw new ArgumentException("Logical dimensions and a game-specific storage directory are required.", nameof(options));
@@ -93,6 +98,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
                     this.audio = SwitchAudioEngine.TryCreate();
                 }
 
+                this.input.SetTouchDisplaySize(BackBufferWidth, BackBufferHeight);
                 this.textInput.ShouldOpenOnFocus = () => !this.input.HardwareKeyboardUsed && !this.input.HasTouchContacts;
                 this.input.HardwareTextInput += this.textInput.ReceiveHardwareText;
                 this.input.HardwareKeyRepeat += OnKeyRepeat;

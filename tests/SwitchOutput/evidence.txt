@@ -1,0 +1,81 @@
+dotnet=11.0.101
+libnx=11.0.1-preview.4
+Eden SHA256=93E9C0972EB922AE1690D1200D000E4ABBDD2ADB8A27B90A136D451629B1BE54
+[native-deko] Eden exit=0
+[   0.369708] Frontend <Info> yuzu_cmd/emu_window/emu_window_sdl2_vk.cpp:90:EmuWindow_SDL2_VK: Eden Version: Eden | v0.2.1-v0.2.1 (Vulkan)
+[WIND-NX] deko3d.ready=1
+[NATIVE-DK] size=1920x1080 firstRow=ffff0000 lastRow=ff0000ff flip=1
+Eden diagnostics: shader decode=0 syncpoint=0 other critical=0
+[native-egl] Eden exit=0
+[   0.252598] Frontend <Info> yuzu_cmd/emu_window/emu_window_sdl2_vk.cpp:90:EmuWindow_SDL2_VK: Eden Version: Eden | v0.2.1-v0.2.1 (Vulkan)
+[NATIVE-EGL] created size=0x0 pixel=00000000 egl=3000
+[NATIVE-EGL] drawn size=0x0 pixel=ff0000ff egl=3000
+[NATIVE-EGL] swapped size=0x0 pixel=ff0000ff egl=3000
+[NATIVE-EGL] PASS
+Eden diagnostics: shader decode=0 syncpoint=3 other critical=0
+[native-triangle] Eden exit=0
+[   0.178830] Frontend <Info> yuzu_cmd/emu_window/emu_window_sdl2_vk.cpp:90:EmuWindow_SDL2_VK: Eden Version: Eden | v0.2.1-v0.2.1 (Vulkan)
+[NATIVE-EGL] created size=0x0 pixel=00000000 egl=3000
+[NATIVE-EGL] drawn size=0x0 pixel=ff00ff00 egl=3000
+[NATIVE-EGL] swapped size=0x0 pixel=ff00ff00 egl=3000
+[NATIVE-EGL] PASS
+Invalid insn 0x0000000000000000 x12
+Invalid insn 0x000000000000000f x1
+Invalid insn 0x0000000000020461 x1
+Invalid insn 0x0000000000025462 x1
+Invalid insn 0x0000000080000000 x1
+Eden diagnostics: shader decode=16 syncpoint=3 other critical=0
+WindEngine=0.1.0-dev.99.sdk.4
+NRO SHA256=2FF42311C87B6F3CD9AADEAF049CE9E4BCD3E77B9E57E37CAA5F6140AC76E8D6
+[Deko3d-720] Eden exit=0
+[   0.372259] Frontend <Info> yuzu_cmd/emu_window/emu_window_sdl2_vk.cpp:90:EmuWindow_SDL2_VK: Eden Version: Eden | v0.2.1-v0.2.1 (Vulkan)
+[WIND-OUTPUT] START Deko3d-720
+[WIND-NX] deko3d.ready=1
+[WIND-OUTPUT] window=1280x720 logical=1280x720 mouse+touch=ok invalid=5
+[WIND-OUTPUT] frame=0 abgr=FF3010E0,FFF05040,FF50D018
+[WIND-OUTPUT] frame=1 abgr=FF3010E0,FFF05140,FF50D018
+[WIND-OUTPUT] frame=2 abgr=FF3010E0,FFF05240,FF50D018
+[WIND-OUTPUT] PASS Deko3d-720 size=1280x720 frames=3 pixels=18
+Eden diagnostics: shader decode=0 syncpoint=0 other critical=0
+[Deko3d-1080] Eden exit=0
+[   0.180863] Frontend <Info> yuzu_cmd/emu_window/emu_window_sdl2_vk.cpp:90:EmuWindow_SDL2_VK: Eden Version: Eden | v0.2.1-v0.2.1 (Vulkan)
+[WIND-OUTPUT] START Deko3d-1080
+[WIND-NX] deko3d.ready=1
+[WIND-OUTPUT] window=1920x1080 logical=1280x720 mouse+touch=ok invalid=5
+[WIND-OUTPUT] frame=0 abgr=FF3010E0,FFF05040,FF50D018
+[WIND-OUTPUT] frame=1 abgr=FF3010E0,FFF05140,FF50D018
+[WIND-OUTPUT] frame=2 abgr=FF3010E0,FFF05240,FF50D018
+[WIND-OUTPUT] PASS Deko3d-1080 size=1920x1080 frames=3 pixels=18
+Eden diagnostics: shader decode=0 syncpoint=0 other critical=0
+[OpenGL-720] Eden exit=0
+[   0.173227] Frontend <Info> yuzu_cmd/emu_window/emu_window_sdl2_vk.cpp:90:EmuWindow_SDL2_VK: Eden Version: Eden | v0.2.1-v0.2.1 (Vulkan)
+[WIND-OUTPUT] START OpenGL-720
+[WIND-NX] egl.ready=1
+[WIND-OUTPUT] window=1280x720 logical=1280x720 mouse+touch=ok invalid=5
+[WIND-OUTPUT] frame=0 abgr=FF3010E0,FFF05040,FF50D018
+[WIND-OUTPUT] frame=1 abgr=FF3010E0,FFF05140,FF50D018
+[WIND-OUTPUT] frame=2 abgr=FF3010E0,FFF05240,FF50D018
+[WIND-OUTPUT] PASS OpenGL-720 size=1280x720 frames=3 pixels=18
+Invalid insn 0x0000000000000000 x11
+Invalid insn 0x000000000000000f x1
+Invalid insn 0x0000000000000aaa x1
+Invalid insn 0x0000000000000f33 x1
+Invalid insn 0x0000000000020461 x1
+Invalid insn 0x0000000000025462 x1
+Eden diagnostics: shader decode=16 syncpoint=3 other critical=0
+[OpenGL-1080] Eden exit=0
+[   0.174513] Frontend <Info> yuzu_cmd/emu_window/emu_window_sdl2_vk.cpp:90:EmuWindow_SDL2_VK: Eden Version: Eden | v0.2.1-v0.2.1 (Vulkan)
+[WIND-OUTPUT] START OpenGL-1080
+[WIND-NX] egl.ready=1
+[WIND-OUTPUT] window=1920x1080 logical=1280x720 mouse+touch=ok invalid=5
+[WIND-OUTPUT] frame=0 abgr=FF3010E0,FFF05040,FF50D018
+[WIND-OUTPUT] frame=1 abgr=FF3010E0,FFF05140,FF50D018
+[WIND-OUTPUT] frame=2 abgr=FF3010E0,FFF05240,FF50D018
+[WIND-OUTPUT] PASS OpenGL-1080 size=1920x1080 frames=3 pixels=18
+Invalid insn 0x0000000000000000 x11
+Invalid insn 0x000000000000000f x1
+Invalid insn 0x0000000000000aaa x1
+Invalid insn 0x0000000000000f33 x1
+Invalid insn 0x0000000000020461 x1
+Invalid insn 0x0000000000025462 x1
+Eden diagnostics: shader decode=16 syncpoint=3 other critical=0

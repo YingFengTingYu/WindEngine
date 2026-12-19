@@ -199,6 +199,11 @@ int main(void)
     uint32_t *pixels;
     int pitch;
     CHECK(wind_gnm_open(&gpu));
+    uint64_t total, largest;
+    CHECK(wind_gnm_direct_memory(&total, &largest));
+    if (!total || !largest || largest > total || (largest & 16383))
+        return 9;
+    puts("GNM direct memory OK");
     CHECK(wind_gnm_create_image(gpu, 1, 1, &white));
     CHECK(wind_gnm_map(gpu, white, &pixels, &pitch));
     *pixels = 0xffffffff;

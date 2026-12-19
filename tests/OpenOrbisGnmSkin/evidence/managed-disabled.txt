@@ -1,0 +1,4 @@
+GNM skin 1x joints=256 draws=32 covered=8192 first=00000000 last=00000000 errors=8192
+GNM skin FAIL System.InvalidOperationException: Skinned palette snapshots or depth mismatch
+   at Program.Skin(RenderContext, ISkinnedMeshDevice, Int32)
+   at Program.Main()

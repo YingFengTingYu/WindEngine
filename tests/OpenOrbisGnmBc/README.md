@@ -1,5 +1,7 @@
 # GNM 压缩纹理对照
 
+
+[preview.4 的 Flipside 对照](evidence/flipside-preview.4.json)使用 [Flipside b807e46](https://github.com/YingFengTingYu/FlipsideReloaded/tree/b807e4616427deede6cda5ddba7d7d2cb1243647) 的 RGBA8 清单，未重新编码 BC7。12 张图集、1920 × 1080 标题和比赛回读、GPU 特效零回退、双人第一关结果 `239D3D68` 均通过。复用同一份 `Flipside.catalog` 运行[无图形对照](evidence/flipside-simulation.txt)，两根车轴和四个车轮的 2660 个逻辑帧全部与参考结果一致，[客体退出码](evidence/flipside-simulation.json)为 0。
 使用 [NativeAOT_OpenOrbis](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis) 的社区目标 `net11.0-openorbis`。在 shadPS4 v.0.21.0 SDL 上运行过。**PS4 真机未验证**。
 
 ## 运行
@@ -20,10 +22,12 @@ $sdk = 'C:/OpenOrbis'
 可选的 NuGet 验收再执行一次 `dotnet new openorbis`、`dotnet add package WindEngine.Graphics.Gnm`、`dotnet publish`。临时项目只复制本目录的 `Program.cs`，先单独检查驱动，再添加 `WindEngine.Build` 和测试资源重新发布。脚本验证两个包的 SHA-512 均与本地源一致，并从默认的 `BcGame.pkg` 解包执行。需要 OpenOrbis SDK 11.0.1-preview.2 或更高版本。打包工具需要 .NET 10 运行时。源码有变化时换一个未在缓存中使用过的版本号。
 
 ```powershell
-$version = '0.1.0-dev.99.ps4.6'
+$version = '0.1.0-dev.99.sdk.4'
 ./build/pack-local.ps1 -Platforms PS4 -Version $version
 ./tests/OpenOrbisGnmBc/test.ps1 -Port $sdk -PackageVersion $version -NegativeControl
 ```
+
+[preview.4 的包回归](evidence/preview.4.json)覆盖八种格式。两组分辨率下的 56 和 70 个采样点都与原生读回一致。与独立计算值比较，第一组的 BC2 有一个通道误差为 1，其余 55 个采样点完全匹配。
 
 ## 检查内容
 

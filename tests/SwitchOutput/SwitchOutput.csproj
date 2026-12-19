@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-libnx</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <LibnxTitle>WindEngine Switch Output Test</LibnxTitle>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(WindSwitchPackageVersion)' != ''">
+        <PackageReference Include="WindEngine.Platforms.Switch.Homebrew" Version="$(WindSwitchPackageVersion)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(WindSwitchPackageVersion)' == ''">
+        <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/WindEngine.Platforms.Switch.Homebrew.csproj" />
+    </ItemGroup>
+    <Import Project="$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/buildTransitive/WindEngine.Graphics.Deko3d.targets" Condition="'$(WindSwitchPackageVersion)' == ''" />
+    <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/buildTransitive/WindEngine.Platforms.Switch.Homebrew.targets" Condition="'$(WindSwitchPackageVersion)' == ''" />
+    <PropertyGroup Condition="'$(WindSwitchPackageVersion)' == ''">
+        <WindSwitchNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.Switch.Homebrew/Native/</WindSwitchNativeRoot>
+        <WindDeko3dNativeRoot>$(WindEngineRoot)src/graphics/WindEngine.Graphics.Deko3d/</WindDeko3dNativeRoot>
+    </PropertyGroup>
+</Project>

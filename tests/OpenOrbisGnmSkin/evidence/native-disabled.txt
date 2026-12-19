@@ -1,0 +1,2 @@
+GNM skin 1x joints=256 draws=32 covered=8192 first=00000000 last=00000000 errors=8192
+GNM skin FAIL skin(g, white, 1) code=00000004

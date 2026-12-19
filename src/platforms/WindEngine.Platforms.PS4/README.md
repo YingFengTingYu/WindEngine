@@ -4,11 +4,10 @@
 
 ## 使用
 
-安装 [SDK 和模板](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.3)。开发引擎时先备好 .NET 8、10、11 的引用包以及 .NET 11.0.101 SDK，然后安装社区工作负载。在 WindEngine 根目录的 PowerShell 7.3 以上终端中执行下列命令。示例中的 `$Sdk` 为安装目录。
+安装 [SDK 和模板](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.4)。开发引擎时先备好 .NET 8、10、11 的引用包以及 .NET 11.0.101 SDK，然后安装社区工作负载。在 WindEngine 根目录的 PowerShell 7.3 以上终端中执行下列命令。系统工作负载可直接使用 `dotnet`。使用独立版时先运行 `. "$Sdk/activate.ps1"`，其中 `$Sdk` 为安装目录。
 
 ```powershell
-. "$Sdk/activate.ps1"
-$version = '0.1.0-dev.99.ps4.6'
+$version = '0.1.0-dev.99.sdk.4'
 ./build/pack-local.ps1 -Platforms PS4 -Version $version
 dotnet new openorbis -n GnmDemo -o artifacts/GnmDemo
 dotnet add artifacts/GnmDemo package WindEngine.Platforms.PS4 --version $version
@@ -47,7 +46,7 @@ dotnet publish artifacts/GnmDemo -c Release -o artifacts/GnmDemo-out
 
 ### 应用信息
 
-安装相同版本的 `WindEngine.Build` 后，在入口项目设置 `<WindEngineAppPlatform>ps4</WindEngineAppPlatform>`。构建工具将 `ApplicationTitle`、`ApplicationDisplayVersion` 的主次版本和 `WindEngineAppTitle` 传给 SDK。图标沿用现有的 `WindEngineAppIconSource` 或分层配置，合成 512 × 512 PNG。显式指定的 `OpenOrbisTitle`、`OpenOrbisVersion`、`OpenOrbisIcon` 优先。请为分发的应用指定稳定的 `OpenOrbisTitleId` 和 `OpenOrbisContentId`，参见 [SDK 打包设置](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/blob/v11.0.1-preview.3/workload/README.md#发布与运行)。
+安装相同版本的 `WindEngine.Build` 后，在入口项目设置 `<WindEngineAppPlatform>ps4</WindEngineAppPlatform>`。构建工具将 `ApplicationTitle`、`ApplicationDisplayVersion` 的主次版本和 `WindEngineAppTitle` 传给 SDK。图标沿用现有的 `WindEngineAppIconSource` 或分层配置，合成 512 × 512 PNG。显式指定的 `OpenOrbisTitle`、`OpenOrbisVersion`、`OpenOrbisIcon` 优先。请为分发的应用指定稳定的 `OpenOrbisTitleId` 和 `OpenOrbisContentId`，参见 [SDK 打包设置](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/blob/v11.0.1-preview.4/workload/README.md#发布与运行)。
 
 独立仓库引用本地包时，将 WindEngine 的 `artifacts/packages` 目录加入 NuGet 源。源码项目的原生源导入方式可参考 [PS4Host 测试](https://github.com/YingFengTingYu/WindEngine/tree/main/tests/PS4Host)。
 

@@ -4,6 +4,7 @@ param(
     [string]$Out = "$PSScriptRoot/../../artifacts/ps4host/$(Get-Date -Format yyyyMMdd-HHmmssfff)",
     [string]$Sdk = $env:OPENORBIS_SDK,
     [string]$Port = "$PSScriptRoot/../../../NativeAOT_OpenOrbis",
+    [string]$PackageVersion,
     [ValidateRange(0,3000)][int]$StressSeconds = 0
 )
 $ErrorActionPreference = 'Stop'
@@ -56,8 +57,20 @@ foreach ($probe in $controls.Keys) {
         default { & $runner $image -Output $logs -Expect $marker }
     }
 }
-dotnet publish "$PSScriptRoot/PS4Host.csproj" -c Release -o "$Out/publish" -p:ArtifactsPath="$Out/build" -p:NuGetAudit=false -m:2 |
+$options = @()
+if ($PackageVersion) { $options += "-p:WindPlatformPackageVersion=$PackageVersion" }
+dotnet publish "$PSScriptRoot/PS4Host.csproj" -c Release -o "$Out/publish" -p:ArtifactsPath="$Out/build" -p:NuGetAudit=false -m:2 @options |
     Tee-Object -FilePath "$Out/publish.log"
+if ($PackageVersion) {
+    $assets = Get-Content "$Out/build/obj/PS4Host/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
+    foreach ($id in 'WindEngine.Platforms.PS4','WindEngine.Graphics.Gnm','WindEngine') {
+        $local = "$PSScriptRoot/../../artifacts/packages/$id.$PackageVersion.nupkg"
+        $hash = [Convert]::FromHexString((Get-FileHash -LiteralPath $local -Algorithm SHA512).Hash)
+        if ($assets.libraries["$id/$PackageVersion"].sha512 -cne [Convert]::ToBase64String($hash)) {
+            throw "Restored $id does not match the local feed."
+        }
+    }
+}
 $package = "$Out/publish/PS4Host.pkg"
 $logs = "$Out/logs"
 & $runner $package -Output "$logs/host" -TimeoutSeconds 90 -Expect @(

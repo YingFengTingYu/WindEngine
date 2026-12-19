@@ -4,6 +4,7 @@
         <Description>WindEngine host and device services for Nintendo Switch homebrew using libnx.</Description>
     </PropertyGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="SwitchOutput" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.Deko3d/WindEngine.Graphics.Deko3d.csproj" />
         <None Update="Native/*" Pack="true" PackagePath="native/%(Filename)%(Extension)" />

@@ -8,12 +8,13 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
     <ItemGroup Condition="'$(GxmBenchmarkVersion)' != ''">
-        <Compile Remove="Program.cs;TextureUploads.cs" />
+        <Compile Remove="Program.cs;TextureUploads.cs;Multisampling.cs" />
         <PackageReference Include="WindEngine.Graphics.Gxm" Version="$(GxmBenchmarkVersion)" />
     </ItemGroup>
     <ItemGroup Condition="'$(GxmBenchmarkVersion)' == ''">
         <Compile Remove="SceneTiming.cs" />
         <EmbeddedResource Include="../VitaShaders/Sprite.windfx" LogicalName="Sprite.windfx" />
-        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Gxm/WindEngine.Graphics.Gxm.csproj" />
+        <ProjectReference Include="../../src/graphics/WindEngine.Graphics.Gxm/WindEngine.Graphics.Gxm.csproj" Condition="'$(WindGxmPackageVersion)' == ''" />
+        <PackageReference Include="WindEngine.Graphics.Gxm" Version="$(WindGxmPackageVersion)" Condition="'$(WindGxmPackageVersion)' != ''" />
     </ItemGroup>
 </Project>

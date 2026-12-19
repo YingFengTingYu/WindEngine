@@ -1,0 +1,15 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=0 frames=1 postGcHeap=1731184 saves=1
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=10 frames=600 postGcHeap=2194256 saves=2
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=20 frames=1199 postGcHeap=2194256 saves=3
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=30 frames=1798 postGcHeap=2194256 saves=4
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=40 frames=2398 postGcHeap=2021616 saves=5
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=50 frames=2998 postGcHeap=2021616 saves=6
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=60 frames=3598 postGcHeap=2021616 saves=7
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=70 frames=4198 postGcHeap=2021616 saves=8
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=80 frames=4797 postGcHeap=2021616 saves=9
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=90 frames=5397 postGcHeap=2021616 saves=10
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=100 frames=5997 postGcHeap=2021616 saves=11
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=110 frames=6597 postGcHeap=2021616 saves=12
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS seconds=120 frames=7197 postGcHeap=2021616 saves=13
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS elapsedMs=120025 frames=7197 audio=5761536 textures=120 gc=13 postGcDelta=290432
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] STRESS PASS exit=0

@@ -68,7 +68,7 @@ namespace WindEngine.Graphics.Deko3d
         public Deko3dGraphicsDriver(IGraphicsDriverHost host)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
-            if (Deko3dNative.Initialize() == 0)
+            if (Deko3dNative.Initialize(host.BackBufferWidth, host.BackBufferHeight) == 0)
             {
                 Deko3dNative.Shutdown();
                 throw new InvalidOperationException("deko3d initialization failed; see native.log.");

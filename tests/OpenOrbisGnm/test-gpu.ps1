@@ -4,8 +4,9 @@ param(
     [string] $Port = $env:OPENORBIS_SDK,
     [string] $Emulator = $env:SHADPS4,
     [string] $Output = "$PSScriptRoot/../../artifacts/gnm-gpu/$(Get-Date -Format yyyyMMdd-HHmmss-fff)",
-    [ValidateSet('Scene', 'Compute', 'Targets')][string[]] $Test = @('Scene', 'Compute', 'Targets'),
-    [string] $PackageVersion
+    [ValidateSet('Scene', 'Skin', 'Compute', 'Targets')][string[]] $Test = @('Scene', 'Skin', 'Compute', 'Targets'),
+    [string] $PackageVersion,
+    [switch] $SkinNegativeControl
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -74,6 +75,47 @@ foreach ($case in $Test) {
         if ($native.Count -lt 18 -or (Compare-Object $native $managed -CaseSensitive -SyncWindow 0)) {
             throw 'Native and C# scene coverage, resolve or depth results differ.'
         }
+    } elseif ($case -eq 'Skin') {
+        if ($native.Count -ne 5 -or (Compare-Object $native $managed -CaseSensitive -SyncWindow 0)) {
+            throw 'Native and C# skinning or instance checks differ.'
+        }
+        foreach ($samples in 1,4) {
+            if (!($native -match "^GNM skin ${samples}x joints=256 draws=32 covered=5376 .* errors=0$") -or
+                !($native -match "^GNM instances ${samples}x green=24672 last=ff00ff00 reset=ff0000(80|7f) errors=0$")) {
+                throw "Missing ${samples}x palette, instance addressing or reset checks."
+            }
+        }
+        # The 64-bit OrbShdr identifier precedes the trailing CRC. Check both
+        # vertex programs really reached the emulator's GPU compiler.
+        $header = Get-Content -LiteralPath "$root/src/graphics/WindEngine.Graphics.Gnm/Native/Shaders/sprite.h" -Raw
+        foreach ($variant in 'native','managed') {
+            $gpu = Get-Content -LiteralPath "$folder/$variant/user/log/shad_log.txt" |
+                Where-Object { $_ -match 'GPU_(Model|Vulkan_Driver):|Compiling vs shader' } |
+                ForEach-Object { $_.TrimEnd() }
+            $gpu | Set-Content -LiteralPath "$logs/$variant-gpu.txt"
+            foreach ($shader in 'skinned_vs','instanced_vs') {
+                $block = [regex]::Match($header, "(?s)uint32_t $shader\[\] = \{(.*?)\};")
+                $words = [regex]::Matches($block.Groups[1].Value, '0x([a-f0-9]{8})u')
+                if ($words.Count -lt 7) { throw "Missing shader footer for $shader" }
+                $id = $words[-2].Groups[1].Value + $words[-3].Groups[1].Value
+                if (!($gpu -match "Compiling vs shader 0x0*$($id.TrimStart('0'))\b")) {
+                    throw "$variant did not compile $shader ($id)."
+                }
+            }
+            if ($SkinNegativeControl) {
+                $image = if ($variant -eq 'native') { "$folder/control/eboot.bin" } else { "$folder/app/$name.pkg" }
+                $disabled = "$folder/$variant-disabled"
+                & $runner @run -Readback:$false -Eboot $image -Output $disabled -ExpectedExitCode 1 -Expect 'GNM skin FAIL'
+                $positive = Get-Content -LiteralPath "$logs/$variant.json" -Raw | ConvertFrom-Json
+                $negative = Get-Content -LiteralPath "$disabled/result.json" -Raw | ConvertFrom-Json
+                if ($negative.readback -or $negative.imageSha256 -ne $positive.imageSha256 -or
+                    $negative.packageSha256 -ne $positive.packageSha256) {
+                    throw "Expected the same $variant binary with readback disabled."
+                }
+                Copy-Item -LiteralPath "$disabled/result.json" -Destination "$logs/$variant-disabled.json"
+                Read-Guest $disabled | Set-Content -LiteralPath "$logs/$variant-disabled.txt"
+            }
+        }
     } elseif ($case -eq 'Targets') {
         $colors = 'GNM targets primary=ff000000/ff00ff00 secondary=ff00ff00/ff000000'
         if ($native -notcontains $colors -or $managed -notcontains $colors -or
@@ -88,7 +130,12 @@ foreach ($case in $Test) {
             throw 'Missing compute buffer, image or Contours checks.'
         }
     }
-    [ordered]@{ test = $case; packageVersion = $PackageVersion; hardwareVerified = $false } |
-        ConvertTo-Json | Set-Content -LiteralPath "$logs/summary.json"
+    $summary = [ordered]@{ test = $case; packageVersion = $PackageVersion; hardwareVerified = $false }
+    if ($PackageVersion) { $summary.packageSha256 = (Get-FileHash -LiteralPath $local).Hash.ToLowerInvariant() }
+    if ($case -eq 'Skin') {
+        $summary.pixelsPerProgram = 2 * (128 * 64 + 272 * 256)
+        $summary.negativeControl = [bool]$SkinNegativeControl
+    }
+    $summary | ConvertTo-Json | Set-Content -LiteralPath "$logs/summary.json"
     Write-Host "$case passed. Logs: $logs"
 }

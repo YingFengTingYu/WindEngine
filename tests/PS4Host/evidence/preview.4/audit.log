@@ -1,0 +1,23 @@
+RAW sha256=4274413949b6800982e0b3492a7c97559411474b557de321602f5ca0602faa7d entry=0x52720 interp=none needed=libSceAudioOut.so,libSceGnmDriver.so,libSceImeDialog.so,libSceKeyboard.so,libSceMouse.so,libScePad.so,libSceSaveData.so,libSceSystemService.so,libSceUserService.so,libSceVideoOut.so,libSceNet.so,libSceRandom.so,libkernel.so
+OELF sha256=6b7d6ef5a5c7fe4549437a4467fad936db0a6b0185d077b4ceb6dea9d9f7a7f1 entry=0x52720 interp=/libexec/ld-elf.so.1 needed=libkernel.prx,libSceGnmDriver.prx,libSceImeDialog.prx,libSceKeyboard.prx,libSceMouse.prx,libScePad.prx,libSceSaveData.prx,libSceSystemService.prx,libSceUserService.prx,libSceVideoOut.prx,libSceNet.prx,libSceRandom.prx,libSceAudioOut.prx
+SCE modules=libkernel,libSceGnmDriver,libSceImeDialog,libSceKeyboard,libSceMouse,libScePad,libSceSaveData,libSceSystemService,libSceUserService,libSceVideoOut,libSceNet,libSceRandom,libSceAudioOut imports=libkernel,libSceGnmDriver,libSceImeDialog,libSceKeyboard,libSceMouse,libScePad,libSceSaveData,libSceSystemService,libSceUserService,libSceVideoOut,libSceNet,libSceRandom,libSceAudioOut
+PT_TLS address=0x720ba0 init=0 bytes=256 alignment=32
+MAPPINGS alloc=26 zeroFill=1 tls=1 pageTail=0 pageSize=16384
+SELF sha256=40e3a8caad8cad52495bda5f73820cd3e93e6433103159b2cf105174beacfd0b embeddedHeaders=match matchedSegments=4
+MAP OpenOrbis/lib/crt1.o,crti.o,crtn.o,libc.a
+ILC g_requiredCpuFeatures=0x00000000
+ISA sections=.text,__managedcode,__unbox,.init,.fini,.plt codeBytes=4606207 decoded=1342496 linearOnly=201775 fs0Loads=57 invalid=0 forbidden=0 review=0
+FEATURES INTEL8086=184441 INTEL186=67 INTEL386=243063 INTEL486=222 X64=877153 BMI1=8 CMOV=3254 CPUID=9 FPU=88 MULTIBYTENOP=1292 PAUSE=68 POPCNT=13 SSE=23274 SSE2=8534 SSE3=154 SSE4_1=584 SSE4_2=35 SSSE3=241 XSAVE=3
+DISPATCH .text+0x445fa minipal_getcpufeatures cpuid
+DISPATCH .text+0x44603 minipal_getcpufeatures cpuid
+DISPATCH .text+0x44648 minipal_getcpufeatures xgetbv
+DISPATCH .text+0x4466f minipal_getcpufeatures cpuid
+DISPATCH .text+0x4467d minipal_getcpufeatures cpuid
+DISPATCH .text+0x446a7 minipal_getcpufeatures cpuid
+DISPATCH .text+0x4479f minipal_getcpufeatures cpuid
+DISPATCH .text+0x4481a minipal_getcpufeatures cpuid
+DISPATCH .text+0x4483e minipal_getcpufeatures cpuid
+DISPATCH .text+0x44874 minipal_getcpufeatures cpuid
+DISPATCH .text+0x447f9 minipal_getcpufeatures xgetbv
+DISPATCH .text+0x446ea minipal_getcpufeatures xgetbv
+PASS OpenOrbis ELF, SELF and static Jaguar ISA checks

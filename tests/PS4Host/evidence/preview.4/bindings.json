@@ -1,0 +1,80 @@
+{
+  "kernel": [
+    "sceKernelAllocateDirectMemory",
+    "sceKernelGetProcessTime",
+    "sceKernelMapDirectMemory",
+    "sceKernelMunmap",
+    "sceKernelReleaseDirectMemory",
+    "sceKernelUsleep"
+  ],
+  "SceAudioOut": [
+    "sceAudioOutClose",
+    "sceAudioOutInit",
+    "sceAudioOutOpen",
+    "sceAudioOutOutput"
+  ],
+  "SceGnmDriver": [
+    "sceGnmDrawIndex",
+    "sceGnmDrawIndexAuto",
+    "sceGnmDrawInitDefaultHardwareState350",
+    "sceGnmSetPsShader350",
+    "sceGnmSetVsShader",
+    "sceGnmSubmitCommandBuffers",
+    "sceGnmSubmitDone"
+  ],
+  "SceImeDialog": [
+    "sceImeDialogAbort",
+    "sceImeDialogGetResult",
+    "sceImeDialogGetStatus",
+    "sceImeDialogInit",
+    "sceImeDialogTerm"
+  ],
+  "SceKeyboard": [
+    "sceKeyboardClose",
+    "sceKeyboardInit",
+    "sceKeyboardOpen",
+    "sceKeyboardReadState"
+  ],
+  "SceMouse": [
+    "sceMouseClose",
+    "sceMouseInit",
+    "sceMouseOpen",
+    "sceMouseRead"
+  ],
+  "ScePad": [
+    "scePadClose",
+    "scePadGetControllerInformation",
+    "scePadGetHandle",
+    "scePadInit",
+    "scePadOpen",
+    "scePadReadState",
+    "scePadSetVibration"
+  ],
+  "SceSaveData": [
+    "sceSaveDataInitialize3",
+    "sceSaveDataMount2",
+    "sceSaveDataTerminate",
+    "sceSaveDataUmount"
+  ],
+  "SceSystemService": [
+    "sceSystemServiceGetDisplaySafeAreaInfo",
+    "sceSystemServiceGetStatus",
+    "sceSystemServiceParamGetInt",
+    "sceSystemServiceReceiveEvent"
+  ],
+  "SceUserService": [
+    "sceUserServiceGetInitialUser",
+    "sceUserServiceGetLoginUserIdList",
+    "sceUserServiceInitialize",
+    "sceUserServiceTerminate"
+  ],
+  "SceVideoOut": [
+    "sceVideoOutClose",
+    "sceVideoOutGetFlipStatus",
+    "sceVideoOutOpen",
+    "sceVideoOutRegisterBuffers",
+    "sceVideoOutSetBufferAttribute",
+    "sceVideoOutSubmitFlip",
+    "sceVideoOutUnregisterBuffers"
+  ]
+}

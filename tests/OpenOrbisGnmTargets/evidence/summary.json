@@ -1,5 +1,6 @@
 {
   "test": "Targets",
-  "packageVersion": "0.1.0-dev.99.ps4.6",
-  "hardwareVerified": false
+  "packageVersion": "0.1.0-dev.99.sdk.4",
+  "hardwareVerified": false,
+  "packageSha256": "0a04f69d650ca17c10e658c5cffaeb356c54259115c8c7d4922969f2d9100419"
 }

@@ -1,0 +1,5 @@
+GNM skin 1x joints=256 draws=32 covered=5376 first=ff0000ff last=ffff0000 errors=0
+GNM instances 1x green=24672 last=ff00ff00 reset=ff000080 errors=0
+GNM skin 4x joints=256 draws=32 covered=5376 first=ff0000ff last=ffff0000 errors=0
+GNM instances 4x green=24672 last=ff00ff00 reset=ff000080 errors=0
+GNM skin PASS

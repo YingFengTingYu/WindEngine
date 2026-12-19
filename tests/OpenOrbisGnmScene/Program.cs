@@ -39,6 +39,18 @@ internal static class Program
     {
         using var driver = new GnmGraphicsDriver();
         using var context = new RenderContext(driver);
+        var (total, largest) = driver.GetDirectMemoryInfo();
+        Require(total > 0 && largest is > 0 && largest <= total && largest % 16384 == 0, "Direct memory range");
+        var memory = context.Memory;
+        memory.RefreshDeviceMemory();
+        Require(memory.AutomaticBudgetSource is GraphicsBudgetSource.SharedMemory or GraphicsBudgetSource.AvailableMemory
+            && memory.AutomaticBudgetBytes > 0 && memory.AutomaticBudgetBytes <= total / 4, "Direct memory budget");
+        memory.BudgetBytes = 65536;
+        memory.RefreshDeviceMemory();
+        Require(memory.BudgetBytes == 65536 && memory.HasBudgetOverride, "Budget override");
+        memory.BudgetBytes = 0;
+        Require(memory.BudgetBytes == memory.AutomaticBudgetBytes && !memory.HasBudgetOverride, "Restore automatic budget");
+        Console.WriteLine("GNM direct memory OK");
         Require(context.Capabilities.Targets.Msaa4x == FeatureSupport.Limited, "Scene capability");
         Require(context.Capabilities.Mesh is { StaticMesh: true, DynamicMesh: true }, "Mesh capability");
         long start = context.Memory.RenderTargetBytes;

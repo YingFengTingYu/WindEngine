@@ -8,7 +8,8 @@ using WindEngine.Textures.Formats;
 namespace WindEngine.Graphics.Gxm;
 
 /// <summary>Single-screen Vita renderer. Runs on the thread that owns the GXM context.</summary>
-public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource
+public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource,
+    IMultisampleRenderTargetDriver
 {
     GraphicsProfile IGraphicsProfileSource.Profile => new(FeatureSupport.Limited);
 
@@ -44,8 +45,7 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
         // Display buffers are already excluded from free CDRAM. Main-memory textures must
         // not increase the CDRAM pool. Count the kernel's actual page-aligned sizes here.
         long resident = 0;
-        foreach (var image in images)
-            if (image.Resource.Data.InCdram) resident += image.Resource.Data.Length;
+        foreach (var image in images) resident += image.Resource.CdramBytes;
         return GraphicsBudgetEstimate.FromAvailable(resident, free.size_cdram);
     }
 
@@ -77,12 +77,21 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
     private sealed class Surface : DeviceImage
     {
         internal readonly GxmTexture Resource;
-        internal Surface(GxmGraphicsDriver owner, int w, int h, bool renderTarget, GxmUpload? asset = null) : base(owner, w, h, renderTarget)
+        private readonly long extraTargetBytes;
+        internal Surface(GxmGraphicsDriver owner, int w, int h, bool renderTarget, GxmUpload? asset = null, bool multisample = false)
+            : base(owner, w, h, renderTarget, multisample)
         {
             try
             {
-                Resource = new GxmTexture(w, h, renderTarget, asset: asset);
+                Resource = new GxmTexture(w, h, renderTarget, asset: asset, multisample: multisample);
                 owner.images.Add(this);
+                if (renderTarget)
+                {
+                    // DeviceImage includes one logical color surface per sample plus the resolve.
+                    // Account only for the remaining depth, row padding and kernel page rounding.
+                    extraTargetBytes = Resource.MappedBytes - StorageBytes;
+                    owner.RenderDevice.Memory.AccountImage(true, extraTargetBytes);
+                }
             }
             catch
             {
@@ -95,15 +104,17 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
         protected override void ReleaseResource()
         {
             var owner = (GxmGraphicsDriver)GraphicsDriver;
+            if (extraTargetBytes != 0) owner.RenderDevice.Memory.AccountImage(true, -extraTargetBytes);
             if (!owner.disposed) owner.Synchronize();
             if (owner.target == Resource) owner.target = null;
-            if (owner.source == Resource) owner.source = null;
+            if (owner.source == Resource.Sampled) owner.source = null;
             owner.images.Remove(this);
             Resource.Dispose();
         }
     }
 
-    internal GxmTexture TextureOf(Image image) => ((Surface)RequireDevice(image)).Resource;
+    private GxmTexture SurfaceOf(Image image) => ((Surface)RequireDevice(image)).Resource;
+    internal GxmTexture TextureOf(Image image) => SurfaceOf(image).Sampled;
     public override DeviceImage CreateImage(int width, int height)
     {
         ValidateSize(width, height);
@@ -114,6 +125,21 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
     {
         ValidateSize(width, height);
         return new Surface(this, width, height, true);
+    }
+
+    DeviceImage IMultisampleRenderTargetDriver.TryCreateMultisampleRenderTarget(int width, int height)
+    {
+        ValidateSize(width, height);
+        if (width > GxmTexture.MaxSide / 2 || height > GxmTexture.MaxSide / 2) return null;
+        var memory = RenderDevice.Memory;
+        if (GxmTexture.MultisampleBudget(width, height) > memory.BudgetBytes - memory.UsedBytes) return null;
+        try { return new Surface(this, width, height, true, multisample: true); }
+        catch (OutOfMemoryException) { return null; }
+        catch (GxmException error) when (error.Code is SceGxmErrorCode.SCE_GXM_ERROR_OUT_OF_MEMORY
+            or SceGxmErrorCode.SCE_GXM_ERROR_OUT_OF_RENDER_TARGETS or SceGxmErrorCode.SCE_GXM_ERROR_UNSUPPORTED)
+        {
+            return null;
+        }
     }
 
     public DeviceImage CreateImage(ReadOnlySpan<ushort> pixels, int width, int height, PixelFormat format)
@@ -151,6 +177,11 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
     {
         Synchronize();
         var resource = TextureOf(image);
+        if (image.IsRenderTarget && resource.NeedsReadbackCopy())
+        {
+            ReadThroughStaging(resource, region, data);
+            return;
+        }
         var bytes = new ReadOnlySpan<byte>(resource.Data.Address, checked((int)resource.Data.Length));
         if (resource.Asset is { } asset && (asset.Encoding != "rgba8888" || asset.Swizzled))
         {
@@ -247,9 +278,26 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
     public void ReadBackBuffer(Span<int> pixels)
     {
         FlushDraws();
-        var t = gpu.CaptureBackBuffer(Device.ClearMode);
-        CopyReadback(new Rect(0, 0, t.Width, t.Height), pixels, t.Stride,
-            new ReadOnlySpan<byte>(t.Data.Address, (int)t.Data.Length));
+        ReadThroughStaging(gpu.BackBuffer, new Rect(0, 0, BackBufferWidth, BackBufferHeight), pixels);
+    }
+
+    private void ReadThroughStaging(GxmTexture source, Rect region, Span<int> pixels)
+    {
+        // Limit temporary memory to one screen even for large images and short reads.
+        for (int y = 0; y < region.Height; y += BackBufferHeight)
+        for (int x = 0; x < region.Width; x += BackBufferWidth)
+        {
+            int offset = y * region.Width + x;
+            if (offset >= pixels.Length) return;
+            int w = Math.Min(BackBufferWidth, region.Width - x);
+            int h = Math.Min(BackBufferHeight, region.Height - y);
+            var t = gpu.Capture(source, new Rect(region.X + x, region.Y + y, w, h));
+            for (int row = 0; row < h && offset < pixels.Length; row++, offset += region.Width)
+            {
+                int count = Math.Min(w, pixels.Length - offset);
+                new ReadOnlySpan<int>((int*)t.Data.Address + row * t.Stride, count).CopyTo(pixels[offset..]);
+            }
+        }
     }
 
     public void Dispose()
@@ -290,7 +338,7 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
         protected override void OnBindTargets(RenderTargetBinding targets)
         {
             if (targets.TargetCount != 1) throw new NotSupportedException("GXM requires a single color target.");
-            var next = targets.IsScreen ? null : owner.TextureOf(targets.Image);
+            var next = targets.IsScreen ? null : owner.SurfaceOf(targets.Image);
             if (next == owner.target) return;
             // Defer the actual scene transition until a draw needs the new
             // surface. An empty target binding should not split a scene.

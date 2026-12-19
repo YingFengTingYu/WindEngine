@@ -14,28 +14,22 @@ try
     Console.WriteLine("GXM context ready");
 #if GXM_MEMORY_STRESS
     // Hold the same six 16 MiB atlases that triggered CDRAM exhaustion in Flipside.
-    static unsafe int FreeCdram()
-    {
-        var info = new Vita.SceKernelFreeMemorySizeInfo { size = sizeof(Vita.SceKernelFreeMemorySizeInfo) };
-        if (Vita.Native.sceKernelGetFreeMemorySize(&info) < 0) throw new Exception("Free memory query failed");
-        return info.size_cdram;
-    }
     var atlases = new System.Collections.Generic.List<IDisposable>();
-    int initial = FreeCdram();
+    int initial = Multisampling.FreeCdram();
     try
     {
         for (int i = 0; i < 6; i++)
         {
-            int before = FreeCdram();
+            int before = Multisampling.FreeCdram();
             atlases.Add(driver.CreateImage(2048, 2048));
-            int after = FreeCdram();
+            int after = Multisampling.FreeCdram();
             Console.WriteLine($"GXM atlas {i} free CDRAM {before} -> {after}");
             if (before < 16 * 1024 * 1024 && after != before)
                 throw new Exception("Insufficient CDRAM budget did not select main memory");
         }
     }
     finally { foreach (var atlas in atlases) atlas.Dispose(); }
-    if (FreeCdram() != initial) throw new Exception("CDRAM was not released");
+    if (Multisampling.FreeCdram() != initial) throw new Exception("CDRAM was not released");
 #endif
     using var target = driver.CreateRenderTarget(64, 64);
     driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
@@ -149,6 +143,7 @@ try
     Console.WriteLine("GXM CPU update and vertex paging OK");
 #endif
     TextureUploads.Check(driver, pixels);
+    Multisampling.Check(driver, effect);
     Console.WriteLine("GXM pixels and WindFX OK");
     return 0;
 }

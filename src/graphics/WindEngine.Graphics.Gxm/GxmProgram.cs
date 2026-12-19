@@ -18,7 +18,7 @@ internal unsafe sealed partial class GxmProgram : IDisposable
     private SceGxmVertexProgram* vertex;
     private SceGxmProgramParameter* wvp;
     private readonly uint vertexUniformBytes, fragmentUniformBytes;
-    private readonly Dictionary<int, nint> fragments = new();
+    private readonly Dictionary<(int Mode, SceGxmMultisampleMode Samples), nint> fragments = new();
 
     internal static byte[] Embedded(string name)
     {
@@ -93,9 +93,11 @@ internal unsafe sealed partial class GxmProgram : IDisposable
         regIndex = (ushort)sceGxmProgramParameterGetResourceIndex(Parameter(vs, name))
     };
 
-    private SceGxmFragmentProgram* Fragment(int mode)
+    internal const int Replace = -1;
+
+    private SceGxmFragmentProgram* Fragment(int mode, SceGxmMultisampleMode samples)
     {
-        if (fragments.TryGetValue(mode, out nint value)) return (SceGxmFragmentProgram*)value;
+        if (fragments.TryGetValue((mode, samples), out nint value)) return (SceGxmFragmentProgram*)value;
         var blend = new SceGxmBlendInfo
         {
             colorMask = (byte)SceGxmColorMask.SCE_GXM_COLOR_MASK_ALL,
@@ -107,7 +109,7 @@ internal unsafe sealed partial class GxmProgram : IDisposable
         };
         switch (mode)
         {
-            case -1: break; // Unblended replacement.
+            case Replace: break;
             case (int)DrawMode.Normal: break;
             case (int)DrawMode.Additive:
                 blend.colorDst = (uint)SCE_GXM_BLEND_FACTOR_ONE;
@@ -123,22 +125,23 @@ internal unsafe sealed partial class GxmProgram : IDisposable
             default: throw new NotSupportedException($"GXM blend mode {mode}");
         }
         SceGxmFragmentProgram* result;
+        fragments.EnsureCapacity(fragments.Count + 1);
         Check(sceGxmShaderPatcherCreateFragmentProgram(patcher, fsId,
             SceGxmOutputRegisterFormat.SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
-            SceGxmMultisampleMode.SCE_GXM_MULTISAMPLE_NONE, mode == -1 ? null : &blend, vs, &result));
-        fragments.Add(mode, (nint)result);
+            samples, mode == Replace ? null : &blend, vs, &result));
+        fragments.Add((mode, samples), (nint)result);
         return result;
     }
 
-    internal void Bind(GxmDevice device, SceGxmContext* context, int mode, int width, int height)
+    internal void Bind(GxmDevice device, SceGxmContext* context, int mode, GxmTexture target)
     {
         sceGxmSetVertexProgram(context, vertex);
-        sceGxmSetFragmentProgram(context, Fragment(mode));
+        sceGxmSetFragmentProgram(context, Fragment(mode, target.Multisample));
         void* uniforms = device.BindUniforms(vertexUniformBytes, fragment: false);
         // Map the top-left pixel origin to clip space, positive y down.
         float* matrix = stackalloc float[16]
         {
-            2f/width,0,0,0, 0,-2f/height,0,0, 0,0,-2,0, -1,1,1,1
+            2f/target.Width,0,0,0, 0,-2f/target.Height,0,0, 0,0,-2,0, -1,1,1,1
         };
         Check(sceGxmSetUniformDataF(uniforms, wvp, 0, 16, matrix));
         BindParameters(device, context, uniforms);

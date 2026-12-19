@@ -29,6 +29,7 @@ enum
     PKT_SET_UCONFIG_REG = 0x79,
     PKT_EVENT_WRITE_EOP = 0x47,
     PKT_ACQUIRE_MEM = 0x58,
+    PKT_NUM_INSTANCES = 0x2f,
     FORMAT_RGBA8 = 10,
     FORMAT_BC1 = 35,
     FORMAT_BC6 = 40,
@@ -43,8 +44,20 @@ enum
 };
 _Static_assert(sizeof(WindGnmVertex) == 32, "vertex ABI");
 _Static_assert(sizeof(WindGnmMeshVertex) == 48, "mesh ABI");
+_Static_assert(sizeof(WindGnmSkinWeights) == 24, "skin weights ABI");
 _Static_assert(sizeof(sprite_vs) <= 256 && sizeof(sprite_ps) <= 256, "shader slots");
 _Static_assert(sizeof(mesh_vs) <= 512 && sizeof(mesh_ps) <= 512, "mesh shader slots");
+enum
+{
+    VS_SPRITE,
+    VS_MESH,
+    VS_SKINNED,
+    VS_INSTANCED,
+    SKINNED_OFFSET = 2304,
+    INSTANCED_OFFSET = 4096
+};
+_Static_assert(SKINNED_OFFSET + sizeof(skinned_vs) <= INSTANCED_OFFSET &&
+               INSTANCED_OFFSET + sizeof(instanced_vs) <= PAGE, "transformed vertex shader slots");
 
 typedef struct
 {
@@ -78,7 +91,7 @@ struct WindGnmMesh
     Direct memory;
     WindGnm *owner;
     WindGnmMesh *next;
-    int vertex_count, index_count;
+    int vertex_count, index_count, joint_count;
     uint64_t used;
 };
 
@@ -449,6 +462,31 @@ int wind_gnm_free_program(WindGnm *g, WindGnmProgram *program)
     return status;
 }
 
+int wind_gnm_direct_memory(uint64_t *capacity, uint64_t *largest)
+{
+    if (!capacity || !largest)
+        return INVALID_ARGUMENT;
+    *capacity = sceKernelGetDirectMemorySize();
+    *largest = 0;
+    if (!*capacity || *capacity > INT64_MAX)
+        return INVALID_ARGUMENT;
+
+    // The v0.5.4 header declares the two output addresses as 64-bit integers.
+    // Keep its declaration and pass their actual addresses in the SysV slots.
+    _Static_assert(sizeof(off_t) == sizeof(void *) && sizeof(size_t) == sizeof(void *), "direct memory ABI");
+    uint64_t base = UINT64_MAX, size = UINT64_MAX;
+    int status = sceKernelAvailableDirectMemorySize(0, (off_t)*capacity, PAGE,
+                                                    (off_t)(uintptr_t)&base, (size_t)(uintptr_t)&size);
+    if ((uint32_t)status == ORBIS_KERNEL_ERROR_ENOMEM)
+        return 0; // No free page fits the alignment.
+    if (status)
+        return status;
+    if (!size || base >= *capacity || size > *capacity - base || (base & (PAGE - 1)) != 0)
+        return BAD_GPU_ADDRESS;
+    *largest = size;
+    return 0;
+}
+
 int wind_gnm_open(WindGnm **result)
 {
     return wind_gnm_open_display(WIND_GNM_WIDTH, WIND_GNM_HEIGHT, result);
@@ -476,6 +514,8 @@ int wind_gnm_open_display(int width, int height, WindGnm **result)
     memcpy(base + 512, triangle, sizeof(triangle));
     memcpy(base + 1024, mesh_vs, sizeof(mesh_vs));
     memcpy(base + 1536, mesh_ps, sizeof(mesh_ps));
+    memcpy(base + SKINNED_OFFSET, skinned_vs, sizeof(skinned_vs));
+    memcpy(base + INSTANCED_OFFSET, instanced_vs, sizeof(instanced_vs));
     const WindGnmMeshVertex depth_triangle[3] = {
         {.position = {-1, -1, 0}}, {.position = {-1, 3, 0}}, {.position = {3, -1, 0}}};
     memcpy(base + 2048, depth_triangle, sizeof(depth_triangle));
@@ -570,11 +610,19 @@ static int bind_fragment(WindGnm *g, WindGnmProgram *program)
     return 0;
 }
 
-static int bind_vertex(WindGnm *g, int mesh)
+static int bind_vertex(WindGnm *g, int mode)
 {
-    uint32_t shader = ((uintptr_t)g->work.base + (mesh ? 1024 : 0)) >> 8;
-    // Sprites use a single V#. Meshes also get a material V# and export fog.
-    uint32_t vs[] = {shader, 0, mesh ? 0x000c00c4 : 0x000c0002, (mesh ? 8 : 4) << 1, (mesh ? 2 : 1) << 1, 4, 0};
+    // User V# descriptors: vertex stream, material, matrices, weights.
+    // Both transform variants use v0..43. For instancing, VGPR_COMP_CNT=3
+    // supplies v3 with the plain instance ID, independent of the step rates.
+    static const struct { uint32_t offset, rsrc1, user_sgprs; } modes[] = {
+        [VS_SPRITE] = {0, 0x000c0002, 4},
+        [VS_MESH] = {1024, 0x000c00c4, 8},
+        [VS_SKINNED] = {SKINNED_OFFSET, 0x000c00ca, 16},
+        [VS_INSTANCED] = {INSTANCED_OFFSET, 0x030c00ca, 12},
+    };
+    uint32_t shader = ((uintptr_t)g->work.base + modes[mode].offset) >> 8;
+    uint32_t vs[] = {shader, 0, modes[mode].rsrc1, modes[mode].user_sgprs << 1, (mode ? 2 : 1) << 1, 4, 0};
     int status = sceGnmSetVsShader(g->cursor, 29, vs, 0);
     if (status)
         return g->error = status;
@@ -649,7 +697,7 @@ static int begin(WindGnm *g, WindGnmImage *dst, WindGnmProgram *program)
     CTX(0x282d0, 0, bits(1.0f));
     float x = 0.5f * dst->width, y = 0.5f * dst->height;
     CTX(0x2843c, bits(x), bits(x), bits(-y), bits(y), bits(0.5f), bits(0.5f));
-    int status = bind_vertex(g, 0);
+    int status = bind_vertex(g, VS_SPRITE);
     if (status)
         return status;
     status = bind_fragment(g, program);
@@ -847,7 +895,7 @@ int wind_gnm_draw_material(WindGnm *g, WindGnmImage *dst, WindGnmImage *src, con
 static int resolve_color(WindGnm *g)
 {
     WindGnmImage *dst = g->target;
-    if ((g->mesh_mode && bind_vertex(g, 0)) || ((g->mesh_mode || g->active) && bind_fragment(g, NULL)))
+    if ((g->mesh_mode && bind_vertex(g, VS_SPRITE)) || ((g->mesh_mode || g->active) && bind_fragment(g, NULL)))
         return g->error;
     WORDS(pm4(0x46, 1), 0x31); // FLUSH_AND_INV_CB_PIXEL_DATA
     bind_color(g, dst, 1);

@@ -1,0 +1,19 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD C# openorbis-x64 page=16384
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD C# synthetic button, stick, trigger, disconnected and intercepted reports passed
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD C# pass=1 user=1000 buttons=0x0000 L=0,-0 R=0,-0 L2=0 R2=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD C# pass=2 user=1000 buttons=0x0000 L=0,-0 R=0,-0 L2=0 R2=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD C# touch IDs and motor replace, timed stop and suspend PASS
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD C# WindEngine IInputSource open, poll, close and reopen passed
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PAD C# PASS exit=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO.CS entered
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO.CS pass=1 mixed direct=9 music=17 muted=true
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO.CS pass=1 submitted=11264 nonSilent=7168 pause resume GC close PASS
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO.CS pass=2 mixed direct=9 music=17 muted=true
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO.CS pass=2 submitted=11264 nonSilent=7168 pause resume GC close PASS
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] AUDIO.CS PASS exit=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PS4HOST saves and UTF-8 settings PASS language=en-US
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PS4HOST empty event queue, safe area and synthetic 90% insets PASS
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PS4HOST simulated suspend, duplicate status and resume PASS
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PS4HOST background cache and GC PASS
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PS4HOST frames=12 audio=11264
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] PS4HOST PASS exit=0

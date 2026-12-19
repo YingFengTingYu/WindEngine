@@ -9,11 +9,16 @@ using System.Runtime.CompilerServices;
 
 namespace WindEngine.Graphics.Gxm;
 
+internal sealed class GxmException(int result, string call) : InvalidOperationException($"{call} failed (0x{result:x8})")
+{
+    internal SceGxmErrorCode Code => (SceGxmErrorCode)result;
+}
+
 internal static class GxmResult
 {
     public static int Check(int result, [CallerArgumentExpression(nameof(result))] string call = "")
     {
-        if (result < 0) throw new InvalidOperationException($"{call} failed (0x{result:x8})");
+        if (result < 0) throw new GxmException(result, call);
         return result;
     }
 }
@@ -35,6 +40,9 @@ internal sealed unsafe class GxmMemory : IDisposable
     internal uint Length { get; }
 
     private static uint Align(int bytes, uint page) => checked((uint)bytes + (page - 1)) & ~(page - 1);
+
+    // Upper bound before choosing a heap. A fallback to main memory can use smaller pages.
+    internal static uint TextureBudget(int bytes) => Align(bytes, bytes >= CdramPage ? CdramPage : MainPage);
 
     private static bool FitsCdram(uint length)
     {

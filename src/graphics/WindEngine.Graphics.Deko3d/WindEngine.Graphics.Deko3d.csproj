@@ -7,6 +7,7 @@
     </PropertyGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="WindEngine.Tests" />
+        <InternalsVisibleTo Include="SwitchOutput" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <DirectPInvoke Include="__Internal" />
         <None Update="Native/deko3d.c" Pack="true" PackagePath="native/Native/deko3d.c" />

@@ -1,3 +1,4 @@
+GNM direct memory OK
 GNM scene 41x27 storage=32768
 GNM scene 41x27 partial=0/80 center=ffffffff last=ff000000
 GNM scene 41x27 mirror=ff000000/ffffffff sample=ff000000/ffffffff

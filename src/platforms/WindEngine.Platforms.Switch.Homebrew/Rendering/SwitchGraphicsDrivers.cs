@@ -84,7 +84,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
             });
         }).Register(GraphicsBackend.OpenGL, host =>
         {
-            Check(SwitchNative.InitializeOpenGL());
+            Check(SwitchNative.InitializeOpenGL(host.BackBufferWidth, host.BackBufferHeight));
             OpenGLApi api = null;
             try
             {

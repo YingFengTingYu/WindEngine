@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using WindEngine.Graphics.Rendering;
 
@@ -29,6 +30,9 @@ internal static unsafe class GnmNative
     [DllImport("__Internal", EntryPoint = "wind_gnm_close", ExactSpelling = true)]
     internal static extern int Close(nint device);
 
+    [DllImport("__Internal", EntryPoint = "wind_gnm_direct_memory", ExactSpelling = true)]
+    internal static extern int DirectMemory(out long capacity, out long largestFreeBlock);
+
     [DllImport("__Internal", EntryPoint = "wind_gnm_create_image", ExactSpelling = true)]
     internal static extern int CreateImage(nint device, int width, int height, out nint image);
 
@@ -46,6 +50,10 @@ internal static unsafe class GnmNative
     internal static extern int CreateMesh(nint device, MeshVertex3D* vertices, int vertexCount,
         uint* indices, int indexCount, out nint mesh);
 
+    [DllImport("__Internal", EntryPoint = "wind_gnm_create_skinned_mesh", ExactSpelling = true)]
+    internal static extern int CreateSkinnedMesh(nint device, MeshVertex3D* vertices, int vertexCount,
+        uint* indices, int indexCount, MeshSkinWeights* weights, int jointCount, out nint mesh);
+
     [DllImport("__Internal", EntryPoint = "wind_gnm_update_mesh", ExactSpelling = true)]
     internal static extern int UpdateMesh(nint device, nint mesh, MeshVertex3D* vertices, int vertexCount);
 
@@ -54,6 +62,14 @@ internal static unsafe class GnmNative
 
     [DllImport("__Internal", EntryPoint = "wind_gnm_draw_mesh", ExactSpelling = true)]
     internal static extern int DrawMesh(nint device, nint target, nint texture, nint mesh, float* constants);
+
+    [DllImport("__Internal", EntryPoint = "wind_gnm_draw_skinned_mesh", ExactSpelling = true)]
+    internal static extern int DrawSkinnedMesh(nint device, nint target, nint texture, nint mesh, float* constants,
+        Matrix4x4* palette, int jointCount);
+
+    [DllImport("__Internal", EntryPoint = "wind_gnm_draw_instances", ExactSpelling = true)]
+    internal static extern int DrawInstances(nint device, nint target, nint texture, nint mesh, float* constants,
+        Matrix4x4* worlds, int instanceCount);
 
     [DllImport("__Internal", EntryPoint = "wind_gnm_clear_depth", ExactSpelling = true)]
     internal static extern int ClearDepth(nint device, nint target, nint white, float depth);

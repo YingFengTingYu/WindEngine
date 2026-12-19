@@ -6,14 +6,17 @@ using static WindEngine.Graphics.Gnm.GnmNative;
 
 namespace WindEngine.Graphics.Gnm;
 
-public sealed unsafe partial class GnmGraphicsDriver : IDynamicMeshDevice
+public sealed unsafe partial class GnmGraphicsDriver : IDynamicMeshDevice, ISkinnedMeshDevice
 {
     private readonly HashSet<Mesh> meshes = new();
+    public int MaxSkinJoints => 256;
+    public int MaxInstancesPerDraw => 256;
 
-    private sealed class Mesh(GnmGraphicsDriver owner, int editableCount) : IStaticMesh
+    private sealed class Mesh(GnmGraphicsDriver owner, int editableCount, int jointCount = 0) : IStaticMesh
     {
         internal readonly GnmGraphicsDriver Owner = owner;
         internal readonly int EditableCount = editableCount;
+        internal readonly int JointCount = jointCount;
         internal GraphicsMemory.BufferAllocation Allocation;
         internal nint Handle;
 
@@ -48,6 +51,20 @@ public sealed unsafe partial class GnmGraphicsDriver : IDynamicMeshDevice
     public IStaticMesh CreateDynamicMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices) =>
         UploadMesh(vertices, indices, true);
 
+    public IStaticMesh CreateSkinnedMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices,
+        ReadOnlySpan<MeshSkinWeights> weights, int jointCount)
+    {
+        CheckRenderThread();
+        MeshSkinWeights.Validate(vertices, indices, weights, jointCount, MaxSkinJoints);
+        var mesh = new Mesh(this, 0, jointCount);
+        fixed (MeshVertex3D* data = vertices)
+        fixed (MeshSkinWeights* skin = weights)
+        fixed (uint* order = indices)
+            Check(GnmNative.CreateSkinnedMesh(device, data, vertices.Length, order, indices.Length, skin, jointCount,
+                out mesh.Handle), "create skinned mesh");
+        return OwnMesh(mesh, vertices.Length, indices.Length);
+    }
+
     private Mesh UploadMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices, bool editable)
     {
         CheckRenderThread();
@@ -56,9 +73,14 @@ public sealed unsafe partial class GnmGraphicsDriver : IDynamicMeshDevice
         fixed (MeshVertex3D* data = vertices)
         fixed (uint* order = indices)
             Check(GnmNative.CreateMesh(device, data, vertices.Length, order, indices.Length, out mesh.Handle), "create mesh");
+        return OwnMesh(mesh, vertices.Length, indices.Length);
+    }
+
+    private Mesh OwnMesh(Mesh mesh, int vertexCount, int indexCount)
+    {
         try
         {
-            mesh.Allocation = RenderDevice.Memory.TrackMesh(vertices.Length, indices.Length, false);
+            mesh.Allocation = RenderDevice.Memory.TrackMesh(vertexCount, indexCount, mesh.JointCount != 0);
             meshes.Add(mesh);
             return mesh;
         }
@@ -96,9 +118,27 @@ public sealed unsafe partial class GnmGraphicsDriver : IDynamicMeshDevice
         Check(GnmNative.ClearDepth(device, target?.Handle ?? 0, white.Handle, depth), "clear depth");
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f) =>
+        DrawMeshCore(mesh, default, default, worldViewProjection, texture, tint, alphaCutoff);
+
+    public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
+        Image texture, Vector4 tint, float alphaCutoff = 0f)
+    {
+        if (palette.IsEmpty) throw new ArgumentException("A skinned draw requires a joint palette.", nameof(palette));
+        DrawMeshCore(mesh, palette, default, worldViewProjection, texture, tint, alphaCutoff);
+    }
+
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection,
+        Image texture, Vector4 tint, float alphaCutoff = 0f)
+    {
+        if (!worlds.IsEmpty) DrawMeshCore(mesh, default, worlds, viewProjection, texture, tint, alphaCutoff);
+    }
+
+    private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, ReadOnlySpan<Matrix4x4> instances,
+        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff)
     {
         var geometry = RequireMesh(mesh);
+        MeshSkinWeights.ValidatePalette(palette, geometry.JointCount);
         if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
         texture ??= Context.WhiteImage;
         var image = (Surface)RequireDevice(texture);
@@ -119,6 +159,24 @@ public sealed unsafe partial class GnmGraphicsDriver : IDynamicMeshDevice
             atlas ? .5f / texture.TextureHeight : 0);
         FlushDraws();
         fixed (float* data = constants)
-            Check(GnmNative.DrawMesh(device, target?.Handle ?? 0, image.Handle, geometry.Handle, data), "draw mesh");
+        fixed (Matrix4x4* transforms = instances.IsEmpty ? palette : instances)
+        {
+            nint dst = target?.Handle ?? 0;
+            if (!instances.IsEmpty)
+            {
+                for (int first = 0; first < instances.Length;)
+                {
+                    int count = Math.Min(instances.Length - first, MaxInstancesPerDraw);
+                    Check(GnmNative.DrawInstances(device, dst, image.Handle, geometry.Handle, data, transforms + first,
+                        count), "draw mesh instances");
+                    first += count;
+                }
+            }
+            else if (!palette.IsEmpty)
+                Check(GnmNative.DrawSkinnedMesh(device, dst, image.Handle, geometry.Handle, data, transforms, palette.Length),
+                    "draw skinned mesh");
+            else
+                Check(GnmNative.DrawMesh(device, dst, image.Handle, geometry.Handle, data), "draw mesh");
+        }
     }
 }

@@ -1,0 +1,4 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] REPLAY.CS entered
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] REPLAY.CS Flipside catalog and tracks loaded
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] All 2660 ticks match the reference on both axles and four wheels. Final state 239D3D68.
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] REPLAY.CS PASS exit=0

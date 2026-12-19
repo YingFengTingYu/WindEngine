@@ -8,10 +8,10 @@ internal static unsafe partial class SwitchNative
     // Mesa EGL and the engine's Deko3D renderer are separate from libnx.
     private static nint display, surface, context;
 
-    internal static int InitializeOpenGL()
+    internal static int InitializeOpenGL(int width, int height)
     {
         var window = nwindowGetDefault();
-        uint result = nwindowSetDimensions(window, 1280, 720);
+        uint result = nwindowSetDimensions(window, (uint)width, (uint)height);
         if (result != 0)
         {
             Console.Error.WriteLine($"[WIND-NX] window.error={result}");

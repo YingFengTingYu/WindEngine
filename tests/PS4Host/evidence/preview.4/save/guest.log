@@ -1,0 +1,3 @@
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] SAVE user=1000 initial=0x809f0008 restore=0
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] SAVE path=/savedata0 blocks=96 free=96
+[Tty] <Info> (Game:Main) logger.cpp:62 log_flush: [stdout] SAVE PASS exit=0

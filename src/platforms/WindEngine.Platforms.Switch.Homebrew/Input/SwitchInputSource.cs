@@ -34,8 +34,9 @@ namespace WindEngine.Platforms.Switch.Homebrew.Input
         private int repeatKey;
         private long nextRepeat;
         private readonly HashSet<int> vibratingDevices = new();
-        private int width = 1280;
-        private int height = 720;
+        private const int HidWidth = 1280, HidHeight = 720;
+        private int width = HidWidth;
+        private int height = HidHeight;
         private bool suppressUntilReleased;
         private bool cancelTouches;
         private bool previousMouseConnected;
@@ -151,6 +152,11 @@ namespace WindEngine.Platforms.Switch.Homebrew.Input
             this.height = Math.Max(1, height);
         }
 
+        // HID reports both pointers in 720p space. The viewport converts drawable pixels to logical units.
+        private InputPoint ToPixels(int x, int y) => new(
+            Math.Clamp(x, 0, HidWidth - 1) * width / (float)HidWidth,
+            Math.Clamp(y, 0, HidHeight - 1) * height / (float)HidHeight);
+
         internal void SuppressUntilReleased()
         {
             suppressUntilReleased = true;
@@ -237,7 +243,7 @@ namespace WindEngine.Platforms.Switch.Homebrew.Input
             for (int i = 0; i < Math.Clamp(snapshot.TouchCount, 0, 16); i++)
             {
                 int id = snapshot.Touches[i * 3] + 1;
-                currentTouches[id] = new InputPoint(Math.Clamp(snapshot.Touches[i * 3 + 1], 0, 1279) * width / 1280f, Math.Clamp(snapshot.Touches[i * 3 + 2], 0, 719) * height / 720f);
+                currentTouches[id] = ToPixels(snapshot.Touches[i * 3 + 1], snapshot.Touches[i * 3 + 2]);
             }
 
             ignoredTouches.IntersectWith(currentTouches.Keys);
@@ -293,7 +299,9 @@ namespace WindEngine.Platforms.Switch.Homebrew.Input
                 horizontalWheelValue = unchecked(horizontalWheelValue + horizontalDelta);
                 wheelValue = unchecked(wheelValue + wheelDelta);
                 uint buttons = snapshot.MouseButtons & ~ignoredMouseButtons;
-                InputMouseState next = new(new InputPoint(Math.Clamp(snapshot.MouseX, 0, 1279) * width / 1280f, Math.Clamp(snapshot.MouseY, 0, 719) * height / 720f), (buttons & 1) != 0 ? InputButtonState.Pressed : InputButtonState.Released, (buttons & 2) != 0 ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
+                InputMouseState next = new(ToPixels(snapshot.MouseX, snapshot.MouseY),
+                    (buttons & 1) != 0 ? InputButtonState.Pressed : InputButtonState.Released,
+                    (buttons & 2) != 0 ? InputButtonState.Pressed : InputButtonState.Released, wheelValue)
                 {
                     MiddleButton = (buttons & 4) != 0 ? InputButtonState.Pressed : default,
                     XButton1 = (buttons & 8) != 0 ? InputButtonState.Pressed : default,

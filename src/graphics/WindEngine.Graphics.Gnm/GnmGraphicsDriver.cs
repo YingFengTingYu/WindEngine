@@ -7,7 +7,7 @@ namespace WindEngine.Graphics.Gnm;
 
 /// <summary>Single-threaded OpenOrbis renderer. Call Present after drawing a frame.</summary>
 public sealed unsafe partial class GnmGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsProfileSource,
-    IMultisampleRenderTargetDriver
+    IMultisampleRenderTargetDriver, IGraphicsBudgetSource
 {
     private const int DisplayPixelsX = 1280, DisplayPixelsY = 720;
     private const int BatchSize = 12288; // 2,048 quads
@@ -51,6 +51,27 @@ public sealed unsafe partial class GnmGraphicsDriver : GraphicsImageAccess, IGra
     public bool IsFullScreen => true;
     public bool SupportsRenderEffects => true;
     public int MaxColorTargets => 2;
+
+    /// <summary>Direct memory is shared with the runtime. The largest block measures contiguous space only.</summary>
+    public (long CapacityBytes, long? LargestFreeBlockBytes) GetDirectMemoryInfo()
+    {
+        CheckRenderThread();
+        int status = DirectMemory(out long capacity, out long largest);
+        return (Math.Max(0, capacity), status == 0 ? largest : null);
+    }
+
+    GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
+    {
+        if (disposed || Environment.CurrentManagedThreadId != renderThread) return default;
+        var (capacity, largest) = GetDirectMemoryInfo();
+        // Avoid promising the entire shared pool to automatic texture residency.
+        // The contiguous range already excludes scanout, command buffers and GC.
+        var shared = GraphicsBudgetEstimate.FromSharedLimit(capacity);
+        if (shared.Bytes <= 0 || largest is not long bytes) return shared;
+        var available = GraphicsBudgetEstimate.FromAvailable(trackedBytes, bytes, capacity);
+        // A zero estimate would cause GraphicsMemory to select its generic fallback.
+        return available.Bytes < shared.Bytes ? available with { Bytes = Math.Max(1, available.Bytes) } : shared;
+    }
 
     // VideoOut has a fixed scanout size. RenderContext handles logical resolution.
     public void SetPreferredBackBufferSize(int width, int height)

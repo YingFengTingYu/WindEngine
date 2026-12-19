@@ -1,110 +1,29 @@
 using WindEngine.App.Storage;
-using WindEngine;
-using System.Runtime.InteropServices;
-using System.Threading;
 
-namespace WindEngine.Platforms.iOS.Legacy
+namespace WindEngine.Platforms.iOS.Legacy;
+
+internal sealed class AppleRegistry : IRegistry
 {
-    internal sealed class AppleRegistry : IRegistry
+    readonly Lock gate = new();
+    T WithDefaults<T>(string name, Func<nint, nint, T> read)
     {
-        private readonly Lock registryLock = new Lock();
-        public string? GetString(string name)
+        ArgumentNullException.ThrowIfNull(name);
+        lock (gate)
         {
-            ArgumentNullException.ThrowIfNull(name);
-            lock (registryLock)
-            {
-                nint value = WindLegacy_PreferencesCopyString(name);
-                try
-                {
-                    return Marshal.PtrToStringUTF8(value);
-                }
-                finally
-                {
-                    WindLegacy_PreferencesFreeString(value);
-                }
-            }
+            using var pool = new AutoreleasePool();
+            return read(NSUserDefaults.StandardUserDefaults(), ObjC.String(name));
         }
-
-        public void SetString(string name, string value)
-        {
-            ArgumentNullException.ThrowIfNull(name);
-            lock (registryLock)
-            {
-                WindLegacy_PreferencesSetString(name, value ?? "");
-            }
-        }
-
-        public bool? GetBool(string name)
-        {
-            ArgumentNullException.ThrowIfNull(name);
-            lock (registryLock)
-            {
-                return WindLegacy_PreferencesGetBool(name, out int value) != 0 ? value != 0 : null;
-            }
-        }
-
-        public int? GetInt(string name)
-        {
-            ArgumentNullException.ThrowIfNull(name);
-            lock (registryLock)
-            {
-                return WindLegacy_PreferencesGetInt(name, out int value) != 0 ? value : null;
-            }
-        }
-
-        public double? GetDouble(string name)
-        {
-            ArgumentNullException.ThrowIfNull(name);
-            lock (registryLock)
-            {
-                return WindLegacy_PreferencesGetDouble(name, out double value) != 0 ? value : null;
-            }
-        }
-
-        public void SetBool(string name, bool value)
-        {
-            ArgumentNullException.ThrowIfNull(name);
-            lock (registryLock)
-            {
-                WindLegacy_PreferencesSetBool(name, value ? 1 : 0);
-            }
-        }
-
-        public void SetInt(string name, int value)
-        {
-            ArgumentNullException.ThrowIfNull(name);
-            lock (registryLock)
-            {
-                WindLegacy_PreferencesSetInt(name, value);
-            }
-        }
-
-        public void SetDouble(string name, double value)
-        {
-            ArgumentNullException.ThrowIfNull(name);
-            lock (registryLock)
-            {
-                WindLegacy_PreferencesSetDouble(name, value);
-            }
-        }
-
-        [DllImport("__Internal")]
-        private static extern nint WindLegacy_PreferencesCopyString([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
-        [DllImport("__Internal")]
-        private static extern void WindLegacy_PreferencesFreeString(nint value);
-        [DllImport("__Internal")]
-        private static extern void WindLegacy_PreferencesSetString([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
-        [DllImport("__Internal")]
-        private static extern int WindLegacy_PreferencesGetBool([MarshalAs(UnmanagedType.LPUTF8Str)] string name, out int value);
-        [DllImport("__Internal")]
-        private static extern int WindLegacy_PreferencesGetInt([MarshalAs(UnmanagedType.LPUTF8Str)] string name, out int value);
-        [DllImport("__Internal")]
-        private static extern int WindLegacy_PreferencesGetDouble([MarshalAs(UnmanagedType.LPUTF8Str)] string name, out double value);
-        [DllImport("__Internal")]
-        private static extern void WindLegacy_PreferencesSetBool([MarshalAs(UnmanagedType.LPUTF8Str)] string name, int value);
-        [DllImport("__Internal")]
-        private static extern void WindLegacy_PreferencesSetInt([MarshalAs(UnmanagedType.LPUTF8Str)] string name, int value);
-        [DllImport("__Internal")]
-        private static extern void WindLegacy_PreferencesSetDouble([MarshalAs(UnmanagedType.LPUTF8Str)] string name, double value);
     }
+    public string? GetString(string name) => WithDefaults(name, static (p, k) =>
+    {
+        nint v = NSUserDefaults.ObjectForKey(p, k);
+        return NSObject.IsKindOfClass(v, Class("NSString")) != 0 ? ObjC.Text(v) : null;
+    });
+    public bool? GetBool(string name) => WithDefaults<bool?>(name, static (p, k) => NSUserDefaults.ObjectForKey(p, k) == 0 ? null : NSUserDefaults.BoolForKey(p, k) != 0);
+    public int? GetInt(string name) => WithDefaults<int?>(name, static (p, k) => NSUserDefaults.ObjectForKey(p, k) == 0 ? null : (int)NSUserDefaults.IntegerForKey(p, k));
+    public double? GetDouble(string name) => WithDefaults<double?>(name, static (p, k) => NSUserDefaults.ObjectForKey(p, k) == 0 ? null : NSUserDefaults.DoubleForKey(p, k));
+    public void SetString(string name, string value) => WithDefaults(name, (p, k) => { NSUserDefaults.SetObject(p, ObjC.String(value ?? ""), k); return true; });
+    public void SetBool(string name, bool value) => WithDefaults(name, (p, k) => { NSUserDefaults.SetBool(p, (byte)(value ? 1 : 0), k); return true; });
+    public void SetInt(string name, int value) => WithDefaults(name, (p, k) => { NSUserDefaults.SetInteger(p, value, k); return true; });
+    public void SetDouble(string name, double value) => WithDefaults(name, (p, k) => { NSUserDefaults.SetDouble(p, value, k); return true; });
 }

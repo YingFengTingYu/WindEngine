@@ -1,20 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="$(WindEngineRoot)build/iOSLegacy.props" />
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
         <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == ''">ioslegacy-arm64</RuntimeIdentifier>
+        <EnableCodeSigning Condition="'$(EnableCodeSigning)' == ''">false</EnableCodeSigning>
+        <WindLegacyNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.iOS.Legacy/Native/</WindLegacyNativeRoot>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="$(WindEngineRoot)src/platforms/WindEngine.Platforms.iOS.Legacy/WindEngine.Platforms.iOS.Legacy.csproj" />
     </ItemGroup>
     <Import Project="$(WindEngineRoot)src/platforms/WindEngine.Platforms.iOS.Legacy/buildTransitive/WindEngine.Platforms.iOS.Legacy.targets" />
-    <PropertyGroup>
-        <IsPackable>false</IsPackable>
-        <WindLegacyInfoPlist>$(MSBuildProjectDirectory)/Info.plist</WindLegacyInfoPlist>
-        <WindLegacyNativeRoot>$(WindEngineRoot)src/platforms/WindEngine.Platforms.iOS.Legacy/Native/</WindLegacyNativeRoot>
-    </PropertyGroup>
-    <PropertyGroup>
-        <WindEngineAppPlatform>ios-legacy</WindEngineAppPlatform>
-    </PropertyGroup>
     <Import Project="../../Application.props" />
     <Import Project="$(WindEngineRoot)build/SourceApplication.targets" />
 </Project>

@@ -8,26 +8,33 @@ namespace WindEngine.Platforms.iOS.Legacy.Platform;
 
 internal sealed class LegacyInteraction(AppLoop loop, string cacheDirectory, Func<Application> app)
 {
-    private static readonly Dictionary<int, TaskCompletionSource<string>> requests = [];
-    private static int nextRequest;
+    static LegacyInteraction? active;
+    static nint receiver;
+    TaskCompletionSource<string?>? pending;
+    string? directory;
+    bool exporting, finishing;
+    nint picker;
 
-    internal unsafe SystemInteraction Create()
+    internal SystemInteraction Create()
     {
-        ConfigureFiles(&Complete);
         return new(PickAsync, SaveAsync,
-            url => Task.FromResult(OpenUrl(url.AbsoluteUri) != 0),
+            url => Task.FromResult(UIApplication.OpenURL(UIApplication.SharedApplication(), NSURL.URLWithString(ObjC.String(url.AbsoluteUri))) != 0),
             (title, error) =>
             {
-                ShowException(title, error.ToString());
+                var alert = NSObject.Autorelease(New("UIAlertView"));
+                UIAlertView.SetTitle(alert, ObjC.String(title));
+                UIAlertView.SetMessage(alert, ObjC.String(error.ToString()));
+                UIAlertView.SetCancelButtonIndex(alert, UIAlertView.AddButtonWithTitle(alert, ObjC.String("OK")));
+                UIAlertView.Show(alert);
                 return Task.CompletedTask;
             });
     }
 
-    private async Task<PickedFile> PickAsync()
+    private async Task<PickedFile?> PickAsync()
     {
-        if (CanPickFiles() == 0) return await FolderFileDialogs.PickAsync(app(), Path.Combine(cacheDirectory, "imports"));
+        if (Class("UIDocumentPickerViewController") == 0) return await FolderFileDialogs.PickAsync(app(), Path.Combine(cacheDirectory, "imports"));
         string directory = CreateTemporaryDirectory();
-        string path = null;
+        string? path = null;
         try
         {
             path = await ChooseAsync(directory, false).ConfigureAwait(false);
@@ -54,7 +61,7 @@ internal sealed class LegacyInteraction(AppLoop loop, string cacheDirectory, Fun
 
     private async Task<bool> SaveAsync(string name, Stream source)
     {
-        if (CanPickFiles() == 0) return await FolderFileDialogs.SaveAsync(Path.Combine(cacheDirectory, "exports"), name, source);
+        if (Class("UIDocumentPickerViewController") == 0) return await FolderFileDialogs.SaveAsync(Path.Combine(cacheDirectory, "exports"), name, source);
         string directory = CreateTemporaryDirectory();
         string path = Path.Combine(directory, name);
         try
@@ -77,46 +84,105 @@ internal sealed class LegacyInteraction(AppLoop loop, string cacheDirectory, Fun
         return directory;
     }
 
-    private async Task<string> ChooseAsync(string path, bool export)
+    static unsafe void EnsureDelegate()
     {
-        var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        int id;
-        lock (requests)
-        {
-            id = ++nextRequest;
-            requests.Add(id, result);
-        }
+        if (receiver != 0) return;
+        Register("WindDocumentDelegate", "NSObject", ["UIDocumentPickerDelegate"],
+            ("documentPicker:didPickDocumentAtURL:", (nint)(delegate* unmanaged<nint, nint, nint, nint, void>)&Picked, "v@:@@"),
+            ("documentPickerWasCancelled:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&Cancelled, "v@:@"));
+        receiver = New("WindDocumentDelegate");
+    }
+
+    async Task<string?> ChooseAsync(string path, bool export)
+    {
+        nint root = UIWindow.RootViewController(UIApplication.KeyWindow(UIApplication.SharedApplication()));
+        while (UIViewController.PresentedViewController(root) is var next && next != 0) root = next;
+        if (root == 0 || active != null) throw new IOException("A document operation cannot be presented right now.");
+        EnsureDelegate();
+        active = this; exporting = export; directory = path; finishing = false;
+        pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            if (export) SaveFile(id, path);
-            else PickFile(id, path);
-            return await result.Task.WaitAsync(loop.Lifetime).ConfigureAwait(false);
+            try
+            {
+                var instance = Alloc("UIDocumentPickerViewController");
+                picker = export ? UIDocumentPickerViewController.InitWithURL(instance, NSURL.FileURLWithPath(ObjC.String(path)), 2) :
+                    UIDocumentPickerViewController.InitWithDocumentTypes(instance, NSArray.ArrayWithObject(ObjC.String("public.data")), 0);
+                if (picker == 0) throw new InvalidOperationException("UIKit returned a nil document picker.");
+                UIDocumentPickerViewController.SetDelegate(picker, receiver);
+                UIViewController.SetModalPresentationStyle(picker, 2);
+                UIViewController.PresentViewController(root, picker, 1, 0);
+            }
+            catch (InvalidOperationException e)
+            {
+                throw new IOException("UIKit document picker failed. Check the signed app and profile for com.apple.developer.icloud-services / CloudDocuments. " + e.Message, e);
+            }
+            return await pending.Task.WaitAsync(loop.Lifetime).ConfigureAwait(false);
         }
         finally
         {
-            lock (requests) requests.Remove(id);
+            var old = picker;
+            void Cleanup()
+            {
+                if (active != this || old != picker) return;
+                active = null; picker = 0; pending = null;
+                try { UIDocumentPickerViewController.SetDelegate(old, 0); }
+                finally { NSObject.Release(old); }
+            }
+            if (NSThread.IsMainThread() != 0) Cleanup(); else ManagedHost.OnMain(Cleanup);
         }
     }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void Complete(int id, nint path, nint error)
+    [UnmanagedCallersOnly]
+    static void Picked(nint self, nint cmd, nint picker, nint url)
     {
-        TaskCompletionSource<string> result;
-        lock (requests) requests.TryGetValue(id, out result);
-        if (error != 0) result?.TrySetException(new IOException(Marshal.PtrToStringUTF8(error)));
-        else result?.TrySetResult(Marshal.PtrToStringUTF8(path));
+        if (active is not { } op || op.picker != picker || op.finishing) return;
+        try
+        {
+            if (op.exporting) { op.Finish(ObjC.Text(NSURL.AbsoluteString(url)), null); return; }
+            var name = ObjC.Text(NSURL.LastPathComponent(url));
+            if (NSURL.IsFileURL(url) == 0 || string.IsNullOrEmpty(name) || name is "." or ".." || Path.GetFileName(name) != name)
+                throw new IOException("The document provider did not return a local file.");
+            var output = Path.Combine(op.directory!, name);
+            File.Copy(ObjC.Text(NSURL.Path(url))!, output);
+            op.Finish(output, null);
+        }
+        catch (Exception error)
+        {
+            if (op.finishing) { op.pending?.TrySetException(error); return; }
+            try { op.Finish(null, error); }
+            catch (Exception dismiss) { op.pending?.TrySetException(new AggregateException(error, dismiss)); }
+        }
     }
-
-    [DllImport("__Internal", EntryPoint = "WindLegacy_ConfigureFiles")]
-    private static extern unsafe void ConfigureFiles(delegate* unmanaged[Cdecl]<int, nint, nint, void> complete);
-    [DllImport("__Internal", EntryPoint = "WindLegacy_CanPickFiles")]
-    private static extern int CanPickFiles();
-    [DllImport("__Internal", EntryPoint = "WindLegacy_PickFile")]
-    private static extern void PickFile(int id, [MarshalAs(UnmanagedType.LPUTF8Str)] string directory);
-    [DllImport("__Internal", EntryPoint = "WindLegacy_SaveFile")]
-    private static extern void SaveFile(int id, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
-    [DllImport("__Internal", EntryPoint = "WindLegacy_OpenUrl")]
-    private static extern int OpenUrl([MarshalAs(UnmanagedType.LPUTF8Str)] string url);
-    [DllImport("__Internal", EntryPoint = "WindLegacy_ShowException")]
-    private static extern void ShowException([MarshalAs(UnmanagedType.LPUTF8Str)] string title, [MarshalAs(UnmanagedType.LPUTF8Str)] string message);
+    [UnmanagedCallersOnly]
+    static void Cancelled(nint self, nint cmd, nint picker)
+    {
+        if (active is not { } op || op.picker != picker || op.finishing) return;
+        try { op.Finish(null, null); } catch (Exception error) { op.pending?.TrySetException(error); }
+    }
+    unsafe void Finish(string? result, Exception? failure)
+    {
+        finishing = true;
+        var completion = pending!;
+        void Done()
+        {
+            if (failure != null) completion.TrySetException(failure);
+            else completion.TrySetResult(result);
+        }
+        nint presenter = UIViewController.PresentingViewController(picker);
+        if (presenter == 0 || UIViewController.IsBeingDismissed(picker) != 0) { ManagedHost.OnMain(Done); return; }
+        var handle = GCHandle.Alloc((Action)Done);
+        try
+        {
+            UIViewController.DismissViewControllerAnimated(presenter, 1, LegacyCompletionBlock(GCHandle.ToIntPtr(handle), &Dismissed));
+        }
+        catch { handle.Free(); throw; }
+    }
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    static void Dismissed(nint context)
+    {
+        var handle = GCHandle.FromIntPtr(context);
+        try { ((Action)handle.Target!)(); }
+        catch (Exception e) { Console.Error.WriteLine(e); }
+        finally { handle.Free(); }
+    }
 }

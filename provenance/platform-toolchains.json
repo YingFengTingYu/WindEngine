@@ -14,15 +14,24 @@
         ]
     },
     "iosLegacy": {
-        "repository": "https://github.com/YingFengTingYu/NativeAOT_libnx_old.git",
-        "commit": "95a842d2303b9dc768d97a455b90c23558c7d330",
+        "repository": "https://github.com/YingFengTingYu/NativeAOT_Apple.git",
+        "branch": "Feature/iOSLegacy",
+        "commit": "63ded6d8e38908cadf605cd7695177ee5cfa4eca",
+        "framework": "11.0.0",
+        "targetFramework": "net11.0-ioslegacy",
+        "workloadVersion": "9.3.4",
+        "dotnetSdk": "11.0.100",
         "sdk": "iPhoneOS9.3.sdk",
         "deploymentTarget": "7.0",
+        "targets": [
+            "ioslegacy-arm",
+            "ioslegacy-arm64",
+            "ioslegacy-universal"
+        ],
         "requirements": [
-            "prepared ARMv7/ARM64 runtime artifacts",
-            "macOS",
-            "Xcode tools",
-            "Python 3.9+"
+            "Apple silicon macOS with current Xcode tools",
+            ".NET 11 SDK with the ioslegacy workload",
+            "Prepared iPhoneOS 9.3 device sysroot"
         ]
     },
     "openHarmony": {

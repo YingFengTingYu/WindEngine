@@ -9,12 +9,13 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 # Selecting either group explicitly skips the defaults for both groups.
 if (!$PSBoundParameters.ContainsKey('Platforms') -and !$PSBoundParameters.ContainsKey('Hosts')) {
-    $Platforms = @('Windows', 'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'iOS.Legacy', 'OpenHarmony')
+    $Platforms = @('Windows', 'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'OpenHarmony')
     $Hosts = @('SDL2','SDL3')
     if ([int]((dotnet --version).Split('.')[0]) -ge 11) {
         $Platforms += 'visionOS'
-        # The libnx workload is installed into its own Windows SDK root.
+        # These workloads may be installed in separate SDK roots.
         $sdkRoot = Split-Path (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
+        if (Test-Path "$sdkRoot/packs/NativeAOT.iOSLegacy.Sdk.net11.0/*/Sdk/Sdk.props") { $Platforms += 'iOS.Legacy' }
         if (Test-Path "$sdkRoot/packs/NativeAOT.Libnx.Sdk") { $Platforms += 'Switch' }
         if (Test-Path "$sdkRoot/packs/NativeAOT.Vita.Sdk/*/Sdk/Sdk.props") { $Platforms += 'Vita' }
     }
@@ -40,8 +41,10 @@ $Platforms = @($Platforms | ForEach-Object {
     if ($_ -in 'Switch', 'Vita') { "$_.Homebrew" } else { $_ }
 } | Select-Object -Unique)
 $vitaOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'Vita.Homebrew' -and !$Hosts.Count
+$iosLegacyOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'iOS.Legacy' -and !$Hosts.Count
 if ('SDL3' -in $Hosts) { $backends += 'SDLGPU' }
 if ($vitaOnly) { $backends = @() }
+if ($iosLegacyOnly) { $backends = @('OpenGL') }
 if ('Vita.Homebrew' -in $Platforms) { $backends += 'Gxm' }
 foreach ($backend in $backends) {
     $projects += "src/graphics/WindEngine.Graphics.$backend/WindEngine.Graphics.$backend.csproj"
@@ -56,8 +59,8 @@ foreach ($selectedHost in 'SDL2', 'SDL3') {
         $projects += "src/hosts/WindEngine.Hosts.$selectedHost/WindEngine.Hosts.$selectedHost.csproj"
     }
 }
-# The Vita-only workload can be installed in a CLI with no desktop/mobile workloads.
-if (!$vitaOnly) {
+# Dedicated workload CLIs can lack unrelated desktop and mobile SDKs.
+if (!$vitaOnly -and !$iosLegacyOnly) {
     $projects += 'tests/WindEngine.Testing/WindEngine.Testing.csproj'
     $projects += 'src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj'
     $projects += 'src/WindEngine.ResourcePacks/WindEngine.ResourcePacks.csproj'

@@ -1,0 +1,6 @@
+<Project>
+    <PropertyGroup>
+        <TargetFramework>$(IOSLegacyTargetFramework)</TargetFramework>
+        <TargetFramework Condition="'$(TargetFramework)' == ''">net11.0-ioslegacy</TargetFramework>
+    </PropertyGroup>
+</Project>

@@ -12,11 +12,8 @@ namespace WindEngine.Platforms.iOS.Legacy
 {
     public sealed unsafe class LegacyIOSHost : IGraphicsDriverHost, IGraphicsBudgetSource, IDisposable
     {
-        [DllImport("__Internal")]
-        private static extern ulong WindLegacy_PhysicalMemory();
-
         GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
-            => GraphicsBudgetEstimate.FromSystemMemory((long)WindLegacy_PhysicalMemory());
+            => GraphicsBudgetEstimate.FromSystemMemory((long)NSProcessInfo.PhysicalMemory(NSProcessInfo.ProcessInfo()));
 
         private readonly Func<AppHostServices, Application> createApp;
         private readonly LegacyIOSGraphicsDrivers drivers;
@@ -33,7 +30,7 @@ namespace WindEngine.Platforms.iOS.Legacy
         private double previousTime;
         private bool disposed;
         private volatile bool failed;
-        private GCHandle callbackHandle;
+        private bool started;
         public Application? Application { get; private set; }
         public LegacyIOSHostOptions Options { get; }
         public Exception? Failure { get; private set; }
@@ -54,16 +51,17 @@ namespace WindEngine.Platforms.iOS.Legacy
                 throw new ArgumentOutOfRangeException(nameof(options));
             }
 
+            using var pool = new AutoreleasePool();
             this.drivers = drivers ?? LegacyIOSGraphicsDrivers.CreateDefault();
-            string home = Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Home()) ?? throw new IOException("Application container unavailable.");
+            string home = ObjC.Text(ManagedHost.NSHomeDirectory()) ?? throw new IOException("Application container unavailable.");
             string data = Path.Combine(home, "Library", "Application Support");
             storage = GameStorage.FromRoots(data, Path.Combine(home, "Library", "Caches"), data);
             Directory.CreateDirectory(storage.ContentDirectory);
-            if (NativeMethods.WindLegacy_ExcludeBackup(storage.ContentDirectory) == 0) throw new IOException("Unable to exclude downloaded content from backup.");
+            if (ManagedHost.ExcludeBackup(storage.ContentDirectory) == 0) throw new IOException("Unable to exclude downloaded content from backup.");
             this.registry = registry ?? new UserDataRegistry(storage.UserData, new AppleRegistry());
             this.musicDecoders = musicDecoders;
             this.textInput = new(this);
-            this.loop.SetWakeCallback(NativeMethods.WindLegacy_WakeMain);
+            this.loop.SetWakeCallback(ManagedHost.WakeMain);
             this.contentHttpClient = LegacyIOSHttp.CreateClient();
             storage.ContentHttpClient = this.contentHttpClient;
         }
@@ -71,69 +69,49 @@ namespace WindEngine.Platforms.iOS.Legacy
         public int Run()
         {
             ObjectDisposedException.ThrowIf(this.disposed, this);
-            if (this.callbackHandle.IsAllocated)
+            if (started)
             {
                 throw new InvalidOperationException("The host is already running.");
             }
 
-            if (!IsRenderThread || NativeMethods.WindLegacy_IsMainThread() == 0)
+            if (!IsRenderThread || NSThread.IsMainThread() == 0)
             {
                 throw new InvalidOperationException("UIKit must start on the main thread.");
             }
 
-            this.callbackHandle = GCHandle.Alloc(this);
+            started = true;
             try
             {
-                NativeMethods.Callbacks callbacks = new()
-                {
-                    UserData = GCHandle.ToIntPtr(this.callbackHandle),
-                    Ready = &Ready,
-                    Frame = &Frame,
-                    Active = &Active,
-                    Touch = &Touch,
-                    Text = &Text,
-                    Audio = &Audio,
-                    Pump = &Pump,
-                    ShouldChangeText = &ShouldChangeText
-                };
-                int result = NativeMethods.WindLegacy_Run(&callbacks);
+                int result = ManagedHost.Run(this);
                 return this.failed ? 1 : result;
             }
-            finally
-            {
-                Dispose();
-            }
+            finally { Dispose(); }
         }
 
-        private static LegacyIOSHost Resolve(nint context) => (LegacyIOSHost)GCHandle.FromIntPtr(context).Target!;
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Pump(nint context)
+        internal void Pump()
         {
-            LegacyIOSHost host = Resolve(context);
             try
             {
-                if (!host.disposed && !host.failed)
+                if (!this.disposed && !this.failed)
                 {
-                    host.loop.Pump();
+                    this.loop.Pump();
                 }
             }
             catch (Exception error)
             {
-                host.Fail(error);
+                this.Fail(error);
             }
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Ready(nint context, int width, int height)
+        internal void Ready(int width, int height)
         {
-            LegacyIOSHost host = Resolve(context);
             try
             {
-                host.Initialize(width, height);
+                this.Initialize(width, height);
             }
             catch (Exception error)
             {
-                host.Fail(error);
+                this.Fail(error);
             }
         }
 
@@ -148,19 +126,19 @@ namespace WindEngine.Platforms.iOS.Legacy
                 {
                     this.audio = new();
                 }
-                if (Options.EnableGravity && NativeMethods.WindLegacy_IsApplicationActive() != 0)
+                if (Options.EnableGravity && ManagedHost.IsApplicationActive() != 0)
                     this.input.SetGravityActive(true);
 
-                var resourceDirectory = Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Bundle())!;
+                var resourceDirectory = ManagedHost.Bundle;
                 Application = AppHostServices.Create(createApp, new(backend.Driver, input, registry, _ => { },
                     textInput, audio, musicDecoders, loop)
                 {
                     OpenMicrophoneAsync = LegacyMicrophone.OpenAsync,
-                    SystemLanguageProvider = static () => Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_Language()),
+                    SystemLanguageProvider = static () => ObjC.Text(NSArray.FirstObject(NSLocale.PreferredLanguages())) ?? "en",
                     Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput),
                     Storage = storage,
                     Notifications = LegacyNotifications.Create(),
-                    Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application).Create(),
+                    Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application!).Create(),
                     ResourceFilesWorkerSafe = true,
                     OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path))
                 });
@@ -169,7 +147,7 @@ namespace WindEngine.Platforms.iOS.Legacy
                 accessibility = new(Application);
                 if (this.audio != null)
                 {
-                    int result = NativeMethods.WindLegacy_StartAudio();
+                    int result = ManagedHost.StartAudio();
                     if (result != 0)
                     {
                         throw new InvalidOperationException($"AudioQueue startup failed: {result}.");
@@ -182,17 +160,15 @@ namespace WindEngine.Platforms.iOS.Legacy
             }
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Frame(nint context, double timestamp, int width, int height, uint framebuffer)
+        internal void Frame(double timestamp, int width, int height, uint framebuffer)
         {
-            LegacyIOSHost host = Resolve(context);
             try
             {
-                host.Draw(timestamp, width, height, framebuffer);
+                this.Draw(timestamp, width, height, framebuffer);
             }
             catch (Exception error)
             {
-                host.Fail(error);
+                this.Fail(error);
             }
         }
 
@@ -215,7 +191,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             this.backend.PrepareFrame(width, height, framebuffer);
             double elapsed = this.previousTime > 0 ? Math.Max(0, timestamp - this.previousTime) : 1.0 / 60;
             this.previousTime = timestamp;
-            if (Marshal.PtrToStringUTF8(NativeMethods.WindLegacy_TakeNotification()) is { } payload)
+            if (ManagedHost.TakeNotification() is { } payload)
                 Application.Notifications.ReceiveActivation(payload);
             Application.TickAfterPump(TimeSpan.FromSeconds(elapsed));
             if (Application.IsDisposed) { Dispose(); return; }
@@ -227,91 +203,81 @@ namespace WindEngine.Platforms.iOS.Legacy
             }
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Active(nint context, int active)
+        internal void Active(int active)
         {
-            LegacyIOSHost host = Resolve(context);
             try
             {
-                host.input.CancelAll();
-                if (host.Options.EnableGravity) host.input.SetGravityActive(active != 0);
-                host.previousTime = 0;
-                host.Application?.SetActive(active != 0);
-                NativeMethods.WindLegacy_SetAudioActive(active);
+                this.input.CancelAll();
+                if (this.Options.EnableGravity) this.input.SetGravityActive(active != 0);
+                this.previousTime = 0;
+                this.Application?.SetActive(active != 0);
+                ManagedHost.SetAudioActive(active);
                 if (active == 0)
                 {
-                    host.registry.Flush();
+                    this.registry.Flush();
                 }
             }
             catch (Exception error)
             {
-                host.Fail(error);
+                this.Fail(error);
             }
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Touch(nint context, int phase, nuint id, float x, float y)
+        internal void Touch(int phase, nuint id, float x, float y)
         {
-            LegacyIOSHost host = Resolve(context);
             try
             {
-                host.input.Handle(phase, id, x, y);
+                this.input.Handle(phase, id, x, y);
             }
             catch (Exception error)
             {
-                host.Fail(error);
+                this.Fail(error);
             }
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Text(nint context, nint text, int start, int length, int markedStart, int markedLength)
+        internal void Text(nint text, int start, int length, int markedStart, int markedLength)
         {
-            LegacyIOSHost host = Resolve(context);
             try
             {
-                host.textInput.Changed(Marshal.PtrToStringUTF8(text) ?? "", start, length, markedStart, markedLength);
+                this.textInput.Changed(ObjC.Text(text) ?? "", start, length, markedStart, markedLength);
             }
             catch (Exception error)
             {
-                host.Fail(error);
+                this.Fail(error);
             }
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static int ShouldChangeText(nint context, nint text, int start, int length, nint replacement, int marked)
+        internal int ShouldChangeText(nint text, int start, int length, nint replacement, int marked)
         {
-            LegacyIOSHost host = Resolve(context);
             try
             {
-                return host.textInput.ShouldChange(Marshal.PtrToStringUTF8(text) ?? "", start, length,
-                    Marshal.PtrToStringUTF8(replacement) ?? "", marked != 0);
+                return this.textInput.ShouldChange(ObjC.Text(text) ?? "", start, length,
+                    ObjC.Text(replacement) ?? "", marked != 0);
             }
             catch (Exception error)
             {
-                host.Fail(error);
+                this.Fail(error);
                 return 0;
             }
         }
 
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Audio(nint context, float* destination, int frames)
+        internal void Audio(float* destination, int frames)
         {
-            LegacyIOSHost host = Resolve(context);
             try
             {
-                if (host.failed || host.audio == null)
+                if (this.failed || this.audio == null)
                 {
                     new Span<float>(destination, frames * 2).Clear();
                 }
                 else
                 {
-                    host.audio.Render(destination, frames);
+                    this.audio.Render(destination, frames);
                 }
             }
             catch (Exception error)
             {
                 new Span<float>(destination, frames * 2).Clear();
-                host.PostToRenderThread(() => host.Fail(error));
+                this.PostToRenderThread(() => this.Fail(error));
             }
         }
 
@@ -320,7 +286,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             this.failed = true;
             Failure = error;
             Console.Error.WriteLine(error);
-            NativeMethods.WindLegacy_ShowError(error.Message);
+            ManagedHost.ShowError(error.Message);
         }
 
         public void PostToRenderThread(Action action) => this.loop.Post(action);
@@ -361,17 +327,12 @@ namespace WindEngine.Platforms.iOS.Legacy
             DisposalBatch cleanup = new();
             cleanup.Run(this.textInput.StopTextInput);
             cleanup.Dispose(this.accessibility);
-            cleanup.Run(() => NativeMethods.WindLegacy_Stop());
+            cleanup.Run(() => ManagedHost.Stop());
             cleanup.Run(() => Application?.Dispose());
             cleanup.Dispose(this.contentHttpClient);
             cleanup.Dispose(this.loop);
             cleanup.Run(() => this.audio?.Dispose());
             cleanup.Run(() => this.backend?.Dispose());
-            if (this.callbackHandle.IsAllocated)
-            {
-                cleanup.Run(() => this.callbackHandle.Free());
-            }
-
             cleanup.ThrowIfFailed("Platform host cleanup failed.");
         }
     }

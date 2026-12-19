@@ -1,14 +1,11 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text.Json;
 
 namespace WindEngine.Platforms.iOS.Legacy
 {
     internal sealed class LegacyHttpHandler : HttpMessageHandler
     {
-        private const int MaximumBytes = 16 * 1024 * 1024;
+        internal const int MaximumBytes = 16 * 1024 * 1024;
         private static int nextId;
         private static readonly ConcurrentDictionary<int, PendingRequest> requests = new ConcurrentDictionary<int, PendingRequest>();
         private readonly CancellationTokenSource disposeCancellation = new CancellationTokenSource();
@@ -26,7 +23,7 @@ namespace WindEngine.Platforms.iOS.Legacy
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             ObjectDisposedException.ThrowIf(disposed != 0, this);
-            LegacyHttpNative.InitializeTrust();
+            LegacyTrust.Initialize();
             Uri uri = request.RequestUri ?? throw new InvalidOperationException("The HTTP request has no URL.");
             if (!uri.IsAbsoluteUri || (uri.Scheme != "https" && uri.Scheme != "http"))
             {
@@ -52,17 +49,16 @@ namespace WindEngine.Platforms.iOS.Legacy
                 body = data.ToArray();
             }
             headers.Remove("Content-Length");
-            string headerJson = JsonSerializer.Serialize(headers, LegacyHttpJsonContext.Default.DictionaryStringString);
             PendingRequest pending = new PendingRequest { Request = request };
             int identifier = Interlocked.Increment(ref nextId);
             requests[identifier] = pending;
             try
             {
                 token.ThrowIfCancellationRequested();
-                Start(identifier, uri.AbsoluteUri, request.Method.Method, headerJson, body, allowAutoRedirect);
+                LegacyHttpNative.Start(identifier, uri.AbsoluteUri, request.Method.Method, headers, body, allowAutoRedirect);
                 using CancellationTokenRegistration registration = token.Register(() =>
                 {
-                    LegacyHttpNative.WindLegacyHttp_Cancel(identifier);
+                    LegacyHttpNative.Cancel(identifier);
                     pending.Completion.TrySetCanceled(token);
                 });
                 return await pending.Completion.Task.ConfigureAwait(false);
@@ -73,36 +69,22 @@ namespace WindEngine.Platforms.iOS.Legacy
             }
         }
 
-        private static unsafe void Start(int identifier, string url, string method, string headers, byte[] body, bool allowAutoRedirect)
-        {
-            fixed (byte* pointer = body)
-            {
-                LegacyHttpNative.WindLegacyHttp_Start(identifier, url, method, headers, (nint)pointer, body.Length, allowAutoRedirect ? 1 : 0, &Completed);
-            }
-        }
-
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Completed(int identifier, int status, nint bytes, int length, nint headers, nint error, int errorCode)
+        internal static void Completed(int identifier, int status, byte[] data, Dictionary<string, string> values, string? error, int errorCode)
         {
             if (!requests.TryRemove(identifier, out PendingRequest? pending)) { return; }
             HttpResponseMessage? response = null;
             try
             {
-                if (error != 0)
+                if (error != null)
                 {
-                    throw new HttpRequestException(Marshal.PtrToStringUTF8(error) + " (code=" + errorCode + ")");
+                    throw new HttpRequestException(error + " (code=" + errorCode + ")");
                 }
-                if (status < 100 || status > 599 || length < 0 || length > MaximumBytes) { throw new HttpRequestException("Invalid HTTP response."); }
-                byte[] data = new byte[length];
-                if (length != 0) { Marshal.Copy(bytes, data, 0, length); }
+                if (status < 100 || status > 599 || data.Length > MaximumBytes) { throw new HttpRequestException("Invalid HTTP response."); }
                 response = new HttpResponseMessage((HttpStatusCode)status) { Content = new ByteArrayContent(data), RequestMessage = pending.Request };
-                Dictionary<string, string>? values = JsonSerializer.Deserialize(Marshal.PtrToStringUTF8(headers) ?? "{}", LegacyHttpJsonContext.Default.DictionaryStringString);
-                if (values != null)
+                foreach (var header in values)
                 {
-                    foreach (KeyValuePair<string, string> header in values)
-                    {
-                        if (!response.Headers.TryAddWithoutValidation(header.Key, header.Value)) { response.Content.Headers.TryAddWithoutValidation(header.Key, header.Value); }
-                    }
+                    if (!response.Headers.TryAddWithoutValidation(header.Key, header.Value))
+                        response.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
                 }
                 response.Content.Headers.ContentLength = data.Length;
                 if (!pending.Completion.TrySetResult(response)) { response.Dispose(); }
@@ -119,10 +101,5 @@ namespace WindEngine.Platforms.iOS.Legacy
             if (disposing && Interlocked.Exchange(ref disposed, 1) == 0) { disposeCancellation.Cancel(); }
             base.Dispose(disposing);
         }
-    }
-
-    [System.Text.Json.Serialization.JsonSerializable(typeof(Dictionary<string, string>))]
-    internal partial class LegacyHttpJsonContext : System.Text.Json.Serialization.JsonSerializerContext
-    {
     }
 }

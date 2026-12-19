@@ -11,21 +11,32 @@ namespace WindEngine.Platforms.iOS.Legacy.Audio
             int allowed = await RequestPermission().ConfigureAwait(false);
             if (allowed < 0) throw new InvalidOperationException("Set NSMicrophoneUsageDescription in Info.plist.");
             if (allowed == 0) throw new UnauthorizedAccessException("Microphone access denied.");
-            if (WindLegacy_SetRecording(1) == 0) throw new IOException("Cannot enable recording.");
-            return new AppleInputQueue(() => WindLegacy_SetRecording(0));
+            if (!ManagedHost.ConfigureAudio(true)) throw new IOException("Cannot enable recording.");
+            return new AppleInputQueue(() => ManagedHost.ConfigureAudio(false));
         }
 
         private static unsafe Task<int> RequestPermission()
         {
             var done = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             var handle = GCHandle.Alloc(done);
-            try { WindLegacy_RequestRecording(GCHandle.ToIntPtr(handle), &Complete); }
+            try
+            {
+                using var pool = new AutoreleasePool();
+                nint key = ObjC.String("NSMicrophoneUsageDescription");
+                if (NSString.Length(NSBundle.ObjectForInfoDictionaryKey(NSBundle.MainBundle(), key)) == 0)
+                {
+                    handle.Free();
+                    return Task.FromResult(-1);
+                }
+                AVAudioSession.RequestRecordPermission(AVAudioSession.SharedInstance(),
+                    LegacyPermissionBlock(GCHandle.ToIntPtr(handle), &Complete));
+            }
             catch { handle.Free(); throw; }
             return done.Task;
         }
 
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void Complete(nint data, int granted)
+        private static void Complete(nint data, byte granted)
         {
             var handle = GCHandle.FromIntPtr(data);
             var done = (TaskCompletionSource<int>)handle.Target!;
@@ -33,7 +44,5 @@ namespace WindEngine.Platforms.iOS.Legacy.Audio
             done.TrySetResult(granted);
         }
 
-        [DllImport("__Internal")] private static extern unsafe void WindLegacy_RequestRecording(nint data, delegate* unmanaged[Cdecl]<nint, int, void> reply);
-        [DllImport("__Internal")] private static extern int WindLegacy_SetRecording(int enabled);
     }
 }

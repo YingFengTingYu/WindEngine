@@ -19,7 +19,7 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
         private int session;
         private bool publishing;
         public bool Enabled { get; private set; }
-        public int VirtualKeyboardHeight => NativeMethods.WindLegacy_KeyboardHeight();
+        public int VirtualKeyboardHeight => ManagedHost.KeyboardHeight();
 
         public event EventHandler<TextInputReceivedEventArgs> TextInput = delegate
         {
@@ -37,7 +37,7 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
             state = value;
             changes.Reset();
             ApplyState(cancelMarkedText: true);
-            NativeMethods.WindLegacy_SetTextFocus(1);
+            ManagedHost.SetTextFocus(1);
         });
 
         public void UpdateTextInputState(TextInputState value) => host.InvokeOnRenderThread(() =>
@@ -56,32 +56,29 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
             ++session;
             Enabled = false;
             changes.Reset();
-            NativeMethods.WindLegacy_SetTextFocus(0);
+            ManagedHost.SetTextFocus(0);
         });
 
         void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(bool fromTouch) => host.InvokeOnRenderThread(() =>
         {
-            if (Enabled) NativeMethods.WindLegacy_SetTextFocus(1);
+            if (Enabled) ManagedHost.SetTextFocus(1);
         });
 
         private void ApplyState(bool cancelMarkedText)
         {
             var caret = state.CaretRectangle;
-            NativeMethods.WindLegacy_SetText(state.Text, state.SelectionStart, state.SelectionEnd - state.SelectionStart,
+            ManagedHost.SetText(state.Text, state.SelectionStart, state.SelectionEnd - state.SelectionStart,
                 state.Multiline ? 1 : 0, state.IsSecure ? 1 : 0, cancelMarkedText ? 1 : 0,
                 caret.X, caret.Y, caret.Width, caret.Height);
         }
 
         public string GetClipboardText() => this.host.InvokeOnRenderThread(() =>
         {
-            nint text = NativeMethods.WindLegacy_CopyClipboardText();
-            if (text == 0) return string.Empty;
-            try { return Marshal.PtrToStringUTF8(text) ?? string.Empty; }
-            finally { NativeMethods.WindLegacy_FreeClipboardText(text); }
+            return ObjC.Text(UIPasteboard.String(UIPasteboard.GeneralPasteboard())) ?? string.Empty;
         });
 
         public void SetClipboardText(string text) =>
-            this.host.InvokeOnRenderThread(() => NativeMethods.WindLegacy_SetClipboardText(text ?? string.Empty));
+            this.host.InvokeOnRenderThread(() => UIPasteboard.SetString(UIPasteboard.GeneralPasteboard(), ObjC.String(text ?? string.Empty)));
 
         internal int ShouldChange(string text, int start, int length, string replacement, bool marked)
         {

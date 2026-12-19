@@ -26,7 +26,7 @@ dotnet add hosts/Beacon.SDL2/Beacon.SDL2.csproj reference src/Beacon.Client/Beac
 | [tvOS](platform-tvos) | tvOS 15.0 | Metal、GLES | 全屏 UIKit 场景 | APP / IPA |
 | [Mac Catalyst](platform-maccatalyst) | Mac Catalyst 15.0（macOS 12） | Metal | UIKit 桌面窗口 | APP / PKG |
 | [macOS](platform-macos) | macOS 12.0（项目部署目标） | Metal、GL | AppKit 窗口 | APP / PKG |
-| [旧 iOS](platform-ios-legacy) | iOS 7.0（旧版工具链） | GLES | GLKView | ARMv7 / ARM64 IPA |
+| [旧 iOS](platform-ios-legacy) | iOS 7.0 部署目标（`net11.0-ioslegacy`） | GLES | GLKView | ARMv7 / ARM64 APP、IPA |
 | [OpenHarmony](platform-openharmony) | 5.0.1（API 13） | GLES、GL、Vulkan | XComponent | HAP |
 | [Switch](platform-switch) | 最低真机固件待验证 | Deko3d、GL | libnx 全屏输出 | NRO / NSP |
 

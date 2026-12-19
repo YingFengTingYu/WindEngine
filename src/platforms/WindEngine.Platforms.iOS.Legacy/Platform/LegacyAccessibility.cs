@@ -1,90 +1,133 @@
 using WindEngine.App;
-using System.Buffers;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text.Json;
 
 namespace WindEngine.Platforms.iOS.Legacy;
 
 internal sealed unsafe class LegacyAccessibility : IDisposable
 {
-    private readonly UiAccessibilityHost host;
-    private GCHandle handle;
+    [DllImport("__Internal")] static extern CGRect UIAccessibilityConvertFrameToScreenCoordinates(CGRect bounds, nint view);
+    [DllImport("__Internal")] static extern byte CGRectIntersectsRect(CGRect a, CGRect b);
+    [DllImport("__Internal")] static extern byte UIAccessibilityIsVoiceOverRunning();
+    [DllImport("__Internal")] static extern void UIAccessibilityPostNotification(uint notification, nint argument);
 
+    readonly UiAccessibilityHost host;
+    static LegacyAccessibility? current;
+    static bool registered;
+    Dictionary<int, nint> elements = [];
+    Dictionary<nint, AccessibilityNode> nodes = [];
+    readonly bool available;
     internal LegacyAccessibility(Application app)
     {
         host = new(app);
-        handle = GCHandle.Alloc(this);
-    }
-
-    internal void Update(int width, int height, bool active)
-    {
-        if (!host.Update(width, height, true, active)) return;
-        var tree = host.Snapshot;
-        ArrayBufferWriter<byte> buffer = new();
-        using (var json = new Utf8JsonWriter(buffer))
+        available = Responds(ManagedHost.View, "setAccessibilityElements:");
+        if (!available) return;
+        if (!registered)
         {
-            json.WriteStartArray();
-            Write(AccessibilityTree.RootId);
-            json.WriteEndArray();
-
-            void Write(int id)
-            {
-                AccessibilityNode node = tree.Nodes[id];
-                if (id != AccessibilityTree.RootId && (node.Info.Role != AccessibilityRole.None ||
-                    !string.IsNullOrWhiteSpace(node.Info.Name) || node.Actions.HasFlag(AccessibilityAction.Invoke)))
-                {
-                    Rect bounds = node.VisibleBounds.IsEmpty() ? node.Bounds : node.VisibleBounds;
-                    json.WriteStartObject();
-                    json.WriteNumber("id", id);
-                    json.WriteNumber("actions", (int)node.Actions);
-                    json.WriteString("role", node.Info.Role.ToString());
-                    json.WriteString("name", node.Info.Name);
-                    json.WriteString("hint", node.Info.Description);
-                    json.WriteString("value", node.Info.Password ? null : node.Info.Value);
-                    json.WriteBoolean("enabled", node.Enabled);
-                    json.WriteBoolean("checked", node.Info.Checked == true);
-                    json.WriteNumber("x", (double)bounds.X / width);
-                    json.WriteNumber("y", (double)bounds.Y / height);
-                    json.WriteNumber("w", (double)bounds.Width / width);
-                    json.WriteNumber("h", (double)bounds.Height / height);
-                    if (node.Range is { ReadOnly: false } range && double.IsFinite(range.Value) &&
-                        double.IsFinite(range.Minimum) && double.IsFinite(range.Maximum))
-                    {
-                        json.WriteNumber("number", range.Value);
-                        json.WriteNumber("min", range.Minimum);
-                        json.WriteNumber("max", range.Maximum);
-                        json.WriteNumber("step", double.IsFinite(range.Step) ? range.Step : 0);
-                    }
-                    json.WriteEndObject();
-                }
-                foreach (int child in node.Children) Write(child);
-            }
+            Register("WindAccessibilityElement", "UIAccessibilityElement", [],
+                ("accessibilityActivate", (nint)(delegate* unmanaged<nint, nint, byte>)&Activate, IntPtr.Size == 8 ? "B@:" : "c@:"),
+                ("accessibilityIncrement", (nint)(delegate* unmanaged<nint, nint, void>)&Adjust, "v@:"),
+                ("accessibilityDecrement", (nint)(delegate* unmanaged<nint, nint, void>)&Adjust, "v@:"),
+                ("accessibilityElementDidBecomeFocused", (nint)(delegate* unmanaged<nint, nint, void>)&Focus, "v@:"));
+            registered = true;
         }
-        fixed (byte* data = buffer.WrittenSpan)
-            WindLegacy_SetAccessibility(data, buffer.WrittenCount, GCHandle.ToIntPtr(handle), &Perform);
+        current = this;
     }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int Perform(nint context, int id, int action, double value)
+    [UnmanagedCallersOnly]
+    static byte Activate(nint self, nint cmd)
     {
         try
         {
-            var instance = (LegacyAccessibility?)GCHandle.FromIntPtr(context).Target;
-            return instance?.host.Post(id, (AccessibilityAction)action, value) == true ? 1 : 0;
+            if (current is not { } owner || !owner.nodes.TryGetValue(self, out var node)) return 0;
+            var action = node.Actions.HasFlag(AccessibilityAction.Toggle) ? AccessibilityAction.Toggle :
+                node.Actions.HasFlag(AccessibilityAction.Invoke) ? AccessibilityAction.Invoke : AccessibilityAction.Focus;
+            return (byte)(owner.host.Post(node.Id, action) ? 1 : 0);
         }
         catch (Exception) { return 0; }
     }
+    [UnmanagedCallersOnly]
+    static void Adjust(nint self, nint cmd)
+    {
+        try
+        {
+            if (current is not { } owner || !owner.nodes.TryGetValue(self, out var node) || node.Range is not { ReadOnly: false } range) return;
+            double step = range.Step > 0 && double.IsFinite(range.Step) ? range.Step : (range.Maximum - range.Minimum) / 10;
+            var next = range.Value + (cmd == Selector("accessibilityIncrement") ? step : -step);
+            owner.host.Post(node.Id, AccessibilityAction.SetRangeValue, Math.Clamp(next, range.Minimum, range.Maximum));
+        }
+        catch (Exception e) { Console.Error.WriteLine(e); }
+    }
+    [UnmanagedCallersOnly]
+    static void Focus(nint self, nint cmd)
+    {
+        try
+        {
+            if (current is not { } owner || !owner.nodes.TryGetValue(self, out var node)) return;
+            var view = ManagedHost.View;
+            if (CGRectIntersectsRect(NSObject.AccessibilityFrame(self), UIAccessibilityConvertFrameToScreenCoordinates(UIView.Bounds(view), view)) == 0)
+                owner.host.Post(node.Id, AccessibilityAction.ScrollIntoView);
+        }
+        catch (Exception e) { Console.Error.WriteLine(e); }
+    }
+    static ulong Trait(string name) => *(ulong*)Symbol(name);
+    internal void Update(int width, int height, bool active)
+    {
+        if (!available || width <= 0 || height <= 0 || !host.Update(width, height, true, active)) return;
+        using var pool = new AutoreleasePool();
+        nint view = ManagedHost.View;
+        var bounds = UIView.Bounds(view);
+        double sx = (double)bounds.Width / width, sy = (double)bounds.Height / height;
+        var tree = host.Snapshot;
+        var next = new Dictionary<int, nint>();
+        var nextNodes = new Dictionary<nint, AccessibilityNode>();
+        nint array = NSObject.Autorelease(New("NSMutableArray"));
+        Visit(AccessibilityTree.RootId);
+        bool changed = NSArray.IsEqualToArray(NSObject.AccessibilityElements(view), array) == 0;
+        nodes = nextNodes;
+        elements = next;
+        NSObject.SetIsAccessibilityElement(view, 0);
+        NSObject.SetAccessibilityElements(view, array);
+        if (changed && UIAccessibilityIsVoiceOverRunning() != 0)
+            UIAccessibilityPostNotification(*(uint*)Symbol("UIAccessibilityLayoutChangedNotification"), 0);
 
+        void Visit(int id)
+        {
+            var node = tree.Nodes[id];
+            var info = node.Info;
+            if (id != AccessibilityTree.RootId && (info.Role != AccessibilityRole.None ||
+                !string.IsNullOrWhiteSpace(info.Name) || node.Actions.HasFlag(AccessibilityAction.Invoke)))
+            {
+                if (!elements.TryGetValue(id, out var el))
+                    el = NSObject.Autorelease(UIAccessibilityElement.InitWithAccessibilityContainer(Alloc("WindAccessibilityElement"), view));
+                NSObject.SetAccessibilityLabel(el, ObjC.String(info.Name));
+                NSObject.SetAccessibilityHint(el, ObjC.String(info.Description));
+                NSObject.SetAccessibilityValue(el, ObjC.String(info.Password ? null : info.Value));
+                ulong traits = info.Role switch
+                {
+                    AccessibilityRole.Button or AccessibilityRole.Toggle => Trait("UIAccessibilityTraitButton"),
+                    AccessibilityRole.Link => Trait("UIAccessibilityTraitLink"),
+                    AccessibilityRole.Text => Trait("UIAccessibilityTraitStaticText"),
+                    AccessibilityRole.Slider => Trait("UIAccessibilityTraitAdjustable"),
+                    _ => 0
+                };
+                if (!node.Enabled) traits |= Trait("UIAccessibilityTraitNotEnabled");
+                if (info.Checked == true) traits |= Trait("UIAccessibilityTraitSelected");
+                NSObject.SetAccessibilityTraits(el, traits);
+                var rect = node.VisibleBounds.IsEmpty() ? node.Bounds : node.VisibleBounds;
+                CGRect local = new((double)bounds.X + rect.X * sx, (double)bounds.Y + rect.Y * sy, rect.Width * sx, rect.Height * sy);
+                NSObject.SetAccessibilityFrame(el, UIAccessibilityConvertFrameToScreenCoordinates(local, view));
+                NSMutableArray.AddObject(array, el);
+                next[id] = el;
+                nextNodes[el] = node;
+            }
+            foreach (var child in node.Children) Visit(child);
+        }
+    }
     public void Dispose()
     {
-        if (!handle.IsAllocated) return;
-        WindLegacy_SetAccessibility(null, 0, 0, null);
+        if (current == this)
+        {
+            current = null;
+            NSObject.SetAccessibilityElements(ManagedHost.View, 0);
+        }
         host.Dispose();
-        handle.Free();
     }
-
-    [DllImport("__Internal")]
-    private static extern void WindLegacy_SetAccessibility(byte* data, int length, nint context,
-        delegate* unmanaged[Cdecl]<nint, int, int, double, int> perform);
 }

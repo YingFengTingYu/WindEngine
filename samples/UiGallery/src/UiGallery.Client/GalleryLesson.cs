@@ -152,7 +152,7 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
         yield return Platform("macos", "macOS", apple, "macOS", "Metal、OpenGL",
             "AppKit 桌面窗口，检查 Retina 缩放、窗口尺寸和激活变化。使用匹配的 Mac、Xcode 与 macOS 工作负载。");
         yield return Platform("ios-legacy", "旧 iOS", apple, "旧 iOS", "OpenGL ES",
-            "UIKit / GLKView，使用配套旧系统 SDK 与定制运行时。交付 ARMv7 / ARM64 IPA，Gallery 入口使用 GLES 2.0。");
+            "使用 net11.0-ioslegacy 和 iPhoneOS 9.3 SDK。Gallery 在 GLKView 中使用 GLES 2.0，可发布 ARMv7、ARM64 或双架构 IPA。");
         yield return Platform("openharmony", "OpenHarmony", custom, "OpenHarmony", "OpenGL ES、OpenGL、Vulkan",
             "ArkTS 页面用 XComponent 提供 Surface。交付包含原生库和资源的签名 HAP。");
         yield return Platform("switch", "Switch", custom, "Switch", "Deko3d、OpenGL",

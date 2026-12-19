@@ -12,14 +12,14 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
         internal void SetGravityActive(bool active)
         {
             if (gravityActive == active) return;
-            NativeMethods.WindLegacy_SetGravityActive(active ? 1 : 0);
+            ManagedHost.SetGravityActive(active ? 1 : 0);
             gravityActive = active;
             gravity = default;
         }
 
         public System.Numerics.Vector3? GetGravity()
         {
-            if (!gravityActive || NativeMethods.WindLegacy_ReadGravity(out float x, out float y, out float z,
+            if (!gravityActive || ManagedHost.ReadGravity(out float x, out float y, out float z,
                 out double timestamp, out int fused, out int turns) == 0) return null;
             var sample = new System.Numerics.Vector3(x, y, z) * InputDispatcher.StandardGravity;
             gravity.Update(sample, timestamp, fused != 0);

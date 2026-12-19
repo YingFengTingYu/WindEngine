@@ -105,27 +105,34 @@ open /path/to/Game.macOS.app
 
 ## 旧 iOS
 
-### 最低版本
+### 目标和工具链
 
-仓库的旧入口声明 iOS 7.0，目标架构为 ARMv7 或 ARM64。使用配套的旧版 SDK、定制运行时和 GLES 2.0。部署时核对 IPA 中的 `MinimumOSVersion` 与架构。
+平台包和应用入口使用 `net11.0-ioslegacy`。游戏共享类库可以继续使用 `net10.0`。在 Apple 芯片 Mac 上激活 NativeAOT_Apple 的独立 .NET 11 CLI，用 `dotnet workload list` 确认存在 `ioslegacy`。本次使用工作负载 9.3.4、现代 Clang 和 iPhoneOS 9.3 真机 SDK，详见[工具链记录](../../provenance/platform-toolchains.json)。部署下限为 iOS 7.0，真机回归使用 iOS 10.0.2。旧版模拟器不受支持。
 
-### 创建与发布
+### 创建入口
 
-**创建。** 新建 `Game.iOS.Legacy`，用 `net10.0`、`OutputType=Exe`，引用 `WindEngine.Platforms.iOS.Legacy`。入口创建 `LegacyIOSHost` 并返回 `host.Run()`。项目设置 `WindLegacyInfoPlist` 指向自己的清单，另用 `WindLegacyBundleAssets` 指定图标和启动资源目录。参考 [旧 iOS 项目](../../samples/Hello/platforms/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)、[入口](../../samples/Hello/platforms/Hello.iOS.Legacy/Program.cs)及 [Info.plist](../../samples/Hello/platforms/Hello.iOS.Legacy/Info.plist)。
+新建 C# 可执行项目，设置 `TargetFramework` 为 `net11.0-ioslegacy` 和独立的 `ApplicationId`。通过[本地包源](../平台包与发布.md#准备包源)引用同版本的 `WindEngine.Platforms.iOS.Legacy` 和 `WindEngine.Build`。在项目根目录放置 [Info.plist](../../samples/Hello/platforms/Hello.iOS.Legacy/Info.plist)，自定义路径可设置 `WindLegacyInfoPlist`。需要额外资源时使用 `BundleResource`。
 
-**HTTPS。** 资源下载默认使用宿主的 HTTPS 客户端。调用 `Storage.OpenContentAsync` 时可省略 `client` 参数。应用自己的 API 请求可以通过 `LegacyIOSHttp.CreateClient()` 创建独立客户端。该客户端走旧 iOS 的 NSURLSession，要求 TLS 1.2 及以上，使用系统信任库和随 IPA 打包的补充根证书。请求体和解码后的响应体分别有 16 MiB 上限，资源分包应留出余量。账号请求可关闭自动跳转。
+参考 [Hello 入口](../../samples/Hello/platforms/Hello.iOS.Legacy/Program.cs)，在 `Main` 中创建 `LegacyIOSHost`，传入游戏工厂并返回 `host.Run()`。宿主通过 C# 绑定接入 UIKit 和 GLKView。工作负载负责 NativeAOT 编译，不需要设置 `PublishAot`、`PublishTrimmed` 或 `SelfContained`。
 
-**打 IPA。** 准备 Mac、Python 3、iPhoneOS9.3 SDK 和配套的旧 iOS NativeAOT 运行时。运行时版本和所需的发布载荷见 [工具链记录](../../provenance/platform-toolchains.json)。默认封装 ARMv7 与 ARM64，最低 iOS 7。可用 `WindLegacyArchitectures=arm` 或 `arm64` 发布单架构。
+### 构建和发布
+
+在激活工作负载的终端，从 WindEngine 根目录执行以下命令。两个示例默认选择 ARM64 并关闭签名。创建自己的入口时，普通构建请指定真机 RID 或像[示例项目](../../samples/Hello/platforms/Hello.iOS.Legacy/Hello.iOS.Legacy.csproj)一样设置默认值。
 
 ```sh
-dotnet msbuild Game.iOS.Legacy/Game.iOS.Legacy.csproj -restore -t:WindLegacyIOSPackage \
-  -p:Configuration=Release -p:WindLegacyRuntimeRoot=/path/to/runtime \
-  -p:WindLegacySdk=/path/to/iPhoneOS9.3.sdk -p:WindLegacyOutput="$PWD/dist/ios-legacy" \
-  -p:WindLegacySigningIdentity="YOUR_SIGNING_IDENTITY" \
-  -p:WindLegacyProvisioningProfile=/path/to/game.mobileprovision
+app=samples/Hello/platforms/Hello.iOS.Legacy
+dotnet build "$app"
+dotnet publish "$app" -c Release
+dotnet publish "$app" -c Release -r ioslegacy-arm
+dotnet publish "$app" -c Release -r ioslegacy-universal
+dotnet publish samples/UiGallery/platforms/UiGallery.iOS.Legacy -c Release -r ioslegacy-arm64
 ```
 
-**安装。** 流程输出 IPA，文件名取自应用 bundle 的可执行文件名。开发安装用设备认可的签名和描述文件，实际需要时用 `WindLegacyEntitlements` 传入 entitlement 文件。默认 `-` 签名只供构建校验。用支持目标旧系统的设备管理工具安装有有效设备签名的 IPA，在目标架构上检查启动、触摸和资源加载。参考 [旧 iOS 打包目标](../../src/platforms/WindEngine.Platforms.iOS.Legacy/buildTransitive/WindEngine.Platforms.iOS.Legacy.targets)。
+`ioslegacy-arm`、`ioslegacy-arm64` 和 `ioslegacy-universal` 分别生成 ARMv7、ARM64 和双架构程序。默认情况下，`dotnet build` 生成 APP，真机 `dotnet publish` 同时生成 APP 和 IPA。用 `BuildIpa` 强制开启或关闭 IPA，用 `ArchiveOnBuild=true` 另存本地归档。
+
+`EnableCodeSigning=false` 仍可生成含 `Payload/<名称>.app` 的未签名 IPA，安装前需自行签名。启用签名时设置 `EnableCodeSigning=true`、`CodesignKey` 和指向描述文件的 `CodesignProvision`。按需传入 `CodesignEntitlements`。
+
+**HTTPS。** 资源下载默认使用宿主的 HTTPS 客户端。调用 `Storage.OpenContentAsync` 时可省略 `client` 参数。应用自己的 API 请求可以通过 `LegacyIOSHttp.CreateClient()` 创建独立客户端。该客户端走旧 iOS 的 NSURLSession，要求 TLS 1.2 及以上，使用系统信任库和随 IPA 打包的补充根证书。请求体和解码后的响应体分别有 16 MiB 上限，资源分包应留出余量。账号请求可关闭自动跳转。
 
 ## Metal 像素回归
 

@@ -1,0 +1,6 @@
+<Project>
+    <PropertyGroup>
+        <TargetFramework>$(NativeAOTVisionOSTargetFramework)</TargetFramework>
+        <TargetFramework Condition="'$(TargetFramework)' == ''">net11.0-visionos</TargetFramework>
+    </PropertyGroup>
+</Project>

@@ -78,12 +78,12 @@
         },
         {
             "id": "visionos",
-            "framework": "net11.0",
+            "framework": "net11.0-visionos",
             "backends": [
                 "Metal"
             ],
             "artifact": "app",
-            "buildHost": "macos + xcode + custom toolchain"
+            "buildHost": "macos + xcode + visionos workload"
         },
         {
             "id": "macos",

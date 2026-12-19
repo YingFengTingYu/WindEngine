@@ -46,7 +46,9 @@ if ('Vita.Homebrew' -in $Platforms) { $backends += 'Gxm' }
 foreach ($backend in $backends) {
     $projects += "src/graphics/WindEngine.Graphics.$backend/WindEngine.Graphics.$backend.csproj"
 }
-if (@($Platforms | Where-Object { $_ -in 'iOS', 'tvOS', 'MacCatalyst', 'macOS' }).Count -gt 0) {
+$applePlatforms = @($Platforms | Where-Object { $_ -in 'iOS', 'tvOS', 'MacCatalyst', 'macOS' })
+$visionOnly = 'visionOS' -in $Platforms -and $applePlatforms.Count -eq 0
+if ('visionOS' -in $Platforms -or $applePlatforms.Count -gt 0) {
     $projects += 'src/graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj'
 }
 foreach ($platform in $Platforms) {
@@ -81,7 +83,11 @@ if (!$vitaOnly) {
 }
 $projects += 'tools/WindEngine.Build/WindEngine.Build.csproj'
 foreach ($project in $projects) {
-    dotnet pack (Join-Path $repoRoot $project) -c $Configuration -p:Version=$Version -p:NuGetAudit=false -o $feed -m:1 --disable-build-servers -v:q
+    $targetOptions = @()
+    if ($visionOnly -and $project -match 'WindEngine\.(Graphics\.Metal|Platforms\.visionOS)\.csproj$') {
+        $targetOptions += '-p:WindEngineVisionOSPublish=true'
+    }
+    dotnet pack (Join-Path $repoRoot $project) @targetOptions -c $Configuration -p:Version=$Version -p:NuGetAudit=false -o $feed -m:1 --disable-build-servers -v:q
     if ($LASTEXITCODE -ne 0) {
         throw "Packing failed: $project"
     }

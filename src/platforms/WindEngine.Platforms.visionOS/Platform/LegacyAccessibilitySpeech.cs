@@ -1,119 +1,87 @@
-using WindEngine;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+using AVFoundation;
+using Foundation;
+using UIKit;
 
-namespace WindEngine.Platforms.iOS.Legacy
+namespace WindEngine.Platforms.visionOS.Platform;
+
+internal static class LegacyAccessibilitySpeech
 {
-    internal static unsafe class LegacyAccessibilitySpeech
+    private static readonly Lazy<Task<IReadOnlyList<AccessibilityVoice>>> catalog = new(LoadVoicesAsync);
+    internal static bool IsSupported => catalog.Value.IsCompletedSuccessfully && catalog.Value.Result.Count > 0;
+    internal static Task<IReadOnlyList<AccessibilityVoice>> GetVoicesAsync() => catalog.Value;
+    internal static IAccessibilityOutput CreateOutput() => IsSupported
+        ? new ThreadedAccessibilityOutput(() => new SpeechVoice()) : UnsupportedAccessibilityOutput.Instance;
+
+    private static async Task<IReadOnlyList<AccessibilityVoice>> LoadVoicesAsync()
     {
-        private static readonly Lazy<Task<IReadOnlyList<AccessibilityVoice>>> catalog = new(LoadVoicesAsync);
-        internal static bool IsSupported => catalog.Value.IsCompletedSuccessfully && catalog.Value.Result.Count > 0;
-        internal static Task<IReadOnlyList<AccessibilityVoice>> GetVoicesAsync() => catalog.Value;
-        internal static IAccessibilityOutput CreateOutput() => IsSupported
-            ? new ThreadedAccessibilityOutput(() => new SpeechVoice()) : UnsupportedAccessibilityOutput.Instance;
-
-        private static Task<IReadOnlyList<AccessibilityVoice>> LoadVoicesAsync()
+        List<AccessibilityVoice> voices = [];
+        await MainThread.InvokeAsync(() =>
         {
-            TaskCompletionSource<IReadOnlyList<AccessibilityVoice>> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            try
-            {
-                Post(() =>
-                {
-                    List<AccessibilityVoice> voices = new();
-                    GCHandle context = GCHandle.Alloc(voices);
-                    try
-                    {
-                        completion.SetResult(WindLegacy_SpeechEnumerate(GCHandle.ToIntPtr(context), &AddVoice) != 0
-                            ? voices : Array.Empty<AccessibilityVoice>());
-                    }
-                    catch { completion.SetResult(Array.Empty<AccessibilityVoice>()); }
-                    finally { context.Free(); }
-                });
-            }
-            catch { completion.SetResult(Array.Empty<AccessibilityVoice>()); }
-            return completion.Task;
-        }
-
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static int AddVoice(nint context, nint id, nint name, nint language, int quality)
-        {
-            try
-            {
-                List<AccessibilityVoice> voices = (List<AccessibilityVoice>)GCHandle.FromIntPtr(context).Target!;
-                voices.Add(new(Marshal.PtrToStringUTF8(id) ?? "", Marshal.PtrToStringUTF8(name) ?? "",
-                    Marshal.PtrToStringUTF8(language) ?? "", quality));
-                return 1;
-            }
-            catch { return 0; }
-        }
-
-        private static void Post(Action action)
-        {
-            // The render queue pauses in the background; use the system main
-            // queue so stop/dispose still execute after the app loses focus.
-            GCHandle context = GCHandle.Alloc(action);
-            try { WindLegacy_SpeechDispatch(&RunPosted, GCHandle.ToIntPtr(context)); }
-            catch { context.Free(); throw; }
-        }
-
-        [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-        private static void RunPosted(nint pointer)
-        {
-            GCHandle context = GCHandle.FromIntPtr(pointer);
-            try { ((Action)context.Target!)(); }
-            catch (Exception exception) { System.Diagnostics.Debug.WriteLine($"Legacy speech dispatch: {exception.GetType().Name}"); }
-            finally { context.Free(); }
-        }
-
-        private sealed class SpeechVoice : MainThreadSpeechVoice, IAccessibilitySpeechVoice
-        {
-            private nint handle;
-            private int updatePending;
-            internal SpeechVoice() : base(Post) { Initialize(); }
-
-            protected override void InitializeOnHost()
-            {
-                handle = WindLegacy_SpeechCreate();
-                if (handle == 0) { Unavailable(); }
-                else { Ready(); }
-            }
-
-            public void Update()
-            {
-                if (!IsSpeaking || Interlocked.Exchange(ref updatePending, 1) != 0) { return; }
-                Dispatch(() =>
-                {
-                    try { if (handle != 0) { Finished(WindLegacy_SpeechCompleted(handle)); } }
-                    finally { Volatile.Write(ref updatePending, 0); }
-                });
-            }
-
-            protected override void SpeakOnHost(string text, AccessibilitySpeechSettings settings, long requestId)
-            {
-                if (WindLegacy_SpeechSpeak(handle, text, settings.Language, settings.VoiceId, settings.Volume, settings.Rate, requestId) == 0)
-                {
-                    Unavailable();
-                }
-            }
-
-            protected override void StopOnHost() { if (handle != 0) { WindLegacy_SpeechStop(handle); } }
-            protected override void DisposeOnHost()
-            {
-                if (handle == 0) { return; }
-                WindLegacy_SpeechDispose(handle);
-                handle = 0;
-            }
-        }
-
-        [DllImport("__Internal")] private static extern void WindLegacy_SpeechDispatch(delegate* unmanaged[Cdecl]<nint, void> callback, nint context);
-        [DllImport("__Internal")] private static extern int WindLegacy_SpeechEnumerate(nint context, delegate* unmanaged[Cdecl]<nint, nint, nint, nint, int, int> add);
-        [DllImport("__Internal")] private static extern nint WindLegacy_SpeechCreate();
-        [DllImport("__Internal")]
-        private static extern int WindLegacy_SpeechSpeak(nint handle,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string text, [MarshalAs(UnmanagedType.LPUTF8Str)] string language,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string identifier, int volume, int rate, long request);
-        [DllImport("__Internal")] private static extern long WindLegacy_SpeechCompleted(nint handle);
-        [DllImport("__Internal")] private static extern void WindLegacy_SpeechStop(nint handle);
-        [DllImport("__Internal")] private static extern void WindLegacy_SpeechDispose(nint handle);
+            foreach (var voice in AVSpeechSynthesisVoice.GetSpeechVoices())
+                voices.Add(new(voice.Identifier, voice.Name, voice.Language, (int)voice.Quality));
+        }).ConfigureAwait(false);
+        return voices;
     }
+
+    private sealed class SpeechVoice : MainThreadSpeechVoice
+    {
+        private AVSpeechSynthesizer? synth;
+        private SpeechCompletion? listener;
+        private AVSpeechUtterance? current;
+        private long request;
+
+        internal SpeechVoice() : base(action => _ = MainThread.InvokeAsync(action)) => Initialize();
+
+        protected override void InitializeOnHost()
+        {
+            listener = new SpeechCompletion(Complete);
+            synth = new AVSpeechSynthesizer { Delegate = listener };
+            Ready();
+        }
+
+        private void Complete(AVSpeechUtterance utterance)
+        {
+            if (current?.Handle != utterance.Handle) return;
+            current = null;
+            Finished(request);
+        }
+
+        protected override void SpeakOnHost(string text, AccessibilitySpeechSettings settings, long requestId)
+        {
+            var utterance = AVSpeechUtterance.FromString(text);
+            var voice = string.IsNullOrEmpty(settings.VoiceId) ? null : AVSpeechSynthesisVoice.FromIdentifier(settings.VoiceId);
+            utterance.Voice = voice ?? AVSpeechSynthesisVoice.FromLanguage(settings.Language);
+            utterance.Volume = Math.Clamp(settings.Volume / 100f, 0, 1);
+            utterance.Rate = Math.Clamp(AVFAudioConstants.AVSpeechUtteranceDefaultSpeechRate * MathF.Pow(2, settings.Rate / 10f),
+                AVFAudioConstants.AVSpeechUtteranceMinimumSpeechRate, AVFAudioConstants.AVSpeechUtteranceMaximumSpeechRate);
+            current = utterance;
+            request = requestId;
+            synth!.SpeakUtterance(utterance);
+        }
+
+        protected override void StopOnHost()
+        {
+            current = null;
+            synth?.StopSpeaking(AVSpeechBoundary.Immediate);
+        }
+
+        protected override void DisposeOnHost()
+        {
+            StopOnHost();
+            if (synth != null) synth.Delegate = null;
+            synth?.Dispose();
+            listener?.Dispose();
+            synth = null;
+            listener = null;
+        }
+    }
+}
+
+[Register("WindSpeechCompletion")]
+public sealed class SpeechCompletion : AVSpeechSynthesizerDelegate
+{
+    private readonly Action<AVSpeechUtterance> complete;
+    internal SpeechCompletion(Action<AVSpeechUtterance> complete) => this.complete = complete;
+    public override void DidFinishSpeechUtterance(AVSpeechSynthesizer sender, AVSpeechUtterance utterance) => complete(utterance);
+    public override void DidCancelSpeechUtterance(AVSpeechSynthesizer sender, AVSpeechUtterance utterance) => complete(utterance);
 }

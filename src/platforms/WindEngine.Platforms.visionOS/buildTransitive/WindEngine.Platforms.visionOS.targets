@@ -1,21 +1,44 @@
 <Project>
     <PropertyGroup>
-        <WindVisionTarget Condition="'$(WindVisionTarget)' == ''">visionossimulator-arm64</WindVisionTarget>
         <WindVisionSigningIdentity Condition="'$(WindVisionSigningIdentity)' == ''">-</WindVisionSigningIdentity>
         <WindPython Condition="'$(WindPython)' == ''">python3</WindPython>
     </PropertyGroup>
-    <Target Name="WindVisionOSPackage" DependsOnTargets="Build;WindEngineCollectAssetFiles">
-        <Error Condition="'$(TargetFramework)' != 'net11.0' Or '$(OutputType)' != 'Exe'" Text="Use a net11.0 executable for visionOS." />
-        <Error Condition="'$(WindVisionTarget)' != 'visionos-arm64' And '$(WindVisionTarget)' != 'visionossimulator-arm64'" Text="Unknown WindVisionTarget." />
-        <Error Condition="!Exists('$(WindVisionRuntimeRoot)/ports/apple/publish.py')" Text="Set WindVisionRuntimeRoot to NativeAOT_libnx on the visionOS branch." />
-        <Error Condition="'$(ApplicationId)' == ''" Text="Set ApplicationId for the visionOS app." />
+    <PropertyGroup Condition="'$(TargetFramework)' != '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'visionos'">
+        <VisionOSSceneDelegate>WindScene</VisionOSSceneDelegate>
+        <VisionOSInfoPlist Condition="'$(WindVisionInfoPlist)' != ''">$(WindVisionInfoPlist)</VisionOSInfoPlist>
+        <CodesignKey Condition="'$(CodesignKey)' == ''">$(WindVisionSigningIdentity)</CodesignKey>
+        <CodesignProvision Condition="'$(CodesignProvision)' == ''">$(WindVisionProvisioningProfile)</CodesignProvision>
+        <CodesignEntitlements Condition="'$(CodesignEntitlements)' == ''">$(WindVisionEntitlements)</CodesignEntitlements>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(VisionOSSceneDelegate)' == 'WindScene'">
+        <VisionOSRegistrarAssembly Include="WindEngine.Platforms.visionOS" />
+        <VisionOSFramework Include="MetalKit;AVFoundation;AudioToolbox;UniformTypeIdentifiers" />
+    </ItemGroup>
+
+    <!-- The workload consumes BundleResource and the final plist before it signs the app. -->
+    <Target Name="WindVisionOSResources" BeforeTargets="PublishVisionOSApp"
+            Condition="'$(VisionOSSceneDelegate)' == 'WindScene' and '$(OutputType)' == 'Exe'">
+        <Error Condition="'$(VisionOSAppHost)' != 'UIKit'" Text="WindScene requires the UIKit application host." />
         <PropertyGroup>
-            <WindVisionOutput Condition="'$(WindVisionOutput)' == ''">$(TargetDir)$(WindVisionTarget)</WindVisionOutput>
-            <_VisionArgs Condition="'$(WindVisionInfoPlist)' != ''">--info "$(WindVisionInfoPlist)"</_VisionArgs>
-            <_VisionArgs Condition="'$(_WindHasAppIcon)' == 'true' and '$(WindEngineAppIconPlatform)' == 'visionos'">$(_VisionArgs) --icons "$(WindEngineAppIconOutput)/AppIcons.xcassets" --icon-name "$(WindEngineAppIconName)"</_VisionArgs>
-            <_VisionArgs Condition="'$(WindVisionProvisioningProfile)' != ''">$(_VisionArgs) --profile "$(WindVisionProvisioningProfile)"</_VisionArgs>
-            <_VisionArgs Condition="'$(WindVisionEntitlements)' != ''">$(_VisionArgs) --entitlements "$(WindVisionEntitlements)"</_VisionArgs>
+            <_WindVisionOutput>$(IntermediateOutputPath)wind/visionos</_WindVisionOutput>
+            <_WindVisionOptions Condition="'$(VisionOSInfoPlist)' != ''">--info &quot;$(VisionOSInfoPlist)&quot;</_WindVisionOptions>
+            <_WindVisionOptions Condition="'$(_WindHasAppIcon)' == 'true' and '$(WindEngineAppIconPlatform)' == 'visionos'">$(_WindVisionOptions) --icons &quot;$(WindEngineAppIconOutput)/AppIcons.xcassets&quot; --icon-name &quot;$(WindEngineAppIconName)&quot;</_WindVisionOptions>
         </PropertyGroup>
-        <Exec Command="&quot;$(WindPython)&quot; &quot;$(MSBuildThisFileDirectory)../Native/package.py&quot; &quot;$(TargetPath)&quot; --dependencies &quot;$(ProjectAssetsFile)&quot; --runtime &quot;$(WindVisionRuntimeRoot)&quot; --rid &quot;$(WindVisionTarget)&quot; --output &quot;$(WindVisionOutput)&quot; --id &quot;$(ApplicationId)&quot; --title &quot;$(ApplicationTitle)&quot; --version &quot;$(ApplicationDisplayVersion)&quot; --build &quot;$(ApplicationVersion)&quot; --sign &quot;$(WindVisionSigningIdentity)&quot; $(_VisionArgs) @(_WindLocalizedInfo->'--localized-info &quot;%(FullPath)&quot;', ' ') @(_WindAssetFile-&gt;'--asset &quot;%(FullPath)&quot; &quot;%(TargetPath)&quot;', ' ')" />
+        <RemoveDir Directories="$(_WindVisionOutput)" />
+        <Exec Command="&quot;$(WindPython)&quot; &quot;$(MSBuildThisFileDirectory)visionos-resources.py&quot; --dependencies &quot;$(ProjectAssetsFile)&quot; --output &quot;$(_WindVisionOutput)&quot; --rid &quot;$(RuntimeIdentifier)&quot; --minimum &quot;$(SupportedOSPlatformVersion)&quot; $(_WindVisionOptions)" />
+        <PropertyGroup>
+            <VisionOSInfoPlist>$(_WindVisionOutput)/Info.plist</VisionOSInfoPlist>
+        </PropertyGroup>
+        <ItemGroup>
+            <_WindVisionFiles Include="$(_WindVisionOutput)/resources/**/*" />
+            <_WindVisionResources Include="@(_WindVisionFiles)" RelativePath="%(_WindVisionFiles.RecursiveDir)%(_WindVisionFiles.Filename)%(_WindVisionFiles.Extension)" />
+            <!-- Project content such as the Spine license can already be in the SDK publish list. -->
+            <_WindPublishedNotice Include="@(ResolvedFileToPublish)"
+                Condition="'%(ResolvedFileToPublish.CopyToPublishDirectory)' != 'Never' and $([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('licenses/'))" />
+            <_WindVisionResources Remove="@(_WindPublishedNotice)" MatchOnMetadata="RelativePath" MatchOnMetadataOptions="PathLike" />
+            <BundleResource Include="@(_WindVisionResources)" LogicalName="%(_WindVisionResources.RelativePath)" />
+            <BundleResource Include="@(_WindLocalizedInfo)" />
+            <FileWrites Include="@(_WindVisionFiles);$(VisionOSInfoPlist);$(_WindVisionOutput)/icons.plist" />
+        </ItemGroup>
     </Target>
 </Project>

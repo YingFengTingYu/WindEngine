@@ -1,10 +1,9 @@
-using WindEngine.Platforms.iOS.Input;
+using UIKit;
 using WindEngine.Input;
 using WindEngine.Graphics.Rendering;
 using WindEngine;
-using System.Runtime.InteropServices;
 
-namespace WindEngine.Platforms.iOS.Legacy.Input
+namespace WindEngine.Platforms.visionOS.Input
 {
     internal sealed class LegacyTextInput : ITextInputEditHandler, ISoftwareKeyboardHandler, IClipboardHandler
     {
@@ -19,7 +18,7 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
         private int session;
         private bool publishing;
         public bool Enabled { get; private set; }
-        public int VirtualKeyboardHeight => NativeMethods.WindLegacy_KeyboardHeight();
+        public int VirtualKeyboardHeight => 0; // The floating keyboard does not resize the window.
 
         public event EventHandler<TextInputReceivedEventArgs> TextInput = delegate
         {
@@ -37,7 +36,7 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
             state = value;
             changes.Reset();
             ApplyState(cancelMarkedText: true);
-            NativeMethods.WindLegacy_SetTextFocus(1);
+            editor?.Focus(true);
         });
 
         public void UpdateTextInputState(TextInputState value) => host.InvokeOnRenderThread(() =>
@@ -56,32 +55,20 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
             ++session;
             Enabled = false;
             changes.Reset();
-            NativeMethods.WindLegacy_SetTextFocus(0);
+            editor?.Focus(false);
         });
 
         void ISoftwareKeyboardHandler.RequestSoftwareKeyboard(bool fromTouch) => host.InvokeOnRenderThread(() =>
         {
-            if (Enabled) NativeMethods.WindLegacy_SetTextFocus(1);
+            if (Enabled) editor?.Focus(true);
         });
 
-        private void ApplyState(bool cancelMarkedText)
-        {
-            var caret = state.CaretRectangle;
-            NativeMethods.WindLegacy_SetText(state.Text, state.SelectionStart, state.SelectionEnd - state.SelectionStart,
-                state.Multiline ? 1 : 0, state.IsSecure ? 1 : 0, cancelMarkedText ? 1 : 0,
-                caret.X, caret.Y, caret.Width, caret.Height);
-        }
-
-        public string GetClipboardText() => this.host.InvokeOnRenderThread(() =>
-        {
-            nint text = NativeMethods.WindLegacy_CopyClipboardText();
-            if (text == 0) return string.Empty;
-            try { return Marshal.PtrToStringUTF8(text) ?? string.Empty; }
-            finally { NativeMethods.WindLegacy_FreeClipboardText(text); }
-        });
-
+        private TextEditor? editor;
+        internal void Attach(TextEditor? editor) => this.editor = editor;
+        private void ApplyState(bool cancelMarkedText) => editor?.Apply(state, cancelMarkedText);
+        public string GetClipboardText() => host.InvokeOnRenderThread(() => UIPasteboard.General.String ?? string.Empty);
         public void SetClipboardText(string text) =>
-            this.host.InvokeOnRenderThread(() => NativeMethods.WindLegacy_SetClipboardText(text ?? string.Empty));
+            host.InvokeOnRenderThread(() => UIPasteboard.General.String = text ?? string.Empty);
 
         internal int ShouldChange(string text, int start, int length, string replacement, bool marked)
         {

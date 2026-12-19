@@ -1,90 +1,119 @@
+using CoreGraphics;
+using Foundation;
+using UIKit;
 using WindEngine.App;
-using System.Buffers;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text.Json;
 
-namespace WindEngine.Platforms.iOS.Legacy;
+namespace WindEngine.Platforms.visionOS.Platform;
 
-internal sealed unsafe class LegacyAccessibility : IDisposable
+internal sealed class LegacyAccessibility(Application app, UIView view) : IDisposable
 {
-    private readonly UiAccessibilityHost host;
-    private GCHandle handle;
-
-    internal LegacyAccessibility(Application app)
-    {
-        host = new(app);
-        handle = GCHandle.Alloc(this);
-    }
+    private readonly UiAccessibilityHost host = new(app);
+    private Dictionary<int, WindElement> elements = [];
+    private WindElement[] order = [];
 
     internal void Update(int width, int height, bool active)
     {
         if (!host.Update(width, height, true, active)) return;
         var tree = host.Snapshot;
-        ArrayBufferWriter<byte> buffer = new();
-        using (var json = new Utf8JsonWriter(buffer))
+        var bounds = view.Bounds;
+        Dictionary<int, WindElement> next = [];
+        List<WindElement> ordered = [];
+        Visit(AccessibilityTree.RootId);
+        view.IsAccessibilityElement = false;
+        if (!ordered.SequenceEqual(order))
         {
-            json.WriteStartArray();
-            Write(AccessibilityTree.RootId);
-            json.WriteEndArray();
+            order = ordered.ToArray();
+            view.AccessibilityElements = order;
+            if (UIAccessibility.IsVoiceOverRunning)
+                UIAccessibility.PostNotification(UIAccessibility.LayoutChangedNotification);
+        }
+        foreach (var element in elements.Values) element.Detach();
+        elements = next;
 
-            void Write(int id)
+        void Visit(int id)
+        {
+            var node = tree.Nodes[id];
+            if (id != AccessibilityTree.RootId && (node.Info.Role != AccessibilityRole.None ||
+                !string.IsNullOrWhiteSpace(node.Info.Name) || node.Actions.HasFlag(AccessibilityAction.Invoke)))
             {
-                AccessibilityNode node = tree.Nodes[id];
-                if (id != AccessibilityTree.RootId && (node.Info.Role != AccessibilityRole.None ||
-                    !string.IsNullOrWhiteSpace(node.Info.Name) || node.Actions.HasFlag(AccessibilityAction.Invoke)))
-                {
-                    Rect bounds = node.VisibleBounds.IsEmpty() ? node.Bounds : node.VisibleBounds;
-                    json.WriteStartObject();
-                    json.WriteNumber("id", id);
-                    json.WriteNumber("actions", (int)node.Actions);
-                    json.WriteString("role", node.Info.Role.ToString());
-                    json.WriteString("name", node.Info.Name);
-                    json.WriteString("hint", node.Info.Description);
-                    json.WriteString("value", node.Info.Password ? null : node.Info.Value);
-                    json.WriteBoolean("enabled", node.Enabled);
-                    json.WriteBoolean("checked", node.Info.Checked == true);
-                    json.WriteNumber("x", (double)bounds.X / width);
-                    json.WriteNumber("y", (double)bounds.Y / height);
-                    json.WriteNumber("w", (double)bounds.Width / width);
-                    json.WriteNumber("h", (double)bounds.Height / height);
-                    if (node.Range is { ReadOnly: false } range && double.IsFinite(range.Value) &&
-                        double.IsFinite(range.Minimum) && double.IsFinite(range.Maximum))
-                    {
-                        json.WriteNumber("number", range.Value);
-                        json.WriteNumber("min", range.Minimum);
-                        json.WriteNumber("max", range.Maximum);
-                        json.WriteNumber("step", double.IsFinite(range.Step) ? range.Step : 0);
-                    }
-                    json.WriteEndObject();
-                }
-                foreach (int child in node.Children) Write(child);
+                if (!elements.Remove(id, out var element)) element = new WindElement(view, host, id);
+                Rect rect = node.VisibleBounds.IsEmpty() ? node.Bounds : node.VisibleBounds;
+                element.Update(node, new CGRect((double)bounds.X + rect.X * (double)bounds.Width / width,
+                    (double)bounds.Y + rect.Y * (double)bounds.Height / height,
+                    rect.Width * (double)bounds.Width / width, rect.Height * (double)bounds.Height / height));
+                next.Add(id, element);
+                ordered.Add(element);
             }
+            foreach (int child in node.Children) Visit(child);
         }
-        fixed (byte* data = buffer.WrittenSpan)
-            WindLegacy_SetAccessibility(data, buffer.WrittenCount, GCHandle.ToIntPtr(handle), &Perform);
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int Perform(nint context, int id, int action, double value)
-    {
-        try
-        {
-            var instance = (LegacyAccessibility?)GCHandle.FromIntPtr(context).Target;
-            return instance?.host.Post(id, (AccessibilityAction)action, value) == true ? 1 : 0;
-        }
-        catch (Exception) { return 0; }
     }
 
     public void Dispose()
     {
-        if (!handle.IsAllocated) return;
-        WindLegacy_SetAccessibility(null, 0, 0, null);
+        view.AccessibilityElements = null;
+        foreach (var element in elements.Values) element.Detach();
+        order = [];
+        elements.Clear();
         host.Dispose();
-        handle.Free();
+    }
+}
+
+[Register("WindElement")]
+public sealed class WindElement : UIAccessibilityElement
+{
+    private readonly int id;
+    private readonly UIView view;
+    private UiAccessibilityHost? host;
+    private AccessibilityAction actions;
+    private AccessibilityRange? range;
+
+    internal WindElement(UIView view, UiAccessibilityHost host, int id) : base(view)
+    {
+        this.id = id;
+        this.host = host;
+        this.view = view;
     }
 
-    [DllImport("__Internal")]
-    private static extern void WindLegacy_SetAccessibility(byte* data, int length, nint context,
-        delegate* unmanaged[Cdecl]<nint, int, int, double, int> perform);
+    internal void Update(AccessibilityNode node, CGRect bounds)
+    {
+        actions = node.Actions;
+        range = node.Range;
+        AccessibilityLabel = node.Info.Name;
+        AccessibilityHint = node.Info.Description;
+        AccessibilityValue = node.Info.Password ? null : node.Info.Value;
+        ulong traits = node.Info.Role switch
+        {
+            AccessibilityRole.Button or AccessibilityRole.Toggle => UIAccessibility.TraitButton,
+            AccessibilityRole.Link => UIAccessibility.TraitLink,
+            AccessibilityRole.Text => UIAccessibility.TraitStaticText,
+            AccessibilityRole.Slider => UIAccessibility.TraitAdjustable,
+            _ => 0
+        };
+        if (!node.Enabled) traits |= UIAccessibility.TraitNotEnabled;
+        if (node.Info.Checked == true) traits |= UIAccessibility.TraitSelected;
+        AccessibilityTraits = traits;
+        AccessibilityFrameInContainerSpace = bounds;
+    }
+
+    internal void Detach() => host = null;
+
+    public override bool AccessibilityActivate() =>
+        host?.Post(id, actions.HasFlag(AccessibilityAction.Toggle) ? AccessibilityAction.Toggle :
+            actions.HasFlag(AccessibilityAction.Invoke) ? AccessibilityAction.Invoke : AccessibilityAction.Focus) == true;
+
+    public override void AccessibilityIncrement() => Adjust(1);
+    public override void AccessibilityDecrement() => Adjust(-1);
+    private void Adjust(int direction)
+    {
+        if (range is not { ReadOnly: false } r || !double.IsFinite(r.Value) || !double.IsFinite(r.Minimum) ||
+            !double.IsFinite(r.Maximum) || r.Minimum > r.Maximum) return;
+        double step = double.IsFinite(r.Step) && r.Step > 0 ? r.Step : (r.Maximum - r.Minimum) / 10;
+        host?.Post(id, AccessibilityAction.SetRangeValue, Math.Clamp(r.Value + direction * step, r.Minimum, r.Maximum));
+    }
+
+    public override void AccessibilityElementDidBecomeFocused()
+    {
+        if (host != null && !AccessibilityFrameInContainerSpace.IntersectsWith(view.Bounds))
+            host.Post(id, AccessibilityAction.ScrollIntoView);
+    }
 }

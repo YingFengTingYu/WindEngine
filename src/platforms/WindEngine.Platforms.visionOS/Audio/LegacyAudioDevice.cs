@@ -2,7 +2,7 @@ using WindEngine.Audio.Devices;
 using WindEngine.Audio.Mixing;
 using WindEngine;
 
-namespace WindEngine.Platforms.iOS.Legacy.Audio
+namespace WindEngine.Platforms.visionOS.Audio
 {
     internal sealed class LegacyAudioDevice : BufferedAudioDevice, IDisposable
     {
@@ -17,17 +17,15 @@ namespace WindEngine.Platforms.iOS.Legacy.Audio
             music = new BufferedPcmBus(MixFormat, 2048, 11025, 22050, true);
         }
 
-        internal unsafe void Render(float* destination, int frames)
+        internal void Render(Span<float> destination)
         {
-            int count = Math.Min(frames * 2, mixBuffer.Length);
+            int count = Math.Min(destination.Length, mixBuffer.Length);
             Array.Clear(mixBuffer);
             MixInto(mixBuffer, count / 2);
 
             limiter.ProcessFloat32(mixBuffer.AsSpan(0, count), count / 2);
-            for (int i = 0; i < count; i++)
-            {
-                destination[i] = mixBuffer[i];
-            }
+            mixBuffer.AsSpan(0, count).CopyTo(destination);
+            destination[count..].Clear();
         }
 
         public void Dispose()

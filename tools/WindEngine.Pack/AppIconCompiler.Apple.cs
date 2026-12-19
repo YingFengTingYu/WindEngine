@@ -106,7 +106,7 @@ internal static partial class AppIconCompiler
             files.Png($"{set}/icon.png", layer == "Back" ? background : foreground ?? Transparent, 1024, opaque: layer == "Back");
             files.Json($"{set}/Contents.json", new
             {
-                images = new[] { new { filename = "icon.png", idiom = "vision", scale = "1x" } },
+                images = new[] { new { filename = "icon.png", idiom = "vision", scale = "2x" } },
                 info = CatalogInfo,
             });
         }

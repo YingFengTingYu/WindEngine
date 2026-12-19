@@ -1,21 +1,23 @@
-using System.Runtime.InteropServices;
+using Foundation;
+using Metal;
+using MetalKit;
+using UIKit;
 using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Audio.Decoding;
 using WindEngine.Graphics.Metal;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Input;
-using WindEngine.Platforms.iOS.Legacy;
-using WindEngine.Platforms.iOS.Legacy.Platform;
-using WindEngine.Platforms.iOS.Legacy.Audio;
-using WindEngine.Platforms.iOS.Legacy.Input;
+using WindEngine.Platforms.visionOS.Platform;
+using WindEngine.Platforms.visionOS.Audio;
+using WindEngine.Platforms.visionOS.Input;
 using WindEngine.UI.Geometry;
 
 namespace WindEngine.Platforms.visionOS
 {
     public sealed record VisionOSHostOptions(int Width = 960, int Height = 540, bool EnableAudio = true, int MaxFramesPerSecond = 60);
 
-    public sealed unsafe class VisionOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
+    public sealed class VisionOSHost : IMetalGraphicsHost, IGraphicsDriverHost, IDisposable
     {
         private readonly Func<AppHostServices, Application> createApp;
         private readonly VisionOSHostOptions options;
@@ -24,8 +26,14 @@ namespace WindEngine.Platforms.visionOS
         private readonly LegacyTextInput editor;
         private AppLoop? loop;
         private MetalGraphicsDriver? graphics;
-        private IMTLDevice? device;
-        private MTKView? view;
+        internal static VisionOSHost? Current { get; private set; }
+        internal WindScene? Scene { get; private set; }
+        internal int FrameRate => options.MaxFramesPerSecond;
+        internal LegacyAudioDevice? Audio => audio;
+        internal LegacyTextInput Editor => editor;
+        internal LegacyInteraction? Interaction { get; private set; }
+        internal VisionNotifications Notifications { get; } = new();
+        internal readonly record struct FrameInfo(double Timestamp, int Width, int Height, UiThickness Insets);
         private LegacyAudioDevice? audio;
         private IRegistry? registry;
         private LegacyAccessibility? accessibility;
@@ -40,7 +48,7 @@ namespace WindEngine.Platforms.visionOS
         public int DisplayHeight => DrawableHeight;
         public int BackBufferWidth => DrawableWidth;
         public int BackBufferHeight => DrawableHeight;
-        public nint WindowHandle => Native.WindVisionWindow();
+        public nint WindowHandle => Scene?.Window == null ? 0 : (nint)Scene.Window.Handle;
         public bool IsRenderThread => NSThread.IsMain;
         public bool IsFullScreen => false;
 
@@ -60,77 +68,74 @@ namespace WindEngine.Platforms.visionOS
         public int Run()
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (running || !NSThread.IsMain)
+            if (running || Current != null || !NSThread.IsMain)
             {
                 throw new InvalidOperationException("Start a single visionOS host on the main thread.");
             }
             running = true;
-            GCHandle handle = GCHandle.Alloc(this);
+            Current = this;
             try
             {
-                Native.Callbacks callbacks = new()
-                {
-                    Context = GCHandle.ToIntPtr(handle),
-                    Frame = &Frame,
-                    Active = &Active,
-                    Disconnect = &Disconnect,
-                    Pump = &Pump,
-                    Touch = &Touch,
-                    Text = &Text,
-                    ShouldChangeText = &ShouldChangeText,
-                    Audio = options.EnableAudio ? &Audio : null
-                };
-                int result = Native.WindVisionRun(&callbacks, options.MaxFramesPerSecond);
+                int result = UIApplication.Main();
                 return failure == null ? result : 1;
             }
             finally
             {
                 try { Dispose(); }
-                finally { handle.Free(); }
+                finally { Current = null; }
             }
         }
 
-        private void Initialize(nint retainedView, Native.FrameInfo size)
+        internal void Connect(WindScene scene)
         {
-            view = new MTKView(retainedView);
-            device = view.Device ?? throw new NotSupportedException("Metal device unavailable.");
+            if (Scene != null) throw new InvalidOperationException("Only one game scene is supported.");
+            Scene = scene;
+        }
+
+        private static string DirectoryPath(NSSearchPathDirectory kind) =>
+            NSFileManager.DefaultManager.URLsForDirectoryInDomains(kind, NSSearchPathDomainMask.NSUserDomainMask)
+                ?.FirstOrDefault()?.Path ?? throw new DirectoryNotFoundException(kind.ToString());
+
+        private void Initialize(MTKView view, FrameInfo size)
+        {
+            var device = view.Device ?? throw new NotSupportedException("Metal device unavailable.");
             DrawableWidth = size.Width;
             DrawableHeight = size.Height;
             graphics = new MetalGraphicsDriver(this, device);
-            loop = new AppLoop(Native.WindVisionWake);
-            string home = Marshal.PtrToStringUTF8(Native.WindVisionHome())!;
-            string bundle = Marshal.PtrToStringUTF8(Native.WindVisionBundle())!;
-            string data = Path.Combine(home, "Library", "Application Support");
-            GameStorage storage = GameStorage.FromRoots(data, Path.Combine(home, "Library", "Caches"), data);
+            loop = new AppLoop(Wake);
+            string bundle = NSBundle.MainBundle.ResourcePath ?? throw new DirectoryNotFoundException("App bundle");
+            string data = DirectoryPath(NSSearchPathDirectory.NSApplicationSupportDirectory);
+            GameStorage storage = GameStorage.FromRoots(data, DirectoryPath(NSSearchPathDirectory.NSCachesDirectory), data);
             Directory.CreateDirectory(storage.ContentDirectory);
-            if (Native.WindVisionExcludeBackup(storage.ContentDirectory) == 0)
-            {
-                throw new IOException("Cannot exclude downloaded assets from backup.");
-            }
+            var content = NSUrl.CreateFileUrl(storage.ContentDirectory, true);
+            if (!content.SetResourceValue(NSNumber.FromBoolean(true), NSUrl.IsExcludedFromBackupKey, out var error))
+                throw new IOException(error?.LocalizedDescription ?? "Cannot exclude downloaded assets from backup.");
+
+            Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Scene?.Window?.RootViewController);
             registry = new UserDataRegistry(storage.UserData);
             audio = options.EnableAudio ? new LegacyAudioDevice() : null;
             Application = AppHostServices.Create(createApp, new(graphics, input, registry, _ => { }, editor,
                 audio, musicDecoders, loop)
             {
                 Storage = storage,
-                Notifications = Native.Notifications(),
+                Notifications = Notifications.Create(),
                 OpenMicrophoneAsync = LegacyMicrophone.OpenAsync,
                 Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput),
-                Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application!).Create(Native.OpenUrl, Native.ShowException),
-                SystemLanguageProvider = () => Marshal.PtrToStringUTF8(Native.WindVisionLanguage()),
+                Interaction = Interaction.Create(),
+                SystemLanguageProvider = () => NSLocale.PreferredLanguages.FirstOrDefault(),
                 ResourceFilesWorkerSafe = true,
                 OpenResourceFile = path => File.OpenRead(Path.Combine(bundle, path))
             });
             Application.Resize(size.Width, size.Height, options.Width, options.Height, size.Insets);
             Application.Initialize();
-            accessibility = new LegacyAccessibility(Application);
+            accessibility = new LegacyAccessibility(Application, view);
         }
 
-        private int Draw(nint context, nint retainedView, Native.FrameInfo size)
+        private bool Draw(MTKView view, FrameInfo size)
         {
             if (Application == null)
             {
-                Initialize(retainedView, size);
+                Initialize(view, size);
             }
             else if (DrawableWidth != size.Width || DrawableHeight != size.Height)
             {
@@ -146,10 +151,10 @@ namespace WindEngine.Platforms.visionOS
 
             if (Application!.IsDisposed || Application.ExitRequested)
             {
-                return 0;
+                return false;
             }
 
-            Native.WindVisionDrainNotifications(context, &ReceiveNotification);
+            Notifications.Drain(payload => Application.Notifications.ReceiveActivation(payload));
             double delta = lastTime == 0 ? 1.0 / options.MaxFramesPerSecond : Math.Clamp(size.Timestamp - lastTime, 0, 0.25);
             lastTime = size.Timestamp;
             graphics!.BeginDrawableFrame(view!);
@@ -159,107 +164,46 @@ namespace WindEngine.Platforms.visionOS
                 graphics.Present();
                 accessibility?.Update(size.Width, size.Height, Application.IsActive);
             }
-            return Application.IsDisposed || Application.ExitRequested ? 0 : 1;
+            return !Application.IsDisposed && !Application.ExitRequested;
         }
 
-        private static VisionOSHost Get(nint context) => (VisionOSHost)GCHandle.FromIntPtr(context).Target!;
-
-        private void Fail(Exception error)
+        internal void Fail(Exception error)
         {
             if (Interlocked.CompareExchange(ref failure, error, null) == null)
             {
                 Console.Error.WriteLine(error);
-                Native.WindVisionWake();
+                Wake();
             }
         }
 
-        [UnmanagedCallersOnly]
-        private static int Frame(nint context, nint view, Native.FrameInfo* size)
+        internal bool Frame(MTKView view, FrameInfo size)
         {
-            VisionOSHost host = Get(context);
-            try { return host.failure == null && !host.disposed ? host.Draw(context, view, *size) : 0; }
-            catch (Exception error) { host.Fail(error); return 0; }
+            try { return failure == null && !disposed && Draw(view, size); }
+            catch (Exception error) { Fail(error); return false; }
         }
 
-        [UnmanagedCallersOnly]
-        private static void ReceiveNotification(nint context, nint payload)
+        internal void Active(bool active)
         {
-            VisionOSHost host = Get(context);
-            try { host.Application?.Notifications.ReceiveActivation(Marshal.PtrToStringUTF8(payload)); }
-            catch (Exception error) { host.Fail(error); }
-        }
-
-        [UnmanagedCallersOnly]
-        private static void Active(nint context, int active)
-        {
-            VisionOSHost host = Get(context);
             try
             {
-                host.lastTime = 0;
-                host.input.CancelAll();
-                host.Application?.SetActive(active != 0);
-                if (active == 0)
-                {
-                    host.registry?.Flush();
-                }
+                lastTime = 0;
+                input.CancelAll();
+                Application?.SetActive(active);
+                if (!active) registry?.Flush();
             }
-            catch (Exception error) { host.Fail(error); }
+            catch (Exception error) { Fail(error); }
         }
 
-        [UnmanagedCallersOnly]
-        private static void Pump(nint context)
+        private void Wake() => NSOperationQueue.MainQueue.AddOperation(() =>
         {
-            VisionOSHost host = Get(context);
-            try { host.loop?.Pump(); }
-            catch (Exception error) { host.Fail(error); }
-        }
+            try { loop?.Pump(); }
+            catch (Exception error) { Fail(error); }
+        });
 
-        [UnmanagedCallersOnly]
-        private static void Disconnect(nint context)
+        internal void Touch(int phase, nuint id, float x, float y)
         {
-            VisionOSHost host = Get(context);
-            try { host.CloseScene(); }
-            catch (Exception error) { host.Fail(error); }
-        }
-
-        [UnmanagedCallersOnly]
-        private static void Touch(nint context, int phase, nuint id, float x, float y)
-        {
-            VisionOSHost host = Get(context);
-            try { host.input.Handle(phase, id, x, y); }
-            catch (Exception error) { host.Fail(error); }
-        }
-
-        [UnmanagedCallersOnly]
-        private static void Audio(nint context, float* samples, int frames)
-        {
-            VisionOSHost host = Get(context);
-            try { host.audio!.Render(samples, frames); }
-            catch (Exception error)
-            {
-                new Span<float>(samples, frames * 2).Clear();
-                host.Fail(error);
-            }
-        }
-
-        [UnmanagedCallersOnly]
-        private static void Text(nint context, nint text, int start, int length, int marked, int count)
-        {
-            VisionOSHost host = Get(context);
-            try { host.editor.Changed(Marshal.PtrToStringUTF8(text)!, start, length, marked, count); }
-            catch (Exception error) { host.Fail(error); }
-        }
-
-        [UnmanagedCallersOnly]
-        private static int ShouldChangeText(nint context, nint text, int start, int length, nint replacement, int marked)
-        {
-            VisionOSHost host = Get(context);
-            try
-            {
-                return host.editor.ShouldChange(Marshal.PtrToStringUTF8(text)!, start, length,
-                    Marshal.PtrToStringUTF8(replacement)!, marked != 0);
-            }
-            catch (Exception error) { host.Fail(error); return 0; }
+            try { input.Handle(phase, id, x, y); }
+            catch (Exception error) { Fail(error); }
         }
 
         public void InvokeOnMainThread(Action action) => loop!.Invoke(action);
@@ -274,7 +218,7 @@ namespace WindEngine.Platforms.visionOS
         public void SetSystemCursor(MouseCursorType cursorType) { }
         public void SetCursorRgba(byte[] rgba, int width, int height, int hotSpotX, int hotSpotY) { }
 
-        private void CloseScene()
+        internal void CloseScene()
         {
             input.CancelAll();
             DisposalBatch cleanup = new();
@@ -288,14 +232,13 @@ namespace WindEngine.Platforms.visionOS
             cleanup.Dispose(Application);
             cleanup.Dispose(loop);
             cleanup.Dispose(graphics);
-            cleanup.Dispose(view);
-            cleanup.Dispose(device);
+            cleanup.Dispose(Interaction);
             cleanup.Dispose(audio);
             Application = null;
             loop = null;
             graphics = null;
-            view = null;
-            device = null;
+            Interaction = null;
+            Scene = null;
             audio = null;
             registry = null;
             lastTime = 0;
@@ -311,12 +254,9 @@ namespace WindEngine.Platforms.visionOS
 
             loop?.VerifyAccess();
             disposed = true;
-            if (running)
-            {
-                Native.WindVisionStop();
-            }
-
-            CloseScene();
+            if (Scene != null) Scene.Close();
+            if (running) Notifications.Detach();
+            Notifications.Dispose();
         }
     }
 }

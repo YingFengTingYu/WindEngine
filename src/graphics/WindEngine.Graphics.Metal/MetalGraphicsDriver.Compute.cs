@@ -1,9 +1,7 @@
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-#if !VISIONOS
 using Foundation;
 using global::Metal;
-#endif
 
 namespace WindEngine.Graphics.Metal;
 

@@ -1,10 +1,8 @@
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
-#if !VISIONOS
 using Foundation;
 using global::Metal;
-#endif
 
 namespace WindEngine.Graphics.Metal;
 
@@ -21,7 +19,7 @@ public unsafe sealed partial class MetalGraphicsDriver
     private DeviceImage? TryCreateMultisampleRenderTarget(int width, int height)
     {
         const int samples = IMultisampleRenderTargetDriver.SampleCount;
-        if ((!this.device.SupportsFamily(MTLGpuFamily.Apple3) && !this.device.SupportsFamily(MTLGpuFamily.Mac2)) ||
+        if (!SupportsApple3OrMac2 ||
             !this.device.SupportsTextureSampleCount(samples))
             return null;
 

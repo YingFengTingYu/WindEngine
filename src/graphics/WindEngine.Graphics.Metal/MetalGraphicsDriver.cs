@@ -8,12 +8,10 @@ using WindEngine.Textures.Pixels;
 
 namespace WindEngine.Graphics.Metal
 {
-#if !VISIONOS
     using CoreAnimation;
     using Foundation;
     using global::Metal;
     using MetalKit;
-#endif
     using WindEngine;
     using System.Runtime.InteropServices;
     using System.Text.RegularExpressions;
@@ -151,11 +149,7 @@ namespace WindEngine.Graphics.Metal
 
         GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
             => disposed ? default : GraphicsBudgetEstimate.FromHost(host, trackedBytes);
-#if VISIONOS
-        internal MetalGraphicsDriver(IMetalGraphicsHost host, IMTLDevice device)
-#else
         public MetalGraphicsDriver(IMetalGraphicsHost host, IMTLDevice device)
-#endif
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             this.device = device ?? throw new ArgumentNullException(nameof(device));
@@ -192,18 +186,21 @@ namespace WindEngine.Graphics.Metal
         public int PreferredBackBufferHeight { get; private set; } = 600;
         public int ViewportWidth => GetCurrentTargetWidth();
         public int ViewportHeight => GetCurrentTargetHeight();
-        public int MaxAssetTextureWidth => device.SupportsFamily(MTLGpuFamily.Apple3) || device.SupportsFamily(MTLGpuFamily.Mac2) ? 16384 : 8192;
+        private bool SupportsApple3OrMac2 =>
+#if VISIONOS
+            device.SupportsFamily(MTLGPUFamily.Apple3);
+#else
+            device.SupportsFamily(MTLGpuFamily.Apple3) || device.SupportsFamily(MTLGpuFamily.Mac2);
+#endif
+
+        public int MaxAssetTextureWidth => SupportsApple3OrMac2 ? 16384 : 8192;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 4;
         public bool SupportsRenderEffects => true;
         public bool TimingStatsEnabled => this.timingCollector != null;
         private bool IsScreenTarget => this.currentContext.IsScreen;
 
-#if VISIONOS
-        internal void BeginDrawableFrame(MTKView view)
-#else
         public void BeginDrawableFrame(MTKView view)
-#endif
         {
             if (this.disposed)
             {
@@ -358,10 +355,12 @@ namespace WindEngine.Graphics.Metal
             "etc1" or "etc2-rgb" => MTLPixelFormat.ETC2_RGB8,
             "etc2-rgba1" => MTLPixelFormat.ETC2_RGB8A1,
             "etc2-rgba" => MTLPixelFormat.EAC_RGBA8,
+#if !VISIONOS
             "pvrtc1-4" => MTLPixelFormat.PVRTC_RGBA_4BPP,
             "pvrtc1-2-rgba" => MTLPixelFormat.PVRTC_RGBA_2BPP,
             "pvrtc1-2-rgb" => MTLPixelFormat.PVRTC_RGB_2BPP,
             "pvrtc1-4-rgb" => MTLPixelFormat.PVRTC_RGB_4BPP,
+#endif
             "bc2" => (MTLPixelFormat)132,
             "bc4" => (MTLPixelFormat)140,
             "bc5" => (MTLPixelFormat)142,
@@ -550,7 +549,13 @@ namespace WindEngine.Graphics.Metal
             width = Math.Max(1, width);
             height = Math.Max(1, height);
 #if VISIONOS
-            if (!device.SupportsFormat(pixelFormat)) return null;
+            // Unsupported formats can trigger a Metal validation failure before allocation.
+            ulong raw = (ulong)pixelFormat;
+            if (pixelFormat == MTLPixelFormat.Invalid ||
+                (raw is >= 130 and <= 153 && !device.SupportsBCTextureCompression) ||
+                (raw is >= 222 and <= 236 && !device.SupportsFamily(MTLGPUFamily.Apple6)) ||
+                (raw is >= 40 and <= 42 && global::VisionOS.Platform.IsSimulator) ||
+                raw is >= 160 and <= 167) return null;
 #endif
             using MTLTextureDescriptor descriptor = MTLTextureDescriptor.CreateTexture2DDescriptor(pixelFormat, (nuint)width, (nuint)height, mipCount > 1);
             descriptor.MipmapLevelCount = (nuint)mipCount;
@@ -2119,6 +2124,7 @@ namespace WindEngine.Graphics.Metal
                 return MTLStorageMode.Private;
             }
 
+#if !VISIONOS
             if (OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst())
             {
                 // Apple MTLResource.h 允许 Mac Catalyst 13.0+；Intel 独显需要 Managed 纹理存储。
@@ -2127,6 +2133,7 @@ namespace WindEngine.Graphics.Metal
 #pragma warning restore CA1416
             }
 
+#endif
             return MTLStorageMode.Shared;
         }
 

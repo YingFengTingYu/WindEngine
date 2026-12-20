@@ -36,6 +36,6 @@ internal static class Archive
         using var badge = manager.Get<BinaryResource>(new ResourceId("archive", "Badge")).Load();
         if (badge.Value.Bytes.Span is not [0, 1, 127, 128, 255])
             throw new InvalidDataException($"{version} catalog or bundle no longer loads.");
-        Console.WriteLine("PASS dev.101 catalog, bundle, settings and saves on " + Environment.Version);
+        Console.WriteLine($"PASS {version} catalog, bundle, settings and saves on " + Environment.Version);
     }
 }

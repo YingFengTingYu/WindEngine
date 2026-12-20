@@ -15,6 +15,9 @@ on:
       - 'tools/**'
       - 'tests/PackageContracts/**'
       - 'tests/WindEngine.Testing/**'
+      - 'tests/WindEngine.Tests/PublicContractTests.cs'
+      - 'tests/WindEngine.Tests/AssetDeliveryTests.cs'
+      - 'tests/WindEngine.Tests/AssetStorageTests.cs'
       - 'tests/WindEngine.Tests/Fixtures/**'
       - 'samples/artwork/Hello.png'
   pull_request:
@@ -44,3 +47,12 @@ jobs:
       - name: Verify package metadata, APIs, compatibility fixtures and guide
         shell: pwsh
         run: ./build/verify-release.ps1 -Desktop
+      - name: Check host-specific packages and run an isolated Windows tool install
+        shell: pwsh
+        run: |
+          $feed = "$env:RUNNER_TEMP/tool-hosts"
+          foreach ($rid in 'win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64') {
+              ./build/pack-tool-host.ps1 -ToolHost $rid -Feed $feed
+          }
+          Copy-Item artifacts/packages/*.nupkg -Destination $feed
+          ./build/verify-tool-host.ps1 -Feed $feed -Work "$env:RUNNER_TEMP/tool-test"

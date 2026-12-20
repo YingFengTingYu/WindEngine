@@ -72,6 +72,10 @@ foreach ($package in $packages) {
     }
     $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
     try {
+        if ($baseName -in 'WindEngine.Build','WindEngine.Pack' -and
+            ($archive.Entries.FullName -match '/wind-assets/')) {
+            throw "Duplicate engine assets in $name."
+        }
         $actual = @($archive.Entries | Where-Object { $_.FullName.StartsWith('licenses/', [StringComparison]::Ordinal) })
         if ($actual.Count -ne $expected.Count) {
             throw "$name has unexpected license files: $($actual.Count), expected $($expected.Count)."

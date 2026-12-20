@@ -50,18 +50,49 @@ git diff --no-index -- tests/PackageContracts/api artifacts/proposed-api
 ## 验收内容
 
 - 用独立项目编译 `.NET Standard 2.1` 调用方，保持同一份调用方程序集，分别在 .NET 8 和 10 运行。检查绘制、驱动、加载器和存储接口。另一个仅引用 NuGet 的应用验证图标、生命周期、资源构建、Spine、Cocos、音频和 Tracker。
-- 两个运行时都读取[冻结样本](../tests/PackageContracts/fixtures/dev.101)。样本由 dev.101 写出，含设置、键值存档、资源目录和哈希命名的 bundle。`archive` 中的 `Badge` 和存档槽 `one` 均须读出 `00 01 7F 80 FF`。同时检查 Unicode、空值与不存在的槽。升级时保留旧样本，新增格式另建版本目录。游戏自己的 JSON 和 MessagePack 结构由各游戏验证。
+- 两个运行时都读取[冻结样本](../tests/PackageContracts/fixtures)。样本由 dev.100 和 dev.101 分别写出，含设置、键值存档、资源目录和哈希命名的 bundle。`archive` 中的 `Badge` 和存档槽 `one` 均须读出 `00 01 7F 80 FF`。同时检查 Unicode、空值与不存在的槽。升级时保留旧样本，新增格式另建版本目录。游戏自己的 JSON 和 MessagePack 结构由各游戏验证。
 - 直接提取[开发指南](开发指南.md)中标有 `lantern` 的代码块，依次编译窗口、语言资源和按钮示例。检查两个资源目录是否生成。CI 不打开交互窗口。
 - 构造只有 .NET 10 签名变化的测试包，并模拟核心和 OpenGL 版本不同的还原结果。检查器必须报告预期的具体差异，并接受未变的接口和互不依赖的版本。
 
-## 安装体积
+## 工具包选择
 
-`./build/measure-package-size.ps1` 读取每个压缩包的文件大小和 ZIP 条目的压缩大小。下表为 dev.101 的结果，单位为 MiB。用户下载量取决于实际安装的包和缓存。
+dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提供完整的默认字体和词典。脚本 `./build/measure-package-size.ps1` 以 MiB 统计压缩包大小。下表是本次打包实测值，不同 SDK 可能产生细微差异。
 
-| 包 | 整包 | 引擎资源 | 各平台原生库 |
-| --- | ---: | ---: | ---: |
-| WindEngine | 26.96 | 24.29 | 0.00 |
-| WindEngine.Build | 211.83 | 24.29 | 166.83 |
-| WindEngine.Pack | 212.29 | 24.29 | 166.83 |
+| 构建机 | WindEngine.Build | WindEngine.Pack |
+| --- | ---: | ---: |
+| dev.101 通用版 | 211.83 | 212.29 |
+| dev.102 通用版 | 187.54 | 188.00 |
+| win-x64 | 41.55 | 42.01 |
+| win-arm64 | 37.96 | 38.42 |
+| linux-x64 | 50.94 | 51.40 |
+| linux-arm64 | 50.14 | 50.60 |
+| osx-x64 | 47.15 | 47.62 |
+| osx-arm64 | 45.97 | 46.43 |
 
-优先评估消除两个工具中各自重复的 `wind-assets`。保留核心包的默认字体，在临时工具目录移除副本后，独立消费程序、语言资源构建和样本打包均成功，生成的目录与冻结样本逐字节一致。正式精简前还要检查自定义插件和离线工作流。按宿主平台拆分原生工具的潜在收益更大，需先覆盖跨平台构建和离线还原。dev.101 的实际包内容保持不变。
+常规项目继续引用通用包。构建机固定时，可以按**运行 dotnet 的电脑**选择专用包。在 Windows x64 上为 Android 构建也选 `win-x64`。macOS 专用包同时保留架构专用和通用的原生文件。各工具仍受原生依赖本身的平台支持范围限制。
+
+```powershell
+./build/pack-tool-host.ps1 -ToolHost win-x64 -Feed artifacts/tool-hosts
+```
+
+将该目录添加为额外的本地包源，用 `WindEngine.Build.win-x64` 替换项目中的 `WindEngine.Build` 并保留 `PrivateAssets="all"`。单独使用 CLI 时安装 `WindEngine.Pack.win-x64`，命令仍为 `windpack`。同一项目只选一种 Build 包。专用包使用独立的 ID 和目录，不参与 59 包通用发行集。桌面工作流检查六种文件清单，并在 Windows x64 安装工具、重建历史样本、编译指南示例。
+
+## 生成和验证发行包
+
+在装好对应 SDK 的 Windows 构建机上，从干净的提交运行命令。需要正常的移动和桌面工作负载、iOS Legacy、visionOS、Libnx、Vita、OpenOrbis、Tizen、Python、WP7.1 引用程序集和 Linux 交叉编译工具链所需的网络访问。单独安装的 Apple 工作负载可以通过 `DOTNETSDK_WORKLOAD_MANIFEST_ROOTS` 和 `DOTNETSDK_WORKLOAD_PACK_ROOTS` 指定。将 `WP71ReferenceAssemblies` 指向含 XNA 的 WP7.1 参考程序集目录。
+
+```powershell
+./build/pack-release.ps1 -Feed artifacts/candidate/packages
+```
+
+已有对应提交的整套包时加 `-UseExistingFeed`。脚本核对提交、执行完整验收，在包源的父目录生成 `WindEngine.<版本>.zip` 并输出 SHA-256。保留压缩包和校验值。更换候选版本时，用一个新目录，避免与之前的包混合。
+
+[完整发布工作流](../.github/workflows/nuget-release.yml)仅从 main 手动触发。先将压缩包作为同仓库 `v<版本>` 对应的 GitHub Release 附件，再填入版本和本地得到的 SHA-256。工作流只接受当前 main 提交生成、名称和数量与基线一致的完整包集，并重新运行消费测试。验证期间保持 `publish` 关闭。
+
+要公开发布，先选定非 dev 版本，更新版本文件、指南和对应示例，提交后从该提交重打。为 GitHub 的 `nuget.org` 环境配置 `NUGET_API_KEY` 和发布审批人。只有明确勾选 `publish` 且通过验收后，独立作业才会重新取回相同校验值的压缩包并上传。开发版本不会上传。批量上传无法原子回滚，出现错误时会停止，应先核对已接受的包。
+
+## 兼容性边界
+
+- dev.102 对存储、资源交付和应用入口补充了可空标注。虚拟宿主允许缓存或内容目录为空。自定义存储的 `Flush()` 返回 false 时，`KeyValueUserData.Write` 会抛出 `IOException`。
+- `Game.content` 使用追加发布，已经提交的字节区间保持不变。仅在同一个归档快照内复用符合文件名、长度和目录哈希的成功校验。不同归档、松散文件和可写下载缓存不会共享这个结果。热更新可以同时保留旧版本和新版本。
+- dev.100 样本由 `6a33f77c` 的工具和存储实现写出，dev.101 样本来自 `19677a52`。两者的资源字节相同，设置中的关卡号分别为 16 和 17。两个版本都在 .NET 8 和 10 下独立读回。

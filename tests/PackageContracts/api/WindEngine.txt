@@ -284,10 +284,10 @@ WindEngine.App.Application :: protected virtual newslot System.Void OnInitialize
 WindEngine.App.Application :: protected virtual newslot System.Void OnResize()
 WindEngine.App.Application :: protected virtual newslot System.Void OnSafeAreaChanged()
 WindEngine.App.Application :: protected virtual newslot System.Void OnUpdate(System.TimeSpan elapsed)
-WindEngine.App.Application :: protected virtual newslot WindEngine.Display.ScreenScaleOptions ChooseScreenScale(System.Int32 drawableWidth, System.Int32 drawableHeight)
+WindEngine.App.Application :: protected virtual newslot WindEngine.Display.ScreenScaleOptions ChooseScreenScale(System.Int32 drawableWidth, System.Int32 drawableHeight) [NullableContext:0100020000]
 WindEngine.App.Application :: static WindEngine.App.Application get_Current() [NullableContext:0100020000]
 WindEngine.App.Application :: virtual newslot final System.Void Dispose()
-WindEngine.App.Application abstract class : System.IDisposable, System.Object
+WindEngine.App.Application abstract class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.FrameCounter :: System.Boolean Update(System.Single deltaTime)
 WindEngine.App.FrameCounter :: System.Int64 get_TotalFrames()
 WindEngine.App.FrameCounter :: System.Single get_AverageFramesPerSecond()
@@ -427,59 +427,59 @@ WindEngine.App.Storage.DirectoryUserData :: System.String get_DirectoryPath()
 WindEngine.App.Storage.DirectoryUserData :: System.Void .ctor(System.String directory)
 WindEngine.App.Storage.DirectoryUserData :: property System.String DirectoryPath
 WindEngine.App.Storage.DirectoryUserData :: static System.Void ImportFile(System.String source, System.String destination)
-WindEngine.App.Storage.DirectoryUserData :: virtual System.Byte[] [Nullable:0100020000] Read(System.String name) [NullableContext:0100010000]
-WindEngine.App.Storage.DirectoryUserData :: virtual System.Void Write(System.String name, System.ReadOnlySpan`1<System.Byte> bytes)
-WindEngine.App.Storage.DirectoryUserData sealed class : WindEngine.App.Storage.GameUserData
+WindEngine.App.Storage.DirectoryUserData :: virtual System.Byte[] [Nullable:0100020000] Read(System.String name)
+WindEngine.App.Storage.DirectoryUserData :: virtual System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
+WindEngine.App.Storage.DirectoryUserData sealed class : WindEngine.App.Storage.GameUserData [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.FixedSizeUserData :: System.Void .ctor(System.String path, System.Int32 fileSize)
 WindEngine.App.Storage.FixedSizeUserData :: virtual System.Byte[] Read(System.String name)
 WindEngine.App.Storage.FixedSizeUserData :: virtual System.Void Write(System.String name, System.ReadOnlySpan`1<System.Byte> bytes)
 WindEngine.App.Storage.FixedSizeUserData sealed class : WindEngine.App.Storage.GameUserData
-WindEngine.App.Storage.GameStorage :: System.Func`2<System.String,System.Threading.Tasks.Task> get_RestoreCacheFolderAsync()
+WindEngine.App.Storage.GameStorage :: System.Func`2<System.String,System.Threading.Tasks.Task> [Nullable:0100030000000201010000] get_RestoreCacheFolderAsync()
 WindEngine.App.Storage.GameStorage :: System.Net.Http.HttpClient get_ContentHttpClient()
 WindEngine.App.Storage.GameStorage :: System.String get_CacheDirectory()
 WindEngine.App.Storage.GameStorage :: System.String get_ContentDirectory()
-WindEngine.App.Storage.GameStorage :: System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> OpenContentAsync(System.String package, System.String catalogName, WindEngine.Assets.Storage.IAssetStorage install, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null)
-WindEngine.App.Storage.GameStorage :: System.Void .ctor(WindEngine.App.Storage.GameUserData userData, System.String cacheDirectory, System.String contentDirectory)
-WindEngine.App.Storage.GameStorage :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RestoreCacheFolderAsync(System.Func`2<System.String,System.Threading.Tasks.Task> value)
+WindEngine.App.Storage.GameStorage :: System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> OpenContentAsync(System.String package, System.String catalogName, WindEngine.Assets.Storage.IAssetStorage install [Nullable:0100020000], WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null [Nullable:0100020000], optional System.Uri remoteDirectory = null [Nullable:0100020000], optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null [Nullable:01000200000002010000]) [NullableContext:0100010000]
+WindEngine.App.Storage.GameStorage :: System.Void .ctor(WindEngine.App.Storage.GameUserData userData [Nullable:0100010000], System.String cacheDirectory, System.String contentDirectory)
+WindEngine.App.Storage.GameStorage :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RestoreCacheFolderAsync(System.Func`2<System.String,System.Threading.Tasks.Task> value [Nullable:0100030000000201010000])
 WindEngine.App.Storage.GameStorage :: System.Void set_ContentHttpClient(System.Net.Http.HttpClient value)
-WindEngine.App.Storage.GameStorage :: WindEngine.App.Storage.GameUserData get_UserData()
-WindEngine.App.Storage.GameStorage :: property System.Func`2<System.String,System.Threading.Tasks.Task> RestoreCacheFolderAsync
+WindEngine.App.Storage.GameStorage :: WindEngine.App.Storage.GameUserData get_UserData() [NullableContext:0100010000]
+WindEngine.App.Storage.GameStorage :: property System.Func`2<System.String,System.Threading.Tasks.Task> RestoreCacheFolderAsync [Nullable:0100030000000201010000]
 WindEngine.App.Storage.GameStorage :: property System.Net.Http.HttpClient ContentHttpClient
 WindEngine.App.Storage.GameStorage :: property System.String CacheDirectory
 WindEngine.App.Storage.GameStorage :: property System.String ContentDirectory
-WindEngine.App.Storage.GameStorage :: property WindEngine.App.Storage.GameUserData UserData
-WindEngine.App.Storage.GameStorage :: static WindEngine.App.Storage.GameStorage FromRoots(System.String userRoot, System.String cacheRoot, System.String contentRoot)
-WindEngine.App.Storage.GameStorage :: static WindEngine.App.Storage.GameStorage InDirectory(System.String root)
-WindEngine.App.Storage.GameStorage sealed class : System.Object
+WindEngine.App.Storage.GameStorage :: property WindEngine.App.Storage.GameUserData UserData [Nullable:0100010000]
+WindEngine.App.Storage.GameStorage :: static WindEngine.App.Storage.GameStorage FromRoots(System.String userRoot, System.String cacheRoot, System.String contentRoot) [NullableContext:0100010000]
+WindEngine.App.Storage.GameStorage :: static WindEngine.App.Storage.GameStorage InDirectory(System.String root) [NullableContext:0100010000]
+WindEngine.App.Storage.GameStorage sealed class : System.Object [Nullable:0100000000] [NullableContext:0100020000]
 WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Byte[] [Nullable:0100020000] Read(System.String name) [NullableContext:0100010000]
-WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Void Write(System.String name, System.ReadOnlySpan`1<System.Byte> bytes)
+WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes)
 WindEngine.App.Storage.GameUserData :: protected System.Void .ctor()
-WindEngine.App.Storage.GameUserData :: protected static System.Void ValidateName(System.String name)
+WindEngine.App.Storage.GameUserData :: protected static System.Void ValidateName(System.String name) [NullableContext:0100010000]
 WindEngine.App.Storage.GameUserData abstract class : System.Object
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Nullable`1<System.Boolean> GetBool(System.String name)
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Nullable`1<System.Double> GetDouble(System.String name)
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Nullable`1<System.Int32> GetInt(System.String name)
-WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.String [Nullable:0100020000] GetString(System.String name) [NullableContext:0100010000]
+WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.String [Nullable:0100020000] GetString(System.String name)
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Void SetBool(System.String name, System.Boolean value)
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Void SetDouble(System.String name, System.Double value)
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Void SetInt(System.String name, System.Int32 value)
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Void SetString(System.String name, System.String value)
 WindEngine.App.Storage.IRegistry :: virtual newslot System.Boolean Flush()
-WindEngine.App.Storage.IRegistry abstract interface
+WindEngine.App.Storage.IRegistry abstract interface [NullableContext:0100010000]
 WindEngine.App.Storage.KeyValueUserData :: System.Void .ctor(WindEngine.App.Storage.IRegistry registry)
-WindEngine.App.Storage.KeyValueUserData :: virtual System.Byte[] [Nullable:0100020000] Read(System.String name) [NullableContext:0100010000]
-WindEngine.App.Storage.KeyValueUserData :: virtual System.Void Write(System.String name, System.ReadOnlySpan`1<System.Byte> bytes)
-WindEngine.App.Storage.KeyValueUserData sealed class : WindEngine.App.Storage.GameUserData
-WindEngine.App.Storage.UserDataRegistry :: System.Void .ctor(WindEngine.App.Storage.GameUserData storage, optional WindEngine.App.Storage.IRegistry previous = null)
+WindEngine.App.Storage.KeyValueUserData :: virtual System.Byte[] [Nullable:0100020000] Read(System.String name)
+WindEngine.App.Storage.KeyValueUserData :: virtual System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
+WindEngine.App.Storage.KeyValueUserData sealed class : WindEngine.App.Storage.GameUserData [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.App.Storage.UserDataRegistry :: System.Void .ctor(WindEngine.App.Storage.GameUserData storage, optional WindEngine.App.Storage.IRegistry previous = null [Nullable:0100020000])
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Nullable`1<System.Boolean> GetBool(System.String key)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Nullable`1<System.Double> GetDouble(System.String key)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Nullable`1<System.Int32> GetInt(System.String key)
-WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.String GetString(System.String key)
+WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.String [Nullable:0100020000] GetString(System.String key)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Void SetBool(System.String key, System.Boolean value)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Void SetDouble(System.String key, System.Double value)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Void SetInt(System.String key, System.Int32 value)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Void SetString(System.String key, System.String value)
-WindEngine.App.Storage.UserDataRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry
+WindEngine.App.Storage.UserDataRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Assets.AssetPackage :: System.Boolean get_WorkerSafe()
 WindEngine.Assets.AssetPackage :: System.String GetBundle(System.String resource)
 WindEngine.Assets.AssetPackage :: System.Void .ctor(System.String name, System.String catalogName, WindEngine.Assets.Storage.IAssetStorage storage)
@@ -671,11 +671,11 @@ WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task PrepareA
 WindEngine.Assets.Delivery.AssetDelivery :: WindEngine.Assets.Catalog.AssetCatalog get_Catalog()
 WindEngine.Assets.Delivery.AssetDelivery :: property System.Boolean WorkerSafe
 WindEngine.Assets.Delivery.AssetDelivery :: property WindEngine.Assets.Catalog.AssetCatalog Catalog
-WindEngine.Assets.Delivery.AssetDelivery :: static System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> OpenAsync(System.String package, System.String catalogName, WindEngine.Assets.Storage.IAssetStorage install, System.String cacheDirectory, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null)
+WindEngine.Assets.Delivery.AssetDelivery :: static System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> [Nullable:0100010000] OpenAsync(System.String package [Nullable:0100010000], System.String catalogName [Nullable:0100010000], WindEngine.Assets.Storage.IAssetStorage install, System.String cacheDirectory, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null [Nullable:01000200000002010000]) [NullableContext:0100020000]
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.Boolean get_WorkerSafe()
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.IO.Stream OpenRead(System.String fileName)
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.Void Dispose()
-WindEngine.Assets.Delivery.AssetDelivery sealed class : System.IDisposable, System.Object, WindEngine.Assets.Storage.IAssetStorage
+WindEngine.Assets.Delivery.AssetDelivery sealed class : System.IDisposable, System.Object, WindEngine.Assets.Storage.IAssetStorage [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Assets.Delivery.AssetNetworkPolicy :: System.Int32 value__
 WindEngine.Assets.Delivery.AssetNetworkPolicy :: static const WindEngine.Assets.Delivery.AssetNetworkPolicy CheckForUpdates = 2
 WindEngine.Assets.Delivery.AssetNetworkPolicy :: static const WindEngine.Assets.Delivery.AssetNetworkPolicy Offline = 0
@@ -693,14 +693,14 @@ WindEngine.Assets.Storage.ContentArchive sealed class : System.IDisposable, Syst
 WindEngine.Assets.Storage.IAssetStorage :: abstract virtual newslot System.IO.Stream OpenRead(System.String name)
 WindEngine.Assets.Storage.IAssetStorage :: property System.Boolean WorkerSafe
 WindEngine.Assets.Storage.IAssetStorage :: virtual newslot System.Boolean get_WorkerSafe()
-WindEngine.Assets.Storage.IAssetStorage abstract interface
+WindEngine.Assets.Storage.IAssetStorage abstract interface [NullableContext:0100010000]
 WindEngine.Assets.Storage.LooseAssetStorage :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> open)
 WindEngine.Assets.Storage.LooseAssetStorage :: System.Void .ctor(System.String directory)
 WindEngine.Assets.Storage.LooseAssetStorage :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_WorkerSafe(System.Boolean value)
 WindEngine.Assets.Storage.LooseAssetStorage :: property System.Boolean WorkerSafe
 WindEngine.Assets.Storage.LooseAssetStorage :: virtual newslot final System.Boolean get_WorkerSafe()
 WindEngine.Assets.Storage.LooseAssetStorage :: virtual newslot final System.IO.Stream OpenRead(System.String name)
-WindEngine.Assets.Storage.LooseAssetStorage sealed class : System.Object, WindEngine.Assets.Storage.IAssetStorage
+WindEngine.Assets.Storage.LooseAssetStorage sealed class : System.Object, WindEngine.Assets.Storage.IAssetStorage [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.AudioService :: System.Double get_MusicVolume()
 WindEngine.Audio.AudioService :: System.Double get_SoundVolume()
 WindEngine.Audio.AudioService :: System.Void .ctor(WindEngine.Audio.Devices.IAudioDevice device, optional WindEngine.Audio.Decoding.MusicDecoderRegistry decoders = null, optional System.Int32 voiceLimit = 32)
@@ -4285,7 +4285,7 @@ WindEngine.Resources.ResourceRef`1 :: property System.String Bundle
 WindEngine.Resources.ResourceRef`1 :: property System.String Group
 WindEngine.Resources.ResourceRef`1 :: property T Value
 WindEngine.Resources.ResourceRef`1 :: property WindEngine.Resources.ResourceId Id
-WindEngine.Resources.ResourceRef`1 sealed class<T ReferenceTypeConstraint> : System.Object
+WindEngine.Resources.ResourceRef`1 sealed class<T ReferenceTypeConstraint> : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceResidency :: System.Boolean get_IsLoaded()
 WindEngine.Resources.ResourceResidency :: System.Int32 get_LeaseCount()
 WindEngine.Resources.ResourceResidency :: System.Int32 get_TextureHeight()

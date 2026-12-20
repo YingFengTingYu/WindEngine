@@ -1,0 +1,82 @@
+name: Verify or publish full NuGet release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Package version in Directory.Build.props
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 of WindEngine.<version>.zip on the matching GitHub release
+        required: true
+        type: string
+      publish:
+        description: Publish all verified non-development packages to NuGet.org
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+concurrency:
+  group: windengine-nuget-release
+  cancel-in-progress: false
+
+env:
+  CANDIDATE: ${{ inputs.version }}
+  CANDIDATE_HASH: ${{ inputs.sha256 }}
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.x
+      - name: Download pinned release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./build/get-release.ps1 -Version $env:CANDIDATE -Sha256 $env:CANDIDATE_HASH
+      - name: Verify every package and run compatibility tests
+        shell: pwsh
+        run: |
+          ./build/verify-package-versions.ps1 -ExpectedCommit $env:GITHUB_SHA -RequireDependencies
+          ./build/verify-release.ps1
+  publish:
+    needs: verify
+    if: inputs.publish && github.ref == 'refs/heads/main' && !contains(inputs.version, '-dev')
+    runs-on: windows-latest
+    environment: nuget.org
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - name: Retrieve the same approved bytes in a fresh job
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./build/get-release.ps1 -Version $env:CANDIDATE -Sha256 $env:CANDIDATE_HASH
+          ./build/verify-package-versions.ps1 -ExpectedCommit $env:GITHUB_SHA -RequireDependencies
+      - name: Publish packages
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if (!$env:NUGET_API_KEY) { throw 'The nuget.org environment requires NUGET_API_KEY.' }
+          foreach ($package in Get-ChildItem artifacts/packages -File -Filter 'WindEngine.*.nupkg' | Sort-Object Name) {
+              dotnet nuget push $package.FullName --source https://api.nuget.org/v3/index.json --api-key $env:NUGET_API_KEY --no-symbols
+              if ($LASTEXITCODE) { throw "Upload failed for $($package.Name)." }
+          }

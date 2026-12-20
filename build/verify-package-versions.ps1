@@ -2,6 +2,7 @@
 param(
     [string]$Version,
     [string]$Feed = "$PSScriptRoot/../artifacts/packages",
+    [string]$ExpectedCommit,
     [switch]$RequireDependencies
 )
 $ErrorActionPreference = 'Stop'
@@ -20,7 +21,7 @@ function Read-PackageXml([IO.Compression.ZipArchiveEntry]$Entry) {
 $packages = @(Get-ChildItem -LiteralPath $Feed -File -Filter 'WindEngine.*.nupkg')
 if (!$packages.Count) { throw "No WindEngine packages in $Feed." }
 $hosts = 'WindEngine.Hosts.SDL2', 'WindEngine.Hosts.SDL3', 'WindEngine.Platforms.Linux'
-$revision = $null
+$revision = $ExpectedCommit
 $dependencies = 0
 $selectors = 0
 foreach ($file in $packages) {

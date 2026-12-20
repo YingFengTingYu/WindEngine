@@ -2,6 +2,7 @@
 param(
     [string]$Feed = "$PSScriptRoot/../artifacts/packages",
     [string]$Work = "$PSScriptRoot/../artifacts",
+    [string]$ToolHost,
     [string]$Version
 )
 $ErrorActionPreference = 'Stop'
@@ -18,6 +19,9 @@ function Get-LanternBlock([string]$Name) {
 }
 $project = Get-LanternBlock project
 $program = Get-LanternBlock program
+if ($ToolHost) {
+    $project = $project.Replace('Include="WindEngine.Build"', "Include=""WindEngine.Build.$ToolHost""")
+}
 if (([xml]$project).Project.PropertyGroup.WindEngineVersion -cne $Version) {
     throw "Update the Lantern project in docs/开发指南.md to $Version."
 }

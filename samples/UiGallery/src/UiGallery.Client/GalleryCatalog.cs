@@ -1,5 +1,4 @@
 using WindEngine.Text.Vertical;
-using System.Text;
 using WindEngine.UI.Collections;
 using WindEngine.UI.Containers;
 using WindEngine.UI.Controls;
@@ -45,7 +44,7 @@ namespace WindEngine.Samples.UiGallery
 
         private static GalleryDemo[] Controls =>
         [
-            new("feedback", "UI/状态与反馈", "状态反馈",
+            new("feedback", "UI/操作与反馈", "状态反馈",
                 "加载指示、页面内提示和局内通知。", "点「开始加载」观察进度变化，或触发 Toast 和警告提示。",
             [
                 new(nameof(UiProgressBarNode), """
@@ -93,7 +92,7 @@ namespace WindEngine.Samples.UiGallery
                 });
                 """)
             ]),
-            new("buttons", "UI/按钮与输入", "按钮与选择",
+            new("buttons", "UI/操作与反馈", "按钮与选择",
                 "普通按钮、布尔选项与互斥单选。", "点击按钮和选项，或用 Tab、方向键与确认键操作。",
             [
                 new(nameof(UiButtonNode), """
@@ -138,7 +137,7 @@ namespace WindEngine.Samples.UiGallery
                     Console.WriteLine(index);
                 """)
             ]),
-            new("editing", "UI/文字与 Markdown", "文本与数值输入",
+            new("editing", "UI/操作与反馈", "文本与数值输入",
                 "单行、多行编辑、软键盘避让（DockAboveKeyboard）和数值联动。", "长按或右键打开编辑菜单，也可直接输入后按 Enter。",
             [
                 new(nameof(UiTextInputNode), """
@@ -184,7 +183,7 @@ namespace WindEngine.Samples.UiGallery
                 slider.ValueChanged = (_, value) => number.Value = (decimal)value;
                 """)
             ]),
-            new("choices", "UI/按钮与输入", "下拉选择",
+            new("choices", "UI/操作与反馈", "下拉选择",
                 "固定选项和支持输入过滤的候选项。", "打开右边的下拉框，输入 gold 过滤资源。",
             [
                 new(nameof(UiComboBoxNode), """
@@ -311,7 +310,7 @@ namespace WindEngine.Samples.UiGallery
                 ], names.Length);
                 """)
             ]),
-            new("layout", "UI/布局", "分栏与布局",
+            new("layout", "UI/布局与导航", "分栏与布局",
                 "拖动分隔条，让网格与流式容器重新排布。", "拖动画布中的竖线调整两栏，再试试展开面板或读取安全区。",
             [
                 new(nameof(UiSplitViewNode), """
@@ -399,7 +398,7 @@ namespace WindEngine.Samples.UiGallery
                 panel.Add(new UiLabelNode { Font = font, Text = "面板内容" });
                 """)
             ]),
-            new("overlays", "UI/弹层与菜单", "弹层与菜单",
+            new("overlays", "UI/布局与导航", "弹层与菜单",
                 "锚点工具提示、上下文菜单和模态对话框。", "悬停、右键或触摸长按试试。对话框标题栏可以拖动。",
             [
                 new(nameof(UiToolTipNode), """
@@ -482,7 +481,7 @@ namespace WindEngine.Samples.UiGallery
                 };
                 """)
             ]),
-            new("tabs", "UI/导航", "标签页与焦点",
+            new("tabs", "UI/布局与导航", "标签页与焦点",
                 "切换页面，体验焦点范围和页内状态保留。", "修改「主显示器」，切换页签后再回来检查输入状态。",
             [
                 new(nameof(UiTabViewNode), """
@@ -515,8 +514,8 @@ namespace WindEngine.Samples.UiGallery
                 tabs.AddTab("显示", settings);
                 """)
             ]),
-            new("text", "UI/文字与 Markdown", "Unicode 文本与排版",
-                "用默认字体查看不同文字、组合字素、变体选择符、双向文本和竖排。", "滚动查看样例。在编辑框里用方向键、退格或鼠标试试字素边界。",
+            new("text", "UI/文字与媒体", "Unicode 文本与排版",
+                "用默认字体查看不同文字、组合字素、变体选择符、双向文本和竖排。", "在编辑框中试一次退格，再切换标签比较字形、换行与竖排。",
             [
                 new(nameof(UiTextNode), """
                 page.Add(new UiTextNode
@@ -556,7 +555,7 @@ namespace WindEngine.Samples.UiGallery
                     Console.WriteLine($"UTF-16 长度：{text.Length}");
                 """)
             ]),
-            new("markdown", "UI/文字与 Markdown", "Markdown 阅读器",
+            new("markdown", "UI/文字与媒体", "Markdown 阅读器",
                 "在一份关卡笔记里查看嵌套结构、图文、导航和复杂文本。", "点击目录链接跳转，或拖选文本后按 Ctrl+C。",
             [
                 new(nameof(UiMarkdownNode), """"
@@ -604,8 +603,8 @@ namespace WindEngine.Samples.UiGallery
                 });
                 """)
             ]),
-            new("media", "UI/图像与媒体", "图像与视频",
-                "可点击纹理、九宫格边框和解码后绘入画布的视频。", "点击纹理触发事件，或用下方按钮播放、暂停和重置视频。",
+            new("media", "UI/文字与媒体", "图像与视频",
+                "可点击纹理、九宫格边框和解码后绘入画布的视频。", "点击左侧纹理，或在右侧点「加载并播放」试用视频控件。",
             [
                 new(nameof(UiImageNode), """
                 // texture 是已加载的图像资源。
@@ -647,7 +646,7 @@ namespace WindEngine.Samples.UiGallery
                 player.Play();
                 """)
             ]),
-            new("drag", "UI/拖放", "物品拖放",
+            new("drag", "UI/列表与数据", "物品拖放",
                 "同一 UI 根内的拾取、放下和目标高亮。", "把治疗药剂拖到另一个槽位。键盘和手柄也可用确认键拾取与放下。",
             [
                 new(nameof(UiDragDropBehavior), """
@@ -685,40 +684,14 @@ namespace WindEngine.Samples.UiGallery
             ]),
         ];
 
-        internal static readonly string HomeMarkdown = BuildHomeMarkdown();
-
-        private static string BuildHomeMarkdown()
-        {
-            var markdown = new StringBuilder();
-            markdown.AppendLine("# WindEngine 项目教程").AppendLine();
-            markdown.AppendLine("第一次来可以先在预览里操作，再把代码复制到 Beacon。带文件路径的代码框给出整份文件，控件和绘制示例是局部片段。");
-            markdown.AppendLine().AppendLine("## 从一个练习开始").AppendLine();
-            markdown.AppendLine("- **让信标动起来**　[认识引擎](introduction) → [准备环境](development) → [运行 2D 游戏](start-2d) → [理解更新与绘制](game-loop)");
-            markdown.AppendLine("- **给信标加界面**　[计数按钮](ui) → [容器布局](layout) → [输入名字](editing) → [保存和读取](storage)");
-            markdown.AppendLine("- **画出第一个场景**　[打包 PNG](resources) → [旋转贴图](drawing-2d) → [切到 3D](start-3d) → [导入模型](models)");
-            markdown.AppendLine().AppendLine("按名字查找可以用目录搜索，或打开 [DrawingContext API](graphics-api)、[UI 控件索引](ui-api) 和 [平台与发布](platforms)。");
-            markdown.AppendLine().AppendLine("**课程目录**").AppendLine();
-            markdown.AppendLine(string.Join(" · ", Groups.Select(group => $"[{group}](#{group.ToLowerInvariant()})")));
-
-            foreach (string group in Groups)
-            {
-                markdown.AppendLine().AppendLine("---").AppendLine();
-                markdown.Append("## ").AppendLine(group).AppendLine();
-                var lessons = Demos.Where(demo => demo.Categories.Contains(group));
-                foreach (var section in lessons.GroupBy(demo => demo.Group))
-                {
-                    if (section.Key != group)
-                        markdown.AppendLine().AppendLine($"### {section.Key[(group.Length + 1)..]}").AppendLine();
-                    foreach (GalleryDemo demo in section)
-                        markdown.AppendLine($"- **[{demo.Title}]({demo.Id})** · {demo.Description}");
-                }
-            }
-
-            return markdown.AppendLine().AppendLine("[返回目录顶部](#windengine-项目教程)").ToString();
-        }
+        // Use the same order for the sidebar and the previous / next buttons.
+        internal static readonly GalleryDemo[] CourseOrder = Groups
+            .SelectMany(group => Demos.Where(demo => demo.Categories.Contains(group))
+                .GroupBy(demo => demo.Group).SelectMany(chapter => chapter))
+            .ToArray();
 
         internal static GalleryDemo Find(string id) => string.IsNullOrEmpty(id) || id == HomeId
             ? null
-            : Demos.FirstOrDefault(demo => demo.Id == id) ?? Demos.First(demo => demo.Id == "feedback");
+            : Demos.FirstOrDefault(demo => demo.Id == id);
     }
 }

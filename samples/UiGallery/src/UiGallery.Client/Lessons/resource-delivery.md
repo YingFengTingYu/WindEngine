@@ -1,3 +1,17 @@
+## 观察贴图何时离开内存
+
+进入预览时，Gallery 已持有一份信标贴图。点「借用一份」，确认数量变为 2。第一次归还后仍能看到图片，第二次归还后只剩目录条目。重新借用会再次加载。
+
+<!-- preview -->
+
+```csharp
+var record = Resources.CaptureResidency("ui.gallery")
+    .Single(entry => entry.Id.Name == "Beacon");
+Console.WriteLine($"{record.LeaseCount} / {record.IsLoaded}");
+```
+
+查询只读取当前快照。将包名和资源 ID 换成自己项目里的值，在场景退出后查询一次，可以排查未释放的贴图。
+
 ## 先装哪些内容
 
 启动画面、字体和首场景依赖放入首包。把后续关卡、大贴图、语音或视频分到其他 bundle。`bundles.rules` 可以按 `group` 匹配文件，`startup` 写首发必需的 bundle。相关内容有独立更新周期时，可再拆成不同 package。

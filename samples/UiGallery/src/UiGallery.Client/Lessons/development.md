@@ -65,7 +65,7 @@ dotnet run --project platforms/Beacon.Windows --no-build
 | 构建成功，启动找不到 `beacon.catalog` | 查入口输出的 `wind-assets`，再对照 [资源课](resources) 检查清单和逻辑文件名 |
 | 创建图形设备失败 | 查看失败的后端与原生依赖，先确认本机能运行同后端的 Gallery |
 
-## 包版本相同，为什么还找不到新属性
+## 版本一致却找不到新属性
 
 如果 Gallery 能使用 `DockAboveKeyboard`，Beacon 却提示没有这个属性，先核对包源和 `WindEngineVersion`。本地覆盖了同版本的 `.nupkg` 后，NuGet 仍可能复用已解压的旧包。可以在 Beacon 根目录用一个空目录还原，保留其他项目的缓存。
 

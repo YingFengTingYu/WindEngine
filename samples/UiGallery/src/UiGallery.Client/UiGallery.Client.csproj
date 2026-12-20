@@ -10,6 +10,7 @@
         <DefineConstants Condition="'$(WindGallerySpine)' == 'true'">$(DefineConstants);WIND_GALLERY_SPINE</DefineConstants>
     </PropertyGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="UiGallerySmoke" />
         <ProjectReference Include="$(WindEngineRoot)src/video/WindEngine.Video.Managed/WindEngine.Video.Managed.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/models/WindEngine.Models/WindEngine.Models.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/particles/WindEngine.Particles.Cocos/WindEngine.Particles.Cocos.csproj" />
@@ -28,6 +29,8 @@
         <EmbeddedResource Include="Lessons/*.md" LogicalName="Lessons/%(Filename)%(Extension)" />
         <EmbeddedResource Include="$(WindEngineRoot)docs/platforms/*.md" LogicalName="docs/platforms/%(Filename)%(Extension)" />
         <EmbeddedResource Include="../../assets/gallery.pack.json" LogicalName="gallery.pack.json" />
+        <EmbeddedResource Include="$(WindEngineRoot)tests/RenderEffectBlend/TwoTargets.windfx;$(WindEngineRoot)tests/RenderEffectBlend/TwoTargets.slang"
+                          LogicalName="%(Filename)%(Extension)" />
         <EmbeddedResource Include="../../../ComputeShader/shaders/Contours.slang;../../../ComputeShader/shaders/Contours.windfx"
                           LogicalName="%(Filename)%(Extension)" />
     </ItemGroup>

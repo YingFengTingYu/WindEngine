@@ -4,6 +4,8 @@
 
 原生平台入口放在 `platforms/Beacon.<平台>`，第三方宿主入口放在 `hosts/Beacon.<宿主>`。把窗口参数、应用标识、签名和权限放到入口里。从入口项目到客户端的相对路径是 `../../src/Beacon.Client/Beacon.Client.csproj`。根目录的 `Directory.Build.props` 提供 `WindEngineVersion`，`NuGet.Config` 提供包源。
 
+## 加入入口项目
+
 例如按照 [SDL2 步骤](platform-sdl2) 创建 `hosts/Beacon.SDL2/Beacon.SDL2.csproj` 后，在 Beacon 根目录执行以下命令。
 
 ```powershell
@@ -13,11 +15,14 @@ dotnet add hosts/Beacon.SDL2/Beacon.SDL2.csproj reference src/Beacon.Client/Beac
 
 如果入口的示例项目已经含有 `ProjectReference`，只需加入解决方案。下面各平台都从 `Beacon.Client.FirstGame` 启动 2D 练习，要改跑 3D 就在入口创建 `FirstScene`。
 
+## 对照平台能力
+
 | 平台 | 系统与构建基线 | 图形 API | 窗口或表面 | 交付 |
 | --- | --- | --- | --- | --- |
 | [Windows](platform-windows) | Windows 10，XP 5.1 用专门的 x86 兼容版 | D3D 9/11/12、GL、Vulkan | Win32 窗口 | EXE 与同目录文件 |
 | [Linux 原生](platform-linux) | X11 或 Wayland，取决于系统库与驱动 | GLES、GL、Vulkan | 原生桌面窗口 | 发布目录和所需运行时 |
 | [SDL2](platform-sdl2) | Windows 10，Linux 与 macOS 取决于 RID 和原生依赖 | GL、GLES、Vulkan | SDL2 桌面窗口 | 按系统和 RID 发布的目录 |
+| [SDL3](platform-sdl3) | Windows、macOS 与 Linux | SDL GPU | SDL3 桌面窗口 | 保留动态库与转换依赖 |
 | [UWP](platform-uwp) | Windows 10 2004（19041） | D3D 11/12 | CoreWindow | MSIX |
 | [Android](platform-android) | Android 7.0（API 24） | GLES、Vulkan | Activity Surface | APK / AAB |
 | [Web](platform-web) | WebGPU 示例基线为 Chrome 113、Firefox 141（Windows）或 Safari 26，详见本节 | WebGL、WebGPU | 浏览器 Canvas | 静态站点 |
@@ -29,6 +34,9 @@ dotnet add hosts/Beacon.SDL2/Beacon.SDL2.csproj reference src/Beacon.Client/Beac
 | [旧 iOS](platform-ios-legacy) | iOS 7.0 部署目标（`net11.0-ioslegacy`） | GLES | GLKView | ARMv7 / ARM64 APP、IPA |
 | [OpenHarmony](platform-openharmony) | 5.0.1（API 13） | GLES、GL、Vulkan | XComponent | HAP |
 | [Switch](platform-switch) | 最低真机固件待验证 | Deko3d、GL | libnx 全屏输出 | NRO / NSP |
+| [Vita](platform-vita) | `net11.0-vita` | GXM | 主机 | VPK |
+
+[更多桌面、电视与主机](platform-more)
 
 ## 按目标检查共享项目
 

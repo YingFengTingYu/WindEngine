@@ -11,10 +11,10 @@ namespace WindEngine.Samples.UiGallery
 {
     internal sealed partial class GalleryDemos : IDisposable
     {
-        private static readonly Color panelColor = new Color(32, 38, 48);
-        private static readonly Color edgeColor = new Color(50, 66, 84);
-        private static readonly Color muted = new Color(166, 185, 206);
-        private static readonly Color accent = new Color(235, 211, 91);
+        private static readonly Color panelColor = GalleryStyle.Surface;
+        private static readonly Color edgeColor = GalleryStyle.Border;
+        private static readonly Color muted = GalleryStyle.Muted;
+        private static readonly Color accent = GalleryStyle.Accent;
         private readonly GalleryApp app;
         private readonly Font titleFont;
         private readonly Font bodyFont;
@@ -57,6 +57,19 @@ namespace WindEngine.Samples.UiGallery
                 case "drag": Drag(area); break;
                 case "feedback": Feedback(area); break;
                 default: BuildLesson(area, id); break;
+            }
+
+            foreach (var node in area.EnumerateDepthFirst())
+            {
+                if (node is UiSliderNode slider)
+                    GalleryStyle.StyleSlider(slider);
+                else if (node is UiButtonNode button && button.GetType() == typeof(UiButtonNode))
+                {
+                    button.NormalColor = GalleryStyle.Border;
+                    button.HoverColor = new Color(0x385166);
+                    button.PressedColor = GalleryStyle.Selection;
+                    button.FocusColor = accent;
+                }
             }
         }
 

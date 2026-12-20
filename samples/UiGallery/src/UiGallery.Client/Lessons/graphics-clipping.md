@@ -23,7 +23,7 @@ try
 finally { g.PopState(); }
 ```
 
-这里先定视口，再把内容上移 `scrollY`。如果先平移后裁剪，窗口也会跟着滚走。拖动下方滑块越过中点，比较清掉裁剪前后的纹理范围。
+这里先定视口，再把内容上移 `scrollY`。如果先平移后裁剪，窗口也会跟着滚走。选中 `ClearClipRect`，拖动滑块越过中点，比较清掉裁剪前后的纹理范围。
 
 <!-- graphics: ClearClipRect -->
 

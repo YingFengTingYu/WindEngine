@@ -80,93 +80,118 @@ namespace WindEngine.Samples.UiGallery
 
         private void Text(UiPanelNode area)
         {
-            var content = ReadingPane(area).Add(new UiStackPanelNode
+            var tabs = area.Add(new UiTabViewNode { Layout = UiLayoutSpec.Stretch(16, 12, 16, 10), Font = smallFont });
+            string[] topics = ["编辑字素", "字形与方向", "换行与回退", "竖排列序"];
+            foreach (string topic in topics)
             {
-                Layout = new UiLayoutSpec { AnchorMax = new(1, 0) },
-                Orientation = UiOrientation.Vertical,
-                HorizontalContentAlignment = UiHorizontalAlignment.Stretch,
-                Padding = new UiThickness(18, 12),
-                Spacing = 10
-            });
+                var tab = tabs.AddTab(topic, new UiPanelNode());
+                tab.NormalColor = edgeColor;
+                tab.FocusColor = accent;
+            }
+            tabs.SelectionChanged += (_, index) => Show(index);
+            Show(0);
 
-            AddCaption("Emoji · ZWJ、肤色、旗帜、键帽");
-            content.Add(new UiTextNode
+            void Show(int index)
             {
-                Layout = new UiLayoutSpec { Height = 42 },
-                Font = titleFont,
-                Text = "👩‍💻   👨‍👩‍👧‍👦   👍🏽   🇨🇳   1️⃣"
-            });
-            AddSample("组合字素 · 预组 é 与 e + U+0301",
-                "Café  /  Cafe\u0301    A\u030A\u0301    n\u0303    \U00020000\u0301");
-            AddSample("双向混排 · 英文、希伯来文、阿拉伯文和数字",
-                "Quest 42 | \u2067עברית (123)\u2069 | \u2067العَرَبِيَّة (٧)\u2069 | 中文");
-            AddSample("变体选择符 · VS15 文本外观，VS16 Emoji 外观",
-                "🌡\uFE0E  /  🌡\uFE0F     ❤\uFE0E  /  ❤\uFE0F");
-            AddSample("补充平面 · CJK 扩展 B、女真文、哥特文",
-                "\U00020000   \U00018E00   \U00010348");
-            AddSample("混合文字与字体回退",
-                "中文 · 日本語 · 한글 · Tiếng Việt · Ελληνικά · हिन्दी · বাংলা · བོད་ཡིག");
-            AddSample("数学字母、乐符、棋子和盲文", "𝔘𝕟𝕚𝕔𝕠𝕕𝕖   ∑ ∫ √   𝄞   ♞   ⠿");
-            AddSample("连续书写时的词典断行 · 泰文、缅文",
-                "ภาษาไทยเป็นภาษาที่เขียนต่อเนื่องกันโดยไม่เว้นวรรคทุกคำภาษาไทย\n" +
-                "မြန်မာနိုင်ငံဘာသာစကားမြန်မာနိုင်ငံဘာသာစကားမြန်မာနိုင်ငံဘာသာစကား");
-            AddSample("零宽空格、不换行空格和软连字符",
-                "可断行：零宽\u200B空格    粘在一起：10\u00A0km    可断词：co\u00ADoperate");
+                if (tabs.SelectedPage.Children.Count != 0) return;
+                var scroll = tabs.SelectedPage.Add(new UiScrollViewNode { Layout = UiLayoutSpec.Fill(), BounceEnabled = false });
+                var content = scroll.Add(new UiStackPanelNode
+                {
+                    Layout = new UiLayoutSpec { AnchorMax = new(1, 0) },
+                    Orientation = UiOrientation.Vertical,
+                    HorizontalContentAlignment = UiHorizontalAlignment.Stretch,
+                    Padding = new UiThickness(18, 12),
+                    Spacing = 10
+                });
 
-            AddCaption("竖排列序（左图从右到左，右图从左到右）");
-            var vertical = content.Add(new UiPanelNode
-            {
-                Layout = new UiLayoutSpec { Height = 160 },
-                FillColor = new Color(22, 30, 40)
-            });
-            const string verticalText = "天地玄黃、\n宇宙洪荒。";
-            vertical.Add(new UiLabelNode
-            {
-                Layout = new UiLayoutSpec { AnchorMax = new(.5f, 1) },
-                Font = titleFont, Text = verticalText,
-                HorizontalAlignment = UiHorizontalAlignment.Center,
-                VerticalColumns = VerticalColumnOrder.RightToLeft
-            });
-            vertical.Add(new UiLabelNode
-            {
-                Layout = new UiLayoutSpec { AnchorMin = new(.5f, 0), AnchorMax = new(1, 1) },
-                Font = titleFont, Text = verticalText,
-                HorizontalAlignment = UiHorizontalAlignment.Center,
-                VerticalColumns = VerticalColumnOrder.LeftToRight
-            });
+                switch (index)
+                {
+                    case 0:
+                        AddCaption("编辑样例 · 可试方向键、退格、双击选词和复制");
+                        var editor = content.Add(new UiTextInputNode
+                        {
+                            Layout = new UiLayoutSpec { Height = 114 },
+                            AccessibleName = "编辑 Unicode 样例",
+                            Font = bodyFont, Multiline = true,
+                            Text = "A👩‍💻B  e\u0301  🇨🇳\nעברית (42) ABC\nภาษาไทยเป็นภาษาไทย"
+                        });
+                        editor.TextChanged += (_, text) => Report("TextInput", $"UTF-16 长度 {text.Length}");
+                        content.Add(new UiHyperlinkNode
+                        {
+                            Layout = new UiLayoutSpec { Height = 34 },
+                            Font = bodyFont,
+                            Text = "打开 Markdown 阅读器",
+                            Activated = _ => app.SelectDemo("markdown")
+                        });
+                        break;
+                    case 1:
+                        AddCaption("Emoji · ZWJ、肤色、旗帜、键帽");
+                        content.Add(new UiTextNode
+                        {
+                            Layout = new UiLayoutSpec { Height = 42 },
+                            Font = titleFont,
+                            Text = "👩‍💻   👨‍👩‍👧‍👦   👍🏽   🇨🇳   1️⃣"
+                        });
+                        AddSample("组合字素 · 预组 é 与 e + U+0301",
+                            "Café  /  Cafe\u0301    A\u030A\u0301    n\u0303    \U00020000\u0301");
+                        AddSample("双向混排 · 英文、希伯来文、阿拉伯文和数字",
+                            "Quest 42 | \u2067עברית (123)\u2069 | \u2067العَرَبِيَّة (٧)\u2069 | 中文");
+                        AddSample("变体选择符 · VS15 文本外观，VS16 Emoji 外观",
+                            "🌡\uFE0E  /  🌡\uFE0F     ❤\uFE0E  /  ❤\uFE0F");
+                        AddSample("补充平面 · CJK 扩展 B、女真文、哥特文",
+                            "\U00020000   \U00018E00   \U00010348");
+                        break;
+                    case 2:
+                        AddSample("混合文字与字体回退",
+                            "中文 · 日本語 · 한글 · Tiếng Việt · Ελληνικά · हिन्दी · বাংলা · བོད་ཡིག");
+                        AddSample("数学字母、乐符、棋子和盲文", "𝔘𝕟𝕚𝕔𝕠𝕕𝕖   ∑ ∫ √   𝄞   ♞   ⠿");
+                        AddSample("连续书写时的词典断行 · 泰文、缅文",
+                            "ภาษาไทยเป็นภาษาที่เขียนต่อเนื่องกันโดยไม่เว้นวรรคทุกคำภาษาไทย\n" +
+                            "မြန်မာနိုင်ငံဘာသာစကားမြန်မာနိုင်ငံဘာသာစကားမြန်မာနိုင်ငံဘာသာစကား");
+                        AddSample("零宽空格、不换行空格和软连字符",
+                            "可断行：零宽\u200B空格    粘在一起：10\u00A0km    可断词：co\u00ADoperate");
+                        break;
+                    case 3:
+                        AddCaption("竖排列序（左图从右到左，右图从左到右）");
+                        var vertical = content.Add(new UiPanelNode
+                        {
+                            Layout = new UiLayoutSpec { Height = 160 },
+                            FillColor = new Color(22, 30, 40)
+                        });
+                        const string verticalText = "天地玄黃、\n宇宙洪荒。";
+                        vertical.Add(new UiLabelNode
+                        {
+                            Layout = new UiLayoutSpec { AnchorMax = new(.5f, 1) },
+                            Font = titleFont, Text = verticalText,
+                            HorizontalAlignment = UiHorizontalAlignment.Center,
+                            VerticalColumns = VerticalColumnOrder.RightToLeft
+                        });
+                        vertical.Add(new UiLabelNode
+                        {
+                            Layout = new UiLayoutSpec { AnchorMin = new(.5f, 0), AnchorMax = new(1, 1) },
+                            Font = titleFont, Text = verticalText,
+                            HorizontalAlignment = UiHorizontalAlignment.Center,
+                            VerticalColumns = VerticalColumnOrder.LeftToRight
+                        });
+                        break;
+                }
 
-            AddCaption("编辑样例 · 可试方向键、退格、双击选词和复制");
-            var editor = content.Add(new UiTextInputNode
-            {
-                Layout = new UiLayoutSpec { Height = 114 },
-                AccessibleName = "编辑 Unicode 样例",
-                Font = bodyFont, Multiline = true,
-                Text = "A👩‍💻B  e\u0301  🇨🇳\nעברית (42) ABC\nภาษาไทยเป็นภาษาไทย"
-            });
-            editor.TextChanged += (_, text) => Report("TextInput", $"UTF-16 长度 {text.Length}");
-            content.Add(new UiHyperlinkNode
-            {
-                Layout = new UiLayoutSpec { Height = 34 },
-                Font = bodyFont,
-                Text = "打开 Markdown 阅读器",
-                Activated = _ => app.SelectDemo("markdown")
-            });
-
-            void AddCaption(string text) => content.Add(new UiLabelNode
-            {
-                Layout = new UiLayoutSpec { HorizontalAlignment = UiHorizontalAlignment.Stretch },
-                Font = smallFont, Text = text, TextColor = muted, Wrapping = UiTextWrapping.Wrap
-            });
-
-            void AddSample(string caption, string sample)
-            {
-                AddCaption(caption);
-                content.Add(new UiLabelNode
+                void AddCaption(string text) => content.Add(new UiLabelNode
                 {
                     Layout = new UiLayoutSpec { HorizontalAlignment = UiHorizontalAlignment.Stretch },
-                    Font = titleFont, Text = sample, Wrapping = UiTextWrapping.Wrap,
-                    Padding = new UiThickness(0, 0, 0, 9)
+                    Font = smallFont, Text = text, TextColor = muted, Wrapping = UiTextWrapping.Wrap
                 });
+
+                void AddSample(string caption, string sample)
+                {
+                    AddCaption(caption);
+                    content.Add(new UiLabelNode
+                    {
+                        Layout = new UiLayoutSpec { HorizontalAlignment = UiHorizontalAlignment.Stretch },
+                        Font = titleFont, Text = sample, Wrapping = UiTextWrapping.Wrap,
+                        Padding = new UiThickness(0, 0, 0, 9)
+                    });
+                }
             }
         }
 
@@ -269,8 +294,17 @@ namespace WindEngine.Samples.UiGallery
             var video = Card(area, 396, 24, 348, 392);
             Heading(video, "视频控件", 18, 12, 312);
             var node = video.Add(new UiVideoNode { Layout = Place(18, 61, 312, 213) });
-            var loading = Label(video, "正在加载视频…", Place(18, 68, 312, 42), bodyFont, muted);
-            StartPreviewVideo(node, loading, player =>
+            var loading = Label(video, "按需加载无声 MP4", Place(18, 138, 312, 42), bodyFont, muted);
+            loading.HorizontalAlignment = UiHorizontalAlignment.Center;
+            var open = Button(video, "加载并播放", 18, 311, 312, () => { });
+            open.Activated = _ =>
+            {
+                open.Visible = false;
+                loading.Text = "正在加载视频…";
+                StartPreviewVideo(node, loading, ShowControls);
+            };
+
+            void ShowControls(VideoPlayer player)
             {
                 Button(video, "播放 / 暂停", 18, 311, 170, () =>
                 {
@@ -285,7 +319,7 @@ namespace WindEngine.Samples.UiGallery
                     player.Seek(TimeSpan.Zero);
                     Report("Video", "回到开头");
                 });
-            });
+            }
         }
 
         private void EnsureImages()
@@ -322,16 +356,16 @@ namespace WindEngine.Samples.UiGallery
         {
             var driver = app.Render.GraphicsDriver;
             DeviceImage image = driver.CreateImage(size, size);
-            int[] pixels = new int[size * size];
+            var buffer = new PixelBuffer(size, size);
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
                 {
-                    pixels[y * size + x] = unchecked((int)getColor(x, y).ToInt());
+                    buffer.Pixels[y * size + x] = unchecked((int)getColor(x, y).ToInt());
                 }
             }
 
-            driver.SetImageData(image, pixels);
+            buffer.Upload(driver, image);
             return image;
         }
     }

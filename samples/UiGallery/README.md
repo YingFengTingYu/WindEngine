@@ -1,8 +1,12 @@
 # WindEngine 项目教程
 
-从「快速开始」了解 WindEngine、配置 SDK，再从空目录建一个 2D 或 3D 游戏。「平台与发布」列出各平台的图形 API、窗口和发布步骤。平时可按图形、动画、粒子特效、UI、资源、本地化、输入、音频、视频和系统查阅。
+首页的「运行 2D 示例」可以直接操作 Beacon。想从空目录创建游戏，按「快速开始」的顺序配置环境、搭建 2D 和 3D 场景，再试游戏循环和视口适配。想查某项能力，在目录里搜索课程名、API、课程 ID 或正文关键词。窄屏点击右上角「目录」。
 
-交互预览和可复制的代码放在课程小节里。「图形 → 2D 绘制」为每个绘制示例提供独立的预览和参数。「DrawingContext API 索引」也列出了状态查询、重载和上下文管理。找界面控件时打开「UI → 控件与服务索引」，或按布局、按钮、文字、列表、弹层等小节浏览。
+点「只看演示」筛出可以动手的课。先操作预览，再点「看讲解」或直接展开下方的步骤和源码。「重置演示」可以重新开始。部分 UI 控件示例使用固定大小的画布，在窄屏上可以水平滚动。
+
+- 「图形 → 2D 绘制」用下拉框切换示例，参数、预览和源码一起切换。讲解里的演示按钮也能跳到对应示例。
+- 「图形 → 渲染管线」可以查看当前设备能力、对比抗锯齿效果、观察 WindFX 的多个输出。支持情况取决于宿主和图形后端。
+- 「输入」「资源与语言」「音视频」「系统」可以试菜单拦截、资源租约、空间音效和异步取消。部署步骤、API 索引和模组接入保留为分步指南。
 
 [在线教程](https://yingfengtingyu.github.io/WindEngine/) · [从空目录开始的代码](starter) · [平台包与发布](../../docs/平台包与发布.md)
 
@@ -17,7 +21,17 @@
 - 在 `resources` 给原清单添加 PNG，保留 `Controls`。接着到 `drawing-2d` 旋转图片，在 `render-target` 试离屏绘制。
 - 在 `platforms` 查看入口目标框架和交付方式。`platform-linux` 介绍 X11 和 Wayland，`platform-visionos` 介绍定制的 .NET 11 NativeAOT 入口。
 
-源码 Markdown 内的 `<!-- preview -->`、`<!-- code: ... -->` 和 `<!-- graphics: ... -->` 由 Gallery 在运行时展开。修改教程后重新构建 Gallery，按课程 ID 打开核对代码框和交互预览。复制到仓库外使用时，`starter/Directory.Build.props` 的包版本要和包源对应。仓库升级后可在仓库根目录用以下命令检查是否同步。
+## 维护课程
+
+在 `GalleryLesson.cs` 或 `GalleryCatalog.cs` 注册课程，在 `GalleryDemos` 中接入预览。每课只在顶部创建一个预览，Markdown 里的 `<!-- preview -->` 保留为内容分隔标记。`LessonSections` 按二级和三级标题拆分步骤，首次展开时再排版正文。`<!-- code: ... -->` 指定可复制的源码，`<!-- graphics: ... -->` 指定可跳转的绘制示例。
+
+在仓库根目录运行巡检。所有平台都检查目录、章节和代码引用。Windows 另用 Direct3D 11 软件渲染遍历课程、切换绘制示例，检查窄屏布局、交互和资源释放。音频测试读取混音数据，不使用扬声器。省略最后的目录参数可跳过 PNG 导出。
+
+```powershell
+dotnet run --project tests/UiGallerySmoke -c Release -- artifacts/gallery-check
+```
+
+复制到仓库外使用时，`starter/Directory.Build.props` 的包版本要和包源对应。仓库升级后可在仓库根目录用以下命令检查是否同步。
 
 ```powershell
 $engine = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version

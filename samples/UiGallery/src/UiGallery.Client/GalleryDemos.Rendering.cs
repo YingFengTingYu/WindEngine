@@ -28,7 +28,6 @@ internal sealed partial class GalleryDemos
     private Action releaseLesson;
     private Action<double> updateLesson;
     private Action drawLesson;
-    private GraphicsLabFrame graphicsFrame;
 
     internal void Draw() => drawLesson?.Invoke();
 
@@ -36,7 +35,6 @@ internal sealed partial class GalleryDemos
     {
         updateLesson = null;
         drawLesson = null;
-        graphicsFrame = null;
         releaseLesson?.Invoke();
         releaseLesson = null;
         for (int i = lessonResources.Count - 1; i >= 0; i--)
@@ -71,16 +69,33 @@ internal sealed partial class GalleryDemos
             case "audio": AudioPreview(area); break;
             case "video": VideoPreview(area); break;
             case "storage": StoragePreview(area); break;
+            case "introduction": FirstGamePreview(area); break;
+            case "game-loop": FramePreview(area); break;
+            case "viewport": ViewportPreview(area); break;
+            case "effects": EffectPreview(area); break;
+            case "device": DevicePreview(area); break;
+            case "textures": TexturePreview(area); break;
+            case "ui-lifecycle": FocusPreview(area); break;
+            case "input-routing": RoutingPreview(area); break;
+            case "resource-delivery": ResidencyPreview(area); break;
+            case "audio-spatial": SpatialPreview(area); break;
+            case "audio-formats": MixerPreview(area); break;
+            case "async": AsyncPreview(area); break;
+            case "testing": TestPreview(area); break;
+            case "system-services": HostPreview(area); break;
+            case "extensions": ExtensionPreview(area); break;
             default: throw new ArgumentOutOfRangeException(nameof(id), id, "找不到课程预览。");
         }
     }
 
-    internal void GraphicsPreview(UiPanelNode area, GraphicsExample example)
+    internal void GraphicsPreview(UiPanelNode area, GraphicsLab lab, Func<int> selection)
     {
-        var frame = graphicsFrame ??= CreateGraphicsFrame();
+        var frame = CreateGraphicsFrame();
+        var example = lab.Examples[selection()];
         var target = Keep(app.Render.CreateSceneRenderTarget(GraphicsLabFrame.Width, GraphicsLabFrame.Height));
         area.Add(new UiImageNode { Image = target, Layout = UiLayoutSpec.Stretch(8, 8, 8, 76) });
         var change = Slider(area, example.Parameter, 0, 100, 50);
+        GalleryStyle.StyleSlider(change);
         change.Layout = UiLayoutSpec.Bottom(14, 4, 14, 37);
         var caption = Label(area, "", UiLayoutSpec.Bottom(14, 41, 14, 27), smallFont, Color.White);
         bool dirty = true;
@@ -92,7 +107,17 @@ internal sealed partial class GalleryDemos
 
         change.ValueChanged += (_, _) => Refresh();
         Refresh();
-        drawLesson += () =>
+        updateLesson = _ =>
+        {
+            if (example != lab.Examples[selection()])
+            {
+                example = lab.Examples[selection()];
+                change.AccessibleName = example.Parameter;
+                change.SetValue(50, false);
+                Refresh();
+            }
+        };
+        drawLesson = () =>
         {
             if (!dirty)
                 return;
@@ -177,14 +202,19 @@ internal sealed partial class GalleryDemos
             if (input.Kind == InputEventKind.Reset)
                 direction = 0;
             if (input.Kind == InputEventKind.Keyboard)
-                direction = (input.KeyboardState.IsKeyUp(KeyCode.Right) ? 0 : 1)
+                direction = input.HandledByUI ? 0 : (input.KeyboardState.IsKeyUp(KeyCode.Right) ? 0 : 1)
                     - (input.KeyboardState.IsKeyUp(KeyCode.Left) ? 0 : 1);
         }
         app.Input.EventReceived += OnInput;
         releaseLesson = () => app.Input.EventReceived -= OnInput;
         updateLesson = seconds => position = PlayerMotion.Move(position, direction, seconds);
         SetCanvas(area, (g, bounds) =>
-            FirstGame.Draw(g, bounds.X, bounds.Y, bounds.Width, bounds.Height, position));
+        {
+            FirstGame.Draw(g, bounds.X, bounds.Y, bounds.Width, bounds.Height, position);
+            g.SetColor(Color.White);
+            g.SetFont(smallFont);
+            g.DrawString($"位置 {position:0.00}    /    逻辑横坐标 {position * bounds.Width:0}", bounds.X + 14, bounds.Y + 28);
+        });
         Footer(area, "向左", () => { position = PlayerMotion.Move(position, -1, .14); Report("输入", "向左"); },
             "向右", () => { position = PlayerMotion.Move(position, 1, .14); Report("输入", "向右"); });
     }
@@ -325,6 +355,61 @@ internal sealed partial class GalleryDemos
         public float Padding;
     }
 
+    private void EffectPreview(UiPanelNode area)
+    {
+        var render = app.Render;
+        if (!render.SupportsRenderEffects || render.GraphicsDriver.MaxColorTargets < 2)
+        {
+            PreviewMessage(area, "当前后端无法同时写入两张颜色纹理。可在离屏渲染课试用单目标。");
+            return;
+        }
+
+        var definition = Keep(new RenderEffectDefinition());
+        if (!definition.LoadFromMemory(ReadEffect("TwoTargets.windfx")))
+            throw new InvalidDataException(definition.LastError);
+        var effect = render.RenderDevice.GetEffect(definition);
+        if (!effect.IsSupported)
+        {
+            PreviewMessage(area, "该设备缺少 TwoTargets 的适用着色器变体。");
+            return;
+        }
+
+        var first = Keep(render.CreateSceneRenderTarget(240, 160));
+        var second = Keep(render.CreateSceneRenderTarget(240, 160));
+        area.Add(new UiImageNode { Image = first, Layout = PreviewHalf(0, .5f) });
+        area.Add(new UiImageNode { Image = second, Layout = PreviewHalf(.5f, 1) });
+        var sprite = Keep(new GalleryResources(app.Resources).Beacon.Load()).Value;
+        EnsureImages();
+        effect.SetTexture("DetailTexture", sampleImage);
+        var offset = Slider(area, "两个输出共用的水平位置", 0, 100, 50);
+        offset.Layout = UiLayoutSpec.Bottom(14, 8, 14, 40);
+        bool dirty = true;
+        offset.ValueChanged += (_, _) => dirty = true;
+        drawLesson = () =>
+        {
+            if (!dirty) return;
+            using var scope = render.BorrowGraphics(first, second);
+            var g = scope.Graphics;
+            g.Clear(stageColor);
+            using var passes = new RenderEffectAutoState(g, effect);
+            while (!passes.IsDone)
+            {
+                g.DrawImage(sprite, new Rect((int)offset.Value, 10, 140, 140), new Rect(0, 0, sprite.Width, sprite.Height));
+                passes.NextPass();
+            }
+            dirty = false;
+        };
+    }
+
+    private static byte[] ReadEffect(string name)
+    {
+        using var source = typeof(GalleryDemos).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidDataException($"缺少着色器 {name}");
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
     private void ComputePreview(UiPanelNode area)
     {
         ComputeDevice compute = app.Render.ComputeDevice;
@@ -334,10 +419,7 @@ internal sealed partial class GalleryDemos
             PreviewMessage(area, $"{backend} 当前没有 RGBA8 存储纹理计算能力。可尝试支持计算的设备或后端。");
             return;
         }
-        using var source = typeof(GalleryDemos).Assembly.GetManifestResourceStream("Contours.windfx");
-        using var bytes = new MemoryStream();
-        source.CopyTo(bytes);
-        var pipeline = Keep(compute.CreatePipeline(WindFxDocument.Read(bytes.ToArray()), "Contours"));
+        var pipeline = Keep(compute.CreatePipeline(WindFxDocument.Read(ReadEffect("Contours.windfx")), "Contours"));
         var parameters = Keep(compute.CreateBuffer(ComputeBufferKind.Constant, Marshal.SizeOf<ContourParameters>()));
         var image = Keep(compute.CreateStorageImage(targetWidth, targetHeight));
         var bindings = Keep(compute.CreateBindings(pipeline, new("parameters", parameters), new("outputImage", image)));

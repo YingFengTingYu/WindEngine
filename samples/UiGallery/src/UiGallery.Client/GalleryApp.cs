@@ -14,7 +14,7 @@ namespace WindEngine.Samples.UiGallery
         Func<CancellationToken, Task<IDisposable>> prepareVideoBundle = null) : Application(host)
     {
         internal Func<CancellationToken, Task<IDisposable>> PrepareVideoBundle { get; } = prepareVideoBundle;
-        internal static readonly Color Background = new(16, 23, 34);
+        internal static readonly Color Background = GalleryStyle.Background;
         private UiSafeAreaNode safeArea;
         private GalleryView view;
         private GalleryDemos demos;
@@ -62,9 +62,13 @@ namespace WindEngine.Samples.UiGallery
                     ShowDemo(next);
 
                 if (request.Selected)
+                {
+                    view.CloseCatalog();
                     demoSelected?.Invoke(next?.Id ?? GalleryCatalog.HomeId);
+                }
             }
 
+            view.Update(elapsed.TotalSeconds);
             RunDemo(() => demos.Update(elapsed.TotalSeconds));
         }
 
@@ -98,7 +102,7 @@ namespace WindEngine.Samples.UiGallery
             activeDemo = demo;
             if (pageChanged || demo == null)
             {
-                view.Show(this, demo, SelectDemo);
+                view.Show(demo);
                 LayoutGallery();
             }
             else
@@ -107,11 +111,11 @@ namespace WindEngine.Samples.UiGallery
             demos.Reset();
             RunDemo(() =>
             {
-                foreach (var preview in view.Previews)
+                if (view.Preview is { } preview)
                 {
                     var content = preview.Content.Add(new UiPanelNode { Layout = UiLayoutSpec.Fill() });
-                    if (preview.Example is { } example)
-                        demos.GraphicsPreview(content, example);
+                    if (preview.Lab is { } lab)
+                        demos.GraphicsPreview(content, lab, () => view.ExampleIndex);
                     else
                         demos.Build(content, demo.Id);
                 }

@@ -1,5 +1,9 @@
 ## 谁驱动这一帧
 
+拖动滑块，把一帧耗时从 10 毫秒调到 40 毫秒。绿色方块表示完成的逻辑步，橙色表示剩余时间。每次调整都从空的 `FrameScheduler` 开始，拖到最右侧还能看到超出更新上限的时间。
+
+<!-- preview -->
+
 `host.Run` 把平台事件和经过的时间送给 `WindEngine.App.Application`。在游戏类中覆写回调即可。读 [FirstGame.cs](../../../starter/src/Beacon.Client/FirstGame.cs) 时，按下表找每份状态从哪里来、何时失效。
 
 | 回调 | 适合放在这里的工作 | 需要留意 |
@@ -44,4 +48,4 @@ protected override ScreenScaleOptions ChooseScreenScale(int drawableWidth, int d
 
 首次 `OnResize` 可能早于 `OnInitialize`。按最新尺寸排版前，先确认节点已经创建。只有遮挡边缘发生变化时还需关注 `OnSafeAreaChanged`。普通顶栏和底栏交给 [UiSafeAreaNode](layout) 即可。
 
-[异步任务](async) · [应用循环详解](../../../../../docs/应用循环.md)
+[动手调整视口](viewport) · [异步任务](async) · [应用循环详解](../../../../../docs/应用循环.md)

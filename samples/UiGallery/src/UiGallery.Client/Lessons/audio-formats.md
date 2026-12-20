@@ -1,5 +1,9 @@
 ## 导入时选对资源类型
 
+点「播放音乐」，把总音量调到 50%，曲目音量调到 60%。两者相乘得到 30% 的增益。再把任意一项拉到 0，听一听变化。离开这一课后恢复原来的总音量。
+
+<!-- preview -->
+
 短音效用 `wind.sound`，长音乐用 `wind.music`。短声可以用 WAV 或 Ogg Vorbis。音乐还可以用 MP3，Tracker 格式需要手动加 `WindEngine.Audio.Tracker` 并注册解码器。选择资源格式后先在目标宿主播放一次，确认声明、解码器和音频设备都已启用。
 
 在创建应用之前，用 `MusicDecoderRegistry.CreateDefault()` 取得带基础格式的注册表，按需调用 `TrackerMusicDecoder.RegisterAll(registry)`，再把注册表传给支持它的宿主。`wind.music` 仍然走同一套播放接口。接入示例见 [Tracker 包说明](../../../../../src/audio/WindEngine.Audio.Tracker/README.md)。

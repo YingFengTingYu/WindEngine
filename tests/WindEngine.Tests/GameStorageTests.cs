@@ -110,6 +110,39 @@ internal static class GameStorageTests
         finally { dir.Delete(true); }
     }
 
+    internal static void RegistryTextRecovery()
+    {
+        // JsonNode defers decoding keys and string values until they are accessed.
+        byte[] invalidUtf8 = """{"text":"?"}"""u8.ToArray();
+        invalidUtf8[Array.IndexOf(invalidUtf8, (byte)'?')] = 0xff;
+        byte[][] samples =
+        [
+            invalidUtf8,
+            """{"\uDC01":false}"""u8.ToArray(),
+            """{"text":"\uD800"}"""u8.ToArray(),
+            """{"unknown":[{"text":"\uD800"}]}"""u8.ToArray()
+        ];
+        foreach (byte[] broken in samples)
+        {
+            var dir = Directory.CreateTempSubdirectory();
+            try
+            {
+                var storage = new DirectoryUserData(dir.FullName);
+                storage.Write("settings.json.bak", """{"text":"存档\uD83D\uDE80"}"""u8);
+                storage.Write("settings.json", broken);
+                var recovered = new UserDataRegistry(storage);
+                Check(recovered.GetString("text") == "存档\U0001F680");
+                Check(storage.Read("settings.json").AsSpan().SequenceEqual(broken));
+                recovered.SetInt("round", 4);
+                var saved = new UserDataRegistry(storage);
+                Check(saved.GetString("text") == "存档\U0001F680" && saved.GetInt("round") == 4);
+                var backup = Directory.GetFiles(dir.FullName, "settings.corrupt-*.json").Single();
+                Check(File.ReadAllBytes(backup).SequenceEqual(broken));
+            }
+            finally { dir.Delete(true); }
+        }
+    }
+
     private sealed class LimitedStore : GameUserData
     {
         internal int PrimaryWrites;

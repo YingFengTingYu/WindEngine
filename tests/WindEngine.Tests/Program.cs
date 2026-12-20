@@ -406,6 +406,7 @@ Run("Device locale selection belongs to project localization, not the editor", H
 Run("Public storage, buffer and view ownership contracts", PublicContractTests.Run);
 Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
 Run("Settings preserve damaged data and merge concurrent writers", GameStorageTests.RegistryRecovery);
+Run("Settings recover invalid UTF-8 and unpaired Unicode escapes", GameStorageTests.RegistryTextRecovery);
 Run("System notifications replace pending deadlines and retain activation payloads", () => NotificationTests.Run().GetAwaiter().GetResult());
 Run("System dialogs serialize file requests and preserve exports on failure", () => SystemInteractionTests.RunAsync().GetAwaiter().GetResult());
 Run("Texture blocks match fixed RGBA bytes and reject invalid layouts", TextureDecoderTests.Run);

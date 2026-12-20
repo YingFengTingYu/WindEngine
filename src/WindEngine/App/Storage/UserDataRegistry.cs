@@ -36,11 +36,28 @@ public sealed class UserDataRegistry : IRegistry
 #else
             var document = JsonNode.Parse(bytes) as JsonObject;
 #endif
-            // Materialize the lazy key map now so duplicate keys are handled as corrupt data.
-            _ = document?[string.Empty];
+            ValidateText(document);
             return document;
         }
-        catch (Exception error) when (error is JsonException or ArgumentException) { return null; }
+        catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException) { return null; }
+    }
+
+    // JsonNode parses strings lazily. Decode keys and values now, while a corrupt
+    // document can still be replaced by the backup, including fields we don't use.
+    private static void ValidateText(JsonNode? node)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (var pair in obj) ValidateText(pair.Value);
+        }
+        else if (node is JsonArray array)
+        {
+            foreach (var item in array) ValidateText(item);
+        }
+        else if (node is JsonValue value)
+        {
+            value.TryGetValue<string>(out _);
+        }
     }
 
     private JsonObject Load(out byte[]? bytes, out bool corrupt)

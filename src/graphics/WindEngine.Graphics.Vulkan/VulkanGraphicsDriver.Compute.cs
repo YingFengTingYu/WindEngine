@@ -70,9 +70,9 @@ public unsafe sealed partial class VulkanGraphicsDriver
         new(new(limits.MaxComputeWorkGroupSize[0], limits.MaxComputeWorkGroupSize[1], limits.MaxComputeWorkGroupSize[2]),
             limits.MaxComputeWorkGroupInvocations, new(limits.MaxComputeWorkGroupCount[0], limits.MaxComputeWorkGroupCount[1], limits.MaxComputeWorkGroupCount[2])))
     {
-        internal override bool IsRenderThread => driver.host.IsRenderThread;
+        protected internal override bool IsRenderThread => driver.host.IsRenderThread;
 
-        internal override bool SupportsStorageImagesCore
+        protected internal override bool SupportsStorageImagesCore
         {
             get
             {
@@ -83,7 +83,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             }
         }
 
-        internal override DeviceImage CreateStorageImageCore(int width, int height)
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height)
         {
             if ((uint)width > limits.MaxImageDimension2D || (uint)height > limits.MaxImageDimension2D)
                 throw new ArgumentOutOfRangeException(nameof(width), "The storage image exceeds the device dimensions.");
@@ -108,9 +108,9 @@ public unsafe sealed partial class VulkanGraphicsDriver
             return texture;
         }
 
-        internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
+        protected internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
 
-        internal override (object, Action) CreatePipelineCore(WindFxShader shader)
+        protected internal override (object, Action) CreatePipelineCore(WindFxShader shader)
         {
             if (shader.CodeKind != WindFxShaderCodeKind.Binary || shader.Data.Length < 20 ||
                 BinaryPrimitives.ReadUInt32LittleEndian(shader.Data.Span[4..]) != 0x00010000)
@@ -219,7 +219,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             if (native.SetLayout != 0) driver.vk.VkDestroyDescriptorSetLayout(driver.device, native.SetLayout, null);
         }
 
-        internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             bool constant = kind == ComputeBufferKind.Constant;
             uint maxBytes = constant ? limits.MaxUniformBufferRange : limits.MaxStorageBufferRange;
@@ -232,7 +232,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             return (buffer, () => driver.DeferGpuRelease(() => driver.DestroyBuffer(buffer)));
         }
 
-        internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
+        protected internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
         {
             if (bindings.Length == 0)
                 return (0ul, null);
@@ -328,7 +328,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             driver.vk.VkCmdPipelineBarrier(driver.commandBuffer, from, to, 0, 0, null, 1, &barrier, 0, null);
         }
 
-        internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             var native = (VulkanBuffer)buffer.Native;
             BeginCommands();
@@ -343,7 +343,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             driver.vk.VkCmdCopyBuffer(driver.commandBuffer, frame.Upload.Buffer, native.Buffer, 1, &copy);
         }
 
-        internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             var native = (VulkanBuffer)buffer.Native;
             BeginCommands();
@@ -366,7 +366,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
             }
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             BeginCommands();
             var native = (ComputePipelineResource)bindings.Pipeline.Native;

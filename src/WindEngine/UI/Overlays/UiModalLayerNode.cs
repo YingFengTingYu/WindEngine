@@ -161,7 +161,7 @@ namespace WindEngine.UI.Overlays
                 return;
             }
 
-            g.SetColor(ScrimColor);
+            g.Color = ScrimColor;
             g.FillRect(GetAbsoluteBounds().ToRect());
         }
 

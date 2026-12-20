@@ -25,10 +25,10 @@ namespace Hello.iOS.Legacy
         protected override void OnInitialize() => font = Fonts.Create(32);
         protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
-            graphics.SetColor(new Color(25, 38, 60));
+            graphics.Color = new Color(25, 38, 60);
             graphics.FillRect(0, 0, 1280, 720);
-            graphics.SetFont(font);
-            graphics.SetColor(new Color(255, 255, 255));
+            graphics.Font = font;
+            graphics.Color = new Color(255, 255, 255);
             graphics.DrawString("WindEngine · iOS Legacy · 中文 日本語 한국어 Ω 😀", 40, 100);
         }
 

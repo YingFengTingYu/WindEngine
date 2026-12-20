@@ -26,7 +26,7 @@ internal static class RawColorBitmapTests
         const string text = "一二";
         try
         {
-            canvas.SetColor(Color.White);
+            canvas.Color = Color.White;
             // Warm the horizontal cache first. Format 19 keeps the design advance
             // and uses the 24 ppem PNG chosen for the oversampled raster.
             var horizontal = font.LayoutText("二");
@@ -122,7 +122,7 @@ internal static class RawColorBitmapTests
         try
         {
             var tint = new Color(13, 220, 43);
-            canvas.SetColor(tint);
+            canvas.Color = tint;
             Check(font, "A", new(-1, -3, 3, 2), 7, [0xffff0000, 0x80008000, 0, 0xff0000ff, 0x40200010, 0xffffff00]);
             Check(font, "B", new(2, -2, 2, 1), 8, [0x80008000, 0xff0000ff]);
             Check(font, "C", new(3, -1, 1, 2), 6, [0xff0080e0, 0x40102030]);
@@ -136,11 +136,11 @@ internal static class RawColorBitmapTests
             if (font.MeasureTextWidth("AB") != 15 || font.LayoutText("AB").GetCaretPosition(new(1)).X != 7)
                 throw new Exception("Mixed CBLC bitmap advances disagreed with the positioned glyphs.");
 
-            canvas.SetColor(new(tint.Red, tint.Green, tint.Blue, 128));
+            canvas.Color = new(tint.Red, tint.Green, tint.Blue, 128);
             Draw(font, "A");
             if (Pixel(penX, penY - 3) != 0x40004000u)
                 throw new Exception("Text opacity should attenuate premultiplied CBLC color and alpha together.");
-            canvas.SetColor(tint);
+            canvas.Color = tint;
             Draw(font, "A", new(18, 42, 64));
             if (Pixel(penX, penY - 3) != 0xff099520u || Pixel(penX + 1, penY - 3) != 0xff122a40u)
                 throw new Exception("A translucent CBLC pixel should blend over the surface and a transparent pixel should leave it intact.");
@@ -203,7 +203,7 @@ internal static class RawColorBitmapTests
             if (driver.ReadArgb(surface).Count(pixel => pixel != 0) != count)
                 throw new Exception($"CBLC drew outside its glyph bounds for {text}.");
             canvas.Clear(Color.Transparent);
-            canvas.SetFont(selected);
+            canvas.Font = selected;
             canvas.DrawString(text, penX, penY);
             CheckPixels(new(penX + bounds.X, penY + bounds.Y, bounds.Width, bounds.Height), pixels);
         }

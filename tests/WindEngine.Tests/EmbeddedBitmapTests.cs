@@ -113,7 +113,7 @@ internal static class EmbeddedBitmapTests
         using var mixedFont = app.Fonts.Create(app.Resources.Get<FontAsset>(new("bitmap", "Mixed")), 12);
         using var surface = driver.CreateRenderTarget(96, 96);
         var g = surface.GetGraphics(app.Render);
-        g.SetColor(new(0, 255, 0));
+        g.Color = new(0, 255, 0);
         try
         {
             int[] Draw(TrueTypeFont selected, string text)
@@ -146,7 +146,7 @@ internal static class EmbeddedBitmapTests
 
             int[] pair = Draw(font, "AB");
             g.Clear(Color.Transparent);
-            g.SetFont(font);
+            g.Font = font;
             g.DrawString("AB", 8, 8 + font.Ascent);
             if (!pair.SequenceEqual(driver.ReadArgb(surface))) throw new Exception("Immediate and retained bitmap drawing differ.");
             float nearestAdvance = bitmapFont.MeasureTextWidth("A");
@@ -268,7 +268,7 @@ internal static class EmbeddedBitmapTests
         using var surface = driver.CreateRenderTarget(96, 96);
         var g = surface.GetGraphics(app.Render);
         var tint = new Color(0, 255, 0);
-        g.SetColor(tint);
+        g.Color = tint;
         try
         {
             var layout = font.LayoutText("AB");
@@ -310,7 +310,7 @@ internal static class EmbeddedBitmapTests
             if (!actual.SequenceEqual(expected))
                 throw new Exception($"Scaled bitmap pixels at ascent {selected.Ascent} do not match the target strike grid.");
             g.Clear(Color.Transparent);
-            g.SetFont(selected);
+            g.Font = selected;
             g.DrawString("A", 8, 8 + selected.Ascent);
             if (!driver.ReadArgb(surface).SequenceEqual(expected))
                 throw new Exception("Immediate and retained EBSC drawing must match.");

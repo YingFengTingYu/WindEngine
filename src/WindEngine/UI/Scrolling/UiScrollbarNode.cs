@@ -318,7 +318,7 @@ namespace WindEngine.UI.Scrolling
             }
             else
             {
-                g.SetColor(TrackColor);
+                g.Color = TrackColor;
                 g.FillRect(trackRect.ToRect());
             }
 
@@ -329,16 +329,16 @@ namespace WindEngine.UI.Scrolling
             }
             else
             {
-                g.SetColor(ThumbColor);
+                g.Color = ThumbColor;
                 g.FillRect(thumbRect.ToRect());
-                g.SetColor(IsFocusVisible || IsHovered || this.isDragging ? FocusColor : BorderColor);
+                g.Color = IsFocusVisible || IsHovered || this.isDragging ? FocusColor : BorderColor;
                 g.DrawRect(thumbRect.ToRect());
             }
 
             if (IsFocusVisible)
             {
                 UiRect bounds = GetAbsoluteBounds();
-                g.SetColor(FocusColor);
+                g.Color = FocusColor;
                 g.DrawRect(bounds.ToRect());
             }
         }

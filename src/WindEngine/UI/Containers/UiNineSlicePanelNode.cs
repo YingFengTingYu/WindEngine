@@ -142,14 +142,14 @@ namespace WindEngine.UI.Containers
             UiRect bounds = GetAbsoluteBounds();
             if (FillColor.Alpha > 0)
             {
-                g.SetColor(FillColor);
+                g.Color = FillColor;
                 g.FillRect(bounds.ToRect());
             }
 
             UiImageDrawing.DrawNineSlice(g, Image, SourceRect, bounds, ImageSlice, DrawImageCenter, TintColor);
             if (DrawBorder && BorderColor.Alpha > 0)
             {
-                g.SetColor(BorderColor);
+                g.Color = BorderColor;
                 g.DrawRect(bounds.ToRect());
             }
         }

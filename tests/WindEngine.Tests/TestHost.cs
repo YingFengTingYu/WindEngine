@@ -53,8 +53,8 @@ sealed class TestApp : Application
         this.Drawn = true;
         this.ObservedCurrent = ReferenceEquals(Current, this);
         graphics.Clear(Color.Black);
-        graphics.SetFont(this.font);
-        graphics.SetColor(Color.White);
+        graphics.Font = this.font;
+        graphics.Color = Color.White;
         graphics.DrawString("中文A", 0, 14);
     }
 }
@@ -80,6 +80,9 @@ sealed class TestRegistry : IRegistry
     }
 
     public int? GetInt(string name) => null;
+    private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
+    public string GetString(string name) => strings.GetValueOrDefault(name);
+    public void SetString(string name, string value) => strings[name] = value;
     public void SetDouble(string name, double value)
     {
     }

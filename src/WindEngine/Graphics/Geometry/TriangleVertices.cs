@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace WindEngine.Graphics.Geometry
 {
     /// <summary>Three contiguous vertices in draw order, stored inline for batched rendering.</summary>
-#if NETSTANDARD2_1
+#if !ILBACKPORT
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
     public struct TriangleVertices
     {

@@ -392,7 +392,7 @@ namespace WindEngine.UI.Controls
             if (DrawFocusRect && IsFocusVisible)
             {
                 UiRect bounds = GetAbsoluteBounds();
-                g.SetColor(FocusColor);
+                g.Color = FocusColor;
                 g.DrawRect(bounds.ToRect());
             }
         }
@@ -432,9 +432,9 @@ namespace WindEngine.UI.Controls
                 return;
             }
 
-            g.SetColor(TrackColor);
+            g.Color = TrackColor;
             g.FillRect(trackRect.ToRect());
-            g.SetColor(FillColor);
+            g.Color = FillColor;
             g.FillRect(LocalToAbsolute(GetFillRect(localTrackRect, localThumbRect)).ToRect());
         }
 
@@ -447,9 +447,9 @@ namespace WindEngine.UI.Controls
                 return;
             }
 
-            g.SetColor(ThumbColor);
+            g.Color = ThumbColor;
             g.FillRect(thumbRect.ToRect());
-            g.SetColor(IsFocusVisible || IsHovered || this.isDragging ? FocusColor : BorderColor);
+            g.Color = IsFocusVisible || IsHovered || this.isDragging ? FocusColor : BorderColor;
             g.DrawRect(thumbRect.ToRect());
         }
 

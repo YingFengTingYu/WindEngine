@@ -142,7 +142,7 @@ internal static class FontPipelineTests
             using var scope = app.Render.BorrowGraphics(surface);
             var graphics = scope.Graphics;
             graphics.Clear(Color.Transparent);
-            graphics.SetColor(Color.White);
+            graphics.Color = Color.White;
             graphics.DrawText(rows, 0, 0);
             graphics.DrawText(columns, 90, 0);
             return driver.ReadArgb(surface);
@@ -223,7 +223,7 @@ internal static class FontPipelineTests
             using var scope = app.Render.BorrowGraphics(surface);
             var graphics = scope.Graphics;
             graphics.Clear(Color.Transparent);
-            graphics.SetColor(new Color(75, 190, 230, 200));
+            graphics.Color = new Color(75, 190, 230, 200);
             graphics.DrawText(rows, 8, 8);
             graphics.DrawText(columns, 200, 8);
             return driver.ReadArgb(surface);
@@ -247,7 +247,7 @@ internal static class FontPipelineTests
         using var surface = driver.CreateRenderTarget(512, 256);
         using var scope = app.Render.BorrowGraphics(surface);
         var g = scope.Graphics;
-        g.SetColor(Color.White);
+        g.Color = Color.White;
         using var geometry = new MemoryStream();
         using var writer = new BinaryWriter(geometry);
         using var pixels = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

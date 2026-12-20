@@ -3,7 +3,13 @@
         <TargetFrameworks>netstandard2.1;net8.0;net10.0</TargetFrameworks>
         <LangVersion Condition="'$(TargetFramework)' == 'net8.0'">12.0</LangVersion>
         <PackageId>WindEngine</PackageId>
-        <Description>Independent cross-platform 2D application framework.</Description>
+        <!-- Only the ILBackport converter needs InlineArray metadata to lower projected spans.
+             All three NuGet assets expose the same callable indexers. -->
+        <DefineConstants Condition="'$(ILBackportTarget)' == 'wp7' or '$(ILBackportTarget)' == 'net35'">$(DefineConstants);ILBACKPORT</DefineConstants>
+        <EnablePackageValidation>true</EnablePackageValidation>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <NoWarn>$(NoWarn);1591</NoWarn>
+        <Description>Cross-platform .NET game framework for 2D and 3D graphics, UI, audio, input and asset delivery.</Description>
     </PropertyGroup>
     <ItemGroup>
         <Compile Condition="'$(ILBackportTarget)' != 'wp7'" Remove="Compatibility/WP7/**/*.cs" />
@@ -47,6 +53,7 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.Uwp" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Unity" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Godot" />
+        <InternalsVisibleTo Include="WindEngine.Audio.Tracker" />
         <InternalsVisibleTo Include="WindEngine.Pack" />
         <InternalsVisibleTo Include="WindEngine.Assets.Build" />
         <InternalsVisibleTo Include="WindEngine.ResourcePacks" />

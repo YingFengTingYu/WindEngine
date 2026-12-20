@@ -26,8 +26,8 @@ internal static class FontReadback
         {
             driver.BeginFrame((int)DrawMode.Normal, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             canvas.Clear(background ?? Color.Black);
-            canvas.SetFont(font);
-            canvas.SetColor(Color.White);
+            canvas.Font = font;
+            canvas.Color = Color.White;
             paint();
             driver.EndFrame();
             var rgba = new int[width * height];
@@ -58,8 +58,8 @@ internal static class FontReadback
         TrueTypeFont Imported(string id, int weight = 400) => fonts.Create(resources.Get<FontAsset>(new ResourceId("variation", id)), new FontFaceRequest(weight), 64);
         int[] DrawImported(TrueTypeFont imported, TextLayout layout, Color color) => Render(() =>
         {
-            canvas.SetFont(imported);
-            canvas.SetColor(color);
+            canvas.Font = imported;
+            canvas.Color = color;
             canvas.DrawText(layout, 8, 8);
         });
         using var svg = Imported("Svg");

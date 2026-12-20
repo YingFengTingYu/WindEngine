@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PlatformTarget">
     <PropertyGroup>
+        <Description>Windows Legacy application host for WindEngine.</Description>
         <TargetFramework>net35</TargetFramework>
         <!-- The executable selects bitness. Do not cache an x86-only host for a later x64 game. -->
         <PlatformTarget>AnyCPU</PlatformTarget>

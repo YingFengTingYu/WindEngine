@@ -19,6 +19,7 @@ function Read-PackageXml([IO.Compression.ZipArchiveEntry]$Entry) {
 $packages = @(Get-ChildItem -LiteralPath $Feed -File -Filter 'WindEngine.*.nupkg')
 if (!$packages.Count) { throw "No WindEngine packages in $Feed." }
 $hosts = 'WindEngine.Hosts.SDL2', 'WindEngine.Hosts.SDL3', 'WindEngine.Platforms.Linux'
+$revision = $null
 $dependencies = 0
 $selectors = 0
 foreach ($file in $packages) {
@@ -32,6 +33,19 @@ foreach ($file in $packages) {
         if ($metadata.version -cne $Version -or $file.Name -ne "$id.$Version.nupkg") {
             throw "$($file.Name) declares $id $($metadata.version). Expected $id $Version."
         }
+        if (!$metadata.description -or $metadata.description -eq 'Package Description' -or
+            !$metadata.readme -or !$zip.GetEntry($metadata.readme) -or !$zip.GetEntry('LICENSE')) {
+            throw "$id is missing a description, README or WindEngine license."
+        }
+        if ($id -eq 'WindEngine.Animation.Spine') {
+            if ($metadata.license.type -ne 'file' -or $metadata.license.InnerText -cne 'licenses/Spine/LICENSE' -or
+                !$zip.GetEntry($metadata.license.InnerText)) { throw "$id requires the Spine runtime license." }
+        } elseif ($metadata.license.type -ne 'expression' -or $metadata.license.InnerText -cne 'MIT') {
+            throw "$id must declare the WindEngine MIT license."
+        }
+        if (!$metadata.repository.url -or !$metadata.repository.commit) { throw "$id lacks repository metadata." }
+        if (!$revision) { $revision = $metadata.repository.commit }
+        if ($revision -ne $metadata.repository.commit) { throw "$id was built from a different revision." }
         # NuGet writes a version per framework dependency group.
         foreach ($dep in $xml.SelectNodes("//*[local-name()='dependency']")) {
             if ($dep.id -notmatch '^WindEngine($|\.)') { continue }

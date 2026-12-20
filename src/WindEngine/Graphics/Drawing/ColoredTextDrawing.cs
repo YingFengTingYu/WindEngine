@@ -27,10 +27,10 @@ namespace WindEngine.Graphics.Drawing
             }
             catch
             {
-                g.SetColor(original);
+                g.Color = original;
                 throw;
             }
-            g.SetColor(tagged.Colors[^1].Color);
+            g.Color = tagged.Colors[^1].Color;
             return measured;
         }
 
@@ -62,7 +62,7 @@ namespace WindEngine.Graphics.Drawing
                 }
                 finally
                 {
-                    g.SetColor(original);
+                    g.Color = original;
                 }
             }
             int height = rows == 0 ? 0 : (int)Math.Ceiling(layout.Height - font.GetAscentPadding());

@@ -23,7 +23,7 @@ public readonly struct GraphicsDeviceCapabilities
     public GraphicsFeature Features { get; }
     public GraphicsFeature KnownFeatures { get; }
 
-    internal GraphicsDeviceCapabilities(GraphicsFeature features, GraphicsFeature known)
+    public GraphicsDeviceCapabilities(GraphicsFeature features, GraphicsFeature known)
     {
         Features = features;
         KnownFeatures = known | features;
@@ -37,7 +37,7 @@ public readonly struct GraphicsDeviceCapabilities
         GraphicsFeature.ComputeShader | GraphicsFeature.RayTracing | GraphicsFeature.MeshShader;
 }
 
-internal interface IGraphicsDeviceFeatureSource
+public interface IGraphicsDeviceFeatureSource
 {
     GraphicsDeviceCapabilities DeviceCapabilities { get; }
 }
@@ -115,12 +115,12 @@ public readonly record struct MeshCapabilities(bool StaticMesh, bool DynamicMesh
 }
 
 // Optional overrides for drivers whose interface implementation depends on the active context.
-internal interface IGraphicsProfileSource
+public interface IGraphicsProfileSource
 {
     GraphicsProfile Profile { get; }
 }
 
-internal readonly record struct GraphicsProfile(FeatureSupport Npot, bool FixedFunction = false,
+public readonly record struct GraphicsProfile(FeatureSupport Npot, bool FixedFunction = false,
     bool NoTargets = false, bool NoMeshes = false, bool NoMsaa = false, bool SquareOnly = false,
     bool PowerOfTwoTargets = false, GeometrySubmission Submission = GeometrySubmission.DynamicBuffers,
     int MaxPrimitivesPerBatch = 0, int MaxAspectRatio = 0, bool ShaderPipeline = false);

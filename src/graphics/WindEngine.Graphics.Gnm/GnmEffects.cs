@@ -73,7 +73,7 @@ public sealed unsafe partial class GnmGraphicsDriver
 
         internal void SetConstants(in RenderEffectParameterSnapshot parameters)
         {
-            ReadOnlySpan<float> snapshot = parameters;
+            ReadOnlySpan<float> snapshot = parameters.AsReadOnlySpan();
             for (int i = 0; i < registers.Length; ++i)
                 snapshot.Slice(registers[i], 4).CopyTo(Constants.AsSpan(i * 4));
         }

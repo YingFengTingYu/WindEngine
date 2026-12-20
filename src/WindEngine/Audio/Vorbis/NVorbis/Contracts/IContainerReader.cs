@@ -8,11 +8,11 @@ namespace NVorbis.Contracts
     /// </summary>
     /// <param name = "packetProvider">The <see cref = "IPacketProvider"/> instance for the new stream.</param>
     /// <returns><see langword="true"/> to process the stream, otherwise <see langword="false"/>.</returns>
-    public delegate bool NewStreamHandler(IPacketProvider packetProvider);
+    internal delegate bool NewStreamHandler(IPacketProvider packetProvider);
     /// <summary>
     /// Provides an interface for a Vorbis logical stream container.
     /// </summary>
-    public interface IContainerReader : IDisposable
+    internal interface IContainerReader : IDisposable
     {
         /// <summary>
         /// Gets or sets the callback to invoke when a new stream is encountered in the container.

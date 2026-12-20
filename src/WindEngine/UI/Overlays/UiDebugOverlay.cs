@@ -56,7 +56,7 @@ namespace WindEngine.UI.Overlays
                 return;
             }
 
-            g.SetColor(color);
+            g.Color = color;
             g.DrawRect(rect);
         }
 
@@ -83,10 +83,10 @@ namespace WindEngine.UI.Overlays
 
         private static void DrawString(DrawingContext g, Font font, string text, int x, int y)
         {
-            g.SetFont(font);
-            g.SetColor(shadowColor);
+            g.Font = font;
+            g.Color = shadowColor;
             g.DrawString(text, x + 1, y + 1);
-            g.SetColor(textColor);
+            g.Color = textColor;
             g.DrawString(text, x, y);
         }
     }

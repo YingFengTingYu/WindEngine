@@ -2,10 +2,29 @@ namespace WindEngine.Resources.Loading;
 
 // Plan and Load run on the owner thread. Only Read may run on a worker.
 // Metadata-only resources omit Read and receive no payload.
-internal sealed record ResourcePreparation(long WorkerBytes, Func<ResourcePayload> Read,
-    Func<ResourceLoadContext, ResourcePayload, object> Load);
+/// <summary>Read may run on a worker when WorkerBytes is positive. Load runs on the owning loop.
+/// Set WorkerBytes to zero for thread-affine sources. A missing Read supplies a null payload.</summary>
+#nullable enable annotations
+public sealed class ResourcePreparation
+{
+    public long WorkerBytes { get; }
+    public Func<ResourcePayload>? Read { get; }
+    public Func<ResourceLoadContext, ResourcePayload?, object> Load { get; }
 
-internal interface IResourcePreparer
+    public ResourcePreparation(long workerBytes, Func<ResourcePayload>? read,
+        Func<ResourceLoadContext, ResourcePayload?, object> load)
+    {
+        if (workerBytes < 0) throw new ArgumentOutOfRangeException(nameof(workerBytes));
+        if (workerBytes > 0 && read == null) throw new ArgumentNullException(nameof(read));
+        WorkerBytes = workerBytes;
+        Read = read;
+        Load = load ?? throw new ArgumentNullException(nameof(load));
+    }
+}
+#nullable restore annotations
+
+/// <summary>Optional companion to IResourceLoader. Plan is called on the owning thread.</summary>
+public interface IResourcePreparer
 {
     ResourcePreparation Plan(IResourcePackage package, ResourceDescriptor descriptor);
 }

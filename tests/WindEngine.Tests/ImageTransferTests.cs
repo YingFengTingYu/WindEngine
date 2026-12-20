@@ -46,7 +46,7 @@ internal static class ImageTransferTests
         // partial upload must not flip or replace the rest of the render target.
         using (var scope = render.BorrowGraphics(target))
         {
-            scope.Graphics.SetColor(Color.White);
+            scope.Graphics.Color = Color.White;
             scope.Graphics.FillRect(0, 0, 8, 1);
         }
         driver.SetImageData(target, new Rect(2, 6, 1, 2), new int[] { unchecked((int)0xff0000ff), unchecked((int)0xffff0000) });

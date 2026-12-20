@@ -7,7 +7,7 @@ namespace NVorbis.Contracts
     /// <summary>
     /// Describes the interface for <see cref = "VorbisReader"/>.
     /// </summary>
-    public interface IVorbisReader : IDisposable
+    internal interface IVorbisReader : IDisposable
     {
         /// <summary>
         /// Raised when a new stream has been encountered in the file or container.

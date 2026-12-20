@@ -19,11 +19,11 @@ public unsafe sealed partial class D3D11GraphicsDriver
         private const uint TypedUnorderedAccessView = 0x02000000;
         private const uint StructuredBufferMiscFlag = 0x40;
         private const uint BufferViewDimension = 1;
-        internal override int ScoreShader(WindFxShader shader)
+        protected internal override int ScoreShader(WindFxShader shader)
             => base.ScoreShader(shader) >= 0 && Direct3DShaders.IsCompute(shader, 0x50) ? 0 : -1;
-        internal override bool IsRenderThread => driver.host.IsRenderThread;
+        protected internal override bool IsRenderThread => driver.host.IsRenderThread;
 
-        internal override bool SupportsStorageImagesCore
+        protected internal override bool SupportsStorageImagesCore
         {
             get
             {
@@ -33,7 +33,7 @@ public unsafe sealed partial class D3D11GraphicsDriver
             }
         }
 
-        internal override DeviceImage CreateStorageImageCore(int width, int height)
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height)
         {
             var texture = driver.CreateTextureResource(width, height, DxgiFormat.FormatR8G8B8A8Unorm, false, false, storage: true);
             driver.ownedTextures.Add(texture);
@@ -57,9 +57,9 @@ public unsafe sealed partial class D3D11GraphicsDriver
             return texture;
         }
 
-        internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
+        protected internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
 
-        internal override (object, Action) CreatePipelineCore(WindFxShader shader)
+        protected internal override (object, Action) CreatePipelineCore(WindFxShader shader)
         {
             if (shader.CodeKind != WindFxShaderCodeKind.Binary)
                 throw new ArgumentException("D3D11 requires DXBC compute bytecode.", nameof(shader));
@@ -93,7 +93,7 @@ public unsafe sealed partial class D3D11GraphicsDriver
             return (native, () => DisposeIfSet(native));
         }
 
-        internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             bool constant = kind == ComputeBufferKind.Constant;
             if ((constant && sizeInBytes > 65536) || (!constant && stride > 2048))
@@ -128,9 +128,9 @@ public unsafe sealed partial class D3D11GraphicsDriver
             }
         }
 
-        internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null, null);
+        protected internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null, null);
 
-        internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             var resource = (BufferResource)buffer.Native;
             driver.Flush();
@@ -138,7 +138,7 @@ public unsafe sealed partial class D3D11GraphicsDriver
                 driver.deviceContext.UpdateSubresource(resource.Buffer, 0, null, bytes, 0, 0);
         }
 
-        internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             var resource = (BufferResource)buffer.Native;
             driver.Flush();
@@ -160,7 +160,7 @@ public unsafe sealed partial class D3D11GraphicsDriver
             }
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             driver.Flush();
             var context = driver.deviceContext;

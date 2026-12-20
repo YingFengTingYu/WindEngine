@@ -5,7 +5,7 @@ namespace NVorbis.Contracts
     /// <summary>
     /// Contains data for parameter change events.
     /// </summary>
-    public class ParameterChangeEventArgs : EventArgs
+    internal class ParameterChangeEventArgs : EventArgs
     {
         /// <summary>
         /// Creates a new instance of <see cref = "ParameterChangeEventArgs"/>.

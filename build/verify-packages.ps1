@@ -29,7 +29,7 @@ Set-Content (Join-Path $core 'Directory.Build.props') '<Project />' -Encoding ut
 Set-Content (Join-Path $core 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
 Set-Content (Join-Path $core 'Core.csproj') @"
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFrameworks>netstandard2.1;net8.0;net10.0</TargetFrameworks></PropertyGroup>
+  <PropertyGroup><TargetFrameworks>netstandard2.1;net8.0;net10.0</TargetFrameworks><DefaultItemExcludes>host/**;obj/**;bin/**</DefaultItemExcludes></PropertyGroup>
   <ItemGroup><PackageReference Include="$($corePackages -join ';')" Version="$Version" /></ItemGroup>
 </Project>
 "@ -Encoding utf8NoBOM
@@ -52,6 +52,7 @@ public static class Drawing
     }
 }
 '@ -Encoding utf8NoBOM
+Copy-Item -LiteralPath (Join-Path $repoRoot 'tests/PackageContracts/Portable.cs') -Destination $core -Force
 dotnet build (Join-Path $core 'Core.csproj') -p:NuGetAudit=false -v:q
 if ($LASTEXITCODE -ne 0) { throw 'Core package build failed.' }
 $targets = (Get-Content (Join-Path $core 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable).targets
@@ -72,6 +73,24 @@ foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
             throw "Missing $catalog for $framework."
         }
     }
+}
+
+# Run exactly the same portable caller against each modern runtime asset.
+$cross = Join-Path $core 'host'
+New-Item -ItemType Directory -Path $cross -Force | Out-Null
+Set-Content (Join-Path $cross 'Host.csproj') @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WindEngine" Version="[$Version]" />
+    <Reference Include="Core" HintPath="../bin/Debug/netstandard2.1/Core.dll" />
+  </ItemGroup>
+</Project>
+"@ -Encoding utf8NoBOM
+Set-Content (Join-Path $cross 'Program.cs') 'Portable.Check();' -Encoding utf8NoBOM
+foreach ($runtime in 'net8.0', 'net10.0') {
+    dotnet run --project (Join-Path $cross 'Host.csproj') -f $runtime -p:NuGetAudit=false
+    if ($LASTEXITCODE -ne 0) { throw "Portable API contract failed on $runtime." }
 }
 
 $project = @"
@@ -300,6 +319,9 @@ sealed class HeadlessHost : IGraphicsDriverHost, IInputSource, IRegistry
     public bool? GetBool(string key) => null;
     public void SetInt(string key, int value) { }
     public int? GetInt(string key) => null;
+    private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
+    public void SetString(string key, string value) => strings[key] = value;
+    public string GetString(string key) => strings.GetValueOrDefault(key);
     public void SetDouble(string key, double value) { }
     public double? GetDouble(string key) => null;
     public nint WindowHandle => 0;

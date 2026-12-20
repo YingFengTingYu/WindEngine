@@ -10,10 +10,10 @@ public unsafe sealed partial class Deko3dGraphicsDriver
     private sealed class DekoComputeDevice(Deko3dGraphicsDriver driver) : ComputeDevice(driver, "deko3d", "dksh", 1,
         new(new(1024, 1024, 64), 1024, new(int.MaxValue, 65535, 65535)))
     {
-        internal override bool IsRenderThread => driver.host.IsRenderThread;
-        internal override bool SupportsStorageImagesCore => true;
+        protected internal override bool IsRenderThread => driver.host.IsRenderThread;
+        protected internal override bool SupportsStorageImagesCore => true;
 
-        internal override DeviceImage CreateStorageImageCore(int width, int height)
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height)
         {
             nint handle = Deko3dNative.CreateStorageImage(width, height);
             if (handle == 0) throw new InvalidOperationException("deko3d could not allocate a storage image.");
@@ -32,9 +32,9 @@ public unsafe sealed partial class Deko3dGraphicsDriver
             return texture;
         }
 
-        internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
+        protected internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
 
-        internal override (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
+        protected internal override (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
         {
             if (shader.CodeKind != WindFxShaderCodeKind.Binary)
                 throw new ArgumentException("deko3d requires DKSH compute bytecode.", nameof(shader));
@@ -55,14 +55,14 @@ public unsafe sealed partial class Deko3dGraphicsDriver
             }
         }
 
-        internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             nint buffer = Deko3dNative.CreateComputeBuffer((uint)sizeInBytes, kind == ComputeBufferKind.Constant ? 1 : 0);
             if (buffer == 0) throw new InvalidOperationException("deko3d could not allocate a compute buffer.");
             return (buffer, () => Deko3dNative.DestroyComputeBuffer(buffer));
         }
 
-        internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
+        protected internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
         {
             var resources = new Deko3dNative.ComputeBinding[bindings.Length];
             for (int i = 0; i < bindings.Length; i++)
@@ -87,7 +87,7 @@ public unsafe sealed partial class Deko3dGraphicsDriver
             _ => throw new NotSupportedException($"Unsupported deko3d compute resource '{kind}'.")
         };
 
-        internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             driver.SubmitPendingDraws();
             fixed (byte* source = data)
@@ -95,7 +95,7 @@ public unsafe sealed partial class Deko3dGraphicsDriver
                     throw new InvalidOperationException("deko3d compute buffer upload failed.");
         }
 
-        internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             driver.SubmitPendingDraws();
             fixed (byte* target = destination.Span)
@@ -104,7 +104,7 @@ public unsafe sealed partial class Deko3dGraphicsDriver
             return ValueTask.CompletedTask;
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             driver.SubmitPendingDraws();
             var resources = (Deko3dNative.ComputeBinding[])bindings.Native;

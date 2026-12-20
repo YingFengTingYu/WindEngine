@@ -5,7 +5,7 @@ namespace NVorbis.Contracts
     /// <summary>
     /// Describes an interface to tag data.
     /// </summary>
-    public interface ITagData
+    internal interface ITagData
     {
         /// <summary>
         /// Gets the full list of tags encountered in the stream.

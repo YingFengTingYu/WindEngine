@@ -353,11 +353,11 @@ namespace WindEngine.UI.Controls
             }
             else
             {
-                g.SetColor(GetFillColor());
+                g.Color = GetFillColor();
                 g.FillRect(bounds.ToRect());
             }
 
-            g.SetColor(IsFocusVisible ? FocusColor : new Color(24, 30, 38, 255));
+            g.Color = IsFocusVisible ? FocusColor : new Color(24, 30, 38, 255);
             g.DrawRect(bounds.ToRect());
             var run = GetTextRun();
             if (run == null)

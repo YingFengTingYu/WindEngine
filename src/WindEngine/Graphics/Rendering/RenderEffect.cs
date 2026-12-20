@@ -72,7 +72,7 @@ namespace WindEngine.Graphics.Rendering
         public RenderTargetBinding Context { get; }
     }
 
-#if NETSTANDARD2_1
+#if !ILBACKPORT
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
 #else
     [InlineArray(Capacity)]
@@ -80,7 +80,7 @@ namespace WindEngine.Graphics.Rendering
     public struct RenderEffectParameterSnapshot
     {
         public const int Capacity = 64;
-#if NETSTANDARD2_1
+#if !ILBACKPORT
         private float element0, element1, element2, element3, element4, element5, element6, element7;
         private float element8, element9, element10, element11, element12, element13, element14, element15;
         private float element16, element17, element18, element19, element20, element21, element22, element23;
@@ -106,7 +106,7 @@ namespace WindEngine.Graphics.Rendering
             }
 
             this = default;
-#if NETSTANDARD2_1
+#if !ILBACKPORT
             source.CopyTo(AsSpan());
 #else
             source.CopyTo(this);

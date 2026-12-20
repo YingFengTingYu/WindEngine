@@ -109,7 +109,7 @@ public sealed class UiExpanderNode : UiStackPanelNode
             first = LocalToAbsolute(first);
             middle = LocalToAbsolute(middle);
             last = LocalToAbsolute(last);
-            g.SetColor(TextColor);
+            g.Color = TextColor;
             g.DrawLine((int)first.X, (int)first.Y, (int)middle.X, (int)middle.Y);
             g.DrawLine((int)middle.X, (int)middle.Y, (int)last.X, (int)last.Y);
         }

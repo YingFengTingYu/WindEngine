@@ -1,4 +1,14 @@
 <Project>
+    <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('WindEngine')) and '$(IsPackable)' != 'false'">
+        <PackageLicenseExpression Condition="'$(PackageLicenseFile)' == ''">MIT</PackageLicenseExpression>
+        <_WindReadme Condition="'$(PackageReadmeFile)' == ''">PackageReadme.md</_WindReadme>
+        <_WindReadme Condition="$(MSBuildProjectName.StartsWith('WindEngine.Animation.Spine'))">SpineReadme.md</_WindReadme>
+        <PackageReadmeFile Condition="'$(_WindReadme)' != ''">README.md</PackageReadmeFile>
+    </PropertyGroup>
+    <ItemGroup Condition="$(MSBuildProjectName.StartsWith('WindEngine')) and '$(IsPackable)' != 'false'">
+        <None Include="$(WindEngineRoot)LICENSE" Pack="true" PackagePath="/" />
+        <None Include="$(WindEngineRoot)build/$(_WindReadme)" Condition="'$(_WindReadme)' != ''" Pack="true" PackagePath="README.md" />
+    </ItemGroup>
     <Import Project="build/Licenses.targets" />
     <Import Project="build/AssetFiles.targets" Condition="'$(WindEngineAssetFilesImported)' != 'true'" />
     <Import Project="src/platforms/WindEngine.Platforms.tvOS/buildTransitive/WindEngine.Platforms.tvOS.targets"

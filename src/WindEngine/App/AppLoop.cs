@@ -1,5 +1,11 @@
 namespace WindEngine.App
 {
+    /// <summary>A host wake failed after work was queued. A posted action can still run. Do not repost it.</summary>
+    public sealed class AppLoopWakeException : InvalidOperationException
+    {
+        internal AppLoopWakeException(Exception cause) : base("Application loop wake failed. Pending posts remain queued.", cause) { }
+    }
+
     /// <summary>
     /// Owns one application's execution thread and continuation queue. The host drives it;
     /// no additional thread, reflection or platform synchronization context is required.
@@ -45,6 +51,7 @@ namespace WindEngine.App
 
         /// <param name="wake">Schedules a future host pump. Must be thread-safe, nonblocking,
         /// and must not execute the pump inline. Serialized with shutdown.</param>
+        /// <param name="maxCallbacksPerPump">Maximum number of queued callbacks to run in one pump.</param>
         public AppLoop(Action wake = null, int maxCallbacksPerPump = 256)
         {
             BclCompat.ThrowIfLessThan(maxCallbacksPerPump, 1);
@@ -308,10 +315,10 @@ namespace WindEngine.App
                 bool owner = CheckAccess();
                 if (owner) notifyingOwner = true;
                 try { callback(); }
-                catch
+                catch (Exception error)
                 {
                     lock (gate) wakePending = false;
-                    throw;
+                    throw new AppLoopWakeException(error);
                 }
                 finally
                 {

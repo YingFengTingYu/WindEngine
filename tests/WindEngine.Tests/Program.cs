@@ -403,6 +403,7 @@ Run("Focused slider narration follows game number formatting", HostFeatureTests.
 Run("System accessibility snapshots protect passwords and reject stale controls", HostFeatureTests.AccessibilityTree);
 Run("System language follows the host independently of game localization", HostFeatureTests.SystemLanguage);
 Run("Device locale selection belongs to project localization, not the editor", HostFeatureTests.ProjectLocaleSelection);
+Run("Public storage, buffer and view ownership contracts", PublicContractTests.Run);
 Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
 Run("System notifications replace pending deadlines and retain activation payloads", () => NotificationTests.Run().GetAwaiter().GetResult());
 Run("System dialogs serialize file requests and preserve exports on failure", () => SystemInteractionTests.RunAsync().GetAwaiter().GetResult());
@@ -1192,7 +1193,7 @@ static void PolygonAllocation()
     using var surface = app.Render.BorrowGraphics();
     DrawingContext graphics = surface.Graphics;
     graphics.SetClipRect(0, 0, 32, 32);
-    graphics.SetColor(Color.White);
+    graphics.Color = Color.White;
     Point[] points = [new(1, 1), new(8, 1), new(4, 4), new(8, 8), new(1, 8)];
     void Draw() => graphics.PolyFill(points, points.Length, false);
     for (int i = 0; i < 512; i++) Draw();
@@ -1214,11 +1215,11 @@ static void FontCultures()
     TrueTypeFont fixedChinese = app.Fonts.Create(20, culture: "zh-CN");
     using DeviceImage surface = driver.CreateRenderTarget(160, 48);
     DrawingContext graphics = surface.GetGraphics(app.Render);
-    graphics.SetColor(Color.White);
+    graphics.Color = Color.White;
     int[] Render(Font selected)
     {
         graphics.Clear(Color.Transparent);
-        graphics.SetFont(selected);
+        graphics.Font = selected;
         graphics.DrawString("骨直令", 2, 35);
         return driver.ReadArgb(surface);
     }

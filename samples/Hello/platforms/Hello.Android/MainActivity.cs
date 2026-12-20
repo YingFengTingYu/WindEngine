@@ -25,8 +25,8 @@ namespace Hello.Android
         protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.Clear(new Color(19, 26, 42));
-            graphics.SetFont(font);
-            graphics.SetColor(Color.White);
+            graphics.Font = font;
+            graphics.Color = Color.White;
             graphics.DrawString("WindEngine · Android · .NET 10", 48, 96);
             graphics.DrawString("Noto：中文 日本語 한글 😀", 48, 160);
         }

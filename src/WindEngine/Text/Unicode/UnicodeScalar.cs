@@ -6,16 +6,15 @@ namespace WindEngine.Text.Unicode
     public static class UnicodeScalar
     {
         /// <summary>Reads one UTF-16 scalar, substituting U+FFFD for an isolated surrogate.</summary>
-        public static Rune DecodeRune(ReadOnlySpan<char> text, out int charsConsumed)
+        public static PortableRune DecodeRune(ReadOnlySpan<char> text, out int charsConsumed)
         {
-            OperationStatus status = Rune.DecodeFromUtf16(text, out Rune aRune, out charsConsumed);
+            OperationStatus status = PortableRune.DecodeFromUtf16(text, out PortableRune aRune, out charsConsumed);
             if (status == OperationStatus.Done)
             {
                 return aRune;
             }
 
-            charsConsumed = 1;
-            return Rune.ReplacementChar;
+            return PortableRune.ReplacementChar;
         }
 
         internal static bool IsBidiControl(int scalar) => scalar is 0x061c or 0x200e or 0x200f

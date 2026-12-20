@@ -98,7 +98,7 @@ internal sealed class GalleryHome : UiPanelNode
             void Line(int x, int y, int a, int b) => g.DrawLine(box.X + x, box.Y + y, box.X + a, box.Y + b);
             void Fill(int x, int y, int w, int h) => g.FillRect(box.X + x, box.Y + y, w, h);
             void Frame(int x, int y, int w, int h) => g.DrawRect(new Rect(box.X + x, box.Y + y, w, h));
-            g.SetColor(tint);
+            g.Color = tint;
             switch (kind)
             {
                 case 0:
@@ -150,19 +150,19 @@ internal sealed class GalleryHome : UiPanelNode
                 triangle[0] = new(ax, ay);
                 triangle[1] = new(bx, by);
                 triangle[2] = new(cx, cy);
-                g.SetColor(new Color(color));
+                g.Color = new Color(color);
                 g.PolyFill(triangle, 3, false);
             }
             for (int i = 0; i < 24; i++)
             {
-                g.SetColor(new Color(24 + i, 51 + 2 * i, 71 + 2 * i));
+                g.Color = new Color(24 + i, 51 + 2 * i, 71 + 2 * i);
                 g.FillRect(x - 360, i * 10, 620, 10);
             }
             Tri(0x142934, x - 360, 0, x - 152, 0, x - 360, 226);
             for (int i = 0; i < 40; i++)
             {
                 int a = x + i * 47 % 386 - 183, b = i * 83 % 134 + 5;
-                g.SetColor(new Color(0x99fff1, 110 + (int)(86 * Math.Sin(i + Time * 2))));
+                g.Color = new Color(0x99fff1, 110 + (int)(86 * Math.Sin(i + Time * 2)));
                 g.FillRect(a, b, i % 5 == 0 ? 3 : 1, 2);
             }
             Tri(0x1b3849, x - 360, 226, x - 224, 130, x - 77, 226);
@@ -175,16 +175,16 @@ internal sealed class GalleryHome : UiPanelNode
             Tri(0x315967, x - 107, 210, x, 142, x - 14, 169);
             for (int i = 0; i < 4; i++)
             {
-                g.SetColor(new Color(0x7affed, 55 - i * 12));
+                g.Color = new Color(0x7affed, 55 - i * 12);
                 g.FillRect(x - 4 - i * 5, y + 15, 8 + i * 10, 143 - y);
             }
-            g.SetColor(Accent);
+            g.Color = Accent;
             g.FillRect(x - 22, 151, 44, 3);
             for (int i = 0; i < 2; i++)
             {
                 double t = (Time * .6 + i * .5) % 1;
                 int r = 28 + (int)(76 * t);
-                g.SetColor(new Color(0x8cfff3, (int)(200 * (1 - t))));
+                g.Color = new Color(0x8cfff3, (int)(200 * (1 - t)));
                 g.DrawLine(x - r, 152, x, 152 - r / 4);
                 g.DrawLine(x, 152 - r / 4, x + r, 152);
                 g.DrawLine(x + r, 152, x, 152 + r / 4);

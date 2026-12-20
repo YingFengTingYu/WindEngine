@@ -170,7 +170,7 @@ void RunChecks(RenderContext context)
         if (state.IsDone) throw new InvalidOperationException("Missing SpineTwoColor GPU pass.");
         for (int i = 0; i < cases.Length; i++)
         {
-            graphics.SetDrawMode(cases[i].Mode);
+            graphics.DrawMode = cases[i].Mode;
             graphics.DrawImage(texture, new Rect(i * cell, 0, cell, cell), new Rect(0, 0, 1, 1));
         }
         graphics.ClearRect(cases.Length * cell, 0, cell, cell);

@@ -7,6 +7,13 @@ namespace WindEngine.Resources
         ResourceRef<T> Get<T>(ResourceId id) where T : class;
     }
 
+    /// <summary>The new view was committed and is now owned by the bindings. Its predecessor failed to retire.</summary>
+    public sealed class ResourceBindingCleanupException : AggregateException
+    {
+        internal ResourceBindingCleanupException(AggregateException failure)
+            : base("Resource bindings were committed but cleanup failed.", failure.InnerExceptions) { }
+    }
+
     /// <summary>Owns one active view and its stable logical handles. Apply only at an application-thread safe point.</summary>
     public sealed class ResourceBindings : IDisposable
     {
@@ -95,7 +102,8 @@ namespace WindEngine.Resources
                 }
 
                 Current = next;
-                Clean(old);
+                try { Clean(old); }
+                catch (AggregateException error) { throw new ResourceBindingCleanupException(error); }
             }
             finally { changing = false; }
         }

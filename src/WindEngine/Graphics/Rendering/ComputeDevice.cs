@@ -27,8 +27,10 @@ public readonly struct ComputeBinding
     }
 
     public string Name { get; }
-    internal ComputeBuffer Buffer { get; }
-    internal DeviceImage Image { get; }
+#nullable enable annotations
+    public ComputeBuffer? Buffer { get; }
+    public DeviceImage? Image { get; }
+#nullable restore annotations
 }
 
 /// <summary>Optional GPU computation on a render context. Use the device and dispose its resources on the render thread.</summary>
@@ -37,7 +39,7 @@ public abstract class ComputeDevice
     private readonly HashSet<ComputeResource> resources = [];
     private bool disposed;
 
-    internal ComputeDevice(IGraphicsDriver driver, string backend, string format, uint apiVersion, ComputeLimits limits)
+    protected ComputeDevice(IGraphicsDriver driver, string backend, string format, uint apiVersion, ComputeLimits limits)
     {
         Driver = driver;
         Backend = backend;
@@ -46,13 +48,13 @@ public abstract class ComputeDevice
         Limits = limits;
     }
 
-    internal IGraphicsDriver Driver { get; }
-    internal string Backend { get; }
-    internal string Format { get; }
-    internal uint ApiVersion { get; }
+    protected internal IGraphicsDriver Driver { get; }
+    protected internal string Backend { get; }
+    protected internal string Format { get; }
+    protected internal uint ApiVersion { get; }
     public ComputeLimits Limits { get; }
 
-    internal virtual int ScoreShader(WindFxShader shader) =>
+    protected internal virtual int ScoreShader(WindFxShader shader) =>
         shader.Backend.Equals(Backend, StringComparison.OrdinalIgnoreCase) &&
         shader.Format.Equals(Format, StringComparison.OrdinalIgnoreCase) ? 0 : -1;
 
@@ -217,6 +219,26 @@ public abstract class ComputeDevice
             throw new ArgumentException($"The type or layout of '{parameter.Name}' does not match the shader.");
     }
 
+    /// <summary>Returns this backend's handle for a live resource on its render thread.</summary>
+    protected object GetNativeResource(ComputeResource resource)
+    {
+        CheckThread();
+        ValidateResource(resource);
+        return resource.Native;
+    }
+
+    protected ReadOnlySpan<WindFxShaderParameter> GetParameters(ComputePipeline pipeline)
+    {
+        ValidateResource(pipeline);
+        return pipeline.Parameters;
+    }
+
+    protected ReadOnlySpan<ComputeBinding> GetResources(ComputeBindings bindings)
+    {
+        ValidateResource(bindings);
+        return bindings.Resources;
+    }
+
     private void ValidateResource(ComputeResource resource)
     {
         BclCompat.ThrowIfNull(resource);
@@ -245,7 +267,7 @@ public abstract class ComputeDevice
         resource.Release();
     }
 
-    internal void DisposeResources()
+    protected internal void DisposeResources()
     {
         foreach (var resource in resources)
             resource.Release();
@@ -253,16 +275,16 @@ public abstract class ComputeDevice
         disposed = true;
     }
 
-    internal abstract bool IsRenderThread { get; }
-    internal abstract bool SupportsStorageImagesCore { get; }
-    internal abstract DeviceImage CreateStorageImageCore(int width, int height);
-    internal abstract void ValidateStorageImage(DeviceImage image);
-    internal abstract (object Native, Action Release) CreatePipelineCore(WindFxShader shader);
-    internal abstract (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride);
-    internal abstract (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings);
-    internal abstract void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data);
-    internal abstract ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination);
-    internal abstract void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z);
+    protected internal abstract bool IsRenderThread { get; }
+    protected internal abstract bool SupportsStorageImagesCore { get; }
+    protected internal abstract DeviceImage CreateStorageImageCore(int width, int height);
+    protected internal abstract void ValidateStorageImage(DeviceImage image);
+    protected internal abstract (object Native, Action Release) CreatePipelineCore(WindFxShader shader);
+    protected internal abstract (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride);
+    protected internal abstract (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings);
+    protected internal abstract void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data);
+    protected internal abstract ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination);
+    protected internal abstract void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z);
 }
 
 public abstract class ComputeResource : IDisposable

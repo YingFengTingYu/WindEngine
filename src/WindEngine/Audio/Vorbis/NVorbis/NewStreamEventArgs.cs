@@ -7,7 +7,7 @@ namespace NVorbis
     /// Event data for when a new logical stream is found in a container.
     /// </summary>
     [Serializable]
-    public class NewStreamEventArgs : EventArgs
+    internal class NewStreamEventArgs : EventArgs
     {
         /// <summary>
         /// Creates a new instance of <see cref = "NewStreamEventArgs"/> with the specified <see cref = "IStreamDecoder"/>.

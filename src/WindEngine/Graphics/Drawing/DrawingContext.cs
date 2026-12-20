@@ -65,20 +65,6 @@ namespace WindEngine.Graphics.Drawing
         public Color Color { get => State.Current.Color; set => State.SetColor(value); }
         public Color EffectiveColorMult => State.EffectiveColor;
 
-        public void SetFont(Font font) => Font = font;
-        public Font GetFont() => Font;
-        public void SetColor(Color color) => Color = color;
-        public Color GetColor() => Color;
-        public void SetDrawMode(DrawMode drawMode) => DrawMode = drawMode;
-        public void SetDrawMode(int drawMode) => DrawMode = (DrawMode)drawMode;
-        public DrawMode GetDrawMode() => DrawMode;
-        public void SetColorizeImages(bool colorizeImages) => ColorizeImages = colorizeImages;
-        public bool GetColorizeImages() => ColorizeImages;
-        public void SetFastStretch(bool fastStretch) => FastStretch = fastStretch;
-        public bool GetFastStretch() => FastStretch;
-        public void SetLinearBlend(bool linear) => LinearBlend = linear;
-        public bool GetLinearBlend() => LinearBlend;
-
         public RenderEffect GetEffect(RenderEffectDefinition definition) => Target.Bind().GetEffect(definition);
         public void Clear(Color color) => Target.Clear(color);
         public void ClearClipRect() => ClippingRectangle = Target.Bounds;

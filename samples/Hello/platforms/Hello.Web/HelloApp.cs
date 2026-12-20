@@ -54,11 +54,11 @@ sealed class HelloApp : Application
     protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(19, 26, 42));
-        graphics.SetFont(this.title);
-        graphics.SetColor(new Color(240, 246, 255));
+        graphics.Font = this.title;
+        graphics.Color = new Color(240, 246, 255);
         graphics.DrawString("WindEngine", 56, 95);
-        graphics.SetFont(this.body);
-        graphics.SetColor(new Color(166, 190, 214));
+        graphics.Font = this.body;
+        graphics.Color = new Color(166, 190, 214);
         graphics.DrawString("独立引擎 · 包内字体 · 浏览器画布", 58, 146);
         graphics.DrawString($".NET 10 / {this.backend} / WebAssembly", 58, 189);
         graphics.DrawString($"F4 · 渲染分辨率 {Render.FrameRenderSize.Width}×{Render.FrameRenderSize.Height}", 58, 225);

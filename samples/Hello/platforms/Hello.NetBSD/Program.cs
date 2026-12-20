@@ -23,7 +23,7 @@ sealed class Hello(AppHostServices services) : Application(services)
     protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(28, 38, 55));
-        graphics.SetColor(new Color(149, 211, 246));
+        graphics.Color = new Color(149, 211, 246);
         graphics.FillRect(80, 100, 480, 200);
     }
 }

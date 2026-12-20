@@ -8,12 +8,14 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 
 - 基础绘制、矩阵贴图与文字、离屏目标、RenderEffect，以及各图形 API 后端；旧 FilterEffect 和内置 Spine 专用绘制已删除。
 - 独立 SHA-256 bundle、类型化资源目录、依赖租约、分页图集和大图、音乐、Localization、生成的实例资源访问类。
-- 独立引擎字体包：Noto Sans CJK 全语言 Regular TTC、Noto Sans Symbols 2、Noto Emoji。默认字重、黑白 Emoji；地区字形共用 TTC，不增加字体文件。
+- 引擎内置 Noto Sans CJK Regular TTC、Noto Color Emoji 和两份 Unifont 回退字体，地区字形共用 TTC。
 - `animation/` 中的 `WindEngine.Animation.Spine` 动画包提供 two-color tint，并使用包内的 RenderEffect。`audio/` 中的可选 [WindEngine.Audio.Tracker](src/audio/WindEngine.Audio.Tracker/README.md) 包支持 MO3、XM、IT、MOD、S3M 和 MTM 音乐。
 - `particles/` 中的可选模块 `WindEngine.Particles.Cocos`：Cocos 3.6 粒子模拟、plist 构建插件和混合模式示例，见[接入说明](docs/Cocos粒子.md)。
 - CoreCLR 打包器、动态构建插件和 MSBuild 增量构建。Windows、Linux、FreeBSD、OpenBSD、NetBSD 和 Haiku 桌面定向发布默认生成 `Game.content`，开发运行保留散包。`windpack stage <资源目录> <安装目录> startup` 仅复制启动内容和依赖，`full` 复制全量。原生端可用 `AssetDelivery.OpenAsync` 选择离线、按需下载或检查目录更新，预取完成后通过 `ResourceManager.MountAssetCatalog` 挂载该快照。有跨包引用时，先打开被引用的包，再通过 `importedPackages` 传入快照。启动和场景预取会同时准备所引用的资源及其依赖。[资源构建与发布开关](docs/资源构建.md)
 
 ## 开始使用
+
+已有项目请先参阅[从 dev.100 升级到 dev.101](docs/升级到dev.101.md)。
 
 第一次接入请从 [WindEngine 开发指南](docs/开发指南.md) 开始。示例从空目录搭建一个可运行的窗口，随后接入资源包和 UI，并说明如何在各平台发布。
 
@@ -76,4 +78,4 @@ Unity 和 Godot 的独立仓库各自维护宿主、示例、着色器和发布�
 - [玩家模组](docs/wiki/玩家模组.md)介绍如何在 NativeAOT 游戏中加载、组合和热换 Lua、JavaScript 与 .NET DLL 模组。[金币小游戏](samples/Hello/examples/Hello.Mod.Game/README.md)
 - [代码约定](docs/代码约定.md)：命名、职责划分、静态状态和线程规则。
 
-各包的第三方声明见[许可证清单](licenses/README.md)，原生工具可按[构建说明](build/native/README.md)从上游源码构建。
+WindEngine 自有代码采用 [MIT 许可](LICENSE)。Spine 运行时保留 [Esoteric Software 的独立许可](src/animation/WindEngine.Animation.Spine/LICENSE)，Spine 构建插件不包含该运行时。各包的第三方声明见[许可证清单](licenses/README.md)，原生工具可按[构建说明](build/native/README.md)从上游源码构建。

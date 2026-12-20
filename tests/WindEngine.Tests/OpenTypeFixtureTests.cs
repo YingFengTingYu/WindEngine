@@ -33,7 +33,7 @@ internal static class OpenTypeFixtureTests
         var resource = FontFixture.Mount(app.Resources, "cff2-overlap", "Cff2OverlapFixture.otf");
         using var surface = driver.CreateRenderTarget(20, 14);
         var canvas = surface.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
 
         // FreeType 2.13.2 with FT_LOAD_NO_HINTING and FT_OUTLINE_OVERLAP, at 16 ppem.
         foreach (int weight in new[] { 400, 650, 900 })
@@ -66,7 +66,7 @@ internal static class OpenTypeFixtureTests
             }
 
             using var font = app.Fonts.Create(resource, new FontFaceRequest(weight), 8);
-            canvas.SetFont(font);
+            canvas.Font = font;
             int overlap = DrawTopEdge(font.LayoutText("A")), control = DrawTopEdge(font.LayoutText("B"));
             if (overlap == 0 || overlap != control)
                 throw new Exception($"Catalog-rendered CFF2 edge at wght={weight} has coverage {overlap} against {control} for the single contour.");
@@ -88,7 +88,7 @@ internal static class OpenTypeFixtureTests
         app.Resources.MountAssetCatalog("variation", "variation.catalog", new LooseAssetStorage(FontFixture.Open));
         using var surface = driver.CreateRenderTarget(200, 100);
         var canvas = surface.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         foreach (var (collection, standalone, index, text) in new[] {
             ("CollectionPaint", "PaintFixture", 1, "AB"), ("CollectionLayout", "VariableLayout", 2, "AA") })
         {
@@ -106,7 +106,7 @@ internal static class OpenTypeFixtureTests
                 int[] Render(TrueTypeFont font)
                 {
                     var layout = font.LayoutText(text);
-                    canvas.Clear(Color.Transparent); canvas.SetFont(font); canvas.DrawText(layout, 2, 2);
+                    canvas.Clear(Color.Transparent); canvas.Font = font; canvas.DrawText(layout, 2, 2);
                     return driver.ReadArgb(surface);
                 }
                 var pixels = Render(actual);
@@ -128,7 +128,7 @@ internal static class OpenTypeFixtureTests
         app.Resources.MountAssetCatalog(package, "point-attachments.catalog", new LooseAssetStorage(OpenAsset));
         using var surface = driver.CreateRenderTarget(240, 135);
         var canvas = surface.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         foreach (var (actualName, weight, expectedName) in new[]
         {
             ("Static", 0, "FlatDefault"), ("Variable", 400, "FlatDefault"), ("Variable", 900, "FlatHeavy")
@@ -182,7 +182,7 @@ internal static class OpenTypeFixtureTests
             if (Math.Abs(layout.Width - 60 * text.Length) > .01f || Math.Abs(font.MeasureTextWidth(text) - layout.Width) > .01f)
                 throw new Exception($"Incorrect imported composite advance for {text}.");
             canvas.Clear(Color.Transparent);
-            canvas.SetFont(font);
+            canvas.Font = font;
             canvas.DrawText(layout, 8, 8);
             return driver.ReadArgb(surface);
         }
@@ -199,7 +199,7 @@ internal static class OpenTypeFixtureTests
         using var font = app.Fonts.Create(asset, 100);
         using var screen = driver.CreateRenderTarget(160, 140);
         var canvas = screen.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         try
         {
             foreach (char letter in "ABCDEF")
@@ -293,8 +293,8 @@ internal static class OpenTypeFixtureTests
         using var font = app.Fonts.Create(reference, 50);
         using var screen = driver.CreateRenderTarget(180, 120);
         var g = screen.GetGraphics(app.Render);
-        g.SetFont(font);
-        g.SetColor(Color.White);
+        g.Font = font;
+        g.Color = Color.White;
         foreach (var (text, width, expectedColor) in new[] { ("☺️", 20, true), ("☺︎", 20, false), ("😀︎", 35, false), ("😀️", 0, true), ("☺️", 20, true) })
         {
             var layout = font.LayoutText(text);
@@ -333,7 +333,7 @@ internal static class OpenTypeFixtureTests
         var fallback = Read("Fallback");
         using var surface = driver.CreateRenderTarget(150, 80);
         var canvas = surface.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         foreach (bool enabled in new[] { true, false })
         {
             var style = new FontStyleDefinition { Font = "Primary", Fallback = ["Fallback"], Features = new() { ["ccmp"] = enabled, ["pres"] = enabled } };
@@ -342,7 +342,7 @@ internal static class OpenTypeFixtureTests
             {
                 var paragraph = font.LayoutText(input);
                 float width = enabled ? 27.5f : fallbackWidth;
-                canvas.SetFont(font);
+                canvas.Font = font;
                 canvas.Clear(Color.Transparent);
                 canvas.DrawText(paragraph, 5, 5);
                 int pixel = driver.ReadArgb(surface).First(p => ((uint)p >> 24) >= 128);
@@ -381,12 +381,12 @@ internal static class OpenTypeFixtureTests
         var fallback = Read("Fallback");
         using var surface = driver.CreateRenderTarget(120, 80);
         var canvas = surface.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         foreach (bool enabled in new[] { true, false })
         {
             var style = new FontStyleDefinition { Font = "Primary", Fallback = ["Fallback"], Features = new() { ["ss01"] = enabled, ["ss02"] = enabled } };
             using var font = new TrueTypeFont(50, 0, style, data, id => id == "Primary" ? primary : fallback);
-            canvas.SetFont(font);
+            canvas.Font = font;
             Check(font.LayoutText("a\ufe0fb"), font.MeasureTextWidth("a\ufe0fb"), 0, 2, enabled ? 30 : 20, enabled ? 0x0000ff : 0xff0000);
             Check(font.LayoutText("\u05d0\ufe0f\u05d1"), font.MeasureTextWidth("\u05d0\ufe0f\u05d1"), 0, 2, enabled ? 30 : 20, enabled ? 0x0000ff : 0xff0000, rtl: true);
             Check(font.LayoutText("ba\ufe0e"), font.MeasureTextWidth("ba\ufe0e"), 1, 3, enabled ? 20 : 25, 0xffffff);
@@ -398,7 +398,7 @@ internal static class OpenTypeFixtureTests
         }
         var rangedStyle = new FontStyleDefinition { Font = "Primary", Fallback = ["Fallback"] };
         using var ranged = new TrueTypeFont(50, 0, rangedStyle, data, id => id == "Primary" ? primary : fallback);
-        canvas.SetFont(ranged);
+        canvas.Font = ranged;
         TextFeatureRange[] enabledOnA = [new("ss01", 1, 2, 1)];
         TextFeatureRange[] enabledOnB = [new("ss01", 1, 4, 1)];
         const string offsetInput = "bba\ufe0fb";
@@ -467,7 +467,7 @@ internal static class OpenTypeFixtureTests
             if (layout.Width != width || font.MeasureTextWidth("AB") != width || layout.GetCaretPosition(new(2)).X != width ||
                 layout.Selection(0, 2).Single().Width != width || tag == "cv02" && font.MeasureTextWidth("A") != 50)
                 throw new Exception($"Feature {tag}={value}: expected advance {width}, got {layout.Width}.");
-            g.SetFont(font); g.SetColor(Color.White); g.Clear(Color.Transparent); g.DrawText(layout, 4, 4);
+            g.Font = font; g.Color = Color.White; g.Clear(Color.Transparent); g.DrawText(layout, 4, 4);
             var pixels = driver.ReadArgb(surface);
             if (!pixels.Any(p => p != 0) || images.TryGetValue(width, out var same) && !pixels.SequenceEqual(same) ||
                 images.Any(pair => pair.Key != width && pair.Value.SequenceEqual(pixels)))
@@ -494,14 +494,14 @@ internal static class OpenTypeFixtureTests
             layout.Selection(1, 4).Single().Width != 150 || font.LayoutText(text, choices).Width != 210 || font.LayoutText(text).Width != 180)
             throw new Exception("Feature-range precedence, UTF-16 offsets or retained geometry.");
         using var target = driver.CreateRenderTarget(260, 120);
-        var g = target.GetGraphics(app.Render); g.SetColor(Color.White);
-        g.SetFont(font); g.DrawText(layout, 0, 0); var pixels = driver.ReadArgb(target);
+        var g = target.GetGraphics(app.Render); g.Color = Color.White;
+        g.Font = font; g.DrawText(layout, 0, 0); var pixels = driver.ReadArgb(target);
         g.Clear(Color.Transparent);
         int x = 0;
         foreach (var (letter, value, width) in new[] { ("A", 0, 50), ("🄰", 2, 70), ("A", 3, 80), ("B", 0, 30) })
         {
             using var single = app.Fonts.Create(asset, new FontFaceRequest { FeatureValues = new Dictionary<string, int> { ["cv01"] = value } }, 100);
-            g.SetFont(single); g.DrawText(single.LayoutText(letter), x, 0); x += width;
+            g.Font = single; g.DrawText(single.LayoutText(letter), x, 0); x += width;
         }
         if (!pixels.Any(p => p != 0) || !pixels.SequenceEqual(driver.ReadArgb(target))) throw new Exception("A scoped retained run painted the wrong alternate.");
         g.PrepareForReuse();
@@ -557,7 +557,7 @@ internal static class OpenTypeFixtureTests
         using var font = app.Fonts.Create(resource, 100);
         using var surface = driver.CreateRenderTarget(140, 130);
         var canvas = surface.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         try
         {
             // HarfBuzz 15.0.0 glyph positions at 1000 units per em, scaled to 100 px.
@@ -645,7 +645,7 @@ internal static class OpenTypeFixtureTests
         using var archive = new ZipArchive(file);
         using var surface = driver.CreateRenderTarget(248, 224);
         var canvas = surface.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         const string pair = "一二", chain = "一二三";
         try
         {
@@ -1019,7 +1019,7 @@ internal static class OpenTypeFixtureTests
         const int left = 16, baseline = 56;
         using var surface = driver.CreateRenderTarget(160, 96);
         var canvas = surface.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         canvas.LinearBlend = true;
         canvas.Clear(Color.Transparent);
 
@@ -1047,7 +1047,7 @@ internal static class OpenTypeFixtureTests
             throw new Exception($"{sample}: the positioned outlines produced no ink.");
 
         canvas.Clear(Color.Transparent);
-        canvas.SetFont(font);
+        canvas.Font = font;
         canvas.DrawString(text, left, baseline);
         CheckPixels("immediate");
 
@@ -1135,7 +1135,7 @@ internal static class OpenTypeFixtureTests
         using var screen = driver.CreateRenderTarget(128, 64);
         var canvas = screen.GetGraphics(app.Render);
         var layout = font.LayoutText("abcde");
-        canvas.SetFont(font); canvas.SetColor(Color.White); canvas.Clear(Color.Transparent);
+        canvas.Font = font; canvas.Color = Color.White; canvas.Clear(Color.Transparent);
         canvas.DrawText(layout, 4, 16);
         bool Channel(int shift) => driver.ReadArgb(screen).Any(p => ((uint)p >> 24) > 220 && ((p >> shift) & 255) > 220 &&
             ((p >> ((shift + 8) % 24)) & 255) < 50 && ((p >> ((shift + 16) % 24)) & 255) < 50);
@@ -1150,8 +1150,8 @@ internal static class OpenTypeFixtureTests
         using var layered = new TrueTypeFont(16, 0, new FontStyleDefinition { Font = "Sbix" }, data, _ => layeredFace);
         int[] Draw(TrueTypeFont selected)
         {
-            canvas.SetFont(selected);
-            canvas.SetColor(new Color(0, 255, 0));
+            canvas.Font = selected;
+            canvas.Color = new Color(0, 255, 0);
             canvas.Clear(Color.Transparent);
             var retained = selected.LayoutText("a");
             if (retained.Width != 16) throw new Exception("The sbix foreground outline must share the bitmap advance.");
@@ -1264,7 +1264,7 @@ internal static class OpenTypeFixtureTests
         var png = Face("png.ttf");
         using var screen = driver.CreateRenderTarget(1024, 112);
         var canvas = screen.GetGraphics(app.Render);
-        canvas.SetColor(Color.White);
+        canvas.Color = Color.White;
         using var cases = new StreamReader(archive.GetEntry("cases.txt").Open());
         while (cases.ReadLine() is { } description)
         {
@@ -1298,7 +1298,7 @@ internal static class OpenTypeFixtureTests
                 throw new Exception($"TIFF layout advance or ink bounds for {description}.");
             int[] Draw(TrueTypeFont font, TextLayout layout)
             {
-                canvas.SetFont(font); canvas.Clear(Color.Transparent);
+                canvas.Font = font; canvas.Clear(Color.Transparent);
                 canvas.DrawText(layout, 6, 24);
                 return driver.ReadArgb(screen);
             }
@@ -1347,10 +1347,10 @@ internal static class OpenTypeFixtureTests
         using var font = app.Fonts.Create(reference, 50);
         using var screen = driver.CreateRenderTarget(100, 100);
         var canvas = screen.GetGraphics(app.Render);
-        canvas.SetFont(font);
+        canvas.Font = font;
         int[] Draw(string text, Color color)
         {
-            canvas.Clear(Color.Transparent); canvas.SetColor(color); canvas.DrawText(font.LayoutText(text), 4, 4);
+            canvas.Clear(Color.Transparent); canvas.Color = color; canvas.DrawText(font.LayoutText(text), 4, 4);
             return driver.ReadArgb(screen);
         }
         var green = new Color(0, 255, 0);
@@ -1439,13 +1439,13 @@ internal static class OpenTypeFixtureTests
         using var colr = FontFrom("twemoji_smiley-glyf_colr_1.ttf");
         using var screen = driver.CreateRenderTarget(90, 90);
         var g = screen.GetGraphics(app.Render);
-        g.SetColor(Color.White);
+        g.Color = Color.White;
         foreach (int scalar in new[] { 0x263a, 0x1f601, 0x1f603, 0x1f604, 0x1f605, 0x1f606, 0x1f607, 0x1f608, 0x1f60a, 0x1f60d, 0x1f60e, 0x1f60f, 0x1f619, 0x1f642, 0x1f970 })
         {
             string text = char.ConvertFromUtf32(scalar);
             int[] Draw(TrueTypeFont font)
             {
-                g.SetFont(font); g.Clear(Color.Transparent); g.DrawText(font.LayoutText(text), 4, 4);
+                g.Font = font; g.Clear(Color.Transparent); g.DrawText(font.LayoutText(text), 4, 4);
                 return driver.ReadArgb(screen);
             }
             int[] expected = Draw(colr), actual = Draw(svg);
@@ -1733,10 +1733,10 @@ internal static class OpenTypeFixtureTests
         using var missing = app.Fonts.Create(resource, new FontFaceRequest { PaletteIndex = 2 }, 40);
         using var screen = driver.CreateRenderTarget(128, 80);
         var g = screen.GetGraphics(app.Render);
-        g.SetColor(Color.White);
+        g.Color = Color.White;
         void Check(TrueTypeFont font, uint expected)
         {
-            g.SetFont(font);
+            g.Font = font;
             var layout = font.LayoutText("ABC");
             if (Math.Abs(layout.Width - 78) > .01f || Math.Abs(font.MeasureTextWidth("ABC") - layout.Width) > .01f ||
                 layout.GetCaretPosition(new(1)).X != 26 || layout.Selection(1, 2).Single().Width != 26 || layout.HitTestCaret(26, 0).Offset != 1)

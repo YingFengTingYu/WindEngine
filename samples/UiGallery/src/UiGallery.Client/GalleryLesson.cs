@@ -218,7 +218,7 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             {
                 var g = scope.Graphics;
                 g.Clear(new Color(16, 24, 38));
-                g.SetColor(Color.White);
+                g.Color = Color.White;
                 g.FillRect(220, 115, 40, 40);
             }
             graphics.DrawImage(target!, 24, 24);

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Description>tvOS application host for WindEngine.</Description>
         <Nullable>annotations</Nullable>
         <TargetFramework>net10.0-tvos</TargetFramework>
         <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>

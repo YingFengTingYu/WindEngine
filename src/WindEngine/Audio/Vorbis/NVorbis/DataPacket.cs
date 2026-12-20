@@ -6,7 +6,7 @@ namespace NVorbis
     /// <summary>
     /// Provides a concrete base implementation of <see cref = "IPacket"/>.
     /// </summary>
-    abstract public class DataPacket : IPacket
+    abstract internal class DataPacket : IPacket
     {
         /// <summary>
         /// Defines flags to apply to the current packet

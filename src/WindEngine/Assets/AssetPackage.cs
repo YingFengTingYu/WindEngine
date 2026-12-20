@@ -17,7 +17,7 @@ public sealed class AssetPackage : IResourcePackage
     private readonly AssetDecodeBuffers buffers = new();
     private readonly ILookup<string, ResourceDescriptor> groups;
     IEnumerable<ResourceDescriptor> IResourcePackage.Group(string name) => groups[name];
-    internal bool WorkerSafe => storage.WorkerSafe;
+    public bool WorkerSafe => storage.WorkerSafe;
     private bool disposed;
     public string Name { get; }
     public IReadOnlyList<ResourceDescriptor> Descriptors { get; }

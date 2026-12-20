@@ -263,7 +263,7 @@ namespace WindEngine.Fonts
             return char.IsSurrogate(character) ? 0 : RuneWidth(new Rune(character));
         }
 
-        public override int RuneWidth(Rune rune)
+        public override int RuneWidth(PortableRune rune)
         {
             return (int)Math.Ceiling(RuneAdvance(rune, null));
         }
@@ -273,12 +273,12 @@ namespace WindEngine.Fonts
             return char.IsSurrogate(current) ? 0 : RuneWidthKern(new Rune(current), previous);
         }
 
-        public override int RuneWidthKern(Rune current, char previous)
+        public override int RuneWidthKern(PortableRune current, char previous)
         {
             return (int)Math.Ceiling(RuneAdvance(current, previous == '\0' || char.IsSurrogate(previous) ? null : new Rune(previous)));
         }
 
-        public override float RuneAdvance(Rune current, Rune? previous)
+        public override float RuneAdvance(PortableRune current, PortableRune? previous)
         {
             EnsureActive();
             if (HasNoAdvance(current)) return 0;

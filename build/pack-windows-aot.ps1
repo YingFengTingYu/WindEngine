@@ -17,9 +17,11 @@ $source = "$repo/tools/WindEngine.Publish"
 $work = [IO.Path]::GetFullPath($WorkingDirectory)
 New-Item -Force -ItemType Directory $work, $OutputDirectory | Out-Null
 $id = "WindEngine.Publish.$Target"
-$spec = [xml]'<package><metadata><id/><version/><authors>WindEngine contributors</authors><description>Windows x64 NativeAOT publishing tools for WindEngine.</description><packageTypes><packageType name="MSBuildSdk"/></packageTypes></metadata><files/></package>'
+$spec = [xml]'<package><metadata><id/><version/><authors>WindEngine contributors</authors><license type="expression">MIT</license><readme>PackageReadme.md</readme><repository type="git" url="https://github.com/YingFengTingYu/WindEngine.git" /><description>Windows x64 NativeAOT publishing tools for WindEngine.</description><packageTypes><packageType name="MSBuildSdk"/></packageTypes></metadata><files/></package>'
 $spec.package.metadata.id = $id
 $spec.package.metadata.version = $Version
+$revision = git -C $repo rev-parse HEAD
+if ($LASTEXITCODE -eq 0) { $spec.package.metadata.repository.SetAttribute('commit', $revision) }
 function Add-File([string]$Path, [string]$Destination) {
     $entry = $spec.CreateElement('file')
     $entry.SetAttribute('src', (Resolve-Path -LiteralPath $Path).Path)
@@ -33,6 +35,8 @@ function Add-Directory([string]$Path, [string]$Destination) {
         Add-File $file.FullName (Join-Path $Destination ([IO.Path]::GetDirectoryName($relative)))
     }
 }
+Add-File "$repo/LICENSE" '.'
+Add-File "$repo/build/PackageReadme.md" '.'
 $arch = ($Target -split '-')[-1]
 $musl = $Target.Contains('-musl-')
 $community = $arch -in @('riscv64','loongarch64')

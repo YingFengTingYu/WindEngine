@@ -21,6 +21,8 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
     private readonly string cache;
     private readonly HttpClient http;
     private readonly Uri remote;
+    // A fallback is specific to this catalog snapshot, never to a logical bundle name.
+    private readonly HashSet<string> useInstalled = new(StringComparer.Ordinal);
     private readonly AssetBundleGraph graph;
     private readonly IReadOnlyDictionary<string, AssetDelivery> imports;
     private readonly SemaphoreSlim[] gates = Enumerable.Range(0, 8).Select(_ => new SemaphoreSlim(1)).ToArray();
@@ -108,7 +110,9 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         LooseAssetStorage.ValidateName(fileName);
         if (fileName == name) return new MemoryStream(catalogBytes, writable:false);
         string path = cache == null ? null : Path.Combine(cache, fileName);
-        if (File.Exists(path)) return LooseAssetStorage.OpenFile(path);
+        bool installed;
+        lock (useInstalled) installed = useInstalled.Contains(fileName);
+        if (!installed && File.Exists(path)) return LooseAssetStorage.OpenFile(path);
         CheckInstallThread();
         return install?.OpenRead(fileName) ?? throw new FileNotFoundException("Prepare the requested bundle first.", fileName);
     }
@@ -129,8 +133,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
                 item.Package.CheckInstallThread();
                 string file = item.Bundle.Hash + ".bundle";
                 string cached = item.Package.cache == null ? null : Path.Combine(item.Package.cache, file);
-                if (File.Exists(cached) && new FileInfo(cached).Length == item.Bundle.Length) continue;
-                installed = item.Package.HasInstalledBundle(file, item.Bundle.Length);
+                installed = item.Package.HasInstalledBundle(file, item.Bundle, cancellation);
                 if (installed && !File.Exists(cached)) continue;
             }
             pending.Add((item.Package, item.Bundle, installed));
@@ -146,10 +149,28 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
             throw new InvalidOperationException("Access this installation from its owning application thread.");
     }
 
-    private bool HasInstalledBundle(string file, long length)
+    private bool HasInstalledBundle(string file, AssetBundleInfo bundle, CancellationToken token)
     {
         using Stream local = TryOpen(install, file);
-        return local?.Length == length;
+        return MatchesBundle(local, bundle, token);
+    }
+
+    private static bool MatchesBundle(Stream input, AssetBundleInfo expected, CancellationToken token)
+    {
+        if (input == null || input.Length != expected.Length) return false;
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(65536);
+        try
+        {
+            int count;
+            while ((count = input.Read(buffer, 0, buffer.Length)) != 0)
+            {
+                token.ThrowIfCancellationRequested();
+                digest.AppendData(buffer, 0, count);
+            }
+            return AssetMetadata.FormatHash(digest.GetHashAndReset()) == expected.Hash;
+        }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
     }
 
     private async ValueTask EnsureAsync(AssetBundleInfo bundle, bool installed, CancellationToken cancellation)
@@ -160,16 +181,24 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         {
             string file = bundle.Hash + ".bundle";
             string path = cache == null ? null : Path.Combine(cache, file);
-            if (File.Exists(path))
+            // Compare only against the hash of the requested snapshot (including imports).
+            // Never modify the installation or retire a different version during repair.
+            bool cached = File.Exists(path);
+            if (cached)
             {
-                // Only verified downloads are published under their final content-addressed name.
-                if (new FileInfo(path).Length == bundle.Length)
+                using var input = LooseAssetStorage.OpenFile(path);
+                if (MatchesBundle(input, bundle, cancellation))
                 {
+                    lock (useInstalled) useInstalled.Remove(file);
                     return;
                 }
-                File.Delete(path);
             }
-            if (installed || WorkerSafe && HasInstalledBundle(file, bundle.Length)) return;
+            if (installed || WorkerSafe && HasInstalledBundle(file, bundle, cancellation))
+            {
+                lock (useInstalled) useInstalled.Add(file);
+                return;
+            }
+            if (cached && http == null) throw new InvalidDataException($"Cached bundle checksum failed: {file}");
             if (http == null) throw new FileNotFoundException("Bundle unavailable offline.", file);
             Directory.CreateDirectory(cache);
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -194,6 +223,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
                     output.Flush(true);
                 }
                 BclCompat.MoveFile(temp, path, true);
+                lock (useInstalled) useInstalled.Remove(file);
             }
             finally { File.Delete(temp); }
         }

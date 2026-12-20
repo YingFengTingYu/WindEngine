@@ -374,9 +374,9 @@ namespace WindEngine.UI.Controls
                 return;
             }
 
-            g.SetColor(!Enabled ? DisabledColor : IsHovered || pressedPointer.HasValue ? HoverColor : FillColor);
+            g.Color = !Enabled ? DisabledColor : IsHovered || pressedPointer.HasValue ? HoverColor : FillColor;
             g.FillRect(boxRect.ToRect());
-            g.SetColor(IsFocusVisible ? FocusColor : BorderColor);
+            g.Color = IsFocusVisible ? FocusColor : BorderColor;
             g.DrawRect(boxRect.ToRect());
             if (IsChecked)
             {
@@ -389,7 +389,7 @@ namespace WindEngine.UI.Controls
             UiPoint left = LocalToAbsolute(new UiPoint(localBoxRect.X + (localBoxRect.Width * 0.24f), localBoxRect.Y + (localBoxRect.Height * 0.52f)));
             UiPoint middle = LocalToAbsolute(new UiPoint(localBoxRect.X + (localBoxRect.Width * 0.42f), localBoxRect.Y + (localBoxRect.Height * 0.72f)));
             UiPoint right = LocalToAbsolute(new UiPoint(localBoxRect.X + (localBoxRect.Width * 0.78f), localBoxRect.Y + (localBoxRect.Height * 0.28f)));
-            g.SetColor(CheckColor);
+            g.Color = CheckColor;
             g.DrawLine((int)left.X, (int)left.Y, (int)middle.X, (int)middle.Y);
             g.DrawLine((int)middle.X, (int)middle.Y, (int)right.X, (int)right.Y);
         }

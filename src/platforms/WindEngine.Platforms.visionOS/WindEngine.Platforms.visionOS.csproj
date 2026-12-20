@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <Import Project="$(WindEngineRoot)build/VisionOS.props" />
     <PropertyGroup>
+        <Description>visionOS application host for WindEngine.</Description>
         <Nullable>annotations</Nullable>
         <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     </PropertyGroup>

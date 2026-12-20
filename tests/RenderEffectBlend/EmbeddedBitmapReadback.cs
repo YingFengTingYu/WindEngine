@@ -48,13 +48,13 @@ internal static class EmbeddedBitmapReadback
             var immediateTint = new Color(73, 255, 168);
             CheckPixels(render(() =>
             {
-                canvas.SetColor(retainedTint);
+                canvas.Color = retainedTint;
                 canvas.DrawText(layout, originX, baseline - layout.Lines[0].Baseline);
             }, background), retainedTint, "retained");
             CheckPixels(render(() =>
             {
-                canvas.SetFont(font);
-                canvas.SetColor(immediateTint);
+                canvas.Font = font;
+                canvas.Color = immediateTint;
                 canvas.DrawStringF(text, originX, baseline);
             }, background), immediateTint, "immediate");
 

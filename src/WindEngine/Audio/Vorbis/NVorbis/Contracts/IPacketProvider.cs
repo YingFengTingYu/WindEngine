@@ -5,11 +5,11 @@ namespace NVorbis.Contracts
     /// </summary>
     /// <param name = "packet">The <see cref = "IPacket"/> to calculate.</param>
     /// <returns>The calculated number of granules.</returns>
-    public delegate int GetPacketGranuleCount(IPacket packet);
+    internal delegate int GetPacketGranuleCount(IPacket packet);
     /// <summary>
     /// Describes an interface for a packet stream reader.
     /// </summary>
-    public interface IPacketProvider
+    internal interface IPacketProvider
     {
         /// <summary>
         /// Gets whether the provider supports seeking.

@@ -174,7 +174,7 @@ internal static class BrowserTextureTests
             driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             using (var offscreen = app.Render.BorrowGraphics(target))
             {
-                offscreen.Graphics.SetFont(font);
+                offscreen.Graphics.Font = font;
                 offscreen.Graphics.DrawString("A", 0, 14);
             }
             using (var screen = app.Render.BorrowGraphics())

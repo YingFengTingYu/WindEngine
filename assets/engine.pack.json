@@ -1,5 +1,6 @@
 {
     "package": "engine",
+    "internalAccess": true,
     "namespace": "WindEngine.Resources",
     "class": "EngineResources",
     "bundles": {

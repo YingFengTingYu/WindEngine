@@ -9,7 +9,7 @@ namespace NVorbis
     /// <summary>
     /// Implements a stream decoder for Vorbis data.
     /// </summary>
-    public sealed class StreamDecoder : IStreamDecoder
+    internal sealed class StreamDecoder : IStreamDecoder
     {
         static internal Func<IFactory> CreateFactory { get; set; } = () => new Factory();
 

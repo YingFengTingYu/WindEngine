@@ -9,7 +9,7 @@ namespace NVorbis
     /// <summary>
     /// Implements an easy to use wrapper around <see cref = "Contracts.IContainerReader"/> and <see cref = "IStreamDecoder"/>.
     /// </summary>
-    public sealed class VorbisReader : IVorbisReader
+    internal sealed class VorbisReader : IVorbisReader
     {
         internal static Func<Stream, bool, Contracts.IContainerReader> CreateContainerReader { get; set; } = (s, cod) => new Ogg.ContainerReader(s, cod);
         internal static Func<Contracts.IPacketProvider, IStreamDecoder> CreateStreamDecoder { get; set; } = pp => new StreamDecoder(pp, new Factory());

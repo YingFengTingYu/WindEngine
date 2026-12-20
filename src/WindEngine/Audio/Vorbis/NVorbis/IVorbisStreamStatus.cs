@@ -6,7 +6,7 @@ namespace NVorbis
     /// Backwards compatibility type
     /// </summary>
     [Obsolete("Moved to NVorbis.Contracts.IStreamStats", true)]
-    public interface IVorbisStreamStatus : Contracts.IStreamStats
+    internal interface IVorbisStreamStatus : Contracts.IStreamStats
     {
         /// <summary>
         /// Gets the calculated latency per page

@@ -65,10 +65,10 @@ namespace WindEngine.Graphics.Drawing
                 }
                 else
                 {
-                    this.graphics.SetColor(new Color(0, 0, 0));
+                    this.graphics.Color = new Color(0, 0, 0);
                     this.graphics.FillRect(x - 1, y - 1, 4, 17);
                     this.graphics.FillRect(x - 1, y - 1, 11, 4);
-                    this.graphics.SetColor(new Color(255, 255, 255));
+                    this.graphics.Color = new Color(255, 255, 255);
                     this.graphics.FillRect(x, y, 2, 14);
                     this.graphics.FillRect(x, y, 8, 2);
                 }

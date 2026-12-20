@@ -28,7 +28,9 @@ public sealed class GameStorage(GameUserData userData, string cacheDirectory, st
 /// <summary>Durable small-file storage. A successful Write publishes the whole value.</summary>
 public abstract class GameUserData
 {
-    public abstract byte[] Read(string name);
+#nullable enable annotations
+    public abstract byte[]? Read(string name);
+#nullable restore annotations
     public abstract void Write(string name, ReadOnlySpan<byte> bytes);
 
     protected static void ValidateName(string name)
@@ -53,7 +55,9 @@ public sealed class DirectoryUserData(string directory) : GameUserData
         catch (IOException) when (File.Exists(destination) || !File.Exists(source)) { }
     }
 
-    public override byte[] Read(string name)
+#nullable enable annotations
+    public override byte[]? Read(string name)
+#nullable restore annotations
     {
         ValidateName(name);
         try { return File.ReadAllBytes(Path.Combine(DirectoryPath, name)); }
@@ -83,7 +87,9 @@ public sealed class DirectoryUserData(string directory) : GameUserData
 /// <summary>Small-file adapter for platforms with a persistent key/value store.</summary>
 public sealed class KeyValueUserData(IRegistry registry) : GameUserData
 {
-    public override byte[] Read(string name)
+#nullable enable annotations
+    public override byte[]? Read(string name)
+#nullable restore annotations
     {
         ValidateName(name);
         return registry.GetString("userdata/" + name) is {} value ? Convert.FromBase64String(value) : null;

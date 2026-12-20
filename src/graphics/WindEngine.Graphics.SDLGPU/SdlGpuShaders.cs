@@ -20,7 +20,7 @@ namespace WindEngine.Graphics.SDLGPU
                 target = source;
                 foreach (var copy in Constants)
                 {
-                    source[copy.Source..(copy.Source + copy.Count)].CopyTo(target[copy.Destination..]);
+                    source.AsReadOnlySpan().Slice(copy.Source, copy.Count).CopyTo(target.AsSpan()[copy.Destination..]);
                 }
             }
         }

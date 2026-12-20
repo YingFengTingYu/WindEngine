@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Video;
 using WindEngine.Assets.Storage;
 using WindEngine.Input;
@@ -17,12 +18,24 @@ namespace WindEngine.App
         IGraphicsDriver Graphics,
         IInputSource Input,
         IRegistry Registry,
-        Action<CursorRequest> SetCursor,
-        ITextInputHandler TextInput = null,
-        IAudioDevice Audio = null,
-        MusicDecoderRegistry MusicDecoders = null,
-        AppLoop Loop = null)
+        Action<CursorRequest> SetCursor)
     {
+        /// <summary>Optional services can also be supplied through the initializer.</summary>
+        public AppHostServices(IGraphicsDriver Graphics, IInputSource Input, IRegistry Registry, Action<CursorRequest> SetCursor,
+            ITextInputHandler? TextInput = null, IAudioDevice? Audio = null, MusicDecoderRegistry? MusicDecoders = null,
+            AppLoop? Loop = null) : this(Graphics, Input, Registry, SetCursor)
+        {
+            this.TextInput = TextInput;
+            this.Audio = Audio;
+            this.MusicDecoders = MusicDecoders;
+            this.Loop = Loop;
+        }
+
+        public ITextInputHandler? TextInput { get; init; }
+        public IAudioDevice? Audio { get; init; }
+        public MusicDecoderRegistry? MusicDecoders { get; init; }
+        public AppLoop? Loop { get; init; }
+
         /// <summary>Runs a game factory on a fresh loop. Reclaims services even when the derived constructor throws.</summary>
         public static Application Create(Func<AppHostServices, Application> factory, AppHostServices host)
         {
@@ -52,18 +65,18 @@ namespace WindEngine.App
         }
 
         public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
-        public Func<Task<IMicrophoneCapture>> OpenMicrophoneAsync { get; init; }
-        public GameStorage Storage { get; init; }
+        public Func<Task<IMicrophoneCapture>>? OpenMicrophoneAsync { get; init; }
+        public GameStorage? Storage { get; init; }
         /// <summary>Optional installation selected by the host. The host keeps it alive until the app is disposed.</summary>
-        public IAssetStorage InstalledAssets { get; init; }
-        public SystemInteraction Interaction { get; init; }
-        public SystemNotifications Notifications { get; init; }
-        public IVideoBackend VideoBackend { get; init; }
+        public IAssetStorage? InstalledAssets { get; init; }
+        public SystemInteraction? Interaction { get; init; }
+        public SystemNotifications? Notifications { get; init; }
+        public IVideoBackend? VideoBackend { get; init; }
         /// <summary>Reads the host's current preferred UI language tag on the application thread.</summary>
-        public Func<string> SystemLanguageProvider { get; init; }
+        public Func<string>? SystemLanguageProvider { get; init; }
 
         // Receives a path relative to the application's packaged assets (using '/' separators).
-        public Func<string, Stream> OpenResourceFile { get; init; }
+        public Func<string, Stream>? OpenResourceFile { get; init; }
 
         /// <summary>Each call may run concurrently and returns an independently positioned read-only stream.</summary>
         public bool ResourceFilesWorkerSafe { get; init; }

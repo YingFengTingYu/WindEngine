@@ -139,7 +139,7 @@ internal sealed class RewardGame(AppHostServices services, string test) : Applic
     protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(Color.Black);
-        graphics.SetColor(Color.White);
+        graphics.Color = Color.White;
         graphics.FillRect(0, 0, Score, 1);
     }
 }

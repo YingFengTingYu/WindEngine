@@ -93,8 +93,8 @@ internal sealed partial class MouseSmoke
             graphics.DrawImage(blackTexture, new Rect(40, 30, 48, 48), new Rect(0, 0, 1, 1));
         }
         graphics.DrawImage(offscreen, 40, 80);
-        graphics.SetColor(Color.White);
-        graphics.SetFont(font);
+        graphics.Color = Color.White;
+        graphics.Font = font;
         graphics.DrawString($"Output {Render.ScreenWidth}x{Render.ScreenHeight}  Frame {Render.FrameRenderSize}", 15, 220);
         if (!captureChecked || stage > Stage.Restored || ++framesInStage < 3) return;
 

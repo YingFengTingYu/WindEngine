@@ -22,8 +22,8 @@ internal static class GraphicsDrawingTests
         g.Clear(Color.Black);
         g.Translate(2, 3);
         g.SetClipRect(2, 1, 12, 12);
-        g.SetColor(new Color(120, 60, 30, 128));
-        g.SetDrawMode(DrawMode.Additive);
+        g.Color = new Color(120, 60, 30, 128);
+        g.DrawMode = DrawMode.Additive;
         g.FillRect(-4, -3, 10, 8);
         var transform = Transform2D.CreateScale(2, 3);
         g.PushTransform(transform);
@@ -32,7 +32,7 @@ internal static class GraphicsDrawingTests
         var matrix = Transform2D.CreateScale(2, 2);
         matrix.M02 = 12;
         matrix.M12 = 11;
-        g.SetLinearBlend(true);
+        g.LinearBlend = true;
         g.BltMatrix(source, ref matrix, new FRect(0, 0, 32, 32), Color.White, DrawMode.Normal, new Rect(0, 0, 4, 4));
         Check(capture.Commands.Count == 4);
         var clear = capture.Commands[0];
@@ -98,7 +98,7 @@ internal static class GraphicsDrawingTests
         using var render = new RenderContext(driver);
         using var scope = render.BorrowGraphics();
         DrawingContext g = scope.Graphics;
-        g.SetColor(new Color(255, 255, 255, 128));
+        g.Color = new Color(255, 255, 255, 128);
 
         foreach (var (width, height) in new[] { (4, 3), (2, 4), (4, 2), (1, 4), (4, 1), (1, 1), (0, 4), (4, 0), (-1, 3), (3, -1) })
         {
@@ -136,7 +136,7 @@ internal static class GraphicsDrawingTests
         using var scope = render.BorrowGraphics();
         DrawingContext g = scope.Graphics;
         g.SetClipRect(4, 2, 22, 26);
-        g.SetColor(new Color(255, 255, 255, 128));
+        g.Color = new Color(255, 255, 255, 128);
         Point[] arrow = [new(16, 0), new(30, 14), new(21, 14), new(21, 30),
             new(11, 30), new(11, 14), new(2, 14), new(16, 0)];
         foreach (bool reverse in new[] { false, true })
@@ -198,7 +198,7 @@ internal static class GraphicsDrawingTests
         g.DrawImageF(sprite, 8.25f, 11.5f);
         g.SetScale(2, 1, 14, 11);
         g.DrawImage(sprite, 14, 11, new Rect(1, 0, 4, 5));
-        g.SetColor(new Color(100, 200, 80, 128));
+        g.Color = new Color(100, 200, 80, 128);
         g.DrawRect(new Rect(0, 17, 23, 4));
         g.DrawLine(-6, 19, 26, 28);
         g.ClearRect(1, 17, 3, 2);
@@ -238,32 +238,32 @@ internal static class GraphicsDrawingTests
         g.Translate(4, 6);
         g.SetScale(2, 3, 5, 8);
         g.SetClipRect(1, 2, 13, 15);
-        g.SetFont(font);
-        g.SetDrawMode(DrawMode.Screen);
-        g.SetColorizeImages(true);
-        g.SetFastStretch(true);
-        g.SetLinearBlend(true);
+        g.Font = font;
+        g.DrawMode = DrawMode.Screen;
+        g.ColorizeImages = true;
+        g.FastStretch = true;
+        g.LinearBlend = true;
         g.WriteColoredString = false;
-        g.SetColor(new Color(140, 180, 60, 240));
+        g.Color = new Color(140, 180, 60, 240);
         g.PushColorMult();
-        g.SetColor(new Color(128, 255, 0, 128));
+        g.Color = new Color(128, 255, 0, 128);
         Color expected = new(70, 180, 0, 120);
         g.PushState();
         g.PopColorMult();
-        g.SetColor(Color.Black);
+        g.Color = Color.Black;
         g.PushColorMult();
-        g.SetFont(null);
-        g.SetDrawMode(DrawMode.Multiply);
+        g.Font = null;
+        g.DrawMode = DrawMode.Multiply;
         g.Translate(10, 10);
         g.SetScale(1, 1, 0, 0);
         g.ClearClipRect();
-        g.SetFastStretch(false);
-        g.SetLinearBlend(false);
-        g.SetColorizeImages(false);
+        g.FastStretch = false;
+        g.LinearBlend = false;
+        g.ColorizeImages = false;
         g.WriteColoredString = true;
         g.PushState();
         g.PopColorMult();
-        g.SetColor(Color.White);
+        g.Color = Color.White;
         g.PopState();
         Check(g.EffectiveColorMult == Color.Black && g.TransX == 14 && g.Font == null);
         g.PopState();
@@ -271,7 +271,7 @@ internal static class GraphicsDrawingTests
         Check(g.TransX == 4 && g.TransY == 6 && g.ScaleX == 2 && g.ScaleY == 3);
         Check(g.ScaleOrigX == 9 && g.ScaleOrigY == 14 && g.ClippingRectangle.Equals(new FRect(5, 8, 13, 15)));
         Check(g.FastStretch && g.LinearBlend && g.ColorizeImages && !g.WriteColoredString);
-        g.SetColor(Color.White);
+        g.Color = Color.White;
         Check(g.EffectiveColorMult == new Color(140, 180, 60, 240));
     }
 
@@ -319,15 +319,15 @@ internal static class GraphicsDrawingTests
         using var font = new ProbeFont();
         using var target = render.CreateSceneRenderTarget(8, 8);
         DrawingContext g = render.CreateGraphics(target);
-        g.SetFont(font);
-        g.SetColor(Color.Black);
+        g.Font = font;
+        g.Color = Color.Black;
         g.PushColorMult();
         g.PushState();
         g.PrepareForReuse();
         DrawingContext next = render.CreateGraphics();
         Check(ReferenceEquals(g, next) && next.Font == null);
         Check(next.DestImage == render.WhiteImage && next.Targets.IsScreen && next.EffectiveColorMult == Color.White);
-        next.SetFont(font);
+        next.Font = font;
         next.Reset();
         Check(next.Font == null);
         next.PrepareForReuse();
@@ -369,10 +369,10 @@ internal static class GraphicsDrawingTests
         DrawingContext parent = render.CreateGraphics(target);
         parent.Translate(1, 2);
         parent.SetClipRect(0, 0, 3, 3);
-        parent.SetFont(font);
-        parent.SetColor(Color.Black);
+        parent.Font = font;
+        parent.Color = Color.Black;
         parent.PushColorMult();
-        parent.SetColor(Color.White);
+        parent.Color = Color.White;
         parent.Clear(Color.Transparent);
         using (var screen = render.BorrowGraphics())
         {
@@ -390,7 +390,7 @@ internal static class GraphicsDrawingTests
                 Check(render.TransformStack.Count == 1);
                 g.PushTransform(Transform2D.CreateScale(2, 3));
                 g.PushState();
-                g.SetFont(null);
+                g.Font = null;
                 g.Translate(8, 0);
                 throw new DrawFailure();
             }
@@ -455,9 +455,9 @@ internal static class GraphicsDrawingTests
         using var scope = render.BorrowGraphics();
         using var font = new ProbeFont { Height = 6, Ascent = 5 };
         DrawingContext g = scope.Graphics;
-        g.SetFont(font);
+        g.Font = font;
         Color original = new(17, 34, 51, 100);
-        g.SetColor(original);
+        g.Color = original;
         Check(g.WriteString("xxA^^^ff0000^Bzz", 0, 0, drawString: false, offset: 2, length: 12) == 9);
         Check(g.Color == original);
         int width = 0, tail = 0, lines = 0;

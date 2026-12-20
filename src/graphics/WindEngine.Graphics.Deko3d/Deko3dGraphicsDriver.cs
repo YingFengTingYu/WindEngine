@@ -866,7 +866,7 @@ namespace WindEngine.Graphics.Deko3d
             constants.Clear();
             if (command.RenderEffectPass != null)
             {
-                ReadOnlySpan<float> snapshot = this.renderEffectParameterSnapshots[command.RenderEffectParameterSnapshotIndex];
+                ReadOnlySpan<float> snapshot = this.renderEffectParameterSnapshots[command.RenderEffectParameterSnapshotIndex].AsReadOnlySpan();
                 snapshot.CopyTo(constants);
             }
             else

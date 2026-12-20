@@ -13,9 +13,9 @@ internal sealed partial record GraphicsLab
         Example(nameof(DrawingContext.DrawRect), "矩形宽度", (g, frame) =>
         {
             var rectangle = frame.Centered(40 + (int)(frame.Amount * 310), 92);
-            g.SetColor(new Color(42, 96, 91));
+            g.Color = new Color(42, 96, 91);
             g.FillRect(rectangle);
-            g.SetColor(Gold);
+            g.Color = Gold;
             g.DrawRect(rectangle);
         }),
         Example(nameof(DrawingContext.DrawLine), "终点高度", (g, frame) =>

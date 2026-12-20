@@ -17,6 +17,7 @@ public sealed class ResourceRef<T>
     public ResourceId Id => Entry.Descriptor.Id;
     public string Group => Entry.Descriptor.Group;
     public string Bundle => Entry.Descriptor.Bundle;
+    /// <summary>Borrowed until the last lease is released. Retain a lease when storing the asset.</summary>
     public T Value => Manager.Value<T>(Entry);
 
     public ResourceLease<T> Load() => Manager.Load(this);

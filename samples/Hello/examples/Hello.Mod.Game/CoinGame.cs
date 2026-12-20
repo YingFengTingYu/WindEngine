@@ -61,7 +61,7 @@ namespace Hello.Mod.Game
         protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.Clear(Background);
-            graphics.SetColor(Ink);
+            graphics.Color = Ink;
             graphics.FillRect(BarX, BarY, Math.Clamp(LastAward, 0, BarWidth), 4);
         }
 

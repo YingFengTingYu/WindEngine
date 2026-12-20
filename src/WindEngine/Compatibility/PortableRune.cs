@@ -1,5 +1,6 @@
 #if NETSTANDARD2_1
 global using Rune = WindEngine.Text.Unicode.PortableRune;
+#endif
 
 using System.Buffers;
 using System.Collections;
@@ -7,7 +8,7 @@ using System.Globalization;
 
 namespace WindEngine.Text.Unicode
 {
-    /// <summary>A validated Unicode scalar value on targets without System.Text.Rune.</summary>
+    /// <summary>A validated Unicode scalar value with a stable representation across all target frameworks.</summary>
     public readonly struct PortableRune : IEquatable<PortableRune>
     {
         public int Value { get; }
@@ -20,6 +21,11 @@ namespace WindEngine.Text.Unicode
             if (!IsValid(value)) throw new ArgumentOutOfRangeException(nameof(value));
             Value = value;
         }
+
+#if !NETSTANDARD2_1
+        public static implicit operator PortableRune(System.Text.Rune rune) => new(rune.Value);
+        public static implicit operator System.Text.Rune(PortableRune rune) => new(rune.Value);
+#endif
 
         public static bool IsValid(int value) => (uint)value <= 0x10FFFF && (value < 0xD800 || value > 0xDFFF);
 
@@ -77,6 +83,11 @@ namespace WindEngine.Text.Unicode
         public static bool operator !=(PortableRune a, PortableRune b) => !a.Equals(b);
     }
 
+}
+
+#if NETSTANDARD2_1
+namespace WindEngine.Text.Unicode
+{
     internal struct PortableRuneEnumerator : IEnumerable<PortableRune>, IEnumerator<PortableRune>
     {
         private readonly string text;

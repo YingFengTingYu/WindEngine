@@ -99,7 +99,7 @@ internal static class AppLoopTests
 
             wakes++;
         });
-        Throws<InvalidOperationException>(() => loop.Post(() => calls.Add(7)));
+        Throws<AppLoopWakeException>(() => loop.Post(() => calls.Add(7)));
         failWake = false;
         loop.Post(() => calls.Add(8));
         loop.Pump();

@@ -8,19 +8,19 @@ namespace WindEngine.Graphics.SDLGPU
     internal sealed unsafe class SdlGpuComputeDevice(SdlGpuGraphicsDriver driver)
         : ComputeDevice(driver, "sdlgpu", driver.Shaders.FormatName, 100, new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))
     {
-        internal override int ScoreShader(WindFxShader shader)
+        protected internal override int ScoreShader(WindFxShader shader)
         {
             if (driver.Shaders.Matches(shader)) return 1;
             return shader.Backend.Equals("vulkan", StringComparison.OrdinalIgnoreCase) && shader.CodeKind == WindFxShaderCodeKind.Binary &&
                 shader.Format.Equals("spirv", StringComparison.OrdinalIgnoreCase) ? 0 : -1;
         }
 
-        internal override bool IsRenderThread => driver.IsRenderThread;
-        internal override bool SupportsStorageImagesCore => SDL_GPUTextureSupportsFormat(driver.Device,
+        protected internal override bool IsRenderThread => driver.IsRenderThread;
+        protected internal override bool SupportsStorageImagesCore => SDL_GPUTextureSupportsFormat(driver.Device,
             SdlGpuGraphicsDriver.ColorFormat, SDL_GPUTextureType.SDL_GPU_TEXTURETYPE_2D, SdlGpuGraphicsDriver.StorageUsage);
-        internal override DeviceImage CreateStorageImageCore(int width, int height) => driver.Allocate(width, height, storage: true);
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height) => driver.Allocate(width, height, storage: true);
 
-        internal override void ValidateStorageImage(DeviceImage image)
+        protected internal override void ValidateStorageImage(DeviceImage image)
         {
             if (image is not SdlGpuImage { Storage: true } || image.HasLock)
             {
@@ -28,7 +28,7 @@ namespace WindEngine.Graphics.SDLGPU
             }
         }
 
-        internal override (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
+        protected internal override (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
         {
             // SDL sets 0/1/2 hold read-only, writable and uniform resources respectively.
             // Writable textures precede writable buffers even if reflection lists them later.
@@ -65,7 +65,7 @@ namespace WindEngine.Graphics.SDLGPU
             return ((nint)pipeline, () => SDL_ReleaseGPUComputePipeline(driver.Device, pipeline));
         }
 
-        internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             if (kind == ComputeBufferKind.Constant)
             {
@@ -81,10 +81,10 @@ namespace WindEngine.Graphics.SDLGPU
             return ((nint)buffer, () => SDL_ReleaseGPUBuffer(driver.Device, buffer));
         }
 
-        internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
+        protected internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
             => (null, null);
 
-        internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             if (buffer.Native is byte[] constants)
             {
@@ -96,7 +96,7 @@ namespace WindEngine.Graphics.SDLGPU
             }
         }
 
-        internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             if (buffer.Native is byte[] constants)
             {
@@ -110,7 +110,7 @@ namespace WindEngine.Graphics.SDLGPU
             return ValueTask.CompletedTask;
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             driver.FlushDraws();
             SDL_GPUBuffer** inputs = stackalloc SDL_GPUBuffer*[8];

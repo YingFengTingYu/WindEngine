@@ -72,13 +72,13 @@ namespace WindEngine.UI.Containers
 
             if (FillColor.Alpha > 0)
             {
-                g.SetColor(FillColor);
+                g.Color = FillColor;
                 g.FillRect(bounds);
             }
 
             if (DrawBorder && BorderColor.Alpha > 0)
             {
-                g.SetColor(BorderColor);
+                g.Color = BorderColor;
                 g.DrawRect(bounds);
             }
         }

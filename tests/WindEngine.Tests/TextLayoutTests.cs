@@ -119,7 +119,7 @@ internal static class TextLayoutTests
         var cases = new[] { ("a\u200bb", "ab"), ("一\u200b二三", "一二三"), ("一\u2060二三", "一二三") };
         try
         {
-            graphics.SetColor(Color.White);
+            graphics.Color = Color.White;
             foreach (var (text, visible) in cases)
             foreach (int tracking in new[] { 0, 2 })
             {
@@ -284,7 +284,7 @@ internal static class TextLayoutTests
         Check(font.GetWordWrappedSubStrings(paragraph, new Rect(0, 0, width, 10)).Strings.SequenceEqual(layout.Lines.Select(row => row.Text)), "Legacy wrapping must agree.");
         using var surface = driver.CreateRenderTarget(200, 100);
         var g = surface.GetGraphics(app.Render);
-        g.SetFont(font);
+        g.Font = font;
         int maxWidth = 0, tail = 0, breaks = 0;
         g.WriteWordWrapped(new(0, 0, width, 100), "^FF0000^" + paragraph, -1, -1, ref maxWidth, -1, ref tail, ref breaks, false);
         Check(breaks + 1 == layout.Lines.Count && maxWidth == (int)Math.Ceiling(layout.Width), "Color tags and DrawingContext metrics.");
@@ -325,7 +325,7 @@ internal static class TextLayoutTests
         Check(Math.Abs(twoLines.Height - scaled.StringHeight("甲\n乙")) < 1f
             && twoLines.Lines[1].Baseline - twoLines.Lines[0].Baseline >= scaled.GetHeight() * 1.9f,
             "Scaled line boxes and baselines must follow the measured text.");
-        g.SetFont(scaled);
+        g.Font = scaled;
         foreach (float scale in new[] { 1f, 1.375f, 2f })
         {
             scaled.ScaleY = scale;
@@ -341,7 +341,7 @@ internal static class TextLayoutTests
                 && measuredHeight == (int)Math.Ceiling(saved.Height) && measuredWidth == (int)Math.Ceiling(saved.Width)
                 && ReferenceEquals(saved, scaled.LayoutText("甲", 190)), "Wrapped graphics must use the retained baseline and row metrics.");
         }
-        g.SetFont(font);
+        g.Font = font;
         foreach (int scalar in new[] { 0x034f, 0x200b, 0x2060, 0xfeff, 0x2028, 0x2029, 0x85 })
         {
             var rune = new System.Text.Rune(scalar);
@@ -384,7 +384,7 @@ internal static class TextLayoutTests
         scaled.LayoutCachingEnabled = false;
         scaled.ScaleY = 1;
         var retained = scaled.LayoutText("A\tאב👩‍💻\nxy", 155, alignment: TextAlignment.Center);
-        g.SetColor(Color.White);
+        g.Color = Color.White;
         g.Clear(Color.Transparent);
         g.DrawText(retained, 2, 2);
         int[] referencePixels = driver.ReadArgb(pixels);
@@ -436,7 +436,7 @@ internal static class TextLayoutTests
         int[] DrawAlpha(string marked, bool wrapped = true, int lineWidth = 150)
         {
             g.Clear(Color.Transparent);
-            g.SetColor(Color.White);
+            g.Color = Color.White;
             int measured = 0, last = 0, count = 0;
             if (wrapped) g.WriteWordWrapped(new(0, 0, lineWidth, 80), marked, -1, -1, ref measured, -1, ref last, ref count, true);
             else g.DrawStringColor(marked, 0, font.GetAscent() - font.GetAscentPadding());
@@ -511,7 +511,7 @@ internal static class TextLayoutTests
                         "Adjusted grapheme advances and hit geometry diverged for " + sample);
                 }
                 g.Clear(Color.Transparent);
-                g.SetColor(Color.White);
+                g.Color = Color.White;
                 g.DrawStringF("HH", 5, 44);
                 var adjusted = driver.ReadArgb(pixels);
                 g.Clear(Color.Transparent);
@@ -938,7 +938,7 @@ internal static class TextLayoutTests
             int[] Draw(TextLayout layout)
             {
                 g.Clear(Color.Transparent);
-                g.SetColor(Color.White);
+                g.Color = Color.White;
                 g.DrawText(layout, 4, 4);
                 return driver.ReadArgb(surface);
             }
@@ -967,7 +967,7 @@ internal static class TextLayoutTests
             using var shared = new SharedFont();
             foreach (BarFont font in new BarFont[] { fields, shared })
             {
-                g.SetFont(font);
+                g.Font = font;
                 var old = font.LayoutText("AB");
                 var before = Draw(old);
                 font.Advance = 15;
@@ -1159,7 +1159,7 @@ internal static class TextLayoutTests
                         throw new Exception($"The justified row at {width} retained '{row.Text}' at width {row.Width}.");
 
                     graphics.Clear(Color.Transparent);
-                    graphics.SetColor(Color.White);
+                    graphics.Color = Color.White;
                     graphics.DrawText(justified, x, 0);
                     var actual = driver.ReadArgb(image);
                     graphics.Clear(Color.Transparent);
@@ -1205,7 +1205,7 @@ internal static class TextLayoutTests
             int[] Draw(TextLayout layout)
             {
                 graphics.Clear(Color.Transparent);
-                graphics.SetColor(Color.White);
+                graphics.Color = Color.White;
                 graphics.DrawText(layout, 3, 0);
                 return driver.ReadArgb(surface);
             }
@@ -1213,7 +1213,7 @@ internal static class TextLayoutTests
             int[] DrawColumn(VerticalTextLayout layout)
             {
                 graphics.Clear(Color.Transparent);
-                graphics.SetColor(Color.White);
+                graphics.Color = Color.White;
                 graphics.DrawText(layout, 3, 0);
                 return driver.ReadArgb(surface);
             }
@@ -1391,8 +1391,8 @@ internal static class TextLayoutTests
         var g = surface.GetGraphics(app.Render);
         try
         {
-            g.SetFont(font);
-            g.SetColor(Color.Transparent);
+            g.Font = font;
+            g.Color = Color.Transparent;
             g.DrawString("\U00018E00", 10, 36);
             _ = font.StringHeight("\U00018E00");
             if (driver.ReadArgb(surface).Any(pixel => pixel != 0) || app.Fonts.LoadedDefaultFontCount != 1)
@@ -1409,7 +1409,7 @@ internal static class TextLayoutTests
             if (!ReferenceEquals(natural, font.LayoutText(mixed)))
                 throw new Exception("Scalar metrics must preserve the cached natural block.");
 
-            g.SetColor(Color.White);
+            g.Color = Color.White;
             g.DrawString(mixed, 10, 36);
             var rawPixels = driver.ReadArgb(surface);
             g.Clear(Color.Transparent);
@@ -1466,7 +1466,7 @@ internal static class TextLayoutTests
                 throw new Exception("The bounds of every layer must use the line spacing of the layout layer.");
 
             g.Clear(Color.Transparent);
-            g.SetFont(layered);
+            g.Font = layered;
             const int x = 12, baseline = 98;
             bounds.Offset(x, baseline);
             g.DrawString(lines, x, baseline);

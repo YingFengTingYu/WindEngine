@@ -94,8 +94,8 @@ internal sealed class ParticleApp(AppHostServices services, string catalog, int 
     protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         demo.Draw(graphics);
-        graphics.SetFont(font);
-        graphics.SetColor(Color.White);
+        graphics.Font = font;
+        graphics.Color = Color.White;
         graphics.DrawString($"Cocos 3.6 / {ParticleDemo.Names[demo.Selected]} / {demo.Current.Count} particles", 24, 36);
         graphics.DrawString("Original plist + PNG · cycles every 6 seconds", 24, 66);
         if (frameLimit > 0 && ++frames >= frameLimit) { RequestExit(); }

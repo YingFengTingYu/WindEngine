@@ -29,12 +29,12 @@ public unsafe sealed partial class D3D12GraphicsDriver
     private sealed class D3D12ComputeDevice(D3D12GraphicsDriver driver, bool storageImages) : ComputeDevice(driver, "d3d12", "dxil", 1200,
         new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))
     {
-        internal override int ScoreShader(WindFxShader shader)
+        protected internal override int ScoreShader(WindFxShader shader)
             => base.ScoreShader(shader) >= 0 ? Direct3DShaders.ScoreD3D12(shader, driver.ShaderModel) : -1;
-        internal override bool IsRenderThread => driver.host.IsRenderThread;
-        internal override bool SupportsStorageImagesCore => storageImages;
+        protected internal override bool IsRenderThread => driver.host.IsRenderThread;
+        protected internal override bool SupportsStorageImagesCore => storageImages;
 
-        internal override DeviceImage CreateStorageImageCore(int width, int height)
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height)
         {
             if (width > 16384 || height > 16384)
                 throw new ArgumentOutOfRangeException(nameof(width), "Storage image exceeds the D3D12 texture dimensions.");
@@ -54,9 +54,9 @@ public unsafe sealed partial class D3D12GraphicsDriver
             return texture;
         }
 
-        internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
+        protected internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
 
-        internal override (object, Action) CreatePipelineCore(WindFxShader shader)
+        protected internal override (object, Action) CreatePipelineCore(WindFxShader shader)
         {
             if (shader.CodeKind != WindFxShaderCodeKind.Binary)
                 throw new ArgumentException("D3D12 requires DXIL compute bytecode.", nameof(shader));
@@ -117,7 +117,7 @@ public unsafe sealed partial class D3D12GraphicsDriver
             _ => throw new NotSupportedException($"Unsupported D3D12 compute binding '{type}'.")
         };
 
-        internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             if ((kind == ComputeBufferKind.Constant && sizeInBytes > 65536) || stride > 2048)
                 throw new ArgumentOutOfRangeException(nameof(sizeInBytes), "The buffer layout exceeds D3D12 limits.");
@@ -127,7 +127,7 @@ public unsafe sealed partial class D3D12GraphicsDriver
             return (new BufferResource(resource), () => driver.DeferResourceRelease(resource));
         }
 
-        internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null, null);
+        protected internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null, null);
 
         private void BeginCommands()
         {
@@ -157,7 +157,7 @@ public unsafe sealed partial class D3D12GraphicsDriver
             buffer.State = state;
         }
 
-        internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             var native = (BufferResource)buffer.Native;
             BeginCommands();
@@ -174,7 +174,7 @@ public unsafe sealed partial class D3D12GraphicsDriver
             finally { driver.DeferResourceRelease(upload); }
         }
 
-        internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             var native = (BufferResource)buffer.Native;
             BeginCommands();
@@ -193,7 +193,7 @@ public unsafe sealed partial class D3D12GraphicsDriver
             finally { driver.DeferResourceRelease(readback); }
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             BeginCommands();
             var pipeline = (PipelineResource)bindings.Pipeline.Native;

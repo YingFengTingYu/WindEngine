@@ -9,7 +9,7 @@ namespace NVorbis.Ogg
     /// <summary>
     /// Implements <see cref = "Contracts.IContainerReader"/> for Ogg format files for low memory cost.
     /// </summary>
-    public sealed class ContainerReader : Contracts.IContainerReader
+    internal sealed class ContainerReader : Contracts.IContainerReader
     {
         internal static Func<Stream, bool, Func<Contracts.IPacketProvider, bool>, IPageReader> CreatePageReader { get; set; } = (s, cod, cb) => new PageReader(s, cod, cb);
         internal static Func<Stream, bool, Func<Contracts.IPacketProvider, bool>, IPageReader> CreateForwardOnlyPageReader { get; set; } = (s, cod, cb) => new ForwardOnlyPageReader(s, cod, cb);

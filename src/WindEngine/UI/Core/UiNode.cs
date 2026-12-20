@@ -472,7 +472,7 @@ namespace WindEngine.UI.Core
             DrawChildren(g);
             if (IsDropTarget && DragDrop is { } behavior)
             {
-                g.SetColor(behavior.HighlightColor);
+                g.Color = behavior.HighlightColor;
                 g.DrawRect(GetAbsoluteBounds().ToRect());
             }
         }
@@ -838,8 +838,8 @@ namespace WindEngine.UI.Core
             UiTransform transform = GetAbsoluteTransform();
             if (run == null || transform.ScaleX <= 0 || transform.ScaleY <= 0) return;
             UiPoint screen = transform.TransformPoint(localBaseline);
-            g.SetFont(run.Font);
-            g.SetColor(color);
+            g.Font = run.Font;
+            g.Color = color;
             g.DrawPreparedRun(run, screen.X, screen.Y, transform.ScaleX * horizontalScale, transform.ScaleY * verticalScale, layer);
         }
 

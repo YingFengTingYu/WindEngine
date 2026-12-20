@@ -124,8 +124,8 @@ internal sealed partial class GalleryDemos
 
             DrawTarget(target, g =>
             {
-                g.SetColor(GraphicsLabFrame.Mint);
-                g.SetFont(frame.Font);
+                g.Color = GraphicsLabFrame.Mint;
+                g.Font = frame.Font;
                 example.Draw(g, frame with { Amount = (float)(change.Value / 100) });
             });
             dirty = false;
@@ -211,8 +211,8 @@ internal sealed partial class GalleryDemos
         SetCanvas(area, (g, bounds) =>
         {
             FirstGame.Draw(g, bounds.X, bounds.Y, bounds.Width, bounds.Height, position);
-            g.SetColor(Color.White);
-            g.SetFont(smallFont);
+            g.Color = Color.White;
+            g.Font = smallFont;
             g.DrawString($"位置 {position:0.00}    /    逻辑横坐标 {position * bounds.Width:0}", bounds.X + 14, bounds.Y + 28);
         });
         Footer(area, "向左", () => { position = PlayerMotion.Move(position, -1, .14); Report("输入", "向左"); },
@@ -226,19 +226,19 @@ internal sealed partial class GalleryDemos
         SetCanvas(area, (g, bounds) =>
         {
             int x = bounds.X + bounds.Width / 2, y = bounds.Y + bounds.Height / 2;
-            g.SetColor(stageColor);
+            g.Color = stageColor;
             g.FillRect(bounds.X, bounds.Y, bounds.Width, bounds.Height);
-            g.SetColor(new Color(34, 57, 77));
+            g.Color = new Color(34, 57, 77);
             g.DrawLine(bounds.X + 12, y, bounds.X + bounds.Width - 12, y);
             g.DrawLine(x, bounds.Y + 12, x, bounds.Y + bounds.Height - 12);
-            g.SetColor(new Color(88, 155, 163));
+            g.Color = new Color(88, 155, 163);
             g.DrawRect(new Rect(x - 64, y - 64, 128, 128));
             var transform = Transform2D.Identity;
             transform.Scale(.53f, .53f);
             transform.RotateDeg((float)angle.Value);
             g.DrawImageTransform(sprite, ref transform, x, y);
-            g.SetFont(smallFont);
-            g.SetColor(Color.White);
+            g.Font = smallFont;
+            g.Color = Color.White;
             g.DrawString($"旋转 {angle.Value:0}°", bounds.X + 16, bounds.Y + 28);
         });
     }
@@ -329,7 +329,7 @@ internal sealed partial class GalleryDemos
         };
         void DrawTriangle(DrawingContext g)
         {
-            g.SetColor(new Color(110, 228, 195));
+            g.Color = new Color(110, 228, 195);
             g.PolyFill(points, points.Length, false);
         }
     }
@@ -502,13 +502,13 @@ internal sealed partial class GalleryDemos
         var renderer = new ParticleRenderer(app.Render);
         SetCanvas(area, (g, bounds) =>
         {
-            g.SetColor(stageColor);
+            g.Color = stageColor;
             g.FillRect(bounds.X, bounds.Y, bounds.Width, bounds.Height);
             var transform = Matrix3x2.CreateScale(1, -1)
                 * Matrix3x2.CreateTranslation(bounds.X + bounds.Width * .5f, bounds.Y + bounds.Height * .74f);
             renderer.Draw(g, particles, app.Render.WhiteImage, transform);
-            g.SetFont(smallFont);
-            g.SetColor(Color.White);
+            g.Font = smallFont;
+            g.Color = Color.White;
             g.DrawString($"{particles.Count} 个粒子", bounds.X + 16, bounds.Y + 28);
         });
         var rate = Slider(area, "每秒发射粒子数", 0, 100, 70);

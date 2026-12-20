@@ -55,8 +55,8 @@ internal static class FontRenderingContractTests
             font.ScaleY = 1.2f;
             const int width = 128, left = 10, baseline = 31;
             const string text = "AV甲\nאב";
-            g.SetFont(font);
-            g.SetColor(Color.White);
+            g.Font = font;
+            g.Color = Color.White;
             g.Translate(7, 4);
             g.SetClipRect(0, 0, 145, 78);
             foreach (var (justification, alignment) in new[] { (0, TextAlignment.Center), (1, TextAlignment.Right) })
@@ -138,8 +138,8 @@ internal static class FontRenderingContractTests
 
             void DrawTagged(Font selected, bool wrap = false)
             {
-                g.SetFont(selected);
-                g.SetColor(Color.White);
+                g.Font = selected;
+                g.Color = Color.White;
                 g.WriteColoredString = true;
                 if (wrap) g.DrawStringWordWrapped(colored, x, y, wrapWidth: 49);
                 else g.DrawStringColor(colored, x, y);
@@ -148,8 +148,8 @@ internal static class FontRenderingContractTests
             int[] Pixels(Action paint)
             {
                 g.Clear(Color.Transparent);
-                g.SetFont(font);
-                g.SetColor(Color.White);
+                g.Font = font;
+                g.Color = Color.White;
                 paint();
                 return driver.ReadArgb(surface);
             }
@@ -224,7 +224,7 @@ internal static class FontRenderingContractTests
             var child = new Color(210, 170, 90, 224);
             var expectedColor = new Color(parent.Red * child.Red / 255, parent.Green * child.Green / 255,
                 parent.Blue * child.Blue / 255, parent.Alpha * child.Alpha / 255);
-            g.SetFont(font);
+            g.Font = font;
             g.SetClipRect(15, 8, 106, 65);
 
             int[] Draw(Color? color = null)
@@ -234,11 +234,11 @@ internal static class FontRenderingContractTests
                 return driver.ReadArgb(surface);
             }
 
-            g.SetColor(child);
+            g.Color = child;
             var ordinary = Draw();
-            g.SetColor(parent);
+            g.Color = parent;
             g.PushColorMult();
-            g.SetColor(child);
+            g.Color = child;
             var multiplied = Draw(expectedColor);
             if (!multiplied.Any(pixel => pixel != 0) || multiplied.SequenceEqual(ordinary) || !Draw().SequenceEqual(multiplied))
                 throw new Exception("Matrix text must inherit the current multiplied color and opacity.");
@@ -259,7 +259,7 @@ internal static class FontRenderingContractTests
         var g = surface.GetGraphics(app.Render);
         try
         {
-            g.SetFont(font);
+            g.Font = font;
             foreach (bool wrap in new[] { false, true })
             foreach (var (source, visible) in new[] { ("x^2 + y == 5", "x^2 + y == 5"), ("A^123456xB", "A^123456xB"),
                 ("A^BADHEX^B", "A^BADHEX^B"), ("A^ABCDEF", "A^ABCDEF"), ("A^^B^", "A^B^"), ("A^FFFFFF^B^oldclr^C", "ABC") })
@@ -279,7 +279,7 @@ internal static class FontRenderingContractTests
             (int Width, int Height, int[] Pixels) Draw(string text, bool wrap, bool colorTags, int maxChars)
             {
                 g.Clear(Color.Transparent);
-                g.SetColor(Color.White);
+                g.Color = Color.White;
                 g.WriteColoredString = colorTags;
                 int width = 0, height = 0;
                 if (wrap) height = g.WriteWordWrapped(new(5, 6, 82, 80), text, -1, -1, ref width, maxChars);
@@ -364,7 +364,7 @@ internal static class FontRenderingContractTests
         void ComparePixels(UiRoot root, Action drawReference, string name)
         {
             graphics.Clear(Color.Transparent);
-            graphics.SetColor(Color.White);
+            graphics.Color = Color.White;
             drawReference();
             var expectedPixels = driver.ReadArgb(surface);
             graphics.Clear(Color.Transparent);
@@ -402,7 +402,7 @@ internal static class FontRenderingContractTests
         try
         {
             graphics.Clear(Color.Transparent);
-            graphics.SetColor(Color.White);
+            graphics.Color = Color.White;
             graphics.DrawText(expected, arranged.Left, arranged.Top);
             var messagePixels = driver.ReadArgb(surface).Take((int)arranged.Bottom * surface.Width).ToArray();
             graphics.Clear(Color.Transparent);
@@ -481,7 +481,7 @@ internal static class FontRenderingContractTests
         void ComparePixels(UiRoot root, Action drawReference)
         {
             graphics.Clear(Color.Transparent);
-            graphics.SetColor(Color.White);
+            graphics.Color = Color.White;
             drawReference();
             var expected = driver.ReadArgb(surface);
             graphics.Clear(Color.Transparent);
@@ -526,7 +526,7 @@ internal static class FontRenderingContractTests
                 throw new Exception("The anchored panel reserves the full height of its arranged rows.");
 
             graphics.Clear(Color.Transparent);
-            graphics.SetColor(Color.White);
+            graphics.Color = Color.White;
             foreach (var label in labels)
             {
                 var layout = font.LayoutText(label.Text, label.Bounds.Width, lineSpacing: font.LayoutHeight + label.LineSpacing);
@@ -576,7 +576,7 @@ internal static class FontRenderingContractTests
         {
             UiRect bounds = label.GetAbsoluteBounds();
             graphics.Clear(Color.Transparent);
-            graphics.SetColor(Color.White);
+            graphics.Color = Color.White;
             graphics.DrawText(expected, bounds.X, bounds.Y);
             var expectedInk = CopyPanePixels(bounds);
             graphics.Clear(Color.Transparent);
@@ -633,7 +633,7 @@ internal static class FontRenderingContractTests
             {
                 var a = font.LayoutText(composed);
                 var b = font.LayoutText(decomposed);
-                g.SetColor(Color.White);
+                g.Color = Color.White;
                 g.Clear(Color.Transparent);
                 g.DrawText(a, origin, 4);
                 var ink = driver.ReadArgb(surface);
@@ -653,7 +653,7 @@ internal static class FontRenderingContractTests
             {
                 string text = prefix + body + suffix;
                 var layout = font.LayoutText(text);
-                g.SetColor(Color.White);
+                g.Color = Color.White;
                 g.Clear(Color.Transparent);
                 g.DrawText(layout, origin, baseline - layout.Lines[0].Baseline);
                 var expected = driver.ReadArgb(surface);

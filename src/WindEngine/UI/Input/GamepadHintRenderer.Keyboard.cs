@@ -63,14 +63,14 @@ namespace WindEngine.UI.Input
             int width = GetKeycapWidth(label, font, size);
             using var scope = g.Borrow();
             DrawingContext key = scope.Graphics;
-            key.SetColor(new Color(25, 30, 34, 225));
+            key.Color = new Color(25, 30, 34, 225);
             key.FillRect(x, y + 2, width, size - 2);
-            key.SetColor(new Color(170, 170, 156));
+            key.Color = new Color(170, 170, 156);
             key.FillRect(x + 1, y + 1, width - 2, size - 3);
-            key.SetColor(new Color(246, 241, 215));
+            key.Color = new Color(246, 241, 215);
             key.FillRect(x + 2, y + 1, width - 4, size - 6);
-            key.SetFont(font);
-            key.SetColor(new Color(35, 40, 43));
+            key.Font = font;
+            key.Color = new Color(35, 40, 43);
             var run = keycap.Get(font, label);
             key.DrawPreparedRun(run, x + (width - run.Width) / 2, y + (size - font.LayoutHeight) / 2 + font.LayoutAscent - 2, 1, 1);
         }

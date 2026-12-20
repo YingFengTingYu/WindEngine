@@ -114,12 +114,12 @@ internal sealed partial class GalleryDemos
             int cx = b.X + b.Width / 2, cy = b.Y + b.Height - 10;
             double unit = Math.Min((b.Height - 20) / 6d, (b.Width - 24) / 8d);
             int x = cx + (int)(horizontal.Value * unit), y = cy - (int)(distance.Value * unit);
-            g.SetColor(Border);
+            g.Color = Border;
             g.DrawLine(cx, b.Y, cx, cy);
             g.DrawLine(cx, cy, x, y);
-            g.SetColor(Ink);
+            g.Color = Ink;
             g.FillRect(cx - 6, cy - 6, 12, 12);
-            g.SetColor(Accent);
+            g.Color = Accent;
             g.FillRect(x - 7, y - 7, 14, 14);
             if (voice.IsPlaying()) g.DrawRect(new Rect(x - 11, y - 11, 22, 22));
         }) { Layout = UiLayoutSpec.Stretch(8, 52, 8, 96) });

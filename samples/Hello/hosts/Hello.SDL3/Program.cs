@@ -71,16 +71,16 @@ sealed class HelloApp : Application
             DrawScene(multisampleCanvas);
             graphics.DrawImage(singleSampleScene, 340, 328);
             graphics.DrawImage(multisampleScene, 535, 328);
-            graphics.SetFont(this.body);
-            graphics.SetColor(Color.White);
+            graphics.Font = this.body;
+            graphics.Color = Color.White;
             graphics.DrawString("1×", 347, 324);
             graphics.DrawString($"{multisampleScene.RequestedSampleCount}× → {multisampleScene.ActualSampleCount}×", 542, 324);
         }
-        graphics.SetFont(this.title);
-        graphics.SetColor(new Color(240, 246, 255));
+        graphics.Font = this.title;
+        graphics.Color = new Color(240, 246, 255);
         graphics.DrawString("WindEngine", 56, 95);
-        graphics.SetFont(this.body);
-        graphics.SetColor(new Color(166, 190, 214));
+        graphics.Font = this.body;
+        graphics.Color = new Color(166, 190, 214);
         graphics.DrawString("独立引擎 · 包内字体 · 原生窗口", 58, 146);
         graphics.DrawString($".NET 10 / {this.backend} / NuGet", 58, 189);
         Transform2D textMatrix = Transform2D.Identity;
@@ -138,7 +138,7 @@ sealed class HelloApp : Application
     private static void DrawScene(DrawingContext canvas)
     {
         canvas.Clear(new Color(29, 39, 59));
-        canvas.SetColor(new Color(77, 208, 176));
+        canvas.Color = new Color(77, 208, 176);
         canvas.PolyFill(sceneTriangle, sceneTriangle.Length, true);
     }
 }

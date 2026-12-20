@@ -62,7 +62,7 @@ internal sealed class ResourcePreloadScheduler
         if (free == null) return false;
         var plan = entry.Preparation ??= preparer.Plan(entry.Package, entry.Descriptor);
         if (plan is not { WorkerBytes: > 0 }) return true;
-        if (reserved != 0 && reserved + plan.WorkerBytes > ConcurrentBytes) return false;
+        if (reserved != 0 && plan.WorkerBytes > ConcurrentBytes - reserved) return false;
         free.Entry = entry;
         free.Subscribers.Add(owner);
         free.Plan = plan;

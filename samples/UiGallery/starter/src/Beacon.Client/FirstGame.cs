@@ -50,8 +50,8 @@ public sealed class FirstGame(AppHostServices services) : Application(services)
     {
         var bounds = Viewport.EnclosingLogicalBounds;
         Draw(graphics, bounds.X, bounds.Y, bounds.Width, bounds.Height, previous + (position - previous) * interpolation);
-        graphics.SetFont(captionFont);
-        graphics.SetColor(Color.White);
+        graphics.Font = captionFont;
+        graphics.Color = Color.White;
         graphics.DrawString(caption, bounds.X + 24, bounds.Y + 42);
     }
 
@@ -59,16 +59,16 @@ public sealed class FirstGame(AppHostServices services) : Application(services)
     {
         int floor = y + height * 3 / 4;
         int size = Math.Max(1, Math.Min(width, height) / 7);
-        graphics.SetColor(new Color(16, 29, 46));
+        graphics.Color = new Color(16, 29, 46);
         graphics.FillRect(x, y, width, height);
-        graphics.SetColor(new Color(35, 58, 79));
+        graphics.Color = new Color(35, 58, 79);
         graphics.FillRect(x, floor, width, y + height - floor);
-        graphics.SetColor(new Color(83, 127, 147));
+        graphics.Color = new Color(83, 127, 147);
         graphics.FillRect(x, floor, width, 2);
         int left = x + (int)(width * position) - size / 2;
-        graphics.SetColor(new Color(104, 223, 195));
+        graphics.Color = new Color(104, 223, 195);
         graphics.FillRect(left, floor - size, size, size);
-        graphics.SetColor(new Color(248, 207, 117));
+        graphics.Color = new Color(248, 207, 117);
         graphics.FillRect(left + size / 4, floor - size * 3 / 4, size / 2, Math.Max(1, size / 6));
     }
 

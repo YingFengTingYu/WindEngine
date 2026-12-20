@@ -28,10 +28,10 @@ namespace Hello.OpenHarmony
 
         protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
-            graphics.SetColor(new Color(25, 38, 60));
+            graphics.Color = new Color(25, 38, 60);
             graphics.FillRect(0, 0, 1280, 720);
-            graphics.SetColor(new Color(245, 245, 255));
-            graphics.SetFont(font);
+            graphics.Color = new Color(245, 245, 255);
+            graphics.Font = font;
             graphics.DrawString("WindEngine · OpenHarmony · 中文 日本語 한국어 Ω 😀", 40, 100);
         }
 

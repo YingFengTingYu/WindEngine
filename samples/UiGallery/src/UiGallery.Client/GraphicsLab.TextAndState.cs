@@ -34,7 +34,7 @@ internal sealed partial record GraphicsLab
         Example(nameof(DrawingContext.DrawTextFragment), "单个文字片段的偏移", (g, frame) =>
         {
             g.DrawTextFragment(new TextFragment("起点", 0), 48, 105);
-            g.SetColor(Gold);
+            g.Color = Gold;
             g.DrawTextFragment(new TextFragment("文字片段", 55 + frame.Amount * 230), 48, 105);
         }),
         Example(nameof(DrawingContext.WriteString), "文本区域宽度", (g, frame) =>
@@ -55,7 +55,7 @@ internal sealed partial record GraphicsLab
             int height = g.GetWordWrappedHeight(width, Paragraph);
             g.DrawRect(new Rect(20, 18, width, height));
             g.WriteWordWrapped(new Rect(20, 18, width, height), Paragraph);
-            g.SetFont(frame.SmallFont);
+            g.Font = frame.SmallFont;
             g.DrawString($"{width} × {height} px", 24, 217);
         })
     ]);
@@ -64,52 +64,52 @@ internal sealed partial record GraphicsLab
     [
         Example("SetColor / GetColor", "绿色分量", (g, frame) =>
         {
-            g.SetColor(new Color(54, 50 + (int)(frame.Amount * 205), 186));
+            g.Color = new Color(54, 50 + (int)(frame.Amount * 205), 186);
             g.FillRect(frame.Centered(240, 124));
-            var selected = g.GetColor();
-            g.SetColor(Color.White);
+            var selected = g.Color;
+            g.Color = Color.White;
             g.DrawString($"RGB {selected.Red}, {selected.Green}, {selected.Blue}", 153, 126);
         }),
         Example("SetFont / GetFont", "右半段使用大号字体", (g, frame) =>
         {
-            g.SetFont(frame.Amount >= .5f ? frame.Font : frame.SmallFont);
-            Font chosen = g.GetFont();
+            g.Font = frame.Amount >= .5f ? frame.Font : frame.SmallFont;
+            Font chosen = g.Font;
             g.DrawString($"当前字体行高 {chosen.GetLineSpacing()}", 98, 123);
         }),
         Example("SetDrawMode / GetDrawMode", "依次切换五种混合模式", (g, frame) =>
         {
             int index = Math.Min(4, (int)(frame.Amount * 5));
-            g.SetColor(new Color(34, 110, 231, 210));
+            g.Color = new Color(34, 110, 231, 210);
             g.FillRect(100, 36, 210, 130);
-            g.SetDrawMode((DrawMode)index);
-            g.SetColor(new Color(244, 131, 47, 175));
+            g.DrawMode = (DrawMode)index;
+            g.Color = new Color(244, 131, 47, 175);
             g.FillRect(170, 61, 210, 130);
-            DrawMode mode = g.GetDrawMode();
-            g.SetDrawMode(DrawMode.Normal);
-            g.SetColor(Color.White);
+            DrawMode mode = g.DrawMode;
+            g.DrawMode = DrawMode.Normal;
+            g.Color = Color.White;
             g.DrawString(mode.ToString(), 32, 221);
         }),
         Example("SetColorizeImages / GetColorizeImages", "右半段启用贴图染色", (g, frame) =>
         {
-            g.SetColor(Gold);
-            g.SetColorizeImages(frame.Amount >= .5f);
+            g.Color = Gold;
+            g.ColorizeImages = frame.Amount >= .5f;
             g.DrawImage(frame.Sprite, frame.Centered(132, 169), frame.SpriteSource);
-            if (g.GetColorizeImages())
+            if (g.ColorizeImages)
                 g.DrawString("Tint", 22, 38);
         }),
         Example("SetFastStretch / GetFastStretch", "切换快速拉伸", (g, frame) =>
         {
-            g.SetFastStretch(frame.Amount >= .5f);
+            g.FastStretch = frame.Amount >= .5f;
             g.DrawImage(frame.Texture, new Rect(98, 28, 284, 170), new Rect(23, 22, 10, 10));
-            g.DrawString($"FastStretch = {g.GetFastStretch()}", 22, 222);
+            g.DrawString($"FastStretch = {g.FastStretch}", 22, 222);
         }),
         Example("SetLinearBlend / GetLinearBlend", "切换矩阵贴图的线性采样", (g, frame) =>
         {
-            g.SetLinearBlend(frame.Amount >= .5f);
+            g.LinearBlend = frame.Amount >= .5f;
             var matrix = Transform2D.Identity;
             matrix.Scale(17, 17);
-            g.DrawImageTransformHelper(frame.Texture, ref matrix, new Rect(23, 22, 10, 10), MidX, MidY, g.GetLinearBlend());
-            g.DrawString($"LinearBlend = {g.GetLinearBlend()}", 22, 222);
+            g.DrawImageTransformHelper(frame.Texture, ref matrix, new Rect(23, 22, 10, 10), MidX, MidY, g.LinearBlend);
+            g.DrawString($"LinearBlend = {g.LinearBlend}", 22, 222);
         }),
         Example("PushState / PopState", "栈内水平偏移", (g, frame) =>
         {
@@ -117,7 +117,7 @@ internal sealed partial record GraphicsLab
             try
             {
                 g.Translate(frame.Amount * 220, 0f);
-                g.SetColor(Gold);
+                g.Color = Gold;
                 g.FillRect(48, 45, 124, 55);
             }
             finally { g.PopState(); }
@@ -125,11 +125,11 @@ internal sealed partial record GraphicsLab
         }),
         Example("PushColorMult / PopColorMult", "栈内颜色乘数", (g, frame) =>
         {
-            g.SetColor(new Color(255, (int)(frame.Amount * 255), 150));
+            g.Color = new Color(255, (int)(frame.Amount * 255), 150);
             g.PushColorMult();
             try
             {
-                g.SetColor(Color.White);
+                g.Color = Color.White;
                 g.FillRect(52, 66, 158, 106);
             }
             finally { g.PopColorMult(); }
@@ -150,9 +150,9 @@ internal sealed partial record GraphicsLab
         {
             var first = new Rect(123, 20, 222, 181);
             var second = new Rect(20 + (int)(frame.Amount * 267), 60, 170, 140);
-            g.SetColor(Mint);
+            g.Color = Mint;
             g.DrawRect(first);
-            g.SetColor(Gold);
+            g.Color = Gold;
             g.DrawRect(second);
             g.SetClipRect(first);
             g.ClipRect(second);

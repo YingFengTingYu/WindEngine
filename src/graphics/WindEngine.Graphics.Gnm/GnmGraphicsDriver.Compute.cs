@@ -13,16 +13,16 @@ public sealed unsafe partial class GnmGraphicsDriver
     private sealed class Compute(GnmGraphicsDriver owner) : ComputeDevice(owner, "gnm", "gfx700-compute", 1,
         new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))
     {
-        internal override bool IsRenderThread => Environment.CurrentManagedThreadId == owner.renderThread;
-        internal override bool SupportsStorageImagesCore => true;
+        protected internal override bool IsRenderThread => Environment.CurrentManagedThreadId == owner.renderThread;
+        protected internal override bool SupportsStorageImagesCore => true;
 
-        internal override DeviceImage CreateStorageImageCore(int width, int height)
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height)
         {
             owner.ValidateSize(width, height);
             return new Surface(owner, width, height, false) { StorageImage = true };
         }
 
-        internal override void ValidateStorageImage(DeviceImage image)
+        protected internal override void ValidateStorageImage(DeviceImage image)
         {
             if (image is not Surface { StorageImage: true, IsDisposed: false } || image.GraphicsDriver != owner)
                 throw new ArgumentException("Expected a storage image created by this GNM device.", nameof(image));
@@ -42,7 +42,7 @@ public sealed unsafe partial class GnmGraphicsDriver
             if (!owner.disposed) Check(FreeBuffer(owner.device, buffer), "free compute resource");
         }
 
-        internal override (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
+        protected internal override (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
         {
             var code = shader.Data.Span;
             if (shader.CodeKind != WindFxShaderCodeKind.Binary || code.Length < 32 || !code[..4].SequenceEqual("GCS1"u8))
@@ -66,13 +66,13 @@ public sealed unsafe partial class GnmGraphicsDriver
             return (program, () => ReleaseBuffer(program));
         }
 
-        internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             Check(GnmNative.CreateBuffer(owner.device, sizeInBytes, out nint buffer), "create compute buffer");
             return (buffer, () => ReleaseBuffer(buffer));
         }
 
-        internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
+        protected internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
         {
             var descriptors = new GnmBinding[bindings.Length];
             for (int i = 0; i < descriptors.Length; ++i)
@@ -85,20 +85,20 @@ public sealed unsafe partial class GnmGraphicsDriver
             return (descriptors, null);
         }
 
-        internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             fixed (byte* bytes = data)
                 Check(TransferBuffer(owner.device, (nint)buffer.Native, bytes, data.Length, 1), "write compute buffer");
         }
 
-        internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             fixed (byte* bytes = destination.Span)
                 Check(TransferBuffer(owner.device, (nint)buffer.Native, bytes, destination.Length, 0), "read compute buffer");
             return ValueTask.CompletedTask;
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             owner.FlushDraws();
             var descriptors = (GnmBinding[])bindings.Native;

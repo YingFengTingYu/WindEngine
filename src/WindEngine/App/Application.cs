@@ -28,7 +28,9 @@ public abstract class Application : IDisposable
     private bool runWhenInactive;
 
     /// <summary>Only available within a synchronous callback on the owning loop.</summary>
-    public static Application Current => AppLoop.Current?.Application;
+#nullable enable annotations
+    public static Application? Current => AppLoop.Current?.Application;
+#nullable restore annotations
     public AppLoop Loop { get; }
     public FrameScheduler Frames => driver.Scheduler;
     public RenderContext Render => services.Render;
@@ -36,7 +38,9 @@ public abstract class Application : IDisposable
     public Viewport Viewport { get; private set; }
     public ResourceManager Resources => services.Resources;
     public Microphone Microphone => services.Microphone;
-    public GameStorage Storage => services.Storage;
+#nullable enable annotations
+    public GameStorage? Storage => services.Storage;
+#nullable restore annotations
     public SystemNotifications Notifications => services.Notifications;
     public SystemInteraction Interaction => services.Interaction;
     public Localization Localization => services.Localization;
@@ -47,7 +51,9 @@ public abstract class Application : IDisposable
     public AccessibilitySession Narration => services.Narration;
     public SpeechPlatform Speech => services.Speech;
     public InputDispatcher Input => services.Input;
-    public AudioService Audio => services.Audio;
+#nullable enable annotations
+    public AudioService? Audio => services.Audio;
+#nullable restore annotations
     public VideoService Videos => services.Videos;
     /// <summary>The unobscured part of the current window in logical game coordinates.</summary>
     public UiRect SafeAreaBounds => UI.Services.SafeAreaBounds;
@@ -60,9 +66,13 @@ public abstract class Application : IDisposable
     }
     public bool ExitRequested { get; private set; }
 
-    protected Application(AppHostServices host, int updatesPerSecond = 60, FrameScheduleOptions frameSchedule = null)
+    protected Application(AppHostServices host, int updatesPerSecond = 60)
+        : this(host, new FrameScheduleOptions { UpdatesPerSecond = updatesPerSecond }) { }
+
+    protected Application(AppHostServices host, FrameScheduleOptions frameSchedule)
     {
         BclCompat.ThrowIfNull(host);
+        BclCompat.ThrowIfNull(frameSchedule);
         Loop = host.Loop ?? new AppLoop();
         Loop.Attach(this);
         try
@@ -70,7 +80,7 @@ public abstract class Application : IDisposable
             systemLanguageProvider = host.SystemLanguageProvider;
             services = new(host, Loop);
             Viewport = UI.Services.Viewport;
-            driver = new(services, frameSchedule ?? new() { UpdatesPerSecond = updatesPerSecond }, OnUpdate, OnDraw);
+            driver = new(services, frameSchedule, OnUpdate, OnDraw);
         }
         catch (Exception error)
         {

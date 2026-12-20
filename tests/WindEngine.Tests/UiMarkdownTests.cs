@@ -356,7 +356,7 @@ internal static class UiMarkdownTests
         using var icon = driver.CreateRenderTarget(12, 12);
         var iconGraphics = icon.GetGraphics(app.Render);
         iconGraphics.Clear(Color.Transparent);
-        iconGraphics.SetColor(new(0, 0, 255));
+        iconGraphics.Color = new(0, 0, 255);
         iconGraphics.FillRect(6, 0, 6, 12);
         iconGraphics.PrepareForReuse();
         using var image = driver.CreateRenderTarget(100, 65);

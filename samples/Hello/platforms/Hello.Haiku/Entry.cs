@@ -89,10 +89,10 @@ internal sealed class SmokeApp(AppHostServices services) : Application(services)
     protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(25, 38, 60));
-        graphics.SetColor(new Color(48, 152, 203));
+        graphics.Color = new Color(48, 152, 203);
         graphics.FillRect(20, 20, 460, 130);
-        graphics.SetFont(font);
-        graphics.SetColor(Color.White);
+        graphics.Font = font;
+        graphics.Color = Color.White;
         graphics.DrawString("WindEngine · 中文 日本語 한국어 Ω 😀", 40, 100);
         draws++;
     }

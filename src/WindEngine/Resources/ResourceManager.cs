@@ -246,7 +246,14 @@ namespace WindEngine.Resources
                         : scheduler.Take(entry) ?? plan.Read?.Invoke();
                     asset = (plan?.Load ?? loader.Load)(context, payload)
                         ?? throw new InvalidDataException($"Loader returned null: {entry.Descriptor.Id}");
-                    if (loader.Usage == ResourcePayloadUsage.Transient)
+                    if (!loader.AssetType.IsInstanceOfType(asset))
+                {
+                    object invalid = asset;
+                    asset = null;
+                    (invalid as IDisposable)?.Dispose();
+                    throw new InvalidDataException($"Prepared asset has the wrong type: {entry.Descriptor.Id}");
+                }
+                if (loader.Usage == ResourcePayloadUsage.Transient)
                     {
                         payload?.Dispose();
                         payload = null;

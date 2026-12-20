@@ -12,7 +12,9 @@ namespace WindEngine.Graphics.Rendering
         public GraphicsMemory Memory => RenderDevice.Memory;
         public GraphicsCapabilities Capabilities => GraphicsDriver.GetCapabilities();
         public RenderDevice RenderDevice => GraphicsDriver.RenderDevice;
-        public ComputeDevice ComputeDevice => GraphicsDriver.ComputeDevice;
+#nullable enable annotations
+        public ComputeDevice? ComputeDevice => GraphicsDriver.ComputeDevice;
+#nullable restore annotations
         public Image WhiteImage { get; }
         internal bool SpriteBatchBegan { get; set; }
         internal Stack<Transform2D> TransformStack { get; } = new();
@@ -238,7 +240,7 @@ namespace WindEngine.Graphics.Rendering
         }
     }
 
-    internal interface IMultisampleRenderTargetDriver
+    public interface IMultisampleRenderTargetDriver
     {
         const int SampleCount = 4;
 

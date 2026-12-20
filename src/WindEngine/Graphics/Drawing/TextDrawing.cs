@@ -100,12 +100,12 @@ namespace WindEngine.Graphics.Drawing
         {
             if (run.Text.Length == 0) return;
             int index = TextColorChange.Find(colors, from);
-            g.SetColor(colors[index].Color);
+            g.Color = colors[index].Color;
             Color first = g.EffectiveColorMult, previous = first;
             changes?.Clear();
             for (int i = index + 1; i < colors.Length && colors[i].Start < from + run.Text.Length; i++)
             {
-                g.SetColor(colors[i].Color);
+                g.Color = colors[i].Color;
                 Color tint = g.EffectiveColorMult;
                 if (tint == previous) continue;
                 changes ??= [];
@@ -163,7 +163,7 @@ namespace WindEngine.Graphics.Drawing
             }
             if (run.Snapshot is not { } snapshot) return; // A tab advances the pen without ink.
             Font previous = g.Font;
-            g.SetFont(snapshot);
+            g.Font = snapshot;
             try
             {
                 if (scaleX == 1 && scaleY == 1)
@@ -172,7 +172,7 @@ namespace WindEngine.Graphics.Drawing
                     snapshot.DrawRunMatrix(g,
                         new(scaleX, 0, x + g.TransX, 0, scaleY, baseline + g.TransY, 0, 0, 1), run.Text, color, run.RightToLeft);
             }
-            finally { g.SetFont(previous); }
+            finally { g.Font = previous; }
         }
     }
 }

@@ -3,7 +3,7 @@ namespace NVorbis.Contracts
     /// <summary>
     /// Describes a packet of data from a data stream.
     /// </summary>
-    public interface IPacket
+    internal interface IPacket
     {
         /// <summary>
         /// Gets whether this packet occurs immediately following a loss of sync in the stream.

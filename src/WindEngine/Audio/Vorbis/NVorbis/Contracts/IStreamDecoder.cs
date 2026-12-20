@@ -6,7 +6,7 @@ namespace NVorbis.Contracts
     /// <summary>
     /// Describes a stream decoder instance for Vorbis data.
     /// </summary>
-    public interface IStreamDecoder : IDisposable
+    internal interface IStreamDecoder : IDisposable
     {
         /// <summary>
         /// Gets the number of channels in the stream.

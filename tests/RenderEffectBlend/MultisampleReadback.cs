@@ -80,7 +80,7 @@ internal static class MultisampleReadback
     private static void DrawTriangle(DrawingContext graphics, Point[] points)
     {
         graphics.Clear(Color.Black);
-        graphics.SetColor(Color.White);
+        graphics.Color = Color.White;
         graphics.PolyFill(points, points.Length, true);
     }
 

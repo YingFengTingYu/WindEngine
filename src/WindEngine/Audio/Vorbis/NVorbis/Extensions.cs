@@ -6,7 +6,7 @@ namespace NVorbis
     /// <summary>
     /// Provides extension methods for NVorbis types.
     /// </summary>
-    public static class Extensions
+    internal static class Extensions
     {
         /// <summary>
         /// Reads into the specified buffer.

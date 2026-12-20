@@ -95,6 +95,31 @@ internal static class AssetDeliveryTests
             using var restored = retry.OpenRead(skinFile);
             if (restored.Length != initial.Bundles.Single(b => b.Name == "skin").Length) throw new Exception("Truncated cache was not repaired.");
 
+            // Equal-length damage must not be hidden by the filename or by a new remote catalog.
+            var damaged = File.ReadAllBytes(Path.Combine(cache, skinFile));
+            damaged[^1] ^= 1;
+            restored.Dispose();
+            File.WriteAllBytes(Path.Combine(cache, skinFile), damaged);
+            try { await offline.PrepareAsync(["skin"]); throw new Exception("Accepted same-size corruption offline."); }
+            catch (InvalidDataException) { }
+            using (var fallback = await AssetDelivery.OpenAsync("sample", name, new LooseAssetStorage(root.FullName),
+                cache, AssetNetworkPolicy.Offline))
+            {
+                await fallback.PrepareAsync(["skin"]);
+                using var recovered = fallback.OpenRead(skinFile);
+                if (recovered.ReadByte() != 'W' || recovered.Seek(-1, SeekOrigin.End) < 0 || recovered.ReadByte() == damaged[^1])
+                    throw new Exception("An invalid cached file masked the installed bundle.");
+            }
+            int requestsBeforeRepair = remote.Requests.Count;
+            await Task.WhenAll(retry.PrepareAsync(["skin"]), retry.PrepareAsync(["skin"]));
+            if (remote.Requests.Count != requestsBeforeRepair + 1 ||
+                !File.ReadAllBytes(Path.Combine(cache, skinFile)).SequenceEqual(File.ReadAllBytes(Path.Combine(root.FullName, skinFile))))
+                throw new Exception("Did not repair the requested hash exactly once.");
+            if (old.Catalog.Bundles.Single(b => b.Name == "home").Hash + ".bundle" != boot ||
+                old.Catalog.Bundles.Single(b => b.Name == "home").Hash == updated.Catalog.Bundles.Single(b => b.Name == "home").Hash)
+                throw new Exception("Remote changes mutated a pinned installation.");
+            await old.PrepareAsync(["home"]);
+            await updated.PrepareAsync(["home"]);
             if (hostRemote.Requests.Count != 0) throw new Exception("The host client was used for offline or explicit-client delivery.");
             int explicitRequests = remote.Requests.Count;
             using var hostUpdate = await storage.OpenContentAsync("sample", name, local, AssetNetworkPolicy.CheckForUpdates, remoteDirectory: uri);

@@ -45,10 +45,10 @@ public unsafe partial class OpenGLGraphicsDriver
         private static ComputeGroupSize GetSize(GL gl, GLEnum name) => new((uint)gl.GetComputeLimit(name, 0),
             (uint)gl.GetComputeLimit(name, 1), (uint)gl.GetComputeLimit(name, 2));
 
-        internal override bool IsRenderThread => driver.host.IsRenderThread;
-        internal override bool SupportsStorageImagesCore => imageBindings > 0;
+        protected internal override bool IsRenderThread => driver.host.IsRenderThread;
+        protected internal override bool SupportsStorageImagesCore => imageBindings > 0;
 
-        internal override DeviceImage CreateStorageImageCore(int width, int height)
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height)
         {
             if (width > driver.MaxAssetTextureWidth || height > driver.MaxAssetTextureWidth)
                 throw new ArgumentOutOfRangeException(nameof(width), "Storage image exceeds the GL texture dimensions.");
@@ -66,9 +66,9 @@ public unsafe partial class OpenGLGraphicsDriver
             return texture;
         }
 
-        internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
+        protected internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
 
-        internal override (object, Action) CreatePipelineCore(WindFxShader shader)
+        protected internal override (object, Action) CreatePipelineCore(WindFxShader shader)
         {
             if (shader.CodeKind != WindFxShaderCodeKind.Source)
                 throw new ArgumentException("OpenGL requires GLSL compute source.", nameof(shader));
@@ -128,7 +128,7 @@ public unsafe partial class OpenGLGraphicsDriver
             return source;
         }
 
-        internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object, Action) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             if (kind == ComputeBufferKind.Storage && storageBindings == 0)
                 throw new NotSupportedException("This OpenGL context does not support shader storage buffers.");
@@ -147,9 +147,9 @@ public unsafe partial class OpenGLGraphicsDriver
             throw new InvalidOperationException($"OpenGL compute buffer allocation failed: {error}.");
         }
 
-        internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null, null);
+        protected internal override (object, Action) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null, null);
 
-        internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             driver.SubmitPendingDraws();
             var target = BufferTarget(buffer.Kind);
@@ -159,7 +159,7 @@ public unsafe partial class OpenGLGraphicsDriver
             driver.gl.BindBuffer(target, 0);
         }
 
-        internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             driver.SubmitPendingDraws();
             var target = BufferTarget(buffer.Kind);
@@ -180,7 +180,7 @@ public unsafe partial class OpenGLGraphicsDriver
             finally { driver.gl.BindBuffer(target, 0); }
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             driver.SubmitPendingDraws();
             driver.UseProgram((uint)bindings.Pipeline.Native);

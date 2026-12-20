@@ -58,7 +58,9 @@ namespace WindEngine.Graphics.Rendering
         RenderDevice RenderDevice { get; }
 
         /// <summary>The optional compute device, or null when this driver has no compute support.</summary>
-        ComputeDevice ComputeDevice => null;
+#nullable enable annotations
+        ComputeDevice? ComputeDevice => null;
+#nullable restore annotations
 
         int BackBufferWidth { get; }
 

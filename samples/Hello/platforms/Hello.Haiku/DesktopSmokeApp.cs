@@ -65,8 +65,8 @@ internal sealed class DesktopSmokeApp : Application
     protected override void OnDraw(DrawingContext graphics, double interpolation)
     {
         graphics.Clear(new Color(25, 38, 60));
-        graphics.SetFont(font);
-        graphics.SetColor(Color.White);
+        graphics.Font = font;
+        graphics.Color = Color.White;
         graphics.DrawString(step, 24, 60);
     }
 

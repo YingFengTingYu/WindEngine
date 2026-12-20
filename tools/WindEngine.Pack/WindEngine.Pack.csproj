@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="RuntimeIdentifier">
     <PropertyGroup>
+        <Description>WindPack command-line tool for compiling and staging WindEngine resources.</Description>
         <!-- NuGet restores the gallery's host tool with the application's global RID. -->
         <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == 'visionos-arm64' or '$(RuntimeIdentifier)' == 'visionossimulator-arm64'"></RuntimeIdentifier>
         <TargetFramework>net10.0</TargetFramework>

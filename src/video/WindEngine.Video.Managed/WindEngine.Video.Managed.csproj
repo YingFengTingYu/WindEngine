@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Description>Managed video playback backend for WindEngine using ManagedCodecs.</Description>
         <TargetFramework>net10.0</TargetFramework>
     </PropertyGroup>
     <ItemGroup>

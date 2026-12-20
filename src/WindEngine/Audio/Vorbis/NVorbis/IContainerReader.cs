@@ -6,7 +6,7 @@ namespace NVorbis
     ///  Old interface, current version moved to Contracts.IContainerReader
     /// </summary>
     [Obsolete("Moved to NVorbis.Contracts.IContainerReader", true)]
-    public interface IContainerReader : Contracts.IContainerReader
+    internal interface IContainerReader : Contracts.IContainerReader
     {
         /// <summary>
         /// Gets the list of stream serials found in the container so far.

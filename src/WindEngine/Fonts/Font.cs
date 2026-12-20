@@ -157,7 +157,7 @@ namespace WindEngine.Fonts
             return StringWidth(@char.ToString());
         }
 
-        public virtual int RuneWidth(Rune rune)
+        public virtual int RuneWidth(PortableRune rune)
         {
             return rune.IsBmp ? CharWidth((char)rune.Value) : StringWidth(rune.ToString());
         }
@@ -167,12 +167,12 @@ namespace WindEngine.Fonts
             return CharWidth(@char);
         }
 
-        public virtual int RuneWidthKern(Rune rune, char prevChar)
+        public virtual int RuneWidthKern(PortableRune rune, char prevChar)
         {
             return rune.IsBmp ? CharWidthKern((char)rune.Value, prevChar) : RuneWidth(rune);
         }
 
-        public virtual float RuneAdvance(Rune rune, Rune? previousRune)
+        public virtual float RuneAdvance(PortableRune rune, PortableRune? previousRune)
         {
             return RuneWidthKern(rune, previousRune is { IsBmp: true } previous ? (char)previous.Value : '\0');
         }

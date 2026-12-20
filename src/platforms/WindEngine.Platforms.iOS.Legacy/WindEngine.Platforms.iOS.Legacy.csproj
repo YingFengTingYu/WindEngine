@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <Import Project="$(WindEngineRoot)build/iOSLegacy.props" />
     <PropertyGroup>
+        <Description>iOS Legacy application host for WindEngine.</Description>
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>

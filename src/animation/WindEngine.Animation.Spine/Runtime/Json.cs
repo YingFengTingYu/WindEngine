@@ -385,7 +385,7 @@ namespace SharpJson
         }
     }
 
-    public class JsonDecoder
+    internal class JsonDecoder
     {
         public string errorMessage { get; private set; }
         public bool parseNumbersAsFloat { get; set; }

@@ -16,8 +16,8 @@ namespace WindEngine.Samples
         protected override void OnDraw(DrawingContext graphics, double interpolation)
         {
             graphics.Clear(new Color(25, 38, 60));
-            graphics.SetFont(this.font);
-            graphics.SetColor(Color.White);
+            graphics.Font = this.font;
+            graphics.Color = Color.White;
             graphics.DrawString("WindEngine · 中文 日本語 한국어 Ω 😀", 40, 100);
         }
 

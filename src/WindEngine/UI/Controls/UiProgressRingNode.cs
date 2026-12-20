@@ -80,7 +80,7 @@ namespace WindEngine.UI.Controls
                 Color color = fromStart < SegmentCount / 4 ? FillColor : TrackColor;
                 if (color.Alpha > 0)
                 {
-                    g.SetColor(color);
+                    g.Color = color;
                     g.PolyFill(segment, segment.Length, true);
                 }
             }

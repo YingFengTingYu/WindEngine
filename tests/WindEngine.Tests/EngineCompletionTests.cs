@@ -334,6 +334,9 @@ internal static class EngineCompletionTests
         }
 
         public int? GetInt(string name) => null;
+        private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
+        public string GetString(string name) => strings.GetValueOrDefault(name);
+        public void SetString(string name, string value) => strings[name] = value;
         public void SetDouble(string name, double value)
         {
         }

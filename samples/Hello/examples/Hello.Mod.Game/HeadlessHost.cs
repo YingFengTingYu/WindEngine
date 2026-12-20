@@ -31,6 +31,9 @@ namespace Hello.Mod.Game
         public double? GetDouble(string name) => null;
         public void SetBool(string name, bool value) { }
         public void SetInt(string name, int value) { }
+        private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
+        public string GetString(string name) => strings.GetValueOrDefault(name);
+        public void SetString(string name, string value) => strings[name] = value;
         public void SetDouble(string name, double value) { }
     }
 }

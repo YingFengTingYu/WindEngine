@@ -92,7 +92,7 @@ internal static class D3D8Readback
         graphics.Clear(Color.Black);
         graphics.SetClipRect(1, 0, 4, 3);
         graphics.DrawImage(image, 0, 0);
-        graphics.SetDrawMode(DrawMode.Additive);
+        graphics.DrawMode = DrawMode.Additive;
         graphics.Color = new Color(0, 255, 0);
         graphics.FillRect(0, 0, 2, 1);
         graphics.ClearRect(2, 1, 1, 1);
@@ -111,7 +111,7 @@ internal static class D3D8Readback
             throw new Exception("Reset lost render-target content or changed untouched pixels.");
         driver.BeginFrame(0, RenderSortMode.Immediate, RenderRasterizerMode.Default, null);
         graphics.ClearClipRect();
-        graphics.SetDrawMode(DrawMode.Normal);
+        graphics.DrawMode = DrawMode.Normal;
         graphics.DrawImage(image, 0, 0);
         driver.EndFrame();
         driver.GetImageData(target, restored);

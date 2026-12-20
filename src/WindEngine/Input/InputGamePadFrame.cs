@@ -1,7 +1,7 @@
 namespace WindEngine.Input
 {
     /// <summary>Four physical controllers sampled together. A disconnected slot contains the default state.</summary>
-#if NETSTANDARD2_1
+#if !ILBACKPORT
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
 #else
     [System.Runtime.CompilerServices.InlineArray(Capacity)]
@@ -9,7 +9,7 @@ namespace WindEngine.Input
     public struct InputGamePadFrame
     {
         public const int Capacity = 4;
-#if NETSTANDARD2_1
+#if !ILBACKPORT
         private InputGamePadState first, second, third, fourth;
         public InputGamePadState this[int index]
         {
@@ -39,8 +39,6 @@ namespace WindEngine.Input
             this[0] = primary;
         }
 
-        // Portable platform DLLs can also be selected with modern Core, where
-        // the compiler supplies the indexer without a callable setter.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal void SetSlot(int index, InputGamePadState state) => this[index] = state;
 

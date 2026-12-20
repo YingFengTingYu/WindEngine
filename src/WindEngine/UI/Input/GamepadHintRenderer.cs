@@ -67,10 +67,10 @@ namespace WindEngine.UI.Input
             string text = this.services.Localization.Translate(hint.TextKey);
             var run = hintText.Get(font, text);
             float baseline = y + (iconSize - font.LayoutHeight) / 2 + font.LayoutAscent;
-            g.SetFont(font);
-            g.SetColor(Color.Black);
+            g.Font = font;
+            g.Color = Color.Black;
             g.DrawPreparedRun(run, x + 5, baseline + 1, 1, 1);
-            g.SetColor(Color.White);
+            g.Color = Color.White;
             g.DrawPreparedRun(run, x + 4, baseline, 1, 1);
             void DrawSource(GamepadHintSource source)
             {
@@ -154,7 +154,7 @@ namespace WindEngine.UI.Input
 
             using var overlayScope = g.Borrow();
             DrawingContext overlay = overlayScope.Graphics;
-            overlay.SetColorizeImages(false);
+            overlay.ColorizeImages = false;
             foreach ((GamepadHint hint, int offset, int line) in layout)
             {
                 DrawHint(overlay, type, hint, area.X + offset, top + line * 28, font, keyboard: keyboard);
@@ -188,7 +188,7 @@ namespace WindEngine.UI.Input
 
             using var overlayScope = g.Borrow();
             DrawingContext overlay = overlayScope.Graphics;
-            overlay.SetColorizeImages(false);
+            overlay.ColorizeImages = false;
             List<UiRect> occupied = new();
             CollectButtons(scope);
             DrawShortcuts(scope);

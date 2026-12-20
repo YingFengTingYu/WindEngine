@@ -163,10 +163,10 @@ internal static class FrameResolutionTests
             Check(ReferenceEquals(Render.RenderDevice.CurrentTargets.Image, FrameTarget));
 
             graphics.SetClipRect(0, 0, 3, 5);
-            graphics.SetColor(new Color(238, 68, 17));
-            graphics.SetColorizeImages(true);
+            graphics.Color = new Color(238, 68, 17);
+            graphics.ColorizeImages = true;
             graphics.DrawImage(Render.WhiteImage, new Rect(0, 0, 10, 5), new Rect(0, 0, 1, 1));
-            graphics.SetColorizeImages(false);
+            graphics.ColorizeImages = false;
             graphics.ClearClipRect();
             graphics.PopTransform();
             graphics.DrawImage(sceneTarget, 10, 1);

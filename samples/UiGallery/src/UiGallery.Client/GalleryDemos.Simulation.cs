@@ -38,13 +38,13 @@ internal sealed partial class GalleryDemos
             int y = b.Y + b.Height / 2;
             for (int i = 0; i <= clock.MaxUpdatesPerFrame; i++)
             {
-                g.SetColor(i < steps ? Accent : Border);
+                g.Color = i < steps ? Accent : Border;
                 g.FillRect(b.X + 16 + cell * i, y - 22, cell - 3, 44);
             }
-            g.SetColor(new Color(0xffb980));
+            g.Color = new Color(0xffb980);
             g.FillRect(b.X + 16 + cell * steps, y - 22, (int)((cell - 3) * clock.Interpolation), 44);
-            g.SetColor(Muted);
-            g.SetFont(smallFont);
+            g.Color = Muted;
+            g.Font = smallFont;
             g.DrawString("绿色为完整步，橙色为余量", b.X + 16, y + 58);
         }) { Layout = UiLayoutSpec.Stretch(0, 83, 0, 60) });
     }
@@ -68,13 +68,13 @@ internal sealed partial class GalleryDemos
             var pen = scope.Graphics;
             pen.ClipRect(x, y, w, h);
             pen.Translate(x, y);
-            pen.SetColor(Color.Black);
+            pen.Color = Color.Black;
             pen.FillRect(0, 0, w, h);
-            pen.SetColor(Selection);
+            pen.Color = Selection;
             pen.FillRect(viewport.Transform.LogicalToPixelBounds(viewport.LogicalBounds));
-            pen.SetColor(new Color(0x28517a));
+            pen.Color = new Color(0x28517a);
             pen.FillRect(viewport.Transform.LogicalToPixelBounds(new(0, 0, 320, 180)));
-            pen.SetColor(Accent);
+            pen.Color = Accent;
             pen.DrawRect(viewport.Transform.LogicalToPixelBounds(new(5, 5, 310, 170)));
             var from = viewport.Transform.LogicalToPixels(220, 90);
             for (int i = 1; i <= 64; i++)
@@ -114,7 +114,7 @@ internal sealed partial class GalleryDemos
             if (!dirty) return;
             DrawTarget(target.Image == msaa ? msaa : plain, g =>
             {
-                g.SetColor(Accent);
+                g.Color = Accent;
                 g.PolyFill([new(4, 42), new(120, 4), new(88, 42)], 3, false);
             });
             dirty = false;
@@ -139,8 +139,8 @@ internal sealed partial class GalleryDemos
             matrix.Scale(scale, scale);
             g.DrawImageTransformHelper(sampleImage, ref matrix, new Rect(23, 22, 10, 10),
                 b.X + b.Width / 2, b.Y + (b.Height + 28) / 2, linear);
-            g.SetFont(smallFont);
-            g.SetColor(Ink);
+            g.Font = smallFont;
+            g.Color = Ink;
             g.DrawString($"10 × 10   /   {scale:0}×   /   {(linear ? "线性" : "最近邻")}", b.X + 16, b.Y + 27);
         });
     }
@@ -182,9 +182,9 @@ internal sealed partial class GalleryDemos
         SetCanvas(area, (g, b) =>
         {
             int ground = b.Y + b.Height - 34;
-            g.SetColor(Border);
+            g.Color = Border;
             g.FillRect(b.X + 16, ground, b.Width - 32, 2);
-            g.SetColor(menu ? Muted : Accent);
+            g.Color = menu ? Muted : Accent;
             int height = (int)(4 * flight * (1 - flight) * (b.Height - 118));
             g.FillRect(b.X + b.Width / 2 - 18, ground - height - 36, 36, 36);
         });

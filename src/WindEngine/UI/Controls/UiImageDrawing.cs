@@ -30,7 +30,7 @@ namespace WindEngine.UI.Controls
             transform.M11 = destination.Height / source.Height;
             transform.M02 = g.TransX + destination.X + (destination.Width * 0.5f);
             transform.M12 = g.TransY + destination.Y + (destination.Height * 0.5f);
-            Color drawColor = tintColor == Color.White && g.GetColorizeImages() ? new Color(g.GetColor()) : tintColor;
+            Color drawColor = tintColor == Color.White && g.ColorizeImages ? new Color(g.Color) : tintColor;
             g.BltMatrix(image, ref transform, g.ClippingRectangle, drawColor, g.DrawMode, source);
         }
 
@@ -202,18 +202,18 @@ namespace WindEngine.UI.Controls
                 return;
             }
 
-            Color oldColor = g.GetColor();
-            bool oldColorizeImages = g.GetColorizeImages();
+            Color oldColor = g.Color;
+            bool oldColorizeImages = g.ColorizeImages;
             try
             {
-                g.SetColorizeImages(true);
-                g.SetColor(tintColor);
+                g.ColorizeImages = true;
+                g.Color = tintColor;
                 draw();
             }
             finally
             {
-                g.SetColor(oldColor);
-                g.SetColorizeImages(oldColorizeImages);
+                g.Color = oldColor;
+                g.ColorizeImages = oldColorizeImages;
             }
         }
 

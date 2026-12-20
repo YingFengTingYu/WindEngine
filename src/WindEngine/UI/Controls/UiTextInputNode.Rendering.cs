@@ -10,9 +10,9 @@ public partial class UiTextInputNode
     protected override void DrawSelf(DrawingContext g)
     {
         var bounds = GetAbsoluteBounds().ToRect();
-        g.SetColor(Enabled ? FillColor : DisabledColor);
+        g.Color = Enabled ? FillColor : DisabledColor;
         g.FillRect(bounds);
-        g.SetColor(HasError ? ErrorColor : IsFocused ? FocusColor : BorderColor);
+        g.Color = HasError ? ErrorColor : IsFocused ? FocusColor : BorderColor;
         g.DrawRect(bounds);
         DrawDecorations(g);
         if (Font == null) return;
@@ -50,7 +50,7 @@ public partial class UiTextInputNode
         int inset = (int)(IconSize * .25f);
         int x = (int)box.Left + inset, y = (int)box.Top + inset;
         int endX = (int)box.Right - inset, endY = (int)box.Bottom - inset;
-        clipped.SetColor(TextColor);
+        clipped.Color = TextColor;
         clipped.DrawLine(x, y, endX, endY);
         clipped.DrawLine(endX, y, x, endY);
     }

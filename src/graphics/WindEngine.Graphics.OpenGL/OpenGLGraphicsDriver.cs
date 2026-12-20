@@ -1278,10 +1278,8 @@ namespace WindEngine.Graphics.OpenGL
             // CLR 2 expands the Core inline array to fields. Only indexed access crosses assemblies.
             Span<float> values = stackalloc float[RenderEffectParameterSnapshot.Capacity];
             for (int i = 0; i < values.Length; i++) values[i] = constants[i];
-#elif NETSTANDARD2_1
-            ReadOnlySpan<float> values = constants.AsReadOnlySpan();
 #else
-            ReadOnlySpan<float> values = constants;
+            ReadOnlySpan<float> values = constants.AsReadOnlySpan();
 #endif
             foreach (RenderEffectUniform uniform in uniforms)
             {

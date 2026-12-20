@@ -51,10 +51,10 @@ public sealed partial class WebGPUGraphicsDriver
                 (uint)host.GetComputeLimit(WebGPUComputeLimit.InvocationsPerWorkgroup), new(groups, groups, groups));
         }
 
-        internal override bool IsRenderThread => Environment.CurrentManagedThreadId == renderThread;
-        internal override bool SupportsStorageImagesCore => host.GetComputeLimit(WebGPUComputeLimit.StorageTexturesPerStage) > 0;
+        protected internal override bool IsRenderThread => Environment.CurrentManagedThreadId == renderThread;
+        protected internal override bool SupportsStorageImagesCore => host.GetComputeLimit(WebGPUComputeLimit.StorageTexturesPerStage) > 0;
 
-        internal override DeviceImage CreateStorageImageCore(int width, int height)
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height)
         {
             var image = new WebGPUDeviceImage(driver, width, height);
             var texture = driver.AssignTexture(image, false, allocate: false);
@@ -80,9 +80,9 @@ public sealed partial class WebGPUGraphicsDriver
             return texture;
         }
 
-        internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
+        protected internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
 
-        internal override unsafe (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
+        protected internal override unsafe (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
         {
             if (shader.CodeKind != WindFxShaderCodeKind.Source)
                 throw new ArgumentException("WebGPU requires WGSL compute source.", nameof(shader));
@@ -111,7 +111,7 @@ public sealed partial class WebGPUGraphicsDriver
             }
         }
 
-        internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             bool uniform = kind == ComputeBufferKind.Constant;
             var bindingLimit = uniform ? WebGPUComputeLimit.UniformBufferBindingSize : WebGPUComputeLimit.StorageBufferBindingSize;
@@ -120,7 +120,7 @@ public sealed partial class WebGPUGraphicsDriver
             return TrackObject(BufferObject, host.CreateComputeBuffer(sizeInBytes, uniform));
         }
 
-        internal override unsafe (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
+        protected internal override unsafe (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings)
         {
             int[] resources = new int[checked(bindings.Length * ParameterWords)];
             for (int i = 0; i < bindings.Length; i++)
@@ -142,14 +142,14 @@ public sealed partial class WebGPUGraphicsDriver
             return (id, () => host.DeleteComputeObject(kind, id));
         }
 
-        internal override unsafe void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override unsafe void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             driver.SubmitPendingDraws();
             fixed (byte* source = data)
                 host.WriteComputeBuffer((int)buffer.Native, (nint)source, data.Length);
         }
 
-        internal override async ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override async ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             driver.SubmitPendingDraws();
             using var pin = destination.Pin();
@@ -159,7 +159,7 @@ public sealed partial class WebGPUGraphicsDriver
                 throw new InvalidOperationException("WebGPU compute buffer readback failed.");
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             driver.SubmitPendingDraws();
             host.DispatchCompute((int)bindings.Pipeline.Native, (int)bindings.Native, checked((int)x), checked((int)y), checked((int)z));

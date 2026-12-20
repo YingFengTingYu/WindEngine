@@ -62,10 +62,10 @@ public unsafe sealed partial class MetalGraphicsDriver
                 new(uint.MaxValue, uint.MaxValue, uint.MaxValue));
         }
 
-        internal override bool IsRenderThread => ObjC.IsMainThread;
-        internal override bool SupportsStorageImagesCore => true;
+        protected internal override bool IsRenderThread => ObjC.IsMainThread;
+        protected internal override bool SupportsStorageImagesCore => true;
 
-        internal override DeviceImage CreateStorageImageCore(int width, int height)
+        protected internal override DeviceImage CreateStorageImageCore(int width, int height)
         {
             var texture = driver.TryCreateNativeTexture(width, height, false, MTLPixelFormat.RGBA8Unorm, storage: true)
                 ?? throw new InvalidOperationException("Metal could not create a storage texture.");
@@ -82,9 +82,9 @@ public unsafe sealed partial class MetalGraphicsDriver
             return texture;
         }
 
-        internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
+        protected internal override void ValidateStorageImage(DeviceImage image) => GetStorageTexture(image);
 
-        internal override (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
+        protected internal override (object Native, Action Release) CreatePipelineCore(WindFxShader shader)
         {
             if (shader.CodeKind != WindFxShaderCodeKind.Source)
                 throw new ArgumentException("Metal requires MSL compute source.", nameof(shader));
@@ -111,7 +111,7 @@ public unsafe sealed partial class MetalGraphicsDriver
             return (pipeline, pipeline.Dispose);
         }
 
-        internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
+        protected internal override (object Native, Action Release) CreateBufferCore(ComputeBufferKind kind, int sizeInBytes, int stride)
         {
             var buffer = AllocateBuffer(sizeInBytes, MTLResourceOptions.StorageModePrivate);
             return (buffer, buffer.Dispose);
@@ -120,7 +120,7 @@ public unsafe sealed partial class MetalGraphicsDriver
         private MetalBuffer AllocateBuffer(int size, MTLResourceOptions options) => driver.device.CreateBuffer((nuint)size, options)
             ?? throw new InvalidOperationException("Metal could not allocate a compute buffer.");
 
-        internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null!, null!);
+        protected internal override (object Native, Action Release) CreateBindingsCore(ComputePipeline pipeline, ComputeBinding[] bindings) => (null!, null!);
 
         private void FinishDraws()
         {
@@ -136,7 +136,7 @@ public unsafe sealed partial class MetalGraphicsDriver
             return driver.commandBuffer ?? throw new InvalidOperationException("Metal could not create a compute command buffer.");
         }
 
-        internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
+        protected internal override void WriteBufferCore(ComputeBuffer buffer, ReadOnlySpan<byte> data)
         {
             var commands = BeginCommands();
             using var upload = AllocateBuffer(data.Length, MTLResourceOptions.StorageModeShared);
@@ -146,7 +146,7 @@ public unsafe sealed partial class MetalGraphicsDriver
             finally { blit.EndEncoding(); }
         }
 
-        internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
+        protected internal override ValueTask ReadBufferCore(ComputeBuffer buffer, Memory<byte> destination)
         {
             FinishDraws();
             using var readback = AllocateBuffer(destination.Length, MTLResourceOptions.StorageModeShared);
@@ -155,7 +155,7 @@ public unsafe sealed partial class MetalGraphicsDriver
             return ValueTask.CompletedTask;
         }
 
-        internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
+        protected internal override void DispatchCore(ComputeBindings bindings, uint x, uint y, uint z)
         {
             var commands = BeginCommands();
             using var encoder = commands.ComputeCommandEncoder ?? throw new InvalidOperationException("Metal could not create a compute encoder.");

@@ -12,11 +12,11 @@ namespace WindEngine.Video.Managed;
 /// <summary>Caller-thread MP4 playback with H.264 video and optional AAC audio.</summary>
 public sealed class ManagedVideoBackend : IVideoBackend
 {
-    public IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice audio) =>
+    public IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice? audio) =>
         Open(clip, graphics, audio, null);
 
     /// <summary>Takes ownership of the optional alpha track, including on open failure.</summary>
-    public IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice audio, IVideoAlphaTrack alpha) =>
+    public IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice? audio, IVideoAlphaTrack? alpha) =>
         new ManagedPlayback(clip, graphics, audio, alpha);
 }
 
@@ -52,7 +52,7 @@ internal sealed class ManagedPlayback : IVideoPlayback
     private bool videoEof, audioEof, playing, seeking, disposed;
     private float volume = 1;
 
-    internal ManagedPlayback(VideoClip clip, IGraphicsDriver graphics, IAudioDevice device, IVideoAlphaTrack alpha)
+    internal ManagedPlayback(VideoClip clip, IGraphicsDriver graphics, IAudioDevice? device, IVideoAlphaTrack? alpha)
     {
         output = new VideoPicture(graphics, alpha);
         try

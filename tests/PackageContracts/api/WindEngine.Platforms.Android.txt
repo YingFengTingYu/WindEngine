@@ -89,10 +89,10 @@ WindEngine.Platforms.Android.AndroidHostOptions sealed class : System.IEquatable
 WindEngine.Platforms.Android.EngineActivity :: property WindEngine.Platforms.Android.AndroidHostOptions HostOptions
 WindEngine.Platforms.Android.EngineActivity :: protected System.Void .ctor()
 WindEngine.Platforms.Android.EngineActivity :: protected abstract virtual newslot WindEngine.App.Application CreateApp(WindEngine.App.AppHostServices services)
-WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnActivityResult(System.Int32 requestCode, Android.App.Result resultCode, Android.Content.Intent data)
-WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnCreate(Android.OS.Bundle savedInstanceState)
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnActivityResult(System.Int32 requestCode, Android.App.Result resultCode, Android.Content.Intent data) [NullableContext:0100020000]
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnCreate(Android.OS.Bundle savedInstanceState) [NullableContext:0100020000]
 WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnDestroy()
-WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnNewIntent(Android.Content.Intent intent)
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnNewIntent(Android.Content.Intent intent) [NullableContext:0100020000]
 WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnPause()
 WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnResume()
 WindEngine.Platforms.Android.EngineActivity :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry()
@@ -102,7 +102,7 @@ WindEngine.Platforms.Android.EngineActivity :: protected virtual newslot WindEng
 WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnBackPressed()
 WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
 WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnMultiWindowModeChanged(System.Boolean isInMultiWindowMode)
-WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnMultiWindowModeChanged(System.Boolean isInMultiWindowMode, Android.Content.Res.Configuration newConfig)
+WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnMultiWindowModeChanged(System.Boolean isInMultiWindowMode, Android.Content.Res.Configuration newConfig) [NullableContext:0100020000]
 WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnRequestPermissionsResult(System.Int32 requestCode, System.String[] permissions, Android.Content.PM.Permission[] grantResults)
 WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnWindowFocusChanged(System.Boolean hasFocus)
 WindEngine.Platforms.Android.EngineActivity abstract class : Android.App.Activity [Nullable:0100000000] [NullableContext:0100010000]
@@ -124,5 +124,5 @@ WindEngine.Platforms.Android.IAndroidGraphicsBackend abstract interface : System
 WindEngine.Platforms.Android.Resource :: System.Void .ctor()
 WindEngine.Platforms.Android.Resource class : _Microsoft.Android.Resource.Designer.Resource
 WindEngine.Platforms.Android.WindReminderReceiver :: System.Void .ctor()
-WindEngine.Platforms.Android.WindReminderReceiver :: virtual System.Void OnReceive(Android.Content.Context c, Android.Content.Intent intent)
+WindEngine.Platforms.Android.WindReminderReceiver :: virtual System.Void OnReceive(Android.Content.Context c, Android.Content.Intent intent) [NullableContext:0100020000]
 WindEngine.Platforms.Android.WindReminderReceiver sealed class : Android.Content.BroadcastReceiver [Nullable:0100000000] [NullableContext:0100010000]

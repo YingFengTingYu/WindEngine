@@ -13,7 +13,7 @@ internal sealed class AndroidInteraction(EngineActivity activity)
     public SystemInteraction Create() => new(PickAsync, SaveAsync, OpenUrlAsync,
         (title, error) => activity.ShowFatalError(title, error, exitOnDismiss: false));
 
-    internal bool Complete(int requestCode, Result result, Intent data)
+    internal bool Complete(int requestCode, Result result, Intent? data)
     {
         if (requestCode != RequestCode) return false;
         document?.TrySetResult(result == Result.Ok ? data?.Data : null);

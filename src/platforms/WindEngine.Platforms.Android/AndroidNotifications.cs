@@ -26,7 +26,7 @@ internal sealed class AndroidNotifications
             Task.FromResult(WindReminderReceiver.Replace(activity, items)));
     }
 
-    internal void TakeActivation(Intent intent)
+    internal void TakeActivation(Intent? intent)
     {
         if (intent?.GetStringExtra(Activation) is not { } value) return;
         intent.RemoveExtra(Activation);
@@ -122,8 +122,9 @@ public sealed class WindReminderReceiver : BroadcastReceiver
         else manager.Set(AlarmType.RtcWakeup,due,alarm);
     }
 
-    public override void OnReceive(Context c,Intent intent)
+    public override void OnReceive(Context? c, Intent? intent)
     {
+        if (c == null || intent == null) return;
         lock (gate)
         {
             var plan = ReadPlan(c);

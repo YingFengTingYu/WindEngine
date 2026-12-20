@@ -19,7 +19,7 @@ namespace WindEngine.Platforms.MacCatalyst
         protected virtual MacCatalystGraphicsDrivers CreateGraphicsDrivers() => MacCatalystGraphicsDrivers.CreateDefault();
         protected virtual IRegistry? CreateRegistry() => null;
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
-        public override bool FinishedLaunching(UIApplication application, NSDictionary launchOptions)
+        public override bool FinishedLaunching(UIApplication application, NSDictionary? launchOptions)
         {
             AppleNotifications.GetService();
             return true;

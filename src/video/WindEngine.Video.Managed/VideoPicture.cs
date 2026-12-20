@@ -5,7 +5,7 @@ using CodecPixels = ManagedCodecs.PixelFormat;
 
 namespace WindEngine.Video.Managed;
 
-internal sealed class VideoPicture(IGraphicsDriver graphics, IVideoAlphaTrack alpha) : IDisposable
+internal sealed class VideoPicture(IGraphicsDriver graphics, IVideoAlphaTrack? alpha) : IDisposable
 {
     private DeviceImage image;
     private byte[] rgba;

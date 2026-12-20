@@ -165,10 +165,10 @@ public sealed class SkinnedModelInstance : IDisposable
 
     /// <summary>Draws a primitive range with a replacement diffuse image, preserving the rig and material's tint and cutout.</summary>
     public void Draw(int firstPrimitive, int primitiveCount, in Matrix4x4 world, in Matrix4x4 viewProjection,
-        Vector4? tint, Image textureOverride) => DrawCore(firstPrimitive, primitiveCount, world, viewProjection, tint, textureOverride, null, false);
+        Vector4? tint, Image? textureOverride) => DrawCore(firstPrimitive, primitiveCount, world, viewProjection, tint, textureOverride, null, false);
 
     private void DrawCore(int firstPrimitive, int primitiveCount, in Matrix4x4 world, in Matrix4x4 viewProjection,
-        Vector4? tint, Image textureOverride, MeshLighting3D? lighting, bool sortBlended)
+        Vector4? tint, Image? textureOverride, MeshLighting3D? lighting, bool sortBlended)
     {
         CheckLive();
         if (lighting.HasValue && !model.LightingEnabled) throw new InvalidOperationException("Register SkinnedModelModule with enableLighting.");
@@ -194,7 +194,7 @@ public sealed class SkinnedModelInstance : IDisposable
     }
 
     private void Submit(int i, in Matrix4x4 world, in Matrix4x4 viewProjection, in Matrix4x4 transform,
-        Vector4 color, Image textureOverride, MeshLighting3D? lighting)
+        Vector4 color, Image? textureOverride, MeshLighting3D? lighting)
     {
         var primitive = model.Primitives[i];
         ref readonly var material = ref model.Materials[primitive.Material];

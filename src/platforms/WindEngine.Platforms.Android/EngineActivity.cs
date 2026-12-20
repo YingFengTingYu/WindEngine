@@ -41,7 +41,7 @@ namespace WindEngine.Platforms.Android
 
         protected virtual AndroidGraphicsDrivers CreateGraphicsDrivers() => AndroidGraphicsDrivers.CreateDefault();
         internal AndroidNotifications LocalNotifications { get; private set; }
-        protected override void OnNewIntent(Intent intent)
+        protected override void OnNewIntent(Intent? intent)
         {
             base.OnNewIntent(intent);
             LocalNotifications?.TakeActivation(intent);
@@ -55,7 +55,7 @@ namespace WindEngine.Platforms.Android
             return new UserDataRegistry(user);
         }
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
-        protected override void OnCreate(Bundle savedInstanceState)
+        protected override void OnCreate(Bundle? savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
             InMultiWindow = OperatingSystem.IsAndroidVersionAtLeast(24) && IsInMultiWindowMode;
@@ -146,7 +146,7 @@ namespace WindEngine.Platforms.Android
         }
 
 #pragma warning disable CA1422
-        protected override void OnActivityResult(int requestCode, global::Android.App.Result resultCode, Intent data)
+        protected override void OnActivityResult(int requestCode, global::Android.App.Result resultCode, Intent? data)
         {
             base.OnActivityResult(requestCode, resultCode, data);
             Interaction?.Complete(requestCode, resultCode, data);
@@ -178,7 +178,7 @@ namespace WindEngine.Platforms.Android
         }
 
 #pragma warning restore CA1422
-        public override void OnMultiWindowModeChanged(bool isInMultiWindowMode, Configuration newConfig)
+        public override void OnMultiWindowModeChanged(bool isInMultiWindowMode, Configuration? newConfig)
         {
             InMultiWindow = isInMultiWindowMode;
             if (OperatingSystem.IsAndroidVersionAtLeast(26))

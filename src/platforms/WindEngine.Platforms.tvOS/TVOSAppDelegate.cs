@@ -18,7 +18,7 @@ namespace WindEngine.Platforms.tvOS
         protected virtual TVOSGraphicsDrivers CreateGraphicsDrivers() => TVOSGraphicsDrivers.CreateDefault();
         protected virtual IRegistry? CreateRegistry() => null;
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
-        public override bool FinishedLaunching(UIApplication application, NSDictionary launchOptions) => true;
+        public override bool FinishedLaunching(UIApplication application, NSDictionary? launchOptions) => true;
         public override UISceneConfiguration GetConfiguration(UIApplication application, UISceneSession connectingSceneSession, UISceneConnectionOptions options) => new("WindEngine", connectingSceneSession.Role)
         {
             SceneType = typeof(UIWindowScene),

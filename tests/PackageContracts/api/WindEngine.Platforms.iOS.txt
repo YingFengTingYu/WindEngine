@@ -40,7 +40,7 @@ WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.Audio.Decoding.MusicDecoderRegistry CreateMusicDecoders()
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.Platforms.iOS.IOSGraphicsDrivers CreateGraphicsDrivers()
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.Platforms.iOS.IOSHostOptions get_HostOptions()
-WindEngine.Platforms.iOS.IOSAppDelegate :: virtual System.Boolean FinishedLaunching(UIKit.UIApplication application, Foundation.NSDictionary launchOptions)
+WindEngine.Platforms.iOS.IOSAppDelegate :: virtual System.Boolean FinishedLaunching(UIKit.UIApplication application, Foundation.NSDictionary launchOptions [Nullable:0100020000])
 WindEngine.Platforms.iOS.IOSAppDelegate :: virtual UIKit.UISceneConfiguration GetConfiguration(UIKit.UIApplication application, UIKit.UISceneSession connectingSceneSession, UIKit.UISceneConnectionOptions options)
 WindEngine.Platforms.iOS.IOSAppDelegate abstract class : UIKit.UIApplicationDelegate [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.iOS.IOSGameViewController :: System.Void .ctor(WindEngine.Platforms.iOS.Input.IOSInputSource inputSource, WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler textInputHandler)

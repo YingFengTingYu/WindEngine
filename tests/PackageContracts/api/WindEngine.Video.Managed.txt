@@ -10,6 +10,6 @@ WindEngine.Video.Managed.IVideoAlphaTrack :: property System.Int32 Width
 WindEngine.Video.Managed.IVideoAlphaTrack :: property System.TimeSpan Duration
 WindEngine.Video.Managed.IVideoAlphaTrack abstract interface : System.IDisposable
 WindEngine.Video.Managed.ManagedVideoBackend :: System.Void .ctor()
-WindEngine.Video.Managed.ManagedVideoBackend :: WindEngine.Video.IVideoPlayback Open(WindEngine.Video.VideoClip clip, WindEngine.Graphics.Rendering.IGraphicsDriver graphics, WindEngine.Audio.Devices.IAudioDevice audio, WindEngine.Video.Managed.IVideoAlphaTrack alpha) [NullableContext:0100010000]
-WindEngine.Video.Managed.ManagedVideoBackend :: virtual newslot final WindEngine.Video.IVideoPlayback Open(WindEngine.Video.VideoClip clip, WindEngine.Graphics.Rendering.IGraphicsDriver graphics, WindEngine.Audio.Devices.IAudioDevice audio) [NullableContext:0100010000]
+WindEngine.Video.Managed.ManagedVideoBackend :: WindEngine.Video.IVideoPlayback Open(WindEngine.Video.VideoClip clip, WindEngine.Graphics.Rendering.IGraphicsDriver graphics, WindEngine.Audio.Devices.IAudioDevice audio [Nullable:0100020000], WindEngine.Video.Managed.IVideoAlphaTrack alpha [Nullable:0100020000]) [NullableContext:0100010000]
+WindEngine.Video.Managed.ManagedVideoBackend :: virtual newslot final WindEngine.Video.IVideoPlayback Open(WindEngine.Video.VideoClip clip, WindEngine.Graphics.Rendering.IGraphicsDriver graphics, WindEngine.Audio.Devices.IAudioDevice audio [Nullable:0100020000]) [NullableContext:0100010000]
 WindEngine.Video.Managed.ManagedVideoBackend sealed class : System.Object, WindEngine.Video.IVideoBackend

@@ -77,7 +77,7 @@ dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提�
 
 将该目录添加为额外的本地包源，用 `WindEngine.Build.win-x64` 替换项目中的 `WindEngine.Build` 并保留 `PrivateAssets="all"`。单独使用 CLI 时安装 `WindEngine.Pack.win-x64`，命令仍为 `windpack`。同一项目只选一种 Build 包。专用包使用独立的 ID 和目录，不参与 59 包通用发行集。桌面工作流检查六种文件清单，并在 Windows x64 安装工具、重建历史样本、编译指南示例。
 
-## 生成和验证发行包
+## 本地复现完整验收（可选）
 
 在装好对应 SDK 的 Windows 构建机上，从干净的提交运行命令。需要正常的移动和桌面工作负载、iOS Legacy、visionOS、Libnx、Vita、OpenOrbis、Tizen、Python、WP7.1 引用程序集和 Linux 交叉编译工具链所需的网络访问。单独安装的 Apple 工作负载可以通过 `DOTNETSDK_WORKLOAD_MANIFEST_ROOTS` 和 `DOTNETSDK_WORKLOAD_PACK_ROOTS` 指定。将 `WP71ReferenceAssemblies` 指向含 XNA 的 WP7.1 参考程序集目录。
 
@@ -87,18 +87,17 @@ dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提�
 
 已有对应提交的整套包时加 `-UseExistingFeed`。脚本核对提交、执行完整验收，在包源的父目录生成 `WindEngine.<版本>.zip` 并输出 SHA-256。保留压缩包和校验值。更换候选版本时，用一个新目录，避免与之前的包混合。
 
-### 用 GitHub Actions 发布到 NuGet.org
+## 用 GitHub Actions 构建并发布到 NuGet.org
 
-[发布工作流](../.github/workflows/nuget-release.yml)只接受当前 `main` 提交的完整包集。普通 push 和 GitHub Release 草稿不会发包。请在合并新提交之前完成本次发布。
+[发布工作流](../.github/workflows/nuget-release.yml)在 GitHub 托管的 Windows 运行器上检出当前 `main` 提交，分别构建通用包、Apple、Android、社区平台、Windows Phone 和 Linux 发布工具。CI 会下载并校验[特殊 SDK](../provenance/platform-toolchains.json)，WP7 镜像仅用于提取编译引用。无需在本机打包或预先创建 GitHub Release。
 
 首次配置时，在 NuGet.org 的 [Trusted Publishing](https://www.nuget.org/account/trustedpublishing) 创建 GitHub Actions 策略。仓库填写 `YingFengTingYu/WindEngine`，工作流文件名填写 `nuget-release.yml`，环境填写 `nuget.org`。授权范围只勾选推送新包和新版本，分两行填写 `WindEngine` 和 `WindEngine.*`。在同名 GitHub 环境中设置 `NUGET_USER`，值为创建策略的 NuGet 用户名。环境只允许 `main` 分支和 `v*.*.*` 标签部署。发布作业通过 OIDC 获取短期凭据。
 
-1. 选定非 dev 版本，更新版本文件、指南和示例，提交并推送到 `main`。在这个提交上运行上面的完整打包命令。
-2. 创建 GitHub Release 草稿。标签用 `v<版本>`，指向打包时的提交。预览版本勾选 **Set as a pre-release**，稳定版取消勾选。
-3. 附上打包生成的 `WindEngine.<版本>.zip`。在发布说明中单独写一行 `SHA256: <64 位十六进制校验值>`，使用本地脚本输出的实际值。
-4. **发布 GitHub Release 将自动向 NuGet.org 发包。** 验收作业检查标签、提交、校验值、包清单、许可证、公共 API 和消费测试。独立发布作业会再次下载并核对同一份压缩包，然后推送。
+1. 更新版本文件、指南和示例，提交并推送到 `main`。普通分支推送不会发布。
+2. 在 Actions 中打开 **Build and publish NuGet packages**，从 `main` 手动运行，填写与 `Directory.Build.props` 完全一致的版本。默认只构建和验收，产物在 `verified-release`。勾选 **Create a GitHub release and publish to NuGet.org** 会正式发布。也可以直接推送匹配的新标签（如 `v0.1.0-preview.1`）触发正式发布，两种方式任选其一。开发版本只能手动验收。
+3. 六组全部通过后，CI 合并 59 个包，检查提交、版本、依赖、许可证、公共 API 和消费测试。发布时自动创建 GitHub Release，版本带预发布后缀时标记为预发布。附件为 `WindEngine.<版本>.zip`，说明中记录 SHA-256。独立发布作业重新下载、核对并解压同一份附件，最后才申请 NuGet 短期凭据并推送。
 
-要单独复验已上传的附件，在 Actions 中从 `main` 手动运行工作流，填写版本和校验值，保持 `publish` 关闭。开发版本仅允许校验。批量发布中途失败时，先等已接收的包完成索引，再重跑失败的作业。工作流逐项比较同版本包内的文件，忽略 NuGet.org 追加的仓库签名，只跳过内容相同的包。若内容不同，停止发布并调查，不能覆盖已发布版本。
+构建期间请保持 `main` 不变。如果已创建 Release，上传中途失败，等已接收的包完成索引后选择 **Re-run failed jobs**，保留原构建产物。工作流逐项比较同版本包内的文件，忽略 NuGet.org 追加的仓库签名，只跳过内容相同的包。若内容不同，停止发布并调查，不能覆盖已发布版本。
 
 ## 兼容性边界
 

@@ -17,39 +17,41 @@ function Test-Event([string]$Name, $EventData, [string]$Expected) {
         if ($Expected -eq 'reject') { return }
         throw
     }
-    if ($Expected -eq 'reject' -or $candidate.Publish -ne ($Expected -eq 'publish') -or $candidate.Sha256 -cne $hash) {
+    if ($Expected -eq 'reject' -or $candidate.Publish -ne ($Expected -eq 'publish') -or $candidate.Version -cne ([xml](Get-Content "$fixture/Directory.Build.props" -Raw)).Project.PropertyGroup.Version) {
         throw "Unexpected $Name result for $Expected."
     }
 }
 
-$hash = 'af' * 32
 $version = '0.1.0-preview.1'
 Set-TestVersion $version
-$release = @{ tag_name = "v$version"; draft = $false; prerelease = $true; body = "SHA256: $hash" }
-$eventData = @{ action = 'published'; release = $release }
-Test-Event release $eventData publish
+$tag = @{ ref = "refs/tags/v$version"; created = $true; deleted = $false }
+Test-Event push $tag publish
 foreach ($change in @(
-    @{ draft = $true }, @{ tag_name = 'v0.1.0' }, @{ prerelease = $false },
-    @{ body = 'missing' }, @{ body = "SHA256: $hash$hash" }, @{ body = "SHA256: $hash" + [Environment]::NewLine + "SHA256: $hash" }
+    @{ ref = 'refs/tags/v0.1.0' }, @{ ref = 'refs/heads/main' }, @{ created = $false }, @{ deleted = $true }
 )) {
-    $bad = $release.Clone()
+    $bad = $tag.Clone()
     foreach ($key in $change.Keys) { $bad[$key] = $change[$key] }
-    Test-Event release @{ action = 'published'; release = $bad } reject
+    Test-Event push $bad reject
 }
-$manual = @{ inputs = @{ version = $version; sha256 = $hash; publish = 'false' } }
+$manual = @{ ref = 'refs/heads/main'; inputs = @{ version = $version; publish = 'false' } }
 Test-Event workflow_dispatch $manual verify
 $manual.inputs.publish = 'true'
 Test-Event workflow_dispatch $manual publish
+$manual.ref = 'refs/heads/topic'
+Test-Event workflow_dispatch $manual reject
+$manual.ref = 'refs/heads/main'
 $manual.inputs.version = '0.1.0-dev.100'
+Test-Event workflow_dispatch $manual reject
 Set-TestVersion $manual.inputs.version
 Test-Event workflow_dispatch $manual reject
+$tag.ref = "refs/tags/v$($manual.inputs.version)"
+Test-Event push $tag reject
 $manual.inputs.publish = 'false'
 Test-Event workflow_dispatch $manual verify
-$release.tag_name = 'v0.1.0'
-$release.prerelease = $false
+$tag.ref = 'refs/tags/v0.1.0'
 Set-TestVersion '0.1.0'
-Test-Event release $eventData publish
-Write-Output 'PASS release, prerelease, development version and checksum gates.'
+Test-Event push $tag publish
+Write-Output 'PASS tag, branch, manual build and development version gates.'
 
 # Run the real upload loop with local package fixtures and no network or credentials.
 Set-TestVersion $version

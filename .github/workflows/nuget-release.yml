@@ -1,19 +1,15 @@
-name: Verify or publish full NuGet release
+name: Build and publish NuGet packages
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       version:
         description: Package version in Directory.Build.props
         required: true
         type: string
-      sha256:
-        description: SHA-256 of WindEngine.<version>.zip on the matching GitHub release
-        required: true
-        type: string
       publish:
-        description: Publish verified packages to NuGet.org
+        description: Create a GitHub release and publish to NuGet.org
         required: true
         default: false
         type: boolean
@@ -25,16 +21,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
-    if: >-
-      (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+  candidate:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    timeout-minutes: 35
     outputs:
-      version: ${{ steps.candidate.outputs.version }}
-      sha256: ${{ steps.candidate.outputs.sha256 }}
-      publish: ${{ steps.candidate.outputs.publish }}
+      version: ${{ steps.check.outputs.version }}
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check version and main commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $main = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha'
+          if ($LASTEXITCODE -or $main -cne $env:GITHUB_SHA) { throw 'Use the current main commit.' }
+          $candidate = ./build/resolve-nuget-release.ps1 -EventName $env:GITHUB_EVENT_NAME -EventPath $env:GITHUB_EVENT_PATH
+          "version=$($candidate.Version)" >> $env:GITHUB_OUTPUT
+          "publish=$($candidate.Publish.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+  build:
+    needs: candidate
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [general, apple, android, community, phone, linux]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -44,29 +59,107 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-            11.0.x
-      - name: Check release tag, main commit and archive checksum
-        id: candidate
-        shell: pwsh
+            11.0.101
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: contains(fromJSON('["community","phone","linux"]'), matrix.group)
+        with:
+          python-version: '3.13'
+      - name: Install isolated workload packs or phone reference assemblies
+        if: matrix.group == 'community' || matrix.group == 'phone'
+        run: python build/prepare-release-sdks.py ${{ matrix.group }}
+      - name: Build packages from this checkout
+        run: ./build/pack-release-group.ps1 -Group ${{ matrix.group }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: packages-${{ matrix.group }}
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  verify:
+    needs: [candidate, build]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.101
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: packages-*
+          path: ${{ runner.temp }}/packages
+      - name: Check APIs, licenses, dependencies, consumers and archive
+        id: verify
+        env:
+          VERSION: ${{ needs.candidate.outputs.version }}
+        run: |
+          foreach ($package in Get-ChildItem "$env:RUNNER_TEMP/packages/*/*.nupkg" -File) {
+            [IO.File]::Copy($package.FullName, (Join-Path "$PWD/artifacts/packages" $package.Name), $false)
+          }
+          ./build/pack-release.ps1 -UseExistingFeed
+          $hash = (Get-FileHash "artifacts/WindEngine.$env:VERSION.zip" -Algorithm SHA256).Hash
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verified-release
+          path: artifacts/WindEngine.*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+          overwrite: true
+
+  release:
+    needs: [candidate, verify]
+    if: needs.candidate.outputs.publish == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: verified-release
+      - name: Attach the verified build to the matching GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.candidate.outputs.version }}
+          SHA256: ${{ needs.verify.outputs.sha256 }}
         run: |
-          $main = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha'
-          if ($LASTEXITCODE -or $main -cne $env:GITHUB_SHA) { throw 'Use the current main commit.' }
-          $candidate = ./build/resolve-nuget-release.ps1 -EventName $env:GITHUB_EVENT_NAME -EventPath $env:GITHUB_EVENT_PATH
-          ./build/get-release.ps1 -Version $candidate.Version -Sha256 $candidate.Sha256
-          "version=$($candidate.Version)" >> $env:GITHUB_OUTPUT
-          "sha256=$($candidate.Sha256)" >> $env:GITHUB_OUTPUT
-          "publish=$($candidate.Publish.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-      - name: Verify every package and run compatibility tests
-        shell: pwsh
-        run: |
-          ./build/verify-package-versions.ps1 -ExpectedCommit $env:GITHUB_SHA -RequireDependencies
-          ./build/verify-release.ps1
+          $archive = "WindEngine.$env:VERSION.zip"
+          if ((Get-FileHash $archive).Hash -cne $env:SHA256) { throw 'Changed archive.' }
+          $main = gh api "repos/$env:GH_REPO/git/ref/heads/main" --jq '.object.sha'
+          if ($LASTEXITCODE -or $main -cne $env:GITHUB_SHA) { throw 'main changed during the build.' }
+          $tag = "v$env:VERSION"
+          $flags = @()
+          if ($env:VERSION.Contains('-')) { $flags += '--prerelease' }
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $flags += '--verify-tag'
+            $commit = gh api "repos/$env:GH_REPO/commits/$tag" --jq '.sha'
+            if ($LASTEXITCODE -or $commit -cne $env:GITHUB_SHA) { throw 'Tag changed during the build.' }
+          } else {
+            $existing = gh api "repos/$env:GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref'
+            if ($LASTEXITCODE -or "refs/tags/$tag" -cin @($existing)) { throw 'Expected an unused release tag.' }
+          }
+          $notes = @"
+          Install the core package with ``dotnet add package WindEngine --version $env:VERSION``.
+          Use the same version for all WindEngine modules. See the [guide](https://github.com/$env:GH_REPO/blob/$tag/docs/开发指南.md) and [licenses](https://github.com/$env:GH_REPO/blob/$tag/licenses/README.md).
+
+          SHA256: $env:SHA256
+          "@
+          gh release create $tag $archive --target $env:GITHUB_SHA --title "WindEngine $env:VERSION" --notes $notes @flags
 
   publish:
-    needs: verify
-    if: needs.verify.outputs.publish == 'true'
+    needs: [candidate, verify, release]
     runs-on: windows-latest
     timeout-minutes: 45
     environment: nuget.org
@@ -79,12 +172,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: 11.0.x
+          dotnet-version: 11.0.101
       - name: Retrieve the same verified bytes in a fresh job
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE: ${{ needs.verify.outputs.version }}
+          CANDIDATE: ${{ needs.candidate.outputs.version }}
           CANDIDATE_HASH: ${{ needs.verify.outputs.sha256 }}
         run: |
           ./build/get-release.ps1 -Version $env:CANDIDATE -Sha256 $env:CANDIDATE_HASH
@@ -96,7 +188,6 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
       - name: Publish packages
-        shell: pwsh
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: ./build/publish-nuget.ps1

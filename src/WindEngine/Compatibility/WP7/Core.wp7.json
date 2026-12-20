@@ -1,5 +1,4 @@
 {
     "Target": "wp7",
-    "InternalsVisibleTo": [ "WindEngine.Platforms.WP7" ],
-    "ExportInlineArrays": [ "WindEngine.Input.InputGamePadFrame" ]
+    "InternalsVisibleTo": [ "WindEngine.Platforms.WP7" ]
 }

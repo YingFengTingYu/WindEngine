@@ -101,6 +101,7 @@ dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提�
 
 ## 兼容性边界
 
+- 0.1.0-preview.1 的 Windows Legacy 和 WP7 宿主需要从源码构建。转换使用手柄索引器的现代客户端时，请使用此标签之后修复了 `InputGamePadFrame` 索引器的宿主源码。该版本 `WindEngine.Graphics.Xna` 包内的 WP7 核心库也缺少这个索引器。受影响的项目请引用修复后的 XNA 源码项目。
 - dev.102 对存储、资源交付和应用入口补充了可空标注。虚拟宿主允许缓存或内容目录为空。自定义存储的 `Flush()` 返回 false 时，`KeyValueUserData.Write` 会抛出 `IOException`。
 - dev.103 的 `AppHostServices` 构造器只接收图形、输入、注册表和光标回调。将其余参数移至对象初始化器，例如 `new AppHostServices(driver, input, registry, setCursor) { Audio = audio }`。Windows 和 SDL 的窗口配置同样只保留标题、存储目录，其他选项仍沿用原默认值，例如 `new WindowOptions(title, storage) { Width = 1280, Height = 720 }`。旧宿主需要重新编译。
 - dev.104 将 Android、iOS、Mac Catalyst、macOS、tvOS、visionOS 和 UWP 的可选宿主参数改为属性初始化，例如 `new AndroidHostOptions { Width = 960, Height = 540 }`。保留各平台原有默认值。UI、字体、输入、图形与宿主接口已标出可空返回值、可选事件和回调。

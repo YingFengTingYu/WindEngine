@@ -85,6 +85,7 @@ internal static class Program
         using var pads = new XInputPads(Read, Write);
         var frame = pads.Poll();
         var state = sample.Decode(2);
+        Check(frame[2].DeviceId == state.DeviceId && !frame[0].IsConnected, "XInput frame indexer");
         Check(state.DeviceId == 3 && state.Buttons == InputGamePadButtons.A && state.LeftStick.X == -1 &&
             state.RightStick.Y == 1 && state.RightTrigger == 1, "XInput mapping");
         Check(pads.Capabilities(state).IsConnected && !pads.Vibrate(1, 1, 1, TimeSpan.FromSeconds(1)), "XInput slots");

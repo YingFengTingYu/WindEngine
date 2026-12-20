@@ -19,6 +19,10 @@ namespace WP7Smoke
 
         protected override void LoadGraphics()
         {
+            InputGamePadFrame pads = default;
+            pads[1] = pads[0];
+            if (pads[1].IsConnected)
+                throw new InvalidOperationException("Default gamepad frame must be disconnected.");
             using var assets = new PhoneAssetStorage();
             using (var a = assets.OpenRead("stream.bin"))
             using (var b = assets.OpenRead("stream.bin"))

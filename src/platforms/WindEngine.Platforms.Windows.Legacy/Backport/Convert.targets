@@ -6,6 +6,8 @@
     <PropertyGroup Condition="'$(MSBuildProjectName)' == 'WindEngine' or '$(_LegacyGraphics)' == 'true'">
         <ILBackportTarget>net35</ILBackportTarget>
         <ILBackportAllowUnsafe>true</ILBackportAllowUnsafe>
+        <!-- ILBackportTarget is set after WindEngine.csproj evaluates its constants. -->
+        <DefineConstants Condition="'$(MSBuildProjectName)' == 'WindEngine'">$(DefineConstants);ILBACKPORT</DefineConstants>
         <DefineConstants Condition="'$(_LegacyGraphics)' == 'true'">$(DefineConstants);WINDENGINE_WINDOWS_LEGACY</DefineConstants>
         <!-- Deploy the same notices as Core, including packaged fonts (build/Licenses.targets). -->
         <_WindOwnNoticeCopyMode Condition="'$(MSBuildProjectName)' == 'WindEngine'">PreserveNewest</_WindOwnNoticeCopyMode>

@@ -73,8 +73,19 @@ public sealed class WindReminderReceiver : BroadcastReceiver
             var next = new JsonArray();
             if (AndroidNotifications.Allowed(c))
             {
-                foreach (var item in items) next.Add(new JsonObject { ["key"]=Guid.NewGuid().ToString("N"),
-                    ["due"]=item.Due.ToUnixTimeMilliseconds(), ["title"]=item.Title, ["body"]=item.Body, ["payload"]=item.Payload });
+                foreach (var item in items)
+                {
+                    // Use JsonArray.Add(JsonNode) to avoid reflection-based serialization under NativeAOT.
+                    JsonNode entry = new JsonObject
+                    {
+                        ["key"] = Guid.NewGuid().ToString("N"),
+                        ["due"] = item.Due.ToUnixTimeMilliseconds(),
+                        ["title"] = item.Title,
+                        ["body"] = item.Body,
+                        ["payload"] = item.Payload
+                    };
+                    next.Add(entry);
+                }
             }
             if (!Save(c,next)) return false;
             var alarms = (AlarmManager)c.GetSystemService(Context.AlarmService);

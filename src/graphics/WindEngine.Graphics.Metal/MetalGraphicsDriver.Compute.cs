@@ -168,8 +168,10 @@ public unsafe sealed partial class MetalGraphicsDriver
                     nuint slot = (nuint)bindings.Pipeline.Parameters[i].Binding;
                     if (resource.Image != null)
                         encoder.SetTexture(GetStorageTexture(resource.Image).Texture, slot);
+                    else if (resource.Buffer is { } buffer)
+                        encoder.SetBuffer((MetalBuffer)buffer.Native, 0, slot);
                     else
-                        encoder.SetBuffer((MetalBuffer)resource.Buffer.Native, 0, slot);
+                        throw new InvalidOperationException("A Metal compute binding requires a buffer or an image.");
                 }
                 var group = bindings.Pipeline.WorkgroupSize;
                 encoder.DispatchThreadgroups(new MTLSize((nint)x, (nint)y, (nint)z),

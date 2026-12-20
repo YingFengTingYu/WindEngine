@@ -8,8 +8,10 @@ namespace WindEngine.Particles.Cocos.Build
         public void Register(IResourceCompilerRegistry registry) => registry.Register(new CocosParticleCompiler());
     }
 
-    public sealed class CocosParticleCompiler : IResourceCompiler
+    public sealed class CocosParticleCompiler : IResourceCompiler, IResourceBuildInputs
     {
+        IEnumerable<string> IResourceBuildInputs.GetAdditionalInputs(ResourceBuildInput input) => [];
+
         public string Type => "wind.cocos-particle";
         public int FormatVersion => 1;
         public string CSharpType => "global::WindEngine.Particles.Cocos.ParticleAsset";

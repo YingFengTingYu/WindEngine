@@ -322,6 +322,28 @@ internal static class AssetDeliveryTests
             using var hostUpdate = await storage.OpenContentAsync("sample", name, local, AssetNetworkPolicy.CheckForUpdates, remoteDirectory: uri);
             if (hostRemote.Requests.Count != 2 || hostRemote.Requests[0] != name || remote.Requests.Count != explicitRequests)
                 throw new Exception("Online delivery did not use the host's default client.");
+
+            hostRemote.Paths.Clear();
+            var android = Build(5);
+            using var mobile = await storage.OpenProfileContentAsync("android", "sample", name, null,
+                AssetNetworkPolicy.CheckForUpdates, remoteDirectory: uri);
+            if (hostRemote.Paths.Count != 2 || hostRemote.Paths.Any(path => !path.StartsWith("/art/android/", StringComparison.Ordinal)))
+                throw new Exception("Profile URL did not apply to both catalog and startup bundle.");
+            var desktop = Build(6);
+            using var desktopSnapshot = await storage.OpenProfileContentAsync("desktop", "sample", name, null,
+                AssetNetworkPolicy.CheckForUpdates, remoteDirectory: uri);
+            using var pinned = await storage.OpenProfileContentAsync("android", "sample", name, null, AssetNetworkPolicy.Offline);
+            using var ordinary = await storage.OpenContentAsync("sample", name, null, AssetNetworkPolicy.Offline);
+            if (pinned.Catalog.Resources[0].Blob != android.Resources[0].Blob ||
+                desktopSnapshot.Catalog.Resources[0].Blob != desktop.Resources[0].Blob ||
+                ordinary.Catalog.Resources[0].Blob != hostUpdate.Catalog.Resources[0].Blob)
+                throw new Exception("Offline content crossed resource profiles.");
+            try
+            {
+                using var invalid = await storage.OpenProfileContentAsync("../desktop", "sample", name, null, AssetNetworkPolicy.Offline);
+                throw new Exception("Accepted a path as a profile.");
+            }
+            catch (ArgumentException) { }
         }
         finally { root.Delete(true); }
     }
@@ -329,11 +351,16 @@ internal static class AssetDeliveryTests
     private sealed class Files(string dir) : HttpMessageHandler
     {
         internal readonly List<string> Requests = [];
+        internal readonly List<string> Paths = [];
         internal bool Corrupt;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancellation)
         {
             var name = Path.GetFileName(request.RequestUri.AbsolutePath);
-            lock (Requests) Requests.Add(name);
+            lock (Requests)
+            {
+                Requests.Add(name);
+                Paths.Add(request.RequestUri.AbsolutePath);
+            }
             var bytes = File.ReadAllBytes(Path.Combine(dir,name));
             if (Corrupt && name.EndsWith(".bundle",StringComparison.Ordinal)) bytes[^1] ^= 1;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });

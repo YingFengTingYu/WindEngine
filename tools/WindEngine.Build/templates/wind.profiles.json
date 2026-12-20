@@ -1,0 +1,23 @@
+{
+    "defaults": { "textureFormat": "rgba8888", "maxTextureSize": 4096 },
+    "presets": {
+        "ui": { "format": "rgba8888", "mipmaps": false },
+        "scenery": { "oversize": "resize", "mipmaps": true }
+    },
+    "profiles": {
+        "mobile": { "maxTextureSize": 2048, "textureFormat": "etc2-rgba" },
+        "android": { "inherits": "mobile" },
+        "android-low": { "inherits": "android", "maxTextureSize": 1024, "textureFormat": "rgba4444" },
+        "ios": { "inherits": "mobile", "textureFormat": "astc6x6" },
+        "ios-low": { "inherits": "ios", "maxTextureSize": 1024 },
+        "tvos": { "inherits": "ios" },
+        "visionos": { "inherits": "ios", "maxTextureSize": 4096 },
+        "desktop": { "maxTextureSize": 4096, "textureFormat": "bc7" },
+        "windows": { "inherits": "desktop" },
+        "sdl2": { "inherits": "desktop", "textureFormat": "rgba8888" },
+        "macos": { "inherits": "desktop", "textureFormat": "uastc" },
+        "maccatalyst": { "inherits": "macos" },
+        "web": { "maxTextureSize": 2048, "textureFormat": "uastc" },
+        "web-low": { "inherits": "web", "maxTextureSize": 1024, "textureFormat": "etc1s" }
+    }
+}

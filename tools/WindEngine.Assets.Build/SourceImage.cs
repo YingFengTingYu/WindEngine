@@ -33,8 +33,20 @@ internal static class SourceImage
         return new(image.Width,image.Height,data);
     }
 
-    // PFM can express negative RGB values used by signed BC6H. Rows are stored bottom first.
-    private static Pixels<float> ReadPortableFloatMap(FileStream stream)
+    internal static (int Width, int Height) Dimensions(string path)
+    {
+        using var stream = File.OpenRead(path);
+        if (Path.GetExtension(path).Equals(".pfm", StringComparison.OrdinalIgnoreCase))
+        {
+            var header = PortableFloatMapHeader(stream);
+            return (header.Width, header.Height);
+        }
+        if (ImageInfo.FromStream(stream) is not { Width: > 0, Height: > 0 } info)
+            throw new InvalidDataException($"Cannot determine image dimensions for {path}.");
+        return (info.Width, info.Height);
+    }
+
+    private static (int Width, int Height, int Channels, float Scale) PortableFloatMapHeader(FileStream stream)
     {
         string Line()
         {
@@ -56,6 +68,13 @@ internal static class SourceImage
             !float.TryParse(Line(), NumberStyles.Float, CultureInfo.InvariantCulture, out float scale) || !float.IsFinite(scale) || scale == 0 ||
             stream.Length - stream.Position != checked((long)width * height * channels * sizeof(float)))
             throw new InvalidDataException("Invalid PFM dimensions, scale or payload length.");
+        return (width, height, channels, scale);
+    }
+
+    // PFM can express negative RGB values used by signed BC6H. Rows are stored bottom first.
+    private static Pixels<float> ReadPortableFloatMap(FileStream stream)
+    {
+        var (width, height, channels, scale) = PortableFloatMapHeader(stream);
         var pixels = new float[checked(width * height * 4)];
         byte[] row = new byte[checked(width * channels * sizeof(float))];
         for (int y = height-1; y >= 0; y--)

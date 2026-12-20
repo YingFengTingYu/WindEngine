@@ -7,33 +7,50 @@ public sealed class ResourceGroupPreload : IDisposable
 {
     private const int Lookahead = 8;
     private ResourceManager manager;
-    private readonly IResourcePackage package;
+    private readonly ResourceEntry root;
     private readonly ResourceEntry[] order;
     private readonly ResourcePreloadScheduler scheduler;
     private readonly bool background;
     private ExceptionDispatchInfo failure;
     private HashSet<ResourceEntry> reserved;
-    private int acquired, inspected;
+    private int acquired, inspected, planned;
+    internal string OriginStack { get; set; }
 
-    internal ResourceGroupPreload(ResourceManager manager, IResourcePackage package, ResourceEntry[] order,
+    internal ResourceGroupPreload(ResourceManager manager, ResourceEntry root, ResourceEntry[] order,
         ResourcePreloadScheduler scheduler, bool background)
     {
         this.manager = manager;
-        this.package = package;
+        this.root = root;
         this.order = order;
         this.scheduler = scheduler;
         this.background = background;
+        // A different subscriber can publish the shared worker result. Record the caller only once.
+        OriginStack = manager.LeaseStack();
     }
 
     internal bool UsesPackage(IResourcePackage candidate) =>
-        ReferenceEquals(package, candidate) || Array.Exists(order, e => ReferenceEquals(e.Package, candidate));
+        ReferenceEquals(root.Package, candidate) || Array.Exists(order, e => ReferenceEquals(e.Package, candidate));
 
     internal Task PendingPreparation => acquired < order.Length ? scheduler.Pending(order[acquired]) : null;
 
     internal void Pin(ResourceEntry entry)
     {
-        (reserved ??= []).Add(entry);
+        if (!(reserved ??= []).Add(entry)) return;
         entry.Leases++;
+        Acquired(entry);
+    }
+
+    internal void Acquired(ResourceEntry entry)
+    {
+        entry.PreloadLeases++;
+        if (scheduler.Level == ResourceDiagnosticsLevel.Detailed)
+            manager.TrackLease(entry, this, ResourceLeaseKind.Preload, root.Descriptor.Id, OriginStack);
+    }
+
+    internal void Borrow(ResourceEntry entry)
+    {
+        manager.AcquireEntry(entry, this);
+        (reserved ??= []).Add(entry);
     }
 
     private void Schedule()
@@ -41,6 +58,7 @@ public sealed class ResourceGroupPreload : IDisposable
         if (!background) return;
         while (inspected < Math.Min(order.Length, acquired + Lookahead))
         {
+            planned = inspected + 1;
             if (!manager.Schedule(this, order[inspected])) break;
             inspected++;
         }
@@ -96,16 +114,31 @@ public sealed class ResourceGroupPreload : IDisposable
         manager.CheckThread();
         var cleanup = new DisposalBatch();
         scheduler.Unsubscribe(this);
+        // Lookahead may plan a synchronous read or hit the byte limit before a
+        // worker starts. Do not let that plan retain an old device policy forever.
+        for (int i = acquired; i < planned; i++)
+        {
+            var entry = order[i];
+            if (entry.Preparation != null && scheduler.Pending(entry) == null)
+                entry.Preparation = null;
+        }
+        void Release(ResourceEntry entry)
+        {
+            manager.ForgetLease(entry, this);
+            entry.PreloadLeases--;
+            manager.Release(entry);
+        }
         if (reserved != null)
         {
-            foreach (var entry in reserved) cleanup.Run(() => manager.Release(entry));
+            foreach (var entry in reserved) cleanup.Run(() => Release(entry));
             reserved.Clear();
         }
         while (acquired > 0)
         {
             var entry = order[--acquired];
-            cleanup.Run(() => manager.Release(entry));
+            cleanup.Run(() => Release(entry));
         }
+        OriginStack = null;
         manager.Forget(this);
         manager = null;
         cleanup.ThrowIfFailed("Failed to release asset preload.");

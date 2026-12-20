@@ -31,7 +31,7 @@
 
     <Target Name="_WindEngineCollectArchiveInputs">
         <PropertyGroup>
-            <_WindArchiveDir>$(IntermediateOutputPath)wind/publish</_WindArchiveDir>
+            <_WindArchiveDir>$(IntermediateOutputPath)wind/$(_WindVariant)publish</_WindArchiveDir>
             <_WindArchiveList>$(_WindArchiveDir)/inputs.list</_WindArchiveList>
             <_WindArchive>$(_WindArchiveDir)/Game.content</_WindArchive>
         </PropertyGroup>
@@ -42,6 +42,14 @@
         <MakeDir Directories="$(_WindArchiveDir)" Condition="'@(_WindArchiveInput)' != ''" />
         <WriteLinesToFile File="$(_WindArchiveList)" Lines="@(_WindArchiveInput->'%(RelativePath)|%(FullPath)')"
             Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'@(_WindArchiveInput)' != ''" />
+    </Target>
+
+    <!-- Verify referenced package files as well as freshly built assets. This
+         runs before the SDK copies loose assets, even when skipping the build. -->
+    <Target Name="WindEngineAuditPublishResources" AfterTargets="ComputeResolvedFilesToPublishList"
+            BeforeTargets="WindEnginePublishContent" DependsOnTargets="_WindEngineCheckResourceOptions;_WindEngineCollectArchiveInputs">
+        <Exec Condition="'@(_WindArchiveInput)' != '' and ('$(WindEnginePublishContentArchive)' != 'true' or '$(_WindDesktopContentSupported)' != 'true' or '$(_WindBudgetArgs)' != '')"
+            Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; audit-list &quot;$(_WindArchiveList)&quot; $(_WindBudgetArgs)" />
     </Target>
 
     <Target Name="_WindEngineBuildPublishArchive" DependsOnTargets="_WindEngineCollectArchiveInputs"
@@ -55,7 +63,7 @@
             DependsOnTargets="_WindEngineCollectArchiveInputs;_WindEngineBuildPublishArchive">
         <ItemGroup Condition="'@(_WindArchiveInput)' != ''">
             <ResolvedFileToPublish Remove="@(_WindArchiveInput)" />
-            <ResolvedFileToPublish Include="$(_WindArchive)" RelativePath="Game.content" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+            <ResolvedFileToPublish Include="$(_WindArchive)" RelativePath="Game.content" CopyToPublishDirectory="IfDifferent" ExcludeFromSingleFile="true" />
             <FileWrites Include="$(_WindArchive);$(_WindArchiveList)" />
         </ItemGroup>
     </Target>

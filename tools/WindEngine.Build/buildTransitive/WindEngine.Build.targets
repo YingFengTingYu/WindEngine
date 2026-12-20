@@ -11,56 +11,182 @@
         <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);WindEnginePackResourceFiles</TargetsForTfmSpecificContentInPackage>
         <WindEnginePackDll Condition="'$(WindEnginePackDll)' == ''">$(MSBuildThisFileDirectory)../tools/windpack/WindEngine.Pack.dll</WindEnginePackDll>
         <WindEngineDotNet Condition="'$(WindEngineDotNet)' == ''">dotnet</WindEngineDotNet>
+        <WindEngineResourceCacheDirectory Condition="'$(WindEngineResourceCacheDirectory)' == '' and '$(BaseIntermediateOutputPath)' != ''">$(BaseIntermediateOutputPath)wind/cache</WindEngineResourceCacheDirectory>
+        <WindEngineResourceCacheDirectory Condition="'$(WindEngineResourceCacheDirectory)' == ''">$(IntermediateOutputPath)wind/cache</WindEngineResourceCacheDirectory>
+        <_WindCacheArgs>--cache &quot;$(WindEngineResourceCacheDirectory)&quot;</_WindCacheArgs>
+        <_WindCacheArgs Condition="'$(WindEngineResourceCacheLimitMiB)' != ''">$(_WindCacheArgs) --cache-limit-mib $(WindEngineResourceCacheLimitMiB)</_WindCacheArgs>
+        <_WindCacheArgs Condition="'$(WindEngineResourceCache)' == 'false'">--no-cache</_WindCacheArgs>
+        <WindEngineResourcePlatform Condition="'$(WindEngineResourcePlatform)' == ''">$(WindEngineAppPlatform)</WindEngineResourcePlatform>
+        <WindEngineResourceProfilesFile Condition="'$(WindEngineResourceProfilesFile)' == '' and Exists('$(MSBuildProjectDirectory)/wind.profiles.json')">$(MSBuildProjectDirectory)/wind.profiles.json</WindEngineResourceProfilesFile>
+        <_WindSharedProfiles Condition="'$(WindEngineResourceProfilesFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(WindEngineResourceProfilesFile)'))</_WindSharedProfiles>
+        <_WindResourceArgs Condition="'$(WindEngineResourcePlatform)' != ''">--platform $(WindEngineResourcePlatform)</_WindResourceArgs>
+        <_WindResourceArgs Condition="'$(WindEngineResourceProfile)' != ''">--profile $(WindEngineResourceProfile)</_WindResourceArgs>
+        <_WindBudgetArgs Condition="'$(WindEngineResourceTextureBudgetMiB)' != ''">--texture-budget-mib $(WindEngineResourceTextureBudgetMiB)</_WindBudgetArgs>
+        <_WindResourceArgs Condition="'$(WindEngineResourceStrict)' == 'true'">$(_WindResourceArgs) --strict</_WindResourceArgs>
+        <_WindResourceArgs Condition="'$(_WindBudgetArgs)' != ''">$(_WindResourceArgs) $(_WindBudgetArgs)</_WindResourceArgs>
+        <_WindResourceArgs Condition="'$(WindEngineResourceBuildMemoryMiB)' != ''">$(_WindResourceArgs) --build-memory-mib $(WindEngineResourceBuildMemoryMiB)</_WindResourceArgs>
+        <_WindJobArgs Condition="'$(WindEngineResourceJobs)' != ''">--jobs $(WindEngineResourceJobs)</_WindJobArgs>
+        <_WindVariant Condition="'$(WindEngineResourcePlatform)' != ''">platform-$(WindEngineResourcePlatform)/</_WindVariant>
+        <_WindVariant Condition="'$(WindEngineResourceProfile)' != ''">profile-$(WindEngineResourceProfile)/</_WindVariant>
+        <_WindReferenceProperties Condition="'$(WindEngineResourcePlatform)' != ''">WindEngineResourcePlatform=$(WindEngineResourcePlatform);</_WindReferenceProperties>
+        <_WindReferenceProperties Condition="'$(WindEngineResourceProfile)' != ''">$(_WindReferenceProperties)WindEngineResourceProfile=$(WindEngineResourceProfile);</_WindReferenceProperties>
+        <_WindReferenceProperties Condition="'$(_WindSharedProfiles)' != ''">$(_WindReferenceProperties)WindEngineResourceProfilesFile=$(_WindSharedProfiles);</_WindReferenceProperties>
+        <_WindReferenceProperties Condition="'$(WindEngineResourceJobs)' != ''">$(_WindReferenceProperties)WindEngineResourceJobs=$(WindEngineResourceJobs);</_WindReferenceProperties>
+        <_WindReferenceProperties Condition="'$(WindEngineResourceBuildMemoryMiB)' != ''">$(_WindReferenceProperties)WindEngineResourceBuildMemoryMiB=$(WindEngineResourceBuildMemoryMiB);</_WindReferenceProperties>
     </PropertyGroup>
+    <!-- Local entry-point properties are not inherited by a referenced library.
+         Forward only the resource context, preserving per-reference overrides. -->
+    <ItemGroup Condition="'$(_WindReferenceProperties)' != ''">
+        <ProjectReference Update="@(ProjectReference)">
+            <AdditionalProperties Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false'">$(_WindReferenceProperties)%(ProjectReference.AdditionalProperties)</AdditionalProperties>
+        </ProjectReference>
+    </ItemGroup>
     <ItemDefinitionGroup>
         <WindResource>
-            <GeneratedCode>$(IntermediateOutputPath)wind/%(Filename).g.cs</GeneratedCode>
+            <GeneratedCode>$(IntermediateOutputPath)wind/$(_WindVariant)%(Filename).g.cs</GeneratedCode>
             <LogicalName>$(AssemblyName).%(Filename).catalog</LogicalName>
         </WindResource>
     </ItemDefinitionGroup>
-    <Target Name="WindEnginePrepareResources" Condition="'@(WindResource)' != ''">
-        <Error Condition="'$(WindEngineEffectTarget)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineEffectTarget)', '^[a-zA-Z0-9_-]+$'))" Text="Invalid WindEngineEffectTarget name." />
+    <!-- IncrementalClean compares consecutive file lists for the whole project.
+         Keep inactive variants until an explicit clean, but do not stage their files. -->
+    <Target Name="_WindKeepOtherVariants" BeforeTargets="_CleanGetCurrentAndPriorFileWrites" Condition="'@(WindResource)' != '' or '$(_WindVariant)' != ''">
         <ItemGroup>
-            <_WindSource Include="%(WindResource.RootDir)%(WindResource.Directory)**/*" Exclude="**/bin/**;**/obj/**" />
+            <FileWrites Include="$(IntermediateOutputPath)wind/platform-*/**/*;$(IntermediateOutputPath)wind/profile-*/**/*"
+                        Exclude="$(IntermediateOutputPath)wind/$(_WindVariant)**/*" Condition="'$(_WindVariant)' != ''" />
+            <FileWrites Include="$(IntermediateOutputPath)wind/platform-*/**/*;$(IntermediateOutputPath)wind/profile-*/**/*" Condition="'$(_WindVariant)' == ''" />
+            <FileWrites Include="$(IntermediateOutputPath)wind/assets/*;$(IntermediateOutputPath)wind/*.g.cs;$(IntermediateOutputPath)wind/inputs.list"
+                        Condition="'$(_WindVariant)' != ''" />
+        </ItemGroup>
+    </Target>
+    <Target Name="_WindEngineCheckResourceOptions">
+        <Error Condition="'$(WindEngineResourceBuildMemoryMiB)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineResourceBuildMemoryMiB)', '^[1-9][0-9]*$'))" Text="WindEngineResourceBuildMemoryMiB must be a positive integer." />
+        <Error Condition="'$(WindEngineResourceJobs)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineResourceJobs)', '^[1-9][0-9]*$'))" Text="WindEngineResourceJobs must be a positive integer." />
+        <Error Condition="'$(WindEngineResourceTextureBudgetMiB)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineResourceTextureBudgetMiB)', '^[1-9][0-9]*$'))" Text="WindEngineResourceTextureBudgetMiB must be a positive integer." />
+        <Error Condition="'$(WindEngineResourceCacheLimitMiB)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineResourceCacheLimitMiB)', '^[1-9][0-9]*$'))" Text="WindEngineResourceCacheLimitMiB must be a positive integer." />
+        <Error Condition="'$(WindEngineEffectTarget)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineEffectTarget)', '^[a-zA-Z0-9_-]+$'))" Text="Invalid WindEngineEffectTarget name." />
+    </Target>
+    <Target Name="WindEnginePrepareResources" DependsOnTargets="_WindEngineCheckResourceOptions" Condition="'@(WindResource)' != ''">
+        <ItemGroup>
             <_WindManifest Include="@(WindResource)">
-                <Catalog>$(IntermediateOutputPath)wind/assets/%(WindResource.LogicalName)</Catalog>
-                <Profile>$(IntermediateOutputPath)wind/assets/$([System.IO.Path]::ChangeExtension('%(WindResource.LogicalName)', '.wprofile'))</Profile>
+                <Catalog>$(IntermediateOutputPath)wind/$(_WindVariant)assets/%(WindResource.LogicalName)</Catalog>
+                <Profile>$(IntermediateOutputPath)wind/$(_WindVariant)assets/$([System.IO.Path]::ChangeExtension('%(WindResource.LogicalName)', '.wprofile'))</Profile>
+            </_WindManifest>
+            <_WindManifest Update="@(_WindManifest)">
+                <Shared>$(_WindSharedProfiles)</Shared>
+                <Shared Condition="'$(_WindSharedProfiles)' == '' and Exists('%(_WindManifest.RootDir)%(_WindManifest.Directory)wind.profiles.json')">%(_WindManifest.RootDir)%(_WindManifest.Directory)wind.profiles.json</Shared>
+                <Sources Condition="Exists('%(_WindManifest.Catalog).inputs')">$([MSBuild]::Unescape($([System.IO.File]::ReadAllText('%(_WindManifest.Catalog).inputs'))))</Sources>
+            </_WindManifest>
+            <_WindManifest Update="@(_WindManifest)" Condition="'$(WindEngineResourceReport)' == 'true'">
+                <Report>%(_WindManifest.Catalog).report.json</Report>
+                <ReportArgs>--report &quot;%(_WindManifest.Catalog).report.json&quot;</ReportArgs>
+            </_WindManifest>
+            <_WindManifest Update="@(_WindManifest)" Condition="'%(_WindManifest.Shared)' != ''">
+                <ProfilesArgs>--profiles &quot;%(_WindManifest.Shared)&quot;</ProfilesArgs>
             </_WindManifest>
             <_WindOutput Include="%(_WindManifest.Catalog);%(_WindManifest.GeneratedCode)" />
             <_WindCompiler Include="$([System.IO.Path]::GetDirectoryName('$(WindEnginePackDll)'))/**/*" />
             <Compile Include="%(_WindManifest.GeneratedCode)" />
-            <FileWrites Include="@(_WindOutput);$(IntermediateOutputPath)wind/inputs.list;%(_WindManifest.Catalog).files" />
+            <FileWrites Include="@(_WindOutput);%(_WindManifest.Report);$(IntermediateOutputPath)wind/$(_WindVariant)inputs.list;%(_WindManifest.Catalog).files;%(_WindManifest.Catalog).inputs;%(_WindManifest.Catalog).inputs.scan;%(_WindManifest.Catalog).inputs.sha256;%(_WindManifest.Catalog).inputs.outputs;%(_WindManifest.Catalog).inputs.legacy;%(_WindManifest.Catalog).inventory" />
         </ItemGroup>
+        <Error Condition="'$(WindEngineResourceProfile)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineResourceProfile)', '^[a-zA-Z0-9_-]+$'))" Text="Invalid WindEngineResourceProfile name." />
+        <Error Condition="'$(WindEngineResourcePlatform)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineResourcePlatform)', '^[a-zA-Z0-9_-]+$'))" Text="Invalid WindEngineResourcePlatform name." />
         <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WindManifest.LogicalName)', '^[a-zA-Z0-9._-]+\.catalog$'))" Text="Expected a flat .catalog name: %(_WindManifest.LogicalName)" />
         <RemoveDuplicates Inputs="@(_WindOutput)"><Output TaskParameter="Filtered" ItemName="_WindUniqueOutput" /></RemoveDuplicates>
         <Error Condition="'@(_WindOutput->Count())' != '@(_WindUniqueOutput->Count())'" Text="Catalog and generated code paths must be unique across manifests." />
-        <MakeDir Directories="$(IntermediateOutputPath)wind/assets" />
-        <WriteLinesToFile File="$(IntermediateOutputPath)wind/inputs.list" Lines="$(_WindEffectArgs);@(WindResource->'%(FullPath) %(PublishProfile)');@(_WindSource->'%(FullPath)');@(WindResourceInput->'%(FullPath)');@(WindResourcePlugin->'%(FullPath)');@(_WindCompiler->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
-        <ReadLinesFromFile File="%(_WindManifest.Catalog).files" Condition="Exists('%(_WindManifest.Catalog).files')">
+        <MakeDir Directories="$(IntermediateOutputPath)wind/$(_WindVariant)assets" />
+        <GetFileHash Files="@(WindResourceInput);@(WindResourcePlugin)" Condition="'$(WindEngineResourceHashInputs)' != 'false' and ('@(WindResourceInput)' != '' or '@(WindResourcePlugin)' != '')">
+            <Output TaskParameter="Items" ItemName="_WindExternalHash" />
+        </GetFileHash>
+        <WriteLinesToFile File="$(IntermediateOutputPath)wind/$(_WindVariant)inputs.list" Lines="$(_WindResourceArgs);@(_WindManifest->'%(Shared)');@(_WindExternalHash->'%(FileHash)');$(WindEngineResourceHashInputs);$(WindEngineResourceReport);$(_WindCacheArgs);$(_WindEffectArgs);$(WINDENGINE_HLSLCC_PATH);@(WindResource->'%(FullPath) %(LogicalName) %(PublishProfile)');@(WindResourceInput->'%(FullPath)');@(WindResourcePlugin->'%(FullPath)');@(_WindCompiler->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    </Target>
+    <!-- Dynamic inputs, e.g. discovery of new locales, are inventoried separately for each manifest. -->
+    <Target Name="WindEngineInventoryResources" DependsOnTargets="WindEnginePrepareResources" Condition="'@(WindResource)' != ''"
+            Outputs="%(_WindManifest.Catalog).inventory">
+        <ItemGroup>
+            <!-- Known files already participate in Inputs, including removals. Only a new
+                 match invalidates the previous dependency list, regardless of its timestamp. -->
+            <_WindKnown Include="%(_WindManifest.Sources)" />
+            <_WindPresent Include="@(_WindKnown)" Condition="Exists('%(_WindKnown.Identity)')" />
+            <_WindCandidate Condition="Exists('%(_WindManifest.Catalog).inputs.scan')"
+                            Include="$([MSBuild]::Unescape($([System.IO.File]::ReadAllText('%(_WindManifest.Catalog).inputs.scan'))))"
+                            Exclude="%(_WindManifest.Sources)" />
+            <_WindNewInput Include="@(_WindCandidate)" Condition="Exists('%(_WindCandidate.Identity)')" />
+            <_WindLegacyInput Condition="Exists('%(_WindManifest.Catalog).inputs.legacy')"
+                              Include="%(_WindManifest.RootDir)%(_WindManifest.Directory)**/*"
+                              Exclude="**/bin/**;**/obj/**;**/.wind-cache/**" />
+        </ItemGroup>
+        <!-- Validate the catalog/list pair before trusting any listed file names.
+             This target batches by manifest, so a bad bundle re-runs only its owners. -->
+        <GetFileHash Files="%(_WindManifest.Catalog);%(_WindManifest.Catalog).files"
+                     Condition="Exists('%(_WindManifest.Catalog)') and Exists('%(_WindManifest.Catalog).files')">
+            <Output TaskParameter="Items" ItemName="_WindMetadataHash" />
+        </GetFileHash>
+        <PropertyGroup>
+            <_WindExpectedOutput Condition="Exists('%(_WindManifest.Catalog).inputs.outputs')">$([System.IO.File]::ReadAllText('%(_WindManifest.Catalog).inputs.outputs'))</_WindExpectedOutput>
+            <_WindMetadataValid Condition="'$(_WindExpectedOutput)' != '' and '@(_WindMetadataHash->'%(FileHash)', ',')' == '$(_WindExpectedOutput)'">true</_WindMetadataValid>
+        </PropertyGroup>
+        <ReadLinesFromFile File="%(_WindManifest.Catalog).files" Condition="'$(_WindMetadataValid)' == 'true'">
             <Output TaskParameter="Lines" ItemName="_WindPreviousName" />
         </ReadLinesFromFile>
         <ItemGroup>
-            <_WindMissing Include="@(_WindPreviousName)" Condition="!Exists('$(IntermediateOutputPath)wind/assets/%(_WindPreviousName.Identity)')" />
+            <_WindPreviousBundle Include="@(_WindPreviousName->'$(IntermediateOutputPath)wind/$(_WindVariant)assets/%(Identity)')" />
+            <_WindPresentBundle Include="@(_WindPreviousBundle)" Condition="Exists('%(_WindPreviousBundle.Identity)')" />
             <_WindMissing Include="%(_WindManifest.Profile)" Condition="'%(_WindManifest.PublishProfile)' == 'true' and !Exists('%(_WindManifest.Profile)')" />
         </ItemGroup>
-        <Delete Files="%(_WindManifest.Catalog).files" Condition="'@(_WindMissing)' != ''" />
+        <GetFileHash Files="@(_WindPresentBundle)" Condition="'@(_WindPresentBundle)' != ''">
+            <Output TaskParameter="Items" ItemName="_WindBundleHash" />
+        </GetFileHash>
+        <ItemGroup>
+            <_WindDamaged Include="@(_WindBundleHash)" Condition="'%(_WindBundleHash.FileHash)' != '%(_WindBundleHash.Filename)'" />
+        </ItemGroup>
+        <Delete Files="%(_WindManifest.Catalog).inputs" Condition="'$(_WindMetadataValid)' != 'true' or '@(_WindMissing)' != '' or '@(_WindDamaged)' != '' or '@(_WindPreviousBundle->Count())' != '@(_WindPresentBundle->Count())'" />
+        <!-- Compare the snapshot recorded by windpack. Replacing bytes with an
+             older or identical timestamp must not let MSBuild skip the compiler. -->
+        <GetFileHash Files="@(_WindPresent)" Condition="'$(WindEngineResourceHashInputs)' != 'false' and '@(_WindPresent)' != ''">
+            <Output TaskParameter="Items" ItemName="_WindCurrentHash" />
+        </GetFileHash>
+        <PropertyGroup>
+            <_WindExpectedHashes Condition="Exists('%(_WindManifest.Catalog).inputs.sha256')">$([System.IO.File]::ReadAllText('%(_WindManifest.Catalog).inputs.sha256'))</_WindExpectedHashes>
+        </PropertyGroup>
+        <Delete Files="%(_WindManifest.Catalog).inputs" Condition="'@(_WindNewInput)' != '' or ('$(WindEngineResourceHashInputs)' != 'false' and '@(_WindCurrentHash->'%(FileHash)', ',')' != '$(_WindExpectedHashes)')" />
+        <WriteLinesToFile File="%(_WindManifest.Catalog).inventory" Lines="%(_WindManifest.FullPath);@(_WindLegacyInput->'%(FullPath) %(ModifiedTime)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
     </Target>
-    <Target Name="WindEngineCompileResources" DependsOnTargets="WindEnginePrepareResources" Condition="'@(WindResource)' != ''"
-            Inputs="%(_WindManifest.FullPath);@(_WindSource);@(WindResourceInput);@(WindResourcePlugin);@(_WindCompiler);$(IntermediateOutputPath)wind/inputs.list"
-            Outputs="%(_WindManifest.Catalog);%(_WindManifest.Catalog).files;%(_WindManifest.GeneratedCode)">
-        <Delete Files="%(_WindManifest.Profile)" Condition="Exists('%(_WindManifest.Profile)')" />
-        <Exec Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; bundle &quot;%(_WindManifest.FullPath)&quot; &quot;%(_WindManifest.Catalog)&quot; --code &quot;%(_WindManifest.GeneratedCode)&quot; $(_WindEffectArgs) @(WindResourcePlugin->'--plugin &quot;%(FullPath)&quot;', ' ')" />
+    <Target Name="WindEngineCompileResources" DependsOnTargets="WindEngineInventoryResources" Condition="'@(WindResource)' != ''"
+            Inputs="%(_WindManifest.FullPath);%(_WindManifest.Sources);%(_WindManifest.Catalog).inventory;@(WindResourceInput);@(WindResourcePlugin);@(_WindCompiler);$(IntermediateOutputPath)wind/$(_WindVariant)inputs.list"
+            Outputs="%(_WindManifest.Catalog);%(_WindManifest.Catalog).files;%(_WindManifest.Catalog).inputs;%(_WindManifest.Catalog).inputs.scan;%(_WindManifest.Catalog).inputs.sha256;%(_WindManifest.Catalog).inputs.outputs;%(_WindManifest.GeneratedCode);%(_WindManifest.Report)">
+        <Exec Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; bundle &quot;%(_WindManifest.FullPath)&quot; &quot;%(_WindManifest.Catalog)&quot; --code &quot;%(_WindManifest.GeneratedCode)&quot; --prune-profile --inputs &quot;%(_WindManifest.Catalog).inputs&quot; $(_WindResourceArgs) $(_WindJobArgs) %(_WindManifest.ProfilesArgs) %(_WindManifest.ReportArgs) $(_WindCacheArgs) $(_WindEffectArgs) @(WindResourcePlugin->'--plugin &quot;%(FullPath)&quot;', ' ')" />
         <Error Condition="'%(_WindManifest.PublishProfile)' == 'true' and !Exists('%(_WindManifest.Profile)')" Text="PublishProfile requires a userPacks section in the WindResource manifest." />
     </Target>
     <Target Name="WindEngineStageAssets" DependsOnTargets="WindEngineCompileResources" BeforeTargets="AssignTargetPaths;CoreCompile;GetCopyToOutputDirectoryItems" Condition="'@(WindResource)' != ''">
         <ReadLinesFromFile File="%(_WindManifest.Catalog).files"><Output TaskParameter="Lines" ItemName="_WindName" /></ReadLinesFromFile>
         <ItemGroup>
-            <_WindPhysical Include="@(_WindName->Distinct()->'$(IntermediateOutputPath)wind/assets/%(Identity)');%(_WindManifest.Catalog)" />
-            <None Include="@(_WindPhysical)" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="false" />
+            <_WindPhysical Include="@(_WindName->Distinct()->'$(IntermediateOutputPath)wind/$(_WindVariant)assets/%(Identity)');%(_WindManifest.Catalog)" />
+            <None Include="@(_WindPhysical)" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" ExcludeFromSingleFile="true" Pack="false" />
             <FileWrites Include="@(_WindPhysical)" />
             <_WindPublicProfile Include="%(_WindManifest.Profile)" Condition="'%(_WindManifest.PublishProfile)' == 'true' and Exists('%(_WindManifest.Profile)')" />
-            <None Include="@(_WindPublicProfile)" Link="profiles/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="false" />
+            <None Include="@(_WindPublicProfile)" Link="profiles/%(Filename)%(Extension)" CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" Pack="false" />
             <FileWrites Include="%(_WindManifest.Profile)" Condition="Exists('%(_WindManifest.Profile)')" />
+        </ItemGroup>
+    </Target>
+    <!-- The SDK's resolved list includes transitive references and package assets. -->
+    <Target Name="WindEngineAuditResources" AfterTargets="GetCopyToOutputDirectoryItems" DependsOnTargets="_WindEngineCheckResourceOptions"
+            Condition="'$(DesignTimeBuild)' != 'true' and ('$(WindEngineResourceReport)' == 'true' or '$(_WindBudgetArgs)' != '')">
+        <ItemGroup>
+            <_WindAuditCatalog Include="@(AllItemsFullPathWithTargetPath)"
+                Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(AllItemsFullPathWithTargetPath.TargetPath)', '^wind-assets[/\\][^/\\]+\.catalog$'))" />
+        </ItemGroup>
+        <PropertyGroup>
+            <_WindAuditDir>$(IntermediateOutputPath)wind/$(_WindVariant)</_WindAuditDir>
+            <_WindAuditReport Condition="'$(WindEngineResourceReport)' == 'true'">--report &quot;$(_WindAuditDir)application.report.json&quot;</_WindAuditReport>
+        </PropertyGroup>
+        <MakeDir Directories="$(_WindAuditDir)" Condition="'@(_WindAuditCatalog)' != ''" />
+        <WriteLinesToFile File="$(_WindAuditDir)catalogs.list" Overwrite="true" WriteOnlyWhenDifferent="true"
+            Lines="@(_WindAuditCatalog->'%(TargetPath)|%(FullPath)')" Condition="'@(_WindAuditCatalog)' != ''" />
+        <Exec Condition="'@(_WindAuditCatalog)' != ''"
+            Command="&quot;$(WindEngineDotNet)&quot;$(_WindPackRuntimeArgs) &quot;$(WindEnginePackDll)&quot; audit-list &quot;$(_WindAuditDir)catalogs.list&quot; --catalogs-only $(_WindBudgetArgs) $(_WindAuditReport)" />
+        <ItemGroup Condition="'@(_WindAuditCatalog)' != ''">
+            <FileWrites Include="$(_WindAuditDir)catalogs.list" />
+            <FileWrites Include="$(_WindAuditDir)application.report.json" Condition="'$(WindEngineResourceReport)' == 'true'" />
         </ItemGroup>
     </Target>
     <Target Name="WindEnginePackResourceFiles" DependsOnTargets="WindEngineStageAssets" Condition="'@(WindResource)' != ''">

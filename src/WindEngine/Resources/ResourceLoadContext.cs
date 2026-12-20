@@ -21,7 +21,7 @@ public sealed class ResourceLoadContext
         where T : class
     {
         Resources.CheckDependency(Descriptor, id);
-        ResourceLease<T> lease = Resources.Get<T>(id).Load();
+        ResourceLease<T> lease = Resources.Load(Resources.Get<T>(id), Descriptor.Id);
         (Dependencies ??= new()).Add(lease);
         return lease.Value;
     }

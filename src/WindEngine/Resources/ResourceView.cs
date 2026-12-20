@@ -28,7 +28,10 @@ namespace WindEngine.Resources
             return Store.TryGet(Store.Redirect(id), out reference);
         }
 
+        public ResourceDiagnosticsLevel DiagnosticsLevel => Store.DiagnosticsLevel;
+        public ResourceLeaseInfo[] CaptureLeases() => Store.CaptureLeases();
         public ResourceResidency[] CaptureResidency(string package) => Store.CaptureResidency(package);
+        public Loading.ResourcePreparationStatus CapturePreparation() => Store.CapturePreparation();
 
         /// <summary>Stop accepting loads. The last lease or preload releases private packages and storage.</summary>
         public void Dispose() => Store.RetireView();
@@ -47,8 +50,10 @@ namespace WindEngine.Resources
         private ResourceManager(ResourceManager owner, IDisposable? lifetime) :
             this(null, false, owner.InstalledAssets, owner.SupportsBackgroundPreparation)
         {
+            scheduler.SetLevel(owner.scheduler.Level);
             OwnerLoop = owner.OwnerLoop;
             BackgroundPreparation = owner.BackgroundPreparation;
+            BackgroundPreparationBudgetBytes = owner.BackgroundPreparationBudgetBytes;
             loaders = owner.loaders;
             viewLifetime = lifetime;
         }

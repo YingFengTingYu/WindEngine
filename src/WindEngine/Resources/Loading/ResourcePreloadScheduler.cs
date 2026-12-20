@@ -1,10 +1,40 @@
 namespace WindEngine.Resources.Loading;
 
+/// <summary>Per-manager worker reservations, including results waiting for publication or cancellation cleanup.</summary>
+public readonly record struct ResourcePreparationStatus(long BudgetBytes, long ReservedBytes, long PeakReservedBytes,
+    int PendingCount, int PeakPendingCount, long StartedCount, long OversizedCount);
+
 // Only the owner thread changes jobs and subscriptions. Workers only read bytes.
 internal sealed class ResourcePreloadScheduler
 {
-    private const long ConcurrentBytes = 64L << 20;
+    internal long BudgetBytes { get; set; } = 64L << 20;
     private readonly Lane[] lanes = [new(), new()];
+    private long peakBytes, started, oversized;
+    private int peakCount;
+    internal ResourceDiagnosticsLevel Level { get; private set; }
+
+    internal void SetLevel(ResourceDiagnosticsLevel level)
+    {
+        Level = level;
+        started = oversized = 0;
+        var current = Capture();
+        peakBytes = level == ResourceDiagnosticsLevel.Off ? 0 : current.ReservedBytes;
+        peakCount = level == ResourceDiagnosticsLevel.Off ? 0 : current.PendingCount;
+        foreach (var lane in lanes) lane.IncludeRead = false;
+    }
+
+    internal ResourcePreparationStatus Capture()
+    {
+        long reserved = 0;
+        int pending = 0;
+        foreach (var lane in lanes)
+        {
+            if (lane.Work == null || lane.Subscribers.Count == 0 && lane.Work.IsCompleted) continue;
+            reserved += lane.Plan.WorkerBytes;
+            pending++;
+        }
+        return new(BudgetBytes, reserved, peakBytes, pending, peakCount, started, oversized);
+    }
 
     private sealed class Lane
     {
@@ -12,6 +42,16 @@ internal sealed class ResourcePreloadScheduler
         internal ResourceEntry Entry;
         internal Task<ResourcePayload> Work;
         internal ResourcePreparation Plan;
+        internal TimeSpan ReadTime;
+        internal volatile bool IncludeRead;
+
+        internal ResourcePayload Read()
+        {
+            if (!IncludeRead) return Plan.Read();
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { return Plan.Read(); }
+            finally { if (IncludeRead) ReadTime = BclCompat.GetElapsedTime(start); }
+        }
 
         internal void Reset()
         {
@@ -44,7 +84,7 @@ internal sealed class ResourcePreloadScheduler
     // A false result leaves the caller's lookahead cursor on this entry.
     internal bool Schedule(ResourceGroupPreload owner, ResourceEntry entry, IResourcePreparer preparer)
     {
-        if (entry.Asset != null || preparer == null) return true;
+        if (preparer == null) return true;
         if (Find(entry) is { } shared)
         {
             shared.Subscribers.Add(owner);
@@ -52,21 +92,34 @@ internal sealed class ResourcePreloadScheduler
         }
 
         long reserved = 0;
+        int pending = 0;
         Lane free = null;
         foreach (var lane in lanes)
         {
             if (lane.Subscribers.Count == 0 && lane.Work is { IsCompleted: true }) lane.Reset();
             if (lane.Work == null) free ??= lane;
-            else reserved += lane.Plan.WorkerBytes;
+            else
+            {
+                pending++;
+                reserved += lane.Plan.WorkerBytes;
+            }
         }
         if (free == null) return false;
         var plan = entry.Preparation ??= preparer.Plan(entry.Package, entry.Descriptor);
         if (plan is not { WorkerBytes: > 0 }) return true;
-        if (reserved != 0 && plan.WorkerBytes > ConcurrentBytes - reserved) return false;
+        if (reserved != 0 && plan.WorkerBytes > BudgetBytes - reserved) return false;
         free.Entry = entry;
         free.Subscribers.Add(owner);
         free.Plan = plan;
-        free.Work = Task.Run(plan.Read);
+        free.IncludeRead = Level != ResourceDiagnosticsLevel.Off;
+        free.Work = Level == ResourceDiagnosticsLevel.Detailed ? Task.Run(free.Read) : Task.Run(plan.Read);
+        if (free.IncludeRead)
+        {
+            started++;
+            if (plan.WorkerBytes > BudgetBytes) oversized++;
+            peakBytes = Math.Max(peakBytes, reserved + plan.WorkerBytes);
+            peakCount = Math.Max(peakCount, pending + 1);
+        }
         return true;
     }
 
@@ -91,7 +144,21 @@ internal sealed class ResourcePreloadScheduler
         return null;
     }
 
-    internal ResourcePayload Take(ResourceEntry entry) => Find(entry)?.Work.GetAwaiter().GetResult();
+    internal ResourcePayload Take(ResourceEntry entry)
+    {
+        var lane = Find(entry);
+        if (lane == null) return null;
+        try { return lane.Work.GetAwaiter().GetResult(); }
+        finally
+        {
+            // A completed task publishes its worker's elapsed time, including faulted reads.
+            if (lane.IncludeRead && entry.Statistics is { } stats)
+            {
+                stats.BackgroundReadCount++;
+                if (Level == ResourceDiagnosticsLevel.Detailed) stats.TotalBackgroundReadTime += lane.ReadTime;
+            }
+        }
+    }
 
     // Publish once on the owner thread, including failures during upload. A slower subscriber
     // keeps its own pin even if the first group releases immediately after Advance.

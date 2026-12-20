@@ -13,8 +13,10 @@ public sealed class StaticModelBuildPlugin : IResourceBuildPlugin
     }
 }
 
-internal sealed class StaticModelCompiler : IResourceCompiler
+internal sealed class StaticModelCompiler : IResourceCompiler, IResourceBuildInputs
 {
+    public IEnumerable<string> GetAdditionalInputs(ResourceBuildInput input) => GltfModelImporter.GetBuffers(input.SourceFile);
+
     public string Type => StaticModelFormat.Type;
     public int FormatVersion => StaticModelFormat.Version;
     public string CSharpType => "global::WindEngine.StaticModel";

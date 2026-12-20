@@ -27,13 +27,27 @@ namespace WindEngine.Build
         public static byte[] CompileFile(string path, string target) =>
             CompileFileCore(path, WindFxResourceCompiler.SelectTarget(target));
 
-        private static byte[] CompileFileCore(string path, WindFxResourceCompiler.EffectTarget? target)
+        internal string CacheFingerprint(string path, Action<string> record)
+        {
+            path = ResolveInput(path, selectedTarget);
+            record(path);
+            if (!path.EndsWith(".windfx.json", StringComparison.OrdinalIgnoreCase)) return Target ?? "";
+            var compiler = new WindFxResourceCompiler { SelectedTarget = selectedTarget, InputRead = record };
+            return compiler.CalculateSourceHash(path);
+        }
+
+        private static string ResolveInput(string path, WindFxResourceCompiler.EffectTarget? target)
         {
             path = Path.GetFullPath(path);
             if (target != null && (OperatingSystem.IsWindows() || target.Backend == "metal") && path.EndsWith(".windfx", StringComparison.OrdinalIgnoreCase)
                 && File.Exists(path + ".json"))
                 path += ".json";
+            return path;
+        }
 
+        private static byte[] CompileFileCore(string path, WindFxResourceCompiler.EffectTarget? target)
+        {
+            path = ResolveInput(path, target);
             if (path.EndsWith(".windfx.json", StringComparison.OrdinalIgnoreCase))
             {
                 WindFxResourceCompiler compiler = new() { SelectedTarget = target };

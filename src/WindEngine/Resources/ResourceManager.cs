@@ -11,6 +11,32 @@ namespace WindEngine.Resources
     {
         private readonly ResourcePreloadScheduler scheduler = new();
         public bool BackgroundPreparation { get; set; }
+
+        /// <summary>Soft limit for concurrent background reads. A single larger read may run alone.
+        /// New views copy this budget. Changing it does not cancel reads in progress.</summary>
+        public long BackgroundPreparationBudgetBytes
+        {
+            get { CheckThread(); return scheduler.BudgetBytes; }
+            set
+            {
+                CheckThread();
+                if (value <= 0) throw new ArgumentOutOfRangeException(nameof(value));
+                scheduler.BudgetBytes = value;
+            }
+        }
+
+        /// <summary>Bytes in idle input and output buffers shared by all managers in this process.</summary>
+        public static long IdleDecodeBufferBytes => AssetDecodeBuffers.IdleBytes;
+
+        /// <summary>Drop only unused pooled buffers. Returns their combined capacity, without requesting a GC.</summary>
+        public static long TrimIdleDecodeBuffers() => AssetDecodeBuffers.TrimIdle(long.MaxValue);
+
+        public ResourcePreparationStatus CapturePreparation()
+        {
+            CheckThread();
+            return scheduler.Capture();
+        }
+
         internal bool SupportsBackgroundPreparation { get; }
 
         private readonly int ownerThread = Environment.CurrentManagedThreadId;
@@ -37,6 +63,7 @@ namespace WindEngine.Resources
         internal ResourceManager(Func<string, Stream>? openResourceFile, bool workerSafe, IAssetStorage? installedAssets,
             bool supportsBackgroundPreparation = true)
         {
+            scheduler.SetLevel(DefaultDiagnostics());
             SupportsBackgroundPreparation = BackgroundPreparation = supportsBackgroundPreparation;
             InstalledAssets = installedAssets ?? AssetStorage.OpenInstalled(openResourceFile, workerSafe);
             if (installedAssets == null) ownedStorage = InstalledAssets as IDisposable;
@@ -162,7 +189,10 @@ namespace WindEngine.Resources
             return snapshot;
         }
 
-        public ResourceLease<T> Load<T>(ResourceRef<T> reference)
+        public ResourceLease<T> Load<T>(ResourceRef<T> reference) where T : class =>
+            Load(reference, null);
+
+        internal ResourceLease<T> Load<T>(ResourceRef<T> reference, ResourceId? owner, string? stack = null)
             where T : class
         {
             CheckActive();
@@ -174,7 +204,11 @@ namespace WindEngine.Resources
             ResourceEntry entry = reference.Entry;
             ValidateType<T>(entry);
             AcquireEntry(entry);
-            return new ResourceLease<T>(reference);
+            var lease = new ResourceLease<T>(reference);
+            if (scheduler.Level == ResourceDiagnosticsLevel.Detailed)
+                TrackLease(entry, lease, owner.HasValue ? ResourceLeaseKind.Dependency : ResourceLeaseKind.Direct,
+                    owner, stack ?? LeaseStack());
+            return lease;
         }
 
         /// <summary>Prepares dependencies over successive application loop pumps and returns an owning lease.</summary>
@@ -189,6 +223,7 @@ namespace WindEngine.Resources
             // Game-owned resources always dispatch to their own instance, even on a shared thread.
             var loop = OwnerLoop ?? AppLoop.Current
                 ?? throw new InvalidOperationException("Start asynchronous loading on the application loop.");
+            var stack = LeaseStack();
             // Once the callback starts, cancellation must not orphan an acquired lease.
             return loop.InvokeAsync<Task<ResourceLease<T>>>(async () =>
             {
@@ -201,7 +236,7 @@ namespace WindEngine.Resources
                     if (preload.Advance(TimeSpan.Zero))
                     {
                         cancellation.ThrowIfCancellationRequested();
-                        var lease = Load(reference);
+                        var lease = Load(reference, null, stack);
                         try { preload.Dispose(); return lease; }
                         catch { lease.Dispose(); throw; }
                     }
@@ -220,6 +255,8 @@ namespace WindEngine.Resources
 
             if (entry.Asset == null)
             {
+                var stats = scheduler.Level == ResourceDiagnosticsLevel.Off ? null : entry.Statistics ??= new(scheduler.Level);
+                var start = stats?.Start();
                 entry.Loading = true;
                 ResourcePayload payload = null;
                 ResourceLoadContext context = new(this, entry.Descriptor);
@@ -230,31 +267,31 @@ namespace WindEngine.Resources
                     loader = loaders.Get(entry.Descriptor);
                     // A worker preparation already in progress belongs to this view. Otherwise
                     // reuse the owner's unchanged leaf, pinning it once for the lifetime of this entry.
-                    if (parent != null && entry.Preparation == null && loader.CanShareAcrossViews &&
-                        entry.Descriptor.Dependencies.Count == 0 && !entry.Descriptor.Properties.ContainsKey("atlas") &&
-                        Borrows(entry.Package))
+                    if (SharedLeaf(entry, loader) is { } shared)
                     {
-                        var shared = parent.entries[entry.Descriptor.Id];
                         parent.AcquireEntry(shared);
                         entry.SharedSource = shared;
                         entry.Asset = shared.Asset;
                         entry.LoadOrder = ++nextLoadOrder;
+                        if (scheduler.Level == ResourceDiagnosticsLevel.Detailed)
+                            parent.TrackLease(shared, entry, ResourceLeaseKind.View, stack: LeaseStack());
+                        stats?.Loaded(start);
                         entry.Leases++;
+                        caller?.Acquired(entry);
                         return;
                     }
                     var plan = entry.Preparation ?? loader.Preparer?.Plan(entry.Package, entry.Descriptor);
-                    payload = plan == null ? entry.Package.Acquire(entry.Descriptor, loader.Usage)
-                        : scheduler.Take(entry) ?? plan.Read?.Invoke();
+                    payload = ReadPayload(entry, loader, plan);
                     asset = (plan?.Load ?? loader.Load)(context, payload)
                         ?? throw new InvalidDataException($"Loader returned null: {entry.Descriptor.Id}");
                     if (!loader.AssetType.IsInstanceOfType(asset))
-                {
-                    object invalid = asset;
-                    asset = null;
-                    (invalid as IDisposable)?.Dispose();
-                    throw new InvalidDataException($"Prepared asset has the wrong type: {entry.Descriptor.Id}");
-                }
-                if (loader.Usage == ResourcePayloadUsage.Transient)
+                    {
+                        object invalid = asset;
+                        asset = null;
+                        (invalid as IDisposable)?.Dispose();
+                        throw new InvalidDataException($"Prepared asset has the wrong type: {entry.Descriptor.Id}");
+                    }
+                    if (loader.Usage == ResourcePayloadUsage.Transient)
                     {
                         payload?.Dispose();
                         payload = null;
@@ -264,10 +301,13 @@ namespace WindEngine.Resources
                     entry.Dependencies = context.Dependencies;
                     entry.Loader = loader;
                     entry.LoadOrder = ++nextLoadOrder;
+                    if (asset is Textures.AssetImage page) page.Statistics = entry.Statistics;
                     scheduler.Complete(entry, caller, null);
+                    if (ReferenceEquals(entry.Statistics, stats)) stats?.Loaded(start);
                 }
                 catch (Exception error)
                 {
+                    if (stats != null) stats.FailedLoadCount++;
                     scheduler.Complete(entry, caller, error);
                     List<Exception> failures = null;
                     if (asset != null)
@@ -289,8 +329,31 @@ namespace WindEngine.Resources
                     entry.Loading = false;
                 }
             }
+            else if (entry.Statistics is { } existing) existing.ReuseCount++;
 
             entry.Leases++;
+            caller?.Acquired(entry);
+        }
+
+        private ResourcePayload? ReadPayload(ResourceEntry entry, ResourceLoader loader, ResourcePreparation? plan)
+        {
+            if (plan != null)
+            {
+                if (plan.Read == null) return null;
+                if (scheduler.Take(entry) is { } prepared) return prepared;
+            }
+
+            var stats = entry.Statistics;
+            var start = stats?.Start();
+            try { return plan == null ? entry.Package.Acquire(entry.Descriptor, loader.Usage) : plan.Read(); }
+            finally
+            {
+                if (stats != null && ReferenceEquals(entry.Statistics, stats))
+                {
+                    stats.SynchronousReadCount++;
+                    if (start.HasValue) stats.TotalSynchronousReadTime += BclCompat.GetElapsedTime(start.Value);
+                }
+            }
         }
 
         public void Unmount(string packageName)
@@ -362,6 +425,7 @@ namespace WindEngine.Resources
             }
 
             object asset = entry.Asset;
+            if (entry.Statistics is { } stats) stats.UnloadCount++;
             entry.Asset = null;
             entry.Loading = true;
             List<Exception> failures = null;
@@ -371,6 +435,7 @@ namespace WindEngine.Resources
                 {
                     var shared = entry.SharedSource;
                     entry.SharedSource = null;
+                    parent.ForgetLease(shared, entry);
                     parent.Release(shared);
                 }
                 else entry.Loader.Unload(asset);
@@ -437,13 +502,27 @@ namespace WindEngine.Resources
             var root = reference.Entry;
             var order = ResourceDependencyResolver.GetOrder(this, entries, root, wholeGroup);
             var background = SupportsBackgroundPreparation && BackgroundPreparation;
-            var handle = new ResourceGroupPreload(this, root.Package, order, scheduler, background);
+            var handle = new ResourceGroupPreload(this, root, order, scheduler, background);
             preloads.Add(handle);
             return handle;
         }
 
-        internal bool Schedule(ResourceGroupPreload owner, ResourceEntry entry) =>
-            !loaders.TryGet(entry.Descriptor, out var loader) || scheduler.Schedule(owner, entry, loader.Preparer);
+        private ResourceEntry? SharedLeaf(ResourceEntry entry, ResourceLoader loader) =>
+            parent != null && entry.Preparation == null && loader.CanShareAcrossViews &&
+            entry.Descriptor.Dependencies.Count == 0 && !entry.Descriptor.Properties.ContainsKey("atlas") &&
+            Borrows(entry.Package) ? parent.entries[entry.Descriptor.Id] : null;
+
+        internal bool Schedule(ResourceGroupPreload owner, ResourceEntry entry)
+        {
+            if (entry.Asset != null || !loaders.TryGet(entry.Descriptor, out var loader)) return true;
+            // Pin an already loaded leaf before lookahead can start a second read/upload in this view.
+            if (SharedLeaf(entry, loader)?.Asset != null)
+            {
+                owner.Borrow(entry);
+                return true;
+            }
+            return scheduler.Schedule(owner, entry, loader.Preparer);
+        }
 
         internal void Forget(ResourceGroupPreload handle)
         {
@@ -488,6 +567,7 @@ namespace WindEngine.Resources
 
             CheckThread();
             closing = true;
+            registrations = null;
             DisposalBatch cleanup = new();
             foreach (var child in views.ToArray()) cleanup.Run(child.Shutdown);
             foreach (var handle in preloads.ToArray()) cleanup.Dispose(handle);

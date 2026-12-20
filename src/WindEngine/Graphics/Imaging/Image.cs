@@ -206,6 +206,15 @@ namespace WindEngine.Graphics.Imaging
             ApplyScale(invScale);
         }
 
+        // Cooked assets can end on a fractional texel along the shorter axis.
+        // Keep the original logical extent even when its scale is inexact as a float.
+        internal void SetAssetSize(int width, int height)
+        {
+            InvScale = Math.Max(PixelWidth, PixelHeight) / (float)Math.Max(width, height);
+            Width = width;
+            Height = height;
+        }
+
         private void ApplyScale(float invScale)
         {
             if (!float.IsFinite(invScale) || invScale <= 0 || PixelWidth / (double)invScale > int.MaxValue ||

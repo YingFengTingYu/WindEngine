@@ -17,6 +17,8 @@ on:
       - 'tests/WindEngine.Testing/**'
       - 'tests/WindEngine.Tests/PublicContractTests.cs'
       - 'tests/WindEngine.Tests/AssetDeliveryTests.cs'
+      - 'tests/WindEngine.Tests/ResourceBuildTests.cs'
+      - 'samples/PackStudio/Game/Star.png'
       - 'tests/WindEngine.Tests/AssetStorageTests.cs'
       - 'tests/WindEngine.Tests/Fixtures/**'
       - 'samples/artwork/Hello.png'
@@ -44,6 +46,12 @@ jobs:
         env:
           EnablePackageValidation: 'true'
         run: ./build/pack-local.ps1 -Platforms Windows -Hosts SDL2,SDL3
+      - name: Check resource profiles, output integrity and texture budgets
+        shell: pwsh
+        run: |
+          dotnet run --project tests/WindEngine.Tests -c Release -- --resource-build
+          if ($LASTEXITCODE) { throw 'Resource build tests failed.' }
+          ./build/verify-resource-profiles.ps1
       - name: Verify package metadata, APIs, compatibility fixtures and guide
         shell: pwsh
         run: ./build/verify-release.ps1 -Desktop

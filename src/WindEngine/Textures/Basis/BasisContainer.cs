@@ -33,7 +33,7 @@ internal static class BasisContainer
         if (b.Length < 104 || !b.StartsWith(signature) || U32(b,12) != 0 || U32(b,28) != 0 || U32(b,32) != 0 || U32(b,36) != 1)
             throw new InvalidDataException("Expected a two-dimensional Basis KTX2 image.");
         int w = U32(b,20), h = U32(b,24), count = U32(b,40), scheme = Supercompression(b);
-        if (w is < 1 or > 4096 || h is < 1 or > 4096 || count < 1 || count > 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(w,h)))
+        if (w is < 1 or > TextureLayout.MaxSide || h is < 1 or > TextureLayout.MaxSide || count < 1 || count > 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(w,h)))
             throw new InvalidDataException("Invalid KTX2 dimensions or mip count.");
         var dfd = Range(b, U32(b,48), U32(b,52));
         if (b.Length < 80 + count * 24 || dfd.Length < 13)

@@ -836,8 +836,11 @@ namespace WindEngine.Build.Shaders
             return Path.GetDirectoryName(path) ?? string.Empty;
         }
 
+        internal Action<string>? InputRead { get; init; }
+
         private byte[] ReadAllBytes(string path)
         {
+            InputRead?.Invoke(path);
             if (!File.Exists(path))
             {
                 throw new FileNotFoundException("WindFX source dependency was not found.", path);

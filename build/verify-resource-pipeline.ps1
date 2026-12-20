@@ -10,6 +10,20 @@ Set-Content (Join-Path $consumer 'Directory.Build.props') '<Project><PropertyGro
 Set-Content (Join-Path $consumer 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
 Copy-Item -LiteralPath (Join-Path $repoRoot 'samples/Hello/examples/Hello.Resources/Program.cs') -Destination $consumer
 Copy-Item -LiteralPath (Join-Path $repoRoot 'samples/Hello/examples/Hello.Resources/assets') -Destination $consumer -Recurse
+# The game configuration, not the packaged engine's configuration, selects diagnostics.
+Add-Content -LiteralPath (Join-Path $consumer 'Program.cs') -Encoding utf8NoBOM -Value @'
+
+if (args is [var expected])
+{
+    if (manager.DiagnosticsLevel.ToString() != expected)
+        throw new Exception($"Expected {expected} but got {manager.DiagnosticsLevel}.");
+    var loaded = game.Settings.CaptureResidency();
+    if ((loaded.Statistics.LoadCount > 0) != (expected != "Off") ||
+        (manager.CaptureLeases().Length > 0) != (expected == "Detailed"))
+        throw new Exception($"Unexpected diagnostics for {expected}.");
+    Console.WriteLine($"PASS resource diagnostics {expected}");
+}
+'@
 $projectText = [IO.File]::ReadAllText((Join-Path $repoRoot 'samples/Hello/examples/Hello.Resources/Hello.Resources.csproj'))
 $projectText = [regex]::Replace($projectText, '<WindEngineVersion>.*?</WindEngineVersion>', "<WindEngineVersion>$Version</WindEngineVersion>")
 $project = Join-Path $consumer 'Consumer.csproj'
@@ -39,16 +53,27 @@ $extra = Join-Path $consumer 'assets/inventory-probe.txt'
 Set-Content -LiteralPath $extra 'inventory addition' -Encoding utf8NoBOM
 Build-Consumer
 $second = (Get-Item -LiteralPath $catalog).LastWriteTimeUtc
-if ($second -le $first) {
-    throw 'Adding an input did not invalidate the build.'
+if ($second -ne $first) {
+    throw 'Adding an unrelated file invalidated a resource manifest.'
 }
 Remove-Item -LiteralPath $extra
 Build-Consumer
-if ((Get-Item -LiteralPath $catalog).LastWriteTimeUtc -le $second) {
-    throw 'Removing an input did not invalidate the build.'
+if ((Get-Item -LiteralPath $catalog).LastWriteTimeUtc -ne $second) {
+    throw 'Removing an unrelated file invalidated a resource manifest.'
 }
+$expansion = Join-Path (Split-Path $catalog) 'Demo.expansion.catalog'
+$otherTime = (Get-Item -LiteralPath $expansion).LastWriteTimeUtc
 $deletedSource = Join-Path $consumer 'assets/settings.json'
 $original = [IO.File]::ReadAllBytes($deletedSource)
+$cache = Join-Path $consumer 'obj/wind/cache'
+$entries = @(Get-ChildItem -LiteralPath $cache -Recurse -File -Filter '*.wcache')
+[IO.File]::AppendAllText($deletedSource, ' ')
+Build-Consumer
+if ((Get-Item -LiteralPath $catalog).LastWriteTimeUtc -le $second -or
+    (Get-Item -LiteralPath $expansion).LastWriteTimeUtc -ne $otherTime -or
+    @(Get-ChildItem -LiteralPath $cache -Recurse -File -Filter '*.wcache').Count -ne ($entries.Count + 1)) {
+    throw 'A changed file must invalidate only its own cache entry and catalog.'
+}
 try {
     Remove-Item -LiteralPath $deletedSource
     dotnet build $project -p:NuGetAudit=false --disable-build-servers -v:q > (Join-Path $consumer 'expected-missing-input.log') 2>&1
@@ -60,9 +85,16 @@ finally {
     [IO.File]::WriteAllBytes($deletedSource, $original)
 }
 Build-Consumer
-dotnet run --project $project --no-build
+dotnet run --project $project --no-build -- Basic
 if ($LASTEXITCODE) {
     throw 'External resource execution failed.'
+}
+foreach ($mode in 'Off', 'Detailed', 'Off') {
+    $override = @(if ($mode -ne 'Off') { "-p:WindEngineResourceDiagnostics=$mode" })
+    dotnet build $project -c Release -p:PublishAot=false --no-restore -v:q @override
+    if ($LASTEXITCODE) { throw "Consumer build failed for $mode." }
+    dotnet (Join-Path $consumer 'bin/Release/net10.0/Consumer.dll') $mode
+    if ($LASTEXITCODE) { throw "Consumer diagnostics mismatch for $mode." }
 }
 $published = Join-Path $consumer 'published'
 dotnet publish $project -c Debug --no-build -o $published -v:q

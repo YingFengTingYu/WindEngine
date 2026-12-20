@@ -30,7 +30,7 @@ internal static class ResourcePreparationTests
             return new TrackedStream(bytes, () => Interlocked.Increment(ref closes), attempt == 1 ? fault : null);
         }) { WorkerSafe = true };
         using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
-        using var manager = new ResourceManager();
+        using var manager = new ResourceManager { DiagnosticsLevel = ResourceDiagnosticsLevel.Detailed };
         manager.Register(new ImageResourceLoader(render));
         manager.MountAssetCatalog("demo", "demo.catalog", storage);
         var page = manager.Get<Image>(new("demo", "Page"));
@@ -50,12 +50,19 @@ internal static class ResourcePreparationTests
             try { handle.Advance(Timeout); throw new Exception("Fault not delivered."); }
             catch (IOException error) when (error == fault) { }
         }
+        if (manager.CaptureResidency("demo").Single().Statistics is not
+            { FailedLoadCount: 1, LoadCount: 0, BackgroundReadCount: 1 } || manager.CapturePreparation().PendingCount != 0)
+            throw new Exception("A shared worker failure must be counted exactly once.");
         if (opens != 1 || closes != 1 || page.Entry.Leases != 0)
             throw new Exception("Fault caused duplicate I/O or leaked a lease.");
         using (var retry = page.BeginPreload())
             if (!retry.Advance(Timeout) || page.Value.Width != 256 || opens != 2 || closes != 2)
                 throw new Exception("A failed preparation poisoned a later read.");
 
+        var history = manager.CaptureResidency("demo").Single().Statistics;
+        if (history is not { FailedLoadCount: 1, LoadCount: 1, UnloadCount: 1, BackgroundReadCount: 2 } ||
+            history.TotalBackgroundReadTime <= TimeSpan.Zero || history.TotalLoadTime != history.LastLoadTime)
+            throw new Exception("The retry lost the earlier failure or worker timing.");
         entered.Reset();
         release.Reset();
         using var loop = new AppLoop();
@@ -70,17 +77,102 @@ internal static class ResourcePreparationTests
         {
             loop.Pump();
             if (!entered.Wait(Timeout)) throw new TimeoutException();
+            manager.DiagnosticsLevel = ResourceDiagnosticsLevel.Off;
+            var active = manager.CapturePreparation();
+            if (active.PendingCount != 1 || active.ReservedBytes <= 0 || active.StartedCount != 0)
+                throw new Exception("Diagnostics reset must preserve active reservations.");
+            manager.DiagnosticsLevel = ResourceDiagnosticsLevel.Detailed;
             cancel.Cancel();
             PumpUntil(loop, loading);
             if (!loading.IsCanceled || shared.IsCompleted) throw new Exception("Cancelled the wrong subscriber.");
             loop.Dispose();
             if (!shared.IsCanceled) throw new Exception("Shutdown left a waiter behind.");
         }
-        finally { release.Set(); }
+        finally
+        {
+            var pending = manager.CapturePreparation();
+            release.Set();
+            if (pending.PendingCount != 1 || pending.ReservedBytes <= 0)
+                throw new Exception("A cancelled running read must stay charged through cleanup.");
+        }
         manager.Unmount("demo");
+        if (manager.CapturePreparation() is not { PendingCount: 0, ReservedBytes: 0, StartedCount: 0 })
+            throw new Exception("Unmount did not drain preparation reservations.");
         if (opens != 3 || closes != 3 || page.Entry.Leases != 0)
             throw new Exception("Shutdown left a stream or lease behind.");
         Expect<InvalidOperationException>(() => page.Load());
+        Expect<InvalidOperationException>(() => page.CaptureResidency());
+    }
+
+    public static void IdleBuffers()
+    {
+        ResourceManager.TrimIdleDecodeBuffers();
+        using var active = AssetDecodeBuffers.Allocate(5, 256, borrow: true);
+        active.WritableBytes.Fill(37);
+        using (AssetDecodeBuffers.Allocate(7, 512, borrow: true)) { }
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (ResourceManager.IdleDecodeBufferBytes != 512 || AssetDecodeBuffers.TrimExpired(now) != 0)
+            throw new Exception("A freshly returned buffer must be available for reuse.");
+        if (AssetDecodeBuffers.TrimExpired(now + 60L * System.Diagnostics.Stopwatch.Frequency) != 512 ||
+            ResourceManager.IdleDecodeBufferBytes != 0 || ResourceManager.TrimIdleDecodeBuffers() != 0 ||
+            active.Bytes.Length != 5 || active.Bytes.Span[4] != 37)
+            throw new Exception("Only idle buffers past the time limit may be reclaimed.");
+        active.Dispose();
+        if (ResourceManager.TrimIdleDecodeBuffers() != 256 || ResourceManager.IdleDecodeBufferBytes != 0)
+            throw new Exception("Explicit pool trimming must account for capacity.");
+    }
+
+    public static void Budget()
+    {
+        const int bytes = 256 * 256 * 4;
+        var packed = new TestCatalog("demo", [
+            TestCatalog.Image("A", "scene", 256, 256, new byte[bytes]),
+            TestCatalog.Image("B", "scene", 256, 256, new byte[bytes])
+        ], compress: false);
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
+        foreach (long budget in new long[] { bytes - 1, bytes, bytes * 2 })
+        {
+            var storage = new LooseAssetStorage(packed.OpenRead) { WorkerSafe = true };
+            using var manager = new ResourceManager();
+            if (manager.BackgroundPreparationBudgetBytes != 64L << 20) throw new Exception("Default budget changed.");
+            Expect<ArgumentOutOfRangeException>(() => manager.BackgroundPreparationBudgetBytes = 0);
+            manager.BackgroundPreparationBudgetBytes = budget;
+            manager.DiagnosticsLevel = ResourceDiagnosticsLevel.Basic;
+            manager.Register(new ImageResourceLoader(render));
+            manager.MountAssetCatalog("demo", "demo.catalog", storage);
+            var root = manager.Get<Image>(new("demo", "A"));
+            using var view = manager.CreateView();
+            if (view.CapturePreparation().BudgetBytes != budget) throw new Exception("View lost its initial budget.");
+            using var group = root.BeginGroupPreload();
+            if (!group.Advance(Timeout)) throw new TimeoutException();
+            var stats = manager.CapturePreparation();
+            int peak = budget >= 2 * bytes ? 2 : 1;
+            if (stats.PeakPendingCount != peak || stats.PeakReservedBytes != peak * bytes ||
+                stats.OversizedCount != (budget < bytes ? 2 : 0) || stats.StartedCount != 2 ||
+                stats.PendingCount != 0 || stats.ReservedBytes != 0)
+                throw new Exception($"Invalid worker accounting {stats}.");
+            var loaded = manager.CaptureResidency("demo");
+            if (loaded.Any(x => x.PreloadLeaseCount != 1 || x.LeaseCount != 1 ||
+                x.Statistics is not { BackgroundReadCount: 1, SynchronousReadCount: 0 } ||
+                x.Statistics.TotalBackgroundReadTime != default || x.Statistics.TotalLoadTime != default))
+                throw new Exception("Incomplete preload snapshot.");
+            using var shared = view.Get<Image>(root.Id).BeginGroupPreload();
+            if (shared.Advance(TimeSpan.Zero)) throw new Exception("Advanced past the first member.");
+            group.Dispose();
+            if (!shared.Advance(Timeout) || view.CapturePreparation().StartedCount != 0 ||
+                view.CaptureResidency("demo").Any(x => !x.IsShared || x.ResidentTextureBytes != 0 || x.PreloadLeaseCount != 1) ||
+                manager.CaptureResidency("demo").Any(x => x.PreloadLeaseCount != 0 || x.LeaseCount != 1 || x.Statistics.ReuseCount != 1))
+                throw new Exception("An unchanged view re-read a live texture or lost the lookahead pin.");
+            shared.Dispose();
+            if (manager.CaptureResidency("demo").Any(x => x.IsLoaded || x.Statistics.UnloadCount != 1) ||
+                loaded.Any(x => x.Statistics.UnloadCount != 0))
+                throw new Exception("Last view release leaked resources or changed a prior snapshot.");
+            manager.DiagnosticsLevel = ResourceDiagnosticsLevel.Off;
+            using var untracked = root.BeginGroupPreload();
+            if (!untracked.Advance(Timeout) || root.Entry.Statistics != null || !root.CaptureResidency().IsLoaded ||
+                manager.CapturePreparation() is not { StartedCount: 0, PeakPendingCount: 0, ReservedBytes: 0 })
+                throw new Exception("Off must keep the preload queue working without cumulative metrics.");
+        }
     }
 
     private static void PumpUntil(AppLoop loop, Task work)

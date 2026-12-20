@@ -25,8 +25,34 @@ internal sealed partial class GltfModelImporter
     private static TResult ReadDocument<TResult>(string sourceFile, IReadOnlyDictionary<string, string> properties,
         Func<GltfModelImporter, TResult> read)
     {
+        var json = ReadJson(sourceFile, out var binary);
+        using var document = JsonDocument.Parse(json);
+        string directory = Path.GetDirectoryName(Path.GetFullPath(sourceFile));
+        return read(new GltfModelImporter(document.RootElement, binary, properties, directory));
+    }
+
+    internal static IEnumerable<string> GetBuffers(string sourceFile)
+    {
+        using var document = JsonDocument.Parse(ReadJson(sourceFile, out _));
+        foreach (var buffer in document.RootElement.GetProperty("buffers").EnumerateArray())
+            if (buffer.TryGetProperty("uri", out var uri) && !uri.GetString().StartsWith("data:", StringComparison.Ordinal))
+                yield return BufferPath(uri.GetString());
+    }
+
+    private static string BufferPath(string value)
+    {
+        string path = Uri.UnescapeDataString(value);
+        if (path.Length == 0 || path.Contains(':') || Path.IsPathRooted(path) ||
+            path.Split('/', '\\').Contains("..", StringComparer.Ordinal))
+            throw new InvalidDataException("Expected a relative glTF buffer path inside the model directory.");
+        return path;
+    }
+
+    private static ReadOnlyMemory<byte> ReadJson(string sourceFile, out ReadOnlyMemory<byte> binary)
+    {
         ReadOnlyMemory<byte> input = File.ReadAllBytes(sourceFile);
-        ReadOnlyMemory<byte> json = input, binary = default;
+        ReadOnlyMemory<byte> json = input;
+        binary = default;
         if (input.Length >= 4 && input.Span[..4].SequenceEqual("glTF"u8))
         {
             if (input.Length < 20 || UInt(input, 4) != 2 || UInt(input, 8) != input.Length)
@@ -53,9 +79,7 @@ internal sealed partial class GltfModelImporter
                 offset += size + 8;
             }
         }
-        using var document = JsonDocument.Parse(json);
-        string directory = Path.GetDirectoryName(Path.GetFullPath(sourceFile));
-        return read(new GltfModelImporter(document.RootElement, binary, properties, directory));
+        return json;
     }
 
     private GltfModelImporter(JsonElement root, ReadOnlyMemory<byte> binary, IReadOnlyDictionary<string, string> properties, string directory)
@@ -86,11 +110,7 @@ internal sealed partial class GltfModelImporter
                 }
                 else
                 {
-                    string path = Uri.UnescapeDataString(value);
-                    if (path.Length == 0 || path.Contains(':') || Path.IsPathRooted(path) ||
-                        path.Split('/', '\\').Contains("..", StringComparer.Ordinal))
-                        throw new InvalidDataException("Expected a relative glTF buffer path inside the model directory.");
-                    bytes = File.ReadAllBytes(Path.Combine(directory, path));
+                    bytes = File.ReadAllBytes(Path.Combine(directory, BufferPath(value)));
                 }
             }
             else if (i != 0 || binary.IsEmpty) throw new InvalidDataException("Missing glTF buffer URI.");

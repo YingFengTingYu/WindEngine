@@ -23,6 +23,7 @@ internal sealed class AssetImage : Image, IImagePixelSource
     private readonly GraphicsMemory memory;
     internal IGraphicsDriver Driver { get; }
     internal long LastUse { get; set; }
+    internal Resources.ResourceLoadStatistics Statistics { get; set; }
     internal LinkedListNode<AssetImage> Node { get; private set; }
     internal TextureResidency Policy { get; private set; } = TextureResidency.Pinned;
 
@@ -64,6 +65,8 @@ internal sealed class AssetImage : Image, IImagePixelSource
         if (restoring) throw new InvalidOperationException("Recursive texture restoration.");
         if (disposed || restore == null) throw new ObjectDisposedException(nameof(AssetImage));
         restoring = true;
+        var stats = Statistics;
+        var start = stats?.Start();
         try
         {
             var replacement = restore();
@@ -75,6 +78,16 @@ internal sealed class AssetImage : Image, IImagePixelSource
             ReplaceParent(replacement);
             Attach(replacement);
             if (uploaded) memory.Restored();
+            if (stats != null && ReferenceEquals(stats, Statistics))
+            {
+                if (uploaded) stats.TextureRestorationCount++;
+                if (start.HasValue)
+                {
+                    var duration = BclCompat.GetElapsedTime(start.Value);
+                    if (uploaded) stats.TotalTextureRestorationTime += duration;
+                    else stats.TotalDeferredUploadTime += duration;
+                }
+            }
             uploaded = true;
             return replacement;
         }
@@ -119,6 +132,7 @@ internal sealed class AssetImage : Image, IImagePixelSource
         device.ReloadOwner = null;
         ReplaceParent(new EmptyPage(device.PixelWidth, device.PixelHeight));
         device.Dispose();
+        if (Statistics != null) Statistics.TextureEvictionCount++;
         return bytes;
     }
 

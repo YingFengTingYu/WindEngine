@@ -59,7 +59,7 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
             bool opaque = true;
             for (int i = 3; i < data.Length; i += 4)
                 if (data[i] != opaqueAlpha) { opaque = false; break; }
-            return Basis(id, group, BasisUniversalCodec.EncodeKtx2((byte[])(object)data, width, height, options), properties, opaque ? "opaque" : "premultiplied");
+            return Basis(id, group, BasisUniversalCodec.EncodeKtx2((byte[])(object)data, width, height, options), properties, opaque ? "opaque" : "premultiplied", limit);
         }
         if (format.AlphaBits == 0)
             for (int i = 3; i < data.Length; i += 4)
@@ -110,26 +110,55 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
 
     public CompiledResource Compile(ResourceBuildInput input) => Compile(input, atlasPage: false);
 
+    internal int LimitFor(ResourceBuildInput input)
+    {
+        int limit = maxTextureSize;
+        if (input.Properties.TryGetValue("maxSize", out var size))
+        {
+            if (!int.TryParse(size, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int requested)
+                || requested < 4 || requested > TextureLayout.MaxSide || !BitOperations.IsPow2(requested))
+                throw new InvalidDataException($"Invalid maxSize for {input.Id}. Expected a power of two from 4 to {TextureLayout.MaxSide}.");
+            limit = Math.Min(requested, limit);
+        }
+        return limit;
+    }
+
     internal CompiledResource Compile(ResourceBuildInput input, bool atlasPage)
     {
         atlasPage |= input.Properties.GetValueOrDefault("atlasPage") == "true";
+        int limit = LimitFor(input);
+        string oversize = input.Properties.GetValueOrDefault("oversize") ?? "error";
+        if (oversize is not ("error" or "resize"))
+            throw new InvalidDataException($"Unknown oversize policy '{oversize}' for {input.Id}. Use error, resize or declare a wind.tiled-image.");
         if (Path.GetExtension(input.SourceFile).Equals(".ktx2",StringComparison.OrdinalIgnoreCase))
         {
             if (input.Properties.GetValueOrDefault("alpha") is not ("opaque" or "premultiplied"))
                 throw new InvalidDataException("Imported KTX2 textures must declare opaque or premultiplied alpha.");
-            var result = Basis(input.Id,input.Group,File.ReadAllBytes(input.SourceFile),input.Properties, limit: maxTextureSize);
+            var result = Basis(input.Id,input.Group,File.ReadAllBytes(input.SourceFile),input.Properties, limit: limit);
             var top = result.Image.Mips[0];
             if (atlasPage && (!BitOperations.IsPow2(top.Width) || !BitOperations.IsPow2(top.Height)))
                 throw new InvalidDataException($"Re-encode KTX2 atlas page {input.Id} with power-of-two dimensions.");
             return result;
         }
         string encoding = TextureFormatInfo.CanonicalName((input.Properties.GetValueOrDefault("format") ?? defaultFormat).ToLowerInvariant());
-        if (TextureEncoders.IsHdr(encoding))
+        return TextureEncoders.IsHdr(encoding) ? EncodeSource<float>() : EncodeSource<byte>();
+
+        CompiledResource EncodeSource<T>() where T : unmanaged, INumber<T>
         {
-            var hdr = SourceImage.Read<float>(input.SourceFile);
-            return EncodePixels(input.Id, input.Group, hdr.Width, hdr.Height, hdr.Data, encoding, input.Properties, maxTextureSize, atlasPage);
+            var source = SourceImage.Read<T>(input.SourceFile);
+            var properties = input.Properties;
+            if (Math.Max(source.Width, source.Height) > limit && oversize == "resize")
+            {
+                if (atlasPage)
+                    throw new InvalidDataException($"Cannot resize pre-authored atlas page {input.Id}. Supply a matching atlas and page.");
+                properties = new Dictionary<string, string>(input.Properties)
+                {
+                    ["logicalWidth"] = source.Width.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["logicalHeight"] = source.Height.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                };
+                source = TexturePixels.Resize(source, limit);
+            }
+            return EncodePixels(input.Id, input.Group, source.Width, source.Height, source.Data, encoding, properties, limit, atlasPage);
         }
-        var decoded = SourceImage.Read<byte>(input.SourceFile);
-        return EncodePixels(input.Id, input.Group, decoded.Width, decoded.Height, decoded.Data, encoding, input.Properties, maxTextureSize, atlasPage);
     }
 }

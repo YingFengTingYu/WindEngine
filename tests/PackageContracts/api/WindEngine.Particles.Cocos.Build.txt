@@ -12,7 +12,7 @@ WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: virtual newslot final 
 WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: virtual newslot final System.String get_CSharpType()
 WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: virtual newslot final System.String get_Type()
 WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: virtual newslot final WindEngine.Build.CompiledResource Compile(WindEngine.Build.ResourceBuildInput input)
-WindEngine.Particles.Cocos.Build.CocosParticleCompiler sealed class : System.Object, WindEngine.Build.IResourceCompiler
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler sealed class : System.Object, WindEngine.Build.IResourceBuildInputs, WindEngine.Build.IResourceCompiler
 WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.String get_TextureFileName()
 WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.String get_TextureImageData()
 WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.Void .ctor(WindEngine.Particles.Cocos.ParticleDefinition Definition, System.String TextureFileName, System.String TextureImageData)

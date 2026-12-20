@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WindEngine.Assets.Catalog;
 using WindEngine.Resources;
 using WindEngine.IO;
@@ -12,11 +13,35 @@ internal sealed class AssetDecodeBuffers : IDisposable
     private static readonly BufferPool outputs = new(32 << 20, 4);
     private static readonly BufferPool inputs = new(8 << 20, 2);
 
+    internal static long IdleBytes => outputs.IdleBytes + inputs.IdleBytes;
+    internal static long TrimIdle(long cutoff) => outputs.Trim(cutoff) + inputs.Trim(cutoff);
+
+    // Use one monotonic clock across applications and threads. A second app's
+    // faster frame rate must not age buffers that the first one just returned.
+    internal static long TrimExpired(long now) => TrimIdle(now - 60L * Stopwatch.Frequency);
+
     private sealed class BufferPool(int budget, int slots)
     {
         private readonly SystemLock gate = new();
         private readonly byte[][] idle = new byte[slots][];
+        private readonly long[] returnedAt = new long[slots];
         private int bytes;
+        internal int IdleBytes { get { lock (gate) return bytes; } }
+
+        internal int Trim(long cutoff)
+        {
+            lock (gate)
+            {
+                int before = bytes;
+                for (int i = 0; i < idle.Length; i++)
+                {
+                    if (idle[i] == null || returnedAt[i] > cutoff) continue;
+                    bytes -= idle[i].Length;
+                    idle[i] = null;
+                }
+                return before - bytes;
+            }
+        }
 
         internal byte[] Rent(int size)
         {
@@ -57,6 +82,7 @@ internal sealed class AssetDecodeBuffers : IDisposable
                     if (empty >= 0 && buffer.Length <= budget - bytes)
                     {
                         idle[empty] = buffer;
+                        returnedAt[empty] = Stopwatch.GetTimestamp();
                         bytes += buffer.Length;
                         return;
                     }

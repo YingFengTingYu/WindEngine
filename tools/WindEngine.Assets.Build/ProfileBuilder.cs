@@ -42,6 +42,8 @@ namespace WindEngine.Build
             string package = manifest.GetProperty("package").GetString();
             List<PublicAsset> assets = [];
             var pages = bundle.Records.Select(r => r.Properties?.GetValueOrDefault("atlas")).Where(p => p != null).ToHashSet();
+            foreach (var tiled in bundle.Records.Where(r => r.Type == "wind.tiled-image"))
+                pages.UnionWith(tiled.Dependencies);
             foreach (var r in bundle.Records)
             {
                 if (pages.Contains(r.Id) || !decisions.GetValueOrDefault(r.Id, groups.Contains(r.Group)))
@@ -49,11 +51,13 @@ namespace WindEngine.Build
                     continue;
                 }
 
-                int? Size(string dimension, string padded, int? fallback) =>
-                                int.TryParse(r.Properties?.GetValueOrDefault(dimension) ?? r.Properties?.GetValueOrDefault(padded), out int n) ? n : fallback;
+                int? Size(string logical, string dimension, string padded, int? fallback) =>
+                    int.TryParse(r.Properties?.GetValueOrDefault(logical) ?? r.Properties?.GetValueOrDefault(dimension) ??
+                        r.Properties?.GetValueOrDefault(padded), out int n) ? n : fallback;
                 var level = r.Texture?.Mips[0];
                 assets.Add(new PublicAsset(package + ":" + r.Id, r.Type, r.Version,
-                    Size("width", "contentWidth", level?.Width), Size("height", "contentHeight", level?.Height), r.Group));
+                    Size("logicalWidth", "width", "contentWidth", level?.Width),
+                    Size("logicalHeight", "height", "contentHeight", level?.Height), r.Group));
             }
             var result = new GameProfile(opts.GetProperty("gameId").GetString(), opts.GetProperty("resourceApiVersion").GetInt32(), assets.ToArray())
             {

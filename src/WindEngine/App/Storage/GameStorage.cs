@@ -24,6 +24,30 @@ public sealed class GameStorage(GameUserData userData, string? cacheDirectory, s
         AssetNetworkPolicy policy, HttpClient? client = null, Uri? remoteDirectory = null,
         CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null) =>
         AssetDelivery.OpenAsync(package, catalogName, install, ContentDirectory, policy, client ?? ContentHttpClient, remoteDirectory, cancellation, importedPackages);
+
+    /// <summary>Use a separate writable snapshot and remote subdirectory for a resource profile.
+    /// The installation, if supplied, must already contain assets built for this profile.</summary>
+    public Task<AssetDelivery> OpenProfileContentAsync(string profile, string package, string catalogName, IAssetStorage? install,
+        AssetNetworkPolicy policy, HttpClient? client = null, Uri? remoteDirectory = null,
+        CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null)
+    {
+        BclCompat.ThrowIfNullOrEmpty(profile);
+        // Prefix reserved device names and distinguish case even on Windows.
+        var folder = new System.Text.StringBuilder("p-");
+        foreach (char c in profile)
+        {
+            if (c is >= 'A' and <= 'Z') folder.Append('~');
+            else if (c is not (>= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_'))
+                throw new ArgumentException("Invalid resource profile name.", nameof(profile));
+            folder.Append(c);
+        }
+        if (remoteDirectory != null && (!remoteDirectory.IsAbsoluteUri || !remoteDirectory.AbsolutePath.EndsWith('/')))
+            throw new ArgumentException("Expected an absolute remote directory ending in '/'.", nameof(remoteDirectory));
+        var remote = remoteDirectory == null ? null : new Uri(remoteDirectory, profile + "/");
+        string? cache = string.IsNullOrEmpty(ContentDirectory) ? null : Path.Combine(ContentDirectory, "profiles", folder.ToString());
+        return AssetDelivery.OpenAsync(package, catalogName, install, cache, policy, client ?? ContentHttpClient,
+            remote, cancellation, importedPackages);
+    }
 }
 
 /// <summary>Durable small-file storage. A successful Write publishes the whole value.</summary>

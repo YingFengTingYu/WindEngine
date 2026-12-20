@@ -4,6 +4,7 @@ using System.Numerics;
 using WindEngine.Build.Codecs;
 using WindEngine.Textures;
 using WindEngine.Textures.Formats;
+using WindEngine.Textures.Layout;
 
 namespace WindEngine.Build;
 
@@ -18,8 +19,8 @@ internal static class TiledImageCompiler
     private static IEnumerable<CompiledResource> Tiles<T>(ResourceBuildInput input, string encoding, int limit) where T : unmanaged, INumber<T>
     {
         var image = SourceImage.Read<T>(input.SourceFile);
-        int pageSize = int.Parse(input.Properties.GetValueOrDefault("maxSize") ?? "4096",CultureInfo.InvariantCulture);
-        if (pageSize is < 4 or > 4096) throw new InvalidDataException("Invalid tiled image page size.");
+        int pageSize = input.Properties.TryGetValue("maxSize", out string value) ? int.Parse(value, CultureInfo.InvariantCulture) : limit;
+        if (pageSize is < 4 or > TextureLayout.MaxSide) throw new InvalidDataException("Invalid tiled image page size.");
         var tiles = new List<AssetTile>();
         int span = Math.Min(pageSize, limit) - 2;
         for (int y=0; y<image.Height; y+=span)

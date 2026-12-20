@@ -24,6 +24,14 @@ namespace WindEngine.Build
         IEnumerable<string> GetAtlasPages(string sourceFile);
     }
 
+    /// <summary>Opt into persistent compilation caching. Return all input files besides SourceFile.
+    /// Relative paths are resolved against the source directory. Compilers with additional
+    /// untracked inputs (e.g. environment variables) should not implement this interface.</summary>
+    public interface IResourceBuildInputs
+    {
+        IEnumerable<string> GetAdditionalInputs(ResourceBuildInput input);
+    }
+
     public interface IResourceBuildPlugin
     {
         void Register(IResourceCompilerRegistry registry);

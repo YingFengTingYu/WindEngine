@@ -4,8 +4,10 @@ using Vec3 = System.Numerics.Vector3;
 
 namespace WindEngine.Build;
 
-internal sealed class SkinnedModelCompiler : IResourceCompiler
+internal sealed class SkinnedModelCompiler : IResourceCompiler, IResourceBuildInputs
 {
+    public IEnumerable<string> GetAdditionalInputs(ResourceBuildInput input) => GltfModelImporter.GetBuffers(input.SourceFile);
+
     public string Type => SkinnedModelFormat.Type;
     public int FormatVersion => SkinnedModelFormat.Version;
     public string CSharpType => "global::WindEngine.SkinnedModel";

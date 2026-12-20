@@ -84,6 +84,8 @@ WindEngine.Build.CompiledResource :: virtual newslot final System.Boolean Equals
 WindEngine.Build.CompiledResource sealed class : System.IEquatable`1<WindEngine.Build.CompiledResource>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Build.IAtlasPageProvider :: abstract virtual newslot System.Collections.Generic.IEnumerable`1<System.String> GetAtlasPages(System.String sourceFile)
 WindEngine.Build.IAtlasPageProvider abstract interface [NullableContext:0100010000]
+WindEngine.Build.IResourceBuildInputs :: abstract virtual newslot System.Collections.Generic.IEnumerable`1<System.String> GetAdditionalInputs(WindEngine.Build.ResourceBuildInput input)
+WindEngine.Build.IResourceBuildInputs abstract interface [NullableContext:0100010000]
 WindEngine.Build.IResourceBuildPlugin :: abstract virtual newslot System.Void Register(WindEngine.Build.IResourceCompilerRegistry registry)
 WindEngine.Build.IResourceBuildPlugin abstract interface [NullableContext:0100010000]
 WindEngine.Build.IResourceCompiler :: abstract virtual newslot System.Int32 get_FormatVersion()

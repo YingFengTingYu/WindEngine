@@ -61,7 +61,7 @@ internal static class PortableContent
     }
 
     // Publish items may originate in project references and NuGet packages, with a different deployed name.
-    internal static void BuildFromPublishList(string list, string destination)
+    internal static Dictionary<string, string> ReadPublishList(string list)
     {
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var item in File.ReadLines(list))
@@ -79,6 +79,12 @@ internal static class PortableContent
             }
         }
 
+        return sources;
+    }
+
+    internal static void BuildFromPublishList(string list, string destination)
+    {
+        var sources = ReadPublishList(list);
         var storage = new LooseAssetStorage(name => File.OpenRead(sources[name]));
         var inventory = Inventory(storage, sources.Keys.Where(name => name.EndsWith(".catalog", StringComparison.Ordinal)), false);
         PublishArchive(destination, inventory, storage);

@@ -93,7 +93,8 @@ internal static class BrowserTextureTests
         var host = new TextureHost { Api = 100, MaxSide = 8192, NativeRgba = true };
         using var gl = new WebGLGraphicsDriver(host, 32, 32);
         var caps = gl.GetCapabilities();
-        Check(caps.Textures.MaxSize == 8192 && caps.Textures.MaxAssetWidth == 4096, "device and asset limits");
+        Check(caps.Textures.MaxSize == 8192 && caps.Textures.MaxAssetWidth == 8192, "device and asset limits");
+        Check((caps.Textures with { MaxWidth = 16384 }).MaxAssetWidth == 8192, "storage limit");
         Check(caps.Textures.Npot == FeatureSupport.Limited && caps.Targets.Msaa4x == FeatureSupport.Unsupported, "WebGL 1 profile");
         Check(caps.QueryTextureFormat("rgba8888", 3, 5, 3) == new AssetTextureSupport(FeatureSupport.Limited, "rgba8888", 1), "WebGL1 NPOT mips");
         Check(caps.QueryTextureFormat("bc3", 8, 8) == new AssetTextureSupport(FeatureSupport.Emulated, "rgba8888", 1), "compressed fallback");
@@ -248,13 +249,16 @@ internal static class BrowserTextureTests
             memory.Trim();
             Check(target.IsResident && target.Residency == TextureResidency.Pinned, "targets are protected");
         }
-        using var resources = new ResourceManager();
+        using var resources = new ResourceManager { DiagnosticsLevel = ResourceDiagnosticsLevel.Detailed };
         resources.Register(new ImageResourceLoader(render));
         byte[] pixels = [255,0,0,255, 0,255,0,255];
         resources.Mount(new TestCatalog("test", [
             TestCatalog.Image("A", "one", 2, 1, pixels),
             TestCatalog.Image("B", "two", 2, 1, pixels),
-            TestCatalog.Image("C", "three", 2, 1, pixels)]).Open());
+            TestCatalog.Image("C", "three", 2, 1, pixels),
+            new("Sprite", "three", "wind.image", 1, ReadOnlyMemory<byte>.Empty,
+                new WindEngine.Assets.Catalog.AtlasRegion("C", 1, 0, 1, 1).ToProperties(), Dependencies: ["C"])]).Open());
+        ResourceResidency Status(string name) => resources.CaptureResidency("test").Single(x => x.Id.Name == name);
         using (var a = resources.Load<Image>("test", "A"))
         using (var b = resources.Load<Image>("test", "B"))
         {
@@ -267,6 +271,9 @@ internal static class BrowserTextureTests
             render.EndAppFrame();
             Check(current.IsResident && !b.Value.IsResident && !b.Value.IsDisposed && memory.EvictionCount == 1 &&
                 memory.UsedBytes == baseline + 8, "protect the working set while evicting a leased page");
+            Check(Status("A") is { IsTextureResident: true, ResidentTextureBytes: 8, RetainedPayloadBytes: 0 } &&
+                Status("B") is { IsLoaded: true, IsTextureResident: false, ResidentTextureBytes: 0,
+                    Statistics.TextureEvictionCount: 1 }, "snapshot separates leases from device residency");
             view.Residency = TextureResidency.Pinned;
             memory.BudgetBytes = 0;
             memory.Trim();
@@ -282,6 +289,8 @@ internal static class BrowserTextureTests
             render.BeginAppFrame();
             render.EndAppFrame();
             Check(!b.Value.IsResident && a.Value.IsResident, "age-based reclamation");
+            Check(Status("B").Statistics is { TextureRestorationCount: 1, TextureEvictionCount: 2 } history &&
+                history.TotalTextureRestorationTime > TimeSpan.Zero, "successful restoration timing and idle eviction");
             a.Value.Residency = TextureResidency.Automatic;
             render.BeginAppFrame();
             view.GetRenderSource();
@@ -300,10 +309,43 @@ internal static class BrowserTextureTests
             using var c = resources.Load<Image>("test", "C");
             using var child = gpu.CreateImage(c.Value, 1, 0, 1, 1);
             Check(!child.IsResident && child.Width == 1 && host.Uploads == uploads, "defer loading even for a view");
+            using var sprite = resources.Load<Image>("test", "Sprite");
+            Check(resources.CaptureLeases().Any(x => x.Kind == ResourceLeaseKind.Dependency &&
+                x.Id.Name == "C" && x.Owner?.Name == "Sprite"), "dependency lease identifies its sprite");
+            Check(Status("C") is { IsLoaded: true, IsTextureResident: false, ResidentTextureBytes: 0 } &&
+                !Status("Sprite").IsTextureResident && host.Uploads == uploads, "sampling must not upload on-demand pages");
             child.Residency = TextureResidency.Pinned;
             Check(c.Value.IsResident && host.Uploads == uploads + 1 && memory.RestorationCount == 2, "pin triggers first upload");
+            Check(Status("C") is { ResidentTextureBytes: 8, Statistics.TextureRestorationCount: 0 } page &&
+                page.Statistics.TotalDeferredUploadTime > TimeSpan.Zero &&
+                Status("Sprite") is { IsTextureResident: true, ResidentTextureBytes: 0 } &&
+                resources.CaptureResidency("test").Sum(r => r.ResidentTextureBytes) == memory.UsedBytes - baseline,
+                "charge the physical atlas once");
         }
         Check(memory.UsedBytes == baseline && memory.ReclaimableTextureCount == 0, "last lease releases all storage");
+        Check(Status("B") is { ResidentTextureBytes: 0, IsLoaded: false, Statistics.TextureEvictionCount: 2,
+            Statistics.UnloadCount: 1 }, "unload preserves eviction history");
+
+        // A cancelled lookahead must not keep a deferred plan for the next, immediate load.
+        resources.Mount(new TestCatalog("lookahead", [
+            TestCatalog.Image("A", "all", 2, 1, pixels), TestCatalog.Image("B", "all", 2, 1, pixels)]).Open());
+        using (var preload = resources.Get<Image>(new("lookahead", "A")).BeginGroupPreload())
+            Check(!preload.Advance(TimeSpan.Zero), "leave the second planned page unconsumed");
+        memory.DefaultResidency = TextureResidency.Automatic;
+        using var fresh = resources.Load<Image>("lookahead", "B");
+        Check(fresh.Value.IsResident && fresh.Value.Residency == TextureResidency.Automatic,
+            "cancelled plans must not leak into the next load");
+        resources.DiagnosticsLevel = ResourceDiagnosticsLevel.Off;
+        memory.Trim();
+        fresh.Value.GetRenderSource();
+        Check(fresh.Value.IsResident && fresh.Value.AssetOwner.Statistics == null &&
+            resources.CaptureLeases().Length == 0, "eviction and restore still work without collecting timings");
+        resources.DiagnosticsLevel = ResourceDiagnosticsLevel.Basic;
+        memory.Trim();
+        fresh.Value.GetRenderSource();
+        var simple = resources.CaptureResidency("lookahead").Single(x => x.Id.Name == "B").Statistics;
+        Check(simple.TextureEvictionCount == 1 && simple.TextureRestorationCount == 1 &&
+            simple.TotalTextureRestorationTime == default, "already loaded images follow the new mode");
     }
 
     public static void ImmutablePage()

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using WindEngine;
 using WindEngine.App;
+using WindEngine.Resources;
 using WindEngine.Audio.Devices;
 using WindEngine.Samples.UiGallery;
 using WindEngine.UI.Containers;
@@ -107,10 +108,25 @@ void Run(int width, int height, IEnumerable<string> lessons)
             }
             if (id == "resource-delivery")
             {
+                string Label() => preview.Content.EnumerateDepthFirst().OfType<UiLabelNode>()
+                    .Single(node => node.Text.StartsWith("租约 ")).Text;
+                app.Resources.DiagnosticsLevel = ResourceDiagnosticsLevel.Detailed;
+                var first = app.Resources.CaptureResidency("ui.gallery").Single(item => item.Id.Name == "Beacon");
                 Click("借用一份");
-                Require(app.Resources.CaptureResidency("ui.gallery").Single(item => item.Id.Name == "Beacon").LeaseCount == 2,
-                    "Second image lease");
+                var second = app.Resources.CaptureResidency("ui.gallery").Single(item => item.Id.Name == "Beacon");
+                Require(Label().Contains("上次加载") && second.LeaseCount == 2 && second.Statistics.LoadCount == first.Statistics.LoadCount &&
+                    second.Statistics.ReuseCount == first.Statistics.ReuseCount + 1, "Second lease should reuse the image");
                 Click("归还一份");
+                Click("归还一份");
+                var released = app.Resources.CaptureResidency("ui.gallery").Single(item => item.Id.Name == "Beacon");
+                Require(!released.IsLoaded && released.ResidentTextureBytes == 0 &&
+                    released.Statistics.UnloadCount == first.Statistics.UnloadCount + 1, "Last lease should unload the image");
+                app.Resources.DiagnosticsLevel = ResourceDiagnosticsLevel.Basic;
+                Click("借用一份");
+                Require(Label().Contains("加载 1") && !Label().Contains(" ms"), "Basic should only show counts");
+                app.Resources.DiagnosticsLevel = ResourceDiagnosticsLevel.Off;
+                Click("归还一份");
+                Require(Label().Contains("统计已关闭") && !Label().Contains(" ms"), "Off should hide timings");
             }
             if (id == "async")
             {

@@ -54,6 +54,23 @@ public sealed class ImageResourceLoader : IResourceLoader<Image>, IResourcePrepa
         var first = plan.UploadLevels[0];
         int width = ContentSize(descriptor, "contentWidth", first.Width);
         int height = ContentSize(descriptor, "contentHeight", first.Height);
+        bool resized = descriptor.Properties.ContainsKey("logicalWidth") || descriptor.Properties.ContainsKey("logicalHeight");
+        int logicalWidth = width, logicalHeight = height;
+        if (resized)
+        {
+            logicalWidth = ContentSize(descriptor, "logicalWidth", int.MaxValue);
+            logicalHeight = ContentSize(descriptor, "logicalHeight", int.MaxValue);
+            int longest = Math.Max(logicalWidth, logicalHeight), physical = Math.Max(width, height);
+            long Scaled(int size) => ((long)size * physical + longest - 1) / longest;
+            if (!descriptor.Properties.ContainsKey("logicalWidth") || !descriptor.Properties.ContainsKey("logicalHeight") ||
+                longest < physical || Scaled(logicalWidth) != width || Scaled(logicalHeight) != height)
+                throw new InvalidDataException($"Invalid logical size for {descriptor.Id}.");
+        }
+        AssetImage Sized(AssetImage image)
+        {
+            if (resized) image.SetAssetSize(logicalWidth, logicalHeight);
+            return image;
+        }
         bool compressed = !TextureLayout.IsPixelLayout(plan.UploadEncoding);
         bool immutable = !compressed && (plan.UploadLevels.Length > 1 ||
             driver is IAssetTextureDriver gpu && gpu.NeedsAssetPixelSource(plan.UploadEncoding));
@@ -66,14 +83,14 @@ public sealed class ImageResourceLoader : IResourceLoader<Image>, IResourcePrepa
         }
 
         if (memory.DefaultResidency == TextureResidency.OnDemand)
-            return new(0, null, (_, _) => AssetImage.Deferred(driver, first.Width, first.Height,
-                width, height, immutable ? Reload : null, compressed, Restore));
+            return new(0, null, (_, _) => Sized(AssetImage.Deferred(driver, first.Width, first.Height,
+                width, height, immutable ? Reload : null, compressed, Restore)));
 
         return new(bytes, Read, (_, payload) =>
         {
             memory.MakeRoom(plan.UploadLength);
             var image = TextureUploader.Upload(driver, plan.Prepared(payload.Bytes));
-            try { return new AssetImage(driver, image, width, height, immutable ? Reload : null, compressed, Restore, memory.DefaultResidency); }
+            try { return Sized(new AssetImage(driver, image, width, height, immutable ? Reload : null, compressed, Restore, memory.DefaultResidency)); }
             catch { image.Dispose(); throw; }
         });
     }

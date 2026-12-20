@@ -14,6 +14,7 @@ internal sealed class ApplicationFrameDriver
     private UiNode narratedFocus;
     private int narratedRevision;
     private bool stopRequested;
+    private int framesSinceTrim;
 
     internal FrameScheduler Scheduler { get; }
 
@@ -47,6 +48,11 @@ internal sealed class ApplicationFrameDriver
 
     internal void Run(TimeSpan elapsed)
     {
+        if (++framesSinceTrim == 120)
+        {
+            framesSinceTrim = 0;
+            Assets.Storage.AssetDecodeBuffers.TrimExpired(System.Diagnostics.Stopwatch.GetTimestamp());
+        }
         services.Input.Poll(elapsed);
         if (stopRequested) return;
         Scheduler.Advance(elapsed, updateStep);

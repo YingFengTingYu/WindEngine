@@ -64,7 +64,7 @@ public readonly record struct TextureFormatSupport(string SourceEncoding, bool C
 public readonly record struct TextureCapabilities(int MaxWidth, int MaxHeight, FeatureSupport Npot,
     bool SquareOnly = false, bool PowerOfTwoTargets = false, int MaxAspectRatio = 0)
 {
-    /// <summary>Asset storage caps each side at 4096 even on larger devices.</summary>
+    /// <summary>Maximum physical asset width shared by the storage format and this device.</summary>
     public int MaxAssetWidth => Math.Min(MaxWidth, TextureLayout.MaxSide);
     public int MaxAssetHeight => Math.Min(MaxHeight, TextureLayout.MaxSide);
     public int MaxSize => Math.Min(MaxWidth, MaxHeight);

@@ -160,6 +160,12 @@ if (args is ["--basis-transcode-matrix"])
     Run("Basis GPU target matrix", AssetBasisMatrixTests.Run);
     return;
 }
+if (args is ["--resource-build"])
+{
+    Run("Resource profiles, overrides, sizing and persistent cache", ResourceBuildTests.Profiles);
+    Run("Content addressed bundles", AssetBundleTests.RoundTrip);
+    return;
+}
 if (args is ["--asset-texture-codecs"])
 {
     Run("Texture blocks match fixed RGBA bytes and reject invalid layouts", TextureDecoderTests.Run);
@@ -420,6 +426,7 @@ Run("App icons generate platform assets and composite optional layers", AppIconT
 Run("Catalog snapshots never share editable builder data", AssetDeliveryTests.Snapshot);
 Run("Recover corrupt cached catalogs without mixing versions", () => AssetDeliveryTests.CatalogRecovery().GetAwaiter().GetResult());
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());
+Run("Resource profiles, overrides, sizing and persistent cache", ResourceBuildTests.Profiles);
 Run("Independent bundles are deterministic, shared, lazy and content addressed", AssetBundleTests.RoundTrip);
 Run("Portable content views survive interrupted updates and concurrent reads", AssetStorageTests.Portable);
 Run("Native Markdown layout, drawing and delegated link activation", UiMarkdownTests.Reader);
@@ -545,6 +552,9 @@ void RunAssetLifetime()
     Run("WebGPU immutable reads and transactional single-upload replacement", BrowserTextureTests.ImmutablePage);
     Run("WebGL and WebGPU preserve textures and cached glyphs across resize", BrowserTextureTests.ResizePreservesTextures);
     Run("Shared preparation faults, retry, shutdown and cancellation", ResourcePreparationTests.Run);
+    Run("Resource diagnostics modes, allocation-free snapshots and abandoned leases", ResourcePackageTests.Diagnostics);
+    Run("Preload budgets, shared view pins and immutable statistics", ResourcePreparationTests.Budget);
+    Run("Idle decoder buffers expire without revoking borrowed bytes", ResourcePreparationTests.IdleBuffers);
     Run("Transient payloads and streams retire once even when release fails", ResourcePreparationTests.Lifetime);
     Run("Bundled fonts share one decoded buffer and retire it with the last lease", FontPipelineTests.PackedFontsShareResidentStorage);
 }

@@ -9,6 +9,7 @@
     <ItemGroup>
         <ProjectReference Include="../WindEngine.Pack/WindEngine.Pack.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
         <None Update="templates/WindResourcePackage.props" Pack="true" PackagePath="templates/WindResourcePackage.props" />
+        <None Update="templates/wind.profiles.json" Pack="true" PackagePath="templates/wind.profiles.json" />
         <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
         <None Update="buildTransitive/WindEngine.Build.targets" Condition="'$(WindEngineToolHost)' != ''"
               PackagePath="buildTransitive/WindEngine.Build.$(WindEngineToolHost).targets" />

@@ -5,8 +5,8 @@ namespace WindEngine.Textures.Layout;
 
 internal static class TextureLayout
 {
-    internal const int MaxSide = 4096;
-    internal const int MaxLevels = 13;
+    internal const int MaxLevels = 14;
+    internal const int MaxSide = 1 << (MaxLevels - 1);
 
     internal static bool IsSourcePixelLayout(string encoding) => encoding is "rgba8888" or "rgba4444" or "rgba5551" or "rgb565";
     internal static bool IsPixelLayout(string encoding) => IsSourcePixelLayout(encoding) ||

@@ -21,6 +21,7 @@ public sealed class ResourceLease<T> : IDisposable where T : class
 
         ResourceRef<T> old = this.reference;
         this.reference = null;
+        old.Manager.ForgetLease(old.Entry, this);
         old.Manager.Release(old.Entry);
     }
 }

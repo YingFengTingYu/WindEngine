@@ -2,6 +2,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using WindEngine.Textures;
+using WindEngine.Textures.Layout;
 
 namespace WindEngine.Assets.Catalog;
 
@@ -118,7 +119,7 @@ public static class AssetMetadata
             if (!Flag()) return null;
             string encoding = Text(), alpha = Text(), color = Text();
             int count = Count(24);
-            if (count is < 1 or > 13) throw new InvalidDataException("Invalid mip count.");
+            if (count is < 1 or > TextureLayout.MaxLevels) throw new InvalidDataException("Invalid mip count.");
             var mips = new AssetMip[count];
             for (int i = 0; i < count; i++) mips[i] = new(Int(), Int(), Long(), Int(), Int());
             return new(encoding, alpha, color, mips);

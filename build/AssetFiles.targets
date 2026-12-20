@@ -2,6 +2,18 @@
     <PropertyGroup>
         <WindEngineAssetFilesImported>true</WindEngineAssetFilesImported>
     </PropertyGroup>
+    <!-- The entry project selects diagnostics independently of the engine package configuration. -->
+    <PropertyGroup>
+        <WindEngineResourceDiagnostics Condition="'$(WindEngineResourceDiagnostics)' == '' and '$(Configuration)' == 'Debug'">Basic</WindEngineResourceDiagnostics>
+        <WindEngineResourceDiagnostics Condition="'$(WindEngineResourceDiagnostics)' == ''">Off</WindEngineResourceDiagnostics>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(GenerateRuntimeConfigurationFiles)' == 'true'">
+        <RuntimeHostConfigurationOption Include="WindEngine.ResourceDiagnostics" Value="$(WindEngineResourceDiagnostics)" />
+    </ItemGroup>
+    <Target Name="WindEngineValidateResourceDiagnostics" BeforeTargets="PrepareForBuild"
+            Condition="'$(WindEngineResourceDiagnostics)' != 'Off' and '$(WindEngineResourceDiagnostics)' != 'Basic' and '$(WindEngineResourceDiagnostics)' != 'Detailed'">
+        <Error Text="WindEngineResourceDiagnostics must be Off, Basic or Detailed." />
+    </Target>
     <!-- Use the SDK's transitive copy list so a net10.0 game library can supply assets to any host. -->
     <Target Name="WindEngineCollectAssetFiles" DependsOnTargets="GetCopyToOutputDirectoryItems">
         <ItemGroup>

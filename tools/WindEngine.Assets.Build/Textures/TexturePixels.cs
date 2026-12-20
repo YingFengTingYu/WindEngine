@@ -18,6 +18,46 @@ internal static class TexturePixels
         return padded;
     }
 
+    internal static (int Width, int Height) ScaledDimensions(int width, int height, int limit)
+    {
+        int longest = Math.Max(width, height);
+        int Size(int value) => (int)(((long)value * limit + longest - 1) / longest);
+        return (Size(width), Size(height));
+    }
+
+    // Box filter premultiplied samples before format padding. Round the short side up
+    // so the final fractional texel is present for the logical drawing rectangle.
+    internal static SourceImage.Pixels<T> Resize<T>(SourceImage.Pixels<T> source, int limit) where T : unmanaged, INumber<T>
+    {
+        int longest = Math.Max(source.Width, source.Height);
+        var (width, height) = ScaledDimensions(source.Width, source.Height, limit);
+        T[] pixels = new T[checked(width * height * 4)];
+        for (int y = 0; y < height; y++)
+        {
+            long top = (long)y * longest, bottom = Math.Min(top + longest, (long)source.Height * limit);
+            for (int x = 0; x < width; x++)
+            {
+                long left = (long)x * longest, right = Math.Min(left + longest, (long)source.Width * limit);
+                for (int c = 0; c < 4; c++)
+                {
+                    double sum = 0;
+                    for (int sy = (int)(top / limit); (long)sy * limit < bottom; sy++)
+                    {
+                        long dy = Math.Min(bottom, (sy + 1L) * limit) - Math.Max(top, (long)sy * limit);
+                        for (int sx = (int)(left / limit); (long)sx * limit < right; sx++)
+                        {
+                            long dx = Math.Min(right, (sx + 1L) * limit) - Math.Max(left, (long)sx * limit);
+                            sum += double.CreateChecked(source.Data[(sy * source.Width + sx) * 4 + c]) * dx * dy;
+                        }
+                    }
+                    double value = sum / ((right - left) * (bottom - top));
+                    pixels[(y * width + x) * 4 + c] = T.CreateTruncating(typeof(T) == typeof(byte) ? Math.Round(value) : value);
+                }
+            }
+        }
+        return new(width, height, pixels);
+    }
+
     internal static T[] NextMip<T>(T[] data, ref int width, ref int height) where T : unmanaged, INumber<T>
     {
         int nextWidth = Math.Max(1,width/2), nextHeight = Math.Max(1,height/2);

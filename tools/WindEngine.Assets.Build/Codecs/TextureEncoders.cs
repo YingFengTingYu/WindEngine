@@ -66,6 +66,17 @@ internal static class TextureEncoders
 
     private enum Backend { AstcEnc, BCnEncoder, DirectXTex, PVRTexLib, BasisUniversal, Managed }
 
+    // A retry may choose a different implementation. Never publish fallback bytes
+    // under the preferred encoder's cache key.
+    [ThreadStatic] private static int fallbacks;
+    internal static int FallbackCount => fallbacks;
+    internal static string PreferredEncoder(string encoding)
+    {
+        if (encoding is "etc1s" or "uastc") return "BasisUniversal";
+        var candidates = Candidates(encoding);
+        return candidates.IsEmpty ? "Managed" : candidates[0].ToString();
+    }
+
     private static readonly ConcurrentDictionary<Backend, byte> unavailable = new();
     private static readonly ConcurrentDictionary<(string Encoding, Backend Backend), byte> reported = new();
     private static readonly ConcurrentDictionary<(string Encoding, Backend Backend), byte> declined = new();
@@ -76,7 +87,11 @@ internal static class TextureEncoders
         ReadOnlySpan<Backend> candidates = Candidates(encoding);
         foreach (var backend in candidates)
         {
-            if (unavailable.ContainsKey(backend)) continue;
+            if (unavailable.ContainsKey(backend))
+            {
+                fallbacks++;
+                continue;
+            }
             try
             {
                 var encoded = Encode(Create(backend, format), source);
@@ -86,11 +101,13 @@ internal static class TextureEncoders
             catch (Exception error) when (error.GetBaseException() is
                 DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or PlatformNotSupportedException)
             {
+                fallbacks++;
                 if (unavailable.TryAdd(backend, 0))
                     Console.Error.WriteLine($"Texture encoder {backend} is unavailable: {FirstLine(error.GetBaseException().Message)}");
             }
             catch (Exception error) when (CannotEncode(backend, error))
             {
+                fallbacks++;
                 if (declined.TryAdd((encoding, backend), 0))
                     Console.Error.WriteLine($"Texture encoder {backend} declined '{encoding}': {FirstLine(error.Message)}");
             }

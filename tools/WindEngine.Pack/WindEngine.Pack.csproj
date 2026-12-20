@@ -10,6 +10,7 @@
         <ToolCommandName>windpack</ToolCommandName>
     </PropertyGroup>
     <ItemGroup>
+        <EmbeddedResource Include="../WindEngine.Build/templates/wind.profiles.json" LogicalName="WindEngine.Build.wind.profiles.json" />
         <ProjectReference Include="../WindEngine.Assets.Build/WindEngine.Assets.Build.csproj" />
         <InternalsVisibleTo Include="WindEngine.Tests" />
         <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />

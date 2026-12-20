@@ -1,4 +1,3 @@
-using WindEngine.Video;
 using WindEngine.ResourcePacks;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -120,6 +119,23 @@ namespace WindEngine.Build
                 try { return SwitchNsp.Pack(args); }
                 catch (Exception) { Console.Error.WriteLine("Failed to localize or pack the staged NSP."); return 1; }
             }
+            if (args is ["init-profiles"] or ["init-profiles", _])
+            {
+                try
+                {
+                    string output = Path.GetFullPath(args.Length == 2 ? args[1] : "wind.profiles.json");
+                    using var template = typeof(Program).Assembly.GetManifestResourceStream("WindEngine.Build.wind.profiles.json")
+                        ?? throw new InvalidDataException("Missing resource profile template.");
+                    Directory.CreateDirectory(Path.GetDirectoryName(output));
+                    using var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                    template.CopyTo(file);
+                    Console.WriteLine($"Created {output}");
+                    return 0;
+                }
+                catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+            }
+            if (args is ["diff", ..]) return ResourceDiff.Run(args);
+            if (args is ["audit" or "audit-list", _, ..]) return ResourceAudit.Run(args);
             if (args is ["publish-content", var list, var destination])
             {
                 try { PortableContent.BuildFromPublishList(list, destination); return 0; }
@@ -218,190 +234,20 @@ namespace WindEngine.Build
                 }
             }
 
-            if (args.Length < 3 || args[0] != "bundle")
-            {
-                Console.Error.WriteLine("windpack player <pack.json> <game.wprofile> <output.wpack|output.wmod>");
-                Console.Error.WriteLine("windpack watch-player <pack.json> <game.wprofile> <output.wpack|output.wmod>");
-                Console.Error.WriteLine("windpack verify-player <archive> <game.wprofile>");
-                Console.Error.WriteLine("windpack shaders <repository> [--backend sdlgpu]");
-                Console.Error.WriteLine("windpack effect <input.windfx.json> <output.windfx> [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|metal|sdlgpu | --deko3d-header <file>]");
-                Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|metal|sdlgpu]");
-                return 2;
-            }
+            if (args is ["bundle" or "explain", _, _, ..] or ["inspect" or "validate", _, ..])
+                return new ResourceBuildCommand().Run(args);
 
-            List<PluginContext> contexts = new();
-            try
-            {
-                CompilerRegistry registry = new();
-                registry.Register(new PassthroughCompiler("wind.binary", "global::WindEngine.Resources.BinaryResource"));
-                registry.Register(new LocalizationCompiler());
-                registry.Register(new FontCompiler());
-                registry.Register(new FontStyleCompiler());
-                using JsonDocument manifest = JsonDocument.Parse(File.ReadAllBytes(Path.GetFullPath(args[1])));
-                JsonElement root = manifest.RootElement;
-                using var bundle = new AssetBundleBuilder(root);
-                string textureFormat = root.TryGetProperty("textureFormat", out var format) ? format.GetString() : "rgba8888";
-                int maxTextureSize = root.TryGetProperty("maxTextureSize", out var limit) ? limit.GetInt32() : 4096;
-                if (maxTextureSize is < 4 or > 4096 || !System.Numerics.BitOperations.IsPow2((uint)maxTextureSize))
-                    throw new InvalidDataException("maxTextureSize must be a power of two between 4 and 4096.");
-                registry.Register(new BundleImageCompiler(textureFormat, maxTextureSize));
-                var effects = new RenderEffectCompiler();
-                registry.Register(effects);
-                registry.Register(new PassthroughCompiler("wind.sound", "global::WindEngine.Audio.Playback.SoundClip"));
-                registry.Register(new PassthroughCompiler("wind.music", "global::WindEngine.Audio.Playback.MusicTrack"));
-                registry.Register(new PassthroughCompiler(VideoClipLoader.ResourceType, "global::WindEngine.Video.VideoClip"));
-                string codePath = null;
-                for (int i = 3; i < args.Length; i += 2)
-                {
-                    if (i + 1 == args.Length)
-                    {
-                        throw new ArgumentException("Option requires a value.");
-                    }
-
-                    if (args[i] == "--code")
-                    {
-                        codePath = Path.GetFullPath(args[i + 1]);
-                        continue;
-                    }
-
-                    if (args[i] == "--effect-target")
-                    {
-                        if (effects.Target != null) throw new ArgumentException("Duplicate --effect-target.");
-                        effects.Target = args[i + 1];
-                        continue;
-                    }
-
-                    if (args[i] != "--plugin")
-                    {
-                        throw new ArgumentException($"Unknown option: {args[i]}");
-                    }
-
-                    string pluginPath = Path.GetFullPath(args[i + 1]);
-                    PluginContext context = new(pluginPath);
-                    contexts.Add(context);
-                    Assembly assembly = context.LoadFromAssemblyPath(pluginPath);
-                    Type[] types = assembly.GetTypes().Where(t => !t.IsAbstract && typeof(IResourceBuildPlugin).IsAssignableFrom(t)).ToArray();
-                    if (types.Length == 0)
-                    {
-                        throw new InvalidDataException($"No build plugin in {pluginPath}");
-                    }
-
-                    foreach (Type type in types)
-                    {
-                        ((IResourceBuildPlugin)Activator.CreateInstance(type)).Register(registry);
-                    }
-                }
-
-                string manifestPath = Path.GetFullPath(args[1]);
-                string package = root.GetProperty("package").GetString();
-                var atlasPages = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var item in root.GetProperty("resources").EnumerateArray())
-                {
-                    string type = item.GetProperty("type").GetString();
-                    if (type == "wind.tiled-image") continue;
-                    int version = item.TryGetProperty("version", out var v) ? v.GetInt32() : 1;
-                    if (registry.Get(type, version) is IAtlasPageProvider provider)
-                    {
-                        string path = Path.GetFullPath(item.GetProperty("source").GetString(), Path.GetDirectoryName(manifestPath));
-                        foreach (var page in provider.GetAtlasPages(path)) atlasPages.Add(page);
-                    }
-                }
-                List<(string, string)> generated = new();
-                foreach (JsonElement item in root.GetProperty("resources").EnumerateArray())
-                {
-                    string id = item.GetProperty("id").GetString();
-                    string group = item.GetProperty("group").GetString();
-                    string type = item.GetProperty("type").GetString();
-                    int version = item.TryGetProperty("version", out JsonElement v) ? v.GetInt32() : 1;
-                    string sourceFile = Path.GetFullPath(item.GetProperty("source").GetString(), Path.GetDirectoryName(manifestPath));
-                    Dictionary<string, string> properties = new(StringComparer.Ordinal);
-                    if (item.TryGetProperty("properties", out JsonElement p))
-                    {
-                        foreach (JsonProperty property in p.EnumerateObject())
-                        {
-                            properties.Add(property.Name, property.Value.GetString());
-                        }
-                    }
-
-                    bool generateCode = !item.TryGetProperty("generateCode", out var generate) || generate.GetBoolean();
-                    var input = new ResourceBuildInput(id, group, sourceFile, properties);
-                    if (type == "wind.tiled-image" && version == 1)
-                    {
-                        foreach (var part in TiledImageCompiler.Compile(input, textureFormat, maxTextureSize)) bundle.Add(part);
-                        if (generateCode) generated.Add((id, "global::WindEngine.Textures.TiledImage"));
-                        continue;
-                    }
-                    IResourceCompiler compiler = registry.Get(type, version);
-                    CompiledResource result = compiler is BundleImageCompiler image && (atlasPages.Contains(id) || atlasPages.Contains(package + ":" + id))
-                        ? image.Compile(input, atlasPage: true) : compiler.Compile(input);
-                    if (result.Id != id || result.Group != group || result.Type != type || result.FormatVersion != version)
-                    {
-                        throw new InvalidDataException("Compiler changed the resource identity/type contract.");
-                    }
-
-                    bundle.Add(result);
-                    if (generateCode) generated.Add((id, compiler.CSharpType));
-                }
-
-                if (root.TryGetProperty("localizationSources", out var localizationSources))
-                {
-                    var compiler = registry.Get("wind.localization", 1);
-                    foreach (var sourceConfig in localizationSources.EnumerateArray())
-                    {
-                        string directory = Path.GetFullPath(sourceConfig.GetProperty("directory").GetString(), Path.GetDirectoryName(manifestPath));
-                        string group = sourceConfig.GetProperty("group").GetString();
-                        string prefix = sourceConfig.GetProperty("idPrefix").GetString();
-                        foreach (string file in Directory.EnumerateFiles(directory).Order(StringComparer.Ordinal))
-                        {
-                            if (!string.Equals(Path.GetExtension(file), ".txt", StringComparison.Ordinal)) continue;
-                            string locale = Path.GetFileNameWithoutExtension(file).ToLowerInvariant().Replace('_', '-');
-                            if (locale.Split('-').Any(part => part.Length is < 1 or > 8 || part.Any(c => !char.IsAsciiLetterOrDigit(c))))
-                                throw new InvalidDataException($"Expected a language tag as the filename: {file}");
-                            bundle.Add(compiler.Compile(new ResourceBuildInput(prefix + locale, group, file,
-                                new Dictionary<string, string>(StringComparer.Ordinal))));
-                        }
-                    }
-                }
-
-                if (root.TryGetProperty("atlases", out JsonElement atlases))
-                {
-                    foreach (JsonElement atlas in atlases.EnumerateArray())
-                    {
-                        foreach (CompiledResource resource in AtlasCompiler.Compile(atlas, Path.GetDirectoryName(manifestPath), textureFormat, maxTextureSize))
-                        {
-                            bundle.Add(resource);
-                            generated.Add((resource.Id, "global::WindEngine.Graphics.Imaging.Image"));
-                        }
-                    }
-                }
-
-                string profile = ProfileBuilder.Create(root, bundle)?.ToJson();
-                string code = codePath == null ? null : ResourceCodeGenerator.Generate(package, root.GetProperty("namespace").GetString(), root.GetProperty("class").GetString(), generated, profile, root.TryGetProperty("internalAccess", out var access) && access.GetBoolean());
-                string output = Path.GetFullPath(args[2]);
-                Directory.CreateDirectory(Path.GetDirectoryName(output));
-                PortableContent.WithOutputLock(Path.GetDirectoryName(output), _ => bundle.Write(output));
-                if (profile != null) WriteAtomically(Path.ChangeExtension(output, ".wprofile"), Encoding.UTF8.GetBytes(profile));
-                if (codePath != null)
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(codePath));
-                    WriteAtomically(codePath, new UTF8Encoding(false).GetBytes(code.Replace("\n", "\r\n")));
-                }
-
-                Console.WriteLine($"Packed {bundle.ResourceCount} resources into {output}");
-                return 0;
-            }
-            catch (Exception exception)
-            {
-                Console.Error.WriteLine(exception.Message);
-                return 1;
-            }
-            finally
-            {
-                foreach (PluginContext context in contexts)
-                {
-                    context.Unload();
-                }
-            }
+            Console.Error.WriteLine("windpack player <pack.json> <game.wprofile> <output.wpack|output.wmod>");
+            Console.Error.WriteLine("windpack watch-player <pack.json> <game.wprofile> <output.wpack|output.wmod>");
+            Console.Error.WriteLine("windpack verify-player <archive> <game.wprofile>");
+            Console.Error.WriteLine("windpack shaders <repository> [--backend sdlgpu]");
+            Console.Error.WriteLine("windpack effect <input.windfx.json> <output.windfx> [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|metal|sdlgpu | --deko3d-header <file>]");
+            Console.Error.WriteLine("windpack init-profiles [wind.profiles.json]");
+            Console.Error.WriteLine("windpack diff <before.json> <after.json> [--report file]");
+            Console.Error.WriteLine("windpack audit <wind-assets directory> [--texture-budget-mib N] [--report file]");
+            Console.Error.WriteLine("windpack inspect <manifest.json> | explain <manifest.json> <id> | validate <manifest.json> [--all-profiles] [--profiles file] [--profile name] [--strict] [--report file] [--jobs N] [--build-memory-mib N] [--texture-budget-mib N]");
+            Console.Error.WriteLine("windpack bundle <manifest.json> <output.catalog> [--profiles file] [--strict] [--report file] [--jobs N] [--build-memory-mib N] [--texture-budget-mib N] [--profile name] [--platform name] [--cache directory] [--cache-limit-mib N | --no-cache] [--code <Resources.g.cs>] [--plugin <plugin.dll>] [--effect-target gxm|deko3d|d3d9|d3d10|d3d11|d3d12|metal|sdlgpu]");
+            return 2;
         }
 
         private static void CompileAppIcon(string source, string background, string foreground, string output,

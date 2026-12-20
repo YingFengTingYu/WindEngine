@@ -6,11 +6,13 @@ namespace WindEngine.Animation.Spine.Build
     public sealed class SpineBuildPlugin : IResourceBuildPlugin
     {
         public void Register(IResourceCompilerRegistry registry) => registry.Register(new SpineCompiler());
-        private sealed class SpineCompiler : IResourceCompiler, IAtlasPageProvider
+        private sealed class SpineCompiler : IResourceCompiler, IAtlasPageProvider, IResourceBuildInputs
         {
             public string Type => "wind.spine";
             public int FormatVersion => 1;
             public string CSharpType => "global::WindEngine.Animation.Spine.SpineAsset";
+
+            public IEnumerable<string> GetAdditionalInputs(ResourceBuildInput input) => [];
 
             public IEnumerable<string> GetAtlasPages(string sourceFile)
             {

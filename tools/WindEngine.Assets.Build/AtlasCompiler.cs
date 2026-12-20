@@ -5,46 +5,49 @@ using System.Text.Json;
 using System.Numerics;
 using WindEngine.Build.Codecs;
 using WindEngine.Textures.Formats;
+using WindEngine.Textures.Layout;
 
 namespace WindEngine.Build
 {
     public static class AtlasCompiler
     {
-        private sealed record Entry<T>(string Id, SourceImage.Pixels<T> Image);
+        internal readonly record struct Sprite(string Id, int Width, int Height);
+        internal sealed record Page(int Width, int Height, int Padding, List<(Sprite Entry, int X, int Y)> Sprites);
+
         public static IReadOnlyList<CompiledResource> Compile(JsonElement manifest, string directory, string defaultFormat = "rgba8888", int limit = 4096)
         {
             string encoding = TextureFormatInfo.CanonicalName((manifest.TryGetProperty("format", out var format) ? format.GetString() : defaultFormat).ToLowerInvariant());
             return TextureEncoders.IsHdr(encoding) ? Compile<float>(manifest, directory, encoding, limit) : Compile<byte>(manifest, directory, encoding, limit);
         }
 
-        private static IReadOnlyList<CompiledResource> Compile<T>(JsonElement manifest, string directory, string encoding, int limit) where T : unmanaged, INumber<T>
+        // Both the memory preflight and the encoder use exactly the same page layout.
+        internal static List<Page> Layout(JsonElement manifest, int limit, IEnumerable<Sprite> sprites)
         {
-            string id = manifest.GetProperty("id").GetString();
-            string group = manifest.GetProperty("group").GetString();
             int maximum = manifest.TryGetProperty("maxSize", out JsonElement size) ? size.GetInt32() : 2048;
             int padding = manifest.TryGetProperty("padding", out JsonElement border) ? border.GetInt32() : 1;
-            if (maximum < 4 || maximum > 4096 || padding < 1 || padding > 16)
+            if (maximum < 4 || maximum > TextureLayout.MaxSide || padding < 1 || padding > 16)
             {
                 throw new InvalidDataException("Invalid atlas dimensions/padding.");
             }
 
             maximum = 1 << BitOperations.Log2((uint)Math.Min(maximum, limit));
-            Entry<T>[] entries = manifest.GetProperty("images").EnumerateArray().Select(item => new Entry<T>(item.GetProperty("id").GetString(), SourceImage.Read<T>(Path.GetFullPath(item.GetProperty("source").GetString(), directory)))).OrderByDescending(entry => entry.Image.Height).ThenByDescending(entry => entry.Image.Width).ThenBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
-            List<CompiledResource> result = new();
-            List<(Entry<T> Entry, int X, int Y)> page = new();
-            int pageNumber = 0, x = 0, y = 0, rowHeight = 0, usedWidth = 0;
-            foreach (Entry<T> entry in entries)
+            var entries = sprites.OrderByDescending(entry => entry.Height).ThenByDescending(entry => entry.Width)
+                .ThenBy(entry => entry.Id, StringComparer.Ordinal);
+            List<Page> result = new();
+            List<(Sprite Entry, int X, int Y)> page = new();
+            int x = 0, y = 0, rowHeight = 0, usedWidth = 0;
+            foreach (Sprite entry in entries)
             {
-                int width = entry.Image.Width + padding * 2, height = entry.Image.Height + padding * 2;
+                int width = entry.Width + padding * 2, height = entry.Height + padding * 2;
                 if (width > maximum || height > maximum)
                 {
-                    if (BitOperations.RoundUpToPowerOf2((uint)entry.Image.Width) <= limit &&
-                        BitOperations.RoundUpToPowerOf2((uint)entry.Image.Height) <= limit)
+                    if (BitOperations.RoundUpToPowerOf2((uint)entry.Width) <= limit &&
+                        BitOperations.RoundUpToPowerOf2((uint)entry.Height) <= limit)
                     {
                         Flush();
                         page.Add((entry, 0, 0));
-                        usedWidth = entry.Image.Width;
-                        rowHeight = entry.Image.Height;
+                        usedWidth = entry.Width;
+                        rowHeight = entry.Height;
                         Flush();
                         continue;
                     }
@@ -80,6 +83,25 @@ namespace WindEngine.Build
 
                 int width = (int)BitOperations.RoundUpToPowerOf2((uint)usedWidth);
                 int height = (int)BitOperations.RoundUpToPowerOf2((uint)(y + rowHeight));
+                result.Add(new(width, height, padding, page));
+                page = new();
+                x = y = rowHeight = usedWidth = 0;
+            }
+        }
+
+        private static IReadOnlyList<CompiledResource> Compile<T>(JsonElement manifest, string directory, string encoding, int limit) where T : unmanaged, INumber<T>
+        {
+            string id = manifest.GetProperty("id").GetString();
+            string group = manifest.GetProperty("group").GetString();
+            var images = manifest.GetProperty("images").EnumerateArray().ToDictionary(
+                item => item.GetProperty("id").GetString(),
+                item => SourceImage.Read<T>(Path.GetFullPath(item.GetProperty("source").GetString(), directory)),
+                StringComparer.Ordinal);
+            var sprites = images.Select(i => new Sprite(i.Key, i.Value.Width, i.Value.Height));
+            List<CompiledResource> result = new();
+            int pageNumber = 0;
+            foreach (var (width, height, padding, page) in Layout(manifest, limit, sprites))
+            {
                 T[] pixels = new T[checked(width * height * 4)];
                 if (TextureEncoders.GetFormat(encoding).AlphaBits == 0)
                 {
@@ -87,9 +109,9 @@ namespace WindEngine.Build
                     for (int i = 3; i < pixels.Length; i += 4) pixels[i] = opaque;
                 }
                 string pageId = id + "Page" + pageNumber++.ToString(CultureInfo.InvariantCulture);
-                foreach ((Entry<T> entry, int left, int top) in page)
+                foreach (var (entry, left, top) in page)
                 {
-                    var image = entry.Image;
+                    var image = images[entry.Id];
                     // Extrude edge pixels into the padding to prevent linear sampling bleeding.
                     for (int row = -Math.Min(top, padding); row < Math.Min(height - top, image.Height + padding); row++)
                     {
@@ -103,10 +125,11 @@ namespace WindEngine.Build
                     result.Add(new(entry.Id, group, "wind.image", 1, ReadOnlyMemory<byte>.Empty, properties, Dependencies: [pageId]));
                 }
 
-                result.Add(BundleImageCompiler.EncodePixels(pageId, group, width, height, pixels, encoding, null, limit, atlasPage: true));
-                page.Clear();
-                x = y = rowHeight = usedWidth = 0;
+                var pageProperties = manifest.TryGetProperty("mipmaps", out var mipmaps) && bool.Parse(mipmaps.ToString())
+                    ? new Dictionary<string, string> { ["mipmaps"] = "true" } : null;
+                result.Add(BundleImageCompiler.EncodePixels(pageId, group, width, height, pixels, encoding, pageProperties, limit, atlasPage: true));
             }
+            return result;
         }
     }
 }

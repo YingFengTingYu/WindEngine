@@ -1,16 +1,21 @@
 ## 观察贴图何时离开内存
 
-进入预览时，Gallery 已持有一份信标贴图。点「借用一份」，确认数量变为 2。第一次归还后仍能看到图片，第二次归还后只剩目录条目。重新借用会再次加载。
+进入预览时，Gallery 已持有一份信标贴图。点「借用一份」，租约增至 2。第一次归还后仍能看到图片，第二次归还后只剩目录条目。重新借用会再次加载。
+
+Debug 默认显示加载和复用次数，借用已加载的图片只增加复用次数。Release 默认关闭统计。要查看加载耗时，在入口项目的构建参数中加入 `-p:WindEngineResourceDiagnostics=Detailed`。
 
 <!-- preview -->
 
 ```csharp
-var record = Resources.CaptureResidency("ui.gallery")
-    .Single(entry => entry.Id.Name == "Beacon");
-Console.WriteLine($"{record.LeaseCount} / {record.IsLoaded}");
+var beacon = Resources.Get<Image>(new ResourceId("ui.gallery", "Beacon"));
+var record = beacon.CaptureResidency();
+var stats = record.Statistics;
+Console.WriteLine($"租约 {record.LeaseCount}，纹理 {record.ResidentTextureBytes} 字节");
+if (Resources.DiagnosticsLevel == ResourceDiagnosticsLevel.Detailed)
+    Console.WriteLine($"加载 {stats.LoadCount} 次，最慢 {stats.MaxLoadTime.TotalMilliseconds:0.00} ms");
 ```
 
-查询只读取当前快照。将包名和资源 ID 换成自己项目里的值，在场景退出后查询一次，可以排查未释放的贴图。
+查询快照不会触发上传。把包名和资源 ID 换成自己项目里的值，在场景退出后查询一次。如果租约仍然存在，可以先检查 `PreloadLeaseCount`，确认预加载句柄是否已释放。图集子图共享父页，纹理字节数记在父页上。
 
 ## 先装哪些内容
 

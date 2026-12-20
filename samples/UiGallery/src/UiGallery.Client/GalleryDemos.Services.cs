@@ -48,10 +48,17 @@ internal sealed partial class GalleryDemos
         void Refresh()
         {
             image.Image = leases.TryPeek(out var current) ? current.Value : null;
-            var snapshot = app.Resources.CaptureResidency(sprite.Id.Package).Single(item => item.Id == sprite.Id);
-            info.Text = $"{snapshot.Id}    /    租约 {snapshot.LeaseCount}\n" +
-                (snapshot.IsLoaded ? $"已驻留    {snapshot.TextureWidth} × {snapshot.TextureHeight} px" : "已卸载，目录仍然挂载");
-            Report("CaptureResidency", $"租约 {snapshot.LeaseCount}");
+            var snapshot = sprite.CaptureResidency();
+            var stats = snapshot.Statistics;
+            string state = !snapshot.IsLoaded ? "已卸载" : !snapshot.IsTextureResident ? "设备未驻留" :
+                $"纹理 {snapshot.ResidentTextureBytes / 1024.0:0.#} KiB";
+            var level = app.Resources.DiagnosticsLevel;
+            string counts = level == ResourceDiagnosticsLevel.Off ? "统计已关闭" :
+                $"加载 {stats.LoadCount}    复用 {stats.ReuseCount}";
+            string timing = level == ResourceDiagnosticsLevel.Detailed ?
+                $"    上次加载 {stats.LastLoadTime.TotalMilliseconds:0.00} ms" : "";
+            info.Text = $"租约 {snapshot.LeaseCount}    {counts}\n{state}{timing}";
+            Report("CaptureResidency", $"{snapshot.Id} · 租约 {snapshot.LeaseCount}");
         }
         releaseLesson = () =>
         {

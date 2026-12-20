@@ -46,6 +46,7 @@ internal sealed class AssetBundleBuilder : IDisposable
 
     public int ResourceCount => resources.Count;
     internal IEnumerable<AssetRecord> Records => resources.Values;
+    internal IReadOnlyList<string> Startup => startup;
     internal void DeclareImport(string address) => imports.Add(address);
 
     public void Add(CompiledResource item)

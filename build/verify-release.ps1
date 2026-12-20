@@ -33,6 +33,7 @@ try {
     & "$PSScriptRoot/verify-packages.ps1" -Version $version -Feed $feed -Work $run
     & "$PSScriptRoot/verify-guide.ps1" -Version $version -Feed $feed -Work $run
     & "$repo/tests/PackageContracts/negative.ps1" -Work $run
+    & "$repo/tests/PackageContracts/release.ps1" -Work $run
 } finally {
     $env:NUGET_PACKAGES = $previous
 }

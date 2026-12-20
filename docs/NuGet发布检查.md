@@ -87,9 +87,18 @@ dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提�
 
 已有对应提交的整套包时加 `-UseExistingFeed`。脚本核对提交、执行完整验收，在包源的父目录生成 `WindEngine.<版本>.zip` 并输出 SHA-256。保留压缩包和校验值。更换候选版本时，用一个新目录，避免与之前的包混合。
 
-[完整发布工作流](../.github/workflows/nuget-release.yml)仅从 main 手动触发。先将压缩包作为同仓库 `v<版本>` 对应的 GitHub Release 附件，再填入版本和本地得到的 SHA-256。工作流只接受当前 main 提交生成、名称和数量与基线一致的完整包集，并重新运行消费测试。验证期间保持 `publish` 关闭。
+### 用 GitHub Actions 发布到 NuGet.org
 
-要公开发布，先选定非 dev 版本，更新版本文件、指南和对应示例，提交后从该提交重打。为 GitHub 的 `nuget.org` 环境配置 `NUGET_API_KEY` 和发布审批人。只有明确勾选 `publish` 且通过验收后，独立作业才会重新取回相同校验值的压缩包并上传。开发版本不会上传。批量上传无法原子回滚，出现错误时会停止，应先核对已接受的包。
+[发布工作流](../.github/workflows/nuget-release.yml)只接受当前 `main` 提交的完整包集。普通 push 和 GitHub Release 草稿不会发包。请在合并新提交之前完成本次发布。
+
+首次配置时，在 NuGet.org 的 [Trusted Publishing](https://www.nuget.org/account/trustedpublishing) 创建 GitHub Actions 策略。仓库填写 `YingFengTingYu/WindEngine`，工作流文件名填写 `nuget-release.yml`，环境填写 `nuget.org`。授权范围只勾选推送新包和新版本，分两行填写 `WindEngine` 和 `WindEngine.*`。在同名 GitHub 环境中设置 `NUGET_USER`，值为创建策略的 NuGet 用户名。环境只允许 `main` 分支和 `v*.*.*` 标签部署。发布作业通过 OIDC 获取短期凭据。
+
+1. 选定非 dev 版本，更新版本文件、指南和示例，提交并推送到 `main`。在这个提交上运行上面的完整打包命令。
+2. 创建 GitHub Release 草稿。标签用 `v<版本>`，指向打包时的提交。预览版本勾选 **Set as a pre-release**，稳定版取消勾选。
+3. 附上打包生成的 `WindEngine.<版本>.zip`。在发布说明中单独写一行 `SHA256: <64 位十六进制校验值>`，使用本地脚本输出的实际值。
+4. **发布 GitHub Release 将自动向 NuGet.org 发包。** 验收作业检查标签、提交、校验值、包清单、许可证、公共 API 和消费测试。独立发布作业会再次下载并核对同一份压缩包，然后推送。
+
+要单独复验已上传的附件，在 Actions 中从 `main` 手动运行工作流，填写版本和校验值，保持 `publish` 关闭。开发版本仅允许校验。批量发布中途失败时，先等已接收的包完成索引，再重跑失败的作业。工作流逐项比较同版本包内的文件，忽略 NuGet.org 追加的仓库签名，只跳过内容相同的包。若内容不同，停止发布并调查，不能覆盖已发布版本。
 
 ## 兼容性边界
 

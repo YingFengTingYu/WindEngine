@@ -47,7 +47,7 @@ Get-ChildItem ./artifacts/packages -Filter 'WindEngine*.nupkg'
     └── Beacon.slnx
 ```
 
-`NuGet.Config` 中的相对路径从配置文件所在目录算起。目录名不同或使用团队源时，修改 `WindEngine` 对应的 `value`。把 Beacon 的 `WindEngineVersion` 设为包源里实际存在的版本，`WindEngineBuildVersion` 默认跟随它。
+直接使用 NuGet.org 上的预览版时，请从 `NuGet.Config` 删除 `WindEngine` 本地源，保留 `nuget.org`。使用本地包时，配置中的相对路径从配置文件所在目录算起。目录名不同或使用团队源时，修改 `WindEngine` 对应的 `value`。把 Beacon 的 `WindEngineVersion` 设为包源里实际存在的版本，`WindEngineBuildVersion` 默认跟随它。
 
 ## 在 Beacon 根目录验证
 

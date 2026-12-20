@@ -215,9 +215,8 @@ using (var game = AppHostServices.Create(services => new Game(services),
 {
     game.Resize(1, 1, 1, 1);
     game.Initialize();
-    var engine = new EngineResources(game.Resources);
-    using var languages = engine.OpenTypeLanguages.Load();
-    if (languages.Value.Bytes.IsEmpty || typeof(EngineResources).Assembly.GetManifestResourceNames().Any(n => n.Contains("OpenTypeLanguages")))
+    using var languages = game.Resources.Get<BinaryResource>(new ResourceId("engine", "OpenTypeLanguages")).Load();
+    if (languages.Value.Bytes.IsEmpty || typeof(ResourceManager).Assembly.GetManifestResourceNames().Any(n => n.Contains("OpenTypeLanguages")))
         throw new InvalidOperationException("The packaged OpenType registry must come from the font bundle.");
     using var font = game.Fonts.Create(18, culture: "zh-Hant-HK");
     VerticalTextLayout columns = font.LayoutVerticalText("香港", order: VerticalColumnOrder.LeftToRight);

@@ -13,7 +13,7 @@ try
 }
 catch (Exception error)
 {
-    Console.Error.WriteLine($"WindEngine mod weaving failed: {error.Message}");
+    Console.Error.WriteLine($"WindEngine.Mod.Build : error : WindEngine mod weaving failed: {error.Message}");
     return 1;
 }
 
@@ -119,6 +119,10 @@ static void Weave(string input, string output, string referenceList)
         var parameters = method.Parameters.Select(parameter => structs.GetCodec(parameter.ParameterType)).ToArray();
         var result = structs.GetCodec(method.ReturnType);
         var layouts = parameters.Append(result).OfType<HookStructWriter.Codec>().Distinct().ToArray();
+        // The published layout key is the full type name, without an assembly qualifier.
+        var duplicate = layouts.GroupBy(c => c.Encode.Parameters[0].ParameterType.FullName).FirstOrDefault(g => g.Count() > 1);
+        if (duplicate is not null)
+            throw new NotSupportedException($"Ambiguous [ModHook] structure '{duplicate.Key}' from multiple assemblies on {method.FullName}.");
         var constructor = layouts.Length == 0 ? catalogEntry : module.ImportReference(runtime.GetType(package + ".ModHookExportAttribute")
             .Methods.Single(m => m.IsConstructor && m.Parameters.Count == 4));
         var attribute = new CustomAttribute(constructor);
@@ -195,8 +199,7 @@ static MethodDefinition AddOriginalBridge(MethodDefinition method, HookReference
         }
         else if (parameters[parameter.Index] is { } codec)
         {
-            il.Emit(OpCodes.Castclass, codec.Constructor.Parameters[0].ParameterType);
-            il.Emit(OpCodes.Newobj, codec.Constructor);
+            codec.EmitDecode(il.Append);
         }
         else
         {
@@ -313,8 +316,7 @@ static void Inject(MethodDefinition method, string key, MethodReference hasHook,
     if (resultCodec is not null)
     {
         Emit(Instruction.Create(OpCodes.Ldloc, result));
-        Emit(Instruction.Create(OpCodes.Castclass, resultCodec.Constructor.Parameters[0].ParameterType));
-        Emit(Instruction.Create(OpCodes.Newobj, resultCodec.Constructor));
+        resultCodec.EmitDecode(Emit);
     }
     else if (method.ReturnType.MetadataType != MetadataType.Void)
     {

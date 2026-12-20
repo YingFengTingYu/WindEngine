@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <PublishAot Condition="'$(PublishHostAot)' == 'true'">true</PublishAot>
+        <DefineConstants>$(DefineConstants);$(RejectCase)</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Remove="Contracts/**" />
+        <ProjectReference Include="Contracts/GeometryContracts.csproj" />
+        <PackageReference Include="WindEngine.Mod.Build" Version="$(Version)" PrivateAssets="all" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(UseRuntimePackages)' != 'true'">
+        <ProjectReference Include="../../../src/WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../../src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(UseRuntimePackages)' == 'true'">
+        <PackageReference Include="WindEngine" Version="$(Version)" />
+        <PackageReference Include="WindEngine.Mod" Version="$(Version)" />
+        <PackageReference Include="WindEngine.Mod.Lua" Version="$(Version)" />
+    </ItemGroup>
+</Project>

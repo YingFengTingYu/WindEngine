@@ -46,11 +46,13 @@ public sealed class UserDataRegistry : IRegistry
     // document can still be replaced by the backup, including fields we don't use.
     private static void ValidateText(JsonNode? node)
     {
-        if (node is JsonObject obj)
+        // Desktop nodes expose enumerable children. The phone JSON port decodes
+        // the complete tree during Parse and has no public child enumerators.
+        if (node is IEnumerable<KeyValuePair<string, JsonNode?>> obj)
         {
             foreach (var pair in obj) ValidateText(pair.Value);
         }
-        else if (node is JsonArray array)
+        else if (node is IEnumerable<JsonNode?> array)
         {
             foreach (var item in array) ValidateText(item);
         }

@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.App.Storage;
 using WindEngine;
 using System.Text.Json;
@@ -87,7 +88,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
             }
         }
 
-        public string GetString(string name)
+        public string? GetString(string name)
         {
             lock (gate)
             {

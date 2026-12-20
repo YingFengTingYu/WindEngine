@@ -152,7 +152,10 @@ namespace WindEngine.Graphics.Rendering
             return document;
         }
 
-        public static bool TryRead(ReadOnlyMemory<byte> data, out WindFxDocument document, out string error)
+#nullable enable annotations
+        public static bool TryRead(ReadOnlyMemory<byte> data,
+            [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out WindFxDocument? document,
+            [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? error)
         {
             document = null;
             error = null;
@@ -167,6 +170,7 @@ namespace WindEngine.Graphics.Rendering
                 return false;
             }
         }
+#nullable restore annotations
 
         public static byte[] Write(WindFxDocument document)
         {

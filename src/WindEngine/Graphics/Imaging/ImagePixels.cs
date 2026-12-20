@@ -1,3 +1,5 @@
+#nullable enable annotations
+using System.Diagnostics.CodeAnalysis;
 using StbImageSharp;
 using WindEngine.IO;
 using System.Buffers.Binary;
@@ -43,7 +45,8 @@ namespace WindEngine.Graphics.Imaging
             }
         }
 
-        public static bool TryDecode(ReadOnlyMemory<byte> bytes, out int width, out int height, out int[] pixels, out string error)
+        public static bool TryDecode(ReadOnlyMemory<byte> bytes, out int width, out int height,
+            [NotNullWhen(true)] out int[]? pixels, [NotNullWhen(false)] out string? error)
         {
             width = height = 0;
             pixels = null;

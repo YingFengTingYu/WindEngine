@@ -983,7 +983,7 @@ namespace WindEngine.Graphics.Metal
             int sourceX = 0;
             int sourceY = 0;
             Image renderSource = image.GetRenderSource();
-            Image current = image;
+            Image? current = image;
             int depth = 0;
             while (current != null && depth++ < 32)
             {

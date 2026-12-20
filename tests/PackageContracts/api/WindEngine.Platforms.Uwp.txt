@@ -88,7 +88,7 @@ WindEngine.Platforms.Uwp.UwpRegistry :: System.Void .ctor(Windows.Storage.Applic
 WindEngine.Platforms.Uwp.UwpRegistry :: virtual newslot final System.Nullable`1<System.Boolean> GetBool(System.String name)
 WindEngine.Platforms.Uwp.UwpRegistry :: virtual newslot final System.Nullable`1<System.Double> GetDouble(System.String name)
 WindEngine.Platforms.Uwp.UwpRegistry :: virtual newslot final System.Nullable`1<System.Int32> GetInt(System.String name)
-WindEngine.Platforms.Uwp.UwpRegistry :: virtual newslot final System.String GetString(System.String name)
+WindEngine.Platforms.Uwp.UwpRegistry :: virtual newslot final System.String [Nullable:0100020000] GetString(System.String name)
 WindEngine.Platforms.Uwp.UwpRegistry :: virtual newslot final System.Void SetBool(System.String name, System.Boolean value)
 WindEngine.Platforms.Uwp.UwpRegistry :: virtual newslot final System.Void SetDouble(System.String name, System.Double value)
 WindEngine.Platforms.Uwp.UwpRegistry :: virtual newslot final System.Void SetInt(System.String name, System.Int32 value)

@@ -14,7 +14,7 @@ namespace WindEngine.Platforms.Uwp
         public bool? GetBool(string name) => GetValue<bool>(name);
         public int? GetInt(string name) => GetValue<int>(name);
         public double? GetDouble(string name) => GetValue<double>(name);
-        public string GetString(string name) => settings.Values.TryGetValue(name, out object? value) && value is string text ? text : null!;
+        public string? GetString(string name) => settings.Values.TryGetValue(name, out object? value) && value is string text ? text : null;
         public void SetBool(string name, bool value) => settings.Values[name] = value;
         public void SetInt(string name, int value) => settings.Values[name] = value;
         public void SetDouble(string name, double value) => settings.Values[name] = value;

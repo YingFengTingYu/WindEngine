@@ -1925,7 +1925,7 @@ WindEngine.Graphics.Imaging.ImageDataLocation :: static const WindEngine.Graphic
 WindEngine.Graphics.Imaging.ImageDataLocation :: static const WindEngine.Graphics.Imaging.ImageDataLocation Gpu = 2
 WindEngine.Graphics.Imaging.ImageDataLocation :: static const WindEngine.Graphics.Imaging.ImageDataLocation None = 0
 WindEngine.Graphics.Imaging.ImageDataLocation sealed enum : System.Enum [Flags]
-WindEngine.Graphics.Imaging.ImagePixels :: static System.Boolean TryDecode(System.ReadOnlyMemory`1<System.Byte> bytes, out System.Int32& width, out System.Int32& height, out System.Int32[]& pixels, out System.String& error)
+WindEngine.Graphics.Imaging.ImagePixels :: static System.Boolean TryDecode(System.ReadOnlyMemory`1<System.Byte> bytes [Nullable:0100000000], out System.Int32& width, out System.Int32& height, out System.Int32[]& pixels [NotNullWhen:0100010000], out System.String& error [NotNullWhen:0100000000]) [NullableContext:0100020000]
 WindEngine.Graphics.Imaging.ImagePixels abstract sealed class : System.Object
 WindEngine.Graphics.Imaging.ImageView :: System.Void .ctor(WindEngine.Graphics.Imaging.Image parent, System.Int32 x, System.Int32 y, System.Int32 width, System.Int32 height)
 WindEngine.Graphics.Imaging.ImageView :: property System.Boolean IsDisposed
@@ -2961,7 +2961,7 @@ WindEngine.Graphics.Rendering.WindFxDocument :: property System.Collections.Gene
 WindEngine.Graphics.Rendering.WindFxDocument :: property System.Collections.Generic.IReadOnlyList`1<WindEngine.Graphics.Rendering.WindFxTechnique> Techniques
 WindEngine.Graphics.Rendering.WindFxDocument :: property System.String Name
 WindEngine.Graphics.Rendering.WindFxDocument :: property System.String SourceHash
-WindEngine.Graphics.Rendering.WindFxDocument :: static System.Boolean TryRead(System.ReadOnlyMemory`1<System.Byte> data, out WindEngine.Graphics.Rendering.WindFxDocument& document, out System.String& error)
+WindEngine.Graphics.Rendering.WindFxDocument :: static System.Boolean TryRead(System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000], out WindEngine.Graphics.Rendering.WindFxDocument& document [NotNullWhen:0100010000], out System.String& error [NotNullWhen:0100000000]) [NullableContext:0100020000]
 WindEngine.Graphics.Rendering.WindFxDocument :: static System.Byte[] Write(WindEngine.Graphics.Rendering.WindFxDocument document)
 WindEngine.Graphics.Rendering.WindFxDocument :: static WindEngine.Graphics.Rendering.WindFxDocument Read(System.ReadOnlyMemory`1<System.Byte> data)
 WindEngine.Graphics.Rendering.WindFxDocument :: static const System.UInt32 CurrentVersion = 1

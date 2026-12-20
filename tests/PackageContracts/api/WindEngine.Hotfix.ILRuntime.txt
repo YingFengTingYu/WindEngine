@@ -5763,7 +5763,7 @@ UncheckedStack`1/Enumerator :: virtual newslot final System.Boolean MoveNext()
 UncheckedStack`1/Enumerator :: virtual newslot final System.Void Dispose()
 UncheckedStack`1/Enumerator :: virtual newslot final T get_Current()
 UncheckedStack`1/Enumerator sealed struct<T> : System.Collections.Generic.IEnumerator`1<T>, System.Collections.IEnumerator, System.IDisposable, System.ValueType
-WindEngine.Hotfix.ILRuntime.HotfixSession :: System.Boolean TryApply(System.Reflection.Assembly assembly, System.IO.Stream verifiedPatch)
+WindEngine.Hotfix.ILRuntime.HotfixSession :: System.Boolean TryApply(System.Reflection.Assembly assembly, System.IO.Stream verifiedPatch) [NullableContext:0100010000]
 WindEngine.Hotfix.ILRuntime.HotfixSession :: System.Void .ctor()
 WindEngine.Hotfix.ILRuntime.HotfixSession :: virtual newslot final System.Void Dispose()
 WindEngine.Hotfix.ILRuntime.HotfixSession sealed class : System.IDisposable, System.Object

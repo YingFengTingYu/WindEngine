@@ -9,7 +9,7 @@ namespace WindEngine.Graphics.Direct3D12;
 public unsafe sealed partial class D3D12GraphicsDriver
 {
     private readonly D3D12ComputeDevice computeDevice;
-    public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
+    public ComputeDevice? ComputeDevice => disposed ? null : computeDevice;
 
     private bool SupportsComputeStorageImages()
     {

@@ -43,7 +43,7 @@ internal sealed class LegacyInteraction(AppLoop loop, string cacheDirectory, Fun
         presenter.PresentViewController(alert, true, null);
     });
 
-    private async Task<PickedFile> PickAsync()
+    private async Task<PickedFile?> PickAsync()
     {
         string directory = CreateTemporaryDirectory();
         string path = null;

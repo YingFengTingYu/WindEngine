@@ -19,7 +19,7 @@ namespace ComputeShader.tvOS
     [Register("GameDelegate")]
     public sealed class GameDelegate : TVOSAppDelegate
     {
-        protected override TVOSHostOptions HostOptions => new(Backend: GraphicsBackend.Metal, EnableAudio: false);
+        protected override TVOSHostOptions HostOptions => new() { Backend = GraphicsBackend.Metal, EnableAudio = false };
         protected override Application CreateApp(AppHostServices services) => new ComputeApp(services);
     }
 }

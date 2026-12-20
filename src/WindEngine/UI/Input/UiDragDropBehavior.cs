@@ -10,10 +10,10 @@ namespace WindEngine.UI.Input
     public sealed class UiDragDropBehavior
     {
         /// <summary>Return the current payload at pickup, or null to leave normal input in effect.</summary>
-        public Func<object> CreatePayload { get; set; }
+        public Func<object?>? CreatePayload { get; set; }
         /// <summary>Check whether a drop is allowed. May be evaluated repeatedly while previewing.</summary>
-        public Func<UiDropContext, bool> CanDrop { get; set; }
-        public Action<UiDropContext> Dropped { get; set; }
+        public Func<UiDropContext, bool>? CanDrop { get; set; }
+        public Action<UiDropContext>? Dropped { get; set; }
         public Color HighlightColor { get; set; } = new Color(235, 211, 91);
     }
 }

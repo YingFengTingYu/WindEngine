@@ -19,7 +19,7 @@ namespace ComputeShader.iOS
     [Register("GameDelegate")]
     public sealed class GameDelegate : IOSAppDelegate
     {
-        protected override IOSHostOptions HostOptions => new(Backend: GraphicsBackend.Metal, EnableAudio: false);
+        protected override IOSHostOptions HostOptions => new() { Backend = GraphicsBackend.Metal, EnableAudio = false };
         protected override Application CreateApp(AppHostServices services) => new ComputeApp(services);
     }
 }

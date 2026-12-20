@@ -73,9 +73,13 @@ namespace WindEngine.Graphics.Rendering
         private RenderEffectParameterBlock activeRenderEffectParameters;
         private ulong appliedParameterVersion;
         private RenderTargetBinding activeRenderEffectContext;
-        protected Image CurrentImage => this.currentContext.Image;
+        protected Image? CurrentImage => this.currentContext.Image;
         internal GraphicsMemory Memory { get; } = new();
-        public RenderContext Context { get; internal set; }
+        /// <summary>Null until a render context is attached and after it is disposed.</summary>
+        public RenderContext? Context { get; internal set; }
+
+        internal RenderContext RequireContext() =>
+            Context ?? throw new InvalidOperationException("The graphics device has no active render context.");
         public virtual bool SupportsRenderEffects => false;
         public virtual string RenderEffectBackend => string.Empty;
         public virtual uint RenderEffectApiVersion => 0;

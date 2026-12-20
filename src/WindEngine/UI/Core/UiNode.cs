@@ -51,7 +51,7 @@ namespace WindEngine.UI.Core
                 NotifyAccessibilityChanged();
             }
         }
-        public Func<AccessibilityInfo> AccessibilityInfoProvider { get; set; }
+        public Func<AccessibilityInfo>? AccessibilityInfoProvider { get; set; }
         // 时间轴等持续变化的值只在聚焦或用户调整时朗读，主动查询仍读取最新值。
         public bool AccessibilityLiveUpdates { get; set; } = true;
         public int AccessibilityRevision { get; private set; }
@@ -68,8 +68,8 @@ namespace WindEngine.UI.Core
         internal UiPoint WidgetOrigin => Tree.Root.RootOrigin;
         internal int RootKeyboardOffsetY { get; set; }
         internal UiPoint WidgetDrawingOrigin => new(WidgetOrigin.X, WidgetOrigin.Y + Tree.Root.RootKeyboardOffsetY);
-        public UiServices Services => Tree.Root.RootServices;
-        public UiNode Parent => Tree.Parent;
+        public UiServices? Services => Tree.Root.RootServices;
+        public UiNode? Parent => Tree.Parent;
         /// <summary>Keep this bar and its children together immediately above the keyboard while editing inside it.</summary>
         public bool DockAboveKeyboard { get; set; }
         internal int InteractionRevision => Tree.InteractionRevision;
@@ -125,9 +125,9 @@ namespace WindEngine.UI.Core
             }
         }
 
-        public UiToolTipNode ToolTip { get; set; }
-        public UiContextMenu ContextMenu { get; set; }
-        public UiDragDropBehavior DragDrop { get; set; }
+        public UiToolTipNode? ToolTip { get; set; }
+        public UiContextMenu? ContextMenu { get; set; }
+        public UiDragDropBehavior? DragDrop { get; set; }
         public bool IsDropTarget { get; private set; }
         public bool Focusable { get; set; }
         internal virtual bool FocusOnPointerDown => true;
@@ -221,32 +221,32 @@ namespace WindEngine.UI.Core
             }
         }
 
-        public Action<UiActionContext> Pressed { get; set; }
-        public Action<UiActionContext> Activated { get; set; }
-        public Func<UiActionContext, UiCommand, bool> CommandRequested { get; set; }
+        public Action<UiActionContext>? Pressed { get; set; }
+        public Action<UiActionContext>? Activated { get; set; }
+        public Func<UiActionContext, UiCommand, bool>? CommandRequested { get; set; }
         // 当前页面可解释 Start、功能键等手柄动作；模态作用域会独占自己的回调。
-        public Func<UiInputRouter, GamepadCommand, bool> GamepadCommandRequested { get; set; }
-        public Func<InputGamePadState, double, bool> GamepadAnalogRequested { get; set; }
+        public Func<UiInputRouter, GamepadCommand, bool>? GamepadCommandRequested { get; set; }
+        public Func<InputGamePadState, double, bool>? GamepadAnalogRequested { get; set; }
         // 右摇杆可直接翻动当前页面指定的滚动区，无需转移焦点。
-        public UiScrollViewNode GamepadScrollTarget { get; set; }
+        public UiScrollViewNode? GamepadScrollTarget { get; set; }
         // 此按钮可用时，右摇杆优先激活按钮一次，不执行滚动或长按连发。
-        public UiNode GamepadRightStickActionTarget { get; set; }
+        public UiNode? GamepadRightStickActionTarget { get; set; }
         // 仅用于绘制，不占布局、不参与命中，也不改变命令绑定。
         public GamepadHint? GamepadShortcut { get; set; }
-        public Func<GamepadHint?> GamepadShortcutProvider { get; set; }
-        public Func<bool> GamepadHintsEnabled { get; set; }
-        public Func<UiRect> GamepadHintBounds { get; set; }
+        public Func<GamepadHint?>? GamepadShortcutProvider { get; set; }
+        public Func<bool>? GamepadHintsEnabled { get; set; }
+        public Func<UiRect>? GamepadHintBounds { get; set; }
         public int GamepadHintIconSize { get; set; } = GamepadHintRenderer.IconSize;
         public GamepadHintPlacement GamepadHintPlacement { get; set; } = GamepadHintPlacement.Auto;
         public bool GamepadShowFocusHint { get; set; } = true;
 
         public GamepadHint? GetGamepadShortcut() => GamepadShortcutProvider != null ? GamepadShortcutProvider() : GamepadShortcut;
-        public event Action<UiNode, bool> FocusChanged;
-        public event Action<UiNode, bool> HoverChanged;
-        public event Action<UiNode, UiPointerEvent> PointerEventReceived;
-        public event Action<UiNode, KeyCode> KeyDownReceived;
-        public event Action<UiNode, KeyCode> KeyUpReceived;
-        public event Action<UiNode, TextCharacter> TextInputReceived;
+        public event Action<UiNode, bool>? FocusChanged;
+        public event Action<UiNode, bool>? HoverChanged;
+        public event Action<UiNode, UiPointerEvent>? PointerEventReceived;
+        public event Action<UiNode, KeyCode>? KeyDownReceived;
+        public event Action<UiNode, KeyCode>? KeyUpReceived;
+        public event Action<UiNode, TextCharacter>? TextInputReceived;
         public void AddChild(UiNode child) => Tree.Attach(child);
 
         public T Add<T>(T child)
@@ -431,7 +431,7 @@ namespace WindEngine.UI.Core
             return ScreenTransform.LogicalToPixelBounds(new(rect.X, rect.Y, rect.Width, rect.Height));
         }
 
-        public UiNode HitTest(UiPoint point)
+        public UiNode? HitTest(UiPoint point)
         {
             if (!Visible || !HitTestVisible || HitTestMode == UiHitTestMode.None || (!Enabled && HitTestMode != UiHitTestMode.Opaque))
             {
@@ -495,7 +495,7 @@ namespace WindEngine.UI.Core
             }
         }
 
-        public bool ContainsNode(UiNode node)
+        public bool ContainsNode(UiNode? node)
         {
             UiNode current = node;
             while (current != null)
@@ -822,17 +822,17 @@ namespace WindEngine.UI.Core
         private TextRunCache paragraphRun;
         private PreparedTextRun PrepareParagraph(Font font, string text) => (paragraphRun ??= new()).Get(font, text);
 
-        protected void DrawText(DrawingContext g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale = 1f)
+        protected void DrawText(DrawingContext g, Font? font, string? text, Color color, UiPoint localBaseline, float horizontalScale = 1f)
             => DrawText(g, font, text, color, localBaseline, horizontalScale, 1f);
 
-        protected void DrawText(DrawingContext g, Font font, string text, Color color, UiPoint localBaseline, float horizontalScale, float verticalScale, bool? rightToLeft = null)
+        protected void DrawText(DrawingContext g, Font? font, string? text, Color color, UiPoint localBaseline, float horizontalScale, float verticalScale, bool? rightToLeft = null)
         {
             if (font != null && !string.IsNullOrEmpty(text))
                 DrawText(g, rightToLeft.HasValue ? font.PrepareRun(text, rightToLeft, 0) : PrepareParagraph(font, text),
                     color, localBaseline, horizontalScale, verticalScale);
         }
 
-        private protected void DrawText(DrawingContext g, PreparedTextRun run, Color color, UiPoint localBaseline,
+        private protected void DrawText(DrawingContext g, PreparedTextRun? run, Color color, UiPoint localBaseline,
             float horizontalScale = 1, float verticalScale = 1, int layer = -1)
         {
             UiTransform transform = GetAbsoluteTransform();
@@ -843,7 +843,7 @@ namespace WindEngine.UI.Core
             g.DrawPreparedRun(run, screen.X, screen.Y, transform.ScaleX * horizontalScale, transform.ScaleY * verticalScale, layer);
         }
 
-        protected void DrawCenteredText(DrawingContext g, Font font, string text, Color color, UiPoint localCenterBaseline, float horizontalScale = 1f)
+        protected void DrawCenteredText(DrawingContext g, Font? font, string? text, Color color, UiPoint localCenterBaseline, float horizontalScale = 1f)
         {
             if (font == null || string.IsNullOrEmpty(text) || horizontalScale <= 0f)
             {
@@ -859,7 +859,7 @@ namespace WindEngine.UI.Core
         protected UiRect LocalToAbsolute(UiRect rect) => GetAbsoluteTransform().TransformRect(rect);
         protected UiPoint AbsoluteToLocal(UiPoint point) => RootToLocal(point);
 
-        protected virtual UiNode HitTestChildren(UiPoint point)
+        protected virtual UiNode? HitTestChildren(UiPoint point)
         {
             var orderedChildren = Tree.PaintOrder;
             for (int i = orderedChildren.Length - 1; i >= 0; i--)

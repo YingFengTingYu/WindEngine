@@ -1,3 +1,4 @@
+#nullable enable annotations
 using global::Spine;
 using System;
 

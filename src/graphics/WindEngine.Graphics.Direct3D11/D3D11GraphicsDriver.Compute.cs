@@ -11,7 +11,7 @@ public unsafe sealed partial class D3D11GraphicsDriver
 {
     private readonly D3D11ComputeDevice computeDevice;
 
-    public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
+    public ComputeDevice? ComputeDevice => disposed ? null : computeDevice;
 
     private sealed class D3D11ComputeDevice(D3D11GraphicsDriver driver) : ComputeDevice(driver, "d3d11", "dxbc", driver.EffectFeatureVersion,
         new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))

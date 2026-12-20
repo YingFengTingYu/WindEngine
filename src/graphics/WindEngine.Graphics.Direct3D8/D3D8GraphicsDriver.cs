@@ -32,7 +32,7 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
     private SurfaceImage target;
     private uint version;
 
-    public D3D8GraphicsDriver(IGraphicsDriverHost host, D3D8CompatibilityOptions options = null)
+    public D3D8GraphicsDriver(IGraphicsDriverHost host, D3D8CompatibilityOptions? options = null)
     {
         this.host = host ?? throw new ArgumentNullException(nameof(host));
         this.options = options ?? new();
@@ -48,7 +48,7 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
     }
 
     public RenderDevice RenderDevice { get; }
-    public RenderContext Context => RenderDevice.Context;
+    public RenderContext? Context => RenderDevice.Context;
     protected internal override bool IsDisposed => disposed;
     public int BackBufferWidth { get; private set; }
     public int BackBufferHeight { get; private set; }

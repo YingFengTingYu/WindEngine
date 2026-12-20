@@ -12,18 +12,18 @@ internal static class TextureLayout
     internal static bool IsPixelLayout(string encoding) => IsSourcePixelLayout(encoding) ||
         encoding is "bgra8888" or "argb4444" or "bgra4444" or "argb1555" or "bgr565";
 
-    internal static int[] PhysicalOrder(AssetMip[] mips)
+    internal static int[] PhysicalOrder(IReadOnlyList<AssetMip> mips)
     {
-        var order = new int[mips.Length];
+        var order = new int[mips.Count];
         for (int i = 0; i < order.Length; i++) order[i] = i;
         Array.Sort(order, (a, b) => mips[a].Offset.CompareTo(mips[b].Offset));
         return order;
     }
 
-    internal static AssetMip[] PackedLevels(string encoding, AssetMip[] mips, out int size, int[] order = null)
+    internal static AssetMip[] PackedLevels(string encoding, IReadOnlyList<AssetMip> mips, out int size, int[] order = null)
     {
         var format = TextureFormatInfo.Get(encoding);
-        var levels = new AssetMip[mips.Length];
+        var levels = new AssetMip[mips.Count];
         size = 0;
         for (int index = 0; index < levels.Length; index++)
         {
@@ -39,11 +39,11 @@ internal static class TextureLayout
     internal static void ValidateStorage(AssetTextureInfo texture, int length)
     {
         var mips = texture.Mips;
-        if (mips == null || mips.Length is < 1 or > MaxLevels) throw new InvalidDataException("Missing or excessive mip levels.");
+        if (mips == null || mips.Count is < 1 or > MaxLevels) throw new InvalidDataException("Missing or excessive mip levels.");
         string source = texture.Encoding;
         bool basis = BasisCapabilities.IsBasis(source);
         var format = basis ? default : TextureFormatInfo.Get(source);
-        for (int i = 0; i < mips.Length; i++)
+        for (int i = 0; i < mips.Count; i++)
         {
             var m = mips[i];
             if (m.Width is < 1 or > MaxSide || m.Height is < 1 or > MaxSide || m.Offset < 0 || m.Length <= 0 || m.Offset > length - m.Length ||

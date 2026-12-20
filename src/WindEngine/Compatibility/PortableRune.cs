@@ -77,7 +77,7 @@ namespace WindEngine.Text.Unicode
             : CharUnicodeInfo.GetUnicodeCategory(rune.ToString(), 0);
         public override string ToString() => char.ConvertFromUtf32(Value);
         public bool Equals(PortableRune other) => Value == other.Value;
-        public override bool Equals(object obj) => obj is PortableRune rune && Equals(rune);
+        public override bool Equals(object? obj) => obj is PortableRune rune && Equals(rune);
         public override int GetHashCode() => Value;
         public static bool operator ==(PortableRune a, PortableRune b) => a.Equals(b);
         public static bool operator !=(PortableRune a, PortableRune b) => !a.Equals(b);

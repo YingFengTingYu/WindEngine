@@ -81,11 +81,11 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
         if (Deko3dNative.ClearDepth(depth) == 0) throw new InvalidOperationException("deko3d depth attachment failed.");
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
     public int MaxInstancesPerDraw => 256;
-    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         while (!worlds.IsEmpty)
         {
@@ -96,7 +96,7 @@ public unsafe sealed partial class Deko3dGraphicsDriver : IDynamicMeshDevice, IS
     }
 
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette,
-        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+        in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f)
     {
         if (palette.IsEmpty) throw new ArgumentException("A skinned draw requires a joint palette.", nameof(palette));
         DrawMeshCore(mesh, palette, worldViewProjection, texture, tint, alphaCutoff);

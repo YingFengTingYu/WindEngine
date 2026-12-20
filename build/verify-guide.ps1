@@ -40,7 +40,7 @@ $config.Save("$dir/NuGet.Config")
 function Build-Lantern {
     Set-Content "$dir/Lantern.csproj" $project -Encoding utf8NoBOM -NoNewline
     Set-Content "$dir/Program.cs" $program -Encoding utf8NoBOM -NoNewline
-    dotnet build "$dir/Lantern.csproj" -c Debug -p:NuGetAudit=false -v:q
+    dotnet build "$dir/Lantern.csproj" -c Debug -p:NuGetAudit=false -p:WarningsAsErrors=nullable -v:q
     if ($LASTEXITCODE) { throw 'The Lantern example does not build.' }
 }
 Build-Lantern

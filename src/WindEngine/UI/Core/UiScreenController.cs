@@ -63,7 +63,7 @@ namespace WindEngine.UI.Core
             }
         }
 
-        public Font DebugFont
+        public Font? DebugFont
         {
             get => this.debugFont;
             set

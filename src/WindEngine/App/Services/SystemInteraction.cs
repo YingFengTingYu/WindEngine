@@ -5,7 +5,7 @@ public sealed record PickedFile(string Name, Stream Content);
 
 /// <summary>User-facing actions supplied by the window or browser host.</summary>
 public sealed class SystemInteraction(
-    Func<Task<PickedFile>> pickFile,
+    Func<Task<PickedFile?>> pickFile,
     Func<string, Stream, Task<bool>> saveFile,
     Func<Uri, Task<bool>> openUrl,
     Func<string, Exception, Task> showException)
@@ -13,7 +13,7 @@ public sealed class SystemInteraction(
     private int fileDialogOpen;
 
     internal static SystemInteraction Unavailable => new(
-        () => Task.FromException<PickedFile>(new PlatformNotSupportedException("File selection is unavailable.")),
+        () => Task.FromException<PickedFile?>(new PlatformNotSupportedException("File selection is unavailable.")),
         (_, _) => Task.FromException<bool>(new PlatformNotSupportedException("File saving is unavailable.")),
         _ => Task.FromResult(false),
         (title, error) =>
@@ -23,7 +23,7 @@ public sealed class SystemInteraction(
         });
 
     /// <summary>Returns null if the user cancels. Only one file dialog can be open at a time.</summary>
-    public Task<PickedFile> PickFileAsync() => RunFileDialog(pickFile);
+    public Task<PickedFile?> PickFileAsync() => RunFileDialog(pickFile);
 
     /// <summary>Reads from the current stream position without closing it. Returns false if canceled.</summary>
     public Task<bool> SaveFileAsync(string suggestedName, Stream source)

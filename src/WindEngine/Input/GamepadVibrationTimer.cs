@@ -68,7 +68,7 @@ namespace WindEngine.Input
             }
         }
 
-        private void OnTimer(object state)
+        private void OnTimer(object? state)
         {
             lock (this.gate)
             {

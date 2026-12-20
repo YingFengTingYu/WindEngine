@@ -9,7 +9,7 @@ using WindEngine.UI.Layout;
 namespace WindEngine.UI.Collections
 {
     /// <summary>The text and optional sort comparison use source row indices.</summary>
-    public sealed record UiDataGridColumn(string Title, Func<int, string> GetText, Comparison<int> Compare = null, float Weight = 1f);
+    public sealed record UiDataGridColumn(string Title, Func<int, string> GetText, Comparison<int>? Compare = null, float Weight = 1f);
 
     /// <summary>A read-only table with a fixed header, sortable columns, and virtualized rows.</summary>
     public sealed class UiDataGridNode : UiPanelNode
@@ -42,7 +42,7 @@ namespace WindEngine.UI.Collections
             body.AccessibilityInfoProvider = GetAccessibilityInfo;
         }
 
-        public Font Font
+        public Font? Font
         {
             get => font;
             set
@@ -62,8 +62,8 @@ namespace WindEngine.UI.Collections
         public int SortColumn { get; private set; } = -1;
         public bool SortDescending { get; private set; }
         public float RowHeight { get => body.ItemHeight; set => body.ItemHeight = value; }
-        public event Action<UiDataGridNode, int> SelectionChanged;
-        public event Action<UiDataGridNode, int> ItemActivated;
+        public event Action<UiDataGridNode, int>? SelectionChanged;
+        public event Action<UiDataGridNode, int>? ItemActivated;
 
         public void SetItems(IReadOnlyList<UiDataGridColumn> columns, int count)
         {

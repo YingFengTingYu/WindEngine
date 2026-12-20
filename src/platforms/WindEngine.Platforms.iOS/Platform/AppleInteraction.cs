@@ -10,7 +10,7 @@ internal sealed class AppleInteraction(UIViewController controller, AppLoop loop
 {
     internal SystemInteraction Create() => new(PickAsync, SaveAsync, OpenUrlAsync, ShowExceptionAsync);
 
-    private Task<PickedFile> PickAsync()
+    private Task<PickedFile?> PickAsync()
     {
         var picker = new UIDocumentPickerViewController([UTTypes.Data], true) { AllowsMultipleSelection = false };
         return ShowPickerAsync(picker, url =>

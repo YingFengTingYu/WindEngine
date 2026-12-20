@@ -7,7 +7,7 @@ namespace WindEngine.Platforms.Windows.Platform;
 
 internal static class Win32FileDialogs
 {
-    internal static Task<PickedFile> PickAsync(nint owner)
+    internal static Task<PickedFile?> PickAsync(nint owner)
     {
         string path = Show(owner, null);
         return Task.FromResult(path == null ? null : new PickedFile(Path.GetFileName(path), File.OpenRead(path)));

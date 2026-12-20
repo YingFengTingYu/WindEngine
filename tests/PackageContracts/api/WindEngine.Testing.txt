@@ -5,36 +5,36 @@ WindEngine.CommandRecorder :: System.Collections.Generic.IReadOnlyList`1<WindEng
 WindEngine.CommandRecorder :: System.Void .ctor()
 WindEngine.CommandRecorder :: System.Void Reset()
 WindEngine.CommandRecorder :: property System.Collections.Generic.IReadOnlyList`1<WindEngine.DrawCommand> Commands
-WindEngine.CommandRecorder :: protected virtual System.Void SubmitTriangles(WindEngine.Graphics.Imaging.Image texture, System.Span`1<WindEngine.Graphics.Geometry.TriangleVertices> triangles, System.Int32 count, WindEngine.Graphics.Drawing.Color tint, System.Int32 mode, System.Single tx, System.Single ty, System.Boolean blend)
+WindEngine.CommandRecorder :: protected virtual System.Void SubmitTriangles(WindEngine.Graphics.Imaging.Image texture [Nullable:0100010000], System.Span`1<WindEngine.Graphics.Geometry.TriangleVertices> triangles, System.Int32 count, WindEngine.Graphics.Drawing.Color tint, System.Int32 mode, System.Single tx, System.Single ty, System.Boolean blend) [NullableContext:0100000000]
 WindEngine.CommandRecorder :: virtual System.Void Blt(WindEngine.Graphics.Imaging.Image image, System.Int32 x, System.Int32 y, WindEngine.Rect src, WindEngine.Graphics.Drawing.Color color, System.Int32 mode)
 WindEngine.CommandRecorder :: virtual System.Void BltMirror(WindEngine.Graphics.Imaging.Image image, System.Int32 x, System.Int32 y, WindEngine.Rect src, WindEngine.Graphics.Drawing.Color color, System.Int32 mode)
 WindEngine.CommandRecorder :: virtual System.Void Clear(WindEngine.Graphics.Drawing.Color color)
 WindEngine.CommandRecorder :: virtual System.Void ClearRect(WindEngine.Rect rect)
 WindEngine.CommandRecorder :: virtual System.Void DrawLine(System.Double x, System.Double y, System.Double endX, System.Double endY, WindEngine.Graphics.Drawing.Color color, System.Int32 mode, System.Boolean antiAlias)
 WindEngine.CommandRecorder :: virtual System.Void FillRect(WindEngine.Rect r, WindEngine.Graphics.Drawing.Color color, System.Int32 mode)
-WindEngine.CommandRecorder sealed class : WindEngine.Graphics.Rendering.RenderDevice
+WindEngine.CommandRecorder sealed class : WindEngine.Graphics.Rendering.RenderDevice [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.DrawCommand :: System.Boolean get_Blend()
 WindEngine.DrawCommand :: System.Boolean get_IsClear()
 WindEngine.DrawCommand :: System.Nullable`1<WindEngine.Transform2D> get_Transform()
 WindEngine.DrawCommand :: System.Single get_OffsetX()
 WindEngine.DrawCommand :: System.Single get_OffsetY()
-WindEngine.DrawCommand :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderTargetBinding Target, WindEngine.Graphics.Imaging.Image Texture, WindEngine.Graphics.Geometry.TriVertex[] Vertices, WindEngine.Graphics.Drawing.Color Tint, WindEngine.Graphics.Drawing.DrawMode Mode, System.Single OffsetX, System.Single OffsetY, System.Boolean Blend, System.Nullable`1<WindEngine.Transform2D> Transform, System.Boolean IsClear)
-WindEngine.DrawCommand :: System.Void Deconstruct(out WindEngine.Graphics.Rendering.RenderTargetBinding& Target, out WindEngine.Graphics.Imaging.Image& Texture, out WindEngine.Graphics.Geometry.TriVertex[]& Vertices, out WindEngine.Graphics.Drawing.Color& Tint, out WindEngine.Graphics.Drawing.DrawMode& Mode, out System.Single& OffsetX, out System.Single& OffsetY, out System.Boolean& Blend, out System.Nullable`1<WindEngine.Transform2D>& Transform, out System.Boolean& IsClear)
+WindEngine.DrawCommand :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderTargetBinding Target, WindEngine.Graphics.Imaging.Image Texture [Nullable:0100020000], WindEngine.Graphics.Geometry.TriVertex[] Vertices, WindEngine.Graphics.Drawing.Color Tint, WindEngine.Graphics.Drawing.DrawMode Mode, System.Single OffsetX, System.Single OffsetY, System.Boolean Blend, System.Nullable`1<WindEngine.Transform2D> Transform, System.Boolean IsClear)
+WindEngine.DrawCommand :: System.Void Deconstruct(out WindEngine.Graphics.Rendering.RenderTargetBinding& Target, out WindEngine.Graphics.Imaging.Image& Texture [Nullable:0100020000], out WindEngine.Graphics.Geometry.TriVertex[]& Vertices, out WindEngine.Graphics.Drawing.Color& Tint, out WindEngine.Graphics.Drawing.DrawMode& Mode, out System.Single& OffsetX, out System.Single& OffsetY, out System.Boolean& Blend, out System.Nullable`1<WindEngine.Transform2D>& Transform, out System.Boolean& IsClear)
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Blend(System.Boolean value)
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_IsClear(System.Boolean value)
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mode(WindEngine.Graphics.Drawing.DrawMode value)
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetX(System.Single value)
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetY(System.Single value)
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Target(WindEngine.Graphics.Rendering.RenderTargetBinding value)
-WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Texture(WindEngine.Graphics.Imaging.Image value)
+WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Texture(WindEngine.Graphics.Imaging.Image value) [NullableContext:0100020000]
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Tint(WindEngine.Graphics.Drawing.Color value)
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Transform(System.Nullable`1<WindEngine.Transform2D> value)
 WindEngine.DrawCommand :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Vertices(WindEngine.Graphics.Geometry.TriVertex[] value)
-WindEngine.DrawCommand :: WindEngine.DrawCommand <Clone>$() [NullableContext:0100010000]
+WindEngine.DrawCommand :: WindEngine.DrawCommand <Clone>$()
 WindEngine.DrawCommand :: WindEngine.Graphics.Drawing.Color get_Tint()
 WindEngine.DrawCommand :: WindEngine.Graphics.Drawing.DrawMode get_Mode()
 WindEngine.DrawCommand :: WindEngine.Graphics.Geometry.TriVertex[] get_Vertices()
-WindEngine.DrawCommand :: WindEngine.Graphics.Imaging.Image get_Texture()
+WindEngine.DrawCommand :: WindEngine.Graphics.Imaging.Image get_Texture() [NullableContext:0100020000]
 WindEngine.DrawCommand :: WindEngine.Graphics.Rendering.RenderTargetBinding get_Target()
 WindEngine.DrawCommand :: property System.Boolean Blend
 WindEngine.DrawCommand :: property System.Boolean IsClear
@@ -44,16 +44,16 @@ WindEngine.DrawCommand :: property System.Single OffsetY
 WindEngine.DrawCommand :: property WindEngine.Graphics.Drawing.Color Tint
 WindEngine.DrawCommand :: property WindEngine.Graphics.Drawing.DrawMode Mode
 WindEngine.DrawCommand :: property WindEngine.Graphics.Geometry.TriVertex[] Vertices
-WindEngine.DrawCommand :: property WindEngine.Graphics.Imaging.Image Texture
+WindEngine.DrawCommand :: property WindEngine.Graphics.Imaging.Image Texture [Nullable:0100020000]
 WindEngine.DrawCommand :: property WindEngine.Graphics.Rendering.RenderTargetBinding Target
 WindEngine.DrawCommand :: static System.Boolean op_Equality(WindEngine.DrawCommand left, WindEngine.DrawCommand right) [NullableContext:0100020000]
 WindEngine.DrawCommand :: static System.Boolean op_Inequality(WindEngine.DrawCommand left, WindEngine.DrawCommand right) [NullableContext:0100020000]
 WindEngine.DrawCommand :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.DrawCommand :: virtual System.Int32 GetHashCode()
-WindEngine.DrawCommand :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.DrawCommand :: virtual System.String ToString()
 WindEngine.DrawCommand :: virtual newslot final System.Boolean Equals(WindEngine.DrawCommand other) [NullableContext:0100020000]
-WindEngine.DrawCommand sealed class : System.IEquatable`1<WindEngine.DrawCommand>, System.Object
-WindEngine.HeadlessGraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, optional WindEngine.Graphics.Rendering.RenderDevice device = null)
+WindEngine.DrawCommand sealed class : System.IEquatable`1<WindEngine.DrawCommand>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.HeadlessGraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, optional WindEngine.Graphics.Rendering.RenderDevice device = null [Nullable:0100020000])
 WindEngine.HeadlessGraphicsDriver :: property System.Boolean CanToggleFullScreen
 WindEngine.HeadlessGraphicsDriver :: property System.Boolean ConsumesUploadBeforeReturn
 WindEngine.HeadlessGraphicsDriver :: property System.Boolean IsDisposed
@@ -67,7 +67,7 @@ WindEngine.HeadlessGraphicsDriver :: property System.Int32 PreferredBackBufferHe
 WindEngine.HeadlessGraphicsDriver :: property System.Int32 PreferredBackBufferWidth
 WindEngine.HeadlessGraphicsDriver :: property System.Int32 ViewportHeight
 WindEngine.HeadlessGraphicsDriver :: property System.Int32 ViewportWidth
-WindEngine.HeadlessGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context
+WindEngine.HeadlessGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context [Nullable:0100020000]
 WindEngine.HeadlessGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
 WindEngine.HeadlessGraphicsDriver :: protected virtual System.Boolean get_IsDisposed()
 WindEngine.HeadlessGraphicsDriver :: protected virtual System.Void ReadDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Int32[] data)
@@ -96,17 +96,17 @@ WindEngine.HeadlessGraphicsDriver :: virtual newslot final System.Void SetHardwa
 WindEngine.HeadlessGraphicsDriver :: virtual newslot final System.Void SetPreferredBackBufferSize(System.Int32 width, System.Int32 height)
 WindEngine.HeadlessGraphicsDriver :: virtual newslot final System.Void SetSupportedOrientations(WindEngine.Graphics.Rendering.RenderDisplayOrientation supportedOrientations)
 WindEngine.HeadlessGraphicsDriver :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.HeadlessGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data)
-WindEngine.HeadlessGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format)
+WindEngine.HeadlessGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000])
 WindEngine.HeadlessGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
-WindEngine.HeadlessGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context()
+WindEngine.HeadlessGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage [Nullable:0100010000] CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format) [NullableContext:0100000000]
+WindEngine.HeadlessGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context() [NullableContext:0100020000]
 WindEngine.HeadlessGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
-WindEngine.HeadlessGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Textures.IAssetTextureDriver
+WindEngine.HeadlessGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Textures.IAssetTextureDriver [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.TestGraphics :: property System.Boolean UseHardware
 WindEngine.TestGraphics :: static System.Boolean get_UseHardware()
-WindEngine.TestGraphics :: static System.Int32[] ReadArgb(WindEngine.Graphics.Rendering.IGraphicsDriver driver, WindEngine.Graphics.Imaging.Image image) [Extension]
-WindEngine.TestGraphics :: static System.ReadOnlySpan`1<System.Int32> ReadFrame(WindEngine.Graphics.Rendering.IGraphicsDriver driver) [Extension]
-WindEngine.TestGraphics :: static System.Void CopyFrameRgba(WindEngine.Graphics.Rendering.IGraphicsDriver driver, System.Span`1<System.Byte> destination) [Extension]
+WindEngine.TestGraphics :: static System.Int32[] ReadArgb(WindEngine.Graphics.Rendering.IGraphicsDriver driver, WindEngine.Graphics.Imaging.Image image) [Extension] [NullableContext:0100010000]
+WindEngine.TestGraphics :: static System.ReadOnlySpan`1<System.Int32> ReadFrame(WindEngine.Graphics.Rendering.IGraphicsDriver driver [Nullable:0100010000]) [Extension]
+WindEngine.TestGraphics :: static System.Void CopyFrameRgba(WindEngine.Graphics.Rendering.IGraphicsDriver driver [Nullable:0100010000], System.Span`1<System.Byte> destination) [Extension]
 WindEngine.TestGraphics :: static System.Void set_UseHardware(System.Boolean value)
-WindEngine.TestGraphics :: static WindEngine.Graphics.Rendering.IGraphicsDriver Create(WindEngine.Graphics.Rendering.IGraphicsDriverHost host)
+WindEngine.TestGraphics :: static WindEngine.Graphics.Rendering.IGraphicsDriver Create(WindEngine.Graphics.Rendering.IGraphicsDriverHost host) [NullableContext:0100010000]
 WindEngine.TestGraphics abstract sealed class : System.Object [Extension]

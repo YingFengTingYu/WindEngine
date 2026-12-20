@@ -55,7 +55,7 @@ namespace WindEngine.Hosts.SDL3
         private readonly GameStorage storage;
         public IRegistry Registry { get; }
 
-        public SdlHost(SdlWindowOptions options, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public SdlHost(SdlWindowOptions options, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             Options = options ?? throw new ArgumentNullException(nameof(options));
             FramePacing = options.FramePacing ?? new FramePacingOptions();

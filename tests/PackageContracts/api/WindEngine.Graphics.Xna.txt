@@ -4951,16 +4951,16 @@ WindEngine.Graphics.Xna.XnaGraphicsDriver :: property System.Int32 PreferredBack
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: property System.Int32 PreferredBackBufferWidth
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: property System.Int32 ViewportHeight
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: property System.Int32 ViewportWidth
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: property WindEngine.Graphics.Rendering.ComputeDevice ComputeDevice
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: property WindEngine.Graphics.Rendering.ComputeDevice ComputeDevice [Nullable:0100020000]
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context [Nullable:0100020000]
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: protected virtual System.Boolean get_IsDisposed()
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: protected virtual System.Void ReadDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Int32[] data)
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: protected virtual System.Void WriteDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Array data)
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual System.Void ClearDepth(optional System.Single depth = 1)
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual System.Void DrawMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.Numerics.Matrix4x4 worldViewProjection, WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual System.Void DrawMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.Numerics.Matrix4x4 worldViewProjection, WindEngine.Graphics.Imaging.Image texture [Nullable:0100020000], System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.Int32 width, System.Int32 height)
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual WindEngine.Graphics.Rendering.IStaticMesh CreateMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices)
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices) [NullableContext:0100000000]
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Boolean NeedsAssetPixelSource(System.String encoding)
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Boolean SupportsAssetTexture(System.String encoding, System.Collections.Generic.IList`1<WindEngine.Textures.AssetMip> mips)
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Boolean get_CanToggleFullScreen()
@@ -4989,15 +4989,15 @@ WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Void S
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Void SetPreferredBackBufferSize(System.Int32 width, System.Int32 height)
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Void SetSupportedOrientations(WindEngine.Graphics.Rendering.RenderDisplayOrientation orientations)
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Void UpdateMeshVertices(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices)
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data)
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format)
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final System.Void UpdateMeshVertices(WindEngine.Graphics.Rendering.IStaticMesh mesh [Nullable:0100010000], System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices) [NullableContext:0100000000]
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000])
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.ComputeDevice get_ComputeDevice()
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh CreateDynamicMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices)
-WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context()
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage [Nullable:0100010000] CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format) [NullableContext:0100000000]
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.ComputeDevice get_ComputeDevice() [NullableContext:0100020000]
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateDynamicMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices) [NullableContext:0100000000]
+WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context() [NullableContext:0100020000]
 WindEngine.Graphics.Xna.XnaGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
-WindEngine.Graphics.Xna.XnaGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.IDynamicMeshDevice, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Graphics.Rendering.IStaticMeshDevice, WindEngine.Graphics.Rendering.PhoneMeshDriver, WindEngine.Textures.IAssetTextureDriver
+WindEngine.Graphics.Xna.XnaGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.IDynamicMeshDevice, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Graphics.Rendering.IStaticMeshDevice, WindEngine.Graphics.Rendering.PhoneMeshDriver, WindEngine.Textures.IAssetTextureDriver [Nullable:0100000000] [NullableContext:0100010000]
 
 # WindEngine.dll [lib/wp71]
 WindEngine.AccessibilityInfo :: System.Boolean get_Password()
@@ -5496,7 +5496,7 @@ WindEngine.Assets.AssetPackage sealed class : System.IDisposable, System.Object,
 WindEngine.Assets.Bundles.AssetBundle :: static System.Void WriteHeader(System.IO.Stream stream, WindEngine.Assets.Catalog.AssetBlob[] blobs)
 WindEngine.Assets.Bundles.AssetBundle abstract sealed class : System.Object
 WindEngine.Assets.Catalog.AssetBlob :: System.Boolean get_Zstd()
-WindEngine.Assets.Catalog.AssetBlob :: System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> get_Images()
+WindEngine.Assets.Catalog.AssetBlob :: System.Collections.Generic.IDictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> get_Images()
 WindEngine.Assets.Catalog.AssetBlob :: System.Int32 get_Length()
 WindEngine.Assets.Catalog.AssetBlob :: System.Int32 get_StoredLength()
 WindEngine.Assets.Catalog.AssetBlob :: System.Int64 get_Offset()
@@ -5504,14 +5504,14 @@ WindEngine.Assets.Catalog.AssetBlob :: System.String get_Hash()
 WindEngine.Assets.Catalog.AssetBlob :: System.Void .ctor(System.String Hash, System.Int64 Offset, System.Int32 StoredLength, System.Int32 Length, System.Boolean Zstd)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void Deconstruct(out System.String& Hash, out System.Int64& Offset, out System.Int32& StoredLength, out System.Int32& Length, out System.Boolean& Zstd)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Hash(System.String value)
-WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Images(System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> value)
+WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Images(System.Collections.Generic.IDictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> value)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Length(System.Int32 value)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Offset(System.Int64 value)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StoredLength(System.Int32 value)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Zstd(System.Boolean value)
 WindEngine.Assets.Catalog.AssetBlob :: WindEngine.Assets.Catalog.AssetBlob <Clone>$()
 WindEngine.Assets.Catalog.AssetBlob :: property System.Boolean Zstd
-WindEngine.Assets.Catalog.AssetBlob :: property System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> Images
+WindEngine.Assets.Catalog.AssetBlob :: property System.Collections.Generic.IDictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> Images
 WindEngine.Assets.Catalog.AssetBlob :: property System.Int32 Length
 WindEngine.Assets.Catalog.AssetBlob :: property System.Int32 StoredLength
 WindEngine.Assets.Catalog.AssetBlob :: property System.Int64 Offset
@@ -5523,21 +5523,20 @@ WindEngine.Assets.Catalog.AssetBlob :: virtual System.Int32 GetHashCode()
 WindEngine.Assets.Catalog.AssetBlob :: virtual System.String ToString()
 WindEngine.Assets.Catalog.AssetBlob :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Catalog.AssetBlob other)
 WindEngine.Assets.Catalog.AssetBlob sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetBlob>, System.Object
+WindEngine.Assets.Catalog.AssetBundleInfo :: System.Collections.Generic.IList`1<System.String> get_Dependencies()
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.Int64 get_Length()
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.String get_Hash()
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.String get_Name()
-WindEngine.Assets.Catalog.AssetBundleInfo :: System.String[] get_Dependencies()
-WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void .ctor(System.String Name, System.String Hash, System.Int64 Length, System.String[] Dependencies)
-WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void Deconstruct(out System.String& Name, out System.String& Hash, out System.Int64& Length, out System.String[]& Dependencies)
-WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Dependencies(System.String[] value)
+WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void .ctor(System.String Name, System.String Hash, System.Int64 Length, System.Collections.Generic.IList`1<System.String> Dependencies)
+WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void Deconstruct(out System.String& Name, out System.String& Hash, out System.Int64& Length, out System.Collections.Generic.IList`1<System.String>& Dependencies)
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Hash(System.String value)
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Length(System.Int64 value)
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Name(System.String value)
 WindEngine.Assets.Catalog.AssetBundleInfo :: WindEngine.Assets.Catalog.AssetBundleInfo <Clone>$()
+WindEngine.Assets.Catalog.AssetBundleInfo :: property System.Collections.Generic.IList`1<System.String> Dependencies
 WindEngine.Assets.Catalog.AssetBundleInfo :: property System.Int64 Length
 WindEngine.Assets.Catalog.AssetBundleInfo :: property System.String Hash
 WindEngine.Assets.Catalog.AssetBundleInfo :: property System.String Name
-WindEngine.Assets.Catalog.AssetBundleInfo :: property System.String[] Dependencies
 WindEngine.Assets.Catalog.AssetBundleInfo :: static System.Boolean op_Equality(WindEngine.Assets.Catalog.AssetBundleInfo left, WindEngine.Assets.Catalog.AssetBundleInfo right)
 WindEngine.Assets.Catalog.AssetBundleInfo :: static System.Boolean op_Inequality(WindEngine.Assets.Catalog.AssetBundleInfo left, WindEngine.Assets.Catalog.AssetBundleInfo right)
 WindEngine.Assets.Catalog.AssetBundleInfo :: virtual System.Boolean Equals(System.Object obj)
@@ -5545,24 +5544,21 @@ WindEngine.Assets.Catalog.AssetBundleInfo :: virtual System.Int32 GetHashCode()
 WindEngine.Assets.Catalog.AssetBundleInfo :: virtual System.String ToString()
 WindEngine.Assets.Catalog.AssetBundleInfo :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Catalog.AssetBundleInfo other)
 WindEngine.Assets.Catalog.AssetBundleInfo sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetBundleInfo>, System.Object
+WindEngine.Assets.Catalog.AssetCatalog :: System.Collections.Generic.IList`1<System.String> get_Startup()
+WindEngine.Assets.Catalog.AssetCatalog :: System.Collections.Generic.IList`1<WindEngine.Assets.Catalog.AssetBundleInfo> get_Bundles()
+WindEngine.Assets.Catalog.AssetCatalog :: System.Collections.Generic.IList`1<WindEngine.Assets.Catalog.AssetRecord> get_Resources()
 WindEngine.Assets.Catalog.AssetCatalog :: System.Int32 get_Version()
 WindEngine.Assets.Catalog.AssetCatalog :: System.String get_Package()
-WindEngine.Assets.Catalog.AssetCatalog :: System.String[] get_Startup()
-WindEngine.Assets.Catalog.AssetCatalog :: System.Void .ctor(System.Int32 Version, System.String Package, System.String[] Startup, WindEngine.Assets.Catalog.AssetBundleInfo[] Bundles, WindEngine.Assets.Catalog.AssetRecord[] Resources)
-WindEngine.Assets.Catalog.AssetCatalog :: System.Void Deconstruct(out System.Int32& Version, out System.String& Package, out System.String[]& Startup, out WindEngine.Assets.Catalog.AssetBundleInfo[]& Bundles, out WindEngine.Assets.Catalog.AssetRecord[]& Resources)
-WindEngine.Assets.Catalog.AssetCatalog :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Bundles(WindEngine.Assets.Catalog.AssetBundleInfo[] value)
+WindEngine.Assets.Catalog.AssetCatalog :: System.Void .ctor(System.Int32 Version, System.String Package, System.Collections.Generic.IList`1<System.String> Startup, System.Collections.Generic.IList`1<WindEngine.Assets.Catalog.AssetBundleInfo> Bundles, System.Collections.Generic.IList`1<WindEngine.Assets.Catalog.AssetRecord> Resources)
+WindEngine.Assets.Catalog.AssetCatalog :: System.Void Deconstruct(out System.Int32& Version, out System.String& Package, out System.Collections.Generic.IList`1<System.String>& Startup, out System.Collections.Generic.IList`1<WindEngine.Assets.Catalog.AssetBundleInfo>& Bundles, out System.Collections.Generic.IList`1<WindEngine.Assets.Catalog.AssetRecord>& Resources)
 WindEngine.Assets.Catalog.AssetCatalog :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Package(System.String value)
-WindEngine.Assets.Catalog.AssetCatalog :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Resources(WindEngine.Assets.Catalog.AssetRecord[] value)
-WindEngine.Assets.Catalog.AssetCatalog :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Startup(System.String[] value)
 WindEngine.Assets.Catalog.AssetCatalog :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
-WindEngine.Assets.Catalog.AssetCatalog :: WindEngine.Assets.Catalog.AssetBundleInfo[] get_Bundles()
 WindEngine.Assets.Catalog.AssetCatalog :: WindEngine.Assets.Catalog.AssetCatalog <Clone>$()
-WindEngine.Assets.Catalog.AssetCatalog :: WindEngine.Assets.Catalog.AssetRecord[] get_Resources()
+WindEngine.Assets.Catalog.AssetCatalog :: property System.Collections.Generic.IList`1<System.String> Startup
+WindEngine.Assets.Catalog.AssetCatalog :: property System.Collections.Generic.IList`1<WindEngine.Assets.Catalog.AssetBundleInfo> Bundles
+WindEngine.Assets.Catalog.AssetCatalog :: property System.Collections.Generic.IList`1<WindEngine.Assets.Catalog.AssetRecord> Resources
 WindEngine.Assets.Catalog.AssetCatalog :: property System.Int32 Version
 WindEngine.Assets.Catalog.AssetCatalog :: property System.String Package
-WindEngine.Assets.Catalog.AssetCatalog :: property System.String[] Startup
-WindEngine.Assets.Catalog.AssetCatalog :: property WindEngine.Assets.Catalog.AssetBundleInfo[] Bundles
-WindEngine.Assets.Catalog.AssetCatalog :: property WindEngine.Assets.Catalog.AssetRecord[] Resources
 WindEngine.Assets.Catalog.AssetCatalog :: static System.Boolean op_Equality(WindEngine.Assets.Catalog.AssetCatalog left, WindEngine.Assets.Catalog.AssetCatalog right)
 WindEngine.Assets.Catalog.AssetCatalog :: static System.Boolean op_Inequality(WindEngine.Assets.Catalog.AssetCatalog left, WindEngine.Assets.Catalog.AssetCatalog right)
 WindEngine.Assets.Catalog.AssetCatalog :: virtual System.Boolean Equals(System.Object obj)
@@ -5574,7 +5570,8 @@ WindEngine.Assets.Catalog.AssetMetadata :: static System.Byte[] WriteCatalog(Win
 WindEngine.Assets.Catalog.AssetMetadata :: static System.Byte[] WriteTiles(WindEngine.Assets.Catalog.TiledImageLayout layout)
 WindEngine.Assets.Catalog.AssetMetadata :: static WindEngine.Assets.Catalog.AssetCatalog ReadCatalog(System.IO.Stream input)
 WindEngine.Assets.Catalog.AssetMetadata abstract sealed class : System.Object
-WindEngine.Assets.Catalog.AssetRecord :: System.Collections.Generic.Dictionary`2<System.String,System.String> get_Properties()
+WindEngine.Assets.Catalog.AssetRecord :: System.Collections.Generic.IDictionary`2<System.String,System.String> get_Properties()
+WindEngine.Assets.Catalog.AssetRecord :: System.Collections.Generic.IList`1<System.String> get_Dependencies()
 WindEngine.Assets.Catalog.AssetRecord :: System.Int32 get_Version()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_Blob()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_BlobBundle()
@@ -5582,24 +5579,22 @@ WindEngine.Assets.Catalog.AssetRecord :: System.String get_Bundle()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_Group()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_Id()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_Type()
-WindEngine.Assets.Catalog.AssetRecord :: System.String[] get_Dependencies()
-WindEngine.Assets.Catalog.AssetRecord :: System.Void .ctor(System.String Id, System.String Group, System.String Type, System.Int32 Version, System.String Bundle, System.String BlobBundle, System.String Blob, System.Collections.Generic.Dictionary`2<System.String,System.String> Properties, System.String[] Dependencies, WindEngine.Textures.AssetTextureInfo Texture)
-WindEngine.Assets.Catalog.AssetRecord :: System.Void Deconstruct(out System.String& Id, out System.String& Group, out System.String& Type, out System.Int32& Version, out System.String& Bundle, out System.String& BlobBundle, out System.String& Blob, out System.Collections.Generic.Dictionary`2<System.String,System.String>& Properties, out System.String[]& Dependencies, out WindEngine.Textures.AssetTextureInfo& Texture)
+WindEngine.Assets.Catalog.AssetRecord :: System.Void .ctor(System.String Id, System.String Group, System.String Type, System.Int32 Version, System.String Bundle, System.String BlobBundle, System.String Blob, System.Collections.Generic.IDictionary`2<System.String,System.String> Properties, System.Collections.Generic.IList`1<System.String> Dependencies, WindEngine.Textures.AssetTextureInfo Texture)
+WindEngine.Assets.Catalog.AssetRecord :: System.Void Deconstruct(out System.String& Id, out System.String& Group, out System.String& Type, out System.Int32& Version, out System.String& Bundle, out System.String& BlobBundle, out System.String& Blob, out System.Collections.Generic.IDictionary`2<System.String,System.String>& Properties, out System.Collections.Generic.IList`1<System.String>& Dependencies, out WindEngine.Textures.AssetTextureInfo& Texture)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Blob(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BlobBundle(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Bundle(System.String value)
-WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Dependencies(System.String[] value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Location(WindEngine.Assets.Catalog.AssetBlob value)
-WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Properties(System.Collections.Generic.Dictionary`2<System.String,System.String> value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Texture(WindEngine.Textures.AssetTextureInfo value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
 WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Assets.Catalog.AssetBlob get_Location()
 WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Assets.Catalog.AssetRecord <Clone>$()
 WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Textures.AssetTextureInfo get_Texture()
-WindEngine.Assets.Catalog.AssetRecord :: property System.Collections.Generic.Dictionary`2<System.String,System.String> Properties
+WindEngine.Assets.Catalog.AssetRecord :: property System.Collections.Generic.IDictionary`2<System.String,System.String> Properties
+WindEngine.Assets.Catalog.AssetRecord :: property System.Collections.Generic.IList`1<System.String> Dependencies
 WindEngine.Assets.Catalog.AssetRecord :: property System.Int32 Version
 WindEngine.Assets.Catalog.AssetRecord :: property System.String Blob
 WindEngine.Assets.Catalog.AssetRecord :: property System.String BlobBundle
@@ -5607,7 +5602,6 @@ WindEngine.Assets.Catalog.AssetRecord :: property System.String Bundle
 WindEngine.Assets.Catalog.AssetRecord :: property System.String Group
 WindEngine.Assets.Catalog.AssetRecord :: property System.String Id
 WindEngine.Assets.Catalog.AssetRecord :: property System.String Type
-WindEngine.Assets.Catalog.AssetRecord :: property System.String[] Dependencies
 WindEngine.Assets.Catalog.AssetRecord :: property WindEngine.Assets.Catalog.AssetBlob Location
 WindEngine.Assets.Catalog.AssetRecord :: property WindEngine.Textures.AssetTextureInfo Texture
 WindEngine.Assets.Catalog.AssetRecord :: static System.Boolean op_Equality(WindEngine.Assets.Catalog.AssetRecord left, WindEngine.Assets.Catalog.AssetRecord right)
@@ -9597,21 +9591,21 @@ WindEngine.Textures.AssetMip :: virtual System.Int32 GetHashCode()
 WindEngine.Textures.AssetMip :: virtual System.String ToString()
 WindEngine.Textures.AssetMip :: virtual newslot final System.Boolean Equals(WindEngine.Textures.AssetMip other)
 WindEngine.Textures.AssetMip sealed class : System.IEquatable`1<WindEngine.Textures.AssetMip>, System.Object
+WindEngine.Textures.AssetTextureInfo :: System.Collections.Generic.IList`1<WindEngine.Textures.AssetMip> get_Mips()
 WindEngine.Textures.AssetTextureInfo :: System.String get_Alpha()
 WindEngine.Textures.AssetTextureInfo :: System.String get_ColorSpace()
 WindEngine.Textures.AssetTextureInfo :: System.String get_Encoding()
-WindEngine.Textures.AssetTextureInfo :: System.Void .ctor(System.String Encoding, System.String Alpha, System.String ColorSpace, WindEngine.Textures.AssetMip[] Mips)
-WindEngine.Textures.AssetTextureInfo :: System.Void Deconstruct(out System.String& Encoding, out System.String& Alpha, out System.String& ColorSpace, out WindEngine.Textures.AssetMip[]& Mips)
+WindEngine.Textures.AssetTextureInfo :: System.Void .ctor(System.String Encoding, System.String Alpha, System.String ColorSpace, System.Collections.Generic.IList`1<WindEngine.Textures.AssetMip> Mips)
+WindEngine.Textures.AssetTextureInfo :: System.Void Deconstruct(out System.String& Encoding, out System.String& Alpha, out System.String& ColorSpace, out System.Collections.Generic.IList`1<WindEngine.Textures.AssetMip>& Mips)
 WindEngine.Textures.AssetTextureInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Alpha(System.String value)
 WindEngine.Textures.AssetTextureInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ColorSpace(System.String value)
 WindEngine.Textures.AssetTextureInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Encoding(System.String value)
-WindEngine.Textures.AssetTextureInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mips(WindEngine.Textures.AssetMip[] value)
-WindEngine.Textures.AssetTextureInfo :: WindEngine.Textures.AssetMip[] get_Mips()
+WindEngine.Textures.AssetTextureInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mips(System.Collections.Generic.IList`1<WindEngine.Textures.AssetMip> value)
 WindEngine.Textures.AssetTextureInfo :: WindEngine.Textures.AssetTextureInfo <Clone>$()
+WindEngine.Textures.AssetTextureInfo :: property System.Collections.Generic.IList`1<WindEngine.Textures.AssetMip> Mips
 WindEngine.Textures.AssetTextureInfo :: property System.String Alpha
 WindEngine.Textures.AssetTextureInfo :: property System.String ColorSpace
 WindEngine.Textures.AssetTextureInfo :: property System.String Encoding
-WindEngine.Textures.AssetTextureInfo :: property WindEngine.Textures.AssetMip[] Mips
 WindEngine.Textures.AssetTextureInfo :: static System.Boolean op_Equality(WindEngine.Textures.AssetTextureInfo left, WindEngine.Textures.AssetTextureInfo right)
 WindEngine.Textures.AssetTextureInfo :: static System.Boolean op_Inequality(WindEngine.Textures.AssetTextureInfo left, WindEngine.Textures.AssetTextureInfo right)
 WindEngine.Textures.AssetTextureInfo :: virtual System.Boolean Equals(System.Object obj)

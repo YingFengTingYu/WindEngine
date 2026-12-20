@@ -58,7 +58,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Font Font
+        public Font? Font
         {
             get => this.font;
             set
@@ -195,7 +195,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image CheckedImage
+        public Image? CheckedImage
         {
             get => this.checkedImage;
             set
@@ -210,7 +210,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image UncheckedImage
+        public Image? UncheckedImage
         {
             get => this.uncheckedImage;
             set
@@ -255,7 +255,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Action<UiToggleNode, bool> CheckedChanged { get; set; }
+        public Action<UiToggleNode, bool>? CheckedChanged { get; set; }
 
         public void SetChecked(bool isChecked)
         {

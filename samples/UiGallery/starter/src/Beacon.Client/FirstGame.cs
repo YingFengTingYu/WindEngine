@@ -33,10 +33,9 @@ public sealed class FirstGame(AppHostServices services) : Application(services)
             direction = 0;
             return;
         }
-        if (input.Kind != InputEventKind.Keyboard)
+        if (input.Kind != InputEventKind.Keyboard || input.KeyboardState is not { } keys)
             return;
 
-        var keys = input.KeyboardState;
         direction = (keys.IsKeyUp(KeyCode.Right) ? 0 : 1) - (keys.IsKeyUp(KeyCode.Left) ? 0 : 1);
     }
 

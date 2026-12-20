@@ -121,7 +121,7 @@ namespace WindEngine.Platforms.Web
             return clipboardText;
         }
 
-        public Task<string> TryGetClipboardTextAsync() => readClipboardAsync?.Invoke() ?? Task.FromResult(clipboardText);
+        public Task<string?> TryGetClipboardTextAsync() => readClipboardAsync?.Invoke() ?? Task.FromResult(clipboardText);
 
         public void SetClipboardText(string text)
         {

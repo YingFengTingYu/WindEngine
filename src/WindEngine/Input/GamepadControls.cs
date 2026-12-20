@@ -5,7 +5,7 @@ public enum GamepadRumble { None, SingleChannel, DualMotor }
 public enum GamepadAxes { None = 0, LeftStick = 1, RightStick = 2, LeftTrigger = 4, RightTrigger = 8, All = 15 }
 
 /// <summary>Null button or axis masks mean the host cannot enumerate the device's controls.</summary>
-public readonly record struct GamepadCapabilities(bool IsConnected, string Name, GamepadRumble Rumble,
+public readonly record struct GamepadCapabilities(bool IsConnected, string? Name, GamepadRumble Rumble,
     InputGamePadButtons? Buttons = null, GamepadAxes? Axes = null);
 
 public enum GamepadDeadZone { None, IndependentAxes, Circular }

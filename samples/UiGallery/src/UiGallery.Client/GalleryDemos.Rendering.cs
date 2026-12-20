@@ -201,9 +201,9 @@ internal sealed partial class GalleryDemos
         {
             if (input.Kind == InputEventKind.Reset)
                 direction = 0;
-            if (input.Kind == InputEventKind.Keyboard)
-                direction = input.HandledByUI ? 0 : (input.KeyboardState.IsKeyUp(KeyCode.Right) ? 0 : 1)
-                    - (input.KeyboardState.IsKeyUp(KeyCode.Left) ? 0 : 1);
+            if (input.Kind == InputEventKind.Keyboard && input.KeyboardState is { } keyboardState)
+                direction = input.HandledByUI ? 0 : (keyboardState.IsKeyUp(KeyCode.Right) ? 0 : 1)
+                    - (keyboardState.IsKeyUp(KeyCode.Left) ? 0 : 1);
         }
         app.Input.EventReceived += OnInput;
         releaseLesson = () => app.Input.EventReceived -= OnInput;

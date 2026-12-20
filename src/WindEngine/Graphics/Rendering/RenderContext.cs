@@ -70,10 +70,10 @@ namespace WindEngine.Graphics.Rendering
         }
 
         /// <summary>Creates a retained surface. Call DrawingContext.PrepareForReuse before releasing its target.</summary>
-        public DrawingContext CreateGraphics(Image target = null) => GraphicsPool.Create(SingleTarget(target));
+        public DrawingContext CreateGraphics(Image? target = null) => GraphicsPool.Create(SingleTarget(target));
 
         /// <summary>Temporarily draws to the screen or an image. Dispose the scope before sampling the image.</summary>
-        public GraphicsScope BorrowGraphics(Image target = null) => GraphicsPool.Borrow(SingleTarget(target));
+        public GraphicsScope BorrowGraphics(Image? target = null) => GraphicsPool.Borrow(SingleTarget(target));
 
         private RenderTargetBinding SingleTarget(Image target)
         {
@@ -245,6 +245,6 @@ namespace WindEngine.Graphics.Rendering
         const int SampleCount = 4;
 
         // Returns null when 4× color, resolve, or depth is unsupported.
-        DeviceImage TryCreateMultisampleRenderTarget(int width, int height);
+        DeviceImage? TryCreateMultisampleRenderTarget(int width, int height);
     }
 }

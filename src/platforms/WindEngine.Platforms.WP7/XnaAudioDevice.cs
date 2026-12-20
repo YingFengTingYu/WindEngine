@@ -53,7 +53,7 @@ namespace WindEngine.Platforms.WP7
         }
 
         public AudioFormat MixFormat { get; } = new(Rate, 2);
-        public IScheduledPcmOutput OpenScheduledOutput() => null;
+        public IScheduledPcmOutput? OpenScheduledOutput() => null;
         private Bus Select(AudioBus bus) => bus == AudioBus.Music ? music : direct;
         public void RegisterSource(IPcmSource source, AudioBus bus) => Select(bus).Sources.Add(source);
         public void UnregisterSource(IPcmSource source, AudioBus bus) => Select(bus).Sources.Remove(source);

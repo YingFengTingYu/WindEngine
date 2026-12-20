@@ -52,7 +52,7 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
         }
     }
 
-    public Font Font
+    public Font? Font
     {
         get => this.font;
         set
@@ -213,8 +213,8 @@ public partial class UiTextInputNode : HoverableUiNode, ITextInputGeometry
         }
     }
 
-    public event Action<UiTextInputNode, string> TextChanged;
-    public event Action<UiTextInputNode, string> Submitted;
+    public event Action<UiTextInputNode, string>? TextChanged;
+    public event Action<UiTextInputNode, string>? Submitted;
 
     public void SetText(string value, bool notify)
     {

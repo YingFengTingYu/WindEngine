@@ -85,7 +85,7 @@ namespace WindEngine.Platforms.Uwp
         public void DiscardPendingInput() => events.Clear();
         public string GetClipboardText() => clipboardText;
         public void SetClipboardText(string text) => _ = TrySetClipboardTextAsync(text);
-        public Task<string> TryGetClipboardTextAsync() => OnClipboardThread(async () =>
+        public Task<string?> TryGetClipboardTextAsync() => OnClipboardThread(async () =>
         {
             DataPackageView contents = Clipboard.GetContent();
             return contents.Contains(StandardDataFormats.Text) ? await contents.GetTextAsync() : string.Empty;

@@ -44,7 +44,7 @@ public sealed class UiRadioGroupNode : UiStackPanelNode
 
     private Font font;
     public UiRadioGroupNode() => Layout = new UiLayoutSpec();
-    public Font Font
+    public Font? Font
     {
         get => font;
         set
@@ -53,7 +53,7 @@ public sealed class UiRadioGroupNode : UiStackPanelNode
             foreach (var option in Children.OfType<Option>()) option.Font = value;
         }
     }
-    public event Action<UiRadioGroupNode, int> SelectionChanged;
+    public event Action<UiRadioGroupNode, int>? SelectionChanged;
 
     public UiToggleNode AddOption(string text)
     {

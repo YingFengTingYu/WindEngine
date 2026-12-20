@@ -11,9 +11,9 @@ namespace WindEngine.ResourcePacks
         public bool AllowModOverrides { get; init; }
         public bool AllowHotSwap { get; init; }
         public PackLimits Limits { get; init; } = new();
-        public string CacheDirectory { get; init; }
-        public Func<ModContent, IDisposable> StartMod { get; init; }
-        public Func<PackManifest, bool> Accept { get; init; }
+        public string? CacheDirectory { get; init; }
+        public Func<ModContent, IDisposable>? StartMod { get; init; }
+        public Func<PackManifest, bool>? Accept { get; init; }
     }
 
     /// <summary>Only the host sees this object. Expose game operations or handles, not the resolver, to guest code.</summary>
@@ -99,7 +99,7 @@ namespace WindEngine.ResourcePacks
             bindings = new(resources.CreateView());
         }
 
-        public ResourceView Current => bindings.Current;
+        public ResourceView? Current => bindings.Current;
         public ResourceHandle<T> Bind<T>(ResourceId id) where T : class => bindings.Bind<T>(id);
         public IReadOnlyList<ResourceId> GetOverrideChain(ResourceId id) =>
             chains.TryGetValue(id, out var chain) ? chain.AsReadOnly() : [id];

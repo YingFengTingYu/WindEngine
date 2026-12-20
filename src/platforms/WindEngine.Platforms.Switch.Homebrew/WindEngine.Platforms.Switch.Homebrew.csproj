@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <TargetFramework>net11.0-libnx</TargetFramework>
         <Description>WindEngine host and device services for Nintendo Switch homebrew using libnx.</Description>
     </PropertyGroup>

@@ -22,7 +22,7 @@ namespace WindEngine.Graphics.Drawing
         public RenderContext Context => Target.Context;
         public RenderDevice RenderDevice => Target.Device;
         public RenderTargetBinding Targets => Target.Handle;
-        public Image DestImage => Target.Destination;
+        public Image? DestImage => Target.Destination;
         public bool Is3DEnabled => Target.Is3D;
         public bool Is3D() => Is3DEnabled;
 
@@ -56,7 +56,7 @@ namespace WindEngine.Graphics.Drawing
         public float ScaleOrigX { get => State.Current.ScaleOrigX; set => State.Current.ScaleOrigX = value; }
         public float ScaleOrigY { get => State.Current.ScaleOrigY; set => State.Current.ScaleOrigY = value; }
         public FRect ClippingRectangle { get => State.Current.ClippingRectangle; set => State.Current.ClippingRectangle = value; }
-        public Font Font { get => State.Current.Font; set => State.Current.Font = value; }
+        public Font? Font { get => State.Current.Font; set => State.Current.Font = value; }
         public DrawMode DrawMode { get => State.Current.DrawMode; set => State.Current.DrawMode = value; }
         public bool ColorizeImages { get => State.Current.ColorizeImages; set => State.Current.ColorizeImages = value; }
         public bool FastStretch { get => State.Current.FastStretch; set => State.Current.FastStretch = value; }
@@ -254,7 +254,7 @@ namespace WindEngine.Graphics.Drawing
             Geometry.DrawTexturedQuad(texture, vertices, color, drawMode, tx, ty, blend, clipRect);
 
         /// <summary>The matrix origin is the left end of the text baseline.</summary>
-        public void DrawStringMatrix(string text, Transform2D transform, Font font = null, Color? color = null) =>
+        public void DrawStringMatrix(string text, Transform2D transform, Font? font = null, Color? color = null) =>
             Text.DrawStringMatrix(text, transform, font, color);
 
         public void DrawString(string @string, int x, int y) =>

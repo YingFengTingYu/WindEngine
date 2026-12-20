@@ -18,7 +18,7 @@ namespace WindEngine.Platforms.macOS
         protected virtual MacOSHostOptions HostOptions => new();
 
         protected virtual MacOSGraphicsDrivers CreateGraphicsDrivers() => MacOSGraphicsDrivers.CreateDefault();
-        protected virtual IRegistry CreateRegistry() => null;
+        protected virtual IRegistry? CreateRegistry() => null;
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
         public override void DidFinishLaunching(NSNotification notification)
         {

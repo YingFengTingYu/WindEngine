@@ -8,7 +8,7 @@ internal static class MacOSInteraction
 {
     internal static SystemInteraction Create() => new(PickAsync, SaveAsync, OpenUrlAsync, ShowExceptionAsync);
 
-    private static Task<PickedFile> PickAsync()
+    private static Task<PickedFile?> PickAsync()
     {
         using var panel = NSOpenPanel.OpenPanel;
         panel.CanChooseFiles = true;

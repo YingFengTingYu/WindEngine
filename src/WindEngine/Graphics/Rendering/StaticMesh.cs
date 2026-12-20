@@ -36,12 +36,12 @@ public interface IStaticMeshDevice
     IStaticMesh CreateMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices);
     /// <summary>Number of transforms that share a hardware draw. A value of one uses individual indexed draws.</summary>
     int MaxInstancesPerDraw => 1;
-    void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+    void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f)
     {
         foreach (ref readonly var world in BclCompat.ReadOnlyItems(worlds)) DrawMesh(mesh, world * viewProjection, texture, tint, alphaCutoff);
     }
     void ClearDepth(float depth = 1f);
-    void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f);
+    void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f);
 }
 
 /// <summary>Fixed-topology meshes whose vertices can be replaced without invalidating previous draws.

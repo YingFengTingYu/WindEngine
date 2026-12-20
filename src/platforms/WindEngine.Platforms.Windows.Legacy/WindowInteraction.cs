@@ -38,7 +38,7 @@ namespace WindEngine.Platforms.Windows.Legacy
             return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.FileName : null;
         }
 
-        internal static Task<PickedFile> Pick(string path) =>
+        internal static Task<PickedFile?> Pick(string path) =>
             Task.FromResult(path == null ? null : new PickedFile(Path.GetFileName(path), File.OpenRead(path)));
 
         internal static async Task<bool> Save(string path, Stream source)

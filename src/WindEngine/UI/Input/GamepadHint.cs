@@ -32,7 +32,7 @@ namespace WindEngine.UI.Input
     }
 
     public readonly record struct GamepadHintSource(InputGamePadType Type, bool Keyboard = false);
-    public readonly record struct GamepadHint(GamepadGlyph Glyph, string TextKey = null, GamepadGlyph? SecondGlyph = null, GamepadHintSource? FirstSource = null, GamepadHintSource? SecondSource = null);
+    public readonly record struct GamepadHint(GamepadGlyph Glyph, string? TextKey = null, GamepadGlyph? SecondGlyph = null, GamepadHintSource? FirstSource = null, GamepadHintSource? SecondSource = null);
     public enum GamepadHintPlacement
     {
         Auto,

@@ -22,7 +22,7 @@ namespace WindEngine.UI.Core
         public Localization Localization { get; }
         public CursorService Cursor { get; }
         internal UiTextInputSession TextSession { get; }
-        public ITextInputHandler TextInput { get; set; }
+        public ITextInputHandler? TextInput { get; set; }
         private IClipboardHandler localClipboard;
         internal IClipboardHandler TextClipboard => TextInput as IClipboardHandler ?? (localClipboard ??= new LocalTextClipboard());
 
@@ -36,9 +36,9 @@ namespace WindEngine.UI.Core
         }
         public bool[] KeyDown { get; } = new bool[512];
         public int UpdateCount { get; internal set; }
-        public Font HintFont { get; set; }
-        public Func<InputGamePadType, Image> GamepadButtons { get; set; } = _ => null;
-        public Action TextInputCaptureRequested { get; set; }
+        public Font? HintFont { get; set; }
+        public Func<InputGamePadType, Image?> GamepadButtons { get; set; } = _ => null;
+        public Action? TextInputCaptureRequested { get; set; }
         internal GamepadHintRenderer Hints { get; }
         // Apply a host's system convention to UI actions and their icons only.
         internal bool SwapConfirmAndBack { get; set; }
@@ -59,7 +59,7 @@ namespace WindEngine.UI.Core
             _ => glyph
         } : glyph;
 
-        public UiServices(Viewport viewport, IRegistry registry, Localization localization, CursorService cursor, FontCatalog fonts = null)
+        public UiServices(Viewport viewport, IRegistry registry, Localization localization, CursorService cursor, FontCatalog? fonts = null)
         {
             Viewport = viewport ?? throw new ArgumentNullException(nameof(viewport));
             DictionaryBreaks = fonts?.DictionaryBreaks;

@@ -42,8 +42,8 @@ sealed class HelloApp : Application
 
     private void OnInput(InputEvent input)
     {
-        if (input.Kind != InputEventKind.Keyboard) return;
-        bool pressed = !input.KeyboardState.IsKeyUp(KeyCode.F4);
+        if (input.Kind != InputEventKind.Keyboard || input.KeyboardState is not { } keyboardState) return;
+        bool pressed = !keyboardState.IsKeyUp(KeyCode.F4);
         if (pressed && !scaleKeyDown)
             Render.FrameResolution = Render.FrameResolution == FrameRenderResolution.Native
                 ? FrameRenderResolution.AtScale(0.75) : FrameRenderResolution.Native;

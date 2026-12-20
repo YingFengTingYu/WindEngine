@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <TargetFramework>net10.0</TargetFramework>
         <Description>Headless resource fixtures, command capture and offscreen readback for WindEngine rendering tests.</Description>
     </PropertyGroup>

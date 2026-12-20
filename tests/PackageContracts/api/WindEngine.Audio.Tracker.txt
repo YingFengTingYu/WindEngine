@@ -446,10 +446,10 @@ WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio
 WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect VolumeSlideUp = 4
 WindEngine.Audio.Tracker.Decoder.XmVolumeEffect sealed enum : System.Enum
 WindEngine.Audio.Tracker.TrackerMusicDecoder :: System.Void .ctor(System.String format)
-WindEngine.Audio.Tracker.TrackerMusicDecoder :: WindEngine.Audio.Tracker.Decoder.Mo3Module Decode(System.ReadOnlyMemory`1<System.Byte> data)
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: WindEngine.Audio.Tracker.Decoder.Mo3Module [Nullable:0100010000] Decode(System.ReadOnlyMemory`1<System.Byte> data) [NullableContext:0100000000]
 WindEngine.Audio.Tracker.TrackerMusicDecoder :: property System.String Format
 WindEngine.Audio.Tracker.TrackerMusicDecoder :: static System.Void RegisterAll(WindEngine.Audio.Decoding.MusicDecoderRegistry registry)
 WindEngine.Audio.Tracker.TrackerMusicDecoder :: static WindEngine.Audio.Decoding.MusicPlayback CreatePlayback(WindEngine.Audio.Tracker.Decoder.Mo3Module module, System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
 WindEngine.Audio.Tracker.TrackerMusicDecoder :: virtual newslot final System.String get_Format()
-WindEngine.Audio.Tracker.TrackerMusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data, System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
-WindEngine.Audio.Tracker.TrackerMusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000], System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
+WindEngine.Audio.Tracker.TrackerMusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder [Nullable:0100000000] [NullableContext:0100010000]

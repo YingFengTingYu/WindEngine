@@ -34,7 +34,7 @@ public interface IWebGPUComputeHost
 public sealed partial class WebGPUGraphicsDriver
 {
     private readonly WebGPUComputeDevice? computeDevice;
-    public ComputeDevice ComputeDevice => disposed ? null! : computeDevice!;
+    public ComputeDevice? ComputeDevice => disposed ? null : computeDevice;
 
     private sealed class WebGPUComputeDevice(WebGPUGraphicsDriver driver, IWebGPUComputeHost host)
         : ComputeDevice(driver, "webgpu", "wgsl", 100, GetLimits(host))

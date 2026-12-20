@@ -9,7 +9,7 @@ public sealed partial class WebGLGraphicsDriver : IDynamicMeshDevice, ISkinnedMe
     private readonly BrowserMeshStore meshStore;
     private int? maxInstances;
     public int MaxInstancesPerDraw => maxInstances ??= Math.Max(1, host.GetMaxMeshInstances());
-    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
         while (!worlds.IsEmpty)
@@ -58,13 +58,13 @@ public sealed partial class WebGLGraphicsDriver : IDynamicMeshDevice, ISkinnedMe
         host.ClearMeshDepth(target.Id, target.Width, target.Height, depth);
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
         DrawMeshCore(meshStore.GetId(mesh), default, worldViewProjection, texture, tint, alphaCutoff);
     }
 
-    public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
         DrawMeshCore(meshStore.GetSkinnedId(mesh, palette), palette, worldViewProjection, texture, tint, alphaCutoff);

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <Import Project="../../../build/WP7.props" />
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <Description>WindEngine XNA 4 Reach graphics driver and converted WindEngine runtime for Windows Phone 7.1.</Description>
         <ILBackportTarget>wp7</ILBackportTarget>
         <ILBackportProfile>../../WindEngine/Compatibility/WP7/Core.wp7.json</ILBackportProfile>

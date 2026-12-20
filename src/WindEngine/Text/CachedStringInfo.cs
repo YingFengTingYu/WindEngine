@@ -7,7 +7,7 @@ namespace WindEngine.Text
         public readonly string[] Strings;
         public readonly Vector2[] StringDimensions;
         /// <summary>The positioned layout returned by TrueTypeFont.GetWordWrappedSubStrings.</summary>
-        public TextLayout Layout { get; }
+        public TextLayout? Layout { get; }
 
         internal CachedStringInfo(TextLayout layout)
         {

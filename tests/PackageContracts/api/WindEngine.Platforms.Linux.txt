@@ -16,7 +16,7 @@ WindEngine.Platforms.Linux.LinuxDisplay :: System.Void modreq(System.Runtime.Com
 WindEngine.Platforms.Linux.LinuxDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Modes(System.Collections.Generic.IReadOnlyList`1<WindEngine.Platforms.Linux.LinuxDisplayMode> value)
 WindEngine.Platforms.Linux.LinuxDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_X(System.Nullable`1<System.Int32> value)
 WindEngine.Platforms.Linux.LinuxDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Y(System.Nullable`1<System.Int32> value)
-WindEngine.Platforms.Linux.LinuxDisplay :: WindEngine.Platforms.Linux.LinuxDisplay <Clone>$() [NullableContext:0100010000]
+WindEngine.Platforms.Linux.LinuxDisplay :: WindEngine.Platforms.Linux.LinuxDisplay <Clone>$()
 WindEngine.Platforms.Linux.LinuxDisplay :: WindEngine.Platforms.Linux.LinuxDisplayMode get_CurrentMode()
 WindEngine.Platforms.Linux.LinuxDisplay :: property System.Collections.Generic.IReadOnlyList`1<WindEngine.Platforms.Linux.LinuxDisplayMode> Modes
 WindEngine.Platforms.Linux.LinuxDisplay :: property System.Nullable`1<System.Boolean> IsPrimary
@@ -29,9 +29,9 @@ WindEngine.Platforms.Linux.LinuxDisplay :: static System.Boolean op_Equality(Win
 WindEngine.Platforms.Linux.LinuxDisplay :: static System.Boolean op_Inequality(WindEngine.Platforms.Linux.LinuxDisplay left, WindEngine.Platforms.Linux.LinuxDisplay right) [NullableContext:0100020000]
 WindEngine.Platforms.Linux.LinuxDisplay :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Platforms.Linux.LinuxDisplay :: virtual System.Int32 GetHashCode()
-WindEngine.Platforms.Linux.LinuxDisplay :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Platforms.Linux.LinuxDisplay :: virtual System.String ToString()
 WindEngine.Platforms.Linux.LinuxDisplay :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Linux.LinuxDisplay other) [NullableContext:0100020000]
-WindEngine.Platforms.Linux.LinuxDisplay sealed class : System.IEquatable`1<WindEngine.Platforms.Linux.LinuxDisplay>, System.Object
+WindEngine.Platforms.Linux.LinuxDisplay sealed class : System.IEquatable`1<WindEngine.Platforms.Linux.LinuxDisplay>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Linux.LinuxDisplayMode :: System.Int32 get_Height()
 WindEngine.Platforms.Linux.LinuxDisplayMode :: System.Int32 get_Width()
 WindEngine.Platforms.Linux.LinuxDisplayMode :: System.Nullable`1<System.Double> get_RefreshRate()
@@ -51,9 +51,9 @@ WindEngine.Platforms.Linux.LinuxDisplayMode :: virtual System.String ToString()
 WindEngine.Platforms.Linux.LinuxDisplayMode :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Linux.LinuxDisplayMode other)
 WindEngine.Platforms.Linux.LinuxDisplayMode sealed struct : System.IEquatable`1<WindEngine.Platforms.Linux.LinuxDisplayMode>, System.ValueType [IsReadOnly]
 WindEngine.Platforms.Linux.LinuxHost :: System.Collections.Generic.IReadOnlyList`1<WindEngine.Platforms.Linux.LinuxDisplay> GetDisplays()
-WindEngine.Platforms.Linux.LinuxHost :: System.Void .ctor(optional WindEngine.Platforms.Linux.LinuxWindowOptions options = null)
+WindEngine.Platforms.Linux.LinuxHost :: System.Void .ctor(optional WindEngine.Platforms.Linux.LinuxWindowOptions options = null) [NullableContext:0100020000]
 WindEngine.Platforms.Linux.LinuxHost :: System.Void Run(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp)
-WindEngine.Platforms.Linux.LinuxHost :: System.Void SetIcon(System.ReadOnlyMemory`1<System.Byte> image, System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Linux.LinuxHost :: System.Void SetIcon(System.ReadOnlyMemory`1<System.Byte> image, System.Int32 width, System.Int32 height) [NullableContext:0100000000]
 WindEngine.Platforms.Linux.LinuxHost :: WindEngine.App.FramePacingOptions get_FramePacing()
 WindEngine.Platforms.Linux.LinuxHost :: WindEngine.Graphics.Rendering.GraphicsBackend get_ActiveGraphicsBackend()
 WindEngine.Platforms.Linux.LinuxHost :: property System.Boolean CanToggleFullScreen
@@ -80,8 +80,8 @@ WindEngine.Platforms.Linux.LinuxHost :: virtual newslot final System.Void Invoke
 WindEngine.Platforms.Linux.LinuxHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
 WindEngine.Platforms.Linux.LinuxHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
 WindEngine.Platforms.Linux.LinuxHost :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.Platforms.Linux.LinuxHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
-WindEngine.Platforms.Linux.LinuxHost sealed class : System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Linux.LinuxHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.Linux.LinuxHost sealed class : System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Boolean get_AllowGles2Fallback()
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Boolean get_EnableAudio()
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Boolean get_EnableMicrophone()
@@ -89,14 +89,14 @@ WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Boolean get_StartFullScr
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Boolean get_VerticalSync()
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Int32 get_Height()
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Int32 get_Width()
-WindEngine.Platforms.Linux.LinuxWindowOptions :: System.String get_ApplicationId()
+WindEngine.Platforms.Linux.LinuxWindowOptions :: System.String get_ApplicationId() [NullableContext:0100010000]
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.String get_CacheRoot()
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.String get_StartupDisplayName()
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.String get_StorageDirectory()
-WindEngine.Platforms.Linux.LinuxWindowOptions :: System.String get_Title()
+WindEngine.Platforms.Linux.LinuxWindowOptions :: System.String get_Title() [NullableContext:0100010000]
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void .ctor()
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowGles2Fallback(System.Boolean value)
-WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ApplicationId(System.String value)
+WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ApplicationId(System.String value) [NullableContext:0100010000]
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value)
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
@@ -107,7 +107,7 @@ WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runti
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartFullScreen(System.Boolean value)
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartupDisplayName(System.String value)
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
-WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
+WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value) [NullableContext:0100010000]
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_VerticalSync(System.Boolean value)
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
 WindEngine.Platforms.Linux.LinuxWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_WindowSystem(WindEngine.Platforms.Linux.LinuxWindowSystem value)
@@ -123,22 +123,22 @@ WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.Boolean StartFu
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.Boolean VerticalSync
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.Int32 Height
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.Int32 Width
-WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.String ApplicationId
+WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.String ApplicationId [Nullable:0100010000]
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.String CacheRoot
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.String StartupDisplayName
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.String StorageDirectory
-WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.String Title
+WindEngine.Platforms.Linux.LinuxWindowOptions :: property System.String Title [Nullable:0100010000]
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property WindEngine.App.FramePacingOptions FramePacing
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property WindEngine.Audio.Decoding.MusicDecoderRegistry MusicDecoders
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend Backend
 WindEngine.Platforms.Linux.LinuxWindowOptions :: property WindEngine.Platforms.Linux.LinuxWindowSystem WindowSystem
-WindEngine.Platforms.Linux.LinuxWindowOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Linux.LinuxWindowOptions left, WindEngine.Platforms.Linux.LinuxWindowOptions right) [NullableContext:0100020000]
-WindEngine.Platforms.Linux.LinuxWindowOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Linux.LinuxWindowOptions left, WindEngine.Platforms.Linux.LinuxWindowOptions right) [NullableContext:0100020000]
-WindEngine.Platforms.Linux.LinuxWindowOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Linux.LinuxWindowOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Linux.LinuxWindowOptions left, WindEngine.Platforms.Linux.LinuxWindowOptions right)
+WindEngine.Platforms.Linux.LinuxWindowOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Linux.LinuxWindowOptions left, WindEngine.Platforms.Linux.LinuxWindowOptions right)
+WindEngine.Platforms.Linux.LinuxWindowOptions :: virtual System.Boolean Equals(System.Object obj)
 WindEngine.Platforms.Linux.LinuxWindowOptions :: virtual System.Int32 GetHashCode()
 WindEngine.Platforms.Linux.LinuxWindowOptions :: virtual System.String ToString() [NullableContext:0100010000]
-WindEngine.Platforms.Linux.LinuxWindowOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Linux.LinuxWindowOptions other) [NullableContext:0100020000]
-WindEngine.Platforms.Linux.LinuxWindowOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Linux.LinuxWindowOptions>, System.Object
+WindEngine.Platforms.Linux.LinuxWindowOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Linux.LinuxWindowOptions other)
+WindEngine.Platforms.Linux.LinuxWindowOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Linux.LinuxWindowOptions>, System.Object [Nullable:0100000000] [NullableContext:0100020000]
 WindEngine.Platforms.Linux.LinuxWindowSystem :: System.Int32 value__
 WindEngine.Platforms.Linux.LinuxWindowSystem :: static const WindEngine.Platforms.Linux.LinuxWindowSystem Wayland = 1
 WindEngine.Platforms.Linux.LinuxWindowSystem :: static const WindEngine.Platforms.Linux.LinuxWindowSystem X11 = 0

@@ -26,16 +26,16 @@ public sealed class UiInputRouter
     }
 
     public UiNode RootNode { get; }
-    public UiNode FocusedNode => focus.FocusedNode;
-    public UiNode HoveredNode => captures.HoveredNode;
+    public UiNode? FocusedNode => focus.FocusedNode;
+    public UiNode? HoveredNode => captures.HoveredNode;
     public bool FocusVisible => focus.FocusVisible;
     public int CapturedPointerCount => captures.Count + (drag.HasPointer ? 1 : 0);
     public double ToolTipDelaySeconds { get => popups.ToolTipDelaySeconds; set => popups.ToolTipDelaySeconds = value; }
     public double LongPressSeconds { get => popups.LongPressSeconds; set => popups.LongPressSeconds = value; }
 
-    public bool CanFocus(UiNode node) => focus.CanFocus(node);
-    public void SetFocus(UiNode node) => focus.SetFocus(node);
-    public void SetFocus(UiNode node, bool bringIntoView) => focus.SetFocus(node, bringIntoView);
+    public bool CanFocus(UiNode? node) => focus.CanFocus(node);
+    public void SetFocus(UiNode? node) => focus.SetFocus(node);
+    public void SetFocus(UiNode? node, bool bringIntoView) => focus.SetFocus(node, bringIntoView);
     public void SetFocusVisible(bool visible) => focus.SetFocusVisible(visible);
     public bool FocusDefault() => focus.FocusDefault();
     public bool FocusDefault(UiNode scope) => focus.FocusDefault(scope);
@@ -47,7 +47,7 @@ public sealed class UiInputRouter
     internal Func<UiNode> PageProvider { get; set; }
     internal UiNode Page => PageProvider == null ? RootNode : PageProvider();
     internal UiNode Modal => UiInputScope.FindModal(Page);
-    public UiNode ActiveScope => focus.ActiveScope;
+    public UiNode? ActiveScope => focus.ActiveScope;
     internal UiNode GetValidFocus()
     {
         var node = focus.GetValidFocus();
@@ -210,7 +210,7 @@ public sealed class UiInputRouter
 
     /// <summary>Routes from target up to and including scope (the active scope by default).
     /// Unlike HandleCommand this does not move focus or start a drag.</summary>
-    public bool RouteCommand(UiNode target, UiCommand command, UiNode scope = null)
+    public bool RouteCommand(UiNode target, UiCommand command, UiNode? scope = null)
     {
         scope ??= ActiveScope;
         return CanDispatchTo(scope) && UiInputScope.IsReachable(scope, target) &&
@@ -220,7 +220,7 @@ public sealed class UiInputRouter
     public bool HandleCommand(UiCommand command) => HandleCommand(command, null);
 
     /// <summary>Restricts both command bubbling and navigation to a reachable part of the active scope.</summary>
-    public bool HandleCommand(UiCommand command, UiNode navigationScope)
+    public bool HandleCommand(UiCommand command, UiNode? navigationScope)
     {
         if (IsActiveRoot?.Invoke() == false) return false;
         var target = GetValidFocus();

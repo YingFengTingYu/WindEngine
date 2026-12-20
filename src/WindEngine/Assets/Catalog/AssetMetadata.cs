@@ -9,7 +9,22 @@ namespace WindEngine.Assets.Catalog;
 // a nonnegative token refers to an earlier string in the same document.
 public static class AssetMetadata
 {
-    private const int MaxBytes = 64 * 1024 * 1024;
+    internal const int MaxBytes = 64 * 1024 * 1024;
+    internal const int CacheHeaderSize = 8 + 32;
+    internal static ReadOnlySpan<byte> CacheSignature => "WindCch1"u8;
+
+    internal static int CatalogOffset(ReadOnlySpan<byte> bytes)
+    {
+        if (!bytes.StartsWith(CacheSignature))
+        {
+            if (bytes.Length > MaxBytes) throw new InvalidDataException("Invalid asset catalog size.");
+            return 0;
+        }
+        if (bytes.Length <= CacheHeaderSize || !bytes[8..CacheHeaderSize].SequenceEqual(BclCompat.HashData(bytes[CacheHeaderSize..])))
+            throw new InvalidDataException("Cached catalog checksum failed.");
+        return CacheHeaderSize;
+    }
+
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
     internal static string FormatHash(ReadOnlySpan<byte> digest)
@@ -44,9 +59,9 @@ public static class AssetMetadata
             Write(~bytes.Length);
             Write(bytes);
         }
-        internal void Names(string[] names)
+        internal void Names(IReadOnlyList<string> names)
         {
-            Write(names.Length);
+            Write(names.Count);
             foreach (string name in names) Text(name);
         }
         internal void Hash(string hash) => Write(BclCompat.FromHexString(hash));
@@ -55,7 +70,7 @@ public static class AssetMetadata
             Write(info != null);
             if (info == null) return;
             Text(info.Encoding); Text(info.Alpha); Text(info.ColorSpace);
-            Write(info.Mips.Length);
+            Write(info.Mips.Count);
             foreach (var m in info.Mips)
             {
                 Write(m.Width); Write(m.Height); Write(m.Offset); Write(m.Length); Write(m.RowPitch);
@@ -114,10 +129,10 @@ public static class AssetMetadata
     {
         using var w = new Writer();
         w.Write("WindCat4"u8); w.Write(catalog.Version); w.Text(catalog.Package); w.Names(catalog.Startup);
-        w.Write(catalog.Bundles.Length);
+        w.Write(catalog.Bundles.Count);
         foreach (var b in catalog.Bundles) { w.Text(b.Name); w.Hash(b.Hash); w.Write(b.Length); w.Names(b.Dependencies); }
         // Keep addresses together; texture details follow in the same order for cache planning.
-        w.Write(catalog.Resources.Length);
+        w.Write(catalog.Resources.Count);
         foreach (var r in catalog.Resources) { w.Text(r.Id); w.Text(r.Bundle); w.Names(r.Dependencies); }
         foreach (var r in catalog.Resources)
         {
@@ -137,12 +152,13 @@ public static class AssetMetadata
     public static AssetCatalog ReadCatalog(Stream input)
     {
         long length = input.Length - input.Position;
-        if (length < 1 || length > MaxBytes) throw new InvalidDataException("Invalid catalog size.");
+        if (length < 1 || length > MaxBytes + CacheHeaderSize) throw new InvalidDataException("Invalid catalog size.");
         byte[] bytes = System.Buffers.ArrayPool<byte>.Shared.Rent((int)length);
         try
         {
             var data = bytes.AsSpan(0, (int)length);
             input.ReadExactly(data);
+            data = data[CatalogOffset(data)..];
             if (!data.StartsWith("WindCat4"u8)) throw new InvalidDataException("Invalid asset catalog signature.");
             var r = new Reader(data[8..]);
             int version = r.Int(); string package = r.Text(); var startup = r.Names();

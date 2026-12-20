@@ -46,7 +46,7 @@ using Game.Core;
 using WindEngine.Platforms.visionOS;
 
 using var host = new VisionOSHost(services => new GameApp(services),
-    new VisionOSHostOptions(Width: 960, Height: 540, EnableAudio: true, MaxFramesPerSecond: 60));
+    new VisionOSHostOptions { Width = 960, Height = 540, EnableAudio = true, MaxFramesPerSecond = 60 });
 return host.Run();
 ```
 

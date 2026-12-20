@@ -44,7 +44,7 @@ internal static class TextureConverter
         if (info.Encoding is "uastc" or "etc1s")
         {
             var layout = BasisContainer.Describe(source);
-            if (layout.Encoding != info.Encoding || !layout.Mips.AsSpan().SequenceEqual(info.Mips))
+            if (layout.Encoding != info.Encoding || !layout.Mips.SequenceEqual(info.Mips))
                 throw new InvalidDataException("Basis payload differs from bundle layout.");
             BasisTranscoder.Transcode(source, info, BasisCapabilities.Parse(plan.CacheEncoding), plan.StorageLevels, output);
             return;

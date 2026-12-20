@@ -158,14 +158,14 @@ namespace WindEngine.ResourcePacks
                 foreach (var r in records)
                 {
                     if (r.Id.StartsWith("__windAtlasPage", StringComparison.Ordinal) && r.Type == "wind.image" &&
-                                    r.Version == 1 && r.Group == "pages" && r.Texture != null && r.Dependencies.Length == 0)
+                                    r.Version == 1 && r.Group == "pages" && r.Texture != null && r.Dependencies.Count == 0)
                     {
                         pages.Add(r.Id, r);
                     }
                 }
             }
 
-            if (records.Length != declared.Count + pages.Count || pages.Count > declared.Count)
+            if (records.Count != declared.Count + pages.Count || pages.Count > declared.Count)
             {
                 throw new InvalidDataException("Catalog does not match manifest.");
             }

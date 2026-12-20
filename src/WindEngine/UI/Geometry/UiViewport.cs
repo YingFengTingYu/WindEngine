@@ -40,7 +40,7 @@ namespace WindEngine.UI.Geometry
         internal static UiRect ToUiRect(FRect bounds) =>
             new((float)bounds.X, (float)bounds.Y, (float)bounds.Width, (float)bounds.Height);
 
-        public static bool TryGetCurrentScreenBounds(UiServices services, out UiRect bounds)
+        public static bool TryGetCurrentScreenBounds(UiServices? services, out UiRect bounds)
         {
             bounds = services == null ? UiRect.Empty : ToUiRect(services.Viewport.LogicalBounds);
             return bounds.Width > 0f && bounds.Height > 0f;

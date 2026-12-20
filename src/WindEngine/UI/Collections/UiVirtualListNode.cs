@@ -55,8 +55,8 @@ public sealed class UiVirtualListNode : UiScrollViewNode
             UpdateWindow();
         }
     }
-    public event Action<UiVirtualListNode, int> SelectionChanged;
-    public event Action<UiVirtualListNode, int> ItemActivated;
+    public event Action<UiVirtualListNode, int>? SelectionChanged;
+    public event Action<UiVirtualListNode, int>? ItemActivated;
 
     public void SetItems(int count, Action<UiButtonNode, int> bindRow)
     {

@@ -11,7 +11,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
         private readonly Action shutdown;
         public IGraphicsDriver Driver { get; }
 
-        public SwitchGraphicsBackend(IGraphicsDriver driver, Action present, Action shutdown = null)
+        public SwitchGraphicsBackend(IGraphicsDriver driver, Action present, Action? shutdown = null)
         {
             Driver = driver;
             this.present = present;

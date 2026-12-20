@@ -211,7 +211,7 @@ public readonly struct GraphicsCapabilities
             var plan = TextureUploadPlanner.PlanForDevice(driver as IAssetTextureDriver, texture, byteLength);
             var first = plan.UploadLevels[0];
             if (!QueryTexture(first.Width, first.Height).Available) return default;
-            var support = plan.UploadLevels.Length < texture.Mips.Length ? FeatureSupport.Limited :
+            var support = plan.UploadLevels.Length < texture.Mips.Count ? FeatureSupport.Limited :
                 plan.Native && plan.UploadEncoding == texture.Encoding ? FeatureSupport.Native : FeatureSupport.Emulated;
             return new(support, plan.UploadEncoding, plan.UploadLevels.Length);
         }

@@ -220,7 +220,7 @@ internal sealed class TizenTextInput(SynchronizationContext ui, Window window, F
         }, null);
         return result.Task;
     }
-    public async Task<string> TryGetClipboardTextAsync()
+    public async Task<string?> TryGetClipboardTextAsync()
     {
         var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         ui.Post(_ =>

@@ -12,9 +12,9 @@ namespace WindEngine.UI.Containers
         }
 
         public bool TrapFocus { get => Navigation.TrapFocus; set => Navigation.TrapFocus = value; }
-        public UiNode DefaultFocus { get => Navigation.DefaultFocus; set => Navigation.DefaultFocus = value; }
-        public Action<UiActionContext> BackRequested { get; set; }
-        public Action<UiActionContext> CancelRequested { get; set; }
+        public UiNode? DefaultFocus { get => Navigation.DefaultFocus; set => Navigation.DefaultFocus = value; }
+        public Action<UiActionContext>? BackRequested { get; set; }
+        public Action<UiActionContext>? CancelRequested { get; set; }
 
         protected internal override bool OnCommand(UiInputRouter inputRouter, UiCommand command)
         {

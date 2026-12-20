@@ -156,11 +156,11 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         gl.Clear(ClearBufferMask.DepthBufferBit);
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
     public int MaxInstancesPerDraw => RenderEffectApiVersion >= 300 ? Math.Max(1, MaxSkinJoints) : 1;
-    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         while (!worlds.IsEmpty)
         {
@@ -171,7 +171,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         }
     }
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff = 0f)
+        Image? texture, Vector4 tint, float alphaCutoff = 0f)
     {
         if (palette.IsEmpty) throw new ArgumentException("Expected a joint palette.", nameof(palette));
         DrawMeshCore(mesh, palette, worldViewProjection, texture, tint, alphaCutoff);

@@ -22,12 +22,12 @@ public partial class UiTextInputNode
     private TimeSpan blinkInterval;
     private double nextBlink;
     private bool caretHidden;
-    private Func<string, string> validator;
+    private Func<string, string?>? validator;
     private Color errorColor = new(230, 80, 80, 255);
 
-    public event Action<UiTextInputNode> SelectionChanged;
-    public event Action<UiTextInputNode> CaretChanged;
-    public event Action<UiTextInputNode, TextRejection> TextRejected;
+    public event Action<UiTextInputNode>? SelectionChanged;
+    public event Action<UiTextInputNode>? CaretChanged;
+    public event Action<UiTextInputNode, TextRejection>? TextRejected;
 
     /// <summary>Allow navigation and copying without opening the keyboard. Text can still be set by the application.</summary>
     public bool IsReadOnly
@@ -85,7 +85,7 @@ public partial class UiTextInputNode
     internal void ReportRejectedLineBreak() => TextRejected?.Invoke(this, TextRejection.LineBreak);
 
     /// <summary>Accept or reject the entire proposed document after normalization. Never sees preedit.</summary>
-    public Predicate<string> InputFilter
+    public Predicate<string>? InputFilter
     {
         get => editor.InputFilter;
         set
@@ -97,13 +97,13 @@ public partial class UiTextInputNode
     }
 
     /// <summary>Return an error message for an invalid draft, or null. Invalid drafts remain editable.</summary>
-    public Func<string, string> Validator
+    public Func<string, string?>? Validator
     {
         get => validator;
         set { validator = value; Validate(); }
     }
 
-    public string ValidationError { get; private set; }
+    public string? ValidationError { get; private set; }
     public bool HasError => !string.IsNullOrEmpty(ValidationError);
     public Color ErrorColor { get => errorColor; set { errorColor = value; InvalidateVisual(); } }
 
@@ -233,8 +233,8 @@ public partial class UiTextInputNode
         nextBlink = now + blinkInterval.TotalSeconds;
     }
 
-    public Image PrefixIcon { get => prefixIcon; set { prefixIcon = value; LayoutChanged(); } }
-    public Image SuffixIcon { get => suffixIcon; set { suffixIcon = value; LayoutChanged(); } }
+    public Image? PrefixIcon { get => prefixIcon; set { prefixIcon = value; LayoutChanged(); } }
+    public Image? SuffixIcon { get => suffixIcon; set { suffixIcon = value; LayoutChanged(); } }
     public bool ClearButtonEnabled { get => clearButton; set { clearButton = value; LayoutChanged(); } }
 
     private void LayoutChanged()

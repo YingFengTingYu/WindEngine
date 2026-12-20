@@ -11,7 +11,7 @@ public sealed class UiSearchComboBoxNode : UiComboBoxNode
 {
     public string SearchPlaceholder { get; set; } = "Search";
     public string NoResultsText { get; set; } = "No results";
-    public Func<string, string, bool> Matches { get; set; }
+    public Func<string, string, bool>? Matches { get; set; }
 
     protected override UiNode CreatePopup(out UiSize size)
     {

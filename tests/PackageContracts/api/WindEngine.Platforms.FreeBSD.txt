@@ -1,9 +1,9 @@
 # WindEngine.Platforms.FreeBSD
 
 # WindEngine.Platforms.FreeBSD.dll [lib/net10.0, lib/netstandard2.1]
-WindEngine.Platforms.FreeBSD.FreeBSDHost :: System.Void .ctor(optional WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions options = null)
+WindEngine.Platforms.FreeBSD.FreeBSDHost :: System.Void .ctor(optional WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions options = null) [NullableContext:0100020000]
 WindEngine.Platforms.FreeBSD.FreeBSDHost :: System.Void Run(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp)
-WindEngine.Platforms.FreeBSD.FreeBSDHost :: System.Void SetIcon(System.ReadOnlyMemory`1<System.Byte> image, System.Int32 width, System.Int32 height)
+WindEngine.Platforms.FreeBSD.FreeBSDHost :: System.Void SetIcon(System.ReadOnlyMemory`1<System.Byte> image, System.Int32 width, System.Int32 height) [NullableContext:0100000000]
 WindEngine.Platforms.FreeBSD.FreeBSDHost :: WindEngine.App.FramePacingOptions get_FramePacing()
 WindEngine.Platforms.FreeBSD.FreeBSDHost :: WindEngine.Graphics.Rendering.GraphicsBackend get_ActiveGraphicsBackend()
 WindEngine.Platforms.FreeBSD.FreeBSDHost :: property System.Boolean CanToggleFullScreen
@@ -30,8 +30,8 @@ WindEngine.Platforms.FreeBSD.FreeBSDHost :: virtual newslot final System.Void In
 WindEngine.Platforms.FreeBSD.FreeBSDHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
 WindEngine.Platforms.FreeBSD.FreeBSDHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
 WindEngine.Platforms.FreeBSD.FreeBSDHost :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.Platforms.FreeBSD.FreeBSDHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
-WindEngine.Platforms.FreeBSD.FreeBSDHost sealed class : System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.FreeBSD.FreeBSDHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.FreeBSD.FreeBSDHost sealed class : System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Boolean get_AllowGles2Fallback()
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Boolean get_EnableAudio()
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Boolean get_EnableMicrophone()
@@ -39,13 +39,13 @@ WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Boolean get_StartFul
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Boolean get_VerticalSync()
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Int32 get_Height()
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Int32 get_Width()
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.String get_ApplicationId()
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.String get_ApplicationId() [NullableContext:0100010000]
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.String get_CacheRoot()
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.String get_StorageDirectory()
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.String get_Title()
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.String get_Title() [NullableContext:0100010000]
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void .ctor()
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowGles2Fallback(System.Boolean value)
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ApplicationId(System.String value)
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ApplicationId(System.String value) [NullableContext:0100010000]
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value)
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
@@ -55,7 +55,7 @@ WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.R
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MusicDecoders(WindEngine.Audio.Decoding.MusicDecoderRegistry value)
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartFullScreen(System.Boolean value)
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value) [NullableContext:0100010000]
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_VerticalSync(System.Boolean value)
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_WindowSystem(WindEngine.Platforms.FreeBSD.FreeBSDWindowSystem value)
@@ -71,21 +71,21 @@ WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.Boolean Sta
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.Boolean VerticalSync
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.Int32 Height
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.Int32 Width
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.String ApplicationId
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.String ApplicationId [Nullable:0100010000]
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.String CacheRoot
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.String StorageDirectory
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.String Title
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property System.String Title [Nullable:0100010000]
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property WindEngine.App.FramePacingOptions FramePacing
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property WindEngine.Audio.Decoding.MusicDecoderRegistry MusicDecoders
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend Backend
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: property WindEngine.Platforms.FreeBSD.FreeBSDWindowSystem WindowSystem
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: static System.Boolean op_Equality(WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions left, WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions right) [NullableContext:0100020000]
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions left, WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions right) [NullableContext:0100020000]
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: static System.Boolean op_Equality(WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions left, WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions right)
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions left, WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions right)
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: virtual System.Boolean Equals(System.Object obj)
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: virtual System.Int32 GetHashCode()
 WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: virtual System.String ToString() [NullableContext:0100010000]
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions other) [NullableContext:0100020000]
-WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions sealed class : System.IEquatable`1<WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions>, System.Object
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions other)
+WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions sealed class : System.IEquatable`1<WindEngine.Platforms.FreeBSD.FreeBSDWindowOptions>, System.Object [Nullable:0100000000] [NullableContext:0100020000]
 WindEngine.Platforms.FreeBSD.FreeBSDWindowSystem :: System.Int32 value__
 WindEngine.Platforms.FreeBSD.FreeBSDWindowSystem :: static const WindEngine.Platforms.FreeBSD.FreeBSDWindowSystem Wayland = 1
 WindEngine.Platforms.FreeBSD.FreeBSDWindowSystem :: static const WindEngine.Platforms.FreeBSD.FreeBSDWindowSystem X11 = 0

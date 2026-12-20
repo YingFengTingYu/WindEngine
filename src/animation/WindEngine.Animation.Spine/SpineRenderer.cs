@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
@@ -74,7 +75,7 @@ namespace WindEngine.Animation.Spine
         }
 
         public UnsupportedSpineFeatureBehavior UnsupportedFeatureBehavior { get; set; } = UnsupportedSpineFeatureBehavior.WarnAndSkip;
-        public Action<string> WarningSink { get; set; } = message => System.Diagnostics.Trace.TraceWarning(message);
+        public Action<string>? WarningSink { get; set; } = message => System.Diagnostics.Trace.TraceWarning(message);
 
         public void Draw(DrawingContext graphics, Skeleton skeleton)
         {

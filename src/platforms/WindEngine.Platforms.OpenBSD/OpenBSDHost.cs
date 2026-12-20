@@ -12,23 +12,23 @@ public sealed record OpenBSDWindowOptions
 {
     public string Title { get; init; } = "WindEngine";
     public string ApplicationId { get; init; } = "windengine";
-    public string StorageDirectory { get; init; }
-    public string CacheRoot { get; init; }
+    public string? StorageDirectory { get; init; }
+    public string? CacheRoot { get; init; }
     public int Width { get; init; } = 1280;
     public int Height { get; init; } = 720;
     public bool VerticalSync { get; init; } = true;
     /// <summary>Explicit presentation policy. If omitted, VerticalSync uses the legacy option.</summary>
-    public FramePacingOptions FramePacing { get; init; }
+    public FramePacingOptions? FramePacing { get; init; }
     public GraphicsBackend Backend { get; init; } = GraphicsBackend.Auto;
     public bool StartFullScreen { get; init; }
-    public string StartupDisplayName { get; init; }
+    public string? StartupDisplayName { get; init; }
     public bool EnableAudio { get; init; } = true;
     public bool EnableMicrophone { get; init; } = true;
-    public MusicDecoderRegistry MusicDecoders { get; init; }
+    public MusicDecoderRegistry? MusicDecoders { get; init; }
 }
 
 /// <summary>Single-window native OpenBSD desktop host. Owns the native window, graphics presentation and engine loop on the calling thread.</summary>
-public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = null) : IGraphicsDriverHost
+public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions? options = null) : IGraphicsDriverHost
 {
     private readonly OpenBSDWindowOptions options = options ?? new();
     private readonly X11Input input = new();

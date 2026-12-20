@@ -164,7 +164,7 @@ internal sealed class AssetBundleBuilder : IDisposable
             }
             finally { File.Delete(temp); }
         }
-        AssetCatalog catalog = new(1, package, startup, bundles.ToArray(), resources.Values.Select(r => r with { BlobBundle = blobs[r.Blob].Bundle, Location = locations[r.Blob] }).ToArray());
+        AssetCatalog catalog = new(1, package, startup, bundles, resources.Values.Select(r => r with { BlobBundle = blobs[r.Blob].Bundle, Location = locations[r.Blob] }).ToArray());
         BuildFiles.WriteAtomically(path + ".files", Encoding.UTF8.GetBytes(string.Join("\n", bundles.Select(b => b.Hash + ".bundle").Distinct(StringComparer.Ordinal)) + "\n"));
         BuildFiles.WriteAtomically(path, AssetMetadata.WriteCatalog(catalog));
     }

@@ -7,11 +7,11 @@ namespace WindEngine.UI.Styling;
 /// <summary>Fonts and colors used by the engine's Markdown reader. Fonts and images remain owned by the caller.</summary>
 public sealed record UiMarkdownStyle
 {
-    public Font Font { get; init; }
-    public Font HeadingFont { get; init; }
-    public Font StrongFont { get; init; }
-    public Font EmphasisFont { get; init; }
-    public Font CodeFont { get; init; }
+    public Font? Font { get; init; }
+    public Font? HeadingFont { get; init; }
+    public Font? StrongFont { get; init; }
+    public Font? EmphasisFont { get; init; }
+    public Font? CodeFont { get; init; }
     public Color TextColor { get; init; } = Color.White;
     public Color EmphasisColor { get; init; } = new(226, 210, 174);
     public Color LinkColor { get; init; } = new(112, 191, 255);

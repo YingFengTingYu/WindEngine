@@ -10,7 +10,7 @@ namespace WindEngine.Hosts.SDL3.Platform
 {
     internal sealed class SdlFileDialogs(SdlHost host, Func<Application> app)
     {
-        internal async Task<PickedFile> PickAsync()
+        internal async Task<PickedFile?> PickAsync()
         {
             string path;
             try { path = await ShowAsync(null); }

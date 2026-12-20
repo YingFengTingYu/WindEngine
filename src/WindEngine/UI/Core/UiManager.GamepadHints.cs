@@ -14,7 +14,7 @@ namespace WindEngine.UI.Core
 
         /// <summary>Draw host-specific hints using the same input source, glyphs and visibility as node hints.</summary>
         public void DrawGamepadHintStrip(DrawingContext graphics, IReadOnlyList<GamepadHint> hints, Rect area,
-            IReadOnlyList<Rect> occupied = null)
+            IReadOnlyList<Rect>? occupied = null)
         {
             if (GamepadHintsVisible)
             {

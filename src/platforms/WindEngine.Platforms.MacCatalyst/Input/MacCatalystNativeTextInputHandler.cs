@@ -26,17 +26,17 @@ namespace WindEngine.Platforms.MacCatalyst.Input
         public int VirtualKeyboardHeight => Enabled && gameView != null && !keyboardFrame.IsEmpty
             ? GetKeyboardOverlapInDrawablePixels(gameView, keyboardFrame) : 0;
 
-        public event EventHandler<TextInputReceivedEventArgs> TextInput = delegate
+        public event EventHandler<TextInputReceivedEventArgs>? TextInput = delegate
         {
         };
-        public event EventHandler<TextCompositionEventArgs> TextComposition = delegate
+        public event EventHandler<TextCompositionEventArgs>? TextComposition = delegate
         {
         };
-        public event EventHandler<TextInputEditEventArgs> TextEdit = delegate
+        public event EventHandler<TextInputEditEventArgs>? TextEdit = delegate
         {
         };
         public string GetClipboardText() => AppleClipboard.Read();
-        public Task<string> TryGetClipboardTextAsync() => AppleClipboard.ReadAsync();
+        public Task<string?> TryGetClipboardTextAsync() => AppleClipboard.ReadAsync();
         public void SetClipboardText(string text) => _ = AppleClipboard.WriteAsync(text);
         public Task<bool> TrySetClipboardTextAsync(string text) => AppleClipboard.WriteAsync(text);
 

@@ -14,7 +14,7 @@ public sealed unsafe partial class GxmGraphicsDriver : IAssetTextureDriver
 {
     /// <summary>Query on the render thread, optionally filtering by the uploaded encoding.
     /// Excludes scanout, render targets, writable images and CPU-side caches.</summary>
-    public GxmAssetTextureMemory GetAssetTextureMemory(string encoding = null)
+    public GxmAssetTextureMemory GetAssetTextureMemory(string? encoding = null)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (encoding != null) encoding = TextureFormatInfo.CanonicalName(encoding);

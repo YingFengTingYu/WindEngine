@@ -47,7 +47,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
         public bool IsFullScreen => true;
         public bool IsRenderThread => this.loop.CheckAccess();
 
-        public SwitchHost(Func<AppHostServices, Application> createApp, SwitchHostOptions options, SwitchGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public SwitchHost(Func<AppHostServices, Application> createApp, SwitchHostOptions options, SwitchGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             ArgumentNullException.ThrowIfNull(createApp);
             Options = options ?? throw new ArgumentNullException(nameof(options));

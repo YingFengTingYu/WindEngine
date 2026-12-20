@@ -1,8 +1,15 @@
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.macOS
 {
-    public sealed record MacOSHostOptions(string Title = "WindEngine", int Width = 960, int Height = 540, GraphicsBackend Backend = GraphicsBackend.Auto, bool EnableAudio = true, int MaxFramesPerSecond = 60)
+    public sealed record MacOSHostOptions
     {
+        public string Title { get; init; } = "WindEngine";
+        public int Width { get; init; } = 960;
+        public int Height { get; init; } = 540;
+        public GraphicsBackend Backend { get; init; } = GraphicsBackend.Auto;
+        public bool EnableAudio { get; init; } = true;
+        public int MaxFramesPerSecond { get; init; } = 60;
+
         /// <summary>Start in fullscreen instead of the default windowed mode.</summary>
         public bool StartFullScreen { get; init; }
 

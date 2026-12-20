@@ -27,7 +27,7 @@ internal sealed class AndroidInteraction(EngineActivity activity)
         document = null;
     }
 
-    private async Task<PickedFile> PickAsync()
+    private async Task<PickedFile?> PickAsync()
     {
         Uri uri = await ChooseAsync(null).ConfigureAwait(false);
         if (uri == null) return null;

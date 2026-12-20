@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <TargetFramework>net11.0</TargetFramework>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <!-- compile.ps1 is invoked by the optional shader target, never during NuGet installation. -->

@@ -195,8 +195,8 @@ namespace WindEngine.Graphics.Xna
         }
 
         public RenderDevice RenderDevice { get; }
-        public RenderContext Context => RenderDevice.Context;
-        public ComputeDevice ComputeDevice => null;
+        public RenderContext? Context => RenderDevice.Context;
+        public ComputeDevice? ComputeDevice => null;
         protected internal override bool IsDisposed => disposed;
 
         GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)

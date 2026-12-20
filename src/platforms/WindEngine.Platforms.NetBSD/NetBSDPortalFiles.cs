@@ -14,7 +14,7 @@ internal static partial class NetBSDPortalFiles
     private const string RequestInterface = "org.freedesktop.portal.Request";
     private const string Gio = "/usr/pkg/lib/libgio-2.0.so.0", GLib = "/usr/pkg/lib/libglib-2.0.so.0";
 
-    internal static async Task<PickedFile> PickAsync(string parent, CancellationToken cancellation)
+    internal static async Task<PickedFile?> PickAsync(string parent, CancellationToken cancellation)
     {
         string path = await Task.Run(() => Choose(parent, null, cancellation)).ConfigureAwait(false);
         return path == null ? null : new(Path.GetFileName(path),

@@ -29,7 +29,7 @@ namespace WindEngine.Graphics.Deko3d
         public int MaxAssetTextureWidth => 16384;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 8;
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private const int MaxVertices = 16384;
         private const int MaxQuadIndexVertices = 65532;

@@ -30,10 +30,10 @@ namespace WindEngine.Graphics.Rendering
         public ReadOnlyMemory<byte> Data { get; private set; }
         public string SourceFileName { get; private set; } = string.Empty;
         public string DataFormat { get; private set; } = string.Empty;
-        public WindFxDocument WindFx { get; private set; }
-        public string LastError { get; private set; }
+        public WindFxDocument? WindFx { get; private set; }
+        public string? LastError { get; private set; }
 
-        public bool LoadFromMemory(ReadOnlyMemory<byte> data, string sourceFileName = null, string dataFormat = "windfx")
+        public bool LoadFromMemory(ReadOnlyMemory<byte> data, string? sourceFileName = null, string dataFormat = "windfx")
         {
             BclCompat.ThrowIfDisposed(IsDisposed, this);
             if (!WindFxDocument.TryRead(data, out WindFxDocument document, out string error))
@@ -304,7 +304,7 @@ namespace WindEngine.Graphics.Rendering
         public abstract RenderDevice Device { get; }
         public abstract RenderEffectDefinition Definition { get; }
 
-        public virtual void SetTexture(string parameterName, Image image) => throw new NotSupportedException("This effect cannot bind textures.");
+        public virtual void SetTexture(string parameterName, Image? image) => throw new NotSupportedException("This effect cannot bind textures.");
         public abstract void SetParameter(string parameterName, ReadOnlySpan<float> values);
         public void SetFloat(string parameterName, float value)
         {
@@ -409,7 +409,7 @@ namespace WindEngine.Graphics.Rendering
         private int passCount;
         private int currentPass;
         private bool disposed;
-        public RenderEffectAutoState(DrawingContext graphics = null, RenderEffect effect = null, int defaultPassCount = 1)
+        public RenderEffectAutoState(DrawingContext? graphics = null, RenderEffect? effect = null, int defaultPassCount = 1)
         {
             Start(graphics, effect, defaultPassCount);
         }
@@ -420,7 +420,7 @@ namespace WindEngine.Graphics.Rendering
         public bool PassUsesVertexShader => this.effect?.PassUsesVertexShader(this.currentPass) == true;
         public bool PassUsesPixelShader => this.effect?.PassUsesPixelShader(this.currentPass) == true;
 
-        public void Reset(DrawingContext graphics = null, RenderEffect newEffect = null, int defaultPassCount = 1)
+        public void Reset(DrawingContext? graphics = null, RenderEffect? newEffect = null, int defaultPassCount = 1)
         {
             ThrowIfDisposed();
             Finish();
@@ -674,7 +674,7 @@ namespace WindEngine.Graphics.Rendering
         public override RenderDevice Device => this.device;
         public override RenderEffectDefinition Definition => this.definition;
 
-        public override void SetTexture(string parameterName, Image image)
+        public override void SetTexture(string parameterName, Image? image)
         {
             ThrowIfDisposed();
             BclCompat.ThrowIfNullOrWhiteSpace(parameterName);

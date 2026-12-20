@@ -132,10 +132,10 @@ namespace WindEngine.Graphics.SDLGPU
             SDL_EndGPURenderPass(BeginPass(depth: true, clearDepth: depth));
         }
 
-        public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+        public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
             => DrawGeometry(mesh, worldViewProjection, texture, tint, alphaCutoff, default, default);
 
-        public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture,
+        public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture,
             Vector4 tint, float alphaCutoff = 0)
         {
             while (!worlds.IsEmpty)
@@ -147,7 +147,7 @@ namespace WindEngine.Graphics.SDLGPU
         }
 
         public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-            Image texture, Vector4 tint, float alphaCutoff = 0)
+            Image? texture, Vector4 tint, float alphaCutoff = 0)
         {
             if (palette.IsEmpty)
             {

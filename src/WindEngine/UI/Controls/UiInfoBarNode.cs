@@ -41,7 +41,7 @@ namespace WindEngine.UI.Controls
 
         public UiButtonNode ActionButton { get; }
         public UiButtonNode DismissButton { get; }
-        public event Action<UiInfoBarNode> Dismissed;
+        public event Action<UiInfoBarNode>? Dismissed;
 
         public string Text
         {
@@ -53,7 +53,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Font Font
+        public Font? Font
         {
             get => message.Font;
             set => message.Font = ActionButton.Font = DismissButton.Font = value;

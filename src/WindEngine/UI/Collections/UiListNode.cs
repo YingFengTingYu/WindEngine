@@ -24,10 +24,10 @@ namespace WindEngine.UI.Collections
         public UiStackPanelNode ItemsPanel { get; }
         public IReadOnlyList<UiNode> Items => ItemsPanel.Children;
         public int SelectedIndex { get => this.selectedIndex; set => SelectIndex(value); }
-        public UiNode SelectedItem => this.selectedIndex >= 0 && this.selectedIndex < Items.Count ? Items[this.selectedIndex] : null;
+        public UiNode? SelectedItem => this.selectedIndex >= 0 && this.selectedIndex < Items.Count ? Items[this.selectedIndex] : null;
         public bool SelectOnFocus { get; set; } = true;
 
-        public event Action<UiListNode, int> SelectionChanged;
+        public event Action<UiListNode, int>? SelectionChanged;
         public T AddItem<T>(T item)
             where T : UiNode
         {

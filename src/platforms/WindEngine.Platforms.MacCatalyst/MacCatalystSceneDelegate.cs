@@ -8,7 +8,7 @@ namespace WindEngine.Platforms.MacCatalyst
     public sealed class MacCatalystSceneDelegate : UIWindowSceneDelegate
     {
         private MacCatalystAppDelegate owner;
-        public override UIWindow Window { get; set; }
+        public override UIWindow? Window { get; set; }
 
         public override void WillConnect(UIScene scene, UISceneSession session, UISceneConnectionOptions options)
         {

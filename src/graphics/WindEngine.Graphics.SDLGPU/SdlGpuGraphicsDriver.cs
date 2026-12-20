@@ -116,7 +116,7 @@ namespace WindEngine.Graphics.SDLGPU
 
         public string Name { get; }
         public RenderDevice RenderDevice => renderer;
-        public RenderContext Context => renderer.Context;
+        public RenderContext? Context => renderer.Context;
         public ComputeDevice ComputeDevice { get; }
         public int BackBufferWidth => host.BackBufferWidth;
         public int BackBufferHeight => host.BackBufferHeight;

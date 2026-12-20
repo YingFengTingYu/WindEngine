@@ -17,7 +17,7 @@ namespace WindEngine.Platforms.MacCatalyst
         protected virtual MacCatalystHostOptions HostOptions => new();
 
         protected virtual MacCatalystGraphicsDrivers CreateGraphicsDrivers() => MacCatalystGraphicsDrivers.CreateDefault();
-        protected virtual IRegistry CreateRegistry() => null;
+        protected virtual IRegistry? CreateRegistry() => null;
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
         public override bool FinishedLaunching(UIApplication application, NSDictionary launchOptions)
         {

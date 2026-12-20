@@ -405,6 +405,7 @@ Run("System language follows the host independently of game localization", HostF
 Run("Device locale selection belongs to project localization, not the editor", HostFeatureTests.ProjectLocaleSelection);
 Run("Public storage, buffer and view ownership contracts", PublicContractTests.Run);
 Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
+Run("Settings preserve damaged data and merge concurrent writers", GameStorageTests.RegistryRecovery);
 Run("System notifications replace pending deadlines and retain activation payloads", () => NotificationTests.Run().GetAwaiter().GetResult());
 Run("System dialogs serialize file requests and preserve exports on failure", () => SystemInteractionTests.RunAsync().GetAwaiter().GetResult());
 Run("Texture blocks match fixed RGBA bytes and reject invalid layouts", TextureDecoderTests.Run);
@@ -414,6 +415,8 @@ RunAssetLifetime();
 Run("Packed texture bytes stay little-endian across architectures", PackedTextureEndianTests.Run);
 Run("Application metadata preserves templates and escapes titles", AppMetadataTests.Run);
 Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);
+Run("Catalog snapshots never share editable builder data", AssetDeliveryTests.Snapshot);
+Run("Recover corrupt cached catalogs without mixing versions", () => AssetDeliveryTests.CatalogRecovery().GetAwaiter().GetResult());
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());
 Run("Independent bundles are deterministic, shared, lazy and content addressed", AssetBundleTests.RoundTrip);
 Run("Portable content views survive interrupted updates and concurrent reads", AssetStorageTests.Portable);

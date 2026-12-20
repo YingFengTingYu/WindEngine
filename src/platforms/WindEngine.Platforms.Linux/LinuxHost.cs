@@ -20,27 +20,27 @@ public sealed record LinuxWindowOptions
 {
     public string Title { get; init; } = "WindEngine";
     public string ApplicationId { get; init; } = "windengine";
-    public string StorageDirectory { get; init; }
-    public string CacheRoot { get; init; }
+    public string? StorageDirectory { get; init; }
+    public string? CacheRoot { get; init; }
     public int Width { get; init; } = 1280;
     public int Height { get; init; } = 720;
     public bool VerticalSync { get; init; } = true;
     /// <summary>Explicit presentation policy. If omitted, VerticalSync uses the legacy option.</summary>
-    public FramePacingOptions FramePacing { get; init; }
+    public FramePacingOptions? FramePacing { get; init; }
     /// <summary>Native window protocol. X11 remains the default, including under XWayland.</summary>
     public LinuxWindowSystem WindowSystem { get; init; }
     public GraphicsBackend Backend { get; init; } = GraphicsBackend.Auto;
     public bool StartFullScreen { get; init; }
     /// <summary>Optional session output name for startup fullscreen. A missing name uses the default output.</summary>
-    public string StartupDisplayName { get; init; }
+    public string? StartupDisplayName { get; init; }
     public bool AllowGles2Fallback { get; init; } = true;
     public bool EnableAudio { get; init; } = true;
     public bool EnableMicrophone { get; init; } = true;
-    public MusicDecoderRegistry MusicDecoders { get; init; }
+    public MusicDecoderRegistry? MusicDecoders { get; init; }
 }
 
 /// <summary>Single-window native Linux desktop host. Owns the native window, graphics presentation and engine loop on the calling thread.</summary>
-public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) : IGraphicsDriverHost
+public sealed unsafe partial class LinuxHost(LinuxWindowOptions? options = null) : IGraphicsDriverHost
 {
     private readonly LinuxWindowOptions options = options ?? new();
     private readonly X11Input input = new();

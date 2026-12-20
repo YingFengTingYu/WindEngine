@@ -9,7 +9,7 @@ namespace WindEngine.Platforms.Uwp
     public static partial class UwpEntryPoint
     {
         [MTAThread]
-        public static void Run(Func<AppHostServices, Application> createApp, UwpHostOptions options = null, UwpGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public static void Run(Func<AppHostServices, Application> createApp, UwpHostOptions? options = null, UwpGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             Marshal.ThrowExceptionForHR(RoInitialize(1));
             try

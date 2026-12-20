@@ -8,7 +8,7 @@ internal static class TextureUploadPlanner
     // Capability queries stay on the graphics owner. The resulting plan can run on a worker.
     internal static TexturePlan PlanForDevice(IAssetTextureDriver driver, AssetTextureInfo texture, int length)
     {
-        var mips = texture.Mips;
+        var mips = texture.Mips.ToArray();
         string source = texture.Encoding;
         bool basis = BasisCapabilities.IsBasis(source);
         TextureLayout.ValidateStorage(texture, length);
@@ -97,7 +97,7 @@ internal static class TextureUploadPlanner
             return driver.SupportsAssetTexture(target, source);
         int[] order = null;
         if (raw)
-            for (int i = 1; i < source.Length; i++)
+            for (int i = 1; i < source.Count; i++)
                 if (source[i].Offset < source[i-1].Offset) { order = TextureLayout.PhysicalOrder(source); break; }
         return driver.SupportsAssetTexture(target, TextureLayout.PackedLevels(target, source, out _, order));
     }

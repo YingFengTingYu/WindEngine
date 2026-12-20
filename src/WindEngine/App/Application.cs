@@ -93,7 +93,7 @@ public abstract class Application : IDisposable
 
     /// <summary>Selects a project language from the host UI preference using the project's registered tables and fallback policy.</summary>
     public bool SetLocalizationFromSystem(IReadOnlyDictionary<string, ResourceId[]> tablesByCulture,
-        LocalizationFallback fallback = null, System.Globalization.NumberFormatInfo numberFormat = null) =>
+        LocalizationFallback? fallback = null, System.Globalization.NumberFormatInfo? numberFormat = null) =>
         Localization.SetPreferredCulture([GetSystemLanguage()], tablesByCulture, fallback, numberFormat);
 
     public void Initialize()

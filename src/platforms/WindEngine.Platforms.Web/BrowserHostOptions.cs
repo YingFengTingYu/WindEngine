@@ -10,6 +10,6 @@ namespace WindEngine.Platforms.Web
         public GraphicsBackend GraphicsBackend { get; init; } = GraphicsBackend.WebGL;
         public bool EnableAudio { get; init; } = true;
         public bool EnableGravity { get; init; }
-        public Func<string> SystemLanguageProvider { get; init; }
+        public Func<string>? SystemLanguageProvider { get; init; }
     }
 }

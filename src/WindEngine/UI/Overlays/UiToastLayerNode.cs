@@ -29,7 +29,7 @@ namespace WindEngine.UI.Overlays
             ZIndex = int.MaxValue - 1;
         }
 
-        public Font Font { get; set; }
+        public Font? Font { get; set; }
 
         public void Show(string message, UiNoticeKind kind = UiNoticeKind.Information, TimeSpan? duration = null)
         {

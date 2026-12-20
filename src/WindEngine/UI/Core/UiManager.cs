@@ -86,7 +86,7 @@ namespace WindEngine.UI.Core
         public UiRoot ScreenRoot => screens.Root;
         public UiInputRouter ScreenInputRouter => ScreenRoot.InputRouter;
         /// <summary>The selected root, before any fallback. Query GetInputContext for effective routing.</summary>
-        public UiRoot FocusedRoot => this.focus.Selected;
+        public UiRoot? FocusedRoot => this.focus.Selected;
 
         /// <summary>Inspect focus and modality without selecting a root or starting a text session.</summary>
         public UiInputContext GetInputContext() => this.focus.Snapshot();
@@ -107,7 +107,7 @@ namespace WindEngine.UI.Core
             return root.Registration;
         }
 
-        public UiScreenNodeHandle AddScreenNode(UiNode rootNode, Action updating, Action<Rect> viewportChanged, Action<KeyCode> keyDownReceived, Action<TextCharacter> keyCharReceived, Func<bool> isVisible, Func<bool> isDisabled, Func<bool> isMouseVisible)
+        public UiScreenNodeHandle AddScreenNode(UiNode rootNode, Action? updating, Action<Rect>? viewportChanged, Action<KeyCode>? keyDownReceived, Action<TextCharacter>? keyCharReceived, Func<bool>? isVisible, Func<bool>? isDisabled, Func<bool>? isMouseVisible)
         {
             BclCompat.ThrowIfDisposed(disposed, this);
             return screens.Add(rootNode, updating, viewportChanged, keyDownReceived, keyCharReceived, isVisible, isDisabled, isMouseVisible);
@@ -265,7 +265,7 @@ namespace WindEngine.UI.Core
             }
         }
 
-        public UiTextInputNode GetFocusedTextInput() => GetInputContext().TextInput;
+        public UiTextInputNode? GetFocusedTextInput() => GetInputContext().TextInput;
 
         /// <summary>Tests the active native editor in manager logical coordinates, respecting covering roots.</summary>
         public bool HitTestFocusedTextInput(float x, float y) =>
@@ -293,7 +293,7 @@ namespace WindEngine.UI.Core
         public UiInputMethod LastInputMethod => this.gamepad.LastInputMethod;
         public bool IsGamepadInputActive => this.gamepad.IsGamepadInputActive;
         public bool IsNavigationRepeat => this.gamepad.IsNavigationRepeat;
-        public bool IsGamepadScopeActive(UiNode node) => node != null && GetInputContext().ActiveScope == node;
+        public bool IsGamepadScopeActive(UiNode? node) => node != null && GetInputContext().ActiveScope == node;
         public void RememberGamepadInput(InputGamePadState state) => this.gamepad.RememberGamepadInput(state);
         public void ForgetGamepadInput() => this.gamepad.ForgetGamepadInput();
         public void RefreshGamepadFocus() => this.gamepad.RefreshGamepadFocus();

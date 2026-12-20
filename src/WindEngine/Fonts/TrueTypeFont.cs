@@ -225,7 +225,7 @@ namespace WindEngine.Fonts
 
         public int StringWidth(StringBuilder text) => StringWidth(text?.ToString());
 
-        public override TextHitMap GetTextHitMap(string line)
+        public override TextHitMap GetTextHitMap(string? line)
         {
             var rows = NaturalLayout(line).Lines;
             if (rows.Count == 0) return TextLayoutLine.EmptyMap;
@@ -235,7 +235,7 @@ namespace WindEngine.Fonts
                 { Start = cell.Start + row.Start, End = cell.End + row.Start })));
         }
 
-        protected internal override TextHitMap GetTextHitMap(string line, bool? rightToLeft)
+        protected internal override TextHitMap GetTextHitMap(string? line, bool? rightToLeft)
         {
             EnsureActive();
             var layout = GetLayout(layers[layoutLayer].Run, line ?? string.Empty, rightToLeft);

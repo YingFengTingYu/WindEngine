@@ -13,7 +13,7 @@ public sealed class VitaGraphicsBackend : IDisposable
 
     public IGraphicsDriver Driver { get; }
 
-    public VitaGraphicsBackend(IGraphicsDriver driver, Action present, Action presentDialog, Action shutdown = null)
+    public VitaGraphicsBackend(IGraphicsDriver driver, Action present, Action presentDialog, Action? shutdown = null)
     {
         Driver = driver ?? throw new ArgumentNullException(nameof(driver));
         this.present = present ?? throw new ArgumentNullException(nameof(present));

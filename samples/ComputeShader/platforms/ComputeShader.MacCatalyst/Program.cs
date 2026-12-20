@@ -19,7 +19,7 @@ namespace ComputeShader.MacCatalyst
     [Register("GameDelegate")]
     public sealed class GameDelegate : MacCatalystAppDelegate
     {
-        protected override MacCatalystHostOptions HostOptions => new(Backend: GraphicsBackend.Metal, EnableAudio: false);
+        protected override MacCatalystHostOptions HostOptions => new() { Backend = GraphicsBackend.Metal, EnableAudio = false };
         protected override Application CreateApp(AppHostServices services) => new ComputeApp(services);
     }
 }

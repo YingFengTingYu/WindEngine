@@ -18,7 +18,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
     public int MaxInstancesPerDraw => HasShaders && hardwareVertexProcessing && (textureCaps.VertexShaderVersion & 0xffffu) >= 0x300 &&
         textureCaps.MaxStreams >= 2 && textureCaps.MaxStreamStride >= 64 ? 256 : 1;
 
-    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         while (!worlds.IsEmpty)
         {
@@ -113,11 +113,11 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
         device.Clear(ClearFlags.ZBuffer, default, depth, 0);
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff = 0f)
+        Image? texture, Vector4 tint, float alphaCutoff = 0f)
     {
         if (palette.IsEmpty) throw new ArgumentException("A skinned draw requires a joint palette.", nameof(palette));
         DrawMeshCore(mesh, palette, worldViewProjection, texture, tint, alphaCutoff);

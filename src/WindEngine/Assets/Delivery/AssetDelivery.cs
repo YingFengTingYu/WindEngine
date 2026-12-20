@@ -54,53 +54,93 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
             !remoteDirectory.AbsolutePath.EndsWith('/') || string.IsNullOrEmpty(cacheDirectory)))
             throw new ArgumentException("Online asset delivery requires a client, remote directory and cache.");
         cancellation.ThrowIfCancellationRequested();
+        if (network && install is LooseAssetStorage { DirectoryPath: { } directory } &&
+            string.Equals(BclCompat.TrimEndingDirectorySeparator(Path.GetFullPath(directory)),
+                BclCompat.TrimEndingDirectorySeparator(Path.GetFullPath(cacheDirectory!)),
+                BclCompat.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new ArgumentException("Keep the writable content cache separate from the installation.", nameof(cacheDirectory));
+
         int openingThread = Environment.CurrentManagedThreadId;
+        bool threadBound = install is { WorkerSafe: false };
+        var imports = importedPackages?.ToDictionary(item => item.Catalog.Package, StringComparer.Ordinal);
         using var lease = new ContentLease(cacheDirectory, network);
-        string path = cacheDirectory == null ? null : Path.Combine(cacheDirectory, catalogName);
-        bool fetched = policy == AssetNetworkPolicy.CheckForUpdates;
-        byte[] catalog;
-        if (!fetched && File.Exists(path))
+        string? path = cacheDirectory == null ? null : Path.Combine(cacheDirectory, catalogName);
+        var checkUpdates = policy == AssetNetworkPolicy.CheckForUpdates;
+        AssetDelivery? snapshot = null;
+        InvalidDataException? invalid = null;
+
+        AssetDelivery Open(byte[] data)
         {
-            using var cached = LooseAssetStorage.OpenFile(path);
-            using var memory = new MemoryStream();
-            if (install is { WorkerSafe: false } && SynchronizationContext.Current == null) cached.CopyTo(memory);
-            else await cached.CopyToAsync(memory, cancellation);
-            catalog = memory.ToArray();
-        }
-        else if (!fetched && TryOpen(install, catalogName) is Stream input)
-        {
-            using (input)
-            using (var memory = new MemoryStream())
-            {
-                if (install.WorkerSafe) await input.CopyToAsync(memory, cancellation);
-                else input.CopyTo(memory);
-                catalog = memory.ToArray();
-            }
-        }
-        else
-        {
-            if (!network) throw new FileNotFoundException("No offline asset catalog.", catalogName);
-            catalog = await client.GetByteArrayAsync(new Uri(remoteDirectory, catalogName), cancellation);
-            fetched = true;
-        }
-        if (install is { WorkerSafe: false } && openingThread != Environment.CurrentManagedThreadId)
-            throw new InvalidOperationException("Open a thread-affine installation on its application synchronization context.");
-        var snapshot = new AssetDelivery(package, catalogName, catalog, install, cacheDirectory, network ? client : null, remoteDirectory,
-            importedPackages?.ToDictionary(snapshot => snapshot.Catalog.Package, StringComparer.Ordinal));
-        await snapshot.PrepareAsync(snapshot.Catalog.Startup, cancellation).ConfigureAwait(false);
-        if (fetched || network && !File.Exists(path))
-        {
-            Directory.CreateDirectory(cacheDirectory);
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            if (threadBound && openingThread != Environment.CurrentManagedThreadId)
+                throw new InvalidOperationException("Open a thread-affine installation on its application synchronization context.");
             try
             {
-                await File.WriteAllBytesAsync(temp, catalog, cancellation).ConfigureAwait(false);
-                // Record only previously published hashes as deletion candidates.
-                if (File.Exists(path)) File.Copy(path, Path.Combine(cacheDirectory, "wind-catalog-" + Guid.NewGuid().ToString("N") + ".retired"));
-                BclCompat.MoveFile(temp, path, true);
+                return new AssetDelivery(package, catalogName, data, install, cacheDirectory, network ? client : null, remoteDirectory, imports);
             }
-            finally { File.Delete(temp); }
+            catch (Exception error) when (error is ArgumentException or FormatException or OverflowException)
+            {
+                throw new InvalidDataException($"Invalid asset catalog for {package}.", error);
+            }
         }
+
+        if (!checkUpdates && File.Exists(path))
+        {
+            try
+            {
+                using var input = LooseAssetStorage.OpenFile(path!);
+                var data = await CatalogCache.ReadAsync(input, threadBound && SynchronizationContext.Current == null, cancellation);
+                snapshot = Open(data);
+            }
+            catch (InvalidDataException error) { invalid = error; }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+        // A complete catalog can still point to a missing or damaged startup bundle.
+        // Fall back as a unit. Mixing bundles by name would invalidate the remote snapshot.
+        if (!network && snapshot != null && install != null)
+        {
+            try
+            {
+                await snapshot.PrepareAsync(snapshot.Catalog.Startup, cancellation);
+                snapshot.contentLease = lease.Detach();
+                return snapshot;
+            }
+            catch (Exception error) when (error is InvalidDataException or FileNotFoundException or DirectoryNotFoundException)
+            {
+                invalid = error as InvalidDataException ?? new InvalidDataException("Cached startup bundle unavailable.", error);
+                snapshot = null;
+            }
+        }
+
+        bool publish = network && snapshot == null;
+        if (snapshot == null && !checkUpdates && install != null)
+        {
+            if (threadBound && openingThread != Environment.CurrentManagedThreadId)
+                throw new InvalidOperationException("Open a thread-affine installation on its application synchronization context.");
+            try
+            {
+                using var installed = TryOpen(install, catalogName);
+                if (installed != null)
+                {
+                    string? hash = (install as ContentArchive)?.Entry(catalogName).Hash;
+                    snapshot = Open(await CatalogCache.ReadAsync(installed, threadBound, cancellation, hash));
+                }
+            }
+            catch (InvalidDataException error) { invalid = error; }
+        }
+        if (snapshot == null)
+        {
+            if (!network)
+            {
+                if (invalid != null) throw invalid;
+                throw new FileNotFoundException("No offline asset catalog.", catalogName);
+            }
+            snapshot = Open(await CatalogCache.DownloadAsync(client!, new Uri(remoteDirectory!, catalogName), cancellation));
+        }
+
+        await snapshot.PrepareAsync(snapshot.Catalog.Startup, cancellation).ConfigureAwait(false);
+        if (publish)
+            await CatalogCache.PublishAsync(path!, snapshot.catalogBytes, cancellation).ConfigureAwait(false);
         snapshot.contentLease = lease.Detach();
         return snapshot;
     }
@@ -128,14 +168,26 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         foreach (var item in physical)
         {
             cancellation.ThrowIfCancellationRequested();
+            BclCompat.ThrowIfDisposed(item.Package.disposed, item.Package);
             bool installed = false;
             if (!item.Package.WorkerSafe)
             {
                 item.Package.CheckInstallThread();
                 string file = item.Bundle.Hash + ".bundle";
                 string cached = item.Package.cache == null ? null : Path.Combine(item.Package.cache, file);
+                if (item.Package.http == null)
+                {
+                    // Keep a failed offline check on the owner thread. Opening the fallback
+                    // catalog may require the same thread without a synchronization context.
+                    item.Package.SelectLocal(file, cached, item.Bundle, false, cancellation);
+                    continue;
+                }
                 installed = item.Package.HasInstalledBundle(file, item.Bundle, cancellation);
-                if (installed && !File.Exists(cached)) continue;
+                if (installed && !File.Exists(cached))
+                {
+                    lock (item.Package.useInstalled) item.Package.useInstalled.Add(file);
+                    continue;
+                }
             }
             pending.Add((item.Package, item.Bundle, installed));
         }
@@ -180,6 +232,30 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
     }
 
+    private bool SelectLocal(string file, string? path, AssetBundleInfo bundle, bool installed, CancellationToken cancellation)
+    {
+        // Compare only against the hash of the requested snapshot (including imports).
+        // Never modify the installation or retire a different version during repair.
+        bool cached = File.Exists(path);
+        if (cached)
+        {
+            using var input = LooseAssetStorage.OpenFile(path);
+            if (MatchesBundle(input, bundle, cancellation))
+            {
+                lock (useInstalled) useInstalled.Remove(file);
+                return true;
+            }
+        }
+        if (installed || (WorkerSafe || http == null) && HasInstalledBundle(file, bundle, cancellation))
+        {
+            lock (useInstalled) useInstalled.Add(file);
+            return true;
+        }
+        if (cached && http == null) throw new InvalidDataException($"Cached bundle checksum failed: {file}");
+        if (http == null) throw new FileNotFoundException("Bundle unavailable offline.", file);
+        return false;
+    }
+
     private async ValueTask EnsureAsync(AssetBundleInfo bundle, bool installed, CancellationToken cancellation)
     {
         var gate = gates[(StringComparer.Ordinal.GetHashCode(bundle.Hash) & int.MaxValue) % gates.Length];
@@ -188,25 +264,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         {
             string file = bundle.Hash + ".bundle";
             string path = cache == null ? null : Path.Combine(cache, file);
-            // Compare only against the hash of the requested snapshot (including imports).
-            // Never modify the installation or retire a different version during repair.
-            bool cached = File.Exists(path);
-            if (cached)
-            {
-                using var input = LooseAssetStorage.OpenFile(path);
-                if (MatchesBundle(input, bundle, cancellation))
-                {
-                    lock (useInstalled) useInstalled.Remove(file);
-                    return;
-                }
-            }
-            if (installed || WorkerSafe && HasInstalledBundle(file, bundle, cancellation))
-            {
-                lock (useInstalled) useInstalled.Add(file);
-                return;
-            }
-            if (cached && http == null) throw new InvalidDataException($"Cached bundle checksum failed: {file}");
-            if (http == null) throw new FileNotFoundException("Bundle unavailable offline.", file);
+            if (SelectLocal(file, path, bundle, installed, cancellation)) return;
             Directory.CreateDirectory(cache);
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -287,17 +345,27 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
                 }
                 foreach (string retired in Directory.EnumerateFiles(directory, "wind-catalog-*.retired"))
                 {
-                    using var input = File.OpenRead(retired);
-                    foreach (var bundle in AssetMetadata.ReadCatalog(input).Bundles)
+                    AssetCatalog old;
+                    try
+                    {
+                        using var input = File.OpenRead(retired);
+                        old = AssetMetadata.ReadCatalog(input);
+                    }
+                    catch (Exception error) when (error is InvalidDataException or ArgumentException)
+                    {
+                        // Never use a corrupt retired catalog to select files for deletion.
+                        File.Delete(retired);
+                        continue;
+                    }
+                    foreach (var bundle in old.Bundles)
                     {
                         AssetMetadata.ValidateHash(bundle.Hash);
                         if (!keep.Contains(bundle.Hash)) File.Delete(Path.Combine(directory, bundle.Hash + ".bundle"));
                     }
-                    input.Close();
                     File.Delete(retired);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
             { /* Another snapshot pins the directory, or its committed catalog cannot be read. */ }
         }
     }

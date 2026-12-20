@@ -6,7 +6,7 @@ WindEngine.Hosts.SDL3.SdlHost :: System.Int32 get_DrawableHeight()
 WindEngine.Hosts.SDL3.SdlHost :: System.Int32 get_DrawableWidth()
 WindEngine.Hosts.SDL3.SdlHost :: System.IntPtr get_NativeVideoWindowHandle()
 WindEngine.Hosts.SDL3.SdlHost :: System.String get_GraphicsBackendName()
-WindEngine.Hosts.SDL3.SdlHost :: System.Void .ctor(WindEngine.Hosts.SDL3.SdlWindowOptions options, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Hosts.SDL3.SdlHost :: System.Void .ctor(WindEngine.Hosts.SDL3.SdlWindowOptions options [Nullable:0100010000], optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
 WindEngine.Hosts.SDL3.SdlHost :: System.Void GetNativeVideoWindowSize(out System.Int32& width, out System.Int32& height)
 WindEngine.Hosts.SDL3.SdlHost :: System.Void MatchDpi(System.Int32 width, System.Int32 height, out System.Int32& dpiWidth, out System.Int32& dpiHeight)
 WindEngine.Hosts.SDL3.SdlHost :: System.Void RequestExit()
@@ -50,7 +50,7 @@ WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Void ToggleFullScr
 WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
 WindEngine.Hosts.SDL3.SdlHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Hosts.SDL3.SdlNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload)
-WindEngine.Hosts.SDL3.SdlNotifications abstract sealed class : System.Object
+WindEngine.Hosts.SDL3.SdlNotifications abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Boolean get_DebugGpu()
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Boolean get_EnableAudio()
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Boolean get_EnableGravity()

@@ -29,7 +29,7 @@ public sealed class UiScreenNodeHandle : IDisposable
     }
 
     public UiNode RootNode { get; }
-    public UiInputRouter InputRouter => owner?.Root.InputRouter;
+    public UiInputRouter? InputRouter => owner?.Root.InputRouter;
     public bool IsDisposed => owner == null;
     internal bool IsActive => owner != null && RootNode.Visible && RootNode.Enabled && RootNode.Parent == owner.Root.RootNode;
 

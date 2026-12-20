@@ -4,14 +4,14 @@ namespace WindEngine.Fonts;
 
 public sealed record FontFaceRequest(int Weight = 400, float Width = 100, bool Italic = false)
 {
-    public IReadOnlyDictionary<string, bool> Features { get; init; }
+    public IReadOnlyDictionary<string, bool>? Features { get; init; }
     /// <summary>Zero disables a feature. Positive values select one-based alternates. These values override Features for the same tag.</summary>
-    public IReadOnlyDictionary<string, int> FeatureValues { get; init; }
-    public IReadOnlyDictionary<string, float> Axes { get; init; }
+    public IReadOnlyDictionary<string, int>? FeatureValues { get; init; }
+    public IReadOnlyDictionary<string, float>? Axes { get; init; }
     /// <summary>Zero-based CPAL palette for imported faces. A face without the selected palette uses its first palette.</summary>
     public int? PaletteIndex { get; init; }
 
-    internal static void ValidateAxes(IEnumerable<KeyValuePair<string, float>> axes)
+    internal static void ValidateAxes(IEnumerable<KeyValuePair<string, float>>? axes)
     {
         if (axes == null) return;
         foreach (var (tag, value) in axes)
@@ -34,7 +34,7 @@ public sealed record FontFaceRequest(int Weight = 400, float Width = 100, bool I
 public sealed record FontFamilyMember
 {
     [JsonPropertyName("resource")]
-    public string Resource { get; set; }
+    public string Resource { get; set; } = string.Empty;
     [JsonPropertyName("weight")]
     public int Weight { get; set; } = 400;
     [JsonPropertyName("width")]

@@ -17,15 +17,15 @@ public sealed record HaikuHostOptions
 {
     public string Title { get; init; } = "WindEngine";
     public string ApplicationId { get; init; } = "windengine";
-    public string StorageDirectory { get; init; }
-    public string CacheRoot { get; init; }
+    public string? StorageDirectory { get; init; }
+    public string? CacheRoot { get; init; }
     public int Width { get; init; } = 1280;
     public int Height { get; init; } = 720;
     public bool StartFullScreen { get; init; }
     public bool EnableAudio { get; init; } = true;
     public FramePacingOptions FramePacing { get; init; } = new(VerticalSync: false);
-    public Func<HaikuGamepadDevice, HaikuGamepadMapping> MapGamepad { get; init; }
-    public MusicDecoderRegistry MusicDecoders { get; init; }
+    public Func<HaikuGamepadDevice, HaikuGamepadMapping>? MapGamepad { get; init; }
+    public MusicDecoderRegistry? MusicDecoders { get; init; }
 }
 
 /// <summary>Haiku Application Kit host. Call from the native launcher's managed entrypoint, not from dotnet directly.</summary>
@@ -38,7 +38,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
     private int displayWidth, displayHeight;
     private const int Close = 1, Active = 2, FullScreen = 4, Hidden = 8;
 
-    public HaikuHost(nint nativeServices, HaikuHostOptions options = null)
+    public HaikuHost(nint nativeServices, HaikuHostOptions? options = null)
     {
         native = HaikuNative.FromPointer(nativeServices);
         this.options = options ?? new();

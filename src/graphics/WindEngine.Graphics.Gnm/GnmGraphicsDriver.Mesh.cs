@@ -118,18 +118,18 @@ public sealed unsafe partial class GnmGraphicsDriver : IDynamicMeshDevice, ISkin
         Check(GnmNative.ClearDepth(device, target?.Handle ?? 0, white.Handle, depth), "clear depth");
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f) =>
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f) =>
         DrawMeshCore(mesh, default, default, worldViewProjection, texture, tint, alphaCutoff);
 
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff = 0f)
+        Image? texture, Vector4 tint, float alphaCutoff = 0f)
     {
         if (palette.IsEmpty) throw new ArgumentException("A skinned draw requires a joint palette.", nameof(palette));
         DrawMeshCore(mesh, palette, default, worldViewProjection, texture, tint, alphaCutoff);
     }
 
     public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection,
-        Image texture, Vector4 tint, float alphaCutoff = 0f)
+        Image? texture, Vector4 tint, float alphaCutoff = 0f)
     {
         if (!worlds.IsEmpty) DrawMeshCore(mesh, default, worlds, viewProjection, texture, tint, alphaCutoff);
     }

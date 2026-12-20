@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <TargetFramework>netstandard2.1</TargetFramework>
         <PackageId>WindEngine.Platforms.NetBSD</PackageId>
         <Description>Independent NetBSD desktop host using system X11 with GLX, EGL or optional Vulkan.</Description>

@@ -49,7 +49,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Font Font
+        public Font? Font
         {
             get => this.font;
             set

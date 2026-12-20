@@ -21,15 +21,9 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
         public bool Enabled { get; private set; }
         public int VirtualKeyboardHeight => ManagedHost.KeyboardHeight();
 
-        public event EventHandler<TextInputReceivedEventArgs> TextInput = delegate
-        {
-        };
-        public event EventHandler<TextCompositionEventArgs> TextComposition = delegate
-        {
-        };
-        public event EventHandler<TextInputEditEventArgs> TextEdit = delegate
-        {
-        };
+        public event EventHandler<TextInputReceivedEventArgs>? TextInput;
+        public event EventHandler<TextCompositionEventArgs>? TextComposition;
+        public event EventHandler<TextInputEditEventArgs>? TextEdit;
         public void StartTextInput(TextInputState value) => host.InvokeOnRenderThread(() =>
         {
             ++session;
@@ -91,7 +85,7 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
             if (marked) return 2; // Confirm the marked text without inserting a line break.
 
             int current = session;
-            TextInput(this, new TextInputReceivedEventArgs('\r'));
+            TextInput?.Invoke(this, new TextInputReceivedEventArgs('\r'));
             if (Enabled && current == session) StopTextInput();
             return 0;
         }
@@ -109,7 +103,7 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
                 if (markedStart >= 0 && markedStart < text.Length && markedLength > 0)
                 {
                     int markedEnd = markedStart + Math.Min(markedLength, text.Length - markedStart);
-                    TextComposition(this, changes.ObserveMarkedText(state.Text, text, markedStart, text[markedStart..markedEnd], start, end));
+                    TextComposition?.Invoke(this, changes.ObserveMarkedText(state.Text, text, markedStart, text[markedStart..markedEnd], start, end));
                 }
                 else
                 {
@@ -117,12 +111,12 @@ namespace WindEngine.Platforms.iOS.Legacy.Input
                     cancel = changes.RemovedMarkedReplacement(state.Text, text);
                     TextInputEdit? edit = cancel ? null : changes.CreateEdit(state.Text, text, start, end);
                     if (cancel) changes.Reset();
-                    if (ended) TextComposition(this, new TextCompositionEventArgs(string.Empty, 0, 0));
+                    if (ended) TextComposition?.Invoke(this, new TextCompositionEventArgs(string.Empty, 0, 0));
                     if (current == session && edit is not null &&
                         (edit.Kind != TextInputEditKind.SetSelection || state.SelectionStart != start || state.SelectionEnd != end))
                     {
                         var args = new TextInputEditEventArgs(edit);
-                        TextEdit(this, args);
+                        TextEdit?.Invoke(this, args);
                         if (current == session) state = args.AcceptedState;
                     }
                 }

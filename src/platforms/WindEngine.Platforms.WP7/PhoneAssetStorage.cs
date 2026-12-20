@@ -50,7 +50,7 @@ namespace WindEngine.Platforms.WP7
 
         /// <summary>Prepare a game's bundle dependencies, including imports hosted under the same directory.</summary>
         public async Task PrepareAsync(AssetPackage package, IEnumerable<string> requested, Uri directory,
-            CancellationToken cancellation = default, IEnumerable<AssetPackage> imports = null)
+            CancellationToken cancellation = default, IEnumerable<AssetPackage>? imports = null)
         {
             if (package == null) throw new ArgumentNullException(nameof(package));
             if (requested == null) throw new ArgumentNullException(nameof(requested));

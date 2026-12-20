@@ -26,12 +26,12 @@ namespace Hello.Mod.Game
 
         private void OnInput(InputEvent input)
         {
-            if (input.Kind != InputEventKind.Keyboard)
+            if (input.Kind != InputEventKind.Keyboard || input.KeyboardState is not { } keyboardState)
             {
                 return;
             }
 
-            bool pressed = !input.KeyboardState.IsKeyUp(KeyCode.Space);
+            bool pressed = !keyboardState.IsKeyUp(KeyCode.Space);
             if (pressed && !spaceDown)
             {
                 pendingCoins++;

@@ -146,7 +146,7 @@ namespace WindEngine.UI.Scrolling
             }
         }
 
-        public Image TrackImage
+        public Image? TrackImage
         {
             get => this.trackImage;
             set
@@ -161,7 +161,7 @@ namespace WindEngine.UI.Scrolling
             }
         }
 
-        public Image ThumbImage
+        public Image? ThumbImage
         {
             get => this.thumbImage;
             set
@@ -206,7 +206,7 @@ namespace WindEngine.UI.Scrolling
             }
         }
 
-        public UiScrollViewNode BoundScrollView
+        public UiScrollViewNode? BoundScrollView
         {
             get => this.boundScrollView;
             set
@@ -231,7 +231,7 @@ namespace WindEngine.UI.Scrolling
             }
         }
 
-        public event Action<UiScrollbarNode, double> ValueChanged;
+        public event Action<UiScrollbarNode, double>? ValueChanged;
         public void SetRange(double minValue, double maxValue, double viewport)
         {
             this.minimum = minValue;

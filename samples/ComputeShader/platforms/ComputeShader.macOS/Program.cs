@@ -21,7 +21,12 @@ namespace ComputeShader.macOS
     [Register("GameDelegate")]
     public sealed class GameDelegate : MacOSAppDelegate
     {
-        protected override MacOSHostOptions HostOptions => new(WindEngine.Generated.AppInfo.Title, Backend: GraphicsBackend.Metal, EnableAudio: false);
+        protected override MacOSHostOptions HostOptions => new()
+        {
+            Title = WindEngine.Generated.AppInfo.Title,
+            Backend = GraphicsBackend.Metal,
+            EnableAudio = false
+        };
         protected override Application CreateApp(AppHostServices services) => new ComputeApp(services);
     }
 }

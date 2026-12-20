@@ -6,11 +6,11 @@ namespace WindEngine.Platforms.OpenHarmony
     public sealed record OpenHarmonyHostOptions(string StorageDirectory)
     {
         public SpeechPlatform Speech { get; init; } = SpeechPlatform.Unavailable;
-        public Func<Task<IMicrophoneCapture>> OpenMicrophoneAsync { get; init; }
-        public SystemNotifications Notifications { get; init; }
-        public SystemInteraction Interaction { get; init; }
-        public Func<string> SystemLanguageProvider { get; init; }
-        public string CacheRoot { get; init; }
+        public Func<Task<IMicrophoneCapture>>? OpenMicrophoneAsync { get; init; }
+        public SystemNotifications? Notifications { get; init; }
+        public SystemInteraction? Interaction { get; init; }
+        public Func<string>? SystemLanguageProvider { get; init; }
+        public string? CacheRoot { get; init; }
         public string ResourceDirectory { get; init; } = AppContext.BaseDirectory;
         public int LogicalWidth { get; init; } = 1280;
         public int LogicalHeight { get; init; } = 720;

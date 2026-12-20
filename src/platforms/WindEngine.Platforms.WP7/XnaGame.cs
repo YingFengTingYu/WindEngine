@@ -13,7 +13,7 @@ namespace WindEngine.Platforms.WP7
     /// <summary>A drawing-only game. The host owns the render context and opens each frame.</summary>
     public abstract class XnaGame : XnaHost
     {
-        public RenderContext Context { get; private set; }
+        public RenderContext? Context { get; private set; }
 
         protected virtual void LoadGraphics() { }
         protected virtual void UnloadGraphics() { }
@@ -72,7 +72,7 @@ namespace WindEngine.Platforms.WP7
         {
             manager = new GraphicsDeviceManager(this)
             {
-                GraphicsProfile = GraphicsProfile.Reach,
+                GraphicsProfile = Microsoft.Xna.Framework.Graphics.GraphicsProfile.Reach,
                 PreferredDepthStencilFormat = DepthFormat.Depth16,
                 PreferredBackBufferWidth = 800,
                 PreferredBackBufferHeight = 480,

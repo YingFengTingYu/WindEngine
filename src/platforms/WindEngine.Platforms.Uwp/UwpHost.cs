@@ -47,7 +47,7 @@ namespace WindEngine.Platforms.Uwp
         private readonly SystemNotifications notifications = UwpNotifications.Create();
         public IRegistry Registry { get; }
 
-        public UwpHost(Func<AppHostServices, Application> createApp, UwpHostOptions options = null, UwpGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public UwpHost(Func<AppHostServices, Application> createApp, UwpHostOptions? options = null, UwpGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             this.createApp = createApp ?? throw new ArgumentNullException(nameof(createApp));
             this.options = options ?? new UwpHostOptions();

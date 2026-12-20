@@ -30,7 +30,7 @@ namespace WindEngine.UI.Containers
         public Color DividerColor { get; set; } = new Color(66, 92, 122);
         public Color DividerHoverColor { get; set; } = new Color(92, 162, 208);
         public Color DividerFocusColor { get; set; } = new Color(235, 211, 91);
-        public event Action<UiSplitViewNode, float> RatioChanged;
+        public event Action<UiSplitViewNode, float>? RatioChanged;
 
         public UiOrientation Orientation
         {

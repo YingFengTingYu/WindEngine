@@ -17,13 +17,13 @@ namespace WindEngine.Input
     {
         public InputEventKind Kind { get; init; }
         public InputMouseState MouseState { get; init; }
-        public InputKeyboardState KeyboardState { get; init; }
+        public InputKeyboardState? KeyboardState { get; init; }
         /// <summary>Monotonic Stopwatch ticks at capture. Zero denotes an untimed sample.</summary>
         public long EnqueueTimestamp { get; init; }
         public InputTouch TouchState { get; init; }
 
         /// <summary>Snapshot associated with this pointer sample by the dispatcher. Raw device coordinates remain available.</summary>
-        public Viewport Viewport { get; private init; }
+        public Viewport? Viewport { get; private init; }
         public Vec2 LogicalPosition { get; private init; }
         public Vec2 PreviousLogicalPosition { get; private init; }
         public bool HandledByUI { get; internal init; }

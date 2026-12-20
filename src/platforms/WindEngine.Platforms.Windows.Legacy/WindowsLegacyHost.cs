@@ -94,15 +94,15 @@ namespace WindEngine.Platforms.Windows.Legacy
             }
         }
 
-        public event Action Initialize;
-        public event Action<TimeSpan> UpdateFrame;
-        public event Action<DrawingContext> DrawFrame;
-        public event Action Shutdown;
+        public event Action? Initialize;
+        public event Action<TimeSpan>? UpdateFrame;
+        public event Action<DrawingContext>? DrawFrame;
+        public event Action? Shutdown;
         /// <summary>Runs after drawing, before the back buffer is presented.</summary>
-        public event Action BeforePresent;
+        public event Action? BeforePresent;
 
-        public RenderContext Context { get; private set; }
-        public IInputSource Input => input;
+        public RenderContext? Context { get; private set; }
+        public IInputSource? Input => input;
         public double Interpolation => (app?.Frames ?? scheduler).Interpolation;
         public long PresentedFrames { get; private set; }
         public IntPtr WindowHandle => Handle;

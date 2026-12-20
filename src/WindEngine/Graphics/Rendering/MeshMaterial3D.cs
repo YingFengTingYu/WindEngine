@@ -6,7 +6,7 @@ namespace WindEngine.Graphics.Rendering;
 /// <summary>Controls depth writes and how the base texture, vertex color and tint are composited.</summary>
 public enum MeshAlphaMode { Opaque, Mask, Blend }
 
-public readonly record struct MeshMaterial3D(Image Texture, Vector4 Tint, MeshAlphaMode AlphaMode = MeshAlphaMode.Opaque, float AlphaCutoff = .5f)
+public readonly record struct MeshMaterial3D(Image? Texture, Vector4 Tint, MeshAlphaMode AlphaMode = MeshAlphaMode.Opaque, float AlphaCutoff = .5f)
 {
     public static MeshMaterial3D Default => new(null, Vector4.One);
     // Negative one is outside the original serialized [0,1] alpha-test range.

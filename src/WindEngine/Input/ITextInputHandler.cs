@@ -16,8 +16,8 @@ namespace WindEngine.Input
         /// <summary>Height obscured at the bottom of the drawable, in drawable pixels. Zero when unobstructed.</summary>
         int VirtualKeyboardHeight { get; }
 
-        event EventHandler<TextInputReceivedEventArgs> TextInput;
-        event EventHandler<TextCompositionEventArgs> TextComposition;
+        event EventHandler<TextInputReceivedEventArgs>? TextInput;
+        event EventHandler<TextCompositionEventArgs>? TextComposition;
         void StartTextInput(TextInputState state);
         void UpdateTextInputState(TextInputState state);
         void StopTextInput();
@@ -29,7 +29,7 @@ namespace WindEngine.Input
     /// </summary>
     public interface ITextInputEditHandler : ITextInputHandler
     {
-        event EventHandler<TextInputEditEventArgs> TextEdit;
+        event EventHandler<TextInputEditEventArgs>? TextEdit;
     }
 
     /// <summary>Requests the software keyboard for an already active text input session.</summary>
@@ -54,7 +54,7 @@ namespace WindEngine.Input
     /// <summary>Reads the system clipboard on platforms that require asynchronous permission.</summary>
     public interface IAsyncClipboardReader : IClipboardHandler
     {
-        Task<string> TryGetClipboardTextAsync();
+        Task<string?> TryGetClipboardTextAsync();
     }
 
     // Geometry of the displayed document (including any marked text), in drawable pixels.
@@ -78,10 +78,10 @@ namespace WindEngine.Input
     public readonly record struct TextInputRectangle(int X, int Y, int Width, int Height);
     public sealed class TextInputState
     {
-        public TextInputState(string text, int selectionAnchor, int selectionCaret, int maxLength, TextInputRectangle controlRectangle, TextInputRectangle caretRectangle)
+        public TextInputState(string? text, int selectionAnchor, int selectionCaret, int maxLength, TextInputRectangle controlRectangle, TextInputRectangle caretRectangle)
             : this(text, selectionAnchor, selectionCaret, maxLength, controlRectangle, caretRectangle, false) { }
 
-        public TextInputState(string text, int selectionAnchor, int selectionCaret, int maxLength, TextInputRectangle controlRectangle, TextInputRectangle caretRectangle, bool multiline)
+        public TextInputState(string? text, int selectionAnchor, int selectionCaret, int maxLength, TextInputRectangle controlRectangle, TextInputRectangle caretRectangle, bool multiline)
         {
             Multiline = multiline;
             Text = text ?? string.Empty;
@@ -120,7 +120,7 @@ namespace WindEngine.Input
             return text.Length;
         }
 
-        public static int NormalizeUtf16Index(string text, int index)
+        public static int NormalizeUtf16Index(string? text, int index)
         {
             string value = text ?? string.Empty;
             int normalizedIndex = Math.Clamp(index, 0, value.Length);
@@ -132,7 +132,7 @@ namespace WindEngine.Input
             return normalizedIndex;
         }
 
-        public static string TruncateUtf16(string text, int maximumLength)
+        public static string TruncateUtf16(string? text, int maximumLength)
         {
             string value = text ?? string.Empty;
             if (maximumLength < 0 || value.Length <= maximumLength)
@@ -213,7 +213,7 @@ namespace WindEngine.Input
     {
         internal (int Start, int End)? ReplacementRange { get; init; }
 
-        public TextCompositionEventArgs(string text, int selectionStart, int selectionLength)
+        public TextCompositionEventArgs(string? text, int selectionStart, int selectionLength)
         {
             Text = text ?? string.Empty;
             SelectionStart = TextInputState.NormalizeUtf16Index(Text, selectionStart);

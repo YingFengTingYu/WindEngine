@@ -14,7 +14,7 @@ namespace WindEngine.Graphics.WebGPU
         public int MaxAssetTextureWidth => host.GetMaxTextureSize();
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => Math.Clamp(host.GetMaxColorTargets(), 1, 8);
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private const int InitialVertexCapacity = 16384;
         private const int InitialCommandCapacity = 1024;
@@ -607,7 +607,7 @@ namespace WindEngine.Graphics.WebGPU
             this.currentContext = context;
             if (context.IsScreen)
             {
-                return new WebGPUTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, Context.GetTargetTransform(context));
+                return new WebGPUTarget(0, BackBufferWidth, BackBufferHeight, 0, 0, null, RenderDevice.RequireContext().GetTargetTransform(context));
             }
 
             if (!TryResolveDeviceImage(context.Image, out DeviceImage? image, out int offsetX, out int offsetY))
@@ -622,7 +622,7 @@ namespace WindEngine.Graphics.WebGPU
                 texture.IsRenderTarget = true;
             }
 
-            return new WebGPUTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, Context.GetTargetTransform(context));
+            return new WebGPUTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, RenderDevice.RequireContext().GetTargetTransform(context));
         }
 
         private Rect GetDeviceClipRect(WebGPUTarget target, Rect rect)
@@ -646,7 +646,7 @@ namespace WindEngine.Graphics.WebGPU
             return true;
         }
 
-        private bool TryResolveDeviceImage(Image image, out DeviceImage? deviceImage, out int sourceX, out int sourceY)
+        private bool TryResolveDeviceImage(Image? image, out DeviceImage? deviceImage, out int sourceX, out int sourceY)
         {
             deviceImage = null;
             sourceX = sourceY = 0;
@@ -819,7 +819,7 @@ namespace WindEngine.Graphics.WebGPU
                 return null;
             }
 
-            return Context.CurrentTransform ?? this.currentTransform;
+            return RenderDevice.RequireContext().CurrentTransform ?? this.currentTransform;
         }
 
         private void ApplyTargetTransform(WebGPUTarget target, Transform2D? transform, ref double x, ref double y)

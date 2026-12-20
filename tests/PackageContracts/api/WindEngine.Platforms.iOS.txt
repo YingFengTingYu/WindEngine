@@ -36,7 +36,7 @@ WindEngine.Platforms.iOS.IOSAppDelegate :: protected System.Void .ctor()
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected abstract virtual newslot WindEngine.App.Application CreateApp(WindEngine.App.AppHostServices services)
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual System.Void Dispose(System.Boolean disposing)
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot System.Void OnExitRequested()
-WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry()
+WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry() [NullableContext:0100020000]
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.Audio.Decoding.MusicDecoderRegistry CreateMusicDecoders()
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.Platforms.iOS.IOSGraphicsDrivers CreateGraphicsDrivers()
 WindEngine.Platforms.iOS.IOSAppDelegate :: protected virtual newslot WindEngine.Platforms.iOS.IOSHostOptions get_HostOptions()
@@ -62,19 +62,19 @@ WindEngine.Platforms.iOS.IOSGraphicsDrivers :: static WindEngine.Platforms.iOS.I
 WindEngine.Platforms.iOS.IOSGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.iOS.IOSHost :: System.Boolean get_IsActive()
 WindEngine.Platforms.iOS.IOSHost :: System.Runtime.InteropServices.NFloat get_ContentScaleFactor()
-WindEngine.Platforms.iOS.IOSHost :: System.Void .ctor(UIKit.UIWindow window, WindEngine.Platforms.iOS.IOSGameViewController controller, WindEngine.Platforms.iOS.Input.IOSInputSource inputSource, WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler textInputHandler, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.iOS.IOSHostOptions options = null, optional WindEngine.Platforms.iOS.IOSGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.iOS.IOSHost :: System.Void .ctor(UIKit.UIWindow window, WindEngine.Platforms.iOS.IOSGameViewController controller, WindEngine.Platforms.iOS.Input.IOSInputSource inputSource, WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler textInputHandler, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.iOS.IOSHostOptions options = null [Nullable:0100020000], optional WindEngine.Platforms.iOS.IOSGraphicsDrivers drivers = null [Nullable:0100020000], optional WindEngine.App.Storage.IRegistry registry = null [Nullable:0100020000], optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null [Nullable:0100020000])
 WindEngine.Platforms.iOS.IOSHost :: System.Void DrawFrame()
 WindEngine.Platforms.iOS.IOSHost :: System.Void OnDrawableSizeWillChange(CoreGraphics.CGSize size)
 WindEngine.Platforms.iOS.IOSHost :: System.Void OnViewLayoutChanged()
 WindEngine.Platforms.iOS.IOSHost :: System.Void RequestExit()
 WindEngine.Platforms.iOS.IOSHost :: System.Void SetActive(System.Boolean active)
 WindEngine.Platforms.iOS.IOSHost :: System.Void Start()
-WindEngine.Platforms.iOS.IOSHost :: System.Void add_ExitRequested(System.Action value)
-WindEngine.Platforms.iOS.IOSHost :: System.Void remove_ExitRequested(System.Action value)
+WindEngine.Platforms.iOS.IOSHost :: System.Void add_ExitRequested(System.Action value) [NullableContext:0100020000]
+WindEngine.Platforms.iOS.IOSHost :: System.Void remove_ExitRequested(System.Action value) [NullableContext:0100020000]
 WindEngine.Platforms.iOS.IOSHost :: WindEngine.App.Application get_Application()
 WindEngine.Platforms.iOS.IOSHost :: WindEngine.App.Storage.IRegistry get_Registry()
 WindEngine.Platforms.iOS.IOSHost :: WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler get_TextInputHandler()
-WindEngine.Platforms.iOS.IOSHost :: event System.Action ExitRequested
+WindEngine.Platforms.iOS.IOSHost :: event System.Action ExitRequested [Nullable:0100020000]
 WindEngine.Platforms.iOS.IOSHost :: property System.Boolean IsActive
 WindEngine.Platforms.iOS.IOSHost :: property System.Boolean IsFullScreen
 WindEngine.Platforms.iOS.IOSHost :: property System.Boolean IsRenderThread
@@ -114,8 +114,7 @@ WindEngine.Platforms.iOS.IOSHostOptions :: System.Boolean get_EnableGravity()
 WindEngine.Platforms.iOS.IOSHostOptions :: System.Int32 get_Height()
 WindEngine.Platforms.iOS.IOSHostOptions :: System.Int32 get_MaxFramesPerSecond()
 WindEngine.Platforms.iOS.IOSHostOptions :: System.Int32 get_Width()
-WindEngine.Platforms.iOS.IOSHostOptions :: System.Void .ctor(optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True, optional System.Int32 MaxFramesPerSecond = 0)
-WindEngine.Platforms.iOS.IOSHostOptions :: System.Void Deconstruct(out System.Int32& Width, out System.Int32& Height, out WindEngine.Graphics.Rendering.GraphicsBackend& Backend, out System.Boolean& EnableAudio, out System.Int32& MaxFramesPerSecond)
+WindEngine.Platforms.iOS.IOSHostOptions :: System.Void .ctor()
 WindEngine.Platforms.iOS.IOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
 WindEngine.Platforms.iOS.IOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
 WindEngine.Platforms.iOS.IOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)
@@ -141,14 +140,14 @@ WindEngine.Platforms.iOS.IOSHostOptions :: virtual System.String ToString()
 WindEngine.Platforms.iOS.IOSHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.iOS.IOSHostOptions other) [NullableContext:0100020000]
 WindEngine.Platforms.iOS.IOSHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.iOS.IOSHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.iOS.IOSSceneDelegate :: System.Void .ctor()
-WindEngine.Platforms.iOS.IOSSceneDelegate :: property UIKit.UIWindow Window
+WindEngine.Platforms.iOS.IOSSceneDelegate :: property UIKit.UIWindow Window [Nullable:0100020000]
 WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual System.Void DidBecomeActive(UIKit.UIScene scene)
 WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual System.Void DidDisconnect(UIKit.UIScene scene)
 WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual System.Void DidEnterBackground(UIKit.UIScene scene)
 WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual System.Void WillConnect(UIKit.UIScene scene, UIKit.UISceneSession session, UIKit.UISceneConnectionOptions options)
 WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual System.Void WillResignActive(UIKit.UIScene scene)
-WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual System.Void set_Window(UIKit.UIWindow value)
-WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual UIKit.UIWindow get_Window()
+WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual System.Void set_Window(UIKit.UIWindow value) [NullableContext:0100020000]
+WindEngine.Platforms.iOS.IOSSceneDelegate :: virtual UIKit.UIWindow get_Window() [NullableContext:0100020000]
 WindEngine.Platforms.iOS.IOSSceneDelegate sealed class : UIKit.UIWindowSceneDelegate [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.iOS.Input.IOSInputSource :: System.Boolean IsActivePointerTouch(UIKit.UITouch touch)
 WindEngine.Platforms.iOS.Input.IOSInputSource :: System.Boolean OnPointerHover(CoreGraphics.CGPoint point, UIKit.UIView view, UIKit.UITouchType pointerType)
@@ -182,25 +181,25 @@ WindEngine.Platforms.iOS.Input.IOSInputSource :: virtual newslot final WindEngin
 WindEngine.Platforms.iOS.Input.IOSInputSource sealed class : System.Object, WindEngine.Input.IInputSource [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: System.Void .ctor()
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: System.Void AttachView(UIKit.UIView view)
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> TextComposition
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> TextEdit
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> TextInput
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> TextComposition [Nullable:01000200000002010000]
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> TextEdit [Nullable:01000200000002010000]
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> TextInput [Nullable:01000200000002010000]
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: property System.Boolean Enabled
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: property System.Int32 VirtualKeyboardHeight
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Boolean get_Enabled()
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Int32 get_VirtualKeyboardHeight()
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.String GetClipboardText()
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Threading.Tasks.Task`1<System.Boolean> TrySetClipboardTextAsync(System.String text)
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Threading.Tasks.Task`1<System.String> TryGetClipboardTextAsync()
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Threading.Tasks.Task`1<System.String> [Nullable:01000200000001020000] TryGetClipboardTextAsync()
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void Dispose()
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void SetClipboardText(System.String text)
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void StartTextInput(WindEngine.Input.TextInputState inputState)
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void StopTextInput()
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void UpdateTextInputState(WindEngine.Input.TextInputState inputState)
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void add_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void add_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value)
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void add_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value)
-WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void add_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value [Nullable:01000200000002010000])
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void add_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value [Nullable:01000200000002010000])
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void add_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value [Nullable:01000200000002010000])
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value [Nullable:01000200000002010000])
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value [Nullable:01000200000002010000])
+WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value [Nullable:01000200000002010000])
 WindEngine.Platforms.iOS.Input.IOSNativeTextInputHandler sealed class : System.IDisposable, System.Object, WindEngine.Input.IAsyncClipboardHandler, WindEngine.Input.IAsyncClipboardReader, WindEngine.Input.IClipboardHandler, WindEngine.Input.ISoftwareKeyboardHandler, WindEngine.Input.ITextInputEditHandler, WindEngine.Input.ITextInputHandler [Nullable:0100000000] [NullableContext:0100010000]

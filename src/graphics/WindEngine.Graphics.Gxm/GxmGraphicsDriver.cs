@@ -22,7 +22,7 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
     private bool immediate, linear, disposed;
     private GxmTexture Destination => target ?? gpu.BackBuffer;
     public RenderDevice RenderDevice { get; }
-    public RenderContext Context => RenderDevice.Context;
+    public RenderContext? Context => RenderDevice.Context;
     protected internal override bool IsDisposed => disposed;
     public int BackBufferWidth => GxmDevice.Width;
     public int BackBufferHeight => GxmDevice.Height;

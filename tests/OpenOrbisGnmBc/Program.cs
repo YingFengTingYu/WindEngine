@@ -210,7 +210,7 @@ internal static class Program
         using var manager = new ResourceManager();
         manager.Register(new ImageResourceLoader(context));
         var package = manager.MountAssetCatalog("packed", "Textures.catalog", new LooseAssetStorage("/app0/wind-assets"));
-        Require(package.Catalog.Resources.Length == Formats.Length, "Packed resource count");
+        Require(package.Catalog.Resources.Count == Formats.Length, "Packed resource count");
         var device = driver.RenderDevice;
         driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
         device.Clear(new Color(8, 16, 32));
@@ -219,7 +219,7 @@ internal static class Program
             string name = Formats[i].Name;
             string id = name.Replace('-', '_');
             var texture = package.Catalog.Resources.Single(item => item.Id == id).Texture;
-            Require(texture.Encoding == name && texture.Mips.Length == 4 && texture.Mips[0].Width == 8 &&
+            Require(texture.Encoding == name && texture.Mips.Count == 4 && texture.Mips[0].Width == 8 &&
                 texture.Mips[0].Height == 8 && texture.Mips[3].Width == 1, $"Packed layout {name}");
             using var lease = manager.Get<Image>(new("packed", id)).Load();
             Reject<NotSupportedException>(() => driver.GetImageData(lease.Value, new int[64]), $"Expanded {name}");

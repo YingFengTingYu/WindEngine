@@ -6,21 +6,21 @@ namespace WindEngine.Graphics.Rendering
     /// <summary>Ordered color attachments. The default value selects the logical screen.</summary>
     public readonly struct RenderTargetBinding : IEquatable<RenderTargetBinding>
     {
-        public static RenderTargetBinding Screen { get; } = new((Image)null);
+        public static RenderTargetBinding Screen { get; } = new((Image?)null);
         internal static RenderTargetBinding Output { get; } = new(null, bypassScreenMapping: true);
         private readonly bool bypassScreenMapping;
 
-        public RenderTargetBinding(Image image) : this(image, bypassScreenMapping: false)
+        public RenderTargetBinding(Image? image) : this(image, bypassScreenMapping: false)
         {
         }
 
-        private RenderTargetBinding(Image image, bool bypassScreenMapping)
+        private RenderTargetBinding(Image? image, bool bypassScreenMapping)
         {
             Image = image;
             this.bypassScreenMapping = bypassScreenMapping;
         }
 
-        private readonly Image[] attachments;
+        private readonly Image[]? attachments;
         internal RenderTargetBinding(Image[] targets)
         {
             Image = targets[0];
@@ -28,7 +28,7 @@ namespace WindEngine.Graphics.Rendering
         }
 
         public int TargetCount => attachments?.Length ?? 1;
-        public Image GetTarget(int slot) => attachments != null ? attachments[slot] :
+        public Image? GetTarget(int slot) => attachments != null ? attachments[slot] :
             slot == 0 ? Image : throw new ArgumentOutOfRangeException(nameof(slot));
 
         internal void Validate(RenderDevice device)
@@ -52,7 +52,7 @@ namespace WindEngine.Graphics.Rendering
             }
         }
 
-        public bool ContainsTarget(Image candidate)
+        public bool ContainsTarget(Image? candidate)
         {
             if (candidate == null || IsScreen) return false;
             for (int i = 0; i < TargetCount; i++)
@@ -68,7 +68,7 @@ namespace WindEngine.Graphics.Rendering
             return false;
         }
 
-        public Image Image { get; }
+        public Image? Image { get; }
         public bool IsScreen => Image == null;
         internal bool IsLogicalScreen => IsScreen && !bypassScreenMapping;
 

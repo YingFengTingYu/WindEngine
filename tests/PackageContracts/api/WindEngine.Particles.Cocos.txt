@@ -3,20 +3,20 @@
 # WindEngine.Particles.Cocos.dll [lib/net10.0, lib/net8.0, lib/netstandard2.1]
 WindEngine.Particles.Cocos.CocosParticleModule :: static System.Void Register(WindEngine.App.Application app)
 WindEngine.Particles.Cocos.CocosParticleModule :: static System.Void Register(WindEngine.Resources.ResourceManager resources)
-WindEngine.Particles.Cocos.CocosParticleModule abstract sealed class : System.Object
+WindEngine.Particles.Cocos.CocosParticleModule abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Particles.Cocos.CocosParticleResourceLoader :: System.Void .ctor()
 WindEngine.Particles.Cocos.CocosParticleResourceLoader :: property System.Int32 FormatVersion
 WindEngine.Particles.Cocos.CocosParticleResourceLoader :: property System.String Type
 WindEngine.Particles.Cocos.CocosParticleResourceLoader :: virtual newslot final System.Int32 get_FormatVersion()
 WindEngine.Particles.Cocos.CocosParticleResourceLoader :: virtual newslot final System.String get_Type()
 WindEngine.Particles.Cocos.CocosParticleResourceLoader :: virtual newslot final WindEngine.Particles.Cocos.ParticleAsset Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
-WindEngine.Particles.Cocos.CocosParticleResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Particles.Cocos.ParticleAsset>
+WindEngine.Particles.Cocos.CocosParticleResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Particles.Cocos.ParticleAsset> [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Particles.Cocos.ParticleAsset :: System.Void .ctor(WindEngine.Particles.Cocos.ParticleDefinition Definition, WindEngine.Graphics.Imaging.Image Texture)
 WindEngine.Particles.Cocos.ParticleAsset :: System.Void Deconstruct(out WindEngine.Particles.Cocos.ParticleDefinition& Definition, out WindEngine.Graphics.Imaging.Image& Texture)
 WindEngine.Particles.Cocos.ParticleAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Definition(WindEngine.Particles.Cocos.ParticleDefinition value)
 WindEngine.Particles.Cocos.ParticleAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Texture(WindEngine.Graphics.Imaging.Image value)
 WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Graphics.Imaging.Image get_Texture()
-WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Particles.Cocos.ParticleAsset <Clone>$() [NullableContext:0100010000]
+WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Particles.Cocos.ParticleAsset <Clone>$()
 WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Particles.Cocos.ParticleDefinition get_Definition()
 WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Particles.Cocos.ParticleSystem CreateSystem(optional System.UInt32 seed = 1)
 WindEngine.Particles.Cocos.ParticleAsset :: property WindEngine.Graphics.Imaging.Image Texture
@@ -25,9 +25,9 @@ WindEngine.Particles.Cocos.ParticleAsset :: static System.Boolean op_Equality(Wi
 WindEngine.Particles.Cocos.ParticleAsset :: static System.Boolean op_Inequality(WindEngine.Particles.Cocos.ParticleAsset left, WindEngine.Particles.Cocos.ParticleAsset right) [NullableContext:0100020000]
 WindEngine.Particles.Cocos.ParticleAsset :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Particles.Cocos.ParticleAsset :: virtual System.Int32 GetHashCode()
-WindEngine.Particles.Cocos.ParticleAsset :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Particles.Cocos.ParticleAsset :: virtual System.String ToString()
 WindEngine.Particles.Cocos.ParticleAsset :: virtual newslot final System.Boolean Equals(WindEngine.Particles.Cocos.ParticleAsset other) [NullableContext:0100020000]
-WindEngine.Particles.Cocos.ParticleAsset sealed class : System.IEquatable`1<WindEngine.Particles.Cocos.ParticleAsset>, System.Object
+WindEngine.Particles.Cocos.ParticleAsset sealed class : System.IEquatable`1<WindEngine.Particles.Cocos.ParticleAsset>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Particles.Cocos.ParticleDefinition :: System.Boolean get_RotationIsDirection()
 WindEngine.Particles.Cocos.ParticleDefinition :: System.Int32 get_BlendDestination()
 WindEngine.Particles.Cocos.ParticleDefinition :: System.Int32 get_BlendSource()
@@ -156,7 +156,7 @@ WindEngine.Particles.Cocos.ParticleDefinition :: virtual newslot final System.Bo
 WindEngine.Particles.Cocos.ParticleDefinition sealed class : System.IEquatable`1<WindEngine.Particles.Cocos.ParticleDefinition>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Particles.Cocos.ParticleDefinitionBinary :: static System.Byte[] Write(WindEngine.Particles.Cocos.ParticleDefinition definition)
 WindEngine.Particles.Cocos.ParticleDefinitionBinary :: static WindEngine.Particles.Cocos.ParticleDefinition Read(System.IO.Stream input)
-WindEngine.Particles.Cocos.ParticleDefinitionBinary abstract sealed class : System.Object
+WindEngine.Particles.Cocos.ParticleDefinitionBinary abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Particles.Cocos.ParticleEmitterMode :: System.Int32 value__
 WindEngine.Particles.Cocos.ParticleEmitterMode :: static const WindEngine.Particles.Cocos.ParticleEmitterMode Gravity = 0
 WindEngine.Particles.Cocos.ParticleEmitterMode :: static const WindEngine.Particles.Cocos.ParticleEmitterMode Radius = 1
@@ -168,7 +168,7 @@ WindEngine.Particles.Cocos.ParticlePositionType :: static const WindEngine.Parti
 WindEngine.Particles.Cocos.ParticlePositionType sealed enum : System.Enum
 WindEngine.Particles.Cocos.ParticleRenderer :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderContext render)
 WindEngine.Particles.Cocos.ParticleRenderer :: System.Void Draw(WindEngine.Graphics.Drawing.DrawingContext graphics, WindEngine.Particles.Cocos.ParticleSystem system, WindEngine.Graphics.Imaging.Image texture, System.Numerics.Matrix3x2 worldToScreen)
-WindEngine.Particles.Cocos.ParticleRenderer sealed class : System.Object
+WindEngine.Particles.Cocos.ParticleRenderer sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Particles.Cocos.ParticleSnapshot :: System.Numerics.Vector2 get_Position()
 WindEngine.Particles.Cocos.ParticleSnapshot :: System.Numerics.Vector4 get_Color()
 WindEngine.Particles.Cocos.ParticleSnapshot :: System.Single get_Rotation()
@@ -226,4 +226,4 @@ WindEngine.Particles.Cocos.ParticleSystem :: property System.Single Elapsed
 WindEngine.Particles.Cocos.ParticleSystem :: property System.Single EmissionRate
 WindEngine.Particles.Cocos.ParticleSystem :: property WindEngine.Particles.Cocos.ParticleDefinition Definition
 WindEngine.Particles.Cocos.ParticleSystem :: property WindEngine.Particles.Cocos.ParticlePositionType PositionType
-WindEngine.Particles.Cocos.ParticleSystem sealed class : System.Object
+WindEngine.Particles.Cocos.ParticleSystem sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]

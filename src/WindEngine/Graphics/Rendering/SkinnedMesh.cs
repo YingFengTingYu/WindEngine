@@ -45,5 +45,5 @@ public interface ISkinnedMeshDevice : IStaticMeshDevice
     IStaticMesh CreateSkinnedMesh(ReadOnlySpan<MeshVertex3D> vertices, ReadOnlySpan<uint> indices,
         ReadOnlySpan<MeshSkinWeights> weights, int jointCount);
     void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff = 0f);
+        Image? texture, Vector4 tint, float alphaCutoff = 0f);
 }

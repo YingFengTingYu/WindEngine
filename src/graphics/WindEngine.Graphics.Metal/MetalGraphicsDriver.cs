@@ -31,7 +31,7 @@ namespace WindEngine.Graphics.Metal
 
     public unsafe sealed partial class MetalGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsMemorySource, IAssetTextureDriver, IDynamicMeshDevice, IMultisampleRenderTargetDriver
     {
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private const int MaxVertices = 16384;
         private const int VertexUploadFrameCount = 4;
@@ -242,8 +242,8 @@ namespace WindEngine.Graphics.Metal
             this.screenPassHasLoaded = false;
             this.currentContext = RenderTargetBinding.Screen;
             this.currentTexture = null;
-            this.currentTransform = Context.GetTargetCamera(this.currentContext);
-            this.currentTransformStackVersion = Context.TransformStackVersion;
+            this.currentTransform = RenderDevice.RequireContext().GetTargetCamera(this.currentContext);
+            this.currentTransformStackVersion = RenderDevice.RequireContext().TransformStackVersion;
             this.cachedBatchClipValid = false;
             this.currentScissorEnabled = false;
             this.currentReplace = false;
@@ -509,7 +509,7 @@ namespace WindEngine.Graphics.Metal
         {
             this.currentAdditive = drawMode == (int)DrawMode.Additive;
             this.currentTransform = transform;
-            this.currentTransformStackVersion = Context.TransformStackVersion;
+            this.currentTransformStackVersion = RenderDevice.RequireContext().TransformStackVersion;
             this.cachedBatchClipValid = false;
             this.currentReplace = false;
             if (rasterizerMode != RenderRasterizerMode.Scissor)
@@ -517,7 +517,7 @@ namespace WindEngine.Graphics.Metal
                 SetScissorState(false, default);
             }
 
-            Context.SpriteBatchBegan = true;
+            RenderDevice.RequireContext().SpriteBatchBegan = true;
         }
 
         public void EndFrame()
@@ -528,7 +528,7 @@ namespace WindEngine.Graphics.Metal
                 SubmitPendingDraws();
                 EndEncoder();
             }
-            Context.SpriteBatchBegan = false;
+            RenderDevice.RequireContext().SpriteBatchBegan = false;
             SetScissorState(false, default);
         }
 
@@ -699,7 +699,7 @@ namespace WindEngine.Graphics.Metal
             this.activeRenderEffectContext = context;
         }
 
-        internal static MetalTexture GetTexture(Image image)
+        internal static MetalTexture GetTexture(Image? image)
         {
             if (image?.GetRenderSource() is not MetalDeviceImage deviceImage || deviceImage.Texture == null || deviceImage.Texture.IsDisposed)
             {
@@ -728,8 +728,8 @@ namespace WindEngine.Graphics.Metal
             this.multisampleTarget = context.IsScreen ? null : GetTexture(context.Image);
             if (this.multisampleTarget?.MultisampleColor == null) this.multisampleTarget = null;
             this.currentTexture = null;
-            this.currentTransform = Context.GetTargetCamera(this.currentContext);
-            this.currentTransformStackVersion = Context.TransformStackVersion;
+            this.currentTransform = RenderDevice.RequireContext().GetTargetCamera(this.currentContext);
+            this.currentTransformStackVersion = RenderDevice.RequireContext().TransformStackVersion;
             this.cachedBatchClipValid = false;
             RefreshCurrentTargetMetrics();
         }
@@ -779,7 +779,7 @@ namespace WindEngine.Graphics.Metal
                 }
                 else
                 {
-                    scissorRect = RenderTargetTransform.Clip(sourceClip, Context.GetTargetTransform(this.currentContext), transform, GetCurrentTargetWidth(), GetCurrentTargetHeight());
+                    scissorRect = RenderTargetTransform.Clip(sourceClip, RenderDevice.RequireContext().GetTargetTransform(this.currentContext), transform, GetCurrentTargetWidth(), GetCurrentTargetHeight());
                     this.cachedBatchClipValid = true;
                     this.cachedBatchClipSource = sourceClip;
                     this.cachedBatchDeviceClip = scissorRect;
@@ -2042,18 +2042,18 @@ namespace WindEngine.Graphics.Metal
         {
             this.currentTargetWidth = Math.Max(1, this.currentContext.Image?.Width ?? BackBufferWidth);
             this.currentTargetHeight = Math.Max(1, this.currentContext.Image?.Height ?? BackBufferHeight);
-            this.currentMapping = Context.GetTargetTransform(this.currentContext);
+            this.currentMapping = RenderDevice.RequireContext().GetTargetTransform(this.currentContext);
         }
 
         private bool RefreshCurrentTransform()
         {
-            ulong transformStackVersion = Context.TransformStackVersion;
+            ulong transformStackVersion = RenderDevice.RequireContext().TransformStackVersion;
             if (this.currentTransformStackVersion == transformStackVersion)
             {
                 return false;
             }
 
-            this.currentTransform = Context.GetTargetCamera(this.currentContext);
+            this.currentTransform = RenderDevice.RequireContext().GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = transformStackVersion;
             this.cachedBatchClipValid = false;
             return true;

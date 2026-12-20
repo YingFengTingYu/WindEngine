@@ -7,7 +7,7 @@ using WindEngine.UI.Layout;
 
 namespace WindEngine.UI.Collections
 {
-    public sealed record UiTreeItem(string Id, string Text, IReadOnlyList<UiTreeItem> Children = null);
+    public sealed record UiTreeItem(string Id, string Text, IReadOnlyList<UiTreeItem>? Children = null);
 
     /// <summary>An expandable single-selection tree that recycles the visible rows.</summary>
     public sealed class UiTreeViewNode : UiPanelNode
@@ -56,7 +56,7 @@ namespace WindEngine.UI.Collections
             };
         }
 
-        public Font Font
+        public Font? Font
         {
             get => font;
             set
@@ -67,10 +67,10 @@ namespace WindEngine.UI.Collections
         }
 
         public float ItemHeight { get => list.ItemHeight; set => list.ItemHeight = value; }
-        public UiTreeItem SelectedItem => selectedId == null ? null : entries.GetValueOrDefault(selectedId)?.Item;
-        public event Action<UiTreeViewNode, UiTreeItem> SelectionChanged;
-        public event Action<UiTreeViewNode, UiTreeItem> ItemActivated;
-        public event Action<UiTreeViewNode, UiTreeItem, bool> ExpansionChanged;
+        public UiTreeItem? SelectedItem => selectedId == null ? null : entries.GetValueOrDefault(selectedId)?.Item;
+        public event Action<UiTreeViewNode, UiTreeItem?>? SelectionChanged;
+        public event Action<UiTreeViewNode, UiTreeItem>? ItemActivated;
+        public event Action<UiTreeViewNode, UiTreeItem, bool>? ExpansionChanged;
 
         public void SetItems(IEnumerable<UiTreeItem> items)
         {
@@ -112,7 +112,7 @@ namespace WindEngine.UI.Collections
             return changed;
         }
 
-        public bool SelectItem(string id)
+        public bool SelectItem(string? id)
         {
             if (id == null)
             {

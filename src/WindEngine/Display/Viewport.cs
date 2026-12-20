@@ -44,7 +44,7 @@ public sealed class Viewport
     }
 
     public static Viewport Create(int pixelWidth, int pixelHeight, int logicalWidth, int logicalHeight,
-        ScreenScaleOptions options = null)
+        ScreenScaleOptions? options = null)
     {
         int width = Math.Max(1, pixelWidth), height = Math.Max(1, pixelHeight);
         FRect window = new(0, 0, width, height);

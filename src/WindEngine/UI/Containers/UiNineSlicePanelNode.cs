@@ -16,7 +16,7 @@ namespace WindEngine.UI.Containers
         private UiThickness imageSlice = UiThickness.Zero;
         private Rect? sourceRect;
         private Color tintColor = Color.White;
-        public Image Image
+        public Image? Image
         {
             get => this.image;
             set

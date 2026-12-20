@@ -31,7 +31,7 @@ namespace WindEngine.Platforms.MacCatalyst
         public IRegistry Registry { get; }
         public Application Application => runtime;
 
-        public event Action ExitRequested;
+        public event Action? ExitRequested;
         private bool exiting;
         private readonly List<NSObject> applicationObservers = [];
         private readonly IMacCatalystGraphicsBackend graphicsBackend;
@@ -51,7 +51,7 @@ namespace WindEngine.Platforms.MacCatalyst
         private readonly DisplayFrameClock clock = new();
         private double pendingFrameElapsedSeconds;
         private bool displayLinkFramePending;
-        public MacCatalystHost(UIWindow window, MacCatalystGameViewController controller, MacCatalystInputSource inputSource, MacCatalystNativeTextInputHandler textInputHandler, Func<AppHostServices, Application> createApp, MacCatalystHostOptions options = null, MacCatalystGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public MacCatalystHost(UIWindow window, MacCatalystGameViewController controller, MacCatalystInputSource inputSource, MacCatalystNativeTextInputHandler textInputHandler, Func<AppHostServices, Application> createApp, MacCatalystHostOptions? options = null, MacCatalystGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             this.window = window ?? throw new ArgumentNullException(nameof(window));
             this.controller = controller ?? throw new ArgumentNullException(nameof(controller));

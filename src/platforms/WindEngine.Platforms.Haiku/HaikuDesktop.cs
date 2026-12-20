@@ -35,7 +35,7 @@ internal sealed class HaikuDesktop : IDisposable
     internal SystemInteraction Interaction { get; }
     internal SystemNotifications Notifications { get; }
 
-    private async Task<PickedFile> PickAsync()
+    private async Task<PickedFile?> PickAsync()
     {
         string path = await ChooseAsync(null).ConfigureAwait(false);
         return path == null ? null : new PickedFile(Path.GetFileName(path), File.OpenRead(path));

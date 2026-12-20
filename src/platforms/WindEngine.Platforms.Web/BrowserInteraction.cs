@@ -22,7 +22,7 @@ internal sealed class BrowserInteraction(IBrowserBridge bridge, AppLoop loop)
         requests.Clear();
     }
 
-    private async Task<PickedFile> PickAsync()
+    private async Task<PickedFile?> PickAsync()
     {
         Result result = await RequestAsync("pick", "", "", []);
         return result.Accepted ? new PickedFile(result.Text, new MemoryStream(result.Data, false)) : null;

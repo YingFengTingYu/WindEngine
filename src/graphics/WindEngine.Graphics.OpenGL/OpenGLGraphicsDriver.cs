@@ -32,7 +32,7 @@ namespace WindEngine.Graphics.OpenGL
 
     public unsafe partial class OpenGLGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private const int MaxVertices = 16384;
         private const int MaxQuadIndexVertices = 65532;

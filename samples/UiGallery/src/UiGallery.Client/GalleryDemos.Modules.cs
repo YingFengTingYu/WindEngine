@@ -113,9 +113,9 @@ internal sealed partial class GalleryDemos
                 Report("Reset", "清除操作状态");
                 return;
             }
-            if (input.Kind == InputEventKind.Keyboard)
+            if (input.Kind == InputEventKind.Keyboard && input.KeyboardState is { } keyboardState)
             {
-                var keys = input.KeyboardState.PressedKeys;
+                var keys = keyboardState.PressedKeys;
                 keyboard.Text = keys.Count == 0 ? "键盘：已松开" : $"键盘：{string.Join(" + ", keys)}";
                 Report("Keyboard", keyboard.Text);
             }

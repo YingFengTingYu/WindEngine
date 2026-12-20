@@ -96,13 +96,13 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
         BeginMeshPass(depth);
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
     // The generated instance shader uses [[base_instance]], unavailable on Apple1/2.
     public int MaxInstancesPerDraw => features.Instancing ? 256 : 1;
 
-    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         if (MaxInstancesPerDraw == 1)
         {
@@ -119,14 +119,14 @@ public unsafe sealed partial class MetalGraphicsDriver : ISkinnedMeshDevice
     }
 
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette,
-        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0f)
+        in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0f)
     {
         if (palette.IsEmpty) throw new ArgumentException("A skinned draw requires a joint palette.", nameof(palette));
         DrawMeshCore(mesh, palette, worldViewProjection, texture, tint, alphaCutoff);
     }
 
     private void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette,
-        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
+        in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff, ReadOnlySpan<Matrix4x4> instances = default)
     {
         CheckMeshThread();
         if (mesh is not NativeMesh geometry || geometry.Owner != this)

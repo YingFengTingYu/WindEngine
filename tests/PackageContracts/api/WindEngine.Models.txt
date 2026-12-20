@@ -36,7 +36,7 @@ WindEngine.SkinnedModel :: property System.Int32 GpuPrimitiveCount
 WindEngine.SkinnedModel :: property System.Int32 NodeCount
 WindEngine.SkinnedModel :: property System.Int32 PrimitiveCount
 WindEngine.SkinnedModel :: virtual newslot final System.Void Dispose()
-WindEngine.SkinnedModel sealed class : System.IDisposable, System.Object
+WindEngine.SkinnedModel sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.SkinnedModelInstance :: System.Boolean get_UsesGpuSkinning()
 WindEngine.SkinnedModelInstance :: System.Int32 get_GpuPrimitiveCount()
 WindEngine.SkinnedModelInstance :: System.Numerics.Matrix4x4 GetNodeTransform(System.Int32 node)
@@ -50,12 +50,12 @@ WindEngine.SkinnedModelInstance :: System.Void SampleLayered(System.Int32 baseCl
 WindEngine.SkinnedModelInstance :: property System.Boolean UsesGpuSkinning
 WindEngine.SkinnedModelInstance :: property System.Int32 GpuPrimitiveCount
 WindEngine.SkinnedModelInstance :: virtual newslot final System.Void Dispose()
-WindEngine.SkinnedModelInstance sealed class : System.IDisposable, System.Object
+WindEngine.SkinnedModelInstance sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.SkinnedModelModule :: static System.Void Register(WindEngine.App.Application app)
 WindEngine.SkinnedModelModule :: static System.Void Register(WindEngine.App.Application app, System.Boolean enableLighting)
 WindEngine.SkinnedModelModule :: static System.Void Register(WindEngine.Resources.ResourceManager resources, WindEngine.Graphics.Rendering.RenderContext render)
 WindEngine.SkinnedModelModule :: static System.Void Register(WindEngine.Resources.ResourceManager resources, WindEngine.Graphics.Rendering.RenderContext render, System.Boolean enableLighting)
-WindEngine.SkinnedModelModule abstract sealed class : System.Object
+WindEngine.SkinnedModelModule abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.SkinnedModelResourceLoader :: System.Void .ctor(WindEngine.Graphics.Rendering.IDynamicMeshDevice device, WindEngine.Graphics.Imaging.Image whiteImage)
 WindEngine.SkinnedModelResourceLoader :: System.Void .ctor(WindEngine.Graphics.Rendering.IStaticMeshDevice device, WindEngine.Graphics.Imaging.Image whiteImage)
 WindEngine.SkinnedModelResourceLoader :: System.Void .ctor(WindEngine.Graphics.Rendering.IStaticMeshDevice device, WindEngine.Graphics.Imaging.Image whiteImage, System.Boolean enableLighting)
@@ -67,7 +67,7 @@ WindEngine.SkinnedModelResourceLoader :: virtual newslot final System.String get
 WindEngine.SkinnedModelResourceLoader :: virtual newslot final System.Void Unload(WindEngine.SkinnedModel model)
 WindEngine.SkinnedModelResourceLoader :: virtual newslot final WindEngine.Resources.ResourcePayloadUsage get_PayloadUsage()
 WindEngine.SkinnedModelResourceLoader :: virtual newslot final WindEngine.SkinnedModel Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
-WindEngine.SkinnedModelResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.SkinnedModel>
+WindEngine.SkinnedModelResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.SkinnedModel> [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.StaticModel :: System.Boolean TryPick(in WindEngine.Graphics.Geometry.Ray3D& ray [IsReadOnly], out WindEngine.ModelPick3D& hit)
 WindEngine.StaticModel :: System.Boolean TryPickBounds(in WindEngine.Graphics.Geometry.Ray3D& ray [IsReadOnly], out System.Int32& primitive, out System.Single& distance)
 WindEngine.StaticModel :: System.Int32 DrawVisible(in System.Numerics.Matrix4x4& viewProjection [IsReadOnly], optional System.Nullable`1<System.Numerics.Vector4> tint = null)
@@ -84,12 +84,12 @@ WindEngine.StaticModel :: property System.Int32 PrimitiveCount
 WindEngine.StaticModel :: property System.Numerics.Vector3 BoundsMax
 WindEngine.StaticModel :: property System.Numerics.Vector3 BoundsMin
 WindEngine.StaticModel :: virtual newslot final System.Void Dispose()
-WindEngine.StaticModel sealed class : System.IDisposable, System.Object
+WindEngine.StaticModel sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.StaticModelModule :: static System.Void Register(WindEngine.App.Application app)
 WindEngine.StaticModelModule :: static System.Void Register(WindEngine.App.Application app, optional System.Boolean enableLighting = False, optional System.Boolean enablePicking = False)
 WindEngine.StaticModelModule :: static System.Void Register(WindEngine.Resources.ResourceManager resources, WindEngine.Graphics.Rendering.RenderContext render)
 WindEngine.StaticModelModule :: static System.Void Register(WindEngine.Resources.ResourceManager resources, WindEngine.Graphics.Rendering.RenderContext render, optional System.Boolean enableLighting = False, optional System.Boolean enablePicking = False)
-WindEngine.StaticModelModule abstract sealed class : System.Object
+WindEngine.StaticModelModule abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.StaticModelResourceLoader :: System.Void .ctor(WindEngine.Graphics.Rendering.IStaticMeshDevice device, WindEngine.Graphics.Imaging.Image whiteImage)
 WindEngine.StaticModelResourceLoader :: System.Void .ctor(WindEngine.Graphics.Rendering.IStaticMeshDevice device, WindEngine.Graphics.Imaging.Image whiteImage, optional System.Boolean enableLighting = False, optional System.Boolean enablePicking = False)
 WindEngine.StaticModelResourceLoader :: property System.Int32 FormatVersion
@@ -99,4 +99,4 @@ WindEngine.StaticModelResourceLoader :: virtual newslot final System.Int32 get_F
 WindEngine.StaticModelResourceLoader :: virtual newslot final System.String get_Type()
 WindEngine.StaticModelResourceLoader :: virtual newslot final WindEngine.Resources.ResourcePayloadUsage get_PayloadUsage()
 WindEngine.StaticModelResourceLoader :: virtual newslot final WindEngine.StaticModel Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
-WindEngine.StaticModelResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.StaticModel>
+WindEngine.StaticModelResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.StaticModel> [Nullable:0100000000] [NullableContext:0100010000]

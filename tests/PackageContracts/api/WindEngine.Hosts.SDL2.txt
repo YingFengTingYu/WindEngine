@@ -8,17 +8,17 @@ WindEngine.Hosts.SDL2.ISdlGraphicsBackend :: abstract virtual newslot System.Voi
 WindEngine.Hosts.SDL2.ISdlGraphicsBackend :: abstract virtual newslot WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
 WindEngine.Hosts.SDL2.ISdlGraphicsBackend :: property System.String Name
 WindEngine.Hosts.SDL2.ISdlGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver GraphicsDriver
-WindEngine.Hosts.SDL2.ISdlGraphicsBackend abstract interface : System.IDisposable
+WindEngine.Hosts.SDL2.ISdlGraphicsBackend abstract interface : System.IDisposable [NullableContext:0100010000]
 WindEngine.Hosts.SDL2.SdlGraphicsDrivers :: System.Void .ctor()
 WindEngine.Hosts.SDL2.SdlGraphicsDrivers :: WindEngine.Hosts.SDL2.SdlGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`2<WindEngine.Hosts.SDL2.SdlHost,WindEngine.Hosts.SDL2.ISdlGraphicsBackend> factory)
 WindEngine.Hosts.SDL2.SdlGraphicsDrivers :: static WindEngine.Hosts.SDL2.SdlGraphicsDrivers CreateDefault()
-WindEngine.Hosts.SDL2.SdlGraphicsDrivers sealed class : System.Object
+WindEngine.Hosts.SDL2.SdlGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Hosts.SDL2.SdlHost :: System.Boolean get_IsActive()
 WindEngine.Hosts.SDL2.SdlHost :: System.Int32 get_DrawableHeight()
 WindEngine.Hosts.SDL2.SdlHost :: System.Int32 get_DrawableWidth()
 WindEngine.Hosts.SDL2.SdlHost :: System.IntPtr get_NativeVideoWindowHandle()
 WindEngine.Hosts.SDL2.SdlHost :: System.String get_GraphicsBackendName()
-WindEngine.Hosts.SDL2.SdlHost :: System.Void .ctor(WindEngine.Hosts.SDL2.SdlWindowOptions options, optional WindEngine.Hosts.SDL2.SdlGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Hosts.SDL2.SdlHost :: System.Void .ctor(WindEngine.Hosts.SDL2.SdlWindowOptions options [Nullable:0100010000], optional WindEngine.Hosts.SDL2.SdlGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
 WindEngine.Hosts.SDL2.SdlHost :: System.Void GetNativeVideoWindowSize(out System.Int32& width, out System.Int32& height)
 WindEngine.Hosts.SDL2.SdlHost :: System.Void MatchDpi(System.Int32 width, System.Int32 height, out System.Int32& dpiWidth, out System.Int32& dpiHeight)
 WindEngine.Hosts.SDL2.SdlHost :: System.Void RequestExit()
@@ -69,7 +69,7 @@ WindEngine.Hosts.SDL2.SdlMessageBoxFlags :: static const WindEngine.Hosts.SDL2.S
 WindEngine.Hosts.SDL2.SdlMessageBoxFlags :: static const WindEngine.Hosts.SDL2.SdlMessageBoxFlags Warning = 32
 WindEngine.Hosts.SDL2.SdlMessageBoxFlags sealed enum : System.Enum [Flags]
 WindEngine.Hosts.SDL2.SdlNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload)
-WindEngine.Hosts.SDL2.SdlNotifications abstract sealed class : System.Object
+WindEngine.Hosts.SDL2.SdlNotifications abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Hosts.SDL2.SdlWindowOptions :: System.Boolean get_EnableAudio()
 WindEngine.Hosts.SDL2.SdlWindowOptions :: System.Boolean get_EnableGravity()
 WindEngine.Hosts.SDL2.SdlWindowOptions :: System.Collections.Generic.IReadOnlyList`1<System.String> get_NotificationLaunchArguments()

@@ -16,7 +16,7 @@ namespace WindEngine
             }
         }
 
-        public void Dispose(IDisposable resource)
+        public void Dispose(IDisposable? resource)
         {
             if (resource != null)
             {
@@ -25,9 +25,9 @@ namespace WindEngine
         }
 
 #if NET9_0_OR_GREATER
-        internal static void DisposeAll(params ReadOnlySpan<IDisposable> resources)
+        internal static void DisposeAll(params ReadOnlySpan<IDisposable?> resources)
 #else
-        internal static void DisposeAll(params IDisposable[] resources)
+        internal static void DisposeAll(params IDisposable?[] resources)
 #endif
         {
             DisposalBatch cleanup = new();

@@ -7,6 +7,6 @@ namespace ComputeShader.Uwp
     {
         [MTAThread]
         private static void Main() => UwpEntryPoint.Run(services => new ComputeApp(services),
-            new UwpHostOptions(WindEngine.Generated.AppInfo.Title, EnableAudio: false));
+            new UwpHostOptions { Title = WindEngine.Generated.AppInfo.Title, EnableAudio = false });
     }
 }

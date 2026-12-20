@@ -28,9 +28,9 @@ public sealed class LocalizationFallback
     /// <param name="remaps">Replaces a language before trying any table for it. For example, route pt-BR directly to pt-PT.</param>
     /// <param name="useChineseScriptParents">Use script-aware parents for common Chinese region tags.</param>
     /// <param name="useTagParents">Try progressively less specific tags where the project has not specified a parent.</param>
-    public LocalizationFallback(IEnumerable<string> fallbackCultures = null,
-        IReadOnlyDictionary<string, string> parentOverrides = null,
-        IReadOnlyDictionary<string, string> remaps = null,
+    public LocalizationFallback(IEnumerable<string>? fallbackCultures = null,
+        IReadOnlyDictionary<string, string>? parentOverrides = null,
+        IReadOnlyDictionary<string, string>? remaps = null,
         bool useChineseScriptParents = true, bool useTagParents = true)
     {
         parents = useChineseScriptParents ? new(ChineseParents, StringComparer.Ordinal) : new(StringComparer.Ordinal);
@@ -65,7 +65,7 @@ public sealed class LocalizationFallback
     }
 
     /// <summary>Returns the first available culture using the caller's original spelling, or null if none matches.</summary>
-    public string FindBestMatch(IEnumerable<string> preferences, IEnumerable<string> availableCultures)
+    public string? FindBestMatch(IEnumerable<string> preferences, IEnumerable<string> availableCultures)
     {
         BclCompat.ThrowIfNull(availableCultures);
         var available = new Dictionary<string, string>(StringComparer.Ordinal);

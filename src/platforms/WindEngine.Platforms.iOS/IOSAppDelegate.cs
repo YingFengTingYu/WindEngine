@@ -17,7 +17,7 @@ namespace WindEngine.Platforms.iOS
         protected virtual IOSHostOptions HostOptions => new();
 
         protected virtual IOSGraphicsDrivers CreateGraphicsDrivers() => IOSGraphicsDrivers.CreateDefault();
-        protected virtual IRegistry CreateRegistry() => null;
+        protected virtual IRegistry? CreateRegistry() => null;
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
         public override bool FinishedLaunching(UIApplication application, NSDictionary launchOptions)
         {

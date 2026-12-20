@@ -8,7 +8,7 @@ namespace WindEngine.Platforms.iOS
     public sealed class IOSSceneDelegate : UIWindowSceneDelegate
     {
         private IOSAppDelegate owner;
-        public override UIWindow Window { get; set; }
+        public override UIWindow? Window { get; set; }
 
         public override void WillConnect(UIScene scene, UISceneSession session, UISceneConnectionOptions options)
         {

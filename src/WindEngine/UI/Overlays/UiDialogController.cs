@@ -44,7 +44,7 @@ namespace WindEngine.UI.Overlays
         public Rect FullRect { get; protected set; }
         public bool IsAdded => this.uiRootHandle != null;
         public bool DebugDrawEnabled { get => this.uiRoot.DebugDrawEnabled; set => this.uiRoot.DebugDrawEnabled = value; }
-        public Font DebugFont { get => this.uiRoot.DebugFont; set => this.uiRoot.DebugFont = value; }
+        public Font? DebugFont { get => this.uiRoot.DebugFont; set => this.uiRoot.DebugFont = value; }
         protected UiRoot UiHost => this.uiRoot;
 
         public void AddedToManager(UiManager manager)

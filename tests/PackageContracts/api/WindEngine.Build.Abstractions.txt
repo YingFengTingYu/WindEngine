@@ -10,7 +10,7 @@ WindEngine.Build.CompiledAssetImage :: System.Void modreq(System.Runtime.Compile
 WindEngine.Build.CompiledAssetImage :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ColorSpace(System.String value)
 WindEngine.Build.CompiledAssetImage :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Encoding(System.String value)
 WindEngine.Build.CompiledAssetImage :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mips(WindEngine.Build.CompiledMip[] value)
-WindEngine.Build.CompiledAssetImage :: WindEngine.Build.CompiledAssetImage <Clone>$() [NullableContext:0100010000]
+WindEngine.Build.CompiledAssetImage :: WindEngine.Build.CompiledAssetImage <Clone>$()
 WindEngine.Build.CompiledAssetImage :: WindEngine.Build.CompiledMip[] get_Mips()
 WindEngine.Build.CompiledAssetImage :: property System.String Alpha
 WindEngine.Build.CompiledAssetImage :: property System.String ColorSpace
@@ -20,9 +20,9 @@ WindEngine.Build.CompiledAssetImage :: static System.Boolean op_Equality(WindEng
 WindEngine.Build.CompiledAssetImage :: static System.Boolean op_Inequality(WindEngine.Build.CompiledAssetImage left, WindEngine.Build.CompiledAssetImage right) [NullableContext:0100020000]
 WindEngine.Build.CompiledAssetImage :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Build.CompiledAssetImage :: virtual System.Int32 GetHashCode()
-WindEngine.Build.CompiledAssetImage :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Build.CompiledAssetImage :: virtual System.String ToString()
 WindEngine.Build.CompiledAssetImage :: virtual newslot final System.Boolean Equals(WindEngine.Build.CompiledAssetImage other) [NullableContext:0100020000]
-WindEngine.Build.CompiledAssetImage sealed class : System.IEquatable`1<WindEngine.Build.CompiledAssetImage>, System.Object
+WindEngine.Build.CompiledAssetImage sealed class : System.IEquatable`1<WindEngine.Build.CompiledAssetImage>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Build.CompiledMip :: System.Int32 get_Height()
 WindEngine.Build.CompiledMip :: System.Int32 get_Length()
 WindEngine.Build.CompiledMip :: System.Int32 get_RowPitch()
@@ -48,44 +48,44 @@ WindEngine.Build.CompiledMip :: virtual System.Int32 GetHashCode()
 WindEngine.Build.CompiledMip :: virtual System.String ToString()
 WindEngine.Build.CompiledMip :: virtual newslot final System.Boolean Equals(WindEngine.Build.CompiledMip other) [NullableContext:0100020000]
 WindEngine.Build.CompiledMip sealed class : System.IEquatable`1<WindEngine.Build.CompiledMip>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
-WindEngine.Build.CompiledResource :: System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> get_Properties()
-WindEngine.Build.CompiledResource :: System.Collections.Generic.IReadOnlyList`1<System.String> get_Dependencies()
+WindEngine.Build.CompiledResource :: System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> [Nullable:0100030000000201010000] get_Properties()
+WindEngine.Build.CompiledResource :: System.Collections.Generic.IReadOnlyList`1<System.String> [Nullable:01000200000002010000] get_Dependencies()
 WindEngine.Build.CompiledResource :: System.Int32 get_FormatVersion()
-WindEngine.Build.CompiledResource :: System.ReadOnlyMemory`1<System.Byte> get_Data()
+WindEngine.Build.CompiledResource :: System.ReadOnlyMemory`1<System.Byte> get_Data() [NullableContext:0100000000]
 WindEngine.Build.CompiledResource :: System.String get_Group()
 WindEngine.Build.CompiledResource :: System.String get_Id()
 WindEngine.Build.CompiledResource :: System.String get_Type()
-WindEngine.Build.CompiledResource :: System.Void .ctor(System.String Id, System.String Group, System.String Type, System.Int32 FormatVersion, System.ReadOnlyMemory`1<System.Byte> Data, optional System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> Properties = null, optional System.Collections.Generic.IReadOnlyList`1<System.String> Dependencies = null)
-WindEngine.Build.CompiledResource :: System.Void Deconstruct(out System.String& Id, out System.String& Group, out System.String& Type, out System.Int32& FormatVersion, out System.ReadOnlyMemory`1<System.Byte>& Data, out System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String>& Properties, out System.Collections.Generic.IReadOnlyList`1<System.String>& Dependencies)
-WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Data(System.ReadOnlyMemory`1<System.Byte> value)
-WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Dependencies(System.Collections.Generic.IReadOnlyList`1<System.String> value)
+WindEngine.Build.CompiledResource :: System.Void .ctor(System.String Id, System.String Group, System.String Type, System.Int32 FormatVersion, System.ReadOnlyMemory`1<System.Byte> Data [Nullable:0100000000], optional System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> Properties = null [Nullable:0100030000000201010000], optional System.Collections.Generic.IReadOnlyList`1<System.String> Dependencies = null [Nullable:01000200000002010000])
+WindEngine.Build.CompiledResource :: System.Void Deconstruct(out System.String& Id, out System.String& Group, out System.String& Type, out System.Int32& FormatVersion, out System.ReadOnlyMemory`1<System.Byte>& Data [Nullable:0100000000], out System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String>& Properties [Nullable:0100030000000201010000], out System.Collections.Generic.IReadOnlyList`1<System.String>& Dependencies [Nullable:01000200000002010000])
+WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Data(System.ReadOnlyMemory`1<System.Byte> value) [NullableContext:0100000000]
+WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Dependencies(System.Collections.Generic.IReadOnlyList`1<System.String> value [Nullable:01000200000002010000])
 WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FormatVersion(System.Int32 value)
 WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
 WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
-WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Image(WindEngine.Build.CompiledAssetImage value)
-WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Properties(System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> value)
+WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Image(WindEngine.Build.CompiledAssetImage value) [NullableContext:0100020000]
+WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Properties(System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> value [Nullable:0100030000000201010000])
 WindEngine.Build.CompiledResource :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
-WindEngine.Build.CompiledResource :: WindEngine.Build.CompiledAssetImage get_Image()
-WindEngine.Build.CompiledResource :: WindEngine.Build.CompiledResource <Clone>$() [NullableContext:0100010000]
-WindEngine.Build.CompiledResource :: property System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> Properties
-WindEngine.Build.CompiledResource :: property System.Collections.Generic.IReadOnlyList`1<System.String> Dependencies
+WindEngine.Build.CompiledResource :: WindEngine.Build.CompiledAssetImage get_Image() [NullableContext:0100020000]
+WindEngine.Build.CompiledResource :: WindEngine.Build.CompiledResource <Clone>$()
+WindEngine.Build.CompiledResource :: property System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> Properties [Nullable:0100030000000201010000]
+WindEngine.Build.CompiledResource :: property System.Collections.Generic.IReadOnlyList`1<System.String> Dependencies [Nullable:01000200000002010000]
 WindEngine.Build.CompiledResource :: property System.Int32 FormatVersion
-WindEngine.Build.CompiledResource :: property System.ReadOnlyMemory`1<System.Byte> Data
+WindEngine.Build.CompiledResource :: property System.ReadOnlyMemory`1<System.Byte> Data [Nullable:0100000000]
 WindEngine.Build.CompiledResource :: property System.String Group
 WindEngine.Build.CompiledResource :: property System.String Id
 WindEngine.Build.CompiledResource :: property System.String Type
-WindEngine.Build.CompiledResource :: property WindEngine.Build.CompiledAssetImage Image
+WindEngine.Build.CompiledResource :: property WindEngine.Build.CompiledAssetImage Image [Nullable:0100020000]
 WindEngine.Build.CompiledResource :: static System.Boolean op_Equality(WindEngine.Build.CompiledResource left, WindEngine.Build.CompiledResource right) [NullableContext:0100020000]
 WindEngine.Build.CompiledResource :: static System.Boolean op_Inequality(WindEngine.Build.CompiledResource left, WindEngine.Build.CompiledResource right) [NullableContext:0100020000]
 WindEngine.Build.CompiledResource :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Build.CompiledResource :: virtual System.Int32 GetHashCode()
-WindEngine.Build.CompiledResource :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Build.CompiledResource :: virtual System.String ToString()
 WindEngine.Build.CompiledResource :: virtual newslot final System.Boolean Equals(WindEngine.Build.CompiledResource other) [NullableContext:0100020000]
-WindEngine.Build.CompiledResource sealed class : System.IEquatable`1<WindEngine.Build.CompiledResource>, System.Object
+WindEngine.Build.CompiledResource sealed class : System.IEquatable`1<WindEngine.Build.CompiledResource>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Build.IAtlasPageProvider :: abstract virtual newslot System.Collections.Generic.IEnumerable`1<System.String> GetAtlasPages(System.String sourceFile)
-WindEngine.Build.IAtlasPageProvider abstract interface
+WindEngine.Build.IAtlasPageProvider abstract interface [NullableContext:0100010000]
 WindEngine.Build.IResourceBuildPlugin :: abstract virtual newslot System.Void Register(WindEngine.Build.IResourceCompilerRegistry registry)
-WindEngine.Build.IResourceBuildPlugin abstract interface
+WindEngine.Build.IResourceBuildPlugin abstract interface [NullableContext:0100010000]
 WindEngine.Build.IResourceCompiler :: abstract virtual newslot System.Int32 get_FormatVersion()
 WindEngine.Build.IResourceCompiler :: abstract virtual newslot System.String get_CSharpType()
 WindEngine.Build.IResourceCompiler :: abstract virtual newslot System.String get_Type()
@@ -93,9 +93,9 @@ WindEngine.Build.IResourceCompiler :: abstract virtual newslot WindEngine.Build.
 WindEngine.Build.IResourceCompiler :: property System.Int32 FormatVersion
 WindEngine.Build.IResourceCompiler :: property System.String CSharpType
 WindEngine.Build.IResourceCompiler :: property System.String Type
-WindEngine.Build.IResourceCompiler abstract interface
+WindEngine.Build.IResourceCompiler abstract interface [NullableContext:0100010000]
 WindEngine.Build.IResourceCompilerRegistry :: abstract virtual newslot System.Void Register(WindEngine.Build.IResourceCompiler compiler)
-WindEngine.Build.IResourceCompilerRegistry abstract interface
+WindEngine.Build.IResourceCompilerRegistry abstract interface [NullableContext:0100010000]
 WindEngine.Build.ResourceBuildInput :: System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> get_Properties()
 WindEngine.Build.ResourceBuildInput :: System.String get_Group()
 WindEngine.Build.ResourceBuildInput :: System.String get_Id()
@@ -106,7 +106,7 @@ WindEngine.Build.ResourceBuildInput :: System.Void modreq(System.Runtime.Compile
 WindEngine.Build.ResourceBuildInput :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
 WindEngine.Build.ResourceBuildInput :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Properties(System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> value)
 WindEngine.Build.ResourceBuildInput :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SourceFile(System.String value)
-WindEngine.Build.ResourceBuildInput :: WindEngine.Build.ResourceBuildInput <Clone>$() [NullableContext:0100010000]
+WindEngine.Build.ResourceBuildInput :: WindEngine.Build.ResourceBuildInput <Clone>$()
 WindEngine.Build.ResourceBuildInput :: property System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> Properties
 WindEngine.Build.ResourceBuildInput :: property System.String Group
 WindEngine.Build.ResourceBuildInput :: property System.String Id
@@ -115,6 +115,6 @@ WindEngine.Build.ResourceBuildInput :: static System.Boolean op_Equality(WindEng
 WindEngine.Build.ResourceBuildInput :: static System.Boolean op_Inequality(WindEngine.Build.ResourceBuildInput left, WindEngine.Build.ResourceBuildInput right) [NullableContext:0100020000]
 WindEngine.Build.ResourceBuildInput :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Build.ResourceBuildInput :: virtual System.Int32 GetHashCode()
-WindEngine.Build.ResourceBuildInput :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Build.ResourceBuildInput :: virtual System.String ToString()
 WindEngine.Build.ResourceBuildInput :: virtual newslot final System.Boolean Equals(WindEngine.Build.ResourceBuildInput other) [NullableContext:0100020000]
-WindEngine.Build.ResourceBuildInput sealed class : System.IEquatable`1<WindEngine.Build.ResourceBuildInput>, System.Object
+WindEngine.Build.ResourceBuildInput sealed class : System.IEquatable`1<WindEngine.Build.ResourceBuildInput>, System.Object [Nullable:0100000000] [NullableContext:0100010000]

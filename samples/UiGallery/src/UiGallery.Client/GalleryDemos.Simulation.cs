@@ -162,8 +162,8 @@ internal sealed partial class GalleryDemos
         {
             if (input.Kind == InputEventKind.Reset)
                 held = pending = false;
-            if (input.Kind != InputEventKind.Keyboard) return;
-            bool down = !input.KeyboardState.IsKeyUp(KeyCode.Space);
+            if (input.Kind != InputEventKind.Keyboard || input.KeyboardState is not { } keyboardState) return;
+            bool down = !keyboardState.IsKeyUp(KeyCode.Space);
             if (down && !held && !input.HandledByUI) Jump();
             held = down;
         }

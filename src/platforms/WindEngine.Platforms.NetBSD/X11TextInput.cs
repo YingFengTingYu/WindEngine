@@ -52,7 +52,7 @@ internal sealed unsafe partial class X11TextInput : ITextInputHandler, IAsyncCli
 
     public string GetClipboardText() => clipboard.LocalText ?? string.Empty;
     public void SetClipboardText(string text) => clipboard.Write(text);
-    public Task<string> TryGetClipboardTextAsync() => clipboard.Read();
+    public Task<string?> TryGetClipboardTextAsync() => clipboard.Read();
     public Task<bool> TrySetClipboardTextAsync(string text) => Task.FromResult(clipboard.Write(text));
 
     public void StartTextInput(TextInputState state)

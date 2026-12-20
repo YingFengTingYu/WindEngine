@@ -34,7 +34,7 @@ namespace WindEngine.Platforms.iOS
         public IRegistry Registry { get; }
         public Application Application => runtime;
 
-        public event Action ExitRequested;
+        public event Action? ExitRequested;
         private bool exiting;
         private readonly List<NSObject> applicationObservers = [];
         private readonly IIOSGraphicsBackend graphicsBackend;
@@ -56,7 +56,7 @@ namespace WindEngine.Platforms.iOS
         private bool displayLinkFramePending;
         internal UIKit.UIInterfaceOrientationMask SupportedOrientations => options.SupportedOrientations;
 
-        public IOSHost(UIWindow window, IOSGameViewController controller, IOSInputSource inputSource, IOSNativeTextInputHandler textInputHandler, Func<AppHostServices, Application> createApp, IOSHostOptions options = null, IOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public IOSHost(UIWindow window, IOSGameViewController controller, IOSInputSource inputSource, IOSNativeTextInputHandler textInputHandler, Func<AppHostServices, Application> createApp, IOSHostOptions? options = null, IOSGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             this.window = window ?? throw new ArgumentNullException(nameof(window));
             this.controller = controller ?? throw new ArgumentNullException(nameof(controller));

@@ -1,8 +1,13 @@
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.Android
 {
-    public sealed record AndroidHostOptions(int Width = 960, int Height = 540, GraphicsBackend Backend = GraphicsBackend.Auto, bool EnableAudio = true)
+    public sealed record AndroidHostOptions
     {
+        public int Width { get; init; } = 960;
+        public int Height { get; init; } = 540;
+        public GraphicsBackend Backend { get; init; } = GraphicsBackend.Auto;
+        public bool EnableAudio { get; init; } = true;
+
         public bool EnableGravity { get; init; }
     }
 }

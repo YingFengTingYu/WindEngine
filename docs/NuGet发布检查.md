@@ -95,6 +95,8 @@ dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提�
 
 - dev.102 对存储、资源交付和应用入口补充了可空标注。虚拟宿主允许缓存或内容目录为空。自定义存储的 `Flush()` 返回 false 时，`KeyValueUserData.Write` 会抛出 `IOException`。
 - dev.103 的 `AppHostServices` 构造器只接收图形、输入、注册表和光标回调。将其余参数移至对象初始化器，例如 `new AppHostServices(driver, input, registry, setCursor) { Audio = audio }`。Windows 和 SDL 的窗口配置同样只保留标题、存储目录，其他选项仍沿用原默认值，例如 `new WindowOptions(title, storage) { Width = 1280, Height = 720 }`。旧宿主需要重新编译。
+- dev.104 将 Android、iOS、Mac Catalyst、macOS、tvOS、visionOS 和 UWP 的可选宿主参数改为属性初始化，例如 `new AndroidHostOptions { Width = 960, Height = 540 }`。保留各平台原有默认值。UI、字体、输入、图形与宿主接口已标出可空返回值、可选事件和回调。
+- 资源目录是只读快照。原来的数组长度访问改为 `Count`，编辑时请构建新的目录。缓存损坏的回退策略见[资源构建](资源构建.md)。设置的快照和损坏恢复见[开发指南](开发指南.md)。
 - dev.103 扩充了资源、音视频、图形和输入等接口的可空标注。资源查找失败时 `TryGet` 输出为空，成功分支可直接使用。浏览器未保存的字符串设置、尚未解码的视频帧和已无空闲声道时申请的音效实例都可能为空。
 - `Game.content` 的目录快照固定条目位置。每次准备资源时都按所请求快照的哈希校验实际字节，允许热更新和本地版本并存。下载修复写入独立缓存。追加发布前重新校验拟复用的内容，损坏的条目从输入源重新追加。打开新快照后才能读到修复后的条目。
 - dev.100 样本由 `6a33f77c` 的工具和存储实现写出，dev.101 样本来自 `19677a52`。两者的资源字节相同，设置中的关卡号分别为 16 和 17。两个版本都在 .NET 8 和 10 下独立读回。

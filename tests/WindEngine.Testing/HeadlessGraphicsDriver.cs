@@ -10,12 +10,12 @@ namespace WindEngine
     /// <summary>Resource uploads and readbacks without a framebuffer or rasterization.</summary>
     public sealed class HeadlessGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver
     {
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private readonly IGraphicsDriverHost host;
         private bool disposed;
         protected internal override bool IsDisposed => disposed;
-        public HeadlessGraphicsDriver(IGraphicsDriverHost host, RenderDevice device = null)
+        public HeadlessGraphicsDriver(IGraphicsDriverHost host, RenderDevice? device = null)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             RenderDevice = device ?? new NullRenderDevice();

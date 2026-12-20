@@ -48,7 +48,7 @@ internal sealed class TizenInteraction(SynchronizationContext ui, Window window)
         { global::Tizen.Log.Warn("WindEngine", e.Message); return false; }
     }
 
-    private async Task<PickedFile> PickAsync(CancellationToken lifetime)
+    private async Task<PickedFile?> PickAsync(CancellationToken lifetime)
     {
         var reply = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         await OnUiAsync(() =>

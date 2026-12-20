@@ -66,9 +66,9 @@ WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Void .ctor()
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Void AttachView(WindEngine.Platforms.macOS.MacOSGameView textInputView) [NullableContext:0100020000]
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Void OnTextComposition(System.String text, System.Int32 selectionStart, System.Int32 selectionLength)
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Void OnTextInput(System.String text)
-WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> TextComposition
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> TextComposition [Nullable:01000200000002010000]
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> TextEdit [Nullable:01000200000002010000]
-WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> TextInput
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> TextInput [Nullable:01000200000002010000]
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: property System.Boolean Enabled
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: property System.Boolean IsComposing
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: property System.Int32 VirtualKeyboardHeight
@@ -79,17 +79,17 @@ WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final 
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void StartTextInput(WindEngine.Input.TextInputState inputState)
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void StopTextInput()
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void UpdateTextInputState(WindEngine.Input.TextInputState inputState)
-WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void add_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void add_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value [Nullable:01000200000002010000])
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void add_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value [Nullable:01000200000002010000])
-WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void add_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
-WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void remove_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void add_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value [Nullable:01000200000002010000])
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void remove_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value [Nullable:01000200000002010000])
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void remove_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value [Nullable:01000200000002010000])
-WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void remove_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void remove_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value [Nullable:01000200000002010000])
 WindEngine.Platforms.macOS.Input.MacOSTextInputHandler sealed class : System.Object, WindEngine.Input.IClipboardHandler, WindEngine.Input.ITextInputEditHandler, WindEngine.Input.ITextInputHandler [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.macOS.MacOSAppDelegate :: property WindEngine.Platforms.macOS.MacOSHostOptions HostOptions
 WindEngine.Platforms.macOS.MacOSAppDelegate :: protected System.Void .ctor()
 WindEngine.Platforms.macOS.MacOSAppDelegate :: protected abstract virtual newslot WindEngine.App.Application CreateApp(WindEngine.App.AppHostServices services)
-WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry()
+WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry() [NullableContext:0100020000]
 WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.Audio.Decoding.MusicDecoderRegistry CreateMusicDecoders()
 WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.Platforms.macOS.MacOSGraphicsDrivers CreateGraphicsDrivers()
 WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.Platforms.macOS.MacOSHostOptions get_HostOptions()
@@ -146,7 +146,7 @@ WindEngine.Platforms.macOS.MacOSGraphicsDrivers sealed class : System.Object [Nu
 WindEngine.Platforms.macOS.MacOSHost :: System.Boolean get_IsActive()
 WindEngine.Platforms.macOS.MacOSHost :: System.Runtime.InteropServices.NFloat get_BackingScaleFactor()
 WindEngine.Platforms.macOS.MacOSHost :: System.String get_GraphicsBackendName()
-WindEngine.Platforms.macOS.MacOSHost :: System.Void .ctor(AppKit.NSWindow window, WindEngine.Platforms.macOS.Input.MacOSInputSource inputSource, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.macOS.MacOSHostOptions options = null, optional WindEngine.Platforms.macOS.MacOSGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.macOS.MacOSHost :: System.Void .ctor(AppKit.NSWindow window [Nullable:0100010000], WindEngine.Platforms.macOS.Input.MacOSInputSource inputSource [Nullable:0100010000], System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp [Nullable:0100010000], optional WindEngine.Platforms.macOS.MacOSHostOptions options = null, optional WindEngine.Platforms.macOS.MacOSGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
 WindEngine.Platforms.macOS.MacOSHost :: System.Void DrawFrame()
 WindEngine.Platforms.macOS.MacOSHost :: System.Void OnDrawableSizeWillChange(CoreGraphics.CGSize size)
 WindEngine.Platforms.macOS.MacOSHost :: System.Void RequestExit()
@@ -199,8 +199,7 @@ WindEngine.Platforms.macOS.MacOSHostOptions :: System.Int32 get_Height()
 WindEngine.Platforms.macOS.MacOSHostOptions :: System.Int32 get_MaxFramesPerSecond()
 WindEngine.Platforms.macOS.MacOSHostOptions :: System.Int32 get_Width()
 WindEngine.Platforms.macOS.MacOSHostOptions :: System.String get_Title()
-WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void .ctor(optional System.String Title = "WindEngine", optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True, optional System.Int32 MaxFramesPerSecond = 60)
-WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void Deconstruct(out System.String& Title, out System.Int32& Width, out System.Int32& Height, out WindEngine.Graphics.Rendering.GraphicsBackend& Backend, out System.Boolean& EnableAudio, out System.Int32& MaxFramesPerSecond)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void .ctor()
 WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
 WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
 WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)

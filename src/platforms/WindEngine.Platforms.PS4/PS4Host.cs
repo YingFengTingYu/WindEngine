@@ -19,7 +19,7 @@ public sealed record PS4HostOptions
     public string StorageDirectory { get; init; } = "/data/WindEngine";
     /// <summary>Opt in to the initial user's SceSaveData slot for user data and settings.
     /// Null preserves existing StorageDirectory saves. Cache and content stay outside the slot.</summary>
-    public string SaveDataSlot { get; init; }
+    public string? SaveDataSlot { get; init; }
     /// <summary>Size in 32 KiB blocks when creating a new slot. Existing slots retain their size.</summary>
     public int SaveDataBlocks { get; init; } = 96;
     /// <summary>Route controller touchpad contacts to the application's touch input.
@@ -36,9 +36,9 @@ public sealed record PS4HostOptions
     public bool MuteAudio { get; init; }
     /// <summary>Opt in to consuming the process-wide SceSystemService queue on the application thread.
     /// Leave null when another event reader owns the queue.</summary>
-    public PS4SystemEventHandler SystemEvent { get; init; }
+    public PS4SystemEventHandler? SystemEvent { get; init; }
     /// <summary>Runs on the render thread after EndFrame and before the VideoOut flip.</summary>
-    public Action<GnmGraphicsDriver> BeforePresent { get; init; }
+    public Action<GnmGraphicsDriver>? BeforePresent { get; init; }
 }
 
 /// <summary>Single-window OpenOrbis host. Construct, run and dispose on the application thread.</summary>
@@ -65,8 +65,8 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
     public long AudioFramesSubmitted => audio?.SubmittedFrames ?? 0;
     public long NonSilentAudioFrames => audio?.NonSilentFrames ?? 0;
 
-    public PS4Host(Func<AppHostServices, Application> create, PS4HostOptions options = null,
-        IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+    public PS4Host(Func<AppHostServices, Application> create, PS4HostOptions? options = null,
+        IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
     {
         Options = options ?? new();
         try

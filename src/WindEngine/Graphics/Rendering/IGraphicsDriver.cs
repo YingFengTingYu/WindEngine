@@ -54,7 +54,7 @@ namespace WindEngine.Graphics.Rendering
 
     public interface IGraphicsDriver : IDisposable, IImageTransfers, IFrameSubmission
     {
-        RenderContext Context => RenderDevice.Context;
+        RenderContext? Context => RenderDevice.Context;
 
         RenderDevice RenderDevice { get; }
 

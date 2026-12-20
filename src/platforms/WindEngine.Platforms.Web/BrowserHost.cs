@@ -50,7 +50,7 @@ namespace WindEngine.Platforms.Web
         public bool IsFullScreen { get; private set; }
         public bool IsRenderThread => this.loop.CheckAccess();
 
-        public BrowserHost(IBrowserBridge bridge, Func<AppHostServices, Application> createApp, BrowserHostOptions options = null, BrowserGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public BrowserHost(IBrowserBridge bridge, Func<AppHostServices, Application> createApp, BrowserHostOptions? options = null, BrowserGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             this.bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
             this.loop.SetWakeCallback(bridge.RequestLoopPump);

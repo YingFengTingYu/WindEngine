@@ -60,7 +60,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Font Font
+        public Font? Font
         {
             get => this.font;
             set
@@ -125,7 +125,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image NormalImage
+        public Image? NormalImage
         {
             get => this.normalImage;
             set
@@ -140,7 +140,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image HoverImage
+        public Image? HoverImage
         {
             get => this.hoverImage;
             set
@@ -155,7 +155,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image PressedImage
+        public Image? PressedImage
         {
             get => this.pressedImage;
             set
@@ -170,7 +170,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image DisabledImage
+        public Image? DisabledImage
         {
             get => this.disabledImage;
             set

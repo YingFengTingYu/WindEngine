@@ -1,7 +1,7 @@
 # WindEngine.Platforms.Tizen
 
 # WindEngine.Platforms.Tizen.dll [lib/net8.0-tizen10.0]
-WindEngine.Platforms.Tizen.TizenHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.Tizen.TizenHostOptions options = null)
+WindEngine.Platforms.Tizen.TizenHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.Tizen.TizenHostOptions options = null [Nullable:0100020000])
 WindEngine.Platforms.Tizen.TizenHost :: property System.Boolean IsFullScreen
 WindEngine.Platforms.Tizen.TizenHost :: property System.Boolean IsRenderThread
 WindEngine.Platforms.Tizen.TizenHost :: property System.Int32 BackBufferHeight
@@ -24,8 +24,8 @@ WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Void Invoke
 WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
 WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
 WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
-WindEngine.Platforms.Tizen.TizenHost sealed class : Tizen.NUI.NUIApplication, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.Tizen.TizenHost sealed class : Tizen.NUI.NUIApplication, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_AllowGles2Fallback()
 WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_EnableAudio()
 WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_EnableExperimentalNotificationRelaunch()

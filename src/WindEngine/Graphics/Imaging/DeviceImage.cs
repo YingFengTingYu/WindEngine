@@ -95,7 +95,7 @@ namespace WindEngine.Graphics.Imaging
         public override ImageDataLocation DataLocation => IsDisposed ? ImageDataLocation.None :
             HasLock ? ImageDataLocation.CpuAndGpu : ImageDataLocation.Gpu;
 
-        public DeviceImageLockInfo Lock(Rect lockRect)
+        public DeviceImageLockInfo? Lock(Rect lockRect)
         {
             BclCompat.ThrowIfDisposed(IsDisposed, this);
             if (ActualSampleCount > 1)

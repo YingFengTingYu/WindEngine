@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.IO;
 using System.Reflection;
@@ -9,7 +10,7 @@ namespace WindEngine.Hotfix.ILRuntime;
 /// <summary>Owns the interpreter for patches that remain active until gameplay ends.</summary>
 public sealed class HotfixSession : IDisposable
 {
-    private Interpreter interpreter;
+    private Interpreter? interpreter;
     private bool disposed;
 
     /// <summary>Applies a verified patch before the target gameplay starts. Returns false for an incompatible baseline.</summary>

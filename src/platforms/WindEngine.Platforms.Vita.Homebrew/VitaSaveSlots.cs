@@ -14,7 +14,7 @@ public sealed unsafe class VitaSaveSlots
     private readonly VitaHost host;
     internal VitaSaveSlots(VitaHost host) => this.host = host;
 
-    public VitaSaveSlotInfo GetInfo(uint id)
+    public VitaSaveSlotInfo? GetInfo(uint id)
     {
         host.VerifySaveAccess();
         SceAppUtilSaveDataSlotParam param = default;

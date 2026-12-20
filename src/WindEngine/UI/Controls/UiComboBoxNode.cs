@@ -23,7 +23,7 @@ public class UiComboBoxNode : UiButtonNode
         UpdateLabel();
     }
 
-    public UiPopupLayerNode PopupLayer { get; set; }
+    public UiPopupLayerNode? PopupLayer { get; set; }
     public int MaxVisibleItems { get; set; } = 8;
     public bool IsOpen => openLayer != null && openLayer.TopModal == list;
     public string Placeholder { get => placeholder; set { placeholder = value ?? ""; UpdateLabel(); } }
@@ -39,8 +39,8 @@ public class UiComboBoxNode : UiButtonNode
             SelectionChanged?.Invoke(this, selected);
         }
     }
-    public string SelectedText => selected < 0 ? null : options[selected];
-    public event Action<UiComboBoxNode, int> SelectionChanged;
+    public string? SelectedText => selected < 0 ? null : options[selected];
+    public event Action<UiComboBoxNode, int>? SelectionChanged;
 
     public void SetItems(IEnumerable<string> items, int selectedIndex = -1)
     {

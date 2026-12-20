@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <TargetFramework>net11.0-vita</TargetFramework>
         <Description>WindEngine 2D driver using VitaSDK SceGxm.</Description>
     </PropertyGroup>

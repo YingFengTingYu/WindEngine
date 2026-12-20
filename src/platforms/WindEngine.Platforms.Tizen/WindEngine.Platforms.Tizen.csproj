@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <Import Project="AutoImport.props" Sdk="Samsung.Tizen.Sdk" Version="10.0.131" />
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <TargetFramework>net8.0-tizen10.0</TargetFramework>
         <Description>Native Samsung TV host for WindEngine, using TizenFX and OpenGL ES.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>

@@ -51,7 +51,7 @@ namespace WindEngine.Graphics.Direct3D9
             MaxPrimitivesPerBatch: BatchLimit, MaxAspectRatio: TextureLimits.MaxAspectRatio, ShaderPipeline: HasShaders);
         private readonly D3D9CompatibilityOptions limits;
         private D3D9Vertex[] expandedVertices;
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private const int MaxVertices = 16384;
         private const int MaxIndices = MaxVertices * 3 / 2;

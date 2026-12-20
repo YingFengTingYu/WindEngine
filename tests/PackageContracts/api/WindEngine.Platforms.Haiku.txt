@@ -20,11 +20,11 @@ WindEngine.Platforms.Haiku.HaikuGamepadDevice :: property System.String Name
 WindEngine.Platforms.Haiku.HaikuGamepadDevice :: property System.String Port
 WindEngine.Platforms.Haiku.HaikuGamepadDevice :: static System.Boolean op_Equality(WindEngine.Platforms.Haiku.HaikuGamepadDevice left, WindEngine.Platforms.Haiku.HaikuGamepadDevice right)
 WindEngine.Platforms.Haiku.HaikuGamepadDevice :: static System.Boolean op_Inequality(WindEngine.Platforms.Haiku.HaikuGamepadDevice left, WindEngine.Platforms.Haiku.HaikuGamepadDevice right)
-WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
 WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual System.Int32 GetHashCode()
-WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual System.String ToString()
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual System.String ToString() [NullableContext:0100000000]
 WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Haiku.HaikuGamepadDevice other)
-WindEngine.Platforms.Haiku.HaikuGamepadDevice sealed struct : System.IEquatable`1<WindEngine.Platforms.Haiku.HaikuGamepadDevice>, System.ValueType [IsReadOnly]
+WindEngine.Platforms.Haiku.HaikuGamepadDevice sealed struct : System.IEquatable`1<WindEngine.Platforms.Haiku.HaikuGamepadDevice>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Boolean get_InvertLeftX()
 WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Boolean get_InvertLeftY()
 WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Boolean get_InvertRightX()
@@ -130,7 +130,7 @@ WindEngine.Platforms.Haiku.HaikuGamepadMapping :: virtual System.Int32 GetHashCo
 WindEngine.Platforms.Haiku.HaikuGamepadMapping :: virtual System.String ToString()
 WindEngine.Platforms.Haiku.HaikuGamepadMapping :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Haiku.HaikuGamepadMapping other) [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuGamepadMapping sealed class : System.IEquatable`1<WindEngine.Platforms.Haiku.HaikuGamepadMapping>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
-WindEngine.Platforms.Haiku.HaikuHost :: System.Void .ctor(System.IntPtr nativeServices, optional WindEngine.Platforms.Haiku.HaikuHostOptions options = null)
+WindEngine.Platforms.Haiku.HaikuHost :: System.Void .ctor(System.IntPtr nativeServices, optional WindEngine.Platforms.Haiku.HaikuHostOptions options = null) [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuHost :: System.Void Run(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp)
 WindEngine.Platforms.Haiku.HaikuHost :: property System.Boolean CanToggleFullScreen
 WindEngine.Platforms.Haiku.HaikuHost :: property System.Boolean IsFullScreen
@@ -154,47 +154,47 @@ WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Void Invoke
 WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
 WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
 WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
-WindEngine.Platforms.Haiku.HaikuHost sealed class : System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.Haiku.HaikuHost sealed class : System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Boolean get_EnableAudio()
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Boolean get_StartFullScreen()
-WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> get_MapGamepad()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> [Nullable:01000200000002010000] get_MapGamepad()
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Int32 get_Height()
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Int32 get_Width()
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_ApplicationId()
-WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_CacheRoot()
-WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_StorageDirectory()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_CacheRoot() [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_StorageDirectory() [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_Title()
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void .ctor()
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ApplicationId(System.String value)
-WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value) [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FramePacing(WindEngine.App.FramePacingOptions value)
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
-WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MapGamepad(System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> value)
-WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MusicDecoders(WindEngine.Audio.Decoding.MusicDecoderRegistry value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MapGamepad(System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> value [Nullable:01000200000002010000])
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MusicDecoders(WindEngine.Audio.Decoding.MusicDecoderRegistry value) [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartFullScreen(System.Boolean value)
-WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value) [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
 WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
 WindEngine.Platforms.Haiku.HaikuHostOptions :: WindEngine.App.FramePacingOptions get_FramePacing()
-WindEngine.Platforms.Haiku.HaikuHostOptions :: WindEngine.Audio.Decoding.MusicDecoderRegistry get_MusicDecoders()
-WindEngine.Platforms.Haiku.HaikuHostOptions :: WindEngine.Platforms.Haiku.HaikuHostOptions <Clone>$() [NullableContext:0100010000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: WindEngine.Audio.Decoding.MusicDecoderRegistry get_MusicDecoders() [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: WindEngine.Platforms.Haiku.HaikuHostOptions <Clone>$()
 WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Boolean EnableAudio
 WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Boolean StartFullScreen
-WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> MapGamepad
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> MapGamepad [Nullable:01000200000002010000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Int32 Height
 WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Int32 Width
 WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String ApplicationId
-WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String CacheRoot
-WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String StorageDirectory
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String CacheRoot [Nullable:0100020000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String StorageDirectory [Nullable:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String Title
 WindEngine.Platforms.Haiku.HaikuHostOptions :: property WindEngine.App.FramePacingOptions FramePacing
-WindEngine.Platforms.Haiku.HaikuHostOptions :: property WindEngine.Audio.Decoding.MusicDecoderRegistry MusicDecoders
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property WindEngine.Audio.Decoding.MusicDecoderRegistry MusicDecoders [Nullable:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Haiku.HaikuHostOptions left, WindEngine.Platforms.Haiku.HaikuHostOptions right) [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Haiku.HaikuHostOptions left, WindEngine.Platforms.Haiku.HaikuHostOptions right) [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual System.Int32 GetHashCode()
-WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual System.String ToString()
 WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Haiku.HaikuHostOptions other) [NullableContext:0100020000]
-WindEngine.Platforms.Haiku.HaikuHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Haiku.HaikuHostOptions>, System.Object
+WindEngine.Platforms.Haiku.HaikuHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Haiku.HaikuHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]

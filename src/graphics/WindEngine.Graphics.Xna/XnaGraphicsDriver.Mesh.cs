@@ -202,7 +202,7 @@ namespace WindEngine.Graphics.Xna
             graphics.Clear(ClearOptions.DepthBuffer, Xna.Color.Transparent, depth, 0);
         }
 
-        public override void DrawMesh(IStaticMesh mesh, Matrix worldViewProjection, Image texture,
+        public override void DrawMesh(IStaticMesh mesh, Matrix worldViewProjection, Image? texture,
             Tint4 tint, float alphaCutoff = 0)
         {
             var geometry = GetMesh(mesh);

@@ -1,8 +1,8 @@
 # WindEngine.Platforms.Uwp
 
 # WindEngine.Platforms.Uwp.dll [lib/net10.0-windows10.0.26100]
-WindEngine.Platforms.Uwp.UwpEntryPoint :: static System.Void Run(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.Uwp.UwpHostOptions options = null, optional WindEngine.Platforms.Uwp.UwpGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
-WindEngine.Platforms.Uwp.UwpEntryPoint abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.Uwp.UwpEntryPoint :: static System.Void Run(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp [Nullable:0100010000], optional WindEngine.Platforms.Uwp.UwpHostOptions options = null, optional WindEngine.Platforms.Uwp.UwpGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
+WindEngine.Platforms.Uwp.UwpEntryPoint abstract sealed class : System.Object
 WindEngine.Platforms.Uwp.UwpGraphics :: System.String get_Name()
 WindEngine.Platforms.Uwp.UwpGraphics :: System.Void .ctor(System.String name, WindEngine.Graphics.Rendering.IGraphicsDriver driver, System.Action resize, System.Action present, System.Action dispose)
 WindEngine.Platforms.Uwp.UwpGraphics :: System.Void Present()
@@ -19,7 +19,7 @@ WindEngine.Platforms.Uwp.UwpGraphicsDrivers sealed class : System.Object [Nullab
 WindEngine.Platforms.Uwp.UwpHost :: System.Boolean get_IsActive()
 WindEngine.Platforms.Uwp.UwpHost :: System.Boolean get_SupportsThreads()
 WindEngine.Platforms.Uwp.UwpHost :: System.Double get_Scale()
-WindEngine.Platforms.Uwp.UwpHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.Uwp.UwpHostOptions options = null, optional WindEngine.Platforms.Uwp.UwpGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.Uwp.UwpHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp [Nullable:0100010000], optional WindEngine.Platforms.Uwp.UwpHostOptions options = null, optional WindEngine.Platforms.Uwp.UwpGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
 WindEngine.Platforms.Uwp.UwpHost :: System.Void CompensateForSlowUpdate()
 WindEngine.Platforms.Uwp.UwpHost :: System.Void ExitGame()
 WindEngine.Platforms.Uwp.UwpHost :: WindEngine.App.Storage.IRegistry get_Registry()
@@ -61,8 +61,7 @@ WindEngine.Platforms.Uwp.UwpHostOptions :: System.Boolean get_EnableGravity()
 WindEngine.Platforms.Uwp.UwpHostOptions :: System.Int32 get_Height()
 WindEngine.Platforms.Uwp.UwpHostOptions :: System.Int32 get_Width()
 WindEngine.Platforms.Uwp.UwpHostOptions :: System.String get_Title()
-WindEngine.Platforms.Uwp.UwpHostOptions :: System.Void .ctor(optional System.String Title = "WindEngine", optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True)
-WindEngine.Platforms.Uwp.UwpHostOptions :: System.Void Deconstruct(out System.String& Title, out System.Int32& Width, out System.Int32& Height, out WindEngine.Graphics.Rendering.GraphicsBackend& Backend, out System.Boolean& EnableAudio)
+WindEngine.Platforms.Uwp.UwpHostOptions :: System.Void .ctor()
 WindEngine.Platforms.Uwp.UwpHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
 WindEngine.Platforms.Uwp.UwpHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
 WindEngine.Platforms.Uwp.UwpHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)

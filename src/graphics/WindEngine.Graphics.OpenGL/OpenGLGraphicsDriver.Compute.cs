@@ -11,7 +11,7 @@ public unsafe partial class OpenGLGraphicsDriver
     private const string ArbShaderStorageBufferObject = "GL_ARB_shader_storage_buffer_object";
     private readonly GLComputeDevice computeDevice;
 
-    public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
+    public ComputeDevice? ComputeDevice => disposed ? null : computeDevice;
 
     private GLComputeDevice CreateComputeDevice()
     {

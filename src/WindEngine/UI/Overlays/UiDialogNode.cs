@@ -41,7 +41,7 @@ namespace WindEngine.UI.Overlays
         }
 
         public bool TrapFocus { get => Navigation.TrapFocus; set => Navigation.TrapFocus = value; }
-        public UiNode DefaultFocus { get => Navigation.DefaultFocus; set => Navigation.DefaultFocus = value; }
+        public UiNode? DefaultFocus { get => Navigation.DefaultFocus; set => Navigation.DefaultFocus = value; }
         public bool DragEnabled { get; set; } = true;
         public float DragRegionLeft { get; set; }
         public float DragRegionTop { get; set; }
@@ -49,11 +49,11 @@ namespace WindEngine.UI.Overlays
         public float DragRegionHeight { get; set; } = 64f;
         public UiHorizontalAlignment DragRegionHorizontalAlignment { get; set; } = UiHorizontalAlignment.Left;
         public bool KeepInsideParentBounds { get; set; } = true;
-        public Action<UiActionContext> AcceptRequested { get; set; }
-        public Action<UiActionContext> BackRequested { get; set; }
-        public Action<UiActionContext> CancelRequested { get; set; }
+        public Action<UiActionContext>? AcceptRequested { get; set; }
+        public Action<UiActionContext>? BackRequested { get; set; }
+        public Action<UiActionContext>? CancelRequested { get; set; }
         // Returns how much the input coordinate origin moved after applying the drag.
-        public Func<UiPoint, UiPoint> DragDeltaRequested { get; set; }
+        public Func<UiPoint, UiPoint>? DragDeltaRequested { get; set; }
 
         protected internal override bool OnPointerEvent(UiInputRouter inputRouter, UiPointerEvent e)
         {

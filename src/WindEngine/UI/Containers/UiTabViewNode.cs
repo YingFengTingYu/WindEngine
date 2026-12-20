@@ -34,14 +34,14 @@ public sealed class UiTabViewNode : UiPanelNode
         Layout = UiLayoutSpec.Fill();
         strip = Add(new UiStackPanelNode { Layout = new UiLayoutSpec(), Orientation = UiOrientation.Horizontal });
     }
-    public Font Font
+    public Font? Font
     {
         get => font;
         set { font = value; foreach (var tab in tabs) tab.Font = value; InvalidateMeasure(); }
     }
     public int SelectedIndex => selected;
-    public UiNode SelectedPage => selected >= 0 ? tabs[selected].Page : null;
-    public event Action<UiTabViewNode, int> SelectionChanged;
+    public UiNode? SelectedPage => selected >= 0 ? tabs[selected].Page : null;
+    public event Action<UiTabViewNode, int>? SelectionChanged;
 
     public UiButtonNode AddTab(string title, UiNode page)
     {
@@ -56,7 +56,7 @@ public sealed class UiTabViewNode : UiPanelNode
         return tab;
     }
 
-    public void SelectTab(int index, UiInputRouter router = null)
+    public void SelectTab(int index, UiInputRouter? router = null)
     {
         if ((uint)index >= (uint)tabs.Count) throw new ArgumentOutOfRangeException(nameof(index));
         if (selected == index) return;

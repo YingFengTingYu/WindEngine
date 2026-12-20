@@ -32,7 +32,7 @@ WindEngine.Platforms.Web.BrowserGraphicsDrivers :: static WindEngine.Platforms.W
 WindEngine.Platforms.Web.BrowserGraphicsDrivers :: static WindEngine.Platforms.Web.BrowserGraphicsDrivers CreateDefault(System.Func`5<System.Boolean,System.Int32,System.Int32,System.Int32,System.Boolean> allocateMultisampleTexture)
 WindEngine.Platforms.Web.BrowserGraphicsDrivers :: static WindEngine.Platforms.Web.BrowserGraphicsDrivers CreateDefault(System.Func`5<System.Boolean,System.Int32,System.Int32,System.Int32,System.Boolean> allocateMultisampleTexture, System.Func`1<System.Int32> getDeviceMemoryMiB)
 WindEngine.Platforms.Web.BrowserGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
-WindEngine.Platforms.Web.BrowserHost :: System.Void .ctor(WindEngine.Platforms.Web.IBrowserBridge bridge, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.Web.BrowserHostOptions options = null, optional WindEngine.Platforms.Web.BrowserGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.Web.BrowserHost :: System.Void .ctor(WindEngine.Platforms.Web.IBrowserBridge bridge [Nullable:0100010000], System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp [Nullable:0100010000], optional WindEngine.Platforms.Web.BrowserHostOptions options = null, optional WindEngine.Platforms.Web.BrowserGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
 WindEngine.Platforms.Web.BrowserHost :: WindEngine.App.Application get_Application()
 WindEngine.Platforms.Web.BrowserHost :: WindEngine.Platforms.Web.BrowserHostOptions get_Options()
 WindEngine.Platforms.Web.BrowserHost :: property System.Boolean CanToggleFullScreen
@@ -92,7 +92,7 @@ WindEngine.Platforms.Web.BrowserHost :: virtual newslot final WindEngine.Platfor
 WindEngine.Platforms.Web.BrowserHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost, WindEngine.Platforms.Web.IBrowserSession [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Boolean get_EnableAudio()
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Boolean get_EnableGravity()
-WindEngine.Platforms.Web.BrowserHostOptions :: System.Func`1<System.String> get_SystemLanguageProvider()
+WindEngine.Platforms.Web.BrowserHostOptions :: System.Func`1<System.String> [Nullable:01000200000002010000] get_SystemLanguageProvider()
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Int32 get_Height()
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Int32 get_LogicalHeight()
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Int32 get_LogicalWidth()
@@ -104,13 +104,13 @@ WindEngine.Platforms.Web.BrowserHostOptions :: System.Void modreq(System.Runtime
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Int32 value)
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Int32 value)
-WindEngine.Platforms.Web.BrowserHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SystemLanguageProvider(System.Func`1<System.String> value)
+WindEngine.Platforms.Web.BrowserHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SystemLanguageProvider(System.Func`1<System.String> value [Nullable:01000200000002010000])
 WindEngine.Platforms.Web.BrowserHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
 WindEngine.Platforms.Web.BrowserHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_GraphicsBackend()
 WindEngine.Platforms.Web.BrowserHostOptions :: WindEngine.Platforms.Web.BrowserHostOptions <Clone>$()
 WindEngine.Platforms.Web.BrowserHostOptions :: property System.Boolean EnableAudio
 WindEngine.Platforms.Web.BrowserHostOptions :: property System.Boolean EnableGravity
-WindEngine.Platforms.Web.BrowserHostOptions :: property System.Func`1<System.String> SystemLanguageProvider
+WindEngine.Platforms.Web.BrowserHostOptions :: property System.Func`1<System.String> SystemLanguageProvider [Nullable:01000200000002010000]
 WindEngine.Platforms.Web.BrowserHostOptions :: property System.Int32 Height
 WindEngine.Platforms.Web.BrowserHostOptions :: property System.Int32 LogicalHeight
 WindEngine.Platforms.Web.BrowserHostOptions :: property System.Int32 LogicalWidth

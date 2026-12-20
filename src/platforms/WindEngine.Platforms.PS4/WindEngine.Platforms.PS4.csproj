@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <TargetFramework>net11.0-openorbis</TargetFramework>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <Description>WindEngine host for PS4 homebrew using OpenOrbis and GNM.</Description>

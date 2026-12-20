@@ -40,7 +40,7 @@ public sealed class UiNumericInputNode : UiPanelNode
         get => step;
         set => step = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
     }
-    public Font Font
+    public Font? Font
     {
         get => Editor.Font;
         set => Editor.Font = DecreaseButton.Font = IncreaseButton.Font = value;
@@ -50,7 +50,7 @@ public sealed class UiNumericInputNode : UiPanelNode
         get => numberFormat ?? Services?.Localization?.NumberFormat ?? NumberFormatInfo.CurrentInfo;
         set { numberFormat = value; ShowValue(); }
     }
-    public event Action<UiNumericInputNode, decimal> ValueChanged;
+    public event Action<UiNumericInputNode, decimal>? ValueChanged;
 
     public UiNumericInputNode()
     {

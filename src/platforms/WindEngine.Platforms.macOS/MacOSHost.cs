@@ -52,7 +52,7 @@ namespace WindEngine.Platforms.macOS
         private int drawableWidth = 1;
         private int drawableHeight = 1;
         private double lastFrameSeconds;
-        public MacOSHost(NSWindow window, MacOSInputSource inputSource, Func<AppHostServices, Application> createApp, MacOSHostOptions options = null, MacOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public MacOSHost(NSWindow window, MacOSInputSource inputSource, Func<AppHostServices, Application> createApp, MacOSHostOptions? options = null, MacOSGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             this.window = window ?? throw new ArgumentNullException(nameof(window));
             this.inputSource = inputSource ?? throw new ArgumentNullException(nameof(inputSource));

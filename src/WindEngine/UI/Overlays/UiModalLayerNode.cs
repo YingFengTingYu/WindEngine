@@ -25,9 +25,9 @@ namespace WindEngine.UI.Overlays
         }
 
         public bool HasModal => this.modalStack.Count > 0;
-        public UiNode TopModal => HasModal ? this.modalStack[^1].Modal : null;
+        public UiNode? TopModal => HasModal ? this.modalStack[^1].Modal : null;
 
-        public event Action<UiModalLayerNode, UiNode> ModalPopped;
+        public event Action<UiModalLayerNode, UiNode>? ModalPopped;
         public bool DismissOnBack { get => this.dismissOnBack; set => this.dismissOnBack = value; }
         public bool DismissOnCancel { get => this.dismissOnCancel; set => this.dismissOnCancel = value; }
         public bool DismissOnOutsidePointer { get => this.dismissOnOutsidePointer; set => this.dismissOnOutsidePointer = value; }
@@ -62,7 +62,7 @@ namespace WindEngine.UI.Overlays
             }
         }
 
-        public void PushModal(UiInputRouter inputRouter, UiNode modal)
+        public void PushModal(UiInputRouter? inputRouter, UiNode modal)
         {
             if (modal == null)
             {
@@ -82,7 +82,7 @@ namespace WindEngine.UI.Overlays
             FocusModal(inputRouter, modal);
         }
 
-        public bool PopTopModal(UiInputRouter inputRouter)
+        public bool PopTopModal(UiInputRouter? inputRouter)
         {
             if (!HasModal)
             {
@@ -98,7 +98,7 @@ namespace WindEngine.UI.Overlays
             return true;
         }
 
-        public bool PopModal(UiInputRouter inputRouter, UiNode modal)
+        public bool PopModal(UiInputRouter? inputRouter, UiNode modal)
         {
             int index = this.modalStack.FindIndex(entry => entry.Modal == modal);
             if (index < 0)

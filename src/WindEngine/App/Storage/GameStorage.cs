@@ -43,6 +43,19 @@ public sealed class DirectoryUserData(string directory) : GameUserData
 {
     public string DirectoryPath { get; } = directory ?? throw new ArgumentNullException(nameof(directory));
 
+    internal FileStream LockSettings()
+    {
+        Directory.CreateDirectory(DirectoryPath);
+        // Keep the lock file in place. Unlinking a locked inode could allow a second owner.
+        string path = Path.Combine(DirectoryPath, ".settings.lock");
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException error) when (attempt < 100 && (error.HResult & 0xffff) is 11 or 32 or 33)
+            { Thread.Sleep(10); }
+        }
+    }
+
     internal void ImportLegacySettings(string root) =>
         ImportFile(Path.Combine(root, UserDataRegistry.FileName), Path.Combine(DirectoryPath, UserDataRegistry.FileName));
 
@@ -57,7 +70,16 @@ public sealed class DirectoryUserData(string directory) : GameUserData
     public override byte[]? Read(string name)
     {
         ValidateName(name);
-        try { return File.ReadAllBytes(Path.Combine(DirectoryPath, name)); }
+        try
+        {
+            // A concurrent settings writer can atomically replace the file while this
+            // reader finishes reading the previous generation through its open handle.
+            using var stream = new FileStream(Path.Combine(DirectoryPath, name), FileMode.Open,
+                FileAccess.Read, FileShare.Read | FileShare.Delete);
+            var bytes = new byte[checked((int)stream.Length)];
+            stream.ReadExactly(bytes);
+            return bytes;
+        }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }

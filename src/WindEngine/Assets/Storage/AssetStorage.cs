@@ -11,7 +11,12 @@ public interface IAssetStorage
 public sealed class LooseAssetStorage(Func<string, Stream> open) : IAssetStorage
 {
     public bool WorkerSafe { get; init; }
-    public LooseAssetStorage(string directory) : this(name => OpenFile(Path.Combine(directory, name))) { WorkerSafe = true; }
+    internal string? DirectoryPath { get; }
+    public LooseAssetStorage(string directory) : this(name => OpenFile(Path.Combine(directory, name)))
+    {
+        DirectoryPath = directory;
+        WorkerSafe = true;
+    }
 
     internal static FileStream OpenFile(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
 

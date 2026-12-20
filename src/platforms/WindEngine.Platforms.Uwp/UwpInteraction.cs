@@ -10,7 +10,7 @@ internal static class UwpInteraction
 {
     internal static SystemInteraction Create() => new(PickAsync, SaveAsync, OpenUrlAsync, ShowExceptionAsync);
 
-    private static async Task<PickedFile> PickAsync()
+    private static async Task<PickedFile?> PickAsync()
     {
         var picker = new FileOpenPicker();
         picker.FileTypeFilter.Add("*");

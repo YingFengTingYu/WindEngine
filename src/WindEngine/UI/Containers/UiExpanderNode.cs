@@ -43,7 +43,7 @@ public sealed class UiExpanderNode : UiStackPanelNode
         }
     }
 
-    public Font Font
+    public Font? Font
     {
         get => Header.Font;
         set
@@ -67,7 +67,7 @@ public sealed class UiExpanderNode : UiStackPanelNode
         }
     }
 
-    public Action<UiExpanderNode, bool> ExpandedChanged { get; set; }
+    public Action<UiExpanderNode, bool>? ExpandedChanged { get; set; }
 
     private sealed class DisclosureButton(UiExpanderNode owner) : UiButtonNode
     {

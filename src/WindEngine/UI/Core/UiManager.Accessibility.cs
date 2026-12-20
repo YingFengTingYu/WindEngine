@@ -20,7 +20,7 @@ public sealed partial class UiManager
         return default;
     }
 
-    public (UiNode Scope, UiNode Focus) GetAccessibilityFocus()
+    public (UiNode? Scope, UiNode? Focus) GetAccessibilityFocus()
     {
         var state = GetInputContext();
         return (state.ActiveScope, state.AccessibilityFocus);

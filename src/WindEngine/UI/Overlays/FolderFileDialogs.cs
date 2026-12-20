@@ -13,7 +13,7 @@ public static class FolderFileDialogs
 {
     private const int PageSize = 5;
 
-    public static async Task<PickedFile> PickAsync(Application app, string directory)
+    public static async Task<PickedFile?> PickAsync(Application app, string directory)
     {
         BclCompat.ThrowIfNull(app);
         Directory.CreateDirectory(directory);

@@ -7,7 +7,7 @@ namespace WindEngine.Hosts.SDL2.Platform;
 
 internal sealed class SdlFileDialogs(Func<Application> app, Func<nint> owner, string directory)
 {
-    internal async Task<PickedFile> PickAsync()
+    internal async Task<PickedFile?> PickAsync()
     {
         if (OperatingSystem.IsWindows()) return await Win32FileDialogs.PickAsync(owner());
         var tool = FindDialogTool();

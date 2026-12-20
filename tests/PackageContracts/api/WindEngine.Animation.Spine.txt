@@ -1987,7 +1987,7 @@ WindEngine.Animation.Spine.SpineAnimation :: WindEngine.Animation.Spine.SpineAss
 WindEngine.Animation.Spine.SpineAnimation :: property Spine.AnimationState State
 WindEngine.Animation.Spine.SpineAnimation :: property Spine.Skeleton Skeleton
 WindEngine.Animation.Spine.SpineAnimation :: property WindEngine.Animation.Spine.SpineAsset Asset
-WindEngine.Animation.Spine.SpineAnimation sealed class : System.Object
+WindEngine.Animation.Spine.SpineAnimation sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Animation.Spine.SpineAsset :: Spine.AnimationStateData get_AnimationStateData()
 WindEngine.Animation.Spine.SpineAsset :: Spine.Atlas get_Atlas()
 WindEngine.Animation.Spine.SpineAsset :: Spine.SkeletonData get_SkeletonData()
@@ -1998,7 +1998,7 @@ WindEngine.Animation.Spine.SpineAsset :: property Spine.Atlas Atlas
 WindEngine.Animation.Spine.SpineAsset :: property Spine.SkeletonData SkeletonData
 WindEngine.Animation.Spine.SpineAsset :: property WindEngine.Animation.Spine.SpineAssetDefinition Definition
 WindEngine.Animation.Spine.SpineAsset :: virtual newslot final System.Void Dispose()
-WindEngine.Animation.Spine.SpineAsset sealed class : System.IDisposable, System.Object
+WindEngine.Animation.Spine.SpineAsset sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Animation.Spine.SpineAssetDefinition :: System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> get_PageImages()
 WindEngine.Animation.Spine.SpineAssetDefinition :: System.Single get_Scale()
 WindEngine.Animation.Spine.SpineAssetDefinition :: System.String get_AtlasId()
@@ -2012,7 +2012,7 @@ WindEngine.Animation.Spine.SpineAssetDefinition :: property System.String AtlasI
 WindEngine.Animation.Spine.SpineAssetDefinition :: property System.String Id
 WindEngine.Animation.Spine.SpineAssetDefinition :: property System.String SkeletonId
 WindEngine.Animation.Spine.SpineAssetDefinition :: property WindEngine.Animation.Spine.SpineDataFormat DataFormat
-WindEngine.Animation.Spine.SpineAssetDefinition sealed class : System.Object
+WindEngine.Animation.Spine.SpineAssetDefinition sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Animation.Spine.SpineDataFormat :: System.Int32 value__
 WindEngine.Animation.Spine.SpineDataFormat :: static const WindEngine.Animation.Spine.SpineDataFormat Auto = 0
 WindEngine.Animation.Spine.SpineDataFormat :: static const WindEngine.Animation.Spine.SpineDataFormat Binary = 2
@@ -2020,7 +2020,7 @@ WindEngine.Animation.Spine.SpineDataFormat :: static const WindEngine.Animation.
 WindEngine.Animation.Spine.SpineDataFormat sealed enum : System.Enum
 WindEngine.Animation.Spine.SpineModule :: static System.Void Register(WindEngine.App.Application app)
 WindEngine.Animation.Spine.SpineModule :: static System.Void Register(WindEngine.Resources.ResourceManager resources)
-WindEngine.Animation.Spine.SpineModule abstract sealed class : System.Object
+WindEngine.Animation.Spine.SpineModule abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Animation.Spine.SpineNode :: System.Boolean get_Paused()
 WindEngine.Animation.Spine.SpineNode :: System.Single get_AnimationScaleX()
 WindEngine.Animation.Spine.SpineNode :: System.Single get_AnimationScaleY()
@@ -2043,24 +2043,24 @@ WindEngine.Animation.Spine.SpineNode :: property System.Single OriginY
 WindEngine.Animation.Spine.SpineNode :: property WindEngine.Animation.Spine.SpineAnimation Animation
 WindEngine.Animation.Spine.SpineNode :: protected virtual System.Void DrawSelf(WindEngine.Graphics.Drawing.DrawingContext graphics)
 WindEngine.Animation.Spine.SpineNode :: static const System.Single DefaultDeltaSeconds = 0.01
-WindEngine.Animation.Spine.SpineNode sealed class : WindEngine.UI.Core.UiNode
-WindEngine.Animation.Spine.SpineRenderer :: System.Action`1<System.String> get_WarningSink()
+WindEngine.Animation.Spine.SpineNode sealed class : WindEngine.UI.Core.UiNode [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Animation.Spine.SpineRenderer :: System.Action`1<System.String> [Nullable:01000200000002010000] get_WarningSink()
 WindEngine.Animation.Spine.SpineRenderer :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderContext render, WindEngine.Resources.ResourceManager resources)
 WindEngine.Animation.Spine.SpineRenderer :: System.Void Draw(WindEngine.Graphics.Drawing.DrawingContext graphics, Spine.Skeleton skeleton)
 WindEngine.Animation.Spine.SpineRenderer :: System.Void set_UnsupportedFeatureBehavior(WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior value)
-WindEngine.Animation.Spine.SpineRenderer :: System.Void set_WarningSink(System.Action`1<System.String> value)
+WindEngine.Animation.Spine.SpineRenderer :: System.Void set_WarningSink(System.Action`1<System.String> value [Nullable:01000200000002010000])
 WindEngine.Animation.Spine.SpineRenderer :: WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior get_UnsupportedFeatureBehavior()
-WindEngine.Animation.Spine.SpineRenderer :: property System.Action`1<System.String> WarningSink
+WindEngine.Animation.Spine.SpineRenderer :: property System.Action`1<System.String> WarningSink [Nullable:01000200000002010000]
 WindEngine.Animation.Spine.SpineRenderer :: property WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior UnsupportedFeatureBehavior
 WindEngine.Animation.Spine.SpineRenderer :: virtual newslot final System.Void Dispose()
-WindEngine.Animation.Spine.SpineRenderer sealed class : System.IDisposable, System.Object
+WindEngine.Animation.Spine.SpineRenderer sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Animation.Spine.SpineResourceLoader :: System.Void .ctor()
 WindEngine.Animation.Spine.SpineResourceLoader :: property System.Int32 FormatVersion
 WindEngine.Animation.Spine.SpineResourceLoader :: property System.String Type
 WindEngine.Animation.Spine.SpineResourceLoader :: virtual newslot final System.Int32 get_FormatVersion()
 WindEngine.Animation.Spine.SpineResourceLoader :: virtual newslot final System.String get_Type()
 WindEngine.Animation.Spine.SpineResourceLoader :: virtual newslot final WindEngine.Animation.Spine.SpineAsset Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
-WindEngine.Animation.Spine.SpineResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Animation.Spine.SpineAsset>
+WindEngine.Animation.Spine.SpineResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Animation.Spine.SpineAsset> [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Animation.Spine.SpineResources :: System.Void .ctor(WindEngine.Resources.ResourceManager resources)
 WindEngine.Animation.Spine.SpineResources :: WindEngine.Resources.ResourceRef`1<WindEngine.Graphics.Rendering.RenderEffectDefinition> get_TwoColor()
 WindEngine.Animation.Spine.SpineResources :: property WindEngine.Resources.ResourceRef`1<WindEngine.Graphics.Rendering.RenderEffectDefinition> TwoColor

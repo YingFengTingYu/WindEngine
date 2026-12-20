@@ -1,3 +1,4 @@
+using WindEngine.Textures;
 using WindEngine.Assets.Catalog;
 using WindEngine.Assets.Storage;
 using WindEngine.Assets.Delivery;
@@ -42,6 +43,164 @@ internal static class AssetDeliveryTests
         long length = new FileInfo(path).Length;
         ContentArchive.Publish(path, hashes, files);
         if (new FileInfo(path).Length != length) throw new Exception("An intact archive grew on republish.");
+    }
+
+    internal static void Snapshot()
+    {
+        var names = new[] { "main" };
+        var levels = new[] { new AssetMip(2, 2, 0, 16, 8) };
+        var texture = new AssetTextureInfo("rgba8888", "opaque", "linear", levels);
+        var images = new Dictionary<string, AssetTextureInfo> { ["a"] = texture };
+        var properties = new Dictionary<string, string> { ["theme"] = "light" };
+        var location = new AssetBlob(new string('c', 64), 0, 16, 16, false) { Images = images };
+        var bundles = new[] { new AssetBundleInfo("main", new string('a', 64), 128, []),
+            new AssetBundleInfo("next", new string('b', 64), 128, names) };
+        var records = new[] { new AssetRecord("a", "group", "wind.image", 1, "main", "main", location.Hash,
+            properties, names, texture) { Location = location } };
+        var catalog = new AssetCatalog(1, "sample", names, bundles, records);
+        byte[] encoded = AssetMetadata.WriteCatalog(catalog);
+        names[0] = "invalid";
+        levels[0] = new(1, 1, 0, 4, 4);
+        properties.Clear();
+        images.Clear();
+        records[0] = null;
+        bundles[0] = null;
+        if (!encoded.SequenceEqual(AssetMetadata.WriteCatalog(catalog)) ||
+            catalog.Resources[0].Location.Images["a"].Mips[0].Width != 2)
+            throw new Exception("The catalog still shares builder state.");
+        using var input = new MemoryStream(encoded);
+        var read = AssetMetadata.ReadCatalog(input);
+        CheckReadOnly(read.Startup);
+        CheckReadOnly(read.Bundles);
+        CheckReadOnly(read.Resources);
+        CheckReadOnly(read.Bundles[1].Dependencies);
+        CheckReadOnly(read.Resources[0].Dependencies);
+        CheckReadOnly(read.Resources[0].Texture.Mips);
+        if (read.Resources[0].Properties is IDictionary<string, string> map && !map.IsReadOnly)
+            throw new Exception("Properties are mutable.");
+        if (location.Images is IDictionary<string, AssetTextureInfo> textures && !textures.IsReadOnly)
+            throw new Exception("Blob images are mutable.");
+        if (!encoded.SequenceEqual(AssetMetadata.WriteCatalog(read))) throw new Exception("Catalog did not round-trip.");
+
+        CheckRoot(read.Resources[0].Properties);
+        CheckRoot(read.Resources[0].Properties.Keys);
+        CheckRoot(read.Resources[0].Properties.Values);
+        CheckRoot(location.Images);
+
+        static void CheckRoot(object collection)
+        {
+            if (collection is System.Collections.ICollection items &&
+                items.SyncRoot is Array or System.Collections.IDictionary { IsReadOnly: false })
+                throw new Exception("The catalog exposed mutable backing storage through SyncRoot.");
+        }
+
+        static void CheckReadOnly<T>(IReadOnlyList<T> list)
+        {
+            CheckRoot(list);
+            if (list is not IList<T> items) return;
+            try { items[0] = items[0]; throw new Exception("Catalog exposes writable elements."); }
+            catch (NotSupportedException) { }
+        }
+    }
+
+    internal static async Task CatalogRecovery()
+    {
+        using var manifest = JsonDocument.Parse("""{"package":"sample","bundles":{"startup":["home"],"rules":[{"match":".+","name":"$0"}]}}""");
+        var root = Directory.CreateTempSubdirectory();
+        const string name = "sample.catalog";
+        var uri = new Uri("https://game.invalid/content/");
+        try
+        {
+            string installed = Path.Combine(root.FullName, "installed");
+            string remote = Path.Combine(root.FullName, "remote");
+            string cache = Path.Combine(root.FullName, "cache");
+            string path = Path.Combine(cache, name);
+            byte[] Build(string folder, byte value)
+            {
+                Directory.CreateDirectory(folder);
+                using var builder = new AssetBundleBuilder(manifest.RootElement);
+                builder.Add(new("Title", "home", "wind.binary", 1, new[] { value }));
+                builder.Write(Path.Combine(folder, name));
+                return File.ReadAllBytes(Path.Combine(folder, name));
+            }
+
+            byte[] localBytes = Build(installed, 1);
+            byte[] remoteBytes = Build(remote, 2);
+            var local = new LooseAssetStorage(installed);
+            var handler = new Files(remote);
+            using var client = new HttpClient(handler);
+            using var initial = await AssetDelivery.OpenAsync("sample", name, local, cache, AssetNetworkPolicy.CheckForUpdates, client, uri);
+            string Hash(AssetDelivery source) => source.Catalog.Bundles.Single().Hash;
+            using (var cached = File.OpenRead(path))
+                if (AssetMetadata.ReadCatalog(cached).Bundles.Single().Hash != Hash(initial)) throw new Exception("Cache is unreadable.");
+            byte[] committed = File.ReadAllBytes(path);
+            byte[] damaged = committed.ToArray();
+            damaged[8] ^= 1; // Only the digest is damaged. The document still parses.
+            File.WriteAllBytes(path, damaged);
+            int requests = handler.Requests.Count;
+            using (var offline = await AssetDelivery.OpenAsync("sample", name, local, cache, AssetNetworkPolicy.Offline))
+            {
+                if (Hash(offline) == Hash(initial) || !File.ReadAllBytes(path).SequenceEqual(damaged))
+                    throw new Exception("Offline recovery modified the cache or mixed catalog versions.");
+                await offline.PrepareAsync(["home"]);
+                await initial.PrepareAsync(["home"]);
+            }
+            if (handler.Requests.Count != requests) throw new Exception("Offline repair used the network.");
+
+            using (var repaired = await AssetDelivery.OpenAsync("sample", name, null, cache, AssetNetworkPolicy.OnDemand, client, uri))
+            {
+                using var stream = repaired.OpenRead(name);
+                using var copy = new MemoryStream();
+                stream.CopyTo(copy);
+                if (!copy.ToArray().SequenceEqual(remoteBytes) || Hash(initial) != Hash(repaired) ||
+                    handler.Requests.Count != requests + 1 || !File.ReadAllBytes(path).SequenceEqual(committed))
+                    throw new Exception("Expected a catalog-only repair with exact source bytes.");
+            }
+            File.WriteAllBytes(path, [0]);
+            using (var repaired = await AssetDelivery.OpenAsync("sample", name, local, cache, AssetNetworkPolicy.OnDemand, client, uri))
+                if (Hash(initial) == Hash(repaired) || handler.Requests.Count != requests + 1)
+                    throw new Exception("On-demand recovery ignored an intact installation.");
+            if (!File.ReadAllBytes(Path.Combine(installed, name)).SequenceEqual(localBytes))
+                throw new Exception("Repair modified the installation.");
+
+            // Legacy catalog files remain usable. A failed update must not displace them.
+            File.WriteAllBytes(path, remoteBytes);
+            File.WriteAllBytes(Path.Combine(remote, name), [0]);
+            try
+            {
+                using var bad = await AssetDelivery.OpenAsync("sample", name, local, cache, AssetNetworkPolicy.CheckForUpdates, client, uri);
+                throw new Exception("Broken update was published.");
+            }
+            catch (InvalidDataException) { }
+            using var legacy = await AssetDelivery.OpenAsync("sample", name, null, cache, AssetNetworkPolicy.Offline);
+            if (Hash(initial) != Hash(legacy)) throw new Exception("A failed update replaced the last good catalog.");
+            string startup = Path.Combine(cache, Hash(initial) + ".bundle");
+            File.WriteAllBytes(startup, [0]);
+            using (var safe = await AssetDelivery.OpenAsync("sample", name, local, cache, AssetNetworkPolicy.Offline))
+                if (Hash(safe) == Hash(initial) || !File.ReadAllBytes(path).SequenceEqual(remoteBytes))
+                    throw new Exception("A damaged startup bundle blocked offline startup or rewrote the cache.");
+            File.Delete(startup);
+            await Task.Run(async () =>
+            {
+                int owner = Environment.CurrentManagedThreadId;
+                var restricted = new LooseAssetStorage(file =>
+                {
+                    if (owner != Environment.CurrentManagedThreadId) throw new Exception("Offline fallback left its owner thread.");
+                    return local.OpenRead(file);
+                });
+                using var recovered = await AssetDelivery.OpenAsync("sample", name, restricted, cache, AssetNetworkPolicy.Offline);
+                if (Hash(recovered) == Hash(initial)) throw new Exception("Thread-affine installation was ignored.");
+            });
+            using (var safe = await AssetDelivery.OpenAsync("sample", name, local, cache, AssetNetworkPolicy.Offline))
+                if (Hash(safe) == Hash(initial)) throw new Exception("A dropped startup bundle blocked offline startup.");
+            try
+            {
+                using var overlap = await AssetDelivery.OpenAsync("sample", name, local, installed, AssetNetworkPolicy.OnDemand, client, uri);
+                throw new Exception("Writable cache overlaps the installation.");
+            }
+            catch (ArgumentException) { }
+        }
+        finally { root.Delete(true); }
     }
 
     internal static async Task Run()

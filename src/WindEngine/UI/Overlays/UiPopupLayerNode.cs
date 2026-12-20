@@ -15,7 +15,7 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
     private UiNode tipOwner;
     private UiToolTipNode tip;
     private UiRect tipAnchorBounds, tipLayerBounds;
-    public UiToolTipNode VisibleToolTip => tip;
+    public UiToolTipNode? VisibleToolTip => tip;
 
     internal static UiPopupLayerNode Find(UiInputRouter input, UiNode owner)
     {

@@ -6,7 +6,7 @@ namespace WindEngine.Platforms.tvOS
 
     public sealed class TVOSNativeTextInputHandler : ITextInputEditHandler, IDisposable
     {
-        public TVOSGameViewController Controller { get; set; }
+        public TVOSGameViewController? Controller { get; set; }
         public Func<string> ConfirmText { get; set; } = () => "OK";
         public Func<string> CancelText { get; set; } = () => "Cancel";
 
@@ -35,13 +35,13 @@ namespace WindEngine.Platforms.tvOS
         public bool IsPresented => Enabled || editor != null || dismissing;
         public int VirtualKeyboardHeight => 0;
 
-        public event EventHandler<TextInputReceivedEventArgs> TextInput = delegate
+        public event EventHandler<TextInputReceivedEventArgs>? TextInput = delegate
         {
         };
-        public event EventHandler<TextCompositionEventArgs> TextComposition = delegate
+        public event EventHandler<TextCompositionEventArgs>? TextComposition = delegate
         {
         };
-        public event EventHandler<TextInputEditEventArgs> TextEdit = delegate
+        public event EventHandler<TextInputEditEventArgs>? TextEdit = delegate
         {
         };
         public void StartTextInput(TextInputState inputState)

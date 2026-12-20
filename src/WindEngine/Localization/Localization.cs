@@ -73,7 +73,7 @@ namespace WindEngine
         public string Culture { get; private set; } = "";
         public NumberFormatInfo NumberFormat => numberFormat ?? NumberFormatInfo.CurrentInfo;
 
-        public event Action Changed;
+        public event Action? Changed;
         public Localization(ResourceManager resources) => this.resources = resources;
         public void SetCulture(string culture, params ResourceId[] tableIds) => SetCulture(culture, tableIds, null);
 
@@ -84,7 +84,7 @@ namespace WindEngine
         /// </summary>
         public bool SetPreferredCulture(IEnumerable<string> preferredCultures,
             IReadOnlyDictionary<string, ResourceId[]> tablesByCulture,
-            LocalizationFallback fallback = null, NumberFormatInfo numberFormat = null)
+            LocalizationFallback? fallback = null, NumberFormatInfo? numberFormat = null)
         {
             BclCompat.ThrowIfNull(tablesByCulture);
             var available = new Dictionary<string, (string Culture, ResourceId[] Tables)>(StringComparer.Ordinal);

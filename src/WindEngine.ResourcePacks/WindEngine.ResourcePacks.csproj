@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <Nullable>annotations</Nullable>
         <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
         <Description>Opt-in player resource packs and mod asset mounting for WindEngine.</Description>
     </PropertyGroup>

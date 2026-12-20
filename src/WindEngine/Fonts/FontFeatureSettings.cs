@@ -8,13 +8,13 @@ internal sealed class FontFeatureSettings
     private FontFeatureSettings(Dictionary<string, int> merged) =>
         Entries = merged.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToArray();
 
-    internal static void Validate(IReadOnlyDictionary<string, bool> values)
+    internal static void Validate(IReadOnlyDictionary<string, bool>? values)
     {
         if (values == null) return;
         foreach (string tag in values.Keys) ValidateTag(tag);
     }
 
-    internal static void ValidateValues(IReadOnlyDictionary<string, int> values)
+    internal static void ValidateValues(IReadOnlyDictionary<string, int>? values)
     {
         if (values == null) return;
         foreach (var (tag, value) in values)

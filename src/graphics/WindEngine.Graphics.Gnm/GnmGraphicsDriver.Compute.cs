@@ -8,7 +8,7 @@ namespace WindEngine.Graphics.Gnm;
 public sealed unsafe partial class GnmGraphicsDriver
 {
     private readonly Compute compute;
-    public ComputeDevice ComputeDevice => disposed ? null : compute;
+    public ComputeDevice? ComputeDevice => disposed ? null : compute;
 
     private sealed class Compute(GnmGraphicsDriver owner) : ComputeDevice(owner, "gnm", "gfx700-compute", 1,
         new(new(1024, 1024, 64), 1024, new(65535, 65535, 65535)))

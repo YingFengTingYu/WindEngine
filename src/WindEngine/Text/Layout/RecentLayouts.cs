@@ -1,3 +1,7 @@
+#if ILBACKPORT
+// The phone converter cannot lower nullable attributes on generic constraints.
+#nullable disable annotations
+#endif
 namespace WindEngine.Text.Layout;
 
 // A measure pass and a paint pass often alternate between two constraints.

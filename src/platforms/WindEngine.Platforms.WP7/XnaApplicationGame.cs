@@ -19,7 +19,7 @@ namespace WindEngine.Platforms.WP7
 #endif
 
         public bool EnableBackgroundPreparation { get; set; } = true;
-        protected PhoneAssetStorage Assets { get; private set; }
+        protected PhoneAssetStorage? Assets { get; private set; }
 
         protected abstract Application CreateApplication(AppHostServices services);
 

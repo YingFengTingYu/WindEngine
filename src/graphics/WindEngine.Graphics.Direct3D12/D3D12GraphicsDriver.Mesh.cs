@@ -137,12 +137,12 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         commandList.ClearDepthView(CurrentDepthView(), depth);
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
         => DrawMeshCore(mesh, default, worldViewProjection, texture, tint, alphaCutoff);
 
     public int MaxInstancesPerDraw => 256;
 
-    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         while (!worlds.IsEmpty)
         {
@@ -153,7 +153,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
     }
 
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff = 0)
+        Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         if (palette.IsEmpty) throw new ArgumentException("Skinned meshes require a joint palette.", nameof(palette));
         DrawMeshCore(mesh, palette, worldViewProjection, texture, tint, alphaCutoff);

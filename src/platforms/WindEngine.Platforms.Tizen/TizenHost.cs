@@ -69,7 +69,7 @@ public sealed class TizenHost : NUIApplication, IGraphicsDriverHost, IGraphicsBu
     private volatile bool stopping;
     private int exitPosted;
 
-    public TizenHost(Func<AppHostServices, Application> createApp, TizenHostOptions options = null)
+    public TizenHost(Func<AppHostServices, Application> createApp, TizenHostOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(createApp);
         this.createApp = createApp;

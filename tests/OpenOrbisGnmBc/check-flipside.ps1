@@ -63,7 +63,7 @@ $pageBytes = if ($Encoding -eq 'rgba8888') { 16MB } else { 4MB }
 foreach ($page in $pages) {
     $m = $page.Texture.Mips[0]
     if ($page.Texture.Encoding -cne $Encoding -or $m.Width -ne 2048 -or $m.Height -ne 2048 -or
-        $page.Texture.Mips.Length -ne 1 -or $m.Length -ne $pageBytes) {
+        $page.Texture.Mips.Count -ne 1 -or $m.Length -ne $pageBytes) {
         throw "Unexpected atlas layout: $($page.Id)"
     }
 }

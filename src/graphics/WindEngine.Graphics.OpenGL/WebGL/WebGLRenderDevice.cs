@@ -62,7 +62,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             // Preserve the original UV interpolation across color slices of a single glyph.
             // A pixel-center scissor is exact only for unscaled, single-sample targets.
             var target = CurrentTargets;
-            if (Context.GetTargetTransform(target) != null || target.Image?.GetRenderSource() is not DeviceImage { ActualSampleCount: 1 })
+            if (RequireContext().GetTargetTransform(target) != null || target.Image?.GetRenderSource() is not DeviceImage { ActualSampleCount: 1 })
                 return false;
             graphicsDriver.BltTriangles(target, texture, triangles, 2, PixelBounds(clip), color, drawMode, 0, 0);
             return true;

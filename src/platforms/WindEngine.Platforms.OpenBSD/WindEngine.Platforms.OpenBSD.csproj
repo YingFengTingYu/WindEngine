@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Nullable>annotations</Nullable>
     <TargetFramework>netstandard2.1</TargetFramework>
     <PackageId>WindEngine.Platforms.OpenBSD</PackageId>
     <Description>Independent OpenBSD desktop host using Xenocara X11 and GLX.</Description>

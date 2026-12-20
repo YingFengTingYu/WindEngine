@@ -42,7 +42,7 @@ internal sealed class HarmonyInteraction(AppLoop loop, string cacheRoot, Action<
         requests.Clear();
     }
 
-    private async Task<PickedFile> PickAsync()
+    private async Task<PickedFile?> PickAsync()
     {
         string path = NewTemporaryPath();
         try

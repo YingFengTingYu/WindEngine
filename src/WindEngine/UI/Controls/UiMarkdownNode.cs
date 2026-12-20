@@ -26,7 +26,7 @@ public sealed partial class UiMarkdownNode : UiNode
             DictionaryLineBreaks.Resolve(style.Font, Services?.DictionaryBreaks));
     private readonly List<LinkNode> links = [];
     private readonly Dictionary<string, Image> images = new(StringComparer.Ordinal);
-    private Func<string, Image> resolveImage;
+    private Func<string, Image?>? resolveImage;
 
     public UiMarkdownNode()
     {
@@ -67,13 +67,13 @@ public sealed partial class UiMarkdownNode : UiNode
         }
     }
 
-    public Font Font { get => Style.Font; set => Style = Style with { Font = value }; }
+    public Font? Font { get => Style.Font; set => Style = Style with { Font = value }; }
 
     /// <summary>Receives the Markdown destination, including relative paths and fragments. The application decides how to handle it.</summary>
-    public Action<string> LinkActivated { get; set; }
+    public Action<string>? LinkActivated { get; set; }
 
     /// <summary>Supplies an engine image for a Markdown source. Unresolved images display their alternative text.</summary>
-    public Func<string, Image> ResolveImage
+    public Func<string, Image?>? ResolveImage
     {
         get => resolveImage;
         set

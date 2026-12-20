@@ -1,3 +1,7 @@
+#if ILBACKPORT
+// The phone converter cannot lower nullable attributes on generic constraints.
+#nullable disable annotations
+#endif
 global using WindEngine.Compatibility;
 
 using System.Buffers.Binary;

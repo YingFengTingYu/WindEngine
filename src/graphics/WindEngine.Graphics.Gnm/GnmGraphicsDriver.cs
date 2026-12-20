@@ -38,7 +38,7 @@ public sealed unsafe partial class GnmGraphicsDriver : GraphicsImageAccess, IGra
     GraphicsProfile IGraphicsProfileSource.Profile => new(FeatureSupport.Native, ShaderPipeline: true,
         MaxPrimitivesPerBatch: BatchSize / 3);
     public RenderDevice RenderDevice { get; }
-    public RenderContext Context => RenderDevice.Context;
+    public RenderContext? Context => RenderDevice.Context;
     protected internal override bool IsDisposed => disposed;
     public int BackBufferWidth { get; }
     public int BackBufferHeight { get; }

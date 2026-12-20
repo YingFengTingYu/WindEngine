@@ -5,12 +5,12 @@ using WindEngine.Resources;
 namespace WindEngine.ResourcePacks
 {
     public sealed record PublicAsset(string Id, string Type, int Version = 1, int? Width = null, int? Height = null,
-        string Group = null);
+        string? Group = null);
 
     /// <summary>Publish a copy for Studio. Games must construct their policy from trusted build data.</summary>
     public sealed record GameProfile(string GameId, int ResourceApiVersion, PublicAsset[] Resources)
     {
-        public string Name { get; set; }
+        public string? Name { get; set; }
         public string[] AdditionalTypes { get; set; } = [];
         public string ToJson() => JsonSerializer.Serialize(this, PackJson.Default.GameProfile);
 
@@ -37,17 +37,17 @@ namespace WindEngine.ResourcePacks
     }
 
     public sealed record PackDependency(string Id, string MinimumVersion);
-    public sealed record PackAsset(string Id, string Type, string Source, string Target = null, string Group = "main",
+    public sealed record PackAsset(string Id, string Type, string Source, string? Target = null, string Group = "main",
         int Version = 1);
 
     /// <summary>Paths are project-relative. In an archive they are labels only, never extraction destinations.</summary>
     public sealed record PackManifest
     {
         public int Format { get; set; } = 1;
-        public string Id { get; set; }
-        public string Name { get; set; }
+        public string Id { get; set; } = string.Empty;
+        public string? Name { get; set; }
         public string Version { get; set; } = "1.0.0";
-        public string GameId { get; set; }
+        public string GameId { get; set; } = string.Empty;
         public int ResourceApiVersion { get; set; } = 1;
         public PackAsset[] Assets { get; set; } = [];
         public PackDependency[] Dependencies { get; set; } = [];

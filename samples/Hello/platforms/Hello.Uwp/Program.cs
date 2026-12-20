@@ -7,6 +7,6 @@ namespace Hello.Uwp
     {
         [MTAThread]
         private static void Main() => UwpEntryPoint.Run(services => new HelloApp(services),
-            new UwpHostOptions(WindEngine.Generated.AppInfo.Title));
+            new UwpHostOptions { Title = WindEngine.Generated.AppInfo.Title });
     }
 }

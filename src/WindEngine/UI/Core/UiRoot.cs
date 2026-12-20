@@ -41,15 +41,15 @@ namespace WindEngine.UI.Core
             this.keyboard = new UiKeyboardRouter(this);
         }
 
-        public event Action Updating;
-        public event Action<KeyCode> KeyDownReceived;
-        public event Action<TextCharacter> KeyCharReceived;
+        public event Action? Updating;
+        public event Action<KeyCode>? KeyDownReceived;
+        public event Action<TextCharacter>? KeyCharReceived;
         internal UiRootHandle Registration { get; set; }
         public UiNode RootNode { get; }
-        public UiServices Services => RootNode.Services;
+        public UiServices? Services => RootNode.Services;
         public UiInputRouter InputRouter { get; }
         public bool DebugDrawEnabled { get; set; }
-        public Font DebugFont { get; set; }
+        public Font? DebugFont { get; set; }
         public bool AutoUpdateViewportFromScreen { get; set; } = true;
         public bool BlocksPointerInput { get; set; }
         public bool DrawWithManager { get; set; }
@@ -60,7 +60,7 @@ namespace WindEngine.UI.Core
         public bool IsMouseVisible => this.isMouseVisible();
         public Rect WidgetBounds => this.viewport.WidgetBounds.ToRect();
 
-        public void BindHost(Func<FPoint> getAbsPos, Func<bool> isVisible, Func<bool> isDisabled, Func<bool> isMouseVisible)
+        public void BindHost(Func<FPoint>? getAbsPos, Func<bool>? isVisible, Func<bool>? isDisabled, Func<bool>? isMouseVisible)
         {
             this.getAbsPos = getAbsPos ?? defaultGetAbsPos;
             this.isVisible = isVisible ?? defaultIsVisible;

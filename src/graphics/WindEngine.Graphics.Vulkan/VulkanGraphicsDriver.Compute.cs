@@ -14,7 +14,7 @@ public unsafe sealed partial class VulkanGraphicsDriver
     private FrameResources lastSubmittedFrame;
     private readonly List<Action> pendingGpuReleases = [];
 
-    public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
+    public ComputeDevice? ComputeDevice => disposed ? null : computeDevice;
 
     private VkComputeLimits GetComputeLimits()
     {

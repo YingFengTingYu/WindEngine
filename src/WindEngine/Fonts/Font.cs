@@ -16,7 +16,7 @@ namespace WindEngine.Fonts
         public int Height;
         public int LineSpacingOffset;
         /// <summary>Custom fonts may use an application's word dictionaries for standalone drawing and layout.</summary>
-        protected Font(FontCatalog catalog = null) => DictionaryBreaks = catalog?.DictionaryBreaks;
+        protected Font(FontCatalog? catalog = null) => DictionaryBreaks = catalog?.DictionaryBreaks;
 
         public virtual void Dispose()
         {
@@ -67,10 +67,10 @@ namespace WindEngine.Fonts
         /// </remarks>
         protected virtual Font CreateLayoutSnapshot() => (Font)MemberwiseClone();
 
-        public virtual TextHitMap GetTextHitMap(string line) => TextHitMap.Simple(this, line ?? string.Empty);
+        public virtual TextHitMap GetTextHitMap(string? line) => TextHitMap.Simple(this, line ?? string.Empty);
 
         /// <summary>Returns source-indexed cells for a run in its resolved direction.</summary>
-        protected internal virtual TextHitMap GetTextHitMap(string line, bool? rightToLeft) => GetTextHitMap(line);
+        protected internal virtual TextHitMap GetTextHitMap(string? line, bool? rightToLeft) => GetTextHitMap(line);
         internal virtual float LayoutAscent => GetAscent();
         internal virtual float LayoutHeight => GetHeight();
         internal virtual float LayoutLineSpacing => GetLineSpacing();

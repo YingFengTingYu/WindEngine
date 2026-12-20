@@ -12,10 +12,10 @@ namespace WindEngine.Platforms.macOS.Input
         public int VirtualKeyboardHeight => 0;
         public bool IsComposing => view?.HasMarkedText == true;
 
-        public event EventHandler<TextInputReceivedEventArgs> TextInput = delegate
+        public event EventHandler<TextInputReceivedEventArgs>? TextInput = delegate
         {
         };
-        public event EventHandler<TextCompositionEventArgs> TextComposition = delegate
+        public event EventHandler<TextCompositionEventArgs>? TextComposition = delegate
         {
         };
         public event EventHandler<TextInputEditEventArgs>? TextEdit;

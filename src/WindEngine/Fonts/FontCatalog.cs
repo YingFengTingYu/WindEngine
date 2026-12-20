@@ -20,7 +20,7 @@ namespace WindEngine.Fonts
         private bool disposed;
         public string Culture { get; private set; } = "zh-CN";
 
-        public FontCatalog(RenderContext render, ResourceManager resources, Localization localization = null)
+        public FontCatalog(RenderContext render, ResourceManager resources, Localization? localization = null)
         {
             this.render = render;
             this.resources = resources;
@@ -39,13 +39,13 @@ namespace WindEngine.Fonts
         }
 
         // A null culture follows Localization; an explicit culture stays fixed for this font.
-        public TrueTypeFont Create(float size, int stroke = 0, string culture = null) => Create(size, null, stroke, culture);
+        public TrueTypeFont Create(float size, int stroke = 0, string? culture = null) => Create(size, null, stroke, culture);
 
-        public TrueTypeFont Create(float size, IReadOnlyDictionary<string, bool> features, int stroke = 0, string culture = null)
+        public TrueTypeFont Create(float size, IReadOnlyDictionary<string, bool>? features, int stroke = 0, string? culture = null)
             => Create(size, features, null, stroke, culture);
 
-        public TrueTypeFont Create(float size, IReadOnlyDictionary<string, bool> features, IReadOnlyDictionary<string, int> featureValues,
-            int stroke = 0, string culture = null)
+        public TrueTypeFont Create(float size, IReadOnlyDictionary<string, bool>? features, IReadOnlyDictionary<string, int>? featureValues,
+            int stroke = 0, string? culture = null)
         {
             BclCompat.ThrowIfDisposed(disposed, this);
             if (!float.IsFinite(size) || size <= 0)
@@ -60,14 +60,14 @@ namespace WindEngine.Fonts
             return font;
         }
 
-        public TrueTypeFont Create(ResourceRef<FontAsset> resource, float size, int stroke = 0, string culture = null)
+        public TrueTypeFont Create(ResourceRef<FontAsset> resource, float size, int stroke = 0, string? culture = null)
         {
             ValidateReference(resource);
             ResourceLease<FontAsset> lease = resource.Load();
             return CreateCustom(lease, null, _ => lease.Value, size, stroke, culture);
         }
 
-        public TrueTypeFont Create(ResourceRef<FontAsset> resource, FontFaceRequest request, float size, int stroke = 0, string culture = null)
+        public TrueTypeFont Create(ResourceRef<FontAsset> resource, FontFaceRequest request, float size, int stroke = 0, string? culture = null)
         {
             BclCompat.ThrowIfNull(request);
             request.Validate();
@@ -76,12 +76,12 @@ namespace WindEngine.Fonts
             return CreateCustom(lease, null, _ => lease.Value, size, stroke, culture, request);
         }
 
-        public TrueTypeFont Create(ResourceRef<FontStyle> resource, float defaultSize = 16, string culture = null)
+        public TrueTypeFont Create(ResourceRef<FontStyle> resource, float defaultSize = 16, string? culture = null)
         {
             return Create(resource, new FontFaceRequest(), defaultSize, culture);
         }
 
-        public TrueTypeFont Create(ResourceRef<FontStyle> resource, FontFaceRequest request, float defaultSize = 16, string culture = null)
+        public TrueTypeFont Create(ResourceRef<FontStyle> resource, FontFaceRequest request, float defaultSize = 16, string? culture = null)
         {
             BclCompat.ThrowIfNull(request);
             request.Validate();

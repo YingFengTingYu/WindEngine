@@ -5,7 +5,7 @@ namespace WindEngine.Graphics.Deko3d;
 public unsafe sealed partial class Deko3dGraphicsDriver
 {
     private readonly DekoComputeDevice computeDevice;
-    public ComputeDevice ComputeDevice => disposed ? null : computeDevice;
+    public ComputeDevice? ComputeDevice => disposed ? null : computeDevice;
 
     private sealed class DekoComputeDevice(Deko3dGraphicsDriver driver) : ComputeDevice(driver, "deko3d", "dksh", 1,
         new(new(1024, 1024, 64), 1024, new(int.MaxValue, 65535, 65535)))

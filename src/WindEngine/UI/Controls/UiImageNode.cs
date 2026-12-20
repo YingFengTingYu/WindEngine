@@ -45,7 +45,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image Image
+        public Image? Image
         {
             get => this.image;
             set

@@ -4,31 +4,53 @@ using System.Text.Json.Nodes;
 
 namespace WindEngine.App.Storage;
 
-/// <summary>Game settings stored as one small file, with optional reads from a previous platform registry.</summary>
+/// <summary>Reads a snapshot of the game's settings. Each write merges one key into
+/// the latest committed document and refreshes this instance's snapshot.</summary>
 public sealed class UserDataRegistry : IRegistry
 {
     internal const string FileName = "settings.json";
+    private const string BackupName = "settings.json.bak";
+    // Virtual stores may have several wrappers for the same physical save.
+    private static readonly SystemLock writers = new();
     private readonly GameUserData storage;
     private readonly IRegistry? previous;
-    private readonly JsonObject values;
     private readonly SystemLock gate = new();
+    private JsonObject values;
 
     public UserDataRegistry(GameUserData storage, IRegistry? previous = null)
     {
-        this.storage = storage;
+        this.storage = storage ?? throw new ArgumentNullException(nameof(storage));
         this.previous = previous;
-        byte[]? bytes = storage.Read(FileName);
+        lock (writers) values = Load(out _, out _);
+    }
+
+    private static JsonObject? Parse(byte[]? bytes)
+    {
+        if (bytes == null) return null;
         try
         {
 #if NETSTANDARD2_1
             // The portable JSON package uses a different Span assembly identity on classic Mono.
-            using var input = bytes == null ? null : new MemoryStream(bytes, writable: false);
-            values = input == null ? new() : JsonNode.Parse(input) as JsonObject ?? new();
+            using var input = new MemoryStream(bytes, writable: false);
+            var document = JsonNode.Parse(input) as JsonObject;
 #else
-            values = bytes == null ? new() : JsonNode.Parse(bytes) as JsonObject ?? new();
+            var document = JsonNode.Parse(bytes) as JsonObject;
 #endif
+            // Materialize the lazy key map now so duplicate keys are handled as corrupt data.
+            _ = document?[string.Empty];
+            return document;
         }
-        catch (JsonException) { values = new(); }
+        catch (Exception error) when (error is JsonException or ArgumentException) { return null; }
+    }
+
+    private JsonObject Load(out byte[]? bytes, out bool corrupt)
+    {
+        bytes = storage.Read(FileName);
+        var parsed = Parse(bytes);
+        corrupt = bytes != null && parsed == null;
+        if (corrupt && storage is DirectoryUserData)
+            parsed = Parse(storage.Read(BackupName));
+        return parsed ?? new JsonObject();
     }
 
     private T? Read<T>(string key) where T : struct
@@ -41,7 +63,9 @@ public sealed class UserDataRegistry : IRegistry
     public double? GetDouble(string key) => Read<double>(key) ?? previous?.GetDouble(key);
     public string? GetString(string key)
     {
-        lock (gate) return values[key] is JsonValue node && node.TryGetValue<string>(out var result) ? result : previous?.GetString(key);
+        lock (gate)
+            if (values[key] is JsonValue node && node.TryGetValue<string>(out var result)) return result;
+        return previous?.GetString(key);
     }
 
     public void SetBool(string key, bool value) => Set(key, JsonValue.Create(value));
@@ -51,22 +75,22 @@ public sealed class UserDataRegistry : IRegistry
 
     private void Set(string key, JsonNode? value)
     {
-        lock (gate)
+        lock (writers)
         {
-            bool present = values.TryGetPropertyValue(key, out var old);
-            values[key] = value;
-            try
-            {
-                using var stream = new MemoryStream();
-                using (var writer = new Utf8JsonWriter(stream)) values.WriteTo(writer);
-                storage.Write(FileName, stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
-            }
-            catch
-            {
-                if (present) values[key] = old;
-                else values.Remove(key);
-                throw;
-            }
+            using var lease = (storage as DirectoryUserData)?.LockSettings();
+            var next = Load(out var bytes, out bool corrupt);
+            next[key] = value;
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream)) next.WriteTo(writer);
+
+            // A read alone never changes the user's files. If preservation fails, leave
+            // both the original and the in-memory snapshot untouched.
+            if (corrupt)
+                storage.Write($"settings.corrupt-{Guid.NewGuid():N}.json", bytes!);
+            else if (bytes != null && storage is DirectoryUserData)
+                storage.Write(BackupName, bytes);
+            storage.Write(FileName, stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
+            lock (gate) values = next;
         }
     }
 }

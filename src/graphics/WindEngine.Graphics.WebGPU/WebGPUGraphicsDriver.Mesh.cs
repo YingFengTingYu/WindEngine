@@ -9,7 +9,7 @@ public sealed partial class WebGPUGraphicsDriver : IDynamicMeshDevice, ISkinnedM
     private readonly BrowserMeshStore meshStore;
     private int? maxInstances;
     public int MaxInstancesPerDraw => maxInstances ??= Math.Max(1, host.GetMaxMeshInstances());
-    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawInstances(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> worlds, in Matrix4x4 viewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         while (!worlds.IsEmpty)
@@ -58,15 +58,15 @@ public sealed partial class WebGPUGraphicsDriver : IDynamicMeshDevice, ISkinnedM
         host.ClearMeshDepth(target.Id, target.Width, target.Height, depth);
     }
 
-    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff = 0)
+    public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
         => DrawMeshCore(mesh, default, false, worldViewProjection, texture, tint, alphaCutoff);
 
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection,
-        Image texture, Vector4 tint, float alphaCutoff = 0)
+        Image? texture, Vector4 tint, float alphaCutoff = 0)
         => DrawMeshCore(mesh, palette, true, worldViewProjection, texture, tint, alphaCutoff);
 
     private unsafe void DrawMeshCore(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, bool skinned,
-        in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff, bool instanced = false)
+        in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff, bool instanced = false)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));

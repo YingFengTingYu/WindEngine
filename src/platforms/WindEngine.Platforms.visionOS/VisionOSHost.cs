@@ -15,8 +15,13 @@ using WindEngine.UI.Geometry;
 
 namespace WindEngine.Platforms.visionOS
 {
-    public sealed record VisionOSHostOptions(int Width = 960, int Height = 540, bool EnableAudio = true, int MaxFramesPerSecond = 60)
+    public sealed record VisionOSHostOptions
     {
+        public int Width { get; init; } = 960;
+        public int Height { get; init; } = 540;
+        public bool EnableAudio { get; init; } = true;
+        public int MaxFramesPerSecond { get; init; } = 60;
+
         /// <summary>Log scene transitions, touches, presentation counts and audio buffer statistics for this host.</summary>
         public bool EnableDiagnostics { get; init; }
         public MetalDriverOptions Metal { get; init; }

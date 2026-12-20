@@ -32,7 +32,7 @@ namespace WindEngine.Graphics.Vulkan
 
     public unsafe sealed partial class VulkanGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private const int InitialVertexCapacity = 16384;
         private const int DescriptorCapacity = 16384;

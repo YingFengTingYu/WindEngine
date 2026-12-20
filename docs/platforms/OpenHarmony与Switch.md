@@ -76,7 +76,7 @@ dotnet workload list
     <LibnxVersion>1.0.0</LibnxVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WindEngine.Platforms.Switch.Homebrew" Version="0.1.0-dev.103" />
+    <PackageReference Include="WindEngine.Platforms.Switch.Homebrew" Version="0.1.0-dev.104" />
     <ProjectReference Include="../Game.Core/Game.Core.csproj" />
   </ItemGroup>
 </Project>

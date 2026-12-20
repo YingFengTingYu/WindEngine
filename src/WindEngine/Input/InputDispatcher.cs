@@ -352,7 +352,7 @@ public sealed class InputDispatcher : IDisposable
         return false;
     }
 
-    private void OnText(object sender, TextInputReceivedEventArgs args)
+    private void OnText(object? sender, TextInputReceivedEventArgs args)
     {
         if (!Accepting) return;
         VerifyAccess();
@@ -360,7 +360,7 @@ public sealed class InputDispatcher : IDisposable
         ui.GetFocusedTextInput()?.CommitTextInput(args.Text);
     }
 
-    private void OnComposition(object sender, TextCompositionEventArgs args)
+    private void OnComposition(object? sender, TextCompositionEventArgs args)
     {
         if (!Accepting) return;
         VerifyAccess();
@@ -368,7 +368,7 @@ public sealed class InputDispatcher : IDisposable
         ui.GetFocusedTextInput()?.ApplyTextComposition(args);
     }
 
-    private void OnEdit(object sender, TextInputEditEventArgs args)
+    private void OnEdit(object? sender, TextInputEditEventArgs args)
     {
         if (!Accepting) return;
         VerifyAccess();

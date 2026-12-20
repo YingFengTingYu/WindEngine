@@ -25,8 +25,8 @@ WindEngine.Graphics.Gxm.GxmAssetTextureMemory sealed struct : System.IEquatable`
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: System.Void .ctor()
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: System.Void Present()
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: System.Void PresentDialog()
-WindEngine.Graphics.Gxm.GxmGraphicsDriver :: System.Void ReadBackBuffer(System.Span`1<System.Int32> pixels)
-WindEngine.Graphics.Gxm.GxmGraphicsDriver :: WindEngine.Graphics.Gxm.GxmAssetTextureMemory GetAssetTextureMemory(optional System.String encoding = null)
+WindEngine.Graphics.Gxm.GxmGraphicsDriver :: System.Void ReadBackBuffer(System.Span`1<System.Int32> pixels) [NullableContext:0100000000]
+WindEngine.Graphics.Gxm.GxmGraphicsDriver :: WindEngine.Graphics.Gxm.GxmAssetTextureMemory GetAssetTextureMemory(optional System.String encoding = null) [NullableContext:0100020000]
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property System.Boolean IsDisposed
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property System.Boolean IsFullScreen
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property System.Boolean SupportsRenderEffects
@@ -38,7 +38,7 @@ WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property System.Int32 PreferredBack
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property System.Int32 PreferredBackBufferWidth
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property System.Int32 ViewportHeight
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property System.Int32 ViewportWidth
-WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context
+WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context [Nullable:0100020000]
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: protected virtual System.Boolean get_IsDisposed()
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: protected virtual System.Void ReadDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Int32[] data)
@@ -65,9 +65,9 @@ WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final System.Void S
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final System.Void SetPreferredBackBufferSize(System.Int32 width, System.Int32 height)
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final System.Void SetSupportedOrientations(WindEngine.Graphics.Rendering.RenderDisplayOrientation orientations)
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data)
-WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format)
+WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000])
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
-WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context()
+WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage [Nullable:0100010000] CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format) [NullableContext:0100000000]
+WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context() [NullableContext:0100020000]
 WindEngine.Graphics.Gxm.GxmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
-WindEngine.Graphics.Gxm.GxmGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Textures.IAssetTextureDriver
+WindEngine.Graphics.Gxm.GxmGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Textures.IAssetTextureDriver [Nullable:0100000000] [NullableContext:0100010000]

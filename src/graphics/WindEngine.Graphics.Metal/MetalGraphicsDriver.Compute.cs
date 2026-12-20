@@ -96,12 +96,13 @@ public unsafe sealed partial class MetalGraphicsDriver
                     !occupied.Add((image, parameter.Binding)))
                     throw new NotSupportedException($"Invalid Metal compute slot for '{parameter.Name}'.");
             }
+            if (shader.ThreadGroupSize is not { Length: 3 } group)
+                throw new InvalidDataException("Missing Metal compute thread group dimensions.");
             using var library = driver.CompileShader(shader.GetSourceText(), "compute");
             using var function = library.CreateFunction(shader.EntryPoint)
                 ?? throw new InvalidOperationException($"Metal compute entry '{shader.EntryPoint}' was not found.");
             var pipeline = driver.device.CreateComputePipelineState(function, out var pipelineError)
                 ?? throw new InvalidOperationException($"Metal compute pipeline creation failed: {pipelineError?.LocalizedDescription}");
-            uint[] group = shader.ThreadGroupSize;
             if ((ulong)group[0] * group[1] * group[2] > pipeline.MaxTotalThreadsPerThreadgroup)
             {
                 pipeline.Dispose();

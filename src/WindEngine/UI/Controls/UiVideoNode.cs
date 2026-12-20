@@ -11,7 +11,7 @@ namespace WindEngine.UI.Controls
         private VideoPlayer player;
         private int naturalWidth = -1;
         private int naturalHeight = -1;
-        public VideoPlayer Player
+        public VideoPlayer? Player
         {
             get => this.player;
             set

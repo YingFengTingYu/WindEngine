@@ -19,7 +19,7 @@ public sealed partial class UiMarkdownNode
     private bool dragged;
     public bool EnableTextSelection { get; set; } = true;
     public bool SelectOnTouchDrag { get; set; }
-    public Action<string> CopyRequested { get; set; }
+    public Action<string>? CopyRequested { get; set; }
     public string PlainText => document.PlainText;
     public int SelectionStart => Math.Min(selectionAnchor, caret.Offset);
     public int SelectionLength => Math.Abs(caret.Offset - selectionAnchor);

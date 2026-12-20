@@ -42,7 +42,7 @@ namespace WindEngine.UI.Scrolling
         public float SpringStrength { get; set; } = 0.1f;
         public float ScrollTargetSpringOverride { get; set; }
 
-        public event Action<UiScrollViewNode> ScrollChanged;
+        public event Action<UiScrollViewNode>? ScrollChanged;
         public void SetScrollOffset(float x, float y)
         {
             StopScrollMomentum();

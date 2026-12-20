@@ -86,7 +86,7 @@ namespace WindEngine.Platforms.Windows
         private IntPtr smallIcon;
         private readonly Dictionary<(ReadOnlyMemory<byte> PngBytes, int Width, int Height, int HotSpotX, int HotSpotY), IntPtr> cursorCache = [];
         private IntPtr customCursor;
-        public WindowsHost(WindowOptions options, WindowsGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public WindowsHost(WindowOptions options, WindowsGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             Options = options ?? throw new ArgumentNullException(nameof(options));
             WindowAppearance = options.Appearance ?? new();

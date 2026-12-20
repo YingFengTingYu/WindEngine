@@ -36,7 +36,7 @@ namespace WindEngine.Graphics.Direct3D12
         public int MaxAssetTextureWidth => 16384;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
         public int MaxColorTargets => 8;
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private void* memoryAdapter;
         private GraphicsBudgetEstimate adapterCapacity;

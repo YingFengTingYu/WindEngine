@@ -37,7 +37,7 @@ namespace WindEngine.Graphics.SDLGPU
             ? Allocate(width, height) : host.InvokeOnRenderThread(() => Allocate(width, height));
         public DeviceImage CreateRenderTarget(int width, int height) => Allocate(width, height, target: true);
 
-        public DeviceImage TryCreateMultisampleRenderTarget(int width, int height)
+        public DeviceImage? TryCreateMultisampleRenderTarget(int width, int height)
         {
             CheckThread();
             if (!SDL_GPUTextureSupportsSampleCount(Device, ColorFormat, Four) || !SDL_GPUTextureSupportsSampleCount(Device, DepthFormat, Four))

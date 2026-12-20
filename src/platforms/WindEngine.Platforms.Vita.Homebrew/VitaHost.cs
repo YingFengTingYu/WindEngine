@@ -17,23 +17,23 @@ public sealed record VitaHostOptions
     public GraphicsBackend GraphicsBackend { get; init; } = GraphicsBackend.Auto;
     public int LogicalWidth { get; init; } = 960;
     public int LogicalHeight { get; init; } = 544;
-    public string StorageDirectory { get; init; }
+    public string? StorageDirectory { get; init; }
     public int SaveBytes { get; init; } = 2 * 1024 * 1024;
     public bool EnableAudio { get; init; } = true;
     /// <summary>Observes each accepted block on the audio thread. Samples are interleaved stereo
     /// PCM16 at 48 kHz and are valid only during the callback. Do not block the audio thread.</summary>
-    public Action<ReadOnlySpan<short>> AudioSubmitted { get; init; }
+    public Action<ReadOnlySpan<short>>? AudioSubmitted { get; init; }
     /// <summary>Enable local reminders while the application is running.</summary>
     public bool EnableNotifications { get; init; }
     /// <summary>Opt in to consuming the start/resume AppUtil event. Treat the argument as untrusted input.</summary>
-    public Action<string> LiveAreaActivated { get; init; }
+    public Action<string>? LiveAreaActivated { get; init; }
     public bool EnableInlineKeyboard { get; init; }
     public bool EnableExternalHid { get; init; }
     public bool EnableGravity { get; init; }
     public bool EnableMotion { get; init; }
     public bool EnableTouchForce { get; init; }
     /// <summary>Optional render-thread observer after EndFrame, before display swap.</summary>
-    public Action<IGraphicsDriver> BeforePresent { get; init; }
+    public Action<IGraphicsDriver>? BeforePresent { get; init; }
     public bool EnableRearTouch { get; init; }
 }
 
@@ -91,8 +91,8 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
     /// <summary>External controller slot 0–3. Returns null for the handheld or when unavailable.</summary>
     public VitaControllerBattery? GetControllerBattery(int slot) => input.Battery(slot);
 
-    public VitaHost(Func<AppHostServices, Application> create, VitaHostOptions options = null,
-        IRegistry registry = null, MusicDecoderRegistry musicDecoders = null, VitaGraphicsDrivers drivers = null)
+    public VitaHost(Func<AppHostServices, Application> create, VitaHostOptions? options = null,
+        IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null, VitaGraphicsDrivers? drivers = null)
     {
         ArgumentNullException.ThrowIfNull(create);
         Options = options ?? new();

@@ -16,7 +16,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
         internal uint ApiVersion { get; }
         public int MaxColorTargets { get; }
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private const int InitialVertexCapacity = 16384;
         private const int InitialCommandCapacity = 1024;
@@ -622,7 +622,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             if (context.IsScreen)
             {
                 var attachment = offscreen ? GetTexture(BackBufferImage) : null;
-                return new WebGLTarget(attachment?.Id ?? 0, BackBufferWidth, BackBufferHeight, 0, 0, attachment, Context.GetTargetTransform(context));
+                return new WebGLTarget(attachment?.Id ?? 0, BackBufferWidth, BackBufferHeight, 0, 0, attachment, RenderDevice.RequireContext().GetTargetTransform(context));
             }
 
             if (!TryResolveDeviceImage(context.Image, out DeviceImage? image, out int offsetX, out int offsetY))
@@ -637,7 +637,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                 texture.IsRenderTarget = true;
             }
 
-            return new WebGLTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, Context.GetTargetTransform(context));
+            return new WebGLTarget(texture.Id, texture.Width, texture.Height, offsetX, offsetY, texture, RenderDevice.RequireContext().GetTargetTransform(context));
         }
 
         private Rect GetDeviceClipRect(WebGLTarget target, Rect rect)
@@ -661,7 +661,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             return true;
         }
 
-        private bool TryResolveDeviceImage(Image image, out DeviceImage? deviceImage, out int sourceX, out int sourceY)
+        private bool TryResolveDeviceImage(Image? image, out DeviceImage? deviceImage, out int sourceX, out int sourceY)
         {
             deviceImage = null;
             sourceX = sourceY = 0;
@@ -833,7 +833,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                 return null;
             }
 
-            return Context.CurrentTransform ?? this.currentTransform;
+            return RenderDevice.RequireContext().CurrentTransform ?? this.currentTransform;
         }
 
         private void ApplyTargetTransform(WebGLTarget target, Transform2D? transform, ref double x, ref double y)

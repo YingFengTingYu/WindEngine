@@ -67,7 +67,7 @@ namespace WindEngine.Platforms.OpenHarmony
             this.loop.SetWakeCallback(this.loopWake.Request);
         }
 
-        public static nint Initialize(nint environment, nint exports, Func<AppHostServices, Application> createApp, OpenHarmonyGraphicsDrivers drivers = null, MusicDecoderRegistry musicDecoders = null)
+        public static nint Initialize(nint environment, nint exports, Func<AppHostServices, Application> createApp, OpenHarmonyGraphicsDrivers? drivers = null, MusicDecoderRegistry? musicDecoders = null)
         {
             napi_env env = Unsafe.BitCast<nint, napi_env>(environment);
             napi_value value = Unsafe.BitCast<nint, napi_value>(exports);

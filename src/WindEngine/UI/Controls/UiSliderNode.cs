@@ -191,7 +191,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image TrackImage
+        public Image? TrackImage
         {
             get => this.trackImage;
             set
@@ -206,7 +206,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image TrackMinImage
+        public Image? TrackMinImage
         {
             get => this.trackMinImage;
             set
@@ -221,7 +221,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image TrackMaxImage
+        public Image? TrackMaxImage
         {
             get => this.trackMaxImage;
             set
@@ -236,7 +236,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Image ThumbImage
+        public Image? ThumbImage
         {
             get => this.thumbImage;
             set
@@ -296,7 +296,7 @@ namespace WindEngine.UI.Controls
             }
         }
 
-        public Action<UiSliderNode, double> ValueChanged { get; set; }
+        public Action<UiSliderNode, double>? ValueChanged { get; set; }
         public bool IsDragging => this.isDragging;
 
         public void SetValue(double newValue)

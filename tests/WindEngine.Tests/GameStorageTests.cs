@@ -66,6 +66,61 @@ internal static class GameStorageTests
         finally { Directory.Delete(root, true); }
     }
 
+    internal static void RegistryRecovery()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var storage = new DirectoryUserData(dir.FullName);
+            UserDataRegistry Open() => new(new DirectoryUserData(dir.FullName));
+            var first = Open();
+            var second = Open();
+            new KeyValueUserData(first).Write("slots/one", [0, 1, 127, 128, 255]);
+            second.SetBool("sound", true);
+            Check(new KeyValueUserData(second).Read("slots/one") is [0, 1, 127, 128, 255]);
+            first.SetString("language", "zh-CN");
+            Check(first.GetBool("sound") == true);
+            Parallel.For(0, 8, i => Open().SetInt("player" + i, i));
+            var active = Open();
+            for (int i = 0; i < 8; i++) Check(active.GetInt("player" + i) == i);
+
+            // Reads use the previous valid document without altering the damaged one.
+            byte[] broken = "{\"sound\":"u8.ToArray();
+            storage.Write("settings.json", broken);
+            var restored = Open();
+            Check(restored.GetString("language") == "zh-CN");
+            Check(new KeyValueUserData(restored).Read("slots/one") is [0, 1, 127, 128, 255]);
+            Check(storage.Read("settings.json").AsSpan().SequenceEqual(broken));
+            restored.SetBool("sound", false);
+            Check(File.ReadAllBytes(Directory.GetFiles(dir.FullName, "settings.corrupt-*.json").Single()).SequenceEqual(broken));
+            Check(Open().GetBool("sound") == false);
+            Check(new KeyValueUserData(Open()).Read("slots/one") is [0, 1, 127, 128, 255]);
+
+            // A truncated or non-object document with no backup cannot be overwritten
+            // when the provider refuses to preserve it.
+            var limited = new LimitedStore();
+            var registry = new UserDataRegistry(limited);
+            Check(registry.GetInt("test") == null);
+            try { registry.SetInt("test", 1); throw new Exception("Overwrote unrecoverable settings."); }
+            catch (IOException) { }
+            Check(registry.GetInt("test") == null && limited.PrimaryWrites == 0);
+            storage.Write("settings.json", "{\"key\":1,\"key\":2}"u8);
+            Check(Open().GetString("language") == "zh-CN");
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private sealed class LimitedStore : GameUserData
+    {
+        internal int PrimaryWrites;
+        public override byte[] Read(string name) => name == "settings.json" ? "[]"u8.ToArray() : null;
+        public override void Write(string name, ReadOnlySpan<byte> bytes)
+        {
+            if (name != "settings.json") throw new IOException("No space for a backup.");
+            PrimaryWrites++;
+        }
+    }
+
     private static void Check(bool ok)
     {
         if (!ok) throw new InvalidOperationException("Storage regression");

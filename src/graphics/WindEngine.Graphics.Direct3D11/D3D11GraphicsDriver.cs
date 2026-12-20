@@ -32,7 +32,7 @@ namespace WindEngine.Graphics.Direct3D11
 
     public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
-        public RenderContext Context => RenderDevice.Context;
+        public RenderContext? Context => RenderDevice.Context;
 
         private const int MaxVertices = 16384;
         private const int MaxIndices = MaxVertices * 3 / 2;
@@ -112,7 +112,7 @@ namespace WindEngine.Graphics.Direct3D11
         private ComPtr<ID3D11VertexShader> activeRenderEffectVertexShader;
         private ComPtr<ID3D11PixelShader> activeRenderEffectPixelShader;
         /// <summary>Screen attachment when the host has no window or swap chain.</summary>
-        public DeviceImage OffscreenBuffer { get; private set; }
+        public DeviceImage? OffscreenBuffer { get; private set; }
 
         public D3D11GraphicsDriver(IGraphicsDriverHost host) : this(host, 0)
         {

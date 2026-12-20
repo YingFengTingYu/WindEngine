@@ -11,7 +11,7 @@ WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend :: abstract virtual
 WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend :: abstract virtual newslot WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
 WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend :: property System.Boolean HasSurface
 WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver GraphicsDriver
-WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend abstract interface : System.IDisposable
+WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend abstract interface : System.IDisposable [NullableContext:0100010000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend :: System.String get_Name()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend :: WindEngine.Graphics.Rendering.GraphicsBackend get_Backend()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend :: property System.Boolean HasSurface
@@ -28,14 +28,14 @@ WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend :: virtual newslot f
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend :: virtual newslot final System.Void OnDrawableSizeChanged()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend :: virtual newslot final System.Void SwapBuffers()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend :: virtual newslot final WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend sealed class : System.IDisposable, System.Object, WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend
+WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsBackend sealed class : System.IDisposable, System.Object, WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers :: System.Void .ctor()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers :: WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend Create(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, System.IntPtr window, WindEngine.Graphics.Rendering.GraphicsBackend requested)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers :: WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`3<WindEngine.Graphics.Rendering.IGraphicsDriverHost,System.IntPtr,WindEngine.Platforms.OpenHarmony.IOpenHarmonyGraphicsBackend> factory)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers :: static WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers CreateDefault()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers sealed class : System.Object
+WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: System.Int32 get_NativeWindowId()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: System.Void .ctor(System.IntPtr window, System.Int32 width, System.Int32 height, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions options, System.Action`1<WindEngine.Input.CursorRequest> setCursor, System.Action`1<System.Boolean> setFullScreen, System.Action`1<System.Boolean> setTextInput, optional WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null, optional WindEngine.App.AppLoop loop = null)
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: System.Void .ctor(System.IntPtr window, System.Int32 width, System.Int32 height, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions options, System.Action`1<WindEngine.Input.CursorRequest> setCursor, System.Action`1<System.Boolean> setFullScreen, System.Action`1<System.Boolean> setTextInput, optional WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers drivers = null [Nullable:0100020000], optional WindEngine.App.Storage.IRegistry registry = null [Nullable:0100020000], optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null [Nullable:0100020000], optional WindEngine.App.AppLoop loop = null [Nullable:0100020000])
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: System.Void AttachWindow(System.IntPtr window, System.Int32 width, System.Int32 height)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: System.Void ClearInput()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: System.Void DetachWindow()
@@ -71,59 +71,59 @@ WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: virtual newslot final System
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Boolean get_EnableAudio()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Boolean get_FullScreen()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Func`1<System.String> get_SystemLanguageProvider()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Func`1<System.Threading.Tasks.Task`1<WindEngine.Audio.Devices.IMicrophoneCapture>> get_OpenMicrophoneAsync()
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Func`1<System.String> [Nullable:01000200000002010000] get_SystemLanguageProvider()
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Func`1<System.Threading.Tasks.Task`1<WindEngine.Audio.Devices.IMicrophoneCapture>> [Nullable:0100030000000201010000] get_OpenMicrophoneAsync()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Int32 get_LogicalHeight()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Int32 get_LogicalWidth()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Int32 get_WindowId()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.String get_CacheRoot()
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.String get_CacheRoot() [NullableContext:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.String get_ResourceDirectory()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.String get_StorageDirectory()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void .ctor(System.String StorageDirectory)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void Deconstruct(out System.String& StorageDirectory)
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value)
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value) [NullableContext:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FullScreen(System.Boolean value)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_GraphicsBackend(WindEngine.Graphics.Rendering.GraphicsBackend value)
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Interaction(WindEngine.App.Services.SystemInteraction value)
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Interaction(WindEngine.App.Services.SystemInteraction value) [NullableContext:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Int32 value)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Int32 value)
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Notifications(WindEngine.App.Services.SystemNotifications value)
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OpenMicrophoneAsync(System.Func`1<System.Threading.Tasks.Task`1<WindEngine.Audio.Devices.IMicrophoneCapture>> value)
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Notifications(WindEngine.App.Services.SystemNotifications value) [NullableContext:0100020000]
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OpenMicrophoneAsync(System.Func`1<System.Threading.Tasks.Task`1<WindEngine.Audio.Devices.IMicrophoneCapture>> value [Nullable:0100030000000201010000])
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ResourceDirectory(System.String value)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Speech(WindEngine.SpeechPlatform value)
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SystemLanguageProvider(System.Func`1<System.String> value)
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SystemLanguageProvider(System.Func`1<System.String> value [Nullable:01000200000002010000])
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_WindowId(System.Int32 value)
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: WindEngine.App.Services.SystemInteraction get_Interaction()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: WindEngine.App.Services.SystemNotifications get_Notifications()
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: WindEngine.App.Services.SystemInteraction get_Interaction() [NullableContext:0100020000]
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: WindEngine.App.Services.SystemNotifications get_Notifications() [NullableContext:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_GraphicsBackend()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions <Clone>$() [NullableContext:0100010000]
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions <Clone>$()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: WindEngine.SpeechPlatform get_Speech()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Boolean EnableAudio
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Boolean FullScreen
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Func`1<System.String> SystemLanguageProvider
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Func`1<System.Threading.Tasks.Task`1<WindEngine.Audio.Devices.IMicrophoneCapture>> OpenMicrophoneAsync
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Func`1<System.String> SystemLanguageProvider [Nullable:01000200000002010000]
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Func`1<System.Threading.Tasks.Task`1<WindEngine.Audio.Devices.IMicrophoneCapture>> OpenMicrophoneAsync [Nullable:0100030000000201010000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Int32 LogicalHeight
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Int32 LogicalWidth
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.Int32 WindowId
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.String CacheRoot
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.String CacheRoot [Nullable:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.String ResourceDirectory
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property System.String StorageDirectory
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property WindEngine.App.Services.SystemInteraction Interaction
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property WindEngine.App.Services.SystemNotifications Notifications
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property WindEngine.App.Services.SystemInteraction Interaction [Nullable:0100020000]
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property WindEngine.App.Services.SystemNotifications Notifications [Nullable:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend GraphicsBackend
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: property WindEngine.SpeechPlatform Speech
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions left, WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions right) [NullableContext:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions left, WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions right) [NullableContext:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: virtual System.Int32 GetHashCode()
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: virtual System.String ToString()
 WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions other) [NullableContext:0100020000]
-WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions>, System.Object
-WindEngine.Platforms.OpenHarmony.OpenHarmonyModule :: static System.IntPtr Initialize(System.IntPtr environment, System.IntPtr exports, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers drivers = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
-WindEngine.Platforms.OpenHarmony.OpenHarmonyModule sealed class : System.Object
+WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.OpenHarmony.OpenHarmonyHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.OpenHarmony.OpenHarmonyModule :: static System.IntPtr Initialize(System.IntPtr environment, System.IntPtr exports, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp [Nullable:0100010000], optional WindEngine.Platforms.OpenHarmony.OpenHarmonyGraphicsDrivers drivers = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
+WindEngine.Platforms.OpenHarmony.OpenHarmonyModule sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]

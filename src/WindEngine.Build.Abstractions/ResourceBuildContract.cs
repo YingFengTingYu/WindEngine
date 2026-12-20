@@ -1,9 +1,9 @@
 namespace WindEngine.Build
 {
     public sealed record ResourceBuildInput(string Id, string Group, string SourceFile, IReadOnlyDictionary<string, string> Properties);
-    public sealed record CompiledResource(string Id, string Group, string Type, int FormatVersion, ReadOnlyMemory<byte> Data, IReadOnlyDictionary<string, string> Properties = null, IReadOnlyList<string> Dependencies = null)
+    public sealed record CompiledResource(string Id, string Group, string Type, int FormatVersion, ReadOnlyMemory<byte> Data, IReadOnlyDictionary<string, string>? Properties = null, IReadOnlyList<string>? Dependencies = null)
     {
-        public CompiledAssetImage Image { get; init; }
+        public CompiledAssetImage? Image { get; init; }
     }
     public sealed record CompiledAssetImage(string Encoding, string Alpha, string ColorSpace, CompiledMip[] Mips);
     public sealed record CompiledMip(int Width, int Height, long Offset, int Length, int RowPitch);

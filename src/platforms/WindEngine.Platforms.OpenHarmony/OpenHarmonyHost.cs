@@ -37,7 +37,7 @@ namespace WindEngine.Platforms.OpenHarmony
         public bool IsFullScreen => Options.ReadLayoutFullScreen?.Invoke() ?? synchronousFullScreen;
         public bool IsRenderThread => this.loop.CheckAccess();
 
-        public OpenHarmonyHost(nint window, int width, int height, Func<AppHostServices, Application> createApp, OpenHarmonyHostOptions options, Action<CursorRequest> setCursor, Action<bool> setFullScreen, Action<bool> setTextInput, OpenHarmonyGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null, AppLoop loop = null)
+        public OpenHarmonyHost(nint window, int width, int height, Func<AppHostServices, Application> createApp, OpenHarmonyHostOptions options, Action<CursorRequest> setCursor, Action<bool> setFullScreen, Action<bool> setTextInput, OpenHarmonyGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null, AppLoop? loop = null)
         {
             ArgumentNullException.ThrowIfNull(createApp);
             Options = options ?? throw new ArgumentNullException(nameof(options));

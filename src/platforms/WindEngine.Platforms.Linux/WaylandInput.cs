@@ -43,7 +43,7 @@ internal sealed class WaylandInput : IInputSource, ITextInputEditHandler, IAsync
     internal WaylandWindow Clipboard { get; set; }
     public string GetClipboardText() => Clipboard?.OwnedClipboardText ?? string.Empty;
     public void SetClipboardText(string text) => _ = Clipboard?.WriteClipboard(text);
-    public Task<string> TryGetClipboardTextAsync() => Clipboard?.ReadClipboard() ?? Task.FromResult<string>(null);
+    public Task<string?> TryGetClipboardTextAsync() => Clipboard?.ReadClipboard() ?? Task.FromResult<string>(null);
     public Task<bool> TrySetClipboardTextAsync(string text) => Task.FromResult(Clipboard?.WriteClipboard(text) == true);
 
     public bool Enabled => EditorState != null;

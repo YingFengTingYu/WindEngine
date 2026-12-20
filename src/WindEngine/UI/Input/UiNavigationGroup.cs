@@ -5,14 +5,14 @@ namespace WindEngine.UI.Input
     // 页面内共享同一实例的节点构成一组，方向导航返回该组时恢复最后的焦点。
     public sealed class UiNavigationGroup
     {
-        public UiNavigationGroup(UiNavigationGroup parent = null)
+        public UiNavigationGroup(UiNavigationGroup? parent = null)
         {
             Parent = parent;
         }
 
-        public UiNavigationGroup Parent { get; }
+        public UiNavigationGroup? Parent { get; }
         /// <summary>Set to null to forget the saved destination. Restoring focus also checks reachability.</summary>
-        public UiNode LastFocusedNode
+        public UiNode? LastFocusedNode
         {
             get => lastFocusedNode;
             set
@@ -28,7 +28,7 @@ namespace WindEngine.UI.Input
 
         private UiNode lastFocusedNode;
 
-        public bool Contains(UiNode node)
+        public bool Contains(UiNode? node)
         {
             for (UiNavigationGroup group = node?.Navigation.Group; group != null; group = group.Parent)
             {

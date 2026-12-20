@@ -40,7 +40,7 @@ namespace WindEngine.Platforms.tvOS
         public IRegistry Registry { get; }
         public Application Application => runtime;
 
-        public event Action ExitRequested;
+        public event Action? ExitRequested;
         private bool exiting;
         private readonly List<NSObject> applicationObservers = [];
         private readonly ITVOSGraphicsBackend graphicsBackend;
@@ -60,7 +60,7 @@ namespace WindEngine.Platforms.tvOS
         private readonly DisplayFrameClock clock = new();
         private double pendingFrameElapsedSeconds;
         private bool displayLinkFramePending;
-        public TVOSHost(UIWindow window, TVOSGameViewController controller, TVOSInputSource inputSource, TVOSNativeTextInputHandler textInputHandler, Func<AppHostServices, Application> createApp, TVOSHostOptions options = null, TVOSGraphicsDrivers drivers = null, IRegistry registry = null, MusicDecoderRegistry musicDecoders = null)
+        public TVOSHost(UIWindow window, TVOSGameViewController controller, TVOSInputSource inputSource, TVOSNativeTextInputHandler textInputHandler, Func<AppHostServices, Application> createApp, TVOSHostOptions? options = null, TVOSGraphicsDrivers? drivers = null, IRegistry? registry = null, MusicDecoderRegistry? musicDecoders = null)
         {
             this.window = window ?? throw new ArgumentNullException(nameof(window));
             this.controller = controller ?? throw new ArgumentNullException(nameof(controller));

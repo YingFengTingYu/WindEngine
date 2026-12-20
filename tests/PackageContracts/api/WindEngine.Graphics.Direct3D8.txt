@@ -18,7 +18,7 @@ WindEngine.Graphics.Direct3D8.D3D8CompatibilityOptions :: property System.Boolea
 WindEngine.Graphics.Direct3D8.D3D8CompatibilityOptions :: property System.Boolean ForcePowerOfTwo
 WindEngine.Graphics.Direct3D8.D3D8CompatibilityOptions :: property System.Int32 MaxPrimitivesPerBatch
 WindEngine.Graphics.Direct3D8.D3D8CompatibilityOptions sealed class : System.Object
-WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, optional WindEngine.Graphics.Direct3D8.D3D8CompatibilityOptions options = null)
+WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, optional WindEngine.Graphics.Direct3D8.D3D8CompatibilityOptions options = null [Nullable:0100020000])
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: System.Void OnClientSizeChanged()
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: System.Void Present()
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: property System.Boolean CanToggleFullScreen
@@ -37,7 +37,7 @@ WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: property System.Int32 Prefer
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: property System.Int32 PreferredBackBufferWidth
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: property System.Int32 ViewportHeight
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: property System.Int32 ViewportWidth
-WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context
+WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context [Nullable:0100020000]
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: protected virtual System.Boolean get_IsDisposed()
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: protected virtual System.Void ReadDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Int32[] data)
@@ -70,9 +70,9 @@ WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final System
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final System.Void SetPreferredBackBufferSize(System.Int32 width, System.Int32 height)
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final System.Void SetSupportedOrientations(WindEngine.Graphics.Rendering.RenderDisplayOrientation supportedOrientations)
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final System.Void ToggleFullScreen()
-WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data)
-WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format)
+WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000])
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
-WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context()
+WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage [Nullable:0100010000] CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format) [NullableContext:0100000000]
+WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context() [NullableContext:0100020000]
 WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
-WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDeviceFeatureSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Textures.IAssetTextureDriver, WindEngine.Textures.IAssetTextureMipLimit
+WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDeviceFeatureSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Textures.IAssetTextureDriver, WindEngine.Textures.IAssetTextureMipLimit [Nullable:0100000000] [NullableContext:0100010000]

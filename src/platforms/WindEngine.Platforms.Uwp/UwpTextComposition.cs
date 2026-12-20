@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Input;
 namespace WindEngine.Platforms.Uwp;
 

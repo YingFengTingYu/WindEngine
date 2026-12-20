@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace WindEngine;
 
 /// <summary>Geometry after DrawingContext clipping, before device scaling and atlas UV conversion.</summary>
-public sealed record DrawCommand(RenderTargetBinding Target, Image Texture, TriVertex[] Vertices,
+public sealed record DrawCommand(RenderTargetBinding Target, Image? Texture, TriVertex[] Vertices,
     Color Tint, DrawMode Mode, float OffsetX, float OffsetY, bool Blend, Transform2D? Transform, bool IsClear);
 
 public sealed class CommandRecorder : RenderDevice
@@ -36,7 +36,7 @@ public sealed class CommandRecorder : RenderDevice
         int count, Color tint, int mode, float tx, float ty, bool blend) =>
         Record(texture, MemoryMarshal.Cast<TriangleVertices, TriVertex>(triangles[..count]), tint, mode, tx, ty, blend);
 
-    private void Record(Image texture, ReadOnlySpan<TriVertex> vertices, Color tint, int mode,
+    private void Record(Image? texture, ReadOnlySpan<TriVertex> vertices, Color tint, int mode,
         float tx, float ty, bool blend, bool clear = false) =>
         commands.Add(new(CurrentTargets, texture, vertices.ToArray(), tint, (DrawMode)mode, tx, ty,
             blend, Context.TransformStack.TryPeek(out var transform) ? transform : FrameTransform, clear));

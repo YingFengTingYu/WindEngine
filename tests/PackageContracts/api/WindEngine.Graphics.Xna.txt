@@ -8413,10 +8413,13 @@ WindEngine.Input.InputGamePadButtons :: static const WindEngine.Input.InputGameP
 WindEngine.Input.InputGamePadButtons :: static const WindEngine.Input.InputGamePadButtons Y = 32768
 WindEngine.Input.InputGamePadButtons sealed enum : System.Enum [Flags]
 WindEngine.Input.InputGamePadFrame :: System.Void .ctor(WindEngine.Input.InputGamePadState primary)
+WindEngine.Input.InputGamePadFrame :: System.Void set_Item(System.Int32 index, WindEngine.Input.InputGamePadState value)
 WindEngine.Input.InputGamePadFrame :: WindEngine.Input.InputGamePadState <Element>1
 WindEngine.Input.InputGamePadFrame :: WindEngine.Input.InputGamePadState <Element>2
 WindEngine.Input.InputGamePadFrame :: WindEngine.Input.InputGamePadState <Element>3
 WindEngine.Input.InputGamePadFrame :: WindEngine.Input.InputGamePadState first
+WindEngine.Input.InputGamePadFrame :: WindEngine.Input.InputGamePadState get_Item(System.Int32 index)
+WindEngine.Input.InputGamePadFrame :: property WindEngine.Input.InputGamePadState Item
 WindEngine.Input.InputGamePadFrame :: static const System.Int32 Capacity = 4
 WindEngine.Input.InputGamePadFrame sealed struct : System.ValueType
 WindEngine.Input.InputGamePadState :: System.Boolean get_IsConnected()

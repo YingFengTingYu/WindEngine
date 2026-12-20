@@ -1,11 +1,15 @@
 namespace WindEngine.Input
 {
-    // Clients compiled against the NuGet assembly call get_Item even when converted for WP7 or CLR 2.
     /// <summary>Four physical controllers sampled together. A disconnected slot contains the default state.</summary>
+#if !ILBACKPORT
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+#else
+    [System.Runtime.CompilerServices.InlineArray(Capacity)]
+#endif
     public struct InputGamePadFrame
     {
         public const int Capacity = 4;
+#if !ILBACKPORT
         private InputGamePadState first, second, third, fourth;
         public InputGamePadState this[int index]
         {
@@ -25,6 +29,19 @@ namespace WindEngine.Input
                 }
             }
         }
+#else
+        private InputGamePadState first;
+
+        // C# lowers accesses on the inline array directly. Clients compiled against the
+        // modern package still need get_Item and set_Item after ILBackport expands it.
+#pragma warning disable CS9181
+        public InputGamePadState this[int index]
+        {
+            readonly get => this[index];
+            set => this[index] = value;
+        }
+#pragma warning restore CS9181
+#endif
 
         public InputGamePadFrame(InputGamePadState primary)
         {

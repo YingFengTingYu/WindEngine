@@ -10,6 +10,7 @@
   "AllowUnsafe": true,
   "ExportInlineArrays": [
     "WindEngine.Graphics.Geometry.TriangleVertices",
+    "WindEngine.Input.InputGamePadFrame",
     "WindEngine.Graphics.Rendering.RenderEffectParameterSnapshot"
   ],
   "DropAttributes": [

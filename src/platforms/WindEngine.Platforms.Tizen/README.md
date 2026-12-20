@@ -12,7 +12,7 @@ python3 tests/TizenSmoke/verify-tpk.py samples/Hello/platforms/Hello.Tizen/bin/R
 | 能力 | Tizen 实现与限制 |
 | --- | --- |
 | 窗口和绘制 | NUI 全屏 GLView，GLES 3／2，还原系统 drawable 尺寸和帧缓冲，支持引擎逻辑分辨率；可配 overscan、安全区。桌面窗口尺寸切换、多显示器、刷新率切换不暴露。 |
-| 生命周期、数据、资源 | NUI 暂停／恢复和退出，游戏线程独立；系统语言，应用数据目录、缓存和只读 `res/wind-assets`；同一份资源不重复打包。 |
+| 生命周期、数据、资源 | NUI 暂停／恢复和退出，游戏线程独立；系统语言，`Tizen.Applications.Preference` 游戏设置，应用数据目录、缓存和只读 `res/wind-assets`；同一份资源不重复打包。 |
 | 输入 | 遥控方向键、确认与返回，键盘、鼠标、滚轮和 NUI 报告的触控；保留系统指针或使用软件光标。手柄使用 Samsung TV 托管接口，最多四个槽，双摇杆、扳机、D-pad、按键、连接状态和能力查询；震动按设备能力可用。保留 NUI 数字输入作为无 TV API 时的降级。 |
 | 软键盘和剪贴板 | NUI 文本控件与系统 IME，维护选择区和 UTF-16 光标；异步纯文本剪贴板。电视固件可限制剪贴板。 |
 | 声音 | TizenFX AudioPlayback 播放 48 kHz PCM，音效和流式音乐沿用核心混音，路由交给系统。应用自行启用麦克风并申明 `http://tizen.org/privilege/recorder`；需要可用设备和权限。 |

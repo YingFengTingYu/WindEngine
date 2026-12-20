@@ -48,12 +48,7 @@ namespace WindEngine.Platforms.Android
         }
         internal AndroidInteraction Interaction { get; private set; }
         internal GameStorage Storage { get; private set; }
-        protected virtual IRegistry CreateRegistry()
-        {
-            var user = (DirectoryUserData)Storage.UserData;
-            user.ImportLegacySettings(FilesDir.AbsolutePath);
-            return new UserDataRegistry(user);
-        }
+        protected virtual IRegistry CreateRegistry() => new UserDataRegistry(Storage.UserData);
         protected virtual MusicDecoderRegistry CreateMusicDecoders() => MusicDecoderRegistry.CreateDefault();
         protected override void OnCreate(Bundle? savedInstanceState)
         {

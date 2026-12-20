@@ -404,7 +404,8 @@ Run("System accessibility snapshots protect passwords and reject stale controls"
 Run("System language follows the host independently of game localization", HostFeatureTests.SystemLanguage);
 Run("Device locale selection belongs to project localization, not the editor", HostFeatureTests.ProjectLocaleSelection);
 Run("Public storage, buffer and view ownership contracts", PublicContractTests.Run);
-Run("Storage partitions, interrupted fixed saves and migration", GameStorageTests.Run);
+Run("Storage partitions and interrupted fixed saves", GameStorageTests.Run);
+Run("Registry types, missing values and empty strings", GameStorageTests.RegistryTypes);
 Run("Settings preserve damaged data and merge concurrent writers", GameStorageTests.RegistryRecovery);
 Run("Settings recover invalid UTF-8 and unpaired Unicode escapes", GameStorageTests.RegistryTextRecovery);
 Run("System notifications replace pending deadlines and retain activation payloads", () => NotificationTests.Run().GetAwaiter().GetResult());

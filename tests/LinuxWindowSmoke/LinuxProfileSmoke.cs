@@ -17,9 +17,22 @@ internal static class LinuxProfileSmoke
             var host = new LinuxHost(new LinuxWindowOptions { StorageDirectory = data, CacheRoot = cache });
             var (storage, registry) = host.CreateProfile();
             Require(storage.CacheDirectory == Path.Combine(cache, "cache") && storage.ContentDirectory == Path.Combine(data, "content"), "cache and content roots");
-            Require(registry.GetString("graphics.backend") == "Vulkan" && File.Exists(legacy), "copy legacy preference without deleting source");
+            Require(registry.GetString("graphics.backend") == null && File.Exists(legacy), "ignore settings outside the selected store");
             registry.SetString("graphics.backend", "OpenGL");
-            Require(host.CreateProfile().Registry.GetString("graphics.backend") == "OpenGL", "do not overwrite modern settings");
+            Require(host.CreateProfile().Registry.GetString("graphics.backend") == "OpenGL", "reopen portable settings");
+            Require(File.Exists(Path.Combine(data, "userdata", "settings.json")), "portable directory");
+            string variable = "XDG_CONFIG_HOME";
+            string previous = Environment.GetEnvironmentVariable(variable);
+            try
+            {
+                string config = Path.Combine(root, "config");
+                Environment.SetEnvironmentVariable(variable, config);
+                var xdg = new LinuxHost(new LinuxWindowOptions { ApplicationId = "Wind.Test" });
+                xdg.CreateProfile().Registry.SetString("graphics.backend", "Vulkan");
+                Require(File.Exists(Path.Combine(config, "Wind.Test", "settings.json")), "XDG settings directory");
+                Require(xdg.CreateProfile().Registry.GetString("graphics.backend") == "Vulkan", "reopen XDG settings");
+            }
+            finally { Environment.SetEnvironmentVariable(variable, previous); }
             List<GraphicsBackend> tries = [];
             var driver = LinuxGraphicsSelection.Create(GraphicsBackend.Auto, "Vulkan", candidate =>
             {
@@ -54,7 +67,7 @@ internal static class LinuxProfileSmoke
                 Require(tries.SequenceEqual([GraphicsBackend.OpenGLES, GraphicsBackend.OpenGL, GraphicsBackend.Vulkan])
                     && error.InnerException is AggregateException { InnerExceptions.Count: 3 }, "default order and diagnostics");
             }
-            Console.WriteLine("Linux profile, legacy settings and graphics fallback: PASS");
+            Console.WriteLine("Linux profile, XDG settings and graphics fallback: PASS");
         }
         finally { Directory.Delete(root, recursive: true); }
     }

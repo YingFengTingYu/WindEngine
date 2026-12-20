@@ -5,6 +5,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../../src/platforms/TextRegistry.cs" Link="TextRegistry.cs" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Android/Audio/AndroidMusicPcmBus.cs" Link="AndroidMusicPcmBus.cs" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Uwp/UwpTextComposition.cs" Link="UwpTextComposition.cs" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Switch.Homebrew/Input/SwitchInputSource.cs" Link="Switch/SwitchInputSource.cs" />

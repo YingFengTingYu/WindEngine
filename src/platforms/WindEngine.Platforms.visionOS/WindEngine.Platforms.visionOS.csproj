@@ -6,6 +6,7 @@
         <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../TextRegistry.cs" Link="TextRegistry.cs" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" />
         <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />

@@ -1,11 +1,10 @@
 using WindEngine.Input;
-using WindEngine.App.Storage;
 using WindEngine.Graphics.Rendering;
 using WindEngine;
 
 namespace Hello.Mod.Game
 {
-    internal sealed class HeadlessHost : IGraphicsDriverHost, IInputSource, IRegistry
+    internal sealed class HeadlessHost : IGraphicsDriverHost, IInputSource
     {
         public nint WindowHandle => 0;
         public int BackBufferWidth => 64;
@@ -25,15 +24,5 @@ namespace Hello.Mod.Game
         public InputKeyboardState GetKeyboardState() => Keyboard;
         public InputMouseState GetMouseState() => default;
         public IReadOnlyList<InputTouch> GetTouchState() => [];
-
-        public bool? GetBool(string name) => null;
-        public int? GetInt(string name) => null;
-        public double? GetDouble(string name) => null;
-        public void SetBool(string name, bool value) { }
-        public void SetInt(string name, int value) { }
-        private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
-        public string GetString(string name) => strings.GetValueOrDefault(name);
-        public void SetString(string name, string value) => strings[name] = value;
-        public void SetDouble(string name, double value) { }
     }
 }

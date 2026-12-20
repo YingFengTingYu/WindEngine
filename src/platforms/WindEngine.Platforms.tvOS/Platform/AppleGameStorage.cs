@@ -5,10 +5,12 @@ namespace WindEngine.Platforms.tvOS.Platform;
 
 internal static class AppleGameStorage
 {
-    internal static GameStorage Create(IRegistry preferences)
+    internal static GameStorage Create()
     {
         var files = NSFileManager.DefaultManager;
         string cache = files.GetUrls(NSSearchPathDirectory.CachesDirectory, NSSearchPathDomain.User)[0].Path;
-        return new(new KeyValueUserData(preferences), Path.Combine(cache, "cache"), Path.Combine(cache, "content"));
+        var defaults = NSUserDefaults.StandardUserDefaults;
+        var user = new KeyValueUserData(defaults.StringForKey, (key, value) => defaults.SetString(value, key));
+        return new(user, Path.Combine(cache, "cache"), Path.Combine(cache, "content"));
     }
 }

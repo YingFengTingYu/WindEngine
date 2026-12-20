@@ -124,7 +124,7 @@ namespace WindEngine.Platforms.visionOS
                 throw new IOException(error?.LocalizedDescription ?? "Cannot exclude downloaded assets from backup.");
 
             Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Scene?.Window?.RootViewController);
-            registry = new UserDataRegistry(storage.UserData);
+            registry = new AppleRegistry();
             audio = options.EnableAudio ? new LegacyAudioDevice(Diagnostics) : null;
             Application = AppHostServices.Create(createApp, new(graphics, input, registry, _ => { })
             {

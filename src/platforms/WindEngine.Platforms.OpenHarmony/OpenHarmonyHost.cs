@@ -56,9 +56,7 @@ namespace WindEngine.Platforms.OpenHarmony
             BackBufferHeight = height;
             synchronousFullScreen = options.FullScreen;
             var storage = GameStorage.FromRoots(options.StorageDirectory, options.CacheRoot ?? options.StorageDirectory, options.StorageDirectory);
-            var user = (DirectoryUserData)storage.UserData;
-            user.ImportLegacySettings(options.StorageDirectory);
-            registry ??= new UserDataRegistry(user);
+            registry ??= new UserDataRegistry(storage.UserData);
             GraphicsBackend requested = options.GraphicsBackend;
             if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), true, out GraphicsBackend saved))
             {

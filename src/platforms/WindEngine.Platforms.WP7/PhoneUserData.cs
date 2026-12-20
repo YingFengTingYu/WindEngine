@@ -26,12 +26,7 @@ namespace WindEngine.Platforms.WP7
                 if (!store.FileExists(path))
                 {
                     if (store.FileExists(path + ".bak")) path += ".bak";
-                    else
-                    {
-                        // Early XNA application builds used encoded keys in the same isolated store.
-                        path = "test-" + Convert.ToBase64String(Encoding.UTF8.GetBytes(name)).Replace('/', '_');
-                        if (!store.FileExists(path)) return null;
-                    }
+                    else return null;
                 }
                 using var file = store.OpenFile(path, FileMode.Open, FileAccess.Read);
                 using var reader = new BinaryReader(file);

@@ -108,7 +108,6 @@ namespace WindEngine.Platforms.Windows
             var user = (DirectoryUserData)Storage.UserData;
             string userDirectory = user.DirectoryPath;
             Directory.CreateDirectory(userDirectory);
-            user.ImportLegacySettings(options.StorageDirectory);
             const string bindings = "gamepad-bindings.json";
             DirectoryUserData.ImportFile(Path.Combine(options.StorageDirectory, bindings), Path.Combine(userDirectory, bindings));
             Registry = registry ?? new UserDataRegistry(Storage.UserData);

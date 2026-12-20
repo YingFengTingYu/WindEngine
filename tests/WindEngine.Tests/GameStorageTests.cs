@@ -27,15 +27,10 @@ internal static class GameStorageTests
             try { user.Write("../escape", []); throw new Exception("Accepted traversal"); }
             catch (InvalidDataException) { }
 
-            string legacySettings = Path.Combine(root, "settings.json");
-            File.WriteAllText(legacySettings, """{"language":"zh-Hans","audio.lowLatency":true}""");
-            user.ImportLegacySettings(root);
-            Check(!File.Exists(legacySettings) && File.Exists(Path.Combine(root, "userdata", "settings.json")));
-            var imported = new UserDataRegistry(user);
-            Check(imported.GetString("language") == "zh-Hans" && imported.GetBool("audio.lowLatency") == true);
-            File.WriteAllText(legacySettings, "{}");
-            user.ImportLegacySettings(root);
-            Check(new UserDataRegistry(user).GetBool("audio.lowLatency") == true && File.Exists(legacySettings));
+            var settingsPath = Path.Combine(root, "settings.json");
+            File.WriteAllText(settingsPath, """{"language":"zh-Hans"}""");
+            var empty = new UserDataRegistry(user);
+            Check(empty.GetString("language") == null && File.Exists(settingsPath));
 
             user.Write("settings.json", "partial"u8);
             var recovered = new UserDataRegistry(user);
@@ -64,6 +59,48 @@ internal static class GameStorageTests
             Check(new FileInfo(container).Length == 2048);
         }
         finally { Directory.Delete(root, true); }
+    }
+
+    internal static void RegistryTypes()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            IRegistry Open() => new UserDataRegistry(new DirectoryUserData(directory.FullName));
+            var memory = new MemoryRegistry();
+            CheckTypes(memory, () => memory);
+            Check(new MemoryRegistry().GetString("empty") == null);
+            CheckTypes(Open(), Open);
+
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            TextRegistry Text() => new(key => values.GetValueOrDefault(key), (key, value) => values[key] = value);
+            CheckTypes(Text(), Text);
+            Text().SetString("tag", "i:123");
+            Check(Text().GetString("tag") == "i:123" && Text().GetInt("tag") == null);
+        }
+        finally { directory.Delete(true); }
+    }
+
+    private static void CheckTypes(IRegistry registry, Func<IRegistry> reopen)
+    {
+        Check(registry.GetBool("absent") == null && registry.GetInt("absent") == null &&
+            registry.GetString("absent") == null && registry.GetDouble("absent") == null);
+        registry.SetString("empty", "");
+        registry.SetString("text", "123");
+        registry.SetBool("sound", false);
+        registry.SetInt("level", 0);
+        registry.SetDouble("scale", 1.0);
+        registry.SetDouble("volume", 0.375);
+        Check(registry.Flush());
+        foreach (var copy in new[] { registry, reopen() })
+        {
+            Check(copy.GetString("empty") == "" && copy.GetString("text") == "123" && copy.GetInt("text") == null);
+            Check(copy.GetBool("sound") == false && copy.GetInt("sound") == null && copy.GetString("sound") == null);
+            Check(copy.GetInt("level") == 0 && copy.GetDouble("level") == null);
+            Check(copy.GetDouble("scale") == 1.0 && copy.GetInt("scale") == null && copy.GetDouble("volume") == 0.375);
+        }
+        registry.SetInt("text", 123);
+        Check(reopen().GetString("text") == null && reopen().GetInt("text") == 123);
     }
 
     internal static void RegistryRecovery()

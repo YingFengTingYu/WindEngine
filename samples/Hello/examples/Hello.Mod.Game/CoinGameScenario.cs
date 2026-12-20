@@ -1,5 +1,6 @@
 using WindEngine.Input;
 using WindEngine.App;
+using WindEngine.App.Storage;
 using System.Globalization;
 using System.Numerics;
 using Hello.Mod;
@@ -23,7 +24,7 @@ namespace Hello.Mod.Game
             var host = new HeadlessHost();
             var driver = TestGraphics.Create(host);
             var rules = new ScoreRules(bonus: 3);
-            using var game = new CoinGame(new AppHostServices(driver, host, host, _ => { }), rules);
+            using var game = new CoinGame(new AppHostServices(driver, host, new MemoryRegistry(), _ => { }), rules);
             game.Initialize();
 
             var gameplay = typeof(ScoreRules).Assembly;

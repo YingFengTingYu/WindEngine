@@ -55,7 +55,7 @@ namespace WindEngine.Platforms.Uwp
             this.musicDecoders = musicDecoders;
             var data = ApplicationData.Current;
             storage = GameStorage.FromRoots(data.LocalFolder.Path, data.LocalCacheFolder.Path, data.LocalCacheFolder.Path);
-            Registry = registry ?? new UserDataRegistry(storage.UserData, new UwpRegistry(data.LocalSettings));
+            Registry = registry ?? new UwpRegistry(data.LocalSettings);
         }
 
         public bool IsActive => visible && focused && !suspended;

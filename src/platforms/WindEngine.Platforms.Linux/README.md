@@ -6,7 +6,9 @@ See [the comparison with the existing SDL2 host](SDL2-PARITY.md) for remaining w
 stage owns the X11 window and EGL surface, runs the engine loop and existing
 OpenGL ES renderer, and handles keyboard, mouse, wheel, resize, focus and
 window close. Fullscreen is requested through EWMH when the window manager
-advertises support. Application data and cache use XDG locations.
+advertises support. Settings use `$XDG_CONFIG_HOME/<ApplicationId>/settings.json`
+(defaulting to `~/.config`), while application data and cache use separate XDG
+locations. Setting `StorageDirectory` keeps settings in its `userdata` directory.
 
 This project does not reference `WindEngine.Hosts.SDL2`, link its host
 sources, or bundle native libraries. X11 remains the default; XWayland also

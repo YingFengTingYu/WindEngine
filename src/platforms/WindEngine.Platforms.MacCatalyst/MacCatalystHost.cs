@@ -63,9 +63,8 @@ namespace WindEngine.Platforms.MacCatalyst
                 throw new ArgumentOutOfRangeException(nameof(options));
             }
 
-            var previous = new AppleRegistry();
-            var storage = AppleGameStorage.Create(previous);
-            Registry = registry ?? new UserDataRegistry(storage.UserData, previous);
+            var storage = AppleGameStorage.Create();
+            Registry = registry ?? new AppleRegistry();
             loop.SetWakeCallback(WakeLoop);
             try
             {

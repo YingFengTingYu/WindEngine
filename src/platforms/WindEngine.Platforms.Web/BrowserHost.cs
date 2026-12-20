@@ -73,10 +73,9 @@ namespace WindEngine.Platforms.Web
                     this.audio = new(bridge);
                 }
 
-                var previous = new BrowserRegistry(bridge);
                 string cache = bridge.GetCacheDirectory();
-                var storage = new GameStorage(new KeyValueUserData(previous), string.IsNullOrEmpty(cache) ? null : cache, null) { RestoreCacheFolderAsync = RestoreCacheFolderAsync };
-                Application = AppHostServices.Create(createApp, new(this.backend.Driver, this.input, registry ?? previous, SetCursor)
+                var storage = new GameStorage(new KeyValueUserData(bridge.ReadSetting, bridge.WriteSetting), string.IsNullOrEmpty(cache) ? null : cache, null) { RestoreCacheFolderAsync = RestoreCacheFolderAsync };
+                Application = AppHostServices.Create(createApp, new(this.backend.Driver, this.input, registry ?? new BrowserRegistry(bridge), SetCursor)
                 {
                     TextInput = this.textInput,
                     Audio = this.audio,

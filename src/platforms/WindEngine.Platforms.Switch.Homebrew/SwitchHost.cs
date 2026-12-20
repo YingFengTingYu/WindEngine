@@ -86,8 +86,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
                 {
                     ContentHttpClient = this.contentHttpClient
                 };
-                registry ??= new UserDataRegistry(user, options.SaveMode == SwitchSaveMode.DevelopmentSd
-                    ? new SwitchRegistry(Path.Combine(storageDirectory, "settings.json")) : null);
+                registry ??= new UserDataRegistry(user);
                 GraphicsBackend requested = options.GraphicsBackend;
                 if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), true, out GraphicsBackend saved))
                     requested = saved;

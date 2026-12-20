@@ -1,4 +1,6 @@
 #nullable enable annotations
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -8,20 +10,29 @@ namespace WindEngine.App.Storage;
 /// the latest committed document and refreshes this instance's snapshot.</summary>
 public sealed class UserDataRegistry : IRegistry
 {
-    internal const string FileName = "settings.json";
+    private const string FileName = "settings.json";
     private const string BackupName = "settings.json.bak";
     // Virtual stores may have several wrappers for the same physical save.
     private static readonly SystemLock writers = new();
     private readonly GameUserData storage;
-    private readonly IRegistry? previous;
     private readonly SystemLock gate = new();
     private JsonObject values;
 
-    public UserDataRegistry(GameUserData storage, IRegistry? previous = null)
+    public UserDataRegistry(GameUserData storage)
     {
         this.storage = storage ?? throw new ArgumentNullException(nameof(storage));
-        this.previous = previous;
         lock (writers) values = Load(out _, out _);
+    }
+
+    private static JsonNode? ParseNode(byte[] bytes)
+    {
+#if NETSTANDARD2_1
+        // The portable JSON package uses a different Span assembly identity on classic Mono.
+        using var input = new MemoryStream(bytes, writable: false);
+        return JsonNode.Parse(input);
+#else
+        return JsonNode.Parse(bytes);
+#endif
     }
 
     private static JsonObject? Parse(byte[]? bytes)
@@ -29,13 +40,7 @@ public sealed class UserDataRegistry : IRegistry
         if (bytes == null) return null;
         try
         {
-#if NETSTANDARD2_1
-            // The portable JSON package uses a different Span assembly identity on classic Mono.
-            using var input = new MemoryStream(bytes, writable: false);
-            var document = JsonNode.Parse(input) as JsonObject;
-#else
-            var document = JsonNode.Parse(bytes) as JsonObject;
-#endif
+            var document = ParseNode(bytes) as JsonObject;
             ValidateText(document);
             return document;
         }
@@ -74,22 +79,31 @@ public sealed class UserDataRegistry : IRegistry
 
     private T? Read<T>(string key) where T : struct
     {
-        lock (gate) return values[key] is JsonValue node && node.TryGetValue<T>(out var result) ? result : null;
+        lock (gate)
+        {
+            if (values[key] is not JsonValue node) return null;
+            // Parsed JSON integers can also be read as doubles. Keep the type stable across reloads.
+            if (typeof(T) == typeof(double) && node.TryGetValue<int>(out _)) return null;
+            return node.TryGetValue<T>(out var result) ? result : null;
+        }
     }
 
-    public bool? GetBool(string key) => Read<bool>(key) ?? previous?.GetBool(key);
-    public int? GetInt(string key) => Read<int>(key) ?? previous?.GetInt(key);
-    public double? GetDouble(string key) => Read<double>(key) ?? previous?.GetDouble(key);
+    public bool? GetBool(string key) => Read<bool>(key);
+    public int? GetInt(string key) => Read<int>(key);
+    public double? GetDouble(string key) => Read<double>(key);
     public string? GetString(string key)
     {
         lock (gate)
             if (values[key] is JsonValue node && node.TryGetValue<string>(out var result)) return result;
-        return previous?.GetString(key);
+        return null;
     }
 
     public void SetBool(string key, bool value) => Set(key, JsonValue.Create(value));
     public void SetInt(string key, int value) => Set(key, JsonValue.Create(value));
-    public void SetDouble(string key, double value) => Set(key, JsonValue.Create(value));
+    // Write integral doubles with a decimal point so that 1 and 1.0 remain distinct JSON tokens.
+    public void SetDouble(string key, double value) => Set(key, value == (int)value
+        ? ParseNode(Encoding.UTF8.GetBytes(value.ToString("0.0", CultureInfo.InvariantCulture)))
+        : JsonValue.Create(value));
     public void SetString(string key, string value) => Set(key, JsonValue.Create(value));
 
     private void Set(string key, JsonNode? value)

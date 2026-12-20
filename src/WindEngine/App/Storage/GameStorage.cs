@@ -56,9 +56,6 @@ public sealed class DirectoryUserData(string directory) : GameUserData
         }
     }
 
-    internal void ImportLegacySettings(string root) =>
-        ImportFile(Path.Combine(root, UserDataRegistry.FileName), Path.Combine(DirectoryPath, UserDataRegistry.FileName));
-
     public static void ImportFile(string source, string destination)
     {
         if (!File.Exists(source) || File.Exists(destination)) return;
@@ -104,18 +101,33 @@ public sealed class DirectoryUserData(string directory) : GameUserData
 }
 
 /// <summary>Small-file adapter for platforms with a persistent key/value store.</summary>
-public sealed class KeyValueUserData(IRegistry registry) : GameUserData
+public sealed class KeyValueUserData : GameUserData
 {
+    private readonly Func<string, string?> read;
+    private readonly Action<string, string> write;
+
+    public KeyValueUserData(IRegistry registry) : this(registry.GetString, (name, value) =>
+    {
+        registry.SetString(name, value);
+        if (!registry.Flush()) throw new IOException("Could not commit user data.");
+    }) { }
+
+    // Keep raw user files separate from typed settings on hosts sharing one key/value store.
+    internal KeyValueUserData(Func<string, string?> read, Action<string, string> write)
+    {
+        this.read = read;
+        this.write = write;
+    }
+
     public override byte[]? Read(string name)
     {
         ValidateName(name);
-        return registry.GetString("userdata/" + name) is {} value ? Convert.FromBase64String(value) : null;
+        return read("userdata/" + name) is {} value ? Convert.FromBase64String(value) : null;
     }
 
     public override void Write(string name, ReadOnlySpan<byte> bytes)
     {
         ValidateName(name);
-        registry.SetString("userdata/" + name, Convert.ToBase64String(bytes));
-        if (!registry.Flush()) throw new IOException("Could not commit user data.");
+        write("userdata/" + name, Convert.ToBase64String(bytes));
     }
 }

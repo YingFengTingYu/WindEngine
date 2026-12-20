@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../TextRegistry.cs" Link="TextRegistry.cs" />
         <Compile Include="../WindEngine.Platforms.iOS/Input/AppleTextInputChanges.cs" Link="Input/AppleTextInputChanges.cs" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />

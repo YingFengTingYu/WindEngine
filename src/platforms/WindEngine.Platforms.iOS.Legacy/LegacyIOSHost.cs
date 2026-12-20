@@ -59,7 +59,7 @@ namespace WindEngine.Platforms.iOS.Legacy
             var content = storage.ContentDirectory ?? throw new IOException("Missing iOS content directory.");
             Directory.CreateDirectory(content);
             if (ManagedHost.ExcludeBackup(content) == 0) throw new IOException("Unable to exclude downloaded content from backup.");
-            this.registry = registry ?? new UserDataRegistry(storage.UserData, new AppleRegistry());
+            this.registry = registry ?? new AppleRegistry();
             this.musicDecoders = musicDecoders;
             this.textInput = new(this);
             this.loop.SetWakeCallback(ManagedHost.WakeMain);

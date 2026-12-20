@@ -3,7 +3,6 @@
 export async function openGameStorage(gameId, fs, databaseFactory = globalThis.indexedDB, journal = globalThis.localStorage) {
     if (!/^[a-z0-9][a-z0-9._-]*$/i.test(gameId)) throw new Error('Invalid storage game ID');
     const prefix = gameId + ':userdata:';
-    const previous = gameId + ':';
     const mirror = new Map();
     let db;
     if (databaseFactory) {
@@ -98,7 +97,7 @@ export async function openGameStorage(gameId, fs, databaseFactory = globalThis.i
             return restored.get(folder);
         },
         cacheDirectory: fs ? root : '',
-        read: key => journal.getItem(prefix + key) ?? mirror.get(key) ?? journal.getItem(previous + key),
+        read: key => journal.getItem(prefix + key) ?? mirror.get(key) ?? null,
         write: persistSetting,
         close() {
             globalThis.removeEventListener?.('storage', onStorage);

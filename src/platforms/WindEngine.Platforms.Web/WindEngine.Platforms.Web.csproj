@@ -6,6 +6,7 @@
         <IsAotCompatible>true</IsAotCompatible>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../TextRegistry.cs" Link="TextRegistry.cs" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.WebGPU/WindEngine.Graphics.WebGPU.csproj" />

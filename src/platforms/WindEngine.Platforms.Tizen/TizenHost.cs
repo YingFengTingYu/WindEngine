@@ -250,7 +250,7 @@ public sealed class TizenHost : NUIApplication, IGraphicsDriverHost, IGraphicsBu
             driver.DefaultFramebuffer = unchecked((uint)framebuffer);
             loop = new AppLoop(() => ui.Post(_ => { if (!stopping) view?.RenderOnce(); }, null));
             audio = options.EnableAudio ? TizenAudio.TryOpen() : null;
-            var registry = new UserDataRegistry(storage.UserData);
+            var registry = new TizenRegistry();
             app = AppHostServices.Create(createApp, new AppHostServices(driver, input, registry, request => cursor?.Set(request))
             {
                 TextInput = text,

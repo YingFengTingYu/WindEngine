@@ -81,17 +81,6 @@ WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: virtual newslot final 
 WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Switch.Homebrew.SwitchHttp :: static System.Net.Http.HttpClient CreateClient(optional System.Boolean allowAutoRedirect = True) [NullableContext:0100010000]
 WindEngine.Platforms.Switch.Homebrew.SwitchHttp abstract sealed class : System.Object
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: System.Void .ctor(System.String path)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Boolean Flush()
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Nullable`1<System.Boolean> GetBool(System.String name)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Nullable`1<System.Double> GetDouble(System.String name)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Nullable`1<System.Int32> GetInt(System.String name)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.String [Nullable:0100020000] GetString(System.String name)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Void SetBool(System.String name, System.Boolean value)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Void SetDouble(System.String name, System.Double value)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Void SetInt(System.String name, System.Int32 value)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Void SetString(System.String name, System.String value)
-WindEngine.Platforms.Switch.Homebrew.SwitchRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode :: System.Int32 value__
 WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode :: static const WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode Account = 0
 WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode :: static const WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode DevelopmentSd = 1

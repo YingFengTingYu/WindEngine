@@ -1,88 +1,37 @@
+using Foundation;
 using WindEngine.App.Storage;
-namespace WindEngine.Platforms.iOS
+
+#if MACCATALYST
+namespace WindEngine.Platforms.MacCatalyst;
+#elif MACOS
+namespace WindEngine.Platforms.macOS;
+#elif TVOS
+namespace WindEngine.Platforms.tvOS;
+#else
+namespace WindEngine.Platforms.iOS;
+#endif
+
+public sealed class AppleRegistry : IRegistry
 {
-    using Foundation;
-    using WindEngine;
-    using System.Threading;
+    private const string Prefix = "wind.settings.";
+    private readonly NSUserDefaults defaults = NSUserDefaults.StandardUserDefaults;
 
-    public sealed class AppleRegistry : IRegistry
-    {
-        private readonly Lock registryLock = new();
-        public string? GetString(string name)
-        {
-            lock (registryLock)
-            {
-                using NSUserDefaults preference = GetUserDefaults();
-                return preference.StringForKey(name);
-            }
-        }
+    // The typed NSUserDefaults getters coerce strings and return zero for missing keys.
+    // Inspect the stored property list value instead.
+    public bool? GetBool(string name) =>
+        defaults[Prefix + name] is NSNumber { ObjCType: "c" or "B" } value ? value.BoolValue : null;
 
-        public void SetString(string name, string value)
-        {
-            lock (registryLock)
-            {
-                using NSUserDefaults preference = GetUserDefaults();
-                preference.SetString(value, name);
-            }
-        }
+    public int? GetInt(string name) =>
+        defaults[Prefix + name] is NSNumber { ObjCType: "s" or "i" or "l" or "q", Int64Value: >= int.MinValue and <= int.MaxValue } value
+            ? value.Int32Value : null;
 
-        public void SetBool(string name, bool value)
-        {
-            lock (registryLock)
-            {
-                using NSUserDefaults preference = GetUserDefaults();
-                preference.SetBool(value, name);
-            }
-        }
+    public double? GetDouble(string name) =>
+        defaults[Prefix + name] is NSNumber { ObjCType: "d" or "f" } value ? value.DoubleValue : null;
 
-        public bool? GetBool(string name)
-        {
-            lock (registryLock)
-            {
-                using NSUserDefaults preference = GetUserDefaults();
-                return preference[name] != null ? preference.BoolForKey(name) : null;
-            }
-        }
+    public string? GetString(string name) => (defaults[Prefix + name] as NSString)?.ToString();
 
-        public void SetInt(string name, int value)
-        {
-            lock (registryLock)
-            {
-                using NSUserDefaults preference = GetUserDefaults();
-                preference.SetInt(value, name);
-            }
-        }
-
-        public int? GetInt(string name)
-        {
-            lock (registryLock)
-            {
-                using NSUserDefaults preference = GetUserDefaults();
-                return preference[name] != null ? (int)preference.IntForKey(name) : null;
-            }
-        }
-
-        public void SetDouble(string name, double value)
-        {
-            lock (registryLock)
-            {
-                using NSUserDefaults preference = GetUserDefaults();
-                preference.SetDouble(value, name);
-            }
-        }
-
-        public double? GetDouble(string name)
-        {
-            lock (registryLock)
-            {
-                using NSUserDefaults preference = GetUserDefaults();
-                return preference[name] != null ? preference.DoubleForKey(name) : null;
-            }
-        }
-
-        private static NSUserDefaults GetUserDefaults()
-        {
-            return NSUserDefaults.StandardUserDefaults;
-        }
-    }
+    public void SetBool(string name, bool value) => defaults.SetBool(value, Prefix + name);
+    public void SetInt(string name, int value) => defaults.SetInt(value, Prefix + name);
+    public void SetDouble(string name, double value) => defaults.SetDouble(value, Prefix + name);
+    public void SetString(string name, string value) => defaults.SetString(value, Prefix + name);
 }

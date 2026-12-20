@@ -71,9 +71,7 @@ namespace WindEngine.Hosts.SDL3
             }
 
             storage = GameStorage.FromRoots(options.StorageDirectory, options.CacheRoot ?? options.StorageDirectory, options.StorageDirectory);
-            var user = (DirectoryUserData)storage.UserData;
-            user.ImportLegacySettings(options.StorageDirectory);
-            Registry = registry ?? new UserDataRegistry(user);
+            Registry = registry ?? new UserDataRegistry(storage.UserData);
             this.musicDecoders = musicDecoders;
             DrawableWidth = options.Width;
             DrawableHeight = options.Height;

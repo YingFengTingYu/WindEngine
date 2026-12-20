@@ -7,6 +7,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../WindEngine.Platforms.Linux/XdgProfile.cs" Link="XdgProfile.cs" />
     <Using Include="WindEngine.Compatibility" />
     <None Update="README.md" Pack="true" PackagePath="README.md" />
     <ProjectReference Include="../../WindEngine/WindEngine.csproj" />

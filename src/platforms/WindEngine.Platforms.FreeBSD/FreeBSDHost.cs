@@ -245,44 +245,8 @@ public sealed unsafe partial class FreeBSDHost(FreeBSDWindowOptions? options = n
     private static long IntervalTicks(TimeSpan interval) =>
         interval == TimeSpan.Zero ? 0 : Math.Max(1, (long)Math.Round(interval.TotalSeconds * Stopwatch.Frequency));
 
-    internal (GameStorage Storage, IRegistry Registry) CreateProfile()
-    {
-        string data = options.StorageDirectory;
-        string cache = options.CacheRoot;
-        if (string.IsNullOrWhiteSpace(data))
-        {
-            BclCompat.ThrowIfNullOrWhiteSpace(options.ApplicationId);
-            if (options.ApplicationId is "." or ".." || options.ApplicationId.Any(c => !BclCompat.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
-                throw new ArgumentException("ApplicationId must be a simple name.", nameof(options));
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string Xdg(string variable, string fallback)
-            {
-                string candidate = Environment.GetEnvironmentVariable(variable);
-                return !string.IsNullOrEmpty(candidate) && Path.IsPathFullyQualified(candidate) ? candidate : Path.Combine(home, fallback);
-            }
-            data = Path.Combine(Xdg("XDG_DATA_HOME", ".local/share"), options.ApplicationId);
-            if (string.IsNullOrWhiteSpace(cache)) cache = Path.Combine(Xdg("XDG_CACHE_HOME", ".cache"), options.ApplicationId);
-        }
-        if (string.IsNullOrWhiteSpace(cache)) cache = data;
-        GameStorage storage = GameStorage.FromRoots(data, cache, data);
-        CopyLegacySettings(Path.Combine(data, "settings.json"), ((DirectoryUserData)storage.UserData).DirectoryPath);
-        return (storage, new UserDataRegistry(storage.UserData));
-    }
-
-    private static void CopyLegacySettings(string source, string userDirectory)
-    {
-        string destination = Path.Combine(userDirectory, "settings.json");
-        if (!File.Exists(source) || File.Exists(destination)) return;
-        Directory.CreateDirectory(userDirectory);
-        string temp = Path.Combine(userDirectory, ".settings-" + Guid.NewGuid().ToString("N") + ".tmp");
-        try
-        {
-            File.Copy(source, temp);
-            File.Move(temp, destination);
-        }
-        catch (IOException) when (File.Exists(destination) || !File.Exists(source)) { }
-        finally { File.Delete(temp); }
-    }
+    internal (GameStorage Storage, IRegistry Registry) CreateProfile() =>
+        XdgProfile.Create(options.ApplicationId, options.StorageDirectory, options.CacheRoot);
 
     private void ReadEvents(X11Clipboard clipboard, X11Touch touch)
     {

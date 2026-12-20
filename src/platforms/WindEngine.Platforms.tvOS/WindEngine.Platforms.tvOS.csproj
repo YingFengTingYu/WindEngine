@@ -6,6 +6,7 @@
         <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../WindEngine.Platforms.iOS/AppleRegistry.cs" Link="AppleRegistry.cs" />
         <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
         <ProjectReference Include="../../graphics/WindEngine.Graphics.Metal/WindEngine.Graphics.Metal.csproj" />

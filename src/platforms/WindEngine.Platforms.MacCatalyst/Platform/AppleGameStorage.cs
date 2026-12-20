@@ -5,7 +5,7 @@ namespace WindEngine.Platforms.MacCatalyst.Platform;
 
 internal static class AppleGameStorage
 {
-    internal static GameStorage Create(IRegistry preferences)
+    internal static GameStorage Create()
     {
         var files = NSFileManager.DefaultManager;
         string cache = files.GetUrls(NSSearchPathDirectory.CachesDirectory, NSSearchPathDomain.User)[0].Path;

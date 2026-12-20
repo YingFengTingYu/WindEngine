@@ -70,6 +70,8 @@ sealed class EmptyInput : IInputSource
 
 sealed class TestRegistry : IRegistry
 {
+    public bool CanCommit { get; init; } = true;
+    public bool Flush() => CanCommit;
     public void SetBool(string name, bool value)
     {
     }

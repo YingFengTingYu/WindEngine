@@ -13,7 +13,7 @@ Add the local package feed to NuGet.Config and reference the version you built. 
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="WindEngine.Graphics.Xna" Version="0.1.0-dev.101" />
+        <PackageReference Include="WindEngine.Graphics.Xna" Version="0.1.0-dev.102" />
     </ItemGroup>
 </Project>
 ```

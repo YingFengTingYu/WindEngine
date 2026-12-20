@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Video;
 using WindEngine.Input;
 using WindEngine.Display;
@@ -21,16 +22,14 @@ public abstract class Application : IDisposable
 
     private readonly ApplicationServices services;
     private readonly ApplicationFrameDriver driver;
-    private readonly Func<string> systemLanguageProvider;
+    private readonly Func<string>? systemLanguageProvider;
     private UiThickness safeAreaInsets;
     private State state;
     private bool disposeRequested;
     private bool runWhenInactive;
 
     /// <summary>Only available within a synchronous callback on the owning loop.</summary>
-#nullable enable annotations
     public static Application? Current => AppLoop.Current?.Application;
-#nullable restore annotations
     public AppLoop Loop { get; }
     public FrameScheduler Frames => driver.Scheduler;
     public RenderContext Render => services.Render;
@@ -38,9 +37,7 @@ public abstract class Application : IDisposable
     public Viewport Viewport { get; private set; }
     public ResourceManager Resources => services.Resources;
     public Microphone Microphone => services.Microphone;
-#nullable enable annotations
     public GameStorage? Storage => services.Storage;
-#nullable restore annotations
     public SystemNotifications Notifications => services.Notifications;
     public SystemInteraction Interaction => services.Interaction;
     public Localization Localization => services.Localization;
@@ -51,9 +48,7 @@ public abstract class Application : IDisposable
     public AccessibilitySession Narration => services.Narration;
     public SpeechPlatform Speech => services.Speech;
     public InputDispatcher Input => services.Input;
-#nullable enable annotations
     public AudioService? Audio => services.Audio;
-#nullable restore annotations
     public VideoService Videos => services.Videos;
     /// <summary>The unobscured part of the current window in logical game coordinates.</summary>
     public UiRect SafeAreaBounds => UI.Services.SafeAreaBounds;
@@ -200,7 +195,7 @@ public abstract class Application : IDisposable
         ExitRequested = true;
     }
 
-    protected virtual ScreenScaleOptions ChooseScreenScale(int drawableWidth, int drawableHeight) => null;
+    protected virtual ScreenScaleOptions? ChooseScreenScale(int drawableWidth, int drawableHeight) => null;
     protected virtual void OnInitialize() { }
     protected virtual void OnUpdate(TimeSpan elapsed) { }
     protected abstract void OnDraw(DrawingContext graphics, double interpolation);

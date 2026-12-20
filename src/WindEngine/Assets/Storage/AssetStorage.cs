@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Assets.Storage;
 
 /// <summary>Opens a fresh cursor pinned to the selected version. The caller owns the returned stream.</summary>

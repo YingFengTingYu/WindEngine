@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Assets.Catalog;
 using WindEngine.Assets.Storage;
 using WindEngine.Assets.Bundles;
@@ -12,24 +13,24 @@ public enum AssetNetworkPolicy { Offline, OnDemand, CheckForUpdates }
 /// Prepare requested bundle dependencies before loading their resources on the render thread.</summary>
 public sealed class AssetDelivery : IAssetStorage, IDisposable
 {
-    private FileStream contentLease;
+    private FileStream? contentLease;
     private bool disposed;
     private readonly int ownerThread = Environment.CurrentManagedThreadId;
     private readonly string name;
     private readonly byte[] catalogBytes;
-    private readonly IAssetStorage install;
-    private readonly string cache;
-    private readonly HttpClient http;
-    private readonly Uri remote;
+    private readonly IAssetStorage? install;
+    private readonly string? cache;
+    private readonly HttpClient? http;
+    private readonly Uri? remote;
     // A fallback is specific to this catalog snapshot, never to a logical bundle name.
     private readonly HashSet<string> useInstalled = new(StringComparer.Ordinal);
     private readonly AssetBundleGraph graph;
-    private readonly IReadOnlyDictionary<string, AssetDelivery> imports;
+    private readonly IReadOnlyDictionary<string, AssetDelivery>? imports;
     private readonly SemaphoreSlim[] gates = Enumerable.Range(0, 8).Select(_ => new SemaphoreSlim(1)).ToArray();
     public bool WorkerSafe => install == null || install.WorkerSafe;
     public AssetCatalog Catalog { get; }
 
-    private AssetDelivery(string package, string name, byte[] data, IAssetStorage install, string cache, HttpClient http, Uri remote, IReadOnlyDictionary<string, AssetDelivery> imports)
+    private AssetDelivery(string package, string name, byte[] data, IAssetStorage? install, string? cache, HttpClient? http, Uri? remote, IReadOnlyDictionary<string, AssetDelivery>? imports)
     {
         this.name = name;
         catalogBytes = data;
@@ -43,8 +44,8 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         graph = new AssetBundleGraph(Catalog);
     }
 
-    public static async Task<AssetDelivery> OpenAsync(string package, string catalogName, IAssetStorage install, string cacheDirectory,
-        AssetNetworkPolicy policy, HttpClient client = null, Uri remoteDirectory = null, CancellationToken cancellation = default, IEnumerable<AssetDelivery> importedPackages = null)
+    public static async Task<AssetDelivery> OpenAsync(string package, string catalogName, IAssetStorage? install, string? cacheDirectory,
+        AssetNetworkPolicy policy, HttpClient? client = null, Uri? remoteDirectory = null, CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null)
     {
         LooseAssetStorage.ValidateName(catalogName);
         if (!catalogName.EndsWith(".catalog", StringComparison.Ordinal)) throw new ArgumentException("Expected a catalog file.");
@@ -151,11 +152,15 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
 
     private bool HasInstalledBundle(string file, AssetBundleInfo bundle, CancellationToken token)
     {
-        using Stream local = TryOpen(install, file);
-        return MatchesBundle(local, bundle, token);
+        // Published archive entries are immutable. Loose files and the writable download
+        // cache may change in place, even with unchanged size and timestamps.
+        using Stream? local = TryOpen(install, file);
+        if (install is not ContentArchive archive || local == null)
+            return MatchesBundle(local, bundle, token);
+        return archive.VerifyEntry(file, bundle.Hash, bundle.Length, () => MatchesBundle(local, bundle, token));
     }
 
-    private static bool MatchesBundle(Stream input, AssetBundleInfo expected, CancellationToken token)
+    private static bool MatchesBundle(Stream? input, AssetBundleInfo expected, CancellationToken token)
     {
         if (input == null || input.Length != expected.Length) return false;
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -245,7 +250,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
     private sealed class ContentLease : IDisposable
     {
         private FileStream file;
-        internal ContentLease(string directory, bool create)
+        internal ContentLease(string? directory, bool create)
         {
             if (directory == null || !create && !Directory.Exists(directory)) return;
             if (create) Directory.CreateDirectory(directory);
@@ -295,7 +300,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         }
     }
 
-    private static Stream TryOpen(IAssetStorage storage, string file)
+    private static Stream? TryOpen(IAssetStorage? storage, string file)
     {
         try { return storage?.OpenRead(file); }
         catch (FileNotFoundException) { return null; }

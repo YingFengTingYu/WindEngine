@@ -1,0 +1,16 @@
+<Project>
+    <!-- The packer runs on the build machine. Never derive this from a game's target RID. -->
+    <PropertyGroup Condition="'$(WindEngineToolHost)' != ''">
+        <PackageId>$(MSBuildProjectName).$(WindEngineToolHost)</PackageId>
+        <_WindToolRids>$(WindEngineToolHost)</_WindToolRids>
+        <_WindToolRids Condition="$(WindEngineToolHost.StartsWith('osx-'))">$(WindEngineToolHost)|osx</_WindToolRids>
+    </PropertyGroup>
+    <Target Name="WindEngineSelectToolHost" AfterTargets="WindEnginePackBuildTool;PackTool" Condition="'$(WindEngineToolHost)' != ''">
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(WindEngineToolHost)', '^(win|linux|osx)-(x64|arm64)$'))"
+               Text="Unsupported WindEngineToolHost. Select win, linux or osx with x64 or arm64." />
+        <ItemGroup>
+            <TfmSpecificPackageFile Remove="@(TfmSpecificPackageFile)"
+                Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(TfmSpecificPackageFile.Identity)', '[/\\]runtimes[/\\](?!($(_WindToolRids))[/\\])'))" />
+        </ItemGroup>
+    </Target>
+</Project>

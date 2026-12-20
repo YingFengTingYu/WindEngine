@@ -10,6 +10,8 @@
         <ProjectReference Include="../WindEngine.Pack/WindEngine.Pack.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
         <None Update="templates/WindResourcePackage.props" Pack="true" PackagePath="templates/WindResourcePackage.props" />
         <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+        <None Update="buildTransitive/WindEngine.Build.targets" Condition="'$(WindEngineToolHost)' != ''"
+              PackagePath="buildTransitive/WindEngine.Build.$(WindEngineToolHost).targets" />
     </ItemGroup>
     <Target Name="WindEnginePackBuildTool">
         <MSBuild Projects="../WindEngine.Pack/WindEngine.Pack.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);TargetFramework=net10.0">
@@ -19,9 +21,10 @@
             <_WindPackDirectory>@(_WindPackAssembly->'%(RootDir)%(Directory)')</_WindPackDirectory>
         </PropertyGroup>
         <ItemGroup>
-            <TfmSpecificPackageFile Include="$(_WindPackDirectory)**/*" Exclude="$(_WindPackDirectory)**/*.pdb;$(_WindPackDirectory)publish/**/*;$(_WindPackDirectory)licenses/**/*">
+            <TfmSpecificPackageFile Include="$(_WindPackDirectory)**/*" Exclude="$(_WindPackDirectory)**/*.pdb;$(_WindPackDirectory)publish/**/*;$(_WindPackDirectory)licenses/**/*;$(_WindPackDirectory)wind-assets/**/*">
                 <PackagePath>tools/windpack/%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
             </TfmSpecificPackageFile>
         </ItemGroup>
     </Target>
+    <Import Project="../../build/ToolHost.targets" />
 </Project>

@@ -19,7 +19,7 @@ public static class Portable
         RenderEffectParameterSnapshot snapshot = default;
         snapshot[0] = 42;
         var rune = UnicodeScalar.DecodeRune("😀".AsSpan(), out int length);
-        if (pad[1].DeviceId != 42 || triangle[1].X != 42 ||
+        if (pad[1].DeviceId != 42 || triangle[1].X != 42 || triangle[1..2][0].X != 42 ||
             snapshot.AsReadOnlySpan()[0] != 42 || rune.Value != 0x1f600 || length != 2)
             throw new Exception("Incorrect portable API result.");
         Console.WriteLine("PASS portable caller on " + Environment.Version);

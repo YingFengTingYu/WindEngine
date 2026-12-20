@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -8,15 +9,15 @@ public sealed class UserDataRegistry : IRegistry
 {
     internal const string FileName = "settings.json";
     private readonly GameUserData storage;
-    private readonly IRegistry previous;
+    private readonly IRegistry? previous;
     private readonly JsonObject values;
     private readonly SystemLock gate = new();
 
-    public UserDataRegistry(GameUserData storage, IRegistry previous = null)
+    public UserDataRegistry(GameUserData storage, IRegistry? previous = null)
     {
         this.storage = storage;
         this.previous = previous;
-        byte[] bytes = storage.Read(FileName);
+        byte[]? bytes = storage.Read(FileName);
         try
         {
 #if NETSTANDARD2_1
@@ -38,7 +39,7 @@ public sealed class UserDataRegistry : IRegistry
     public bool? GetBool(string key) => Read<bool>(key) ?? previous?.GetBool(key);
     public int? GetInt(string key) => Read<int>(key) ?? previous?.GetInt(key);
     public double? GetDouble(string key) => Read<double>(key) ?? previous?.GetDouble(key);
-    public string GetString(string key)
+    public string? GetString(string key)
     {
         lock (gate) return values[key] is JsonValue node && node.TryGetValue<string>(out var result) ? result : previous?.GetString(key);
     }
@@ -48,7 +49,7 @@ public sealed class UserDataRegistry : IRegistry
     public void SetDouble(string key, double value) => Set(key, JsonValue.Create(value));
     public void SetString(string key, string value) => Set(key, JsonValue.Create(value));
 
-    private void Set(string key, JsonNode value)
+    private void Set(string key, JsonNode? value)
     {
         lock (gate)
         {

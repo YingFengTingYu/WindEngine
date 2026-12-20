@@ -1,36 +1,35 @@
+#nullable enable annotations
 using WindEngine.Assets.Delivery;
 using WindEngine.Assets.Storage;
 
 namespace WindEngine.App.Storage;
 
 /// <summary>Host-selected storage for one game. Virtual hosts may supply user data without a filesystem path.</summary>
-public sealed class GameStorage(GameUserData userData, string cacheDirectory, string contentDirectory)
+public sealed class GameStorage(GameUserData userData, string? cacheDirectory, string? contentDirectory)
 {
     public GameUserData UserData { get; } = userData ?? throw new ArgumentNullException(nameof(userData));
-    public string CacheDirectory { get; } = cacheDirectory;
-    public string ContentDirectory { get; } = contentDirectory;
-    public Func<string, Task> RestoreCacheFolderAsync { get; init; }
+    public string? CacheDirectory { get; } = cacheDirectory;
+    public string? ContentDirectory { get; } = contentDirectory;
+    public Func<string, Task>? RestoreCacheFolderAsync { get; init; }
 
     /// <summary>Host-owned client used for content delivery when the caller does not supply one.</summary>
-    public HttpClient ContentHttpClient { get; set; }
+    public HttpClient? ContentHttpClient { get; set; }
 
     public static GameStorage InDirectory(string root) => FromRoots(root, root, root);
 
     public static GameStorage FromRoots(string userRoot, string cacheRoot, string contentRoot) => new(
         new DirectoryUserData(Path.Combine(userRoot, "userdata")), Path.Combine(cacheRoot, "cache"), Path.Combine(contentRoot, "content"));
 
-    public Task<AssetDelivery> OpenContentAsync(string package, string catalogName, IAssetStorage install,
-        AssetNetworkPolicy policy, HttpClient client = null, Uri remoteDirectory = null,
-        CancellationToken cancellation = default, IEnumerable<AssetDelivery> importedPackages = null) =>
+    public Task<AssetDelivery> OpenContentAsync(string package, string catalogName, IAssetStorage? install,
+        AssetNetworkPolicy policy, HttpClient? client = null, Uri? remoteDirectory = null,
+        CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null) =>
         AssetDelivery.OpenAsync(package, catalogName, install, ContentDirectory, policy, client ?? ContentHttpClient, remoteDirectory, cancellation, importedPackages);
 }
 
 /// <summary>Durable small-file storage. A successful Write publishes the whole value.</summary>
 public abstract class GameUserData
 {
-#nullable enable annotations
     public abstract byte[]? Read(string name);
-#nullable restore annotations
     public abstract void Write(string name, ReadOnlySpan<byte> bytes);
 
     protected static void ValidateName(string name)
@@ -55,9 +54,7 @@ public sealed class DirectoryUserData(string directory) : GameUserData
         catch (IOException) when (File.Exists(destination) || !File.Exists(source)) { }
     }
 
-#nullable enable annotations
     public override byte[]? Read(string name)
-#nullable restore annotations
     {
         ValidateName(name);
         try { return File.ReadAllBytes(Path.Combine(DirectoryPath, name)); }
@@ -87,9 +84,7 @@ public sealed class DirectoryUserData(string directory) : GameUserData
 /// <summary>Small-file adapter for platforms with a persistent key/value store.</summary>
 public sealed class KeyValueUserData(IRegistry registry) : GameUserData
 {
-#nullable enable annotations
     public override byte[]? Read(string name)
-#nullable restore annotations
     {
         ValidateName(name);
         return registry.GetString("userdata/" + name) is {} value ? Convert.FromBase64String(value) : null;

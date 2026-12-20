@@ -15,6 +15,8 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     private readonly FileStream source;
     private readonly Dictionary<string, ContentEntry> entries;
     private readonly SystemLock gate = new();
+    // Publish appends and never rewrites a committed range. A reopened archive has its own cache.
+    private readonly HashSet<string> verified = new(StringComparer.Ordinal);
     private int references = 1;
     private bool closed;
     public IEnumerable<string> Names => entries.Keys;
@@ -29,6 +31,17 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     }
 
     internal ContentEntry Entry(string name) => entries[name];
+
+    internal bool VerifyEntry(string name, string hash, long length, Func<bool> verify)
+    {
+        if (!entries.TryGetValue(name, out var entry) || entry.Hash != hash || entry.Length != length)
+            return false;
+        lock (gate)
+            if (verified.Contains(name)) return true;
+        if (!verify()) return false;
+        lock (gate) verified.Add(name);
+        return true;
+    }
 
     public Stream OpenRead(string name)
     {

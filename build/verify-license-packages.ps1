@@ -33,7 +33,8 @@ if ($packages.Count -eq 0) {
 foreach ($package in $packages) {
     $name = $package.Name.Substring(0, $package.Name.Length - ".$Version.nupkg".Length)
     $expected = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
-    $policy = $manifest.packages[$name]
+    $baseName = $name -creplace '^(WindEngine\.(?:Build|Pack))\.(?:win|linux|osx)-(?:x64|arm64)$', '$1'
+    $policy = $manifest.packages[$baseName]
     $components = @($policy.components)
     foreach ($bundle in $policy.bundles) {
         $components += $manifest.packages[$bundle].components

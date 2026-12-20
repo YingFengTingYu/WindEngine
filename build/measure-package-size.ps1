@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 
 # Compressed entry sizes exclude ZIP metadata. TotalMiB includes the entire archive.
 foreach ($file in Get-ChildItem -LiteralPath $Feed -Filter 'WindEngine.*.nupkg' -File | Sort-Object Name) {
-    if ($file.Name -notmatch '^(WindEngine(?:\.Build|\.Pack)?)\.\d') { continue }
+    if ($file.Name -notmatch '^(WindEngine(?:\.(?:Build|Pack)(?:\.(?:osx|win|linux)-(?:arm64|x64))?)?)\.\d') { continue }
     $id = $Matches[1]
     $assets = $native = 0L
     $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)

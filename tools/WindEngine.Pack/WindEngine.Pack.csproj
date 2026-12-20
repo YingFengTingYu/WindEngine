@@ -28,7 +28,8 @@
     </Target>
     <Target Name="WindEngineKeepToolLicensesAtPackageRoot" AfterTargets="PackTool">
         <ItemGroup>
-            <TfmSpecificPackageFile Remove="$(PublishDir)licenses/**/*" />
+            <TfmSpecificPackageFile Remove="$(PublishDir)licenses/**/*;$(PublishDir)wind-assets/**/*" />
         </ItemGroup>
     </Target>
+    <Import Project="../../build/ToolHost.targets" />
 </Project>

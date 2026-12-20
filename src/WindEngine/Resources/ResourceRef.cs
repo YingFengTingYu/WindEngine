@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Resources.Loading;
 
 namespace WindEngine.Resources;

@@ -121,6 +121,18 @@ internal static class AssetStorageTests
             Dictionary<string, string> Hashes() => files.ToDictionary(p => p.Key, p => Convert.ToHexStringLower(SHA256.HashData(p.Value)));
             ContentArchive.Publish(path, Hashes(), sources);
             using var old = new ContentArchive(path);
+            string mapHash = Hashes()["map"];
+            int attempts = 0;
+            bool Verify() => ++attempts > 1;
+            if (old.VerifyEntry("map", mapHash, 3, Verify) ||
+                !old.VerifyEntry("map", mapHash, 3, Verify) ||
+                !old.VerifyEntry("map", mapHash, 3, Verify) ||
+                old.VerifyEntry("map", mapHash, 4, Verify) ||
+                old.VerifyEntry("map", Hashes()["catalog"], 3, Verify) || attempts != 2)
+                throw new Exception("Only successful checks for the exact archive entry should be reused.");
+            using (var reopened = new ContentArchive(path))
+                if (reopened.VerifyEntry("map", mapHash, 3, () => false))
+                    throw new Exception("A different archive inherited a verification result.");
             using var first = old.OpenRead("map");
             using var second = old.OpenRead("map");
             using var version = old.OpenRead("catalog");

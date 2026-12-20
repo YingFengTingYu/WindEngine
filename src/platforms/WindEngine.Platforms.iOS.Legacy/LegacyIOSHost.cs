@@ -56,8 +56,9 @@ namespace WindEngine.Platforms.iOS.Legacy
             string home = ObjC.Text(ManagedHost.NSHomeDirectory()) ?? throw new IOException("Application container unavailable.");
             string data = Path.Combine(home, "Library", "Application Support");
             storage = GameStorage.FromRoots(data, Path.Combine(home, "Library", "Caches"), data);
-            Directory.CreateDirectory(storage.ContentDirectory);
-            if (ManagedHost.ExcludeBackup(storage.ContentDirectory) == 0) throw new IOException("Unable to exclude downloaded content from backup.");
+            var content = storage.ContentDirectory ?? throw new IOException("Missing iOS content directory.");
+            Directory.CreateDirectory(content);
+            if (ManagedHost.ExcludeBackup(content) == 0) throw new IOException("Unable to exclude downloaded content from backup.");
             this.registry = registry ?? new UserDataRegistry(storage.UserData, new AppleRegistry());
             this.musicDecoders = musicDecoders;
             this.textInput = new(this);
@@ -138,7 +139,7 @@ namespace WindEngine.Platforms.iOS.Legacy
                     Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput),
                     Storage = storage,
                     Notifications = LegacyNotifications.Create(),
-                    Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Application!).Create(),
+                    Interaction = new LegacyInteraction(loop, storage.CacheDirectory ?? throw new IOException("Missing iOS cache directory."), () => Application!).Create(),
                     ResourceFilesWorkerSafe = true,
                     OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path))
                 });

@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.App.Storage
 {
     public interface IRegistry
@@ -9,9 +10,7 @@ namespace WindEngine.App.Storage
         void SetDouble(string name, double value);
         double? GetDouble(string name);
         void SetString(string name, string value);
-#nullable enable annotations
         string? GetString(string name);
-#nullable restore annotations
         bool Flush()
         {
             return true;

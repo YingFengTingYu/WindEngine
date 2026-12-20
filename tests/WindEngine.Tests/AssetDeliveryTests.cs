@@ -99,7 +99,9 @@ internal static class AssetDeliveryTests
             var damaged = File.ReadAllBytes(Path.Combine(cache, skinFile));
             damaged[^1] ^= 1;
             restored.Dispose();
+            var modified = File.GetLastWriteTimeUtc(Path.Combine(cache, skinFile));
             File.WriteAllBytes(Path.Combine(cache, skinFile), damaged);
+            File.SetLastWriteTimeUtc(Path.Combine(cache, skinFile), modified);
             try { await offline.PrepareAsync(["skin"]); throw new Exception("Accepted same-size corruption offline."); }
             catch (InvalidDataException) { }
             using (var fallback = await AssetDelivery.OpenAsync("sample", name, new LooseAssetStorage(root.FullName),

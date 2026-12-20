@@ -102,7 +102,7 @@ Set-Content (Join-Path $cross 'Host.csproj') @"
 Copy-Item -LiteralPath (Join-Path $repoRoot 'tests/PackageContracts/Archive.cs') -Destination $cross -Force
 Set-Content (Join-Path $cross 'Program.cs') 'Portable.Check(); await Archive.Check(args[0]);' -Encoding utf8NoBOM
 foreach ($runtime in 'net8.0', 'net10.0') {
-    dotnet run --project (Join-Path $cross 'Host.csproj') -f $runtime -p:NuGetAudit=false -- (Join-Path $repoRoot 'tests/PackageContracts/fixtures/dev.101')
+    dotnet run --project (Join-Path $cross 'Host.csproj') -f $runtime -p:NuGetAudit=false -- (Join-Path $repoRoot 'tests/PackageContracts/fixtures')
     if ($LASTEXITCODE -ne 0) { throw "Portable API contract failed on $runtime." }
 }
 

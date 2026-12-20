@@ -151,7 +151,7 @@ WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Void Se
 WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Void ToggleFullScreen()
 WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
 WindEngine.Platforms.Windows.WindowsHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
-WindEngine.Platforms.Windows.WindowsNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload) [NullableContext:0100010000]
+WindEngine.Platforms.Windows.WindowsNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload [NotNullWhen:0100010000] [Nullable:0100020000]) [NullableContext:0100010000]
 WindEngine.Platforms.Windows.WindowsNotifications abstract sealed class : System.Object
 WindEngine.Platforms.Windows.WindowsTitleBarTheme :: System.Int32 value__
 WindEngine.Platforms.Windows.WindowsTitleBarTheme :: static const WindEngine.Platforms.Windows.WindowsTitleBarTheme Dark = 2

@@ -521,10 +521,10 @@ namespace WindEngine.Graphics.Rendering
         internal const int DefaultTextureSlotCount = 16;
         private readonly int textureSlotCount;
 
-        protected RenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader)
+        protected RenderEffectPass(WindFxPass definition, WindFxShader? vertexShader, WindFxShader? pixelShader)
             : this(definition, vertexShader, pixelShader, DefaultTextureSlotCount) { }
 
-        protected RenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader, int textureSlotCount)
+        protected RenderEffectPass(WindFxPass definition, WindFxShader? vertexShader, WindFxShader? pixelShader, int textureSlotCount)
         {
             Definition = definition;
             VertexShader = vertexShader;
@@ -551,8 +551,8 @@ namespace WindEngine.Graphics.Rendering
         }
 
         public WindFxPass Definition { get; }
-        public WindFxShader VertexShader { get; }
-        public WindFxShader PixelShader { get; private set; }
+        public WindFxShader? VertexShader { get; }
+        public WindFxShader? PixelShader { get; private set; }
 
         // Only during initial preparation, before a texture layout or commands exist.
         // A retry must share the actual replacement program and its sampler metadata.

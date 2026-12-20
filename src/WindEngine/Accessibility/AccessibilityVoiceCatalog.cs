@@ -7,7 +7,7 @@ namespace WindEngine
     /// <summary>按游戏语言筛选平台语音；语言缺失的条目不混入选择列表。</summary>
     public static class AccessibilityVoiceCatalog
     {
-        public static bool MatchesLanguage(string voiceLanguages, string language)
+        public static bool MatchesLanguage(string? voiceLanguages, string language)
         {
             string requested = Normalize(language);
             if (requested.Length == 0)

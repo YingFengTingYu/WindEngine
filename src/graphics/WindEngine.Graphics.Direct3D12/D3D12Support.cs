@@ -4,7 +4,7 @@ namespace WindEngine.Graphics.Direct3D12;
 
 public static class D3D12Support
 {
-    public static bool TryProbe(out string unavailableReason)
+    public static bool TryProbe([System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? unavailableReason)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10))
         {

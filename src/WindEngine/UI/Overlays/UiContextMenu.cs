@@ -33,7 +33,7 @@ public sealed class UiContextMenu
     private readonly List<Entry> entries = [];
     public Font? Font { get; set; }
     public UiPopupLayerNode? PopupLayer { get; set; }
-    public void AddItem(string label, Action<UiActionContext> execute, Func<bool>? enabled = null)
+    public void AddItem(string? label, Action<UiActionContext> execute, Func<bool>? enabled = null)
     {
         BclCompat.ThrowIfNull(execute);
         entries.Add(new(label ?? "", execute, enabled));

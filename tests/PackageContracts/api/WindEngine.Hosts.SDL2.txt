@@ -68,7 +68,7 @@ WindEngine.Hosts.SDL2.SdlMessageBoxFlags :: static const WindEngine.Hosts.SDL2.S
 WindEngine.Hosts.SDL2.SdlMessageBoxFlags :: static const WindEngine.Hosts.SDL2.SdlMessageBoxFlags Information = 64
 WindEngine.Hosts.SDL2.SdlMessageBoxFlags :: static const WindEngine.Hosts.SDL2.SdlMessageBoxFlags Warning = 32
 WindEngine.Hosts.SDL2.SdlMessageBoxFlags sealed enum : System.Enum [Flags]
-WindEngine.Hosts.SDL2.SdlNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload)
+WindEngine.Hosts.SDL2.SdlNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload [NotNullWhen:0100010000] [Nullable:0100020000])
 WindEngine.Hosts.SDL2.SdlNotifications abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Hosts.SDL2.SdlWindowOptions :: System.Boolean get_EnableAudio()
 WindEngine.Hosts.SDL2.SdlWindowOptions :: System.Boolean get_EnableGravity()

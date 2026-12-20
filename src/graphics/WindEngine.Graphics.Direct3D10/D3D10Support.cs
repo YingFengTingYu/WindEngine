@@ -15,7 +15,7 @@ public static unsafe class D3D10Support
     private static nint Load(string name)
         => NativeLibrary.TryLoad(Path.Combine(Environment.SystemDirectory, name), out nint module) ? module : 0;
 
-    public static bool TryProbe(out string unavailableReason)
+    public static bool TryProbe([System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? unavailableReason)
     {
         unavailableReason = runtime1 == 0 && runtime == 0 ? "Neither d3d10_1.dll nor d3d10.dll is available." : null;
         return unavailableReason == null;
@@ -25,7 +25,7 @@ public static unsafe class D3D10Support
         out ComPtr<ID3D10Device> device,
         out ComPtr<IDXGISwapChain> swapChain, out D3DFeatureLevel level, out bool useDevice1)
     {
-        if (!TryProbe(out string reason)) throw new DllNotFoundException(reason);
+        if (!TryProbe(out var reason)) throw new DllNotFoundException(reason);
         var type = warp ? D3DDriverType.Warp : D3DDriverType.Hardware;
         var levels = Direct3DLevels.Requested(D3DFeatureLevel.Level91, D3DFeatureLevel.Level101, requestedLevel);
         int last = unchecked((int)0x887A0004); // DXGI_ERROR_UNSUPPORTED

@@ -101,7 +101,7 @@ namespace WindEngine.Graphics.Rendering
 
         protected virtual void OnBindTargets(RenderTargetBinding targets) { }
 
-        protected void ValidateSample(Image image)
+        protected void ValidateSample(Image? image)
         {
             if (image == null) return;
             BclCompat.ThrowIfDisposed(image.IsDisposed, image);
@@ -162,7 +162,7 @@ namespace WindEngine.Graphics.Rendering
             return shader.Stage == stage ? 200 : -1;
         }
 
-        protected virtual RenderEffectPass CreateRenderEffectPass(WindFxPass definition, WindFxShader vertexShader, WindFxShader pixelShader)
+        protected virtual RenderEffectPass CreateRenderEffectPass(WindFxPass definition, WindFxShader? vertexShader, WindFxShader? pixelShader)
         {
             if (vertexShader == null && pixelShader == null)
             {
@@ -542,7 +542,7 @@ namespace WindEngine.Graphics.Rendering
 
         // Native batches use normalized texture coordinates. Web batches also account for
         // the attachment orientation when they emit their vertices.
-        protected static void MapTextureCoordinates(Image texture, Span<TriVertex> vertices)
+        protected static void MapTextureCoordinates(Image? texture, Span<TriVertex> vertices)
         {
             if (texture == null) return;
             float width = texture.Width * texture.InvScale, height = texture.Height * texture.InvScale;

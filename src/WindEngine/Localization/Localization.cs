@@ -178,7 +178,7 @@ namespace WindEngine
             }
         }
 
-        public string Translate(string key)
+        public string Translate(string? key)
         {
             if (key == null)
             {

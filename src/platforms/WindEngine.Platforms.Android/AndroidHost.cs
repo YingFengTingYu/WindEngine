@@ -301,7 +301,7 @@ namespace WindEngine.Platforms.Android
             return inputSource.OnGenericMotionEvent(e);
         }
 
-        public bool DispatchKeyEvent(KeyEvent e, bool pressed)
+        public bool DispatchKeyEvent(KeyEvent? e, bool pressed)
         {
             if (disposed || e == null)
             {
@@ -355,7 +355,7 @@ namespace WindEngine.Platforms.Android
             });
         }
 
-        public TextInputState DispatchImeSessionReplacement(long sessionId, long connectionId, string text, int selectionAnchor, int selectionCaret)
+        public TextInputState DispatchImeSessionReplacement(long sessionId, long connectionId, string? text, int selectionAnchor, int selectionCaret)
         {
             TextInputState previousState = textInputHandler.GetTextInputState();
             TextInputState proposedState = new(text, selectionAnchor, selectionCaret, previousState.MaxLength, previousState.ControlRectangle, previousState.CaretRectangle);

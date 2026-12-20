@@ -6,7 +6,7 @@ WindEngine.Platforms.Android.AndroidGraphicsDrivers :: WindEngine.Platforms.Andr
 WindEngine.Platforms.Android.AndroidGraphicsDrivers :: static WindEngine.Platforms.Android.AndroidGraphicsDrivers CreateDefault()
 WindEngine.Platforms.Android.AndroidGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Platforms.Android.AndroidHost :: System.Boolean DispatchGenericMotionEvent(Android.Views.MotionEvent e)
-WindEngine.Platforms.Android.AndroidHost :: System.Boolean DispatchKeyEvent(Android.Views.KeyEvent e, System.Boolean pressed)
+WindEngine.Platforms.Android.AndroidHost :: System.Boolean DispatchKeyEvent(Android.Views.KeyEvent e, System.Boolean pressed) [NullableContext:0100020000]
 WindEngine.Platforms.Android.AndroidHost :: System.Boolean RequestExit()
 WindEngine.Platforms.Android.AndroidHost :: System.Boolean get_ExitRequested()
 WindEngine.Platforms.Android.AndroidHost :: System.Boolean get_GraphicsRecoveryRequested()
@@ -31,7 +31,7 @@ WindEngine.Platforms.Android.AndroidHost :: T InvokeOnGlThread<T [Nullable:01000
 WindEngine.Platforms.Android.AndroidHost :: WindEngine.App.Application get_Application()
 WindEngine.Platforms.Android.AndroidHost :: WindEngine.App.Storage.IRegistry get_Registry()
 WindEngine.Platforms.Android.AndroidHost :: WindEngine.Graphics.Rendering.RenderDisplayOrientation get_CurrentOrientation()
-WindEngine.Platforms.Android.AndroidHost :: WindEngine.Input.TextInputState DispatchImeSessionReplacement(System.Int64 sessionId, System.Int64 connectionId, System.String text, System.Int32 selectionAnchor, System.Int32 selectionCaret)
+WindEngine.Platforms.Android.AndroidHost :: WindEngine.Input.TextInputState DispatchImeSessionReplacement(System.Int64 sessionId, System.Int64 connectionId, System.String text [Nullable:0100020000], System.Int32 selectionAnchor, System.Int32 selectionCaret)
 WindEngine.Platforms.Android.AndroidHost :: property System.Boolean ExitRequested
 WindEngine.Platforms.Android.AndroidHost :: property System.Boolean GraphicsRecoveryRequested
 WindEngine.Platforms.Android.AndroidHost :: property System.Boolean HasSurface

@@ -59,7 +59,7 @@ public sealed partial class UiMarkdownNode
         return false;
     }
 
-    public bool TryGetHeadingOffset(string id, out float offset)
+    public bool TryGetHeadingOffset(string? id, out float offset)
     {
         offset = 0;
         return id != null && flow != null && flow.Headings.TryGetValue(id.TrimStart('#'), out offset);

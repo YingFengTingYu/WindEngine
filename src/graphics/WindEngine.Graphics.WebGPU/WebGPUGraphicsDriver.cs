@@ -552,8 +552,9 @@ namespace WindEngine.Graphics.WebGPU
 
         internal bool PrepareEffectProgram(RenderEffectPass pass)
         {
+            if (pass.VertexShader is not { } vertex || pass.PixelShader is not { } pixel) return false;
             if (renderEffectPrograms.ContainsKey(pass.Program)) return true;
-            int id = this.host.CreateRenderEffectProgram(pass.VertexShader.GetSourceText(), pass.VertexShader.EntryPoint, pass.PixelShader.GetSourceText(), pass.PixelShader.EntryPoint);
+            int id = this.host.CreateRenderEffectProgram(vertex.GetSourceText(), vertex.EntryPoint, pixel.GetSourceText(), pixel.EntryPoint);
             if (id <= 0) return false;
             renderEffectPrograms.Add(pass.Program, id);
             return true;

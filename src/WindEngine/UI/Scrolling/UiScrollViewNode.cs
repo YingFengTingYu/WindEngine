@@ -132,12 +132,12 @@ namespace WindEngine.UI.Scrolling
             SetScrollOffset(ScrollX, GetMaxScrollY(), animated);
         }
 
-        public void BringIntoView(UiNode node)
+        public void BringIntoView(UiNode? node)
         {
             BringIntoView(node, FocusBringIntoViewMargin);
         }
 
-        public void BringIntoView(UiNode node, UiThickness margin)
+        public void BringIntoView(UiNode? node, UiThickness margin)
         {
             if (node == null || node == this || !ContainsNode(node))
             {

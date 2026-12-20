@@ -96,7 +96,7 @@ namespace WindEngine.UI.Overlays
         {
         }
 
-        protected void AttachDialogNode(UiDialogNode dialogNode)
+        protected void AttachDialogNode(UiDialogNode? dialogNode)
         {
             if (dialogNode == null)
             {

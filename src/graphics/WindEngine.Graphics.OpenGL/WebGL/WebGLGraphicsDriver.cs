@@ -548,18 +548,19 @@ namespace WindEngine.Graphics.OpenGL.WebGL
 
         internal bool PrepareEffectProgram(RenderEffectPass pass)
         {
+            if (pass.VertexShader is not { } vertex || pass.PixelShader is not { } pixel) return false;
             if (renderEffectPrograms.ContainsKey(pass.Program)) return true;
-            int id = this.host.CreateRenderEffectProgram(pass.VertexShader.GetSourceText(), pass.PixelShader.GetSourceText(), BuildRenderEffectParameterLayout(pass));
+            int id = this.host.CreateRenderEffectProgram(vertex.GetSourceText(), pixel.GetSourceText(), BuildRenderEffectParameterLayout(vertex, pixel));
             if (id <= 0) return false;
             renderEffectPrograms.Add(pass.Program, id);
             return true;
         }
 
-        private static string BuildRenderEffectParameterLayout(RenderEffectPass pass)
+        private static string BuildRenderEffectParameterLayout(WindFxShader vertex, WindFxShader pixel)
         {
             HashSet<string> names = new(StringComparer.Ordinal);
             List<string> entries = [];
-            foreach (WindFxShaderParameter parameter in pass.VertexShader.Parameters.Concat(pass.PixelShader.Parameters))
+            foreach (WindFxShaderParameter parameter in vertex.Parameters.Concat(pixel.Parameters))
             {
                 if (parameter.Type == WindFxParameterType.Texture && parameter.Binding >= 0 && names.Add(parameter.Name))
                     entries.Add($"{parameter.Name}\ttexture\t{parameter.Binding}");

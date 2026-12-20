@@ -105,7 +105,7 @@ WindEngine.AccessibilityVoice :: virtual System.Int32 GetHashCode()
 WindEngine.AccessibilityVoice :: virtual System.String ToString() [NullableContext:0100000000]
 WindEngine.AccessibilityVoice :: virtual newslot final System.Boolean Equals(WindEngine.AccessibilityVoice other)
 WindEngine.AccessibilityVoice sealed struct : System.IEquatable`1<WindEngine.AccessibilityVoice>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
-WindEngine.AccessibilityVoiceCatalog :: static System.Boolean MatchesLanguage(System.String voiceLanguages, System.String language)
+WindEngine.AccessibilityVoiceCatalog :: static System.Boolean MatchesLanguage(System.String voiceLanguages [Nullable:0100020000], System.String language)
 WindEngine.AccessibilityVoiceCatalog :: static System.Collections.Generic.IReadOnlyList`1<WindEngine.AccessibilityVoice> ForLanguage(System.Collections.Generic.IEnumerable`1<WindEngine.AccessibilityVoice> voices, System.String language, optional System.String preferredVoiceId = "")
 WindEngine.AccessibilityVoiceCatalog :: static System.String ResolveVoiceId(System.Collections.Generic.IEnumerable`1<WindEngine.AccessibilityVoice> voices, System.String language, System.String preferredVoiceId)
 WindEngine.AccessibilityVoiceCatalog abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
@@ -412,12 +412,12 @@ WindEngine.App.Services.SystemInteraction :: System.Threading.Tasks.Task`1<Syste
 WindEngine.App.Services.SystemInteraction :: System.Threading.Tasks.Task`1<WindEngine.App.Services.PickedFile> [Nullable:01000200000001020000] PickFileAsync()
 WindEngine.App.Services.SystemInteraction :: System.Void .ctor(System.Func`1<System.Threading.Tasks.Task`1<WindEngine.App.Services.PickedFile>> pickFile [Nullable:0100030000000101020000], System.Func`3<System.String,System.IO.Stream,System.Threading.Tasks.Task`1<System.Boolean>> saveFile, System.Func`2<System.Uri,System.Threading.Tasks.Task`1<System.Boolean>> openUrl, System.Func`3<System.String,System.Exception,System.Threading.Tasks.Task> showException)
 WindEngine.App.Services.SystemInteraction sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
-WindEngine.App.Services.SystemNotifications :: System.Boolean TryTakeActivation(out System.String& payload)
+WindEngine.App.Services.SystemNotifications :: System.Boolean TryTakeActivation(out System.String& payload [NotNullWhen:0100010000]) [NullableContext:0100020000]
 WindEngine.App.Services.SystemNotifications :: System.Threading.Tasks.Task`1<System.Boolean> ReplaceAsync(System.Collections.Generic.IEnumerable`1<WindEngine.App.Services.LocalNotification> reminders)
 WindEngine.App.Services.SystemNotifications :: System.Threading.Tasks.Task`1<System.Boolean> RequestPermissionAsync()
 WindEngine.App.Services.SystemNotifications :: System.Void .ctor()
 WindEngine.App.Services.SystemNotifications :: System.Void .ctor(WindEngine.App.Services.NotificationDelivery delivery, System.Func`1<System.Threading.Tasks.Task`1<System.Boolean>> requestPermission, System.Func`2<System.Collections.Generic.IReadOnlyList`1<WindEngine.App.Services.LocalNotification>,System.Threading.Tasks.Task`1<System.Boolean>> replacePending, optional System.Action close = null [Nullable:0100020000])
-WindEngine.App.Services.SystemNotifications :: System.Void ReceiveActivation(System.String payload)
+WindEngine.App.Services.SystemNotifications :: System.Void ReceiveActivation(System.String payload) [NullableContext:0100020000]
 WindEngine.App.Services.SystemNotifications :: WindEngine.App.Services.NotificationDelivery get_Delivery()
 WindEngine.App.Services.SystemNotifications :: property WindEngine.App.Services.NotificationDelivery Delivery
 WindEngine.App.Services.SystemNotifications :: virtual newslot final System.Void Dispose()
@@ -1472,7 +1472,7 @@ WindEngine.Fonts.TrueTypeFont :: System.Void PrecacheText(System.String text)
 WindEngine.Fonts.TrueTypeFont :: System.Void set_AdvanceReduction(System.Int32 value)
 WindEngine.Fonts.TrueTypeFont :: System.Void set_LayoutCachingEnabled(System.Boolean value)
 WindEngine.Fonts.TrueTypeFont :: WindEngine.Rect GetRenderBounds(System.String text)
-WindEngine.Fonts.TrueTypeFont :: WindEngine.Text.CachedStringInfo GetWordWrappedSubStrings(System.String text, WindEngine.Rect rectangle)
+WindEngine.Fonts.TrueTypeFont :: WindEngine.Text.CachedStringInfo GetWordWrappedSubStrings(System.String text [Nullable:0100020000], WindEngine.Rect rectangle)
 WindEngine.Fonts.TrueTypeFont :: WindEngine.Text.TextLayout LayoutText(System.String text, System.Collections.Generic.IReadOnlyList`1<WindEngine.Text.TextFeatureRange> features, optional System.Single width = Infinity, optional System.Boolean wrap = True, optional System.Int32 maxLines = 2147483647, optional WindEngine.Text.TextAlignment alignment = 0, optional WindEngine.Text.TextTrimming trimming = 0, optional System.Nullable`1<System.Single> lineSpacing = null, optional System.Nullable`1<WindEngine.Text.TextParagraphDirection> paragraphDirection = null)
 WindEngine.Fonts.TrueTypeFont :: WindEngine.Text.Vertical.VerticalTextLayout LayoutVerticalText(System.String text, System.Collections.Generic.IReadOnlyList`1<WindEngine.Text.TextFeatureRange> features, optional System.Single maxHeight = Infinity, optional System.Int32 maxColumns = 2147483647, optional WindEngine.Text.Vertical.VerticalColumnOrder order = 0, optional WindEngine.Text.TextTrimming trimming = 0)
 WindEngine.Fonts.TrueTypeFont :: WindEngine.Text.Vertical.VerticalTextLayout LayoutVerticalText(System.String text, optional System.Single maxHeight = Infinity, optional System.Int32 maxColumns = 2147483647, optional WindEngine.Text.Vertical.VerticalColumnOrder order = 0, optional WindEngine.Text.TextTrimming trimming = 0)
@@ -2643,10 +2643,10 @@ WindEngine.Graphics.Rendering.RenderDevice :: property WindEngine.Graphics.Imagi
 WindEngine.Graphics.Rendering.RenderDevice :: property WindEngine.Graphics.Rendering.RenderContext Context [Nullable:0100020000]
 WindEngine.Graphics.Rendering.RenderDevice :: property WindEngine.Graphics.Rendering.RenderTargetBinding CurrentTargets
 WindEngine.Graphics.Rendering.RenderDevice :: protected System.Void .ctor()
-WindEngine.Graphics.Rendering.RenderDevice :: protected System.Void ValidateSample(WindEngine.Graphics.Imaging.Image image)
+WindEngine.Graphics.Rendering.RenderDevice :: protected System.Void ValidateSample(WindEngine.Graphics.Imaging.Image image) [NullableContext:0100020000]
 WindEngine.Graphics.Rendering.RenderDevice :: protected WindEngine.Graphics.Imaging.Image get_CurrentImage() [NullableContext:0100020000]
 WindEngine.Graphics.Rendering.RenderDevice :: protected abstract virtual newslot System.Void SubmitTriangles(WindEngine.Graphics.Imaging.Image texture [Nullable:0100010000], System.Span`1<WindEngine.Graphics.Geometry.TriangleVertices> vertices, System.Int32 numTriangles, WindEngine.Graphics.Drawing.Color color, System.Int32 drawMode, System.Single tx, System.Single ty, System.Boolean blend) [NullableContext:0100000000]
-WindEngine.Graphics.Rendering.RenderDevice :: protected static System.Void MapTextureCoordinates(WindEngine.Graphics.Imaging.Image texture [Nullable:0100010000], System.Span`1<WindEngine.Graphics.Geometry.TriVertex> vertices) [NullableContext:0100000000]
+WindEngine.Graphics.Rendering.RenderDevice :: protected static System.Void MapTextureCoordinates(WindEngine.Graphics.Imaging.Image texture [Nullable:0100020000], System.Span`1<WindEngine.Graphics.Geometry.TriVertex> vertices) [NullableContext:0100000000]
 WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot System.Boolean TrySubmitScissoredQuad(WindEngine.Graphics.Imaging.Image texture [Nullable:0100010000], System.Span`1<WindEngine.Graphics.Geometry.TriangleVertices> triangles, WindEngine.FRect clip, WindEngine.Graphics.Drawing.Color color, System.Int32 drawMode, System.Boolean blend) [NullableContext:0100000000]
 WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot System.Int32 GetParameterBySemantic(System.UInt32 semantic, System.Span`1<System.Single> destination) [NullableContext:0100000000]
 WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot System.Int32 ScoreRenderEffectShader(WindEngine.Graphics.Rendering.WindFxShader shader, WindEngine.Graphics.Rendering.WindFxShaderStage stage)
@@ -2658,7 +2658,7 @@ WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot System.V
 WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot System.Void SubmitTexturedQuad(WindEngine.Graphics.Imaging.Image texture [Nullable:0100010000], System.Span`1<WindEngine.Graphics.Geometry.TriVertex> vertices, WindEngine.Graphics.Drawing.Color color, System.Int32 drawMode, System.Single tx, System.Single ty, System.Boolean blend) [NullableContext:0100000000]
 WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot System.Void UpdateRenderEffectPassParameters(WindEngine.Graphics.Rendering.RenderEffectPass pass, WindEngine.Graphics.Rendering.RenderEffectParameterBlock parameters)
 WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot WindEngine.Graphics.Rendering.RenderEffect CreateRenderEffect(WindEngine.Graphics.Rendering.RenderEffectDefinition definition)
-WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot WindEngine.Graphics.Rendering.RenderEffectPass CreateRenderEffectPass(WindEngine.Graphics.Rendering.WindFxPass definition, WindEngine.Graphics.Rendering.WindFxShader vertexShader, WindEngine.Graphics.Rendering.WindFxShader pixelShader)
+WindEngine.Graphics.Rendering.RenderDevice :: protected virtual newslot WindEngine.Graphics.Rendering.RenderEffectPass CreateRenderEffectPass(WindEngine.Graphics.Rendering.WindFxPass definition, WindEngine.Graphics.Rendering.WindFxShader vertexShader [Nullable:0100020000], WindEngine.Graphics.Rendering.WindFxShader pixelShader [Nullable:0100020000])
 WindEngine.Graphics.Rendering.RenderDevice :: virtual newslot System.Boolean get_SupportsRenderEffects()
 WindEngine.Graphics.Rendering.RenderDevice :: virtual newslot System.String get_RenderEffectBackend()
 WindEngine.Graphics.Rendering.RenderDevice :: virtual newslot System.UInt32 get_RenderEffectApiVersion()
@@ -2749,16 +2749,16 @@ WindEngine.Graphics.Rendering.RenderEffectParameterSnapshot :: static const Syst
 WindEngine.Graphics.Rendering.RenderEffectParameterSnapshot sealed struct : System.ValueType
 WindEngine.Graphics.Rendering.RenderEffectPass :: System.Int32 get_ParameterConstantCount()
 WindEngine.Graphics.Rendering.RenderEffectPass :: WindEngine.Graphics.Rendering.WindFxPass get_Definition()
-WindEngine.Graphics.Rendering.RenderEffectPass :: WindEngine.Graphics.Rendering.WindFxShader get_PixelShader()
-WindEngine.Graphics.Rendering.RenderEffectPass :: WindEngine.Graphics.Rendering.WindFxShader get_VertexShader()
+WindEngine.Graphics.Rendering.RenderEffectPass :: WindEngine.Graphics.Rendering.WindFxShader get_PixelShader() [NullableContext:0100020000]
+WindEngine.Graphics.Rendering.RenderEffectPass :: WindEngine.Graphics.Rendering.WindFxShader get_VertexShader() [NullableContext:0100020000]
 WindEngine.Graphics.Rendering.RenderEffectPass :: abstract virtual newslot System.Boolean get_IsValid()
 WindEngine.Graphics.Rendering.RenderEffectPass :: property System.Boolean IsValid
 WindEngine.Graphics.Rendering.RenderEffectPass :: property System.Int32 ParameterConstantCount
 WindEngine.Graphics.Rendering.RenderEffectPass :: property WindEngine.Graphics.Rendering.WindFxPass Definition
-WindEngine.Graphics.Rendering.RenderEffectPass :: property WindEngine.Graphics.Rendering.WindFxShader PixelShader
-WindEngine.Graphics.Rendering.RenderEffectPass :: property WindEngine.Graphics.Rendering.WindFxShader VertexShader
-WindEngine.Graphics.Rendering.RenderEffectPass :: protected System.Void .ctor(WindEngine.Graphics.Rendering.WindFxPass definition, WindEngine.Graphics.Rendering.WindFxShader vertexShader, WindEngine.Graphics.Rendering.WindFxShader pixelShader)
-WindEngine.Graphics.Rendering.RenderEffectPass :: protected System.Void .ctor(WindEngine.Graphics.Rendering.WindFxPass definition, WindEngine.Graphics.Rendering.WindFxShader vertexShader, WindEngine.Graphics.Rendering.WindFxShader pixelShader, System.Int32 textureSlotCount)
+WindEngine.Graphics.Rendering.RenderEffectPass :: property WindEngine.Graphics.Rendering.WindFxShader PixelShader [Nullable:0100020000]
+WindEngine.Graphics.Rendering.RenderEffectPass :: property WindEngine.Graphics.Rendering.WindFxShader VertexShader [Nullable:0100020000]
+WindEngine.Graphics.Rendering.RenderEffectPass :: protected System.Void .ctor(WindEngine.Graphics.Rendering.WindFxPass definition [Nullable:0100010000], WindEngine.Graphics.Rendering.WindFxShader vertexShader, WindEngine.Graphics.Rendering.WindFxShader pixelShader) [NullableContext:0100020000]
+WindEngine.Graphics.Rendering.RenderEffectPass :: protected System.Void .ctor(WindEngine.Graphics.Rendering.WindFxPass definition [Nullable:0100010000], WindEngine.Graphics.Rendering.WindFxShader vertexShader, WindEngine.Graphics.Rendering.WindFxShader pixelShader, System.Int32 textureSlotCount) [NullableContext:0100020000]
 WindEngine.Graphics.Rendering.RenderEffectPass :: protected abstract virtual newslot System.Void OnBegin(WindEngine.Graphics.Rendering.RenderDevice device, WindEngine.Graphics.Rendering.RenderTargetBinding context, WindEngine.Graphics.Rendering.RenderEffectParameterBlock parameters)
 WindEngine.Graphics.Rendering.RenderEffectPass :: protected virtual newslot System.Void OnEnd(WindEngine.Graphics.Rendering.RenderDevice device, WindEngine.Graphics.Rendering.RenderTargetBinding context)
 WindEngine.Graphics.Rendering.RenderEffectPass :: protected virtual newslot System.Void OnUpdateParameters(WindEngine.Graphics.Rendering.RenderEffectParameterBlock parameters)
@@ -3932,7 +3932,7 @@ WindEngine.Input.TouchPhase :: static const WindEngine.Input.TouchPhase TouchSta
 WindEngine.Input.TouchPhase sealed enum : System.Enum
 WindEngine.Localization :: System.Boolean SetPreferredCulture(System.Collections.Generic.IEnumerable`1<System.String> preferredCultures, System.Collections.Generic.IReadOnlyDictionary`2<System.String,WindEngine.Resources.ResourceId[]> tablesByCulture, optional WindEngine.LocalizationFallback fallback = null [Nullable:0100020000], optional System.Globalization.NumberFormatInfo numberFormat = null [Nullable:0100020000])
 WindEngine.Localization :: System.Globalization.NumberFormatInfo get_NumberFormat()
-WindEngine.Localization :: System.String Translate(System.String key)
+WindEngine.Localization :: System.String Translate(System.String key [Nullable:0100020000])
 WindEngine.Localization :: System.String get_Culture()
 WindEngine.Localization :: System.Void .ctor(WindEngine.Resources.ResourceManager resources)
 WindEngine.Localization :: System.Void SetCulture(System.String culture, WindEngine.Resources.ResourceId[] tableIds [ParamArray])
@@ -4844,7 +4844,7 @@ WindEngine.UI.Collections.UiListNode :: System.Void set_SelectOnFocus(System.Boo
 WindEngine.UI.Collections.UiListNode :: System.Void set_SelectedIndex(System.Int32 value)
 WindEngine.UI.Collections.UiListNode :: T AddItem<T : WindEngine.UI.Core.UiNode [Nullable:0100000000]>(T item)
 WindEngine.UI.Collections.UiListNode :: WindEngine.UI.Containers.UiStackPanelNode get_ItemsPanel()
-WindEngine.UI.Collections.UiListNode :: WindEngine.UI.Controls.UiButtonNode AddTextItem(System.String text, WindEngine.Fonts.Font font, WindEngine.UI.Styling.UiStyle style)
+WindEngine.UI.Collections.UiListNode :: WindEngine.UI.Controls.UiButtonNode AddTextItem(System.String text, WindEngine.Fonts.Font font [Nullable:0100020000], WindEngine.UI.Styling.UiStyle style [Nullable:0100020000])
 WindEngine.UI.Collections.UiListNode :: WindEngine.UI.Core.UiNode get_SelectedItem() [NullableContext:0100020000]
 WindEngine.UI.Collections.UiListNode :: event System.Action`2<WindEngine.UI.Collections.UiListNode,System.Int32> SelectionChanged [Nullable:01000200000002010000]
 WindEngine.UI.Collections.UiListNode :: property System.Boolean SelectOnFocus
@@ -4877,7 +4877,7 @@ WindEngine.UI.Collections.UiTreeItem :: virtual newslot final System.Boolean Equ
 WindEngine.UI.Collections.UiTreeItem sealed class : System.IEquatable`1<WindEngine.UI.Collections.UiTreeItem>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.UI.Collections.UiTreeViewNode :: System.Boolean IsExpanded(System.String id)
 WindEngine.UI.Collections.UiTreeViewNode :: System.Boolean SelectItem(System.String id) [NullableContext:0100020000]
-WindEngine.UI.Collections.UiTreeViewNode :: System.Boolean SetExpanded(System.String id, System.Boolean isExpanded)
+WindEngine.UI.Collections.UiTreeViewNode :: System.Boolean SetExpanded(System.String id, System.Boolean isExpanded) [NullableContext:0100020000]
 WindEngine.UI.Collections.UiTreeViewNode :: System.Single get_ItemHeight()
 WindEngine.UI.Collections.UiTreeViewNode :: System.Void .ctor()
 WindEngine.UI.Collections.UiTreeViewNode :: System.Void SetItems(System.Collections.Generic.IEnumerable`1<WindEngine.UI.Collections.UiTreeItem> items)
@@ -5365,7 +5365,7 @@ WindEngine.UI.Controls.UiMarkdownNode :: System.Action`1<System.String> [Nullabl
 WindEngine.UI.Controls.UiMarkdownNode :: System.Action`1<System.String> [Nullable:01000200000002010000] get_LinkActivated()
 WindEngine.UI.Controls.UiMarkdownNode :: System.Boolean CopySelection()
 WindEngine.UI.Controls.UiMarkdownNode :: System.Boolean ScrollToHeading(System.String id)
-WindEngine.UI.Controls.UiMarkdownNode :: System.Boolean TryGetHeadingOffset(System.String id, out System.Single& offset)
+WindEngine.UI.Controls.UiMarkdownNode :: System.Boolean TryGetHeadingOffset(System.String id, out System.Single& offset) [NullableContext:0100020000]
 WindEngine.UI.Controls.UiMarkdownNode :: System.Boolean get_EnableTextSelection()
 WindEngine.UI.Controls.UiMarkdownNode :: System.Boolean get_SelectOnTouchDrag()
 WindEngine.UI.Controls.UiMarkdownNode :: System.Func`2<System.String,WindEngine.Graphics.Imaging.Image> [Nullable:0100030000000201020000] get_ResolveImage()
@@ -5931,7 +5931,7 @@ WindEngine.UI.Core.UiManager :: System.Boolean get_IsNavigationRepeat()
 WindEngine.UI.Core.UiManager :: System.Boolean get_KeyboardGamepadHintsEnabled()
 WindEngine.UI.Core.UiManager :: System.ValueTuple`2<WindEngine.UI.Core.UiNode,WindEngine.UI.Core.UiNode> [Nullable:0100030000000002020000] [TupleElementNames:0100020000000553636F706505466F6375730000] GetAccessibilityFocus()
 WindEngine.UI.Core.UiManager :: System.Void .ctor(WindEngine.UI.Core.UiServices services)
-WindEngine.UI.Core.UiManager :: System.Void BringRootToFront(WindEngine.UI.Core.UiRoot root)
+WindEngine.UI.Core.UiManager :: System.Void BringRootToFront(WindEngine.UI.Core.UiRoot root) [NullableContext:0100020000]
 WindEngine.UI.Core.UiManager :: System.Void CancelInput()
 WindEngine.UI.Core.UiManager :: System.Void ClearFocusedRoot()
 WindEngine.UI.Core.UiManager :: System.Void ClearFocusedRoot(WindEngine.UI.Core.UiRoot root)
@@ -5949,7 +5949,7 @@ WindEngine.UI.Core.UiManager :: System.Void RememberGamepadInput(WindEngine.Inpu
 WindEngine.UI.Core.UiManager :: System.Void ResetGamepadInput()
 WindEngine.UI.Core.UiManager :: System.Void RestoreFocus()
 WindEngine.UI.Core.UiManager :: System.Void SetFocusedRoot(WindEngine.UI.Core.UiRoot root)
-WindEngine.UI.Core.UiManager :: System.Void UnregisterRoot(WindEngine.UI.Core.UiRoot root)
+WindEngine.UI.Core.UiManager :: System.Void UnregisterRoot(WindEngine.UI.Core.UiRoot root) [NullableContext:0100020000]
 WindEngine.UI.Core.UiManager :: System.Void Update()
 WindEngine.UI.Core.UiManager :: System.Void set_KeyboardGamepadHintsEnabled(System.Boolean value)
 WindEngine.UI.Core.UiManager :: WindEngine.Input.InputGamePadType get_GamepadHintType()
@@ -6959,7 +6959,7 @@ WindEngine.UI.Overlays.IUiDialog :: property WindEngine.UI.Input.UiInputRouter I
 WindEngine.UI.Overlays.IUiDialog abstract interface : System.IDisposable [NullableContext:0100010000]
 WindEngine.UI.Overlays.UiContextMenu :: System.Boolean Open(WindEngine.UI.Input.UiInputRouter router, WindEngine.UI.Core.UiNode owner, optional System.Nullable`1<WindEngine.UI.Geometry.UiPoint> screenPoint = null) [NullableContext:0100010000]
 WindEngine.UI.Overlays.UiContextMenu :: System.Void .ctor()
-WindEngine.UI.Overlays.UiContextMenu :: System.Void AddItem(System.String label, System.Action`1<WindEngine.UI.Input.UiActionContext> execute, optional System.Func`1<System.Boolean> enabled = null [Nullable:0100020000]) [NullableContext:0100010000]
+WindEngine.UI.Overlays.UiContextMenu :: System.Void AddItem(System.String label, System.Action`1<WindEngine.UI.Input.UiActionContext> execute [Nullable:0100010000], optional System.Func`1<System.Boolean> enabled = null)
 WindEngine.UI.Overlays.UiContextMenu :: System.Void set_Font(WindEngine.Fonts.Font value)
 WindEngine.UI.Overlays.UiContextMenu :: System.Void set_PopupLayer(WindEngine.UI.Overlays.UiPopupLayerNode value)
 WindEngine.UI.Overlays.UiContextMenu :: WindEngine.Fonts.Font get_Font()
@@ -7002,7 +7002,7 @@ WindEngine.UI.Overlays.UiDialogController :: property WindEngine.UI.Core.UiRoot 
 WindEngine.UI.Overlays.UiDialogController :: property WindEngine.UI.Core.UiRoot UiRoot
 WindEngine.UI.Overlays.UiDialogController :: property WindEngine.UI.Input.UiInputRouter InputRouter
 WindEngine.UI.Overlays.UiDialogController :: protected System.Void .ctor(System.String dialogId, System.Boolean isModal, WindEngine.UI.Core.UiNode rootNode)
-WindEngine.UI.Overlays.UiDialogController :: protected System.Void AttachDialogNode(WindEngine.UI.Overlays.UiDialogNode dialogNode)
+WindEngine.UI.Overlays.UiDialogController :: protected System.Void AttachDialogNode(WindEngine.UI.Overlays.UiDialogNode dialogNode) [NullableContext:0100020000]
 WindEngine.UI.Overlays.UiDialogController :: protected System.Void set_FullRect(WindEngine.Rect value)
 WindEngine.UI.Overlays.UiDialogController :: protected WindEngine.UI.Core.UiRoot get_UiHost()
 WindEngine.UI.Overlays.UiDialogController :: protected WindEngine.UI.Geometry.UiPoint MoveBy(WindEngine.UI.Geometry.UiPoint delta)
@@ -7132,8 +7132,8 @@ WindEngine.UI.Scrolling.UiScrollViewNode :: System.Single get_SpringStrength()
 WindEngine.UI.Scrolling.UiScrollViewNode :: System.Single get_TouchDragScrollThreshold()
 WindEngine.UI.Scrolling.UiScrollViewNode :: System.Single get_WheelScrollAmount()
 WindEngine.UI.Scrolling.UiScrollViewNode :: System.Void .ctor()
-WindEngine.UI.Scrolling.UiScrollViewNode :: System.Void BringIntoView(WindEngine.UI.Core.UiNode node)
-WindEngine.UI.Scrolling.UiScrollViewNode :: System.Void BringIntoView(WindEngine.UI.Core.UiNode node, WindEngine.UI.Geometry.UiThickness margin)
+WindEngine.UI.Scrolling.UiScrollViewNode :: System.Void BringIntoView(WindEngine.UI.Core.UiNode node) [NullableContext:0100020000]
+WindEngine.UI.Scrolling.UiScrollViewNode :: System.Void BringIntoView(WindEngine.UI.Core.UiNode node, WindEngine.UI.Geometry.UiThickness margin) [NullableContext:0100020000]
 WindEngine.UI.Scrolling.UiScrollViewNode :: System.Void ScrollBy(System.Single x, System.Single y)
 WindEngine.UI.Scrolling.UiScrollViewNode :: System.Void ScrollToBottom()
 WindEngine.UI.Scrolling.UiScrollViewNode :: System.Void ScrollToBottom(System.Boolean animated)

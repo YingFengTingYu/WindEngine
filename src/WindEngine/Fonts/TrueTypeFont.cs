@@ -446,7 +446,7 @@ namespace WindEngine.Fonts
         public Rect GetRenderBounds(string text) => Painter.GetRenderBounds(NaturalLayout(text));
 
         /// <summary>Returns caller-owned line and size arrays with a shared, read-only positioned layout.</summary>
-        public CachedStringInfo GetWordWrappedSubStrings(string text, Rect rectangle)
+        public CachedStringInfo GetWordWrappedSubStrings(string? text, Rect rectangle)
         {
             EnsureActive();
             text ??= string.Empty;

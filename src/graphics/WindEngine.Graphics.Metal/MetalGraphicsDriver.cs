@@ -1112,7 +1112,7 @@ namespace WindEngine.Graphics.Metal
             }
         }
 
-        private static bool IsMetalRenderEffectShader(WindFxShader? shader, WindFxShaderStage stage)
+        private static bool IsMetalRenderEffectShader([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] WindFxShader? shader, WindFxShaderStage stage)
         {
             return shader != null && shader.Stage == stage && shader.CodeKind == WindFxShaderCodeKind.Source && string.Equals(shader.Backend, "metal", StringComparison.OrdinalIgnoreCase) && string.Equals(shader.Format, "msl", StringComparison.OrdinalIgnoreCase);
         }

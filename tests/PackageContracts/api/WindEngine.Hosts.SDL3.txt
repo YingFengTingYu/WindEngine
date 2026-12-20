@@ -49,7 +49,7 @@ WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Void SetPreferredW
 WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Void ToggleFullScreen()
 WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
 WindEngine.Hosts.SDL3.SdlHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
-WindEngine.Hosts.SDL3.SdlNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload)
+WindEngine.Hosts.SDL3.SdlNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload [NotNullWhen:0100010000] [Nullable:0100020000])
 WindEngine.Hosts.SDL3.SdlNotifications abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Boolean get_DebugGpu()
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Boolean get_EnableAudio()

@@ -210,7 +210,7 @@ namespace WindEngine.UI.Core
             }
         }
 
-        public void UnregisterRoot(UiRoot root)
+        public void UnregisterRoot(UiRoot? root)
         {
             if (root == null || !this.roots.Remove(root)) return;
 
@@ -235,7 +235,7 @@ namespace WindEngine.UI.Core
             root.RootNode.OnUnreachable();
         }
 
-        public void BringRootToFront(UiRoot root)
+        public void BringRootToFront(UiRoot? root)
         {
             if (root == null || !this.roots.Remove(root))
             {

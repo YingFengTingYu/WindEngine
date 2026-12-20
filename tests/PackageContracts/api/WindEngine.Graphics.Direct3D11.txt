@@ -87,5 +87,5 @@ WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver/GpuTimer :: System.Void Begin
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver/GpuTimer :: System.Void End()
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver/GpuTimer :: virtual newslot final System.Void Dispose()
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver/GpuTimer sealed class : System.IDisposable, System.Object
-WindEngine.Graphics.Direct3D11.D3D11Support :: static System.Boolean TryProbe(out System.String& unavailableReason) [NullableContext:0100010000]
+WindEngine.Graphics.Direct3D11.D3D11Support :: static System.Boolean TryProbe(out System.String& unavailableReason [NotNullWhen:0100000000]) [NullableContext:0100020000]
 WindEngine.Graphics.Direct3D11.D3D11Support abstract sealed class : System.Object

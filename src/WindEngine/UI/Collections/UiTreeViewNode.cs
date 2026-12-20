@@ -95,7 +95,7 @@ namespace WindEngine.UI.Collections
 
         public bool IsExpanded(string id) => expanded.Contains(id);
 
-        public bool SetExpanded(string id, bool isExpanded)
+        public bool SetExpanded(string? id, bool isExpanded)
         {
             if (id == null || !entries.TryGetValue(id, out Entry entry) || entry.Children.Length == 0)
             {

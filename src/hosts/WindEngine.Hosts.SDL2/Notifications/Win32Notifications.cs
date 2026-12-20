@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.App.Services;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -32,7 +33,7 @@ internal static class Win32Notifications
         return process.MainWindowHandle;
     }
 
-    internal static bool TryDecodeActivation(string directory, string uri, out string payload)
+    internal static bool TryDecodeActivation(string directory, string uri, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? payload)
     {
         payload = null;
         string prefix = "wind-notify-" + NotificationProfile.Scope(directory, ignoreCase: true) + "://open/";

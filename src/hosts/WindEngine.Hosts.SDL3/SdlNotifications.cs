@@ -5,7 +5,7 @@ namespace WindEngine.Hosts.SDL3
     public static class SdlNotifications
     {
         /// <summary>Decodes a Windows toast launch URI for this application's storage directory.</summary>
-        public static bool TryDecodeActivation(string directory, string uri, out string payload)
+        public static bool TryDecodeActivation(string directory, string uri, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? payload)
         {
             payload = null;
             return OperatingSystem.IsWindows() && Win32Notifications.TryDecodeActivation(directory, uri, out payload);

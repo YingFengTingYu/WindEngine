@@ -40,7 +40,7 @@ namespace WindEngine.UI.Collections
             return item;
         }
 
-        public UiButtonNode AddTextItem(string text, Font font, UiStyle style)
+        public UiButtonNode AddTextItem(string text, Font? font, UiStyle? style)
         {
             UiButtonNode item = new()
             {

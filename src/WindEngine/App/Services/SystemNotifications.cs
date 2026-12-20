@@ -67,7 +67,7 @@ public sealed class SystemNotifications : IDisposable
     }
 
     /// <summary>Host entry point for both cold and warm activation. The app drains these on its own thread.</summary>
-    public void ReceiveActivation(string payload)
+    public void ReceiveActivation(string? payload)
     {
         if (payload == null) return;
         lock (activations)
@@ -78,7 +78,7 @@ public sealed class SystemNotifications : IDisposable
         }
     }
 
-    public bool TryTakeActivation(out string payload)
+    public bool TryTakeActivation([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? payload)
     {
         lock (activations) return activations.TryDequeue(out payload);
     }

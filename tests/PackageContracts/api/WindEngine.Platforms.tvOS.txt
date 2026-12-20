@@ -1,0 +1,219 @@
+# WindEngine.Platforms.tvOS
+
+# WindEngine.Platforms.tvOS.dll [lib/net10.0-tvos26.0]
+WindEngine.Platforms.tvOS.AppleRegistry :: System.Void .ctor()
+WindEngine.Platforms.tvOS.AppleRegistry :: virtual newslot final System.Nullable`1<System.Boolean> GetBool(System.String name)
+WindEngine.Platforms.tvOS.AppleRegistry :: virtual newslot final System.Nullable`1<System.Double> GetDouble(System.String name)
+WindEngine.Platforms.tvOS.AppleRegistry :: virtual newslot final System.Nullable`1<System.Int32> GetInt(System.String name)
+WindEngine.Platforms.tvOS.AppleRegistry :: virtual newslot final System.String [Nullable:0100020000] GetString(System.String name)
+WindEngine.Platforms.tvOS.AppleRegistry :: virtual newslot final System.Void SetBool(System.String name, System.Boolean value)
+WindEngine.Platforms.tvOS.AppleRegistry :: virtual newslot final System.Void SetDouble(System.String name, System.Double value)
+WindEngine.Platforms.tvOS.AppleRegistry :: virtual newslot final System.Void SetInt(System.String name, System.Int32 value)
+WindEngine.Platforms.tvOS.AppleRegistry :: virtual newslot final System.Void SetString(System.String name, System.String value)
+WindEngine.Platforms.tvOS.AppleRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot CoreGraphics.CGSize get_DrawableSize()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Boolean get_TimingStatsEnabled()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.String get_Name()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Void BeginFrame()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Void DrawFrame()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Void OnDrawableSizeChanged()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Void Present()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Void RecordCpuPhaseTimings(System.Int32 tickCalls, System.Double tickMilliseconds, System.Double renderMilliseconds)
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Void SetActive(System.Boolean active)
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Void SetCursorRgba(System.Byte[] rgba, System.Int32 width, System.Int32 height, System.Int32 hotSpotX, System.Int32 hotSpotY)
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot System.Void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot UIKit.UIView get_View()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: abstract virtual newslot WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: property CoreGraphics.CGSize DrawableSize
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: property System.Boolean TimingStatsEnabled
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: property System.String Name
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: property UIKit.UIView View
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver GraphicsDriver
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend :: virtual newslot System.Void MakeCurrent()
+WindEngine.Platforms.tvOS.ITVOSGraphicsBackend abstract interface : System.IDisposable [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Action get_PointerHidden() [NullableContext:0100020000]
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Boolean get_IsActive()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Boolean get_MouseAvailable()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Boolean get_RemoteCursorVisible()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Boolean get_RemoteInputEnabled()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Void .ctor(System.Func`1<System.Boolean> nativeInputPresented)
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Void AdvanceRemote(System.Double elapsedSeconds)
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Void CancelRemoteInput()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Void SetMouseInputMode(System.Boolean enabled)
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Void SetTouchDisplaySize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Void StopVibration()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Void set_IsActive(System.Boolean value)
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: System.Void set_PointerHidden(System.Action value) [NullableContext:0100020000]
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: WindEngine.Input.InputPoint get_RemoteCursorPosition()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property System.Action PointerHidden [Nullable:0100020000]
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property System.Boolean IsActive
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property System.Boolean MouseAvailable
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property System.Boolean RemoteCursorVisible
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property System.Boolean RemoteInputEnabled
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property System.Boolean SupportsGamepadVibration
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property System.Boolean SupportsOrderedInput
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property System.Nullable`1<System.Int32> MaximumTouchCount
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: property WindEngine.Input.InputPoint RemoteCursorPosition
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final System.Boolean SetGamepadVibration(System.Int32 id, System.Single low, System.Single high, System.TimeSpan duration)
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final System.Boolean TryDequeueInputEvent(out WindEngine.Input.InputEvent& inputEvent)
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final System.Boolean get_SupportsGamepadVibration()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final System.Boolean get_SupportsOrderedInput()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final System.Collections.Generic.IReadOnlyList`1<WindEngine.Input.InputTouch> GetTouchState()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final System.Nullable`1<System.Int32> get_MaximumTouchCount()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final System.Void DiscardPendingInput()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final WindEngine.Input.GamepadCapabilities GetGamepadCapabilities(WindEngine.Input.InputGamePadState pad)
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final WindEngine.Input.InputGamePadFrame GetGamePads()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final WindEngine.Input.InputKeyboardState GetKeyboardState()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource :: virtual newslot final WindEngine.Input.InputMouseState GetMouseState()
+WindEngine.Platforms.tvOS.Input.TVOSInputSource sealed class : System.Object, WindEngine.Input.IInputSource [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: property WindEngine.Platforms.tvOS.TVOSHostOptions HostOptions
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: protected System.Void .ctor()
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: protected abstract virtual newslot WindEngine.App.Application CreateApp(WindEngine.App.AppHostServices services)
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: protected virtual System.Void Dispose(System.Boolean disposing)
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: protected virtual newslot System.Void OnExitRequested()
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry()
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: protected virtual newslot WindEngine.Audio.Decoding.MusicDecoderRegistry CreateMusicDecoders()
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: protected virtual newslot WindEngine.Platforms.tvOS.TVOSGraphicsDrivers CreateGraphicsDrivers()
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: protected virtual newslot WindEngine.Platforms.tvOS.TVOSHostOptions get_HostOptions()
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: virtual System.Boolean FinishedLaunching(UIKit.UIApplication application, Foundation.NSDictionary launchOptions)
+WindEngine.Platforms.tvOS.TVOSAppDelegate :: virtual UIKit.UISceneConfiguration GetConfiguration(UIKit.UIApplication application, UIKit.UISceneSession connectingSceneSession, UIKit.UISceneConnectionOptions options)
+WindEngine.Platforms.tvOS.TVOSAppDelegate abstract class : UIKit.UIApplicationDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.TVOSGameViewController :: System.Void .ctor(WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler textInputHandler)
+WindEngine.Platforms.tvOS.TVOSGameViewController :: System.Void AttachApplication(WindEngine.Platforms.tvOS.TVOSHost application)
+WindEngine.Platforms.tvOS.TVOSGameViewController :: System.Void RestoreInputRouting()
+WindEngine.Platforms.tvOS.TVOSGameViewController :: System.Void SetGameView(UIKit.UIView view)
+WindEngine.Platforms.tvOS.TVOSGameViewController :: System.Void UpdateInputRouting(System.Boolean useResponder)
+WindEngine.Platforms.tvOS.TVOSGameViewController :: property System.Boolean CanBecomeFirstResponder
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Boolean get_CanBecomeFirstResponder()
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Void LoadView()
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Void PressesBegan(Foundation.NSSet`1<UIKit.UIPress> presses, UIKit.UIPressesEvent evt)
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Void PressesCancelled(Foundation.NSSet`1<UIKit.UIPress> presses, UIKit.UIPressesEvent evt)
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Void PressesEnded(Foundation.NSSet`1<UIKit.UIPress> presses, UIKit.UIPressesEvent evt)
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Void ViewDidAppear(System.Boolean animated)
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Void ViewDidLayoutSubviews()
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Void ViewDidLoad()
+WindEngine.Platforms.tvOS.TVOSGameViewController :: virtual System.Void ViewSafeAreaInsetsDidChange()
+WindEngine.Platforms.tvOS.TVOSGameViewController sealed class : GameController.GCEventViewController [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.TVOSGraphicsDrivers :: System.Void .ctor()
+WindEngine.Platforms.tvOS.TVOSGraphicsDrivers :: WindEngine.Platforms.tvOS.TVOSGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`4<WindEngine.Platforms.tvOS.TVOSHost,WindEngine.Platforms.tvOS.Input.TVOSInputSource,WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler,WindEngine.Platforms.tvOS.ITVOSGraphicsBackend> factory)
+WindEngine.Platforms.tvOS.TVOSGraphicsDrivers :: static WindEngine.Platforms.tvOS.TVOSGraphicsDrivers CreateDefault()
+WindEngine.Platforms.tvOS.TVOSGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.TVOSHost :: System.Boolean HandleRemotePress(UIKit.UIPressType type, System.Boolean pressed, System.Boolean keyboard)
+WindEngine.Platforms.tvOS.TVOSHost :: System.Boolean get_IsActive()
+WindEngine.Platforms.tvOS.TVOSHost :: System.Boolean get_MouseAvailable()
+WindEngine.Platforms.tvOS.TVOSHost :: System.Runtime.InteropServices.NFloat get_ContentScaleFactor()
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void .ctor(UIKit.UIWindow window, WindEngine.Platforms.tvOS.TVOSGameViewController controller, WindEngine.Platforms.tvOS.Input.TVOSInputSource inputSource, WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler textInputHandler, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.tvOS.TVOSHostOptions options = null, optional WindEngine.Platforms.tvOS.TVOSGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void CancelRemotePresses()
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void DrawFrame()
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void OnDrawableSizeWillChange(CoreGraphics.CGSize size)
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void OnViewLayoutChanged()
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void RequestExit()
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void SetActive(System.Boolean active)
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void SetMouseInputMode(System.Boolean enabled)
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void Start()
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void add_ExitRequested(System.Action value)
+WindEngine.Platforms.tvOS.TVOSHost :: System.Void remove_ExitRequested(System.Action value)
+WindEngine.Platforms.tvOS.TVOSHost :: WindEngine.App.Application get_Application()
+WindEngine.Platforms.tvOS.TVOSHost :: WindEngine.App.Storage.IRegistry get_Registry()
+WindEngine.Platforms.tvOS.TVOSHost :: WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler get_TextInputHandler()
+WindEngine.Platforms.tvOS.TVOSHost :: event System.Action ExitRequested
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Boolean IsActive
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Boolean MouseAvailable
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Int32 DrawableHeight
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Int32 DrawableWidth
+WindEngine.Platforms.tvOS.TVOSHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.tvOS.TVOSHost :: property System.Runtime.InteropServices.NFloat ContentScaleFactor
+WindEngine.Platforms.tvOS.TVOSHost :: property WindEngine.App.Application Application
+WindEngine.Platforms.tvOS.TVOSHost :: property WindEngine.App.Storage.IRegistry Registry
+WindEngine.Platforms.tvOS.TVOSHost :: property WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler TextInputHandler
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Int32 get_DrawableHeight()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Int32 get_DrawableWidth()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Void InvokeOnMainThread(System.Action action)
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Void SetCursorRgba(System.Byte[] rgba, System.Int32 width, System.Int32 height, System.Int32 hotSpotX, System.Int32 hotSpotY)
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Void SetFullScreen(System.Boolean isFullScreen)
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final T InvokeOnMainThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.tvOS.TVOSHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.tvOS.TVOSHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Metal.IMetalGraphicsHost, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Int32 get_Height()
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Int32 get_MaxFramesPerSecond()
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Int32 get_Width()
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Void .ctor(optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True, optional System.Int32 MaxFramesPerSecond = 0)
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Void Deconstruct(out System.Int32& Width, out System.Int32& Height, out WindEngine.Graphics.Rendering.GraphicsBackend& Backend, out System.Boolean& EnableAudio, out System.Int32& MaxFramesPerSecond)
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxFramesPerSecond(System.Int32 value)
+WindEngine.Platforms.tvOS.TVOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.tvOS.TVOSHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_Backend()
+WindEngine.Platforms.tvOS.TVOSHostOptions :: WindEngine.Platforms.tvOS.TVOSHostOptions <Clone>$()
+WindEngine.Platforms.tvOS.TVOSHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.tvOS.TVOSHostOptions :: property System.Int32 Height
+WindEngine.Platforms.tvOS.TVOSHostOptions :: property System.Int32 MaxFramesPerSecond
+WindEngine.Platforms.tvOS.TVOSHostOptions :: property System.Int32 Width
+WindEngine.Platforms.tvOS.TVOSHostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend Backend
+WindEngine.Platforms.tvOS.TVOSHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.tvOS.TVOSHostOptions left, WindEngine.Platforms.tvOS.TVOSHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.tvOS.TVOSHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.tvOS.TVOSHostOptions left, WindEngine.Platforms.tvOS.TVOSHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.tvOS.TVOSHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.tvOS.TVOSHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.tvOS.TVOSHostOptions :: virtual System.String ToString()
+WindEngine.Platforms.tvOS.TVOSHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.tvOS.TVOSHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.tvOS.TVOSHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.tvOS.TVOSHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: System.Boolean get_IsPresented()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: System.Func`1<System.String> get_CancelText()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: System.Func`1<System.String> get_ConfirmText()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: System.Void .ctor()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: System.Void set_CancelText(System.Func`1<System.String> value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: System.Void set_ConfirmText(System.Func`1<System.String> value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: System.Void set_Controller(WindEngine.Platforms.tvOS.TVOSGameViewController value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: WindEngine.Platforms.tvOS.TVOSGameViewController get_Controller()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> TextComposition
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> TextEdit
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> TextInput
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: property System.Boolean Enabled
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: property System.Boolean IsPresented
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: property System.Func`1<System.String> CancelText
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: property System.Func`1<System.String> ConfirmText
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: property System.Int32 VirtualKeyboardHeight
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: property WindEngine.Platforms.tvOS.TVOSGameViewController Controller
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Boolean get_Enabled()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Int32 get_VirtualKeyboardHeight()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void StartTextInput(WindEngine.Input.TextInputState inputState)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void StopTextInput()
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void UpdateTextInputState(WindEngine.Input.TextInputState inputState)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void add_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void add_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void add_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler :: virtual newslot final System.Void remove_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
+WindEngine.Platforms.tvOS.TVOSNativeTextInputHandler sealed class : System.IDisposable, System.Object, WindEngine.Input.ITextInputEditHandler, WindEngine.Input.ITextInputHandler [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: System.Void .ctor()
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: property UIKit.UIWindow Window
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: virtual System.Void DidBecomeActive(UIKit.UIScene scene)
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: virtual System.Void DidDisconnect(UIKit.UIScene scene)
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: virtual System.Void DidEnterBackground(UIKit.UIScene scene)
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: virtual System.Void WillConnect(UIKit.UIScene scene, UIKit.UISceneSession session, UIKit.UISceneConnectionOptions options)
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: virtual System.Void WillResignActive(UIKit.UIScene scene)
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: virtual System.Void set_Window(UIKit.UIWindow value)
+WindEngine.Platforms.tvOS.TVOSSceneDelegate :: virtual UIKit.UIWindow get_Window()
+WindEngine.Platforms.tvOS.TVOSSceneDelegate sealed class : UIKit.UIWindowSceneDelegate [Nullable:0100000000] [NullableContext:0100010000]

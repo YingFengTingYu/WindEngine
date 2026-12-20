@@ -1,0 +1,108 @@
+# WindEngine.Mod
+
+# WindEngine.Mod.dll [lib/net10.0, lib/net8.0, lib/netstandard2.1]
+WindEngine.Mod.IModBackend :: abstract virtual newslot System.IDisposable Load(WindEngine.Mod.ModContext context, WindEngine.Mod.ModPackage package)
+WindEngine.Mod.IModBackend abstract interface [NullableContext:0100010000]
+WindEngine.Mod.ModApi :: static System.Object Proceed() [NullableContext:0100020000]
+WindEngine.Mod.ModApi :: static System.Object [Nullable:0100020000] Call(System.String name, System.Object[] arguments [Nullable:01000200000001020000] [ParamArray]) [NullableContext:0100010000]
+WindEngine.Mod.ModApi abstract sealed class : System.Object
+WindEngine.Mod.ModBindingProvider :: abstract virtual newslot System.Void Register(WindEngine.Mod.ModBindings bindings) [NullableContext:0100010000]
+WindEngine.Mod.ModBindingProvider :: protected System.Void .ctor()
+WindEngine.Mod.ModBindingProvider abstract class : System.Object
+WindEngine.Mod.ModBindingProviderAttribute :: System.Type get_ProviderType()
+WindEngine.Mod.ModBindingProviderAttribute :: System.Void .ctor(System.Type providerType)
+WindEngine.Mod.ModBindingProviderAttribute :: property System.Type ProviderType
+WindEngine.Mod.ModBindingProviderAttribute sealed class : System.Attribute [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModBindings :: System.Collections.Generic.IEnumerable`1<System.String> get_Names()
+WindEngine.Mod.ModBindings :: System.Func`4<System.Object,System.String,System.Object[],System.Object> [Nullable:0100060000000102010102020000] Allow(System.String[] names [ParamArray])
+WindEngine.Mod.ModBindings :: System.Void .ctor()
+WindEngine.Mod.ModBindings :: System.Void Add(System.String id, WindEngine.Mod.ModOriginal function)
+WindEngine.Mod.ModBindings :: property System.Collections.Generic.IEnumerable`1<System.String> Names
+WindEngine.Mod.ModBindings :: static WindEngine.Mod.ModBindings FromAssemblies(System.Reflection.Assembly[] gameplayAssemblies [ParamArray])
+WindEngine.Mod.ModBindings sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModCallbackAttribute :: System.String get_Id()
+WindEngine.Mod.ModCallbackAttribute :: System.Void .ctor(System.String id)
+WindEngine.Mod.ModCallbackAttribute :: property System.String Id
+WindEngine.Mod.ModCallbackAttribute sealed class : System.Attribute [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModContext :: System.Object Proceed() [NullableContext:0100020000]
+WindEngine.Mod.ModContext :: System.Object [Nullable:0100020000] CallGame(System.String name, System.Object[] arguments [Nullable:01000200000001020000] [ParamArray])
+WindEngine.Mod.ModContext :: System.String get_Name()
+WindEngine.Mod.ModContext :: System.Void Register(System.String id, System.Func`2<System.Object[],System.Object> callback [Nullable:010004000000010102020000])
+WindEngine.Mod.ModContext :: System.Void ValidateSignature(System.String id, System.String resultType, System.String[] parameterTypes [ParamArray])
+WindEngine.Mod.ModContext :: property System.String Name
+WindEngine.Mod.ModContext :: static readonly System.TimeSpan ExecutionTimeout
+WindEngine.Mod.ModContext sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModDispatch :: static System.Boolean HasHook(System.String key)
+WindEngine.Mod.ModDispatch :: static System.Boolean TryInvoke(System.String key, System.Object target [Nullable:0100020000], System.Object[] arguments [Nullable:01000200000001020000], WindEngine.Mod.ModOriginal original, out System.Object& result [Nullable:0100020000])
+WindEngine.Mod.ModDispatch :: static T ReadResult<T [Nullable:0100020000]>(System.Object value [Nullable:0100020000], System.String key)
+WindEngine.Mod.ModDispatch abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModEntryAttribute :: System.Void .ctor()
+WindEngine.Mod.ModEntryAttribute sealed class : System.Attribute
+WindEngine.Mod.ModExportAttribute :: System.String get_Id()
+WindEngine.Mod.ModExportAttribute :: System.Void .ctor(System.String id)
+WindEngine.Mod.ModExportAttribute :: property System.String Id
+WindEngine.Mod.ModExportAttribute sealed class : System.Attribute [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModHandles :: System.Boolean Release(System.String token)
+WindEngine.Mod.ModHandles :: System.Boolean TryGet<T ReferenceTypeConstraint>(System.String token, out T& target [NotNullWhen:0100010000] [Nullable:0100020000])
+WindEngine.Mod.ModHandles :: System.String Create(System.Object target)
+WindEngine.Mod.ModHandles :: System.Void .ctor()
+WindEngine.Mod.ModHandles :: System.Void Clear()
+WindEngine.Mod.ModHandles sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModHookAttribute :: System.String get_Id()
+WindEngine.Mod.ModHookAttribute :: System.Void .ctor(System.String id)
+WindEngine.Mod.ModHookAttribute :: property System.String Id
+WindEngine.Mod.ModHookAttribute sealed class : System.Attribute [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModHookExportAttribute :: System.String get_Id()
+WindEngine.Mod.ModHookExportAttribute :: System.String get_ResultType()
+WindEngine.Mod.ModHookExportAttribute :: System.String[] get_ParameterTypes()
+WindEngine.Mod.ModHookExportAttribute :: System.Void .ctor(System.String id, System.String resultType, System.String[] parameterTypes)
+WindEngine.Mod.ModHookExportAttribute :: System.Void .ctor(System.String id, System.String resultType, System.String[] parameterTypes, System.String[] structureLayouts)
+WindEngine.Mod.ModHookExportAttribute :: property System.String Id
+WindEngine.Mod.ModHookExportAttribute :: property System.String ResultType
+WindEngine.Mod.ModHookExportAttribute :: property System.String[] ParameterTypes
+WindEngine.Mod.ModHookExportAttribute sealed class : System.Attribute [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModHookSlot`1 :: System.Void .ctor()
+WindEngine.Mod.ModHookSlot`1 :: T Value [Nullable:0100010000]
+WindEngine.Mod.ModHookSlot`1 sealed class<T [Nullable:0100020000]> : System.Object, WindEngine.Mod.IModHookSlot
+WindEngine.Mod.ModHookStructValue :: System.Object GetField(System.Int32 index) [NullableContext:0100020000]
+WindEngine.Mod.ModHookStructValue :: System.Void .ctor(System.String descriptor, System.Object[] fields [Nullable:01000200000001020000])
+WindEngine.Mod.ModHookStructValue :: System.Void ValidateLayout(System.String descriptor)
+WindEngine.Mod.ModHookStructValue sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModImportAttribute :: System.String get_Id()
+WindEngine.Mod.ModImportAttribute :: System.Void .ctor(System.String id)
+WindEngine.Mod.ModImportAttribute :: property System.String Id
+WindEngine.Mod.ModImportAttribute sealed class : System.Attribute [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModOriginal :: System.Void .ctor(System.Object object, System.IntPtr method)
+WindEngine.Mod.ModOriginal :: virtual newslot System.IAsyncResult BeginInvoke(System.Object target [Nullable:0100020000], System.Object[] arguments [Nullable:01000200000001020000], System.AsyncCallback callback, System.Object object)
+WindEngine.Mod.ModOriginal :: virtual newslot System.Object Invoke(System.Object target, System.Object[] arguments [Nullable:01000200000001020000]) [NullableContext:0100020000]
+WindEngine.Mod.ModOriginal :: virtual newslot System.Object [Nullable:0100020000] EndInvoke(System.IAsyncResult result)
+WindEngine.Mod.ModOriginal sealed class : System.MulticastDelegate
+WindEngine.Mod.ModPackage :: System.Collections.Generic.IReadOnlyCollection`1<System.String> get_Paths()
+WindEngine.Mod.ModPackage :: System.ReadOnlyMemory`1<System.Byte> ReadBytes(System.String path [Nullable:0100010000]) [NullableContext:0100000000]
+WindEngine.Mod.ModPackage :: System.String ReadText(System.String path)
+WindEngine.Mod.ModPackage :: System.String get_EntryPoint()
+WindEngine.Mod.ModPackage :: System.Void .ctor(System.String entryPoint, System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.Byte[]> files)
+WindEngine.Mod.ModPackage :: property System.Collections.Generic.IReadOnlyCollection`1<System.String> Paths
+WindEngine.Mod.ModPackage :: property System.String EntryPoint
+WindEngine.Mod.ModPackage :: static WindEngine.Mod.ModPackage FromText(System.String name, System.String source)
+WindEngine.Mod.ModPackage sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModResultHookAttribute :: System.String get_Id()
+WindEngine.Mod.ModResultHookAttribute :: System.Void .ctor(System.String id)
+WindEngine.Mod.ModResultHookAttribute :: property System.String Id
+WindEngine.Mod.ModResultHookAttribute sealed class : System.Attribute [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModResultHooks :: static System.Threading.Tasks.Task AfterTask(System.Threading.Tasks.Task task, System.String key, System.Object target [Nullable:0100020000], System.Object[] arguments [Nullable:01000200000001020000])
+WindEngine.Mod.ModResultHooks :: static System.Threading.Tasks.Task`1<T> AfterTask<T [Nullable:0100020000]>(System.Threading.Tasks.Task`1<T> task, System.String key, System.Object target [Nullable:0100020000], System.Object[] arguments [Nullable:01000200000001020000])
+WindEngine.Mod.ModResultHooks :: static System.Threading.Tasks.ValueTask AfterValueTask(System.Threading.Tasks.ValueTask task, System.String key, System.Object target [Nullable:0100020000], System.Object[] arguments [Nullable:01000200000001020000])
+WindEngine.Mod.ModResultHooks :: static System.Threading.Tasks.ValueTask`1<T> [Nullable:01000200000000010000] AfterValueTask<T>(System.Threading.Tasks.ValueTask`1<T> task [Nullable:01000200000000010000], System.String key [Nullable:0100010000], System.Object target, System.Object[] arguments [Nullable:01000200000001020000]) [NullableContext:0100020000]
+WindEngine.Mod.ModResultHooks abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModSession :: System.Collections.Generic.IEnumerable`1<System.String> get_HookIds()
+WindEngine.Mod.ModSession :: System.Func`4<System.Object,System.String,System.Object[],System.Object> [Nullable:0100060000000202010102020000] get_GameApi()
+WindEngine.Mod.ModSession :: System.Void .ctor(System.Reflection.Assembly[] gameplayAssemblies [ParamArray])
+WindEngine.Mod.ModSession :: System.Void Reload(WindEngine.Mod.IModBackend backend, WindEngine.Mod.ModPackage package)
+WindEngine.Mod.ModSession :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_GameApi(System.Func`4<System.Object,System.String,System.Object[],System.Object> value [Nullable:0100060000000202010102020000])
+WindEngine.Mod.ModSession :: property System.Collections.Generic.IEnumerable`1<System.String> HookIds
+WindEngine.Mod.ModSession :: property System.Func`4<System.Object,System.String,System.Object[],System.Object> GameApi [Nullable:0100060000000202010102020000]
+WindEngine.Mod.ModSession :: virtual newslot final System.Void Dispose()
+WindEngine.Mod.ModSession sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.ModValues :: static System.Object ToScriptScalar(System.Object value) [NullableContext:0100020000]
+WindEngine.Mod.ModValues abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]

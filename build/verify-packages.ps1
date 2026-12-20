@@ -1,4 +1,8 @@
-param([string]$Version)
+param(
+    [string]$Version,
+    [string]$Feed = "$PSScriptRoot/../artifacts/packages",
+    [string]$Work = "$PSScriptRoot/../artifacts"
+)
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 if (!$Version) {
@@ -9,9 +13,9 @@ $platforms = Get-ChildItem (Join-Path $repoRoot 'src/platforms') -Directory -Fil
     ForEach-Object { $_.Name.Substring('WindEngine.Platforms.'.Length).ToLowerInvariant().Replace('.', '-') }
 $drift = Compare-Object $platforms $registered -CaseSensitive
 if ($drift) { throw "Update build/platforms.json to match src/platforms: $($drift.InputObject -join ', ')" }
-$consumer = Join-Path $repoRoot 'artifacts/nuget-consumer'
+$feed = (Resolve-Path -LiteralPath $Feed).Path
+$consumer = Join-Path $Work 'nuget-consumer'
 $inputs = Join-Path $consumer 'assets'
-$feed = Join-Path $repoRoot 'artifacts/packages'
 New-Item -ItemType Directory -Path $inputs -Force | Out-Null
 # Stop MSBuild directory searches at this directory: the consumer must supply all its own settings.
 Set-Content (Join-Path $consumer 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
@@ -23,7 +27,7 @@ $portablePlatformPackages = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 
 $classicMonoPlatformPackages = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'classic-mono-platform-packages.txt') |
     Where-Object { Test-Path -LiteralPath (Join-Path $feed "$_.$Version.nupkg") })
 $corePackages = @($multiTargetPackages) + $portablePlatformPackages + $classicMonoPlatformPackages
-$core = Join-Path $repoRoot 'artifacts/nuget-core-consumer'
+$core = Join-Path $Work 'nuget-core-consumer'
 New-Item -ItemType Directory -Path $core -Force | Out-Null
 Set-Content (Join-Path $core 'Directory.Build.props') '<Project />' -Encoding utf8NoBOM
 Set-Content (Join-Path $core 'Directory.Build.targets') '<Project />' -Encoding utf8NoBOM
@@ -53,8 +57,16 @@ public static class Drawing
 }
 '@ -Encoding utf8NoBOM
 Copy-Item -LiteralPath (Join-Path $repoRoot 'tests/PackageContracts/Portable.cs') -Destination $core -Force
+# A custom feed must apply to every restore, including nested runtime hosts.
+foreach ($project in $core, $consumer) {
+    [xml]$config = Get-Content -LiteralPath (Join-Path $repoRoot 'NuGet.Config') -Raw
+    ($config.configuration.packageSources.add | Where-Object key -eq 'WindEngine local').value = $feed
+    ($config.configuration.packageSourceMapping.packageSource | Where-Object key -eq 'WindEngine local').package.pattern = 'WindEngine*'
+    $config.Save((Join-Path $project 'NuGet.Config'))
+}
 dotnet build (Join-Path $core 'Core.csproj') -p:NuGetAudit=false -v:q
 if ($LASTEXITCODE -ne 0) { throw 'Core package build failed.' }
+& "$PSScriptRoot/verify-resolved-packages.ps1" -Assets "$core/obj/project.assets.json"
 $targets = (Get-Content (Join-Path $core 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable).targets
 foreach ($framework in 'netstandard2.1', 'net8.0', 'net10.0') {
     foreach ($package in $corePackages) {
@@ -87,9 +99,10 @@ Set-Content (Join-Path $cross 'Host.csproj') @"
   </ItemGroup>
 </Project>
 "@ -Encoding utf8NoBOM
-Set-Content (Join-Path $cross 'Program.cs') 'Portable.Check();' -Encoding utf8NoBOM
+Copy-Item -LiteralPath (Join-Path $repoRoot 'tests/PackageContracts/Archive.cs') -Destination $cross -Force
+Set-Content (Join-Path $cross 'Program.cs') 'Portable.Check(); await Archive.Check(args[0]);' -Encoding utf8NoBOM
 foreach ($runtime in 'net8.0', 'net10.0') {
-    dotnet run --project (Join-Path $cross 'Host.csproj') -f $runtime -p:NuGetAudit=false
+    dotnet run --project (Join-Path $cross 'Host.csproj') -f $runtime -p:NuGetAudit=false -- (Join-Path $repoRoot 'tests/PackageContracts/fixtures/dev.101')
     if ($LASTEXITCODE -ne 0) { throw "Portable API contract failed on $runtime." }
 }
 
@@ -338,10 +351,11 @@ sealed class HeadlessHost : IGraphicsDriverHost, IInputSource, IRegistry
 }
 '@
 Set-Content (Join-Path $consumer 'Program.cs') $program -Encoding utf8NoBOM
-dotnet restore (Join-Path $consumer 'Consumer.csproj') --source $feed -p:NuGetAudit=false -v:q
+dotnet restore (Join-Path $consumer 'Consumer.csproj') -p:NuGetAudit=false -v:q
 if ($LASTEXITCODE -ne 0) {
     throw 'Consumer restore failed.'
 }
+& "$PSScriptRoot/verify-resolved-packages.ps1" -Assets "$consumer/obj/project.assets.json"
 dotnet run --project (Join-Path $consumer 'Consumer.csproj') --no-restore
 if ($LASTEXITCODE -ne 0) {
     throw 'Consumer execution failed.'

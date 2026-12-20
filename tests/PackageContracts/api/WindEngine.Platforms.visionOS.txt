@@ -1,0 +1,111 @@
+# WindEngine.Platforms.visionOS
+
+# WindEngine.Platforms.visionOS.dll [lib/net11.0-visionos27.2]
+WindEngine.Platforms.visionOS.Input.TextEditor :: protected virtual System.Void Dispose(System.Boolean disposing)
+WindEngine.Platforms.visionOS.Input.TextEditor :: virtual System.Boolean ShouldChangeText(UIKit.UITextView sender, Foundation.NSRange range, System.String replacement)
+WindEngine.Platforms.visionOS.Input.TextEditor :: virtual System.Boolean ShouldChangeText(UIKit.UITextView sender, Foundation.NSValue[] ranges, System.String replacement)
+WindEngine.Platforms.visionOS.Input.TextEditor :: virtual System.Void Changed(UIKit.UITextView sender)
+WindEngine.Platforms.visionOS.Input.TextEditor :: virtual System.Void SelectionChanged(UIKit.UITextView sender)
+WindEngine.Platforms.visionOS.Input.TextEditor sealed class : UIKit.UITextViewDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.Platform.DocumentPicker :: virtual System.Void DidPickDocument(UIKit.UIDocumentPickerViewController controller, Foundation.NSUrl[] urls)
+WindEngine.Platforms.visionOS.Platform.DocumentPicker :: virtual System.Void WasCancelled(UIKit.UIDocumentPickerViewController controller)
+WindEngine.Platforms.visionOS.Platform.DocumentPicker sealed class : UIKit.UIDocumentPickerDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.Platform.PickerDismissal :: virtual System.Void DidDismiss(UIKit.UIPresentationController presentationController)
+WindEngine.Platforms.visionOS.Platform.PickerDismissal sealed class : UIKit.UIAdaptivePresentationControllerDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.Platform.SpeechCompletion :: virtual System.Void DidCancelSpeechUtterance(AVFoundation.AVSpeechSynthesizer sender, AVFoundation.AVSpeechUtterance utterance)
+WindEngine.Platforms.visionOS.Platform.SpeechCompletion :: virtual System.Void DidFinishSpeechUtterance(AVFoundation.AVSpeechSynthesizer sender, AVFoundation.AVSpeechUtterance utterance)
+WindEngine.Platforms.visionOS.Platform.SpeechCompletion sealed class : AVFoundation.AVSpeechSynthesizerDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.Platform.VisionNotifications :: System.Void .ctor()
+WindEngine.Platforms.visionOS.Platform.VisionNotifications :: virtual System.Void DidReceiveNotificationResponse(UserNotifications.UNUserNotificationCenter center, UserNotifications.UNNotificationResponse response, System.Action completion)
+WindEngine.Platforms.visionOS.Platform.VisionNotifications :: virtual System.Void WillPresentNotification(UserNotifications.UNUserNotificationCenter center, UserNotifications.UNNotification notification, System.Action`1<UserNotifications.UNNotificationPresentationOptions> completion)
+WindEngine.Platforms.visionOS.Platform.VisionNotifications sealed class : UserNotifications.UNUserNotificationCenterDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.Platform.WindElement :: virtual System.Boolean AccessibilityActivate()
+WindEngine.Platforms.visionOS.Platform.WindElement :: virtual System.Void AccessibilityDecrement()
+WindEngine.Platforms.visionOS.Platform.WindElement :: virtual System.Void AccessibilityElementDidBecomeFocused()
+WindEngine.Platforms.visionOS.Platform.WindElement :: virtual System.Void AccessibilityIncrement()
+WindEngine.Platforms.visionOS.Platform.WindElement sealed class : UIKit.UIAccessibilityElement [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.VisionOSHost :: System.Int32 Run()
+WindEngine.Platforms.visionOS.VisionOSHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp [Nullable:0100010000], optional WindEngine.Platforms.visionOS.VisionOSHostOptions options = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.visionOS.VisionOSHost :: WindEngine.App.Application get_Application()
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.Int32 DrawableHeight
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.Int32 DrawableWidth
+WindEngine.Platforms.visionOS.VisionOSHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.visionOS.VisionOSHost :: property WindEngine.App.Application Application
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Int32 get_DrawableHeight()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Int32 get_DrawableWidth()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Void InvokeOnMainThread(System.Action action) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Void SetCursorRgba(System.Byte[] rgba, System.Int32 width, System.Int32 height, System.Int32 hotSpotX, System.Int32 hotSpotY) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final T InvokeOnMainThread<T [Nullable:0100020000]>(System.Func`1<T> action) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.VisionOSHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.VisionOSHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Metal.IMetalGraphicsHost, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Boolean get_EnableDiagnostics()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Int32 get_Height()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Int32 get_MaxFramesPerSecond()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Int32 get_Width()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Void .ctor(optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional System.Boolean EnableAudio = True, optional System.Int32 MaxFramesPerSecond = 60)
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Void Deconstruct(out System.Int32& Width, out System.Int32& Height, out System.Boolean& EnableAudio, out System.Int32& MaxFramesPerSecond)
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableDiagnostics(System.Boolean value)
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxFramesPerSecond(System.Int32 value)
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Metal(WindEngine.Graphics.Metal.MetalDriverOptions value)
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: WindEngine.Graphics.Metal.MetalDriverOptions get_Metal()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: WindEngine.Platforms.visionOS.VisionOSHostOptions <Clone>$()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: property System.Boolean EnableDiagnostics
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: property System.Int32 Height
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: property System.Int32 MaxFramesPerSecond
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: property System.Int32 Width
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: property WindEngine.Graphics.Metal.MetalDriverOptions Metal
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.visionOS.VisionOSHostOptions left, WindEngine.Platforms.visionOS.VisionOSHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.visionOS.VisionOSHostOptions left, WindEngine.Platforms.visionOS.VisionOSHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: virtual System.String ToString()
+WindEngine.Platforms.visionOS.VisionOSHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.visionOS.VisionOSHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.visionOS.VisionOSHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.visionOS.VisionOSHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindAppDelegate :: System.Void .ctor()
+WindEngine.Platforms.visionOS.WindAppDelegate :: virtual System.Boolean FinishedLaunching(UIKit.UIApplication application, Foundation.NSDictionary launchOptions [Nullable:0100020000]) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindAppDelegate sealed class : UIKit.UIApplicationDelegate
+WindEngine.Platforms.visionOS.WindFrameDelegate :: virtual System.Void Draw(MetalKit.MTKView view)
+WindEngine.Platforms.visionOS.WindFrameDelegate :: virtual System.Void DrawableSizeWillChange(MetalKit.MTKView view, CoreGraphics.CGSize size)
+WindEngine.Platforms.visionOS.WindFrameDelegate sealed class : MetalKit.MTKViewDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindScene :: System.Void .ctor()
+WindEngine.Platforms.visionOS.WindScene :: property UIKit.UIWindow Window
+WindEngine.Platforms.visionOS.WindScene :: virtual System.Void DidBecomeActive(UIKit.UIScene scene) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindScene :: virtual System.Void DidDisconnect(UIKit.UIScene scene) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindScene :: virtual System.Void DidEnterBackground(UIKit.UIScene scene) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindScene :: virtual System.Void WillConnect(UIKit.UIScene scene, UIKit.UISceneSession sceneSession, UIKit.UISceneConnectionOptions options) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindScene :: virtual System.Void WillEnterForeground(UIKit.UIScene scene) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindScene :: virtual System.Void WillResignActive(UIKit.UIScene scene) [NullableContext:0100010000]
+WindEngine.Platforms.visionOS.WindScene :: virtual System.Void set_Window(UIKit.UIWindow value)
+WindEngine.Platforms.visionOS.WindScene :: virtual UIKit.UIWindow get_Window()
+WindEngine.Platforms.visionOS.WindScene sealed class : UIKit.UIWindowSceneDelegate [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.Platforms.visionOS.WindView :: property System.Boolean CanBecomeFirstResponder
+WindEngine.Platforms.visionOS.WindView :: virtual System.Boolean get_CanBecomeFirstResponder()
+WindEngine.Platforms.visionOS.WindView :: virtual System.Void TouchesBegan(Foundation.NSSet touches, UIKit.UIEvent evt [Nullable:0100020000])
+WindEngine.Platforms.visionOS.WindView :: virtual System.Void TouchesCancelled(Foundation.NSSet touches, UIKit.UIEvent evt [Nullable:0100020000])
+WindEngine.Platforms.visionOS.WindView :: virtual System.Void TouchesEnded(Foundation.NSSet touches, UIKit.UIEvent evt [Nullable:0100020000])
+WindEngine.Platforms.visionOS.WindView :: virtual System.Void TouchesMoved(Foundation.NSSet touches, UIKit.UIEvent evt [Nullable:0100020000])
+WindEngine.Platforms.visionOS.WindView sealed class : MetalKit.MTKView [Nullable:0100000000] [NullableContext:0100010000]

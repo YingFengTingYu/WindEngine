@@ -1,0 +1,68 @@
+# WindEngine.Graphics.Gnm
+
+# WindEngine.Graphics.Gnm.dll [lib/net11.0]
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: System.ValueTuple`2<System.Int64,System.Nullable`1<System.Int64>> [TupleElementNames:0100020000000D43617061636974794279746573154C61726765737446726565426C6F636B42797465730000] GetDirectMemoryInfo()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: System.Void .ctor()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: System.Void .ctor(System.Int32 outputWidth, System.Int32 outputHeight)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: System.Void DrawInstances(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<System.Numerics.Matrix4x4> worlds, in System.Numerics.Matrix4x4& viewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: System.Void DrawMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, in System.Numerics.Matrix4x4& worldViewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: System.Void DrawSkinnedMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<System.Numerics.Matrix4x4> palette, in System.Numerics.Matrix4x4& worldViewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: System.Void Present()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: System.Void ReadBackBuffer(System.Span`1<System.Int32> pixels)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Boolean IsDisposed
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Boolean IsFullScreen
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Boolean SupportsRenderEffects
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 BackBufferHeight
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 BackBufferWidth
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 DisplayHeight
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 DisplayWidth
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 MaxColorTargets
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 MaxInstancesPerDraw
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 MaxSkinJoints
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 PreferredBackBufferHeight
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 PreferredBackBufferWidth
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 ViewportHeight
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property System.Int32 ViewportWidth
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property WindEngine.Graphics.Rendering.ComputeDevice ComputeDevice
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: protected virtual System.Boolean get_IsDisposed()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: protected virtual System.Void ReadDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Int32[] data)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: protected virtual System.Void WriteDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Array data)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Boolean SupportsAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Boolean get_SupportsRenderEffects()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_MaxColorTargets()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_MaxInstancesPerDraw()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_MaxSkinJoints()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_PreferredBackBufferHeight()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_PreferredBackBufferWidth()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_ViewportHeight()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Int32 get_ViewportWidth()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void ApplyScreenChanges()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void BeginFrame(System.Int32 drawMode, WindEngine.Graphics.Rendering.RenderSortMode sortMode, WindEngine.Graphics.Rendering.RenderRasterizerMode rasterizerMode, System.Nullable`1<WindEngine.Transform2D> transform)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void ClearDepth(optional System.Single depth = 1)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void Dispose()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void EndFrame()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void FlushDraws()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void SetHardwareModeSwitch(System.Boolean enabled)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void SetPreferredBackBufferSize(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void SetSupportedOrientations(WindEngine.Graphics.Rendering.RenderDisplayOrientation orientations)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final System.Void UpdateMeshVertices(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.ComputeDevice get_ComputeDevice()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh CreateDynamicMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh CreateMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh CreateSkinnedMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices, System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshSkinWeights> weights, System.Int32 jointCount)
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
+WindEngine.Graphics.Gnm.GnmGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IDynamicMeshDevice, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Graphics.Rendering.ISkinnedMeshDevice, WindEngine.Graphics.Rendering.IStaticMeshDevice, WindEngine.Textures.IAssetTextureDriver

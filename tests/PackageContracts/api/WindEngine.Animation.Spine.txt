@@ -1,0 +1,2071 @@
+# WindEngine.Animation.Spine
+
+# WindEngine.Animation.Spine.dll [lib/net10.0, lib/net8.0, lib/netstandard2.1]
+Spine.AlphaTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 slotIndex)
+Spine.AlphaTimeline :: property System.Int32 SlotIndex
+Spine.AlphaTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.AlphaTimeline :: virtual newslot final System.Int32 get_SlotIndex()
+Spine.AlphaTimeline class : Spine.CurveTimeline1, Spine.ISlotTimeline
+Spine.Animation :: Spine.ExposedList`1<Spine.Timeline> get_Timelines()
+Spine.Animation :: Spine.ExposedList`1<System.Int32> get_Bones()
+Spine.Animation :: System.Boolean HasTimeline(System.UInt64[] propertyIds)
+Spine.Animation :: System.Single get_Duration()
+Spine.Animation :: System.String get_Name()
+Spine.Animation :: System.Void .ctor(System.String name)
+Spine.Animation :: System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, System.Boolean loop, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.Animation :: System.Void SetTimelines(Spine.ExposedList`1<Spine.Timeline> timelines, Spine.ExposedList`1<System.Int32> bones)
+Spine.Animation :: System.Void set_Duration(System.Single value)
+Spine.Animation :: property Spine.ExposedList`1<Spine.Timeline> Timelines
+Spine.Animation :: property Spine.ExposedList`1<System.Int32> Bones
+Spine.Animation :: property System.Single Duration
+Spine.Animation :: property System.String Name
+Spine.Animation :: virtual System.String ToString()
+Spine.Animation class : System.Object
+Spine.AnimationState :: Spine.AnimationStateData get_Data()
+Spine.AnimationState :: Spine.ExposedList`1<Spine.TrackEntry> get_Tracks()
+Spine.AnimationState :: Spine.TrackEntry AddAnimation(System.Int32 trackIndex, Spine.Animation animation, System.Boolean loop, System.Single delay)
+Spine.AnimationState :: Spine.TrackEntry AddAnimation(System.Int32 trackIndex, System.String animationName, System.Boolean loop, System.Single delay)
+Spine.AnimationState :: Spine.TrackEntry AddEmptyAnimation(System.Int32 trackIndex, System.Single mixDuration, System.Single delay)
+Spine.AnimationState :: Spine.TrackEntry GetTrack(System.Int32 trackIndex)
+Spine.AnimationState :: Spine.TrackEntry SetAnimation(System.Int32 trackIndex, Spine.Animation animation, System.Boolean loop)
+Spine.AnimationState :: Spine.TrackEntry SetAnimation(System.Int32 trackIndex, System.String animationName, System.Boolean loop)
+Spine.AnimationState :: Spine.TrackEntry SetEmptyAnimation(System.Int32 trackIndex, System.Single mixDuration)
+Spine.AnimationState :: System.Boolean Apply(Spine.Skeleton skeleton)
+Spine.AnimationState :: System.Boolean ApplyEventTimelinesOnly(Spine.Skeleton skeleton, optional System.Boolean issueEvents = True)
+Spine.AnimationState :: System.Single get_TimeScale()
+Spine.AnimationState :: System.Void .ctor(Spine.AnimationStateData data)
+Spine.AnimationState :: System.Void AddEventSubscribersFrom(Spine.AnimationState src)
+Spine.AnimationState :: System.Void AssignEventSubscribersFrom(Spine.AnimationState src)
+Spine.AnimationState :: System.Void ClearListenerNotifications()
+Spine.AnimationState :: System.Void ClearNext(Spine.TrackEntry entry)
+Spine.AnimationState :: System.Void ClearTrack(System.Int32 trackIndex)
+Spine.AnimationState :: System.Void ClearTracks()
+Spine.AnimationState :: System.Void DelayListenerNotifications()
+Spine.AnimationState :: System.Void IssueDelayedListenerNotifications()
+Spine.AnimationState :: System.Void SetEmptyAnimations(System.Single mixDuration)
+Spine.AnimationState :: System.Void Update(System.Single delta)
+Spine.AnimationState :: System.Void add_Complete(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void add_Dispose(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void add_End(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void add_Event(Spine.AnimationState/TrackEntryEventDelegate value)
+Spine.AnimationState :: System.Void add_Interrupt(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void add_Start(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void remove_Complete(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void remove_Dispose(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void remove_End(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void remove_Event(Spine.AnimationState/TrackEntryEventDelegate value)
+Spine.AnimationState :: System.Void remove_Interrupt(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void remove_Start(Spine.AnimationState/TrackEntryDelegate value)
+Spine.AnimationState :: System.Void set_Data(Spine.AnimationStateData value)
+Spine.AnimationState :: System.Void set_TimeScale(System.Single value)
+Spine.AnimationState :: event Spine.AnimationState/TrackEntryDelegate Complete
+Spine.AnimationState :: event Spine.AnimationState/TrackEntryDelegate Dispose
+Spine.AnimationState :: event Spine.AnimationState/TrackEntryDelegate End
+Spine.AnimationState :: event Spine.AnimationState/TrackEntryDelegate Interrupt
+Spine.AnimationState :: event Spine.AnimationState/TrackEntryDelegate Start
+Spine.AnimationState :: event Spine.AnimationState/TrackEntryEventDelegate Event
+Spine.AnimationState :: property Spine.AnimationStateData Data
+Spine.AnimationState :: property Spine.ExposedList`1<Spine.TrackEntry> Tracks
+Spine.AnimationState :: property System.Single TimeScale
+Spine.AnimationState :: protected Spine.AnimationStateData data
+Spine.AnimationState :: virtual System.String ToString()
+Spine.AnimationState class : System.Object
+Spine.AnimationState/TrackEntryDelegate :: System.Void .ctor(System.Object object, System.IntPtr method)
+Spine.AnimationState/TrackEntryDelegate :: virtual newslot System.IAsyncResult BeginInvoke(Spine.TrackEntry trackEntry, System.AsyncCallback callback, System.Object object)
+Spine.AnimationState/TrackEntryDelegate :: virtual newslot System.Void EndInvoke(System.IAsyncResult result)
+Spine.AnimationState/TrackEntryDelegate :: virtual newslot System.Void Invoke(Spine.TrackEntry trackEntry)
+Spine.AnimationState/TrackEntryDelegate sealed class : System.MulticastDelegate
+Spine.AnimationState/TrackEntryEventDelegate :: System.Void .ctor(System.Object object, System.IntPtr method)
+Spine.AnimationState/TrackEntryEventDelegate :: virtual newslot System.IAsyncResult BeginInvoke(Spine.TrackEntry trackEntry, Spine.Event e, System.AsyncCallback callback, System.Object object)
+Spine.AnimationState/TrackEntryEventDelegate :: virtual newslot System.Void EndInvoke(System.IAsyncResult result)
+Spine.AnimationState/TrackEntryEventDelegate :: virtual newslot System.Void Invoke(Spine.TrackEntry trackEntry, Spine.Event e)
+Spine.AnimationState/TrackEntryEventDelegate sealed class : System.MulticastDelegate
+Spine.AnimationStateData :: Spine.SkeletonData get_SkeletonData()
+Spine.AnimationStateData :: System.Single GetMix(Spine.Animation from, Spine.Animation to)
+Spine.AnimationStateData :: System.Single get_DefaultMix()
+Spine.AnimationStateData :: System.Void .ctor(Spine.SkeletonData skeletonData)
+Spine.AnimationStateData :: System.Void SetMix(Spine.Animation from, Spine.Animation to, System.Single duration)
+Spine.AnimationStateData :: System.Void SetMix(System.String fromName, System.String toName, System.Single duration)
+Spine.AnimationStateData :: System.Void set_DefaultMix(System.Single value)
+Spine.AnimationStateData :: property Spine.SkeletonData SkeletonData
+Spine.AnimationStateData :: property System.Single DefaultMix
+Spine.AnimationStateData class : System.Object
+Spine.AnimationStateData/AnimationPair :: System.Void .ctor(Spine.Animation a1, Spine.Animation a2)
+Spine.AnimationStateData/AnimationPair :: readonly Spine.Animation a1
+Spine.AnimationStateData/AnimationPair :: readonly Spine.Animation a2
+Spine.AnimationStateData/AnimationPair :: virtual System.String ToString()
+Spine.AnimationStateData/AnimationPair sealed struct : System.ValueType
+Spine.AnimationStateData/AnimationPairComparer :: System.Void .ctor()
+Spine.AnimationStateData/AnimationPairComparer :: static readonly Spine.AnimationStateData/AnimationPairComparer Instance
+Spine.AnimationStateData/AnimationPairComparer class : System.Collections.Generic.IEqualityComparer`1<Spine.AnimationStateData/AnimationPair>, System.Object
+Spine.Atlas :: Spine.AtlasRegion FindRegion(System.String name)
+Spine.Atlas :: System.Collections.Generic.List`1<Spine.AtlasPage> get_Pages()
+Spine.Atlas :: System.Collections.Generic.List`1<Spine.AtlasRegion> get_Regions()
+Spine.Atlas :: System.Void .ctor(System.Collections.Generic.List`1<Spine.AtlasPage> pages, System.Collections.Generic.List`1<Spine.AtlasRegion> regions)
+Spine.Atlas :: System.Void .ctor(System.IO.TextReader reader, System.String imagesDir, Spine.TextureLoader textureLoader)
+Spine.Atlas :: System.Void Dispose()
+Spine.Atlas :: System.Void FlipV()
+Spine.Atlas :: property System.Collections.Generic.List`1<Spine.AtlasPage> Pages
+Spine.Atlas :: property System.Collections.Generic.List`1<Spine.AtlasRegion> Regions
+Spine.Atlas :: virtual newslot final System.Collections.Generic.IEnumerator`1<Spine.AtlasRegion> GetEnumerator()
+Spine.Atlas class : System.Collections.Generic.IEnumerable`1<Spine.AtlasRegion>, System.Collections.IEnumerable, System.Object
+Spine.AtlasAttachmentLoader :: System.Boolean allowMissingRegions
+Spine.AtlasAttachmentLoader :: System.Void .ctor(Spine.Atlas[] atlasArray [ParamArray])
+Spine.AtlasAttachmentLoader :: System.Void .ctor(System.Boolean allowMissingRegions, Spine.Atlas[] atlasArray [ParamArray])
+Spine.AtlasAttachmentLoader :: protected Spine.AtlasRegion FindRegion(System.String name, System.String path)
+Spine.AtlasAttachmentLoader :: protected System.Void FindRegions(System.String name, System.String basePath, Spine.Sequence sequence)
+Spine.AtlasAttachmentLoader :: virtual newslot final Spine.BoundingBoxAttachment NewBoundingBoxAttachment(Spine.Skin skin, System.String placeholder, System.String name)
+Spine.AtlasAttachmentLoader :: virtual newslot final Spine.ClippingAttachment NewClippingAttachment(Spine.Skin skin, System.String placeholder, System.String name)
+Spine.AtlasAttachmentLoader :: virtual newslot final Spine.MeshAttachment NewMeshAttachment(Spine.Skin skin, System.String placeholder, System.String name, System.String path, Spine.Sequence sequence)
+Spine.AtlasAttachmentLoader :: virtual newslot final Spine.PathAttachment NewPathAttachment(Spine.Skin skin, System.String placeholder, System.String name)
+Spine.AtlasAttachmentLoader :: virtual newslot final Spine.PointAttachment NewPointAttachment(Spine.Skin skin, System.String placeholder, System.String name)
+Spine.AtlasAttachmentLoader :: virtual newslot final Spine.RegionAttachment NewRegionAttachment(Spine.Skin skin, System.String placeholder, System.String name, System.String path, Spine.Sequence sequence)
+Spine.AtlasAttachmentLoader class : Spine.AttachmentLoader, System.Object
+Spine.AtlasPage :: Spine.AtlasPage Clone()
+Spine.AtlasPage :: Spine.Format format
+Spine.AtlasPage :: Spine.TextureFilter magFilter
+Spine.AtlasPage :: Spine.TextureFilter minFilter
+Spine.AtlasPage :: Spine.TextureWrap uWrap
+Spine.AtlasPage :: Spine.TextureWrap vWrap
+Spine.AtlasPage :: System.Boolean pma
+Spine.AtlasPage :: System.Int32 height
+Spine.AtlasPage :: System.Int32 width
+Spine.AtlasPage :: System.Object rendererObject
+Spine.AtlasPage :: System.String name
+Spine.AtlasPage :: System.Void .ctor()
+Spine.AtlasPage class : System.Object
+Spine.AtlasRegion :: Spine.AtlasPage page
+Spine.AtlasRegion :: Spine.AtlasRegion Clone()
+Spine.AtlasRegion :: System.Boolean rotate
+Spine.AtlasRegion :: System.Int32 degrees
+Spine.AtlasRegion :: System.Int32 get_packedHeight()
+Spine.AtlasRegion :: System.Int32 get_packedWidth()
+Spine.AtlasRegion :: System.Int32 index
+Spine.AtlasRegion :: System.Int32 originalHeight
+Spine.AtlasRegion :: System.Int32 originalWidth
+Spine.AtlasRegion :: System.Int32 x
+Spine.AtlasRegion :: System.Int32 y
+Spine.AtlasRegion :: System.Int32[][] values
+Spine.AtlasRegion :: System.Single offsetX
+Spine.AtlasRegion :: System.Single offsetY
+Spine.AtlasRegion :: System.String name
+Spine.AtlasRegion :: System.String[] names
+Spine.AtlasRegion :: System.Void .ctor()
+Spine.AtlasRegion :: System.Void set_packedHeight(System.Int32 value)
+Spine.AtlasRegion :: System.Void set_packedWidth(System.Int32 value)
+Spine.AtlasRegion :: property System.Int32 OriginalHeight
+Spine.AtlasRegion :: property System.Int32 OriginalWidth
+Spine.AtlasRegion :: property System.Int32 packedHeight
+Spine.AtlasRegion :: property System.Int32 packedWidth
+Spine.AtlasRegion :: virtual System.Int32 get_OriginalHeight()
+Spine.AtlasRegion :: virtual System.Int32 get_OriginalWidth()
+Spine.AtlasRegion class : Spine.TextureRegion
+Spine.Attachment :: Spine.Attachment get_TimelineAttachment()
+Spine.Attachment :: System.Boolean IsTimelineActive(Spine.Slot[] slots, System.Int32 slotIndex, System.Boolean appliedPose)
+Spine.Attachment :: System.Int32[] get_TimelineSlots()
+Spine.Attachment :: System.String get_Name()
+Spine.Attachment :: System.Void set_TimelineAttachment(Spine.Attachment value)
+Spine.Attachment :: System.Void set_TimelineSlots(System.Int32[] value)
+Spine.Attachment :: abstract virtual newslot Spine.Attachment Copy()
+Spine.Attachment :: property Spine.Attachment TimelineAttachment
+Spine.Attachment :: property System.Int32[] TimelineSlots
+Spine.Attachment :: property System.String Name
+Spine.Attachment :: protected System.Void .ctor(Spine.Attachment other)
+Spine.Attachment :: protected System.Void .ctor(System.String name)
+Spine.Attachment :: virtual System.String ToString()
+Spine.Attachment abstract class : System.Object
+Spine.AttachmentLoader :: abstract virtual newslot Spine.BoundingBoxAttachment NewBoundingBoxAttachment(Spine.Skin skin, System.String placeholder, System.String name)
+Spine.AttachmentLoader :: abstract virtual newslot Spine.ClippingAttachment NewClippingAttachment(Spine.Skin skin, System.String placeholder, System.String name)
+Spine.AttachmentLoader :: abstract virtual newslot Spine.MeshAttachment NewMeshAttachment(Spine.Skin skin, System.String placeholder, System.String name, System.String path, Spine.Sequence sequence)
+Spine.AttachmentLoader :: abstract virtual newslot Spine.PathAttachment NewPathAttachment(Spine.Skin skin, System.String placeholder, System.String name)
+Spine.AttachmentLoader :: abstract virtual newslot Spine.PointAttachment NewPointAttachment(Spine.Skin skin, System.String placeholder, System.String name)
+Spine.AttachmentLoader :: abstract virtual newslot Spine.RegionAttachment NewRegionAttachment(Spine.Skin skin, System.String placeholder, System.String name, System.String path, Spine.Sequence sequence)
+Spine.AttachmentLoader abstract interface
+Spine.AttachmentTimeline :: System.String[] get_AttachmentNames()
+Spine.AttachmentTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 slotIndex)
+Spine.AttachmentTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.String attachmentName)
+Spine.AttachmentTimeline :: property System.Int32 FrameCount
+Spine.AttachmentTimeline :: property System.Int32 SlotIndex
+Spine.AttachmentTimeline :: property System.String[] AttachmentNames
+Spine.AttachmentTimeline :: virtual System.Int32 get_FrameCount()
+Spine.AttachmentTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.AttachmentTimeline :: virtual newslot final System.Int32 get_SlotIndex()
+Spine.AttachmentTimeline class : Spine.ISlotTimeline, Spine.Timeline
+Spine.AttachmentType :: System.Int32 value__
+Spine.AttachmentType :: static const Spine.AttachmentType Boundingbox = 1
+Spine.AttachmentType :: static const Spine.AttachmentType Clipping = 6
+Spine.AttachmentType :: static const Spine.AttachmentType Linkedmesh = 3
+Spine.AttachmentType :: static const Spine.AttachmentType Mesh = 2
+Spine.AttachmentType :: static const Spine.AttachmentType Path = 4
+Spine.AttachmentType :: static const Spine.AttachmentType Point = 5
+Spine.AttachmentType :: static const Spine.AttachmentType Region = 0
+Spine.AttachmentType :: static const Spine.AttachmentType Sequence = 7
+Spine.AttachmentType sealed enum : System.Enum
+Spine.BlendMode :: System.Int32 value__
+Spine.BlendMode :: static const Spine.BlendMode Additive = 1
+Spine.BlendMode :: static const Spine.BlendMode Multiply = 2
+Spine.BlendMode :: static const Spine.BlendMode Normal = 0
+Spine.BlendMode :: static const Spine.BlendMode Screen = 3
+Spine.BlendMode sealed enum : System.Enum
+Spine.Bone :: Spine.Bone get_Parent()
+Spine.Bone :: Spine.ExposedList`1<Spine.Bone> get_Children()
+Spine.Bone :: System.Void .ctor(Spine.Bone bone, Spine.Bone parent)
+Spine.Bone :: System.Void .ctor(Spine.BoneData data, Spine.Bone parent)
+Spine.Bone :: property Spine.Bone Parent
+Spine.Bone :: property Spine.ExposedList`1<Spine.Bone> Children
+Spine.Bone :: static System.Boolean yDown
+Spine.Bone class : Spine.PosedActive`2<Spine.BoneData,Spine.BonePose>
+Spine.BoneData :: Spine.BoneData get_Parent()
+Spine.BoneData :: System.Int32 get_Index()
+Spine.BoneData :: System.Single get_Length()
+Spine.BoneData :: System.Void .ctor(Spine.BoneData data, Spine.BoneData parent)
+Spine.BoneData :: System.Void .ctor(System.Int32 index, System.String name, Spine.BoneData parent)
+Spine.BoneData :: System.Void set_Length(System.Single value)
+Spine.BoneData :: property Spine.BoneData Parent
+Spine.BoneData :: property System.Int32 Index
+Spine.BoneData :: property System.Single Length
+Spine.BoneData class : Spine.PosedData`1<Spine.BonePose>
+Spine.BonePose :: Spine.Bone bone
+Spine.BonePose :: Spine.Inherit get_Inherit()
+Spine.BonePose :: System.Single LocalToWorldRotation(System.Single localRotation)
+Spine.BonePose :: System.Single WorldToLocalRotation(System.Single worldRotation)
+Spine.BonePose :: System.Single get_A()
+Spine.BonePose :: System.Single get_B()
+Spine.BonePose :: System.Single get_C()
+Spine.BonePose :: System.Single get_D()
+Spine.BonePose :: System.Single get_Rotation()
+Spine.BonePose :: System.Single get_ScaleX()
+Spine.BonePose :: System.Single get_ScaleY()
+Spine.BonePose :: System.Single get_ShearX()
+Spine.BonePose :: System.Single get_ShearY()
+Spine.BonePose :: System.Single get_WorldRotationX()
+Spine.BonePose :: System.Single get_WorldRotationY()
+Spine.BonePose :: System.Single get_WorldScaleX()
+Spine.BonePose :: System.Single get_WorldScaleY()
+Spine.BonePose :: System.Single get_WorldX()
+Spine.BonePose :: System.Single get_WorldY()
+Spine.BonePose :: System.Single get_X()
+Spine.BonePose :: System.Single get_Y()
+Spine.BonePose :: System.Void .ctor()
+Spine.BonePose :: System.Void LocalToWorld(System.Single localX, System.Single localY, out System.Single& worldX, out System.Single& worldY)
+Spine.BonePose :: System.Void ParentToWorld(System.Single parentX, System.Single parentY, out System.Single& worldX, out System.Single& worldY)
+Spine.BonePose :: System.Void RotateWorld(System.Single degrees)
+Spine.BonePose :: System.Void SetPosition(System.Single x, System.Single y)
+Spine.BonePose :: System.Void SetScale(System.Single scale)
+Spine.BonePose :: System.Void SetScale(System.Single scaleX, System.Single scaleY)
+Spine.BonePose :: System.Void UpdateLocalTransform(Spine.Skeleton skeleton)
+Spine.BonePose :: System.Void UpdateWorldTransform(Spine.Skeleton skeleton)
+Spine.BonePose :: System.Void ValidateLocalTransform(Spine.Skeleton skeleton)
+Spine.BonePose :: System.Void WorldToLocal(System.Single worldX, System.Single worldY, out System.Single& localX, out System.Single& localY)
+Spine.BonePose :: System.Void WorldToParent(System.Single worldX, System.Single worldY, out System.Single& parentX, out System.Single& parentY)
+Spine.BonePose :: System.Void set_A(System.Single value)
+Spine.BonePose :: System.Void set_B(System.Single value)
+Spine.BonePose :: System.Void set_C(System.Single value)
+Spine.BonePose :: System.Void set_D(System.Single value)
+Spine.BonePose :: System.Void set_Inherit(Spine.Inherit value)
+Spine.BonePose :: System.Void set_Rotation(System.Single value)
+Spine.BonePose :: System.Void set_ScaleX(System.Single value)
+Spine.BonePose :: System.Void set_ScaleY(System.Single value)
+Spine.BonePose :: System.Void set_ShearX(System.Single value)
+Spine.BonePose :: System.Void set_ShearY(System.Single value)
+Spine.BonePose :: System.Void set_WorldX(System.Single value)
+Spine.BonePose :: System.Void set_WorldY(System.Single value)
+Spine.BonePose :: System.Void set_X(System.Single value)
+Spine.BonePose :: System.Void set_Y(System.Single value)
+Spine.BonePose :: property Spine.Inherit Inherit
+Spine.BonePose :: property System.Single A
+Spine.BonePose :: property System.Single B
+Spine.BonePose :: property System.Single C
+Spine.BonePose :: property System.Single D
+Spine.BonePose :: property System.Single Rotation
+Spine.BonePose :: property System.Single ScaleX
+Spine.BonePose :: property System.Single ScaleY
+Spine.BonePose :: property System.Single ShearX
+Spine.BonePose :: property System.Single ShearY
+Spine.BonePose :: property System.Single WorldRotationX
+Spine.BonePose :: property System.Single WorldRotationY
+Spine.BonePose :: property System.Single WorldScaleX
+Spine.BonePose :: property System.Single WorldScaleY
+Spine.BonePose :: property System.Single WorldX
+Spine.BonePose :: property System.Single WorldY
+Spine.BonePose :: property System.Single X
+Spine.BonePose :: property System.Single Y
+Spine.BonePose :: virtual System.String ToString()
+Spine.BonePose :: virtual newslot final System.Void Set(Spine.BonePose pose)
+Spine.BonePose :: virtual newslot final System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.BonePose class : Spine.IPose`1<Spine.BonePose>, Spine.IUpdate, System.Object
+Spine.BoneTimeline1 :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex, System.UInt64 property)
+Spine.BoneTimeline1 :: property System.Int32 BoneIndex
+Spine.BoneTimeline1 :: protected abstract virtual newslot System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.BoneTimeline1 :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.BoneTimeline1 :: virtual newslot final System.Int32 get_BoneIndex()
+Spine.BoneTimeline1 abstract class : Spine.CurveTimeline1, Spine.IBoneTimeline
+Spine.BoneTimeline2 :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex, System.UInt64 property1, System.UInt64 property2)
+Spine.BoneTimeline2 :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single value1, System.Single value2)
+Spine.BoneTimeline2 :: property System.Int32 BoneIndex
+Spine.BoneTimeline2 :: property System.Int32 FrameEntries
+Spine.BoneTimeline2 :: protected abstract virtual newslot System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.BoneTimeline2 :: static const System.Int32 ENTRIES = 3
+Spine.BoneTimeline2 :: virtual System.Int32 get_FrameEntries()
+Spine.BoneTimeline2 :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.BoneTimeline2 :: virtual newslot final System.Int32 get_BoneIndex()
+Spine.BoneTimeline2 abstract class : Spine.CurveTimeline, Spine.IBoneTimeline
+Spine.BoundingBoxAttachment :: System.Void .ctor(System.String name)
+Spine.BoundingBoxAttachment :: protected System.Void .ctor(Spine.BoundingBoxAttachment other)
+Spine.BoundingBoxAttachment :: virtual Spine.Attachment Copy()
+Spine.BoundingBoxAttachment class : Spine.VertexAttachment
+Spine.ClippingAttachment :: Spine.SlotData get_EndSlot()
+Spine.ClippingAttachment :: System.Boolean get_Convex()
+Spine.ClippingAttachment :: System.Boolean get_Inverse()
+Spine.ClippingAttachment :: System.Void .ctor(System.String name)
+Spine.ClippingAttachment :: System.Void set_Convex(System.Boolean value)
+Spine.ClippingAttachment :: System.Void set_EndSlot(Spine.SlotData value)
+Spine.ClippingAttachment :: System.Void set_Inverse(System.Boolean value)
+Spine.ClippingAttachment :: property Spine.SlotData EndSlot
+Spine.ClippingAttachment :: property System.Boolean Convex
+Spine.ClippingAttachment :: property System.Boolean Inverse
+Spine.ClippingAttachment :: protected System.Void .ctor(Spine.ClippingAttachment other)
+Spine.ClippingAttachment :: virtual Spine.Attachment Copy()
+Spine.ClippingAttachment class : Spine.VertexAttachment
+Spine.Color32F :: System.Single a
+Spine.Color32F :: System.Single b
+Spine.Color32F :: System.Single g
+Spine.Color32F :: System.Single r
+Spine.Color32F :: System.Void .ctor(System.Single r, System.Single g, System.Single b, optional System.Single a = 1)
+Spine.Color32F :: static Spine.Color32F op_Addition(Spine.Color32F c1, Spine.Color32F c2)
+Spine.Color32F :: static Spine.Color32F op_Multiply(Spine.Color32F c1, Spine.Color32F c2)
+Spine.Color32F :: static Spine.Color32F op_Subtraction(Spine.Color32F c1, Spine.Color32F c2)
+Spine.Color32F :: virtual System.String ToString()
+Spine.Color32F sealed struct : System.ValueType
+Spine.ConstraintData`2 :: System.Void .ctor(System.String name, P setup)
+Spine.ConstraintData`2 :: abstract virtual newslot Spine.IConstraint Create(Spine.Skeleton skeleton)
+Spine.ConstraintData`2 abstract class<T : Spine.IConstraint, P : Spine.IPose`1<P>> : Spine.IConstraintData, Spine.IPosedData, Spine.PosedData`1<P>
+Spine.ConstraintTimeline1 :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex, Spine.Property property)
+Spine.ConstraintTimeline1 :: property System.Int32 ConstraintIndex
+Spine.ConstraintTimeline1 :: virtual newslot final System.Int32 get_ConstraintIndex()
+Spine.ConstraintTimeline1 abstract class : Spine.CurveTimeline1, Spine.IConstraintTimeline
+Spine.Constraint`3 :: System.Void .ctor(D data, P pose, P constrained)
+Spine.Constraint`3 :: abstract virtual newslot Spine.IConstraint Copy(Spine.Skeleton skeleton)
+Spine.Constraint`3 :: abstract virtual newslot System.Void Sort(Spine.Skeleton skeleton)
+Spine.Constraint`3 :: abstract virtual newslot System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.Constraint`3 :: property Spine.IConstraintData IData
+Spine.Constraint`3 :: property System.Boolean IsSourceActive
+Spine.Constraint`3 :: virtual newslot System.Boolean get_IsSourceActive()
+Spine.Constraint`3 :: virtual newslot final Spine.IConstraintData get_IData()
+Spine.Constraint`3 abstract class<T : Spine.Constraint`3<T,D,P>, D : Spine.ConstraintData`2<T,P>, P : Spine.IPose`1<P>> : Spine.IConstraint, Spine.IPosed, Spine.IPosedActive, Spine.IUpdate, Spine.PosedActive`2<D,P>
+Spine.CurveTimeline :: System.Single GetBezierValue(System.Single time, System.Int32 frameIndex, System.Int32 valueOffset, System.Int32 i)
+Spine.CurveTimeline :: System.Single GetCurveType(System.Int32 frame)
+Spine.CurveTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.UInt64[] propertyIds [ParamArray])
+Spine.CurveTimeline :: System.Void SetLinear(System.Int32 frame)
+Spine.CurveTimeline :: System.Void SetStepped(System.Int32 frame)
+Spine.CurveTimeline :: System.Void Shrink(System.Int32 bezierCount)
+Spine.CurveTimeline :: static const System.Int32 BEZIER = 2
+Spine.CurveTimeline :: static const System.Int32 BEZIER_SIZE = 18
+Spine.CurveTimeline :: static const System.Int32 LINEAR = 0
+Spine.CurveTimeline :: static const System.Int32 STEPPED = 1
+Spine.CurveTimeline :: virtual newslot System.Void SetBezier(System.Int32 bezier, System.Int32 frame, System.Int32 value, System.Single time1, System.Single value1, System.Single cx1, System.Single cy1, System.Single cx2, System.Single cy2, System.Single time2, System.Single value2)
+Spine.CurveTimeline abstract class : Spine.Timeline
+Spine.CurveTimeline1 :: System.Single GetAbsoluteValue(System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Single current, System.Single setup)
+Spine.CurveTimeline1 :: System.Single GetAbsoluteValue(System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Single current, System.Single setup, System.Single value)
+Spine.CurveTimeline1 :: System.Single GetCurveValue(System.Single time)
+Spine.CurveTimeline1 :: System.Single GetRelativeValue(System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Single current, System.Single setup)
+Spine.CurveTimeline1 :: System.Single GetScaleValue(System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Single current, System.Single setup)
+Spine.CurveTimeline1 :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.UInt64 propertyId)
+Spine.CurveTimeline1 :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single value)
+Spine.CurveTimeline1 :: property System.Int32 FrameEntries
+Spine.CurveTimeline1 :: static const System.Int32 ENTRIES = 2
+Spine.CurveTimeline1 :: virtual System.Int32 get_FrameEntries()
+Spine.CurveTimeline1 abstract class : Spine.CurveTimeline
+Spine.DeformTimeline :: Spine.VertexAttachment get_Attachment()
+Spine.DeformTimeline :: System.Single[][] get_Vertices()
+Spine.DeformTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 slotIndex, Spine.VertexAttachment attachment)
+Spine.DeformTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single[] vertices)
+Spine.DeformTimeline :: property Spine.VertexAttachment Attachment
+Spine.DeformTimeline :: property System.Int32 FrameCount
+Spine.DeformTimeline :: property System.Int32 SlotIndex
+Spine.DeformTimeline :: property System.Single[][] Vertices
+Spine.DeformTimeline :: virtual System.Int32 get_FrameCount()
+Spine.DeformTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.DeformTimeline :: virtual System.Void SetBezier(System.Int32 bezier, System.Int32 frame, System.Int32 value, System.Single time1, System.Single value1, System.Single cx1, System.Single cy1, System.Single cx2, System.Single cy2, System.Single time2, System.Single value2)
+Spine.DeformTimeline :: virtual newslot final System.Int32 get_SlotIndex()
+Spine.DeformTimeline class : Spine.CurveTimeline, Spine.ISlotTimeline
+Spine.DrawOrder :: Spine.ExposedList`1<Spine.Slot> get_AppliedPose()
+Spine.DrawOrder :: Spine.ExposedList`1<Spine.Slot> get_Pose()
+Spine.DrawOrder :: System.Void .ctor(Spine.ExposedList`1<Spine.Slot> setupPose)
+Spine.DrawOrder :: System.Void SetupPose()
+Spine.DrawOrder :: property Spine.ExposedList`1<Spine.Slot> AppliedPose
+Spine.DrawOrder :: property Spine.ExposedList`1<Spine.Slot> Pose
+Spine.DrawOrder class : System.Object
+Spine.DrawOrderFolderTimeline :: System.Int32[] get_Slots()
+Spine.DrawOrderFolderTimeline :: System.Int32[][] get_DrawOrders()
+Spine.DrawOrderFolderTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32[] slots, System.Int32 slotCount)
+Spine.DrawOrderFolderTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Int32[] drawOrder)
+Spine.DrawOrderFolderTimeline :: property System.Int32 FrameCount
+Spine.DrawOrderFolderTimeline :: property System.Int32[] Slots
+Spine.DrawOrderFolderTimeline :: property System.Int32[][] DrawOrders
+Spine.DrawOrderFolderTimeline :: virtual System.Int32 get_FrameCount()
+Spine.DrawOrderFolderTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.DrawOrderFolderTimeline class : Spine.Timeline
+Spine.DrawOrderTimeline :: System.Int32[][] get_DrawOrders()
+Spine.DrawOrderTimeline :: System.Void .ctor(System.Int32 frameCount)
+Spine.DrawOrderTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Int32[] drawOrder)
+Spine.DrawOrderTimeline :: property System.Int32 FrameCount
+Spine.DrawOrderTimeline :: property System.Int32[][] DrawOrders
+Spine.DrawOrderTimeline :: virtual System.Int32 get_FrameCount()
+Spine.DrawOrderTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.DrawOrderTimeline class : Spine.Timeline
+Spine.Event :: Spine.EventData get_Data()
+Spine.Event :: System.Int32 get_Int()
+Spine.Event :: System.Single get_Balance()
+Spine.Event :: System.Single get_Float()
+Spine.Event :: System.Single get_Time()
+Spine.Event :: System.Single get_Volume()
+Spine.Event :: System.String get_String()
+Spine.Event :: System.Void .ctor(System.Single time, Spine.EventData data)
+Spine.Event :: System.Void set_Balance(System.Single value)
+Spine.Event :: System.Void set_Float(System.Single value)
+Spine.Event :: System.Void set_Int(System.Int32 value)
+Spine.Event :: System.Void set_String(System.String value)
+Spine.Event :: System.Void set_Volume(System.Single value)
+Spine.Event :: property Spine.EventData Data
+Spine.Event :: property System.Int32 Int
+Spine.Event :: property System.Single Balance
+Spine.Event :: property System.Single Float
+Spine.Event :: property System.Single Time
+Spine.Event :: property System.Single Volume
+Spine.Event :: property System.String String
+Spine.Event :: virtual System.String ToString()
+Spine.Event class : System.Object
+Spine.EventData :: Spine.Event get_SetupPose()
+Spine.EventData :: System.String get_AudioPath()
+Spine.EventData :: System.String get_Name()
+Spine.EventData :: System.Void .ctor(System.String name)
+Spine.EventData :: System.Void set_AudioPath(System.String value)
+Spine.EventData :: property Spine.Event SetupPose
+Spine.EventData :: property System.String AudioPath
+Spine.EventData :: property System.String Name
+Spine.EventData :: virtual System.String ToString()
+Spine.EventData class : System.Object
+Spine.EventTimeline :: Spine.Event[] get_Events()
+Spine.EventTimeline :: System.Void .ctor(System.Int32 frameCount)
+Spine.EventTimeline :: System.Void SetFrame(System.Int32 frame, Spine.Event e)
+Spine.EventTimeline :: property Spine.Event[] Events
+Spine.EventTimeline :: property System.Int32 FrameCount
+Spine.EventTimeline :: virtual System.Int32 get_FrameCount()
+Spine.EventTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> firedEvents, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.EventTimeline class : Spine.Timeline
+Spine.ExposedList`1 :: Spine.ExposedList`1/Enumerator<T> GetEnumerator()
+Spine.ExposedList`1 :: Spine.ExposedList`1<T> EnsureSize(System.Int32 newSize)
+Spine.ExposedList`1 :: Spine.ExposedList`1<T> FindAll(System.Predicate`1<T> match)
+Spine.ExposedList`1 :: Spine.ExposedList`1<T> GetRange(System.Int32 index, System.Int32 count)
+Spine.ExposedList`1 :: Spine.ExposedList`1<T> Resize(System.Int32 newSize)
+Spine.ExposedList`1 :: Spine.ExposedList`1<TOutput> ConvertAll<TOutput>(System.Converter`2<T,TOutput> converter)
+Spine.ExposedList`1 :: System.Boolean Contains(T item)
+Spine.ExposedList`1 :: System.Boolean Exists(System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Boolean Remove(T item)
+Spine.ExposedList`1 :: System.Boolean TrueForAll(System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Int32 BinarySearch(System.Int32 index, System.Int32 count, T item, System.Collections.Generic.IComparer`1<T> comparer)
+Spine.ExposedList`1 :: System.Int32 BinarySearch(T item)
+Spine.ExposedList`1 :: System.Int32 BinarySearch(T item, System.Collections.Generic.IComparer`1<T> comparer)
+Spine.ExposedList`1 :: System.Int32 Count
+Spine.ExposedList`1 :: System.Int32 FindIndex(System.Int32 startIndex, System.Int32 count, System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Int32 FindIndex(System.Int32 startIndex, System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Int32 FindIndex(System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Int32 FindLastIndex(System.Int32 startIndex, System.Int32 count, System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Int32 FindLastIndex(System.Int32 startIndex, System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Int32 FindLastIndex(System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Int32 IndexOf(T item)
+Spine.ExposedList`1 :: System.Int32 IndexOf(T item, System.Int32 index)
+Spine.ExposedList`1 :: System.Int32 IndexOf(T item, System.Int32 index, System.Int32 count)
+Spine.ExposedList`1 :: System.Int32 LastIndexOf(T item)
+Spine.ExposedList`1 :: System.Int32 LastIndexOf(T item, System.Int32 index)
+Spine.ExposedList`1 :: System.Int32 LastIndexOf(T item, System.Int32 index, System.Int32 count)
+Spine.ExposedList`1 :: System.Int32 RemoveAll(System.Predicate`1<T> match)
+Spine.ExposedList`1 :: System.Int32 get_Capacity()
+Spine.ExposedList`1 :: System.Void .ctor()
+Spine.ExposedList`1 :: System.Void .ctor(System.Collections.Generic.IEnumerable`1<T> collection)
+Spine.ExposedList`1 :: System.Void .ctor(System.Int32 capacity)
+Spine.ExposedList`1 :: System.Void Add(T item)
+Spine.ExposedList`1 :: System.Void AddRange(Spine.ExposedList`1<T> list)
+Spine.ExposedList`1 :: System.Void AddRange(System.Collections.Generic.IEnumerable`1<T> collection)
+Spine.ExposedList`1 :: System.Void Clear(optional System.Boolean clearArray = True)
+Spine.ExposedList`1 :: System.Void CopyTo(System.Int32 index, T[] array, System.Int32 arrayIndex, System.Int32 count)
+Spine.ExposedList`1 :: System.Void CopyTo(T[] array)
+Spine.ExposedList`1 :: System.Void CopyTo(T[] array, System.Int32 arrayIndex)
+Spine.ExposedList`1 :: System.Void EnsureCapacity(System.Int32 min)
+Spine.ExposedList`1 :: System.Void ForEach(System.Action`1<T> action)
+Spine.ExposedList`1 :: System.Void GrowIfNeeded(System.Int32 addedCount)
+Spine.ExposedList`1 :: System.Void Insert(System.Int32 index, T item)
+Spine.ExposedList`1 :: System.Void InsertRange(System.Int32 index, System.Collections.Generic.IEnumerable`1<T> collection)
+Spine.ExposedList`1 :: System.Void RemoveAt(System.Int32 index)
+Spine.ExposedList`1 :: System.Void RemoveRange(System.Int32 index, System.Int32 count)
+Spine.ExposedList`1 :: System.Void Reverse()
+Spine.ExposedList`1 :: System.Void Reverse(System.Int32 index, System.Int32 count)
+Spine.ExposedList`1 :: System.Void Sort()
+Spine.ExposedList`1 :: System.Void Sort(System.Collections.Generic.IComparer`1<T> comparer)
+Spine.ExposedList`1 :: System.Void Sort(System.Comparison`1<T> comparison)
+Spine.ExposedList`1 :: System.Void Sort(System.Int32 index, System.Int32 count, System.Collections.Generic.IComparer`1<T> comparer)
+Spine.ExposedList`1 :: System.Void TrimExcess()
+Spine.ExposedList`1 :: System.Void set_Capacity(System.Int32 value)
+Spine.ExposedList`1 :: T Find(System.Predicate`1<T> match)
+Spine.ExposedList`1 :: T FindLast(System.Predicate`1<T> match)
+Spine.ExposedList`1 :: T Pop()
+Spine.ExposedList`1 :: T[] Items
+Spine.ExposedList`1 :: T[] ToArray()
+Spine.ExposedList`1 :: property System.Int32 Capacity
+Spine.ExposedList`1 class<T> : System.Collections.Generic.IEnumerable`1<T>, System.Collections.IEnumerable, System.Object
+Spine.ExposedList`1/Enumerator :: property T Current
+Spine.ExposedList`1/Enumerator :: virtual newslot final System.Boolean MoveNext()
+Spine.ExposedList`1/Enumerator :: virtual newslot final System.Void Dispose()
+Spine.ExposedList`1/Enumerator :: virtual newslot final T get_Current()
+Spine.ExposedList`1/Enumerator sealed struct<T> : System.Collections.Generic.IEnumerator`1<T>, System.Collections.IEnumerator, System.IDisposable, System.ValueType
+Spine.Format :: System.Int32 value__
+Spine.Format :: static const Spine.Format Alpha = 0
+Spine.Format :: static const Spine.Format Intensity = 1
+Spine.Format :: static const Spine.Format LuminanceAlpha = 2
+Spine.Format :: static const Spine.Format RGB565 = 3
+Spine.Format :: static const Spine.Format RGB888 = 5
+Spine.Format :: static const Spine.Format RGBA4444 = 4
+Spine.Format :: static const Spine.Format RGBA8888 = 6
+Spine.Format sealed enum : System.Enum
+Spine.HashSetExtensions :: static System.Boolean AddAll<T>(System.Collections.Generic.HashSet`1<T> set, T[] addSet) [Extension]
+Spine.HashSetExtensions abstract sealed class : System.Object [Extension]
+Spine.IBoneTimeline :: abstract virtual newslot System.Int32 get_BoneIndex()
+Spine.IBoneTimeline :: property System.Int32 BoneIndex
+Spine.IBoneTimeline abstract interface
+Spine.IConstraint :: abstract virtual newslot Spine.IConstraint Copy(Spine.Skeleton skeleton)
+Spine.IConstraint :: abstract virtual newslot Spine.IConstraintData get_IData()
+Spine.IConstraint :: abstract virtual newslot System.Boolean get_IsSourceActive()
+Spine.IConstraint :: abstract virtual newslot System.Void Sort(Spine.Skeleton skeleton)
+Spine.IConstraint :: abstract virtual newslot System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.IConstraint :: property Spine.IConstraintData IData
+Spine.IConstraint :: property System.Boolean IsSourceActive
+Spine.IConstraint abstract interface : Spine.IPosed, Spine.IPosedActive
+Spine.IConstraintData :: abstract virtual newslot Spine.IConstraint Create(Spine.Skeleton skeleton)
+Spine.IConstraintData :: abstract virtual newslot System.String get_Name()
+Spine.IConstraintData :: property System.String Name
+Spine.IConstraintData abstract interface : Spine.IPosedData
+Spine.IConstraintTimeline :: abstract virtual newslot System.Int32 get_ConstraintIndex()
+Spine.IConstraintTimeline :: property System.Int32 ConstraintIndex
+Spine.IConstraintTimeline abstract interface
+Spine.IHasSequence :: abstract virtual newslot Spine.Color32F GetColor()
+Spine.IHasSequence :: abstract virtual newslot Spine.Sequence get_Sequence()
+Spine.IHasSequence :: abstract virtual newslot System.String get_Path()
+Spine.IHasSequence :: abstract virtual newslot System.Void SetColor(Spine.Color32F color)
+Spine.IHasSequence :: abstract virtual newslot System.Void SetColor(System.Single r, System.Single g, System.Single b, System.Single a)
+Spine.IHasSequence :: abstract virtual newslot System.Void UpdateSequence()
+Spine.IHasSequence :: abstract virtual newslot System.Void set_Path(System.String value)
+Spine.IHasSequence :: property Spine.Sequence Sequence
+Spine.IHasSequence :: property System.String Path
+Spine.IHasSequence abstract interface
+Spine.IPose`1 :: abstract virtual newslot System.Void Set(P pose)
+Spine.IPose`1 abstract interface<P>
+Spine.IPosed :: abstract virtual newslot System.Void SetupPose()
+Spine.IPosed abstract interface
+Spine.IPosedActive :: abstract virtual newslot System.Boolean get_Active()
+Spine.IPosedActive :: abstract virtual newslot System.Void set_Active(System.Boolean value)
+Spine.IPosedActive :: property System.Boolean Active
+Spine.IPosedActive abstract interface
+Spine.IPosedData :: abstract virtual newslot System.Boolean get_SkinRequired()
+Spine.IPosedData :: property System.Boolean SkinRequired
+Spine.IPosedData abstract interface
+Spine.ISlotTimeline :: abstract virtual newslot System.Int32 get_SlotIndex()
+Spine.ISlotTimeline :: property System.Int32 SlotIndex
+Spine.ISlotTimeline abstract interface
+Spine.IUpdate :: abstract virtual newslot System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.IUpdate abstract interface
+Spine.IkConstraint :: Spine.Bone get_Target()
+Spine.IkConstraint :: Spine.ExposedList`1<Spine.BonePose> get_Bones()
+Spine.IkConstraint :: System.Void .ctor(Spine.IkConstraintData data, Spine.Skeleton skeleton)
+Spine.IkConstraint :: System.Void set_Target(Spine.Bone value)
+Spine.IkConstraint :: property Spine.Bone Target
+Spine.IkConstraint :: property Spine.ExposedList`1<Spine.BonePose> Bones
+Spine.IkConstraint :: property System.Boolean IsSourceActive
+Spine.IkConstraint :: static System.Void Apply(Spine.Skeleton skeleton, Spine.BonePose bone, System.Single targetX, System.Single targetY, System.Boolean compress, System.Boolean stretch, Spine.ScaleYMode scaleY, System.Single mix)
+Spine.IkConstraint :: static System.Void Apply(Spine.Skeleton skeleton, Spine.BonePose parent, Spine.BonePose child, System.Single targetX, System.Single targetY, System.Int32 bendDir, System.Boolean stretch, Spine.ScaleYMode scaleY, System.Single softness, System.Single mix)
+Spine.IkConstraint :: virtual Spine.IConstraint Copy(Spine.Skeleton skeleton)
+Spine.IkConstraint :: virtual System.Boolean get_IsSourceActive()
+Spine.IkConstraint :: virtual System.Void Sort(Spine.Skeleton skeleton)
+Spine.IkConstraint :: virtual System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.IkConstraint class : Spine.Constraint`3<Spine.IkConstraint,Spine.IkConstraintData,Spine.IkConstraintPose>
+Spine.IkConstraintData :: Spine.BoneData get_Target()
+Spine.IkConstraintData :: Spine.ExposedList`1<Spine.BoneData> get_Bones()
+Spine.IkConstraintData :: Spine.ScaleYMode get_ScaleY()
+Spine.IkConstraintData :: System.Void .ctor(System.String name)
+Spine.IkConstraintData :: System.Void set_ScaleY(Spine.ScaleYMode value)
+Spine.IkConstraintData :: System.Void set_Target(Spine.BoneData value)
+Spine.IkConstraintData :: property Spine.BoneData Target
+Spine.IkConstraintData :: property Spine.ExposedList`1<Spine.BoneData> Bones
+Spine.IkConstraintData :: property Spine.ScaleYMode ScaleY
+Spine.IkConstraintData :: virtual Spine.IConstraint Create(Spine.Skeleton skeleton)
+Spine.IkConstraintData class : Spine.ConstraintData`2<Spine.IkConstraint,Spine.IkConstraintPose>
+Spine.IkConstraintPose :: System.Boolean get_Compress()
+Spine.IkConstraintPose :: System.Boolean get_Stretch()
+Spine.IkConstraintPose :: System.Int32 get_BendDirection()
+Spine.IkConstraintPose :: System.Single get_Mix()
+Spine.IkConstraintPose :: System.Single get_Softness()
+Spine.IkConstraintPose :: System.Void .ctor()
+Spine.IkConstraintPose :: System.Void set_BendDirection(System.Int32 value)
+Spine.IkConstraintPose :: System.Void set_Compress(System.Boolean value)
+Spine.IkConstraintPose :: System.Void set_Mix(System.Single value)
+Spine.IkConstraintPose :: System.Void set_Softness(System.Single value)
+Spine.IkConstraintPose :: System.Void set_Stretch(System.Boolean value)
+Spine.IkConstraintPose :: property System.Boolean Compress
+Spine.IkConstraintPose :: property System.Boolean Stretch
+Spine.IkConstraintPose :: property System.Int32 BendDirection
+Spine.IkConstraintPose :: property System.Single Mix
+Spine.IkConstraintPose :: property System.Single Softness
+Spine.IkConstraintPose :: virtual newslot final System.Void Set(Spine.IkConstraintPose pose)
+Spine.IkConstraintPose class : Spine.IPose`1<Spine.IkConstraintPose>, System.Object
+Spine.IkConstraintTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.IkConstraintTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single mix, System.Single softness, System.Int32 bendDirection, System.Boolean compress, System.Boolean stretch)
+Spine.IkConstraintTimeline :: property System.Int32 ConstraintIndex
+Spine.IkConstraintTimeline :: property System.Int32 FrameEntries
+Spine.IkConstraintTimeline :: static const System.Int32 ENTRIES = 6
+Spine.IkConstraintTimeline :: virtual System.Int32 get_FrameEntries()
+Spine.IkConstraintTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.IkConstraintTimeline :: virtual newslot final System.Int32 get_ConstraintIndex()
+Spine.IkConstraintTimeline class : Spine.CurveTimeline, Spine.IConstraintTimeline
+Spine.Inherit :: System.Int32 value__
+Spine.Inherit :: static const Spine.Inherit NoRotationOrReflection = 2
+Spine.Inherit :: static const Spine.Inherit NoScale = 3
+Spine.Inherit :: static const Spine.Inherit NoScaleOrReflection = 4
+Spine.Inherit :: static const Spine.Inherit Normal = 0
+Spine.Inherit :: static const Spine.Inherit OnlyTranslation = 1
+Spine.Inherit sealed enum : System.Enum
+Spine.InheritEnum :: System.Void .ctor()
+Spine.InheritEnum :: static readonly Spine.Inherit[] Values
+Spine.InheritEnum class : System.Object
+Spine.InheritTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 boneIndex)
+Spine.InheritTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, Spine.Inherit inherit)
+Spine.InheritTimeline :: property System.Int32 BoneIndex
+Spine.InheritTimeline :: property System.Int32 FrameEntries
+Spine.InheritTimeline :: static const System.Int32 ENTRIES = 2
+Spine.InheritTimeline :: virtual System.Int32 get_FrameEntries()
+Spine.InheritTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.InheritTimeline :: virtual newslot final System.Int32 get_BoneIndex()
+Spine.InheritTimeline class : Spine.IBoneTimeline, Spine.Timeline
+Spine.Interpolation :: System.Single Apply(System.Single start, System.Single end, System.Single a)
+Spine.Interpolation :: abstract virtual newslot System.Single Apply(System.Single a)
+Spine.Interpolation :: protected System.Void .ctor()
+Spine.Interpolation :: static readonly Spine.Interpolation Circle
+Spine.Interpolation :: static readonly Spine.Interpolation CircleIn
+Spine.Interpolation :: static readonly Spine.Interpolation CircleOut
+Spine.Interpolation :: static readonly Spine.Interpolation Fade
+Spine.Interpolation :: static readonly Spine.Interpolation Linear
+Spine.Interpolation :: static readonly Spine.Interpolation Pow2InInverse
+Spine.Interpolation :: static readonly Spine.Interpolation Pow2OutInverse
+Spine.Interpolation :: static readonly Spine.Interpolation Pow3InInverse
+Spine.Interpolation :: static readonly Spine.Interpolation Pow3OutInverse
+Spine.Interpolation :: static readonly Spine.Interpolation Sine
+Spine.Interpolation :: static readonly Spine.Interpolation SineIn
+Spine.Interpolation :: static readonly Spine.Interpolation SineOut
+Spine.Interpolation :: static readonly Spine.Interpolation Smooth
+Spine.Interpolation :: static readonly Spine.Interpolation Smooth2
+Spine.Interpolation :: static readonly Spine.Interpolation Smoother
+Spine.Interpolation :: static readonly Spine.Interpolation/BounceInInterpolation BounceIn
+Spine.Interpolation :: static readonly Spine.Interpolation/BounceInterpolation Bounce
+Spine.Interpolation :: static readonly Spine.Interpolation/BounceOutInterpolation BounceOut
+Spine.Interpolation :: static readonly Spine.Interpolation/ElasticInInterpolation ElasticIn
+Spine.Interpolation :: static readonly Spine.Interpolation/ElasticInterpolation Elastic
+Spine.Interpolation :: static readonly Spine.Interpolation/ElasticOutInterpolation ElasticOut
+Spine.Interpolation :: static readonly Spine.Interpolation/ExpInInterpolation Exp10In
+Spine.Interpolation :: static readonly Spine.Interpolation/ExpInInterpolation Exp5In
+Spine.Interpolation :: static readonly Spine.Interpolation/ExpInterpolation Exp10
+Spine.Interpolation :: static readonly Spine.Interpolation/ExpInterpolation Exp5
+Spine.Interpolation :: static readonly Spine.Interpolation/ExpOutInterpolation Exp10Out
+Spine.Interpolation :: static readonly Spine.Interpolation/ExpOutInterpolation Exp5Out
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInInterpolation Pow2In
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInInterpolation Pow3In
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInInterpolation Pow4In
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInInterpolation Pow5In
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInInterpolation SlowFast
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInterpolation Pow2
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInterpolation Pow3
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInterpolation Pow4
+Spine.Interpolation :: static readonly Spine.Interpolation/PowInterpolation Pow5
+Spine.Interpolation :: static readonly Spine.Interpolation/PowOutInterpolation FastSlow
+Spine.Interpolation :: static readonly Spine.Interpolation/PowOutInterpolation Pow2Out
+Spine.Interpolation :: static readonly Spine.Interpolation/PowOutInterpolation Pow3Out
+Spine.Interpolation :: static readonly Spine.Interpolation/PowOutInterpolation Pow4Out
+Spine.Interpolation :: static readonly Spine.Interpolation/PowOutInterpolation Pow5Out
+Spine.Interpolation :: static readonly Spine.Interpolation/SwingInInterpolation SwingIn
+Spine.Interpolation :: static readonly Spine.Interpolation/SwingInterpolation Swing
+Spine.Interpolation :: static readonly Spine.Interpolation/SwingOutInterpolation SwingOut
+Spine.Interpolation abstract class : System.Object
+Spine.Interpolation/BounceInInterpolation :: System.Void .ctor(System.Int32 bounces)
+Spine.Interpolation/BounceInInterpolation :: System.Void .ctor(System.Single[] widths, System.Single[] heights)
+Spine.Interpolation/BounceInInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/BounceInInterpolation class : Spine.Interpolation/BounceOutInterpolation
+Spine.Interpolation/BounceInterpolation :: System.Void .ctor(System.Int32 bounces)
+Spine.Interpolation/BounceInterpolation :: System.Void .ctor(System.Single[] widths, System.Single[] heights)
+Spine.Interpolation/BounceInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/BounceInterpolation class : Spine.Interpolation/BounceOutInterpolation
+Spine.Interpolation/BounceOutInterpolation :: System.Void .ctor(System.Int32 bounces)
+Spine.Interpolation/BounceOutInterpolation :: System.Void .ctor(System.Single[] widths, System.Single[] heights)
+Spine.Interpolation/BounceOutInterpolation :: protected readonly System.Single[] heights
+Spine.Interpolation/BounceOutInterpolation :: protected readonly System.Single[] widths
+Spine.Interpolation/BounceOutInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/BounceOutInterpolation class : Spine.Interpolation
+Spine.Interpolation/ElasticInInterpolation :: System.Void .ctor(System.Single value, System.Single power, System.Int32 bounces, System.Single scale)
+Spine.Interpolation/ElasticInInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/ElasticInInterpolation class : Spine.Interpolation/ElasticInterpolation
+Spine.Interpolation/ElasticInterpolation :: System.Void .ctor(System.Single value, System.Single power, System.Int32 bounces, System.Single scale)
+Spine.Interpolation/ElasticInterpolation :: protected readonly System.Single bounces
+Spine.Interpolation/ElasticInterpolation :: protected readonly System.Single power
+Spine.Interpolation/ElasticInterpolation :: protected readonly System.Single scale
+Spine.Interpolation/ElasticInterpolation :: protected readonly System.Single value
+Spine.Interpolation/ElasticInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/ElasticInterpolation class : Spine.Interpolation
+Spine.Interpolation/ElasticOutInterpolation :: System.Void .ctor(System.Single value, System.Single power, System.Int32 bounces, System.Single scale)
+Spine.Interpolation/ElasticOutInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/ElasticOutInterpolation class : Spine.Interpolation/ElasticInterpolation
+Spine.Interpolation/ExpInInterpolation :: System.Void .ctor(System.Single value, System.Single power)
+Spine.Interpolation/ExpInInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/ExpInInterpolation class : Spine.Interpolation/ExpInterpolation
+Spine.Interpolation/ExpInterpolation :: System.Void .ctor(System.Single value, System.Single power)
+Spine.Interpolation/ExpInterpolation :: protected readonly System.Single min
+Spine.Interpolation/ExpInterpolation :: protected readonly System.Single power
+Spine.Interpolation/ExpInterpolation :: protected readonly System.Single scale
+Spine.Interpolation/ExpInterpolation :: protected readonly System.Single value
+Spine.Interpolation/ExpInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/ExpInterpolation class : Spine.Interpolation
+Spine.Interpolation/ExpOutInterpolation :: System.Void .ctor(System.Single value, System.Single power)
+Spine.Interpolation/ExpOutInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/ExpOutInterpolation class : Spine.Interpolation/ExpInterpolation
+Spine.Interpolation/PowInInterpolation :: System.Void .ctor(System.Int32 power)
+Spine.Interpolation/PowInInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/PowInInterpolation class : Spine.Interpolation/PowInterpolation
+Spine.Interpolation/PowInterpolation :: System.Void .ctor(System.Int32 power)
+Spine.Interpolation/PowInterpolation :: protected readonly System.Int32 power
+Spine.Interpolation/PowInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/PowInterpolation class : Spine.Interpolation
+Spine.Interpolation/PowOutInterpolation :: System.Void .ctor(System.Int32 power)
+Spine.Interpolation/PowOutInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/PowOutInterpolation class : Spine.Interpolation/PowInterpolation
+Spine.Interpolation/SwingInInterpolation :: System.Void .ctor(System.Single scale)
+Spine.Interpolation/SwingInInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/SwingInInterpolation class : Spine.Interpolation
+Spine.Interpolation/SwingInterpolation :: System.Void .ctor(System.Single scale)
+Spine.Interpolation/SwingInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/SwingInterpolation class : Spine.Interpolation
+Spine.Interpolation/SwingOutInterpolation :: System.Void .ctor(System.Single scale)
+Spine.Interpolation/SwingOutInterpolation :: virtual System.Single Apply(System.Single a)
+Spine.Interpolation/SwingOutInterpolation class : Spine.Interpolation
+Spine.Json :: static System.Object Deserialize(System.IO.TextReader text)
+Spine.Json abstract sealed class : System.Object
+Spine.MathUtils :: static System.Single Atan2(System.Single y, System.Single x)
+Spine.MathUtils :: static System.Single Atan2Deg(System.Single y, System.Single x)
+Spine.MathUtils :: static System.Single Cbrt(System.Single x)
+Spine.MathUtils :: static System.Single Clamp(System.Single value, System.Single min, System.Single max)
+Spine.MathUtils :: static System.Single Clamp01(System.Single value)
+Spine.MathUtils :: static System.Single Cos(System.Single radians)
+Spine.MathUtils :: static System.Single CosDeg(System.Single degrees)
+Spine.MathUtils :: static System.Single RandomTriangle(System.Single min, System.Single max)
+Spine.MathUtils :: static System.Single RandomTriangle(System.Single min, System.Single max, System.Single mode)
+Spine.MathUtils :: static System.Single Sin(System.Single radians)
+Spine.MathUtils :: static System.Single SinDeg(System.Single degrees)
+Spine.MathUtils :: static const System.Single DegRad = 0.017453292
+Spine.MathUtils :: static const System.Single DegreesToRadians = 0.017453292
+Spine.MathUtils :: static const System.Single Epsilon = 1E-05
+Spine.MathUtils :: static const System.Single EpsilonSq = 9.9999994E-11
+Spine.MathUtils :: static const System.Single FloatRoundingError = 1E-06
+Spine.MathUtils :: static const System.Single HalfPi = 1.5707964
+Spine.MathUtils :: static const System.Single InvPI2 = 0.15915494
+Spine.MathUtils :: static const System.Single PI = 3.1415927
+Spine.MathUtils :: static const System.Single PI2 = 6.2831855
+Spine.MathUtils :: static const System.Single RadDeg = 57.295776
+Spine.MathUtils :: static const System.Single RadiansToDegrees = 57.295776
+Spine.MathUtils abstract sealed class : System.Object
+Spine.MeshAttachment :: Spine.MeshAttachment NewLinkedMesh()
+Spine.MeshAttachment :: Spine.MeshAttachment get_SourceMesh()
+Spine.MeshAttachment :: System.Int32 get_HullLength()
+Spine.MeshAttachment :: System.Int32[] get_Edges()
+Spine.MeshAttachment :: System.Int32[] get_Triangles()
+Spine.MeshAttachment :: System.Single get_Height()
+Spine.MeshAttachment :: System.Single get_Width()
+Spine.MeshAttachment :: System.Single[] get_RegionUVs()
+Spine.MeshAttachment :: System.Void .ctor(System.String name, Spine.Sequence sequence)
+Spine.MeshAttachment :: System.Void set_Edges(System.Int32[] value)
+Spine.MeshAttachment :: System.Void set_Height(System.Single value)
+Spine.MeshAttachment :: System.Void set_HullLength(System.Int32 value)
+Spine.MeshAttachment :: System.Void set_RegionUVs(System.Single[] value)
+Spine.MeshAttachment :: System.Void set_SourceMesh(Spine.MeshAttachment value)
+Spine.MeshAttachment :: System.Void set_Triangles(System.Int32[] value)
+Spine.MeshAttachment :: System.Void set_Width(System.Single value)
+Spine.MeshAttachment :: property Spine.MeshAttachment SourceMesh
+Spine.MeshAttachment :: property Spine.Sequence Sequence
+Spine.MeshAttachment :: property System.Int32 HullLength
+Spine.MeshAttachment :: property System.Int32[] Edges
+Spine.MeshAttachment :: property System.Int32[] Triangles
+Spine.MeshAttachment :: property System.Single Height
+Spine.MeshAttachment :: property System.Single Width
+Spine.MeshAttachment :: property System.Single[] RegionUVs
+Spine.MeshAttachment :: property System.String Path
+Spine.MeshAttachment :: protected Spine.Color32F color
+Spine.MeshAttachment :: protected System.Void .ctor(Spine.MeshAttachment other)
+Spine.MeshAttachment :: virtual Spine.Attachment Copy()
+Spine.MeshAttachment :: virtual newslot final Spine.Color32F GetColor()
+Spine.MeshAttachment :: virtual newslot final Spine.Sequence get_Sequence()
+Spine.MeshAttachment :: virtual newslot final System.String get_Path()
+Spine.MeshAttachment :: virtual newslot final System.Void SetColor(Spine.Color32F color)
+Spine.MeshAttachment :: virtual newslot final System.Void SetColor(System.Single r, System.Single g, System.Single b, System.Single a)
+Spine.MeshAttachment :: virtual newslot final System.Void UpdateSequence()
+Spine.MeshAttachment :: virtual newslot final System.Void set_Path(System.String value)
+Spine.MeshAttachment class : Spine.IHasSequence, Spine.VertexAttachment
+Spine.MixFrom :: System.Int32 value__
+Spine.MixFrom :: static const Spine.MixFrom Current = 0
+Spine.MixFrom :: static const Spine.MixFrom First = 2
+Spine.MixFrom :: static const Spine.MixFrom Setup = 1
+Spine.MixFrom sealed enum : System.Enum
+Spine.PathAttachment :: System.Boolean get_Closed()
+Spine.PathAttachment :: System.Boolean get_ConstantSpeed()
+Spine.PathAttachment :: System.Single[] get_Lengths()
+Spine.PathAttachment :: System.Void .ctor(System.String name)
+Spine.PathAttachment :: System.Void set_Closed(System.Boolean value)
+Spine.PathAttachment :: System.Void set_ConstantSpeed(System.Boolean value)
+Spine.PathAttachment :: System.Void set_Lengths(System.Single[] value)
+Spine.PathAttachment :: property System.Boolean Closed
+Spine.PathAttachment :: property System.Boolean ConstantSpeed
+Spine.PathAttachment :: property System.Single[] Lengths
+Spine.PathAttachment :: protected System.Void .ctor(Spine.PathAttachment other)
+Spine.PathAttachment :: virtual Spine.Attachment Copy()
+Spine.PathAttachment class : Spine.VertexAttachment
+Spine.PathConstraint :: Spine.ExposedList`1<Spine.BonePose> get_Bones()
+Spine.PathConstraint :: Spine.Slot get_Slot()
+Spine.PathConstraint :: System.Void .ctor(Spine.PathConstraintData data, Spine.Skeleton skeleton)
+Spine.PathConstraint :: System.Void set_Slot(Spine.Slot value)
+Spine.PathConstraint :: property Spine.ExposedList`1<Spine.BonePose> Bones
+Spine.PathConstraint :: property Spine.Slot Slot
+Spine.PathConstraint :: property System.Boolean IsSourceActive
+Spine.PathConstraint :: static System.Void ArraysFill(System.Single[] a, System.Int32 fromIndex, System.Int32 toIndex, System.Single val)
+Spine.PathConstraint :: virtual Spine.IConstraint Copy(Spine.Skeleton skeleton)
+Spine.PathConstraint :: virtual System.Boolean get_IsSourceActive()
+Spine.PathConstraint :: virtual System.Void Sort(Spine.Skeleton skeleton)
+Spine.PathConstraint :: virtual System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.PathConstraint class : Spine.Constraint`3<Spine.PathConstraint,Spine.PathConstraintData,Spine.PathConstraintPose>
+Spine.PathConstraintData :: Spine.ExposedList`1<Spine.BoneData> get_Bones()
+Spine.PathConstraintData :: Spine.PositionMode get_PositionMode()
+Spine.PathConstraintData :: Spine.RotateMode get_RotateMode()
+Spine.PathConstraintData :: Spine.SlotData get_Slot()
+Spine.PathConstraintData :: Spine.SpacingMode get_SpacingMode()
+Spine.PathConstraintData :: System.Single get_OffsetRotation()
+Spine.PathConstraintData :: System.Void .ctor(System.String name)
+Spine.PathConstraintData :: System.Void set_OffsetRotation(System.Single value)
+Spine.PathConstraintData :: System.Void set_PositionMode(Spine.PositionMode value)
+Spine.PathConstraintData :: System.Void set_RotateMode(Spine.RotateMode value)
+Spine.PathConstraintData :: System.Void set_Slot(Spine.SlotData value)
+Spine.PathConstraintData :: System.Void set_SpacingMode(Spine.SpacingMode value)
+Spine.PathConstraintData :: property Spine.ExposedList`1<Spine.BoneData> Bones
+Spine.PathConstraintData :: property Spine.PositionMode PositionMode
+Spine.PathConstraintData :: property Spine.RotateMode RotateMode
+Spine.PathConstraintData :: property Spine.SlotData Slot
+Spine.PathConstraintData :: property Spine.SpacingMode SpacingMode
+Spine.PathConstraintData :: property System.Single OffsetRotation
+Spine.PathConstraintData :: virtual Spine.IConstraint Create(Spine.Skeleton skeleton)
+Spine.PathConstraintData class : Spine.ConstraintData`2<Spine.PathConstraint,Spine.PathConstraintPose>
+Spine.PathConstraintMixTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PathConstraintMixTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single mixRotate, System.Single mixX, System.Single mixY)
+Spine.PathConstraintMixTimeline :: property System.Int32 ConstraintIndex
+Spine.PathConstraintMixTimeline :: property System.Int32 FrameEntries
+Spine.PathConstraintMixTimeline :: static const System.Int32 ENTRIES = 4
+Spine.PathConstraintMixTimeline :: virtual System.Int32 get_FrameEntries()
+Spine.PathConstraintMixTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.PathConstraintMixTimeline :: virtual newslot final System.Int32 get_ConstraintIndex()
+Spine.PathConstraintMixTimeline class : Spine.CurveTimeline, Spine.IConstraintTimeline
+Spine.PathConstraintPose :: System.Single get_MixRotate()
+Spine.PathConstraintPose :: System.Single get_MixX()
+Spine.PathConstraintPose :: System.Single get_MixY()
+Spine.PathConstraintPose :: System.Single get_Position()
+Spine.PathConstraintPose :: System.Single get_Spacing()
+Spine.PathConstraintPose :: System.Void .ctor()
+Spine.PathConstraintPose :: System.Void set_MixRotate(System.Single value)
+Spine.PathConstraintPose :: System.Void set_MixX(System.Single value)
+Spine.PathConstraintPose :: System.Void set_MixY(System.Single value)
+Spine.PathConstraintPose :: System.Void set_Position(System.Single value)
+Spine.PathConstraintPose :: System.Void set_Spacing(System.Single value)
+Spine.PathConstraintPose :: property System.Single MixRotate
+Spine.PathConstraintPose :: property System.Single MixX
+Spine.PathConstraintPose :: property System.Single MixY
+Spine.PathConstraintPose :: property System.Single Position
+Spine.PathConstraintPose :: property System.Single Spacing
+Spine.PathConstraintPose :: virtual newslot final System.Void Set(Spine.PathConstraintPose pose)
+Spine.PathConstraintPose class : Spine.IPose`1<Spine.PathConstraintPose>, System.Object
+Spine.PathConstraintPositionTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PathConstraintPositionTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.PathConstraintPositionTimeline class : Spine.ConstraintTimeline1
+Spine.PathConstraintSpacingTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PathConstraintSpacingTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.PathConstraintSpacingTimeline class : Spine.ConstraintTimeline1
+Spine.Physics :: System.Int32 value__
+Spine.Physics :: static const Spine.Physics None = 0
+Spine.Physics :: static const Spine.Physics Pose = 3
+Spine.Physics :: static const Spine.Physics Reset = 1
+Spine.Physics :: static const Spine.Physics Update = 2
+Spine.Physics sealed enum : System.Enum
+Spine.PhysicsConstraint :: Spine.BonePose get_Bone()
+Spine.PhysicsConstraint :: System.Void .ctor(Spine.PhysicsConstraintData data, Spine.Skeleton skeleton)
+Spine.PhysicsConstraint :: System.Void Reset(Spine.Skeleton skeleton)
+Spine.PhysicsConstraint :: System.Void Rotate(System.Single x, System.Single y, System.Single degrees)
+Spine.PhysicsConstraint :: System.Void Translate(System.Single x, System.Single y)
+Spine.PhysicsConstraint :: System.Void set_Bone(Spine.BonePose value)
+Spine.PhysicsConstraint :: property Spine.BonePose Bone
+Spine.PhysicsConstraint :: property System.Boolean IsSourceActive
+Spine.PhysicsConstraint :: virtual Spine.IConstraint Copy(Spine.Skeleton skeleton)
+Spine.PhysicsConstraint :: virtual System.Boolean get_IsSourceActive()
+Spine.PhysicsConstraint :: virtual System.Void Sort(Spine.Skeleton skeleton)
+Spine.PhysicsConstraint :: virtual System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.PhysicsConstraint class : Spine.Constraint`3<Spine.PhysicsConstraint,Spine.PhysicsConstraintData,Spine.PhysicsConstraintPose>
+Spine.PhysicsConstraintDampingTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PhysicsConstraintDampingTimeline :: protected virtual System.Boolean Global(Spine.PhysicsConstraintData constraint)
+Spine.PhysicsConstraintDampingTimeline :: protected virtual System.Single Get(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintDampingTimeline :: protected virtual System.Void Set(Spine.PhysicsConstraintPose pose, System.Single value)
+Spine.PhysicsConstraintDampingTimeline class : Spine.PhysicsConstraintTimeline
+Spine.PhysicsConstraintData :: Spine.BoneData get_Bone()
+Spine.PhysicsConstraintData :: Spine.ScaleYMode get_ScaleYMode()
+Spine.PhysicsConstraintData :: System.Boolean get_DampingGlobal()
+Spine.PhysicsConstraintData :: System.Boolean get_GravityGlobal()
+Spine.PhysicsConstraintData :: System.Boolean get_InertiaGlobal()
+Spine.PhysicsConstraintData :: System.Boolean get_MassGlobal()
+Spine.PhysicsConstraintData :: System.Boolean get_MixGlobal()
+Spine.PhysicsConstraintData :: System.Boolean get_StrengthGlobal()
+Spine.PhysicsConstraintData :: System.Boolean get_WindGlobal()
+Spine.PhysicsConstraintData :: System.Single get_Limit()
+Spine.PhysicsConstraintData :: System.Single get_Rotate()
+Spine.PhysicsConstraintData :: System.Single get_ScaleX()
+Spine.PhysicsConstraintData :: System.Single get_ShearX()
+Spine.PhysicsConstraintData :: System.Single get_Step()
+Spine.PhysicsConstraintData :: System.Single get_X()
+Spine.PhysicsConstraintData :: System.Single get_Y()
+Spine.PhysicsConstraintData :: System.Void .ctor(System.String name)
+Spine.PhysicsConstraintData :: System.Void set_DampingGlobal(System.Boolean value)
+Spine.PhysicsConstraintData :: System.Void set_GravityGlobal(System.Boolean value)
+Spine.PhysicsConstraintData :: System.Void set_InertiaGlobal(System.Boolean value)
+Spine.PhysicsConstraintData :: System.Void set_Limit(System.Single value)
+Spine.PhysicsConstraintData :: System.Void set_MassGlobal(System.Boolean value)
+Spine.PhysicsConstraintData :: System.Void set_MixGlobal(System.Boolean value)
+Spine.PhysicsConstraintData :: System.Void set_Rotate(System.Single value)
+Spine.PhysicsConstraintData :: System.Void set_ScaleX(System.Single value)
+Spine.PhysicsConstraintData :: System.Void set_ScaleYMode(Spine.ScaleYMode value)
+Spine.PhysicsConstraintData :: System.Void set_ShearX(System.Single value)
+Spine.PhysicsConstraintData :: System.Void set_Step(System.Single value)
+Spine.PhysicsConstraintData :: System.Void set_StrengthGlobal(System.Boolean value)
+Spine.PhysicsConstraintData :: System.Void set_WindGlobal(System.Boolean value)
+Spine.PhysicsConstraintData :: System.Void set_X(System.Single value)
+Spine.PhysicsConstraintData :: System.Void set_Y(System.Single value)
+Spine.PhysicsConstraintData :: property Spine.BoneData Bone
+Spine.PhysicsConstraintData :: property Spine.ScaleYMode ScaleYMode
+Spine.PhysicsConstraintData :: property System.Boolean DampingGlobal
+Spine.PhysicsConstraintData :: property System.Boolean GravityGlobal
+Spine.PhysicsConstraintData :: property System.Boolean InertiaGlobal
+Spine.PhysicsConstraintData :: property System.Boolean MassGlobal
+Spine.PhysicsConstraintData :: property System.Boolean MixGlobal
+Spine.PhysicsConstraintData :: property System.Boolean StrengthGlobal
+Spine.PhysicsConstraintData :: property System.Boolean WindGlobal
+Spine.PhysicsConstraintData :: property System.Single Limit
+Spine.PhysicsConstraintData :: property System.Single Rotate
+Spine.PhysicsConstraintData :: property System.Single ScaleX
+Spine.PhysicsConstraintData :: property System.Single ShearX
+Spine.PhysicsConstraintData :: property System.Single Step
+Spine.PhysicsConstraintData :: property System.Single X
+Spine.PhysicsConstraintData :: property System.Single Y
+Spine.PhysicsConstraintData :: virtual Spine.IConstraint Create(Spine.Skeleton skeleton)
+Spine.PhysicsConstraintData class : Spine.ConstraintData`2<Spine.PhysicsConstraint,Spine.PhysicsConstraintPose>
+Spine.PhysicsConstraintGravityTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PhysicsConstraintGravityTimeline :: protected virtual System.Boolean Global(Spine.PhysicsConstraintData constraint)
+Spine.PhysicsConstraintGravityTimeline :: protected virtual System.Single Get(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintGravityTimeline :: protected virtual System.Void Set(Spine.PhysicsConstraintPose pose, System.Single value)
+Spine.PhysicsConstraintGravityTimeline class : Spine.PhysicsConstraintTimeline
+Spine.PhysicsConstraintInertiaTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PhysicsConstraintInertiaTimeline :: protected virtual System.Boolean Global(Spine.PhysicsConstraintData constraint)
+Spine.PhysicsConstraintInertiaTimeline :: protected virtual System.Single Get(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintInertiaTimeline :: protected virtual System.Void Set(Spine.PhysicsConstraintPose pose, System.Single value)
+Spine.PhysicsConstraintInertiaTimeline class : Spine.PhysicsConstraintTimeline
+Spine.PhysicsConstraintMassTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PhysicsConstraintMassTimeline :: protected virtual System.Boolean Global(Spine.PhysicsConstraintData constraint)
+Spine.PhysicsConstraintMassTimeline :: protected virtual System.Single Get(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintMassTimeline :: protected virtual System.Void Set(Spine.PhysicsConstraintPose pose, System.Single value)
+Spine.PhysicsConstraintMassTimeline class : Spine.PhysicsConstraintTimeline
+Spine.PhysicsConstraintMixTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PhysicsConstraintMixTimeline :: protected virtual System.Boolean Global(Spine.PhysicsConstraintData constraint)
+Spine.PhysicsConstraintMixTimeline :: protected virtual System.Single Get(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintMixTimeline :: protected virtual System.Void Set(Spine.PhysicsConstraintPose pose, System.Single value)
+Spine.PhysicsConstraintMixTimeline class : Spine.PhysicsConstraintTimeline
+Spine.PhysicsConstraintPose :: System.Single get_Damping()
+Spine.PhysicsConstraintPose :: System.Single get_Gravity()
+Spine.PhysicsConstraintPose :: System.Single get_Inertia()
+Spine.PhysicsConstraintPose :: System.Single get_MassInverse()
+Spine.PhysicsConstraintPose :: System.Single get_Mix()
+Spine.PhysicsConstraintPose :: System.Single get_Strength()
+Spine.PhysicsConstraintPose :: System.Single get_Wind()
+Spine.PhysicsConstraintPose :: System.Void .ctor()
+Spine.PhysicsConstraintPose :: System.Void set_Damping(System.Single value)
+Spine.PhysicsConstraintPose :: System.Void set_Gravity(System.Single value)
+Spine.PhysicsConstraintPose :: System.Void set_Inertia(System.Single value)
+Spine.PhysicsConstraintPose :: System.Void set_MassInverse(System.Single value)
+Spine.PhysicsConstraintPose :: System.Void set_Mix(System.Single value)
+Spine.PhysicsConstraintPose :: System.Void set_Strength(System.Single value)
+Spine.PhysicsConstraintPose :: System.Void set_Wind(System.Single value)
+Spine.PhysicsConstraintPose :: property System.Single Damping
+Spine.PhysicsConstraintPose :: property System.Single Gravity
+Spine.PhysicsConstraintPose :: property System.Single Inertia
+Spine.PhysicsConstraintPose :: property System.Single MassInverse
+Spine.PhysicsConstraintPose :: property System.Single Mix
+Spine.PhysicsConstraintPose :: property System.Single Strength
+Spine.PhysicsConstraintPose :: property System.Single Wind
+Spine.PhysicsConstraintPose :: virtual newslot final System.Void Set(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintPose class : Spine.IPose`1<Spine.PhysicsConstraintPose>, System.Object
+Spine.PhysicsConstraintResetTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 constraintIndex)
+Spine.PhysicsConstraintResetTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time)
+Spine.PhysicsConstraintResetTimeline :: property System.Int32 ConstraintIndex
+Spine.PhysicsConstraintResetTimeline :: property System.Int32 FrameCount
+Spine.PhysicsConstraintResetTimeline :: virtual System.Int32 get_FrameCount()
+Spine.PhysicsConstraintResetTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> firedEvents, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.PhysicsConstraintResetTimeline :: virtual newslot final System.Int32 get_ConstraintIndex()
+Spine.PhysicsConstraintResetTimeline class : Spine.IConstraintTimeline, Spine.Timeline
+Spine.PhysicsConstraintStrengthTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PhysicsConstraintStrengthTimeline :: protected virtual System.Boolean Global(Spine.PhysicsConstraintData constraint)
+Spine.PhysicsConstraintStrengthTimeline :: protected virtual System.Single Get(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintStrengthTimeline :: protected virtual System.Void Set(Spine.PhysicsConstraintPose pose, System.Single value)
+Spine.PhysicsConstraintStrengthTimeline class : Spine.PhysicsConstraintTimeline
+Spine.PhysicsConstraintTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex, Spine.Property property)
+Spine.PhysicsConstraintTimeline :: protected abstract virtual newslot System.Boolean Global(Spine.PhysicsConstraintData constraint)
+Spine.PhysicsConstraintTimeline :: protected abstract virtual newslot System.Single Get(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintTimeline :: protected abstract virtual newslot System.Void Set(Spine.PhysicsConstraintPose pose, System.Single value)
+Spine.PhysicsConstraintTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.PhysicsConstraintTimeline abstract class : Spine.ConstraintTimeline1
+Spine.PhysicsConstraintWindTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.PhysicsConstraintWindTimeline :: protected virtual System.Boolean Global(Spine.PhysicsConstraintData constraint)
+Spine.PhysicsConstraintWindTimeline :: protected virtual System.Single Get(Spine.PhysicsConstraintPose pose)
+Spine.PhysicsConstraintWindTimeline :: protected virtual System.Void Set(Spine.PhysicsConstraintPose pose, System.Single value)
+Spine.PhysicsConstraintWindTimeline class : Spine.PhysicsConstraintTimeline
+Spine.PointAttachment :: System.Single ComputeWorldRotation(Spine.BonePose bone)
+Spine.PointAttachment :: System.Single get_Rotation()
+Spine.PointAttachment :: System.Single get_X()
+Spine.PointAttachment :: System.Single get_Y()
+Spine.PointAttachment :: System.Void .ctor(System.String name)
+Spine.PointAttachment :: System.Void ComputeWorldPosition(Spine.BonePose bone, out System.Single& ox, out System.Single& oy)
+Spine.PointAttachment :: System.Void set_Rotation(System.Single value)
+Spine.PointAttachment :: System.Void set_X(System.Single value)
+Spine.PointAttachment :: System.Void set_Y(System.Single value)
+Spine.PointAttachment :: property System.Single Rotation
+Spine.PointAttachment :: property System.Single X
+Spine.PointAttachment :: property System.Single Y
+Spine.PointAttachment :: protected System.Void .ctor(Spine.PointAttachment other)
+Spine.PointAttachment :: virtual Spine.Attachment Copy()
+Spine.PointAttachment class : Spine.Attachment
+Spine.Polygon :: System.Int32 get_Count()
+Spine.Polygon :: System.Single[] get_Vertices()
+Spine.Polygon :: System.Void .ctor()
+Spine.Polygon :: System.Void set_Count(System.Int32 value)
+Spine.Polygon :: System.Void set_Vertices(System.Single[] value)
+Spine.Polygon :: property System.Int32 Count
+Spine.Polygon :: property System.Single[] Vertices
+Spine.Polygon class : System.Object
+Spine.PosedActive`2 :: property System.Boolean Active
+Spine.PosedActive`2 :: protected System.Void .ctor(D data, P pose, P constrained)
+Spine.PosedActive`2 :: virtual newslot final System.Boolean get_Active()
+Spine.PosedActive`2 :: virtual newslot final System.Void set_Active(System.Boolean value)
+Spine.PosedActive`2 class<D : Spine.PosedData`1<P>, P : Spine.IPose`1<P>> : Spine.IPosedActive, Spine.Posed`2<D,P>
+Spine.PosedData`1 :: P GetSetupPose()
+Spine.PosedData`1 :: System.Void set_SkinRequired(System.Boolean value)
+Spine.PosedData`1 :: property System.Boolean SkinRequired
+Spine.PosedData`1 :: property System.String Name
+Spine.PosedData`1 :: protected System.Void .ctor(System.String name, P setupPose)
+Spine.PosedData`1 :: virtual System.String ToString()
+Spine.PosedData`1 :: virtual newslot final System.Boolean get_SkinRequired()
+Spine.PosedData`1 :: virtual newslot final System.String get_Name()
+Spine.PosedData`1 class<P : Spine.IPose`1<P>> : Spine.IPosedData, System.Object
+Spine.Posed`2 :: D get_Data()
+Spine.Posed`2 :: P get_AppliedPose()
+Spine.Posed`2 :: P get_Pose()
+Spine.Posed`2 :: property D Data
+Spine.Posed`2 :: property P AppliedPose
+Spine.Posed`2 :: property P Pose
+Spine.Posed`2 :: protected System.Void .ctor(D data, P pose, P constrainedPose)
+Spine.Posed`2 :: virtual System.String ToString()
+Spine.Posed`2 :: virtual newslot System.Void SetupPose()
+Spine.Posed`2 class<D : Spine.PosedData`1<P>, P : Spine.IPose`1<P>> : Spine.IPosed, Spine.IPosedInternal, System.Object
+Spine.PositionMode :: System.Int32 value__
+Spine.PositionMode :: static const Spine.PositionMode Fixed = 0
+Spine.PositionMode :: static const Spine.PositionMode Percent = 1
+Spine.PositionMode sealed enum : System.Enum
+Spine.Property :: System.Int32 value__
+Spine.Property :: static const Spine.Property Alpha = 9
+Spine.Property :: static const Spine.Property Attachment = 11
+Spine.Property :: static const Spine.Property Deform = 12
+Spine.Property :: static const Spine.Property DrawOrder = 14
+Spine.Property :: static const Spine.Property DrawOrderFolder = 15
+Spine.Property :: static const Spine.Property Event = 13
+Spine.Property :: static const Spine.Property IkConstraint = 16
+Spine.Property :: static const Spine.Property Inherit = 7
+Spine.Property :: static const Spine.Property PathConstraintMix = 20
+Spine.Property :: static const Spine.Property PathConstraintPosition = 18
+Spine.Property :: static const Spine.Property PathConstraintSpacing = 19
+Spine.Property :: static const Spine.Property PhysicsConstraintDamping = 23
+Spine.Property :: static const Spine.Property PhysicsConstraintGravity = 26
+Spine.Property :: static const Spine.Property PhysicsConstraintInertia = 21
+Spine.Property :: static const Spine.Property PhysicsConstraintMass = 24
+Spine.Property :: static const Spine.Property PhysicsConstraintMix = 27
+Spine.Property :: static const Spine.Property PhysicsConstraintReset = 28
+Spine.Property :: static const Spine.Property PhysicsConstraintStrength = 22
+Spine.Property :: static const Spine.Property PhysicsConstraintWind = 25
+Spine.Property :: static const Spine.Property RGB = 8
+Spine.Property :: static const Spine.Property RGB2 = 10
+Spine.Property :: static const Spine.Property Rotate = 0
+Spine.Property :: static const Spine.Property ScaleX = 3
+Spine.Property :: static const Spine.Property ScaleY = 4
+Spine.Property :: static const Spine.Property Sequence = 29
+Spine.Property :: static const Spine.Property ShearX = 5
+Spine.Property :: static const Spine.Property ShearY = 6
+Spine.Property :: static const Spine.Property SliderMix = 31
+Spine.Property :: static const Spine.Property SliderTime = 30
+Spine.Property :: static const Spine.Property TransformConstraint = 17
+Spine.Property :: static const Spine.Property X = 1
+Spine.Property :: static const Spine.Property Y = 2
+Spine.Property sealed enum : System.Enum
+Spine.RGB2Timeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 slotIndex)
+Spine.RGB2Timeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single r, System.Single g, System.Single b, System.Single r2, System.Single g2, System.Single b2)
+Spine.RGB2Timeline :: property System.Int32 FrameEntries
+Spine.RGB2Timeline :: protected static const System.Int32 B = 3
+Spine.RGB2Timeline :: protected static const System.Int32 B2 = 6
+Spine.RGB2Timeline :: protected static const System.Int32 G = 2
+Spine.RGB2Timeline :: protected static const System.Int32 G2 = 5
+Spine.RGB2Timeline :: protected static const System.Int32 R = 1
+Spine.RGB2Timeline :: protected static const System.Int32 R2 = 4
+Spine.RGB2Timeline :: protected virtual System.Void Apply(Spine.Slot slot, Spine.SlotPose pose, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add)
+Spine.RGB2Timeline :: static const System.Int32 ENTRIES = 7
+Spine.RGB2Timeline :: virtual System.Int32 get_FrameEntries()
+Spine.RGB2Timeline class : Spine.SlotCurveTimeline
+Spine.RGBA2Timeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 slotIndex)
+Spine.RGBA2Timeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single r, System.Single g, System.Single b, System.Single a, System.Single r2, System.Single g2, System.Single b2)
+Spine.RGBA2Timeline :: property System.Int32 FrameEntries
+Spine.RGBA2Timeline :: protected static const System.Int32 A = 4
+Spine.RGBA2Timeline :: protected static const System.Int32 B = 3
+Spine.RGBA2Timeline :: protected static const System.Int32 B2 = 7
+Spine.RGBA2Timeline :: protected static const System.Int32 G = 2
+Spine.RGBA2Timeline :: protected static const System.Int32 G2 = 6
+Spine.RGBA2Timeline :: protected static const System.Int32 R = 1
+Spine.RGBA2Timeline :: protected static const System.Int32 R2 = 5
+Spine.RGBA2Timeline :: protected virtual System.Void Apply(Spine.Slot slot, Spine.SlotPose pose, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add)
+Spine.RGBA2Timeline :: static const System.Int32 ENTRIES = 8
+Spine.RGBA2Timeline :: virtual System.Int32 get_FrameEntries()
+Spine.RGBA2Timeline class : Spine.SlotCurveTimeline
+Spine.RGBATimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 slotIndex)
+Spine.RGBATimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single r, System.Single g, System.Single b, System.Single a)
+Spine.RGBATimeline :: property System.Int32 FrameEntries
+Spine.RGBATimeline :: protected virtual System.Void Apply(Spine.Slot slot, Spine.SlotPose pose, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add)
+Spine.RGBATimeline :: static const System.Int32 ENTRIES = 5
+Spine.RGBATimeline :: virtual System.Int32 get_FrameEntries()
+Spine.RGBATimeline class : Spine.SlotCurveTimeline
+Spine.RGBTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 slotIndex)
+Spine.RGBTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single r, System.Single g, System.Single b)
+Spine.RGBTimeline :: property System.Int32 FrameEntries
+Spine.RGBTimeline :: protected virtual System.Void Apply(Spine.Slot slot, Spine.SlotPose pose, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add)
+Spine.RGBTimeline :: static const System.Int32 ENTRIES = 4
+Spine.RGBTimeline :: virtual System.Int32 get_FrameEntries()
+Spine.RGBTimeline class : Spine.SlotCurveTimeline
+Spine.RegionAttachment :: System.Single get_Height()
+Spine.RegionAttachment :: System.Single get_Rotation()
+Spine.RegionAttachment :: System.Single get_ScaleX()
+Spine.RegionAttachment :: System.Single get_ScaleY()
+Spine.RegionAttachment :: System.Single get_Width()
+Spine.RegionAttachment :: System.Single get_X()
+Spine.RegionAttachment :: System.Single get_Y()
+Spine.RegionAttachment :: System.Single[] GetOffsets(Spine.SlotPose pose)
+Spine.RegionAttachment :: System.Void .ctor(Spine.RegionAttachment other)
+Spine.RegionAttachment :: System.Void .ctor(System.String name, Spine.Sequence sequence)
+Spine.RegionAttachment :: System.Void ComputeWorldVertices(Spine.Slot slot, System.Single[] vertexOffsets, System.Single[] worldVertices, System.Int32 offset, optional System.Int32 stride = 2)
+Spine.RegionAttachment :: System.Void set_Height(System.Single value)
+Spine.RegionAttachment :: System.Void set_Rotation(System.Single value)
+Spine.RegionAttachment :: System.Void set_ScaleX(System.Single value)
+Spine.RegionAttachment :: System.Void set_ScaleY(System.Single value)
+Spine.RegionAttachment :: System.Void set_Width(System.Single value)
+Spine.RegionAttachment :: System.Void set_X(System.Single value)
+Spine.RegionAttachment :: System.Void set_Y(System.Single value)
+Spine.RegionAttachment :: property Spine.Sequence Sequence
+Spine.RegionAttachment :: property System.Single Height
+Spine.RegionAttachment :: property System.Single Rotation
+Spine.RegionAttachment :: property System.Single ScaleX
+Spine.RegionAttachment :: property System.Single ScaleY
+Spine.RegionAttachment :: property System.Single Width
+Spine.RegionAttachment :: property System.Single X
+Spine.RegionAttachment :: property System.Single Y
+Spine.RegionAttachment :: property System.String Path
+Spine.RegionAttachment :: protected Spine.Color32F color
+Spine.RegionAttachment :: static const System.Int32 BLX = 0
+Spine.RegionAttachment :: static const System.Int32 BLY = 1
+Spine.RegionAttachment :: static const System.Int32 BRX = 6
+Spine.RegionAttachment :: static const System.Int32 BRY = 7
+Spine.RegionAttachment :: static const System.Int32 ULX = 2
+Spine.RegionAttachment :: static const System.Int32 ULY = 3
+Spine.RegionAttachment :: static const System.Int32 URX = 4
+Spine.RegionAttachment :: static const System.Int32 URY = 5
+Spine.RegionAttachment :: virtual Spine.Attachment Copy()
+Spine.RegionAttachment :: virtual newslot final Spine.Color32F GetColor()
+Spine.RegionAttachment :: virtual newslot final Spine.Sequence get_Sequence()
+Spine.RegionAttachment :: virtual newslot final System.String get_Path()
+Spine.RegionAttachment :: virtual newslot final System.Void SetColor(Spine.Color32F color)
+Spine.RegionAttachment :: virtual newslot final System.Void SetColor(System.Single r, System.Single g, System.Single b, System.Single a)
+Spine.RegionAttachment :: virtual newslot final System.Void UpdateSequence()
+Spine.RegionAttachment :: virtual newslot final System.Void set_Path(System.String value)
+Spine.RegionAttachment class : Spine.Attachment, Spine.IHasSequence
+Spine.RotateMode :: System.Int32 value__
+Spine.RotateMode :: static const Spine.RotateMode Chain = 1
+Spine.RotateMode :: static const Spine.RotateMode ChainScale = 2
+Spine.RotateMode :: static const Spine.RotateMode Tangent = 0
+Spine.RotateMode sealed enum : System.Enum
+Spine.RotateTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.RotateTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.RotateTimeline class : Spine.BoneTimeline1, Spine.IBoneTimeline
+Spine.ScaleTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.ScaleTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.ScaleTimeline class : Spine.BoneTimeline2
+Spine.ScaleXTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.ScaleXTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.ScaleXTimeline class : Spine.BoneTimeline1
+Spine.ScaleYMode :: System.Int32 value__
+Spine.ScaleYMode :: static const Spine.ScaleYMode None = 0
+Spine.ScaleYMode :: static const Spine.ScaleYMode Uniform = 1
+Spine.ScaleYMode :: static const Spine.ScaleYMode Volume = 2
+Spine.ScaleYMode sealed enum : System.Enum
+Spine.ScaleYTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.ScaleYTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.ScaleYTimeline class : Spine.BoneTimeline1
+Spine.Sequence :: Spine.TextureRegion GetRegion(System.Int32 index)
+Spine.Sequence :: Spine.TextureRegion[] get_Regions()
+Spine.Sequence :: System.Boolean get_HasPathSuffix()
+Spine.Sequence :: System.Int32 ResolveIndex(Spine.SlotPose pose)
+Spine.Sequence :: System.Int32 get_Digits()
+Spine.Sequence :: System.Int32 get_Id()
+Spine.Sequence :: System.Int32 get_SetupIndex()
+Spine.Sequence :: System.Int32 get_Start()
+Spine.Sequence :: System.Single[] GetOffsets(System.Int32 index)
+Spine.Sequence :: System.Single[] GetUVs(System.Int32 index)
+Spine.Sequence :: System.String GetPath(System.String basePath, System.Int32 index)
+Spine.Sequence :: System.Void .ctor(Spine.Sequence other)
+Spine.Sequence :: System.Void .ctor(System.Int32 count, System.Boolean pathSuffix)
+Spine.Sequence :: System.Void Update(Spine.IHasSequence attachment)
+Spine.Sequence :: System.Void set_Digits(System.Int32 value)
+Spine.Sequence :: System.Void set_SetupIndex(System.Int32 value)
+Spine.Sequence :: System.Void set_Start(System.Int32 value)
+Spine.Sequence :: property Spine.TextureRegion[] Regions
+Spine.Sequence :: property System.Boolean HasPathSuffix
+Spine.Sequence :: property System.Int32 Digits
+Spine.Sequence :: property System.Int32 Id
+Spine.Sequence :: property System.Int32 SetupIndex
+Spine.Sequence :: property System.Int32 Start
+Spine.Sequence class : System.Object
+Spine.SequenceMode :: System.Int32 value__
+Spine.SequenceMode :: static const Spine.SequenceMode Hold = 0
+Spine.SequenceMode :: static const Spine.SequenceMode Loop = 2
+Spine.SequenceMode :: static const Spine.SequenceMode LoopReverse = 5
+Spine.SequenceMode :: static const Spine.SequenceMode Once = 1
+Spine.SequenceMode :: static const Spine.SequenceMode OnceReverse = 4
+Spine.SequenceMode :: static const Spine.SequenceMode Pingpong = 3
+Spine.SequenceMode :: static const Spine.SequenceMode PingpongReverse = 6
+Spine.SequenceMode sealed enum : System.Enum
+Spine.SequenceTimeline :: Spine.Attachment get_Attachment()
+Spine.SequenceTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 slotIndex, Spine.Attachment attachment)
+Spine.SequenceTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, Spine.SequenceMode mode, System.Int32 index, System.Single delay)
+Spine.SequenceTimeline :: property Spine.Attachment Attachment
+Spine.SequenceTimeline :: property System.Int32 FrameEntries
+Spine.SequenceTimeline :: property System.Int32 SlotIndex
+Spine.SequenceTimeline :: static const System.Int32 ENTRIES = 3
+Spine.SequenceTimeline :: virtual System.Int32 get_FrameEntries()
+Spine.SequenceTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.SequenceTimeline :: virtual newslot final System.Int32 get_SlotIndex()
+Spine.SequenceTimeline class : Spine.ISlotTimeline, Spine.Timeline
+Spine.ShearTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.ShearTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.ShearTimeline class : Spine.BoneTimeline2
+Spine.ShearXTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.ShearXTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.ShearXTimeline class : Spine.BoneTimeline1
+Spine.ShearYTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.ShearYTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.ShearYTimeline class : Spine.BoneTimeline1
+Spine.Skeleton :: Spine.Attachment GetAttachment(System.Int32 slotIndex, System.String placeholder)
+Spine.Skeleton :: Spine.Attachment GetAttachment(System.String slotName, System.String placeholder)
+Spine.Skeleton :: Spine.Bone FindBone(System.String boneName)
+Spine.Skeleton :: Spine.Bone get_RootBone()
+Spine.Skeleton :: Spine.Color32F GetColor()
+Spine.Skeleton :: Spine.DrawOrder get_DrawOrder()
+Spine.Skeleton :: Spine.ExposedList`1<Spine.Bone> get_Bones()
+Spine.Skeleton :: Spine.ExposedList`1<Spine.IConstraint> get_Constraints()
+Spine.Skeleton :: Spine.ExposedList`1<Spine.PhysicsConstraint> get_PhysicsConstraints()
+Spine.Skeleton :: Spine.ExposedList`1<Spine.Slot> get_Slots()
+Spine.Skeleton :: Spine.ExposedList`1<System.Object> get_UpdateCacheList()
+Spine.Skeleton :: Spine.SkeletonData get_Data()
+Spine.Skeleton :: Spine.Skin get_Skin()
+Spine.Skeleton :: Spine.Slot FindSlot(System.String slotName)
+Spine.Skeleton :: System.Single get_GravityX()
+Spine.Skeleton :: System.Single get_GravityY()
+Spine.Skeleton :: System.Single get_ScaleX()
+Spine.Skeleton :: System.Single get_ScaleY()
+Spine.Skeleton :: System.Single get_Time()
+Spine.Skeleton :: System.Single get_WindX()
+Spine.Skeleton :: System.Single get_WindY()
+Spine.Skeleton :: System.Single get_X()
+Spine.Skeleton :: System.Single get_Y()
+Spine.Skeleton :: System.Void .ctor(Spine.Skeleton skeleton)
+Spine.Skeleton :: System.Void .ctor(Spine.SkeletonData data)
+Spine.Skeleton :: System.Void GetBounds(out System.Single& x, out System.Single& y, out System.Single& width, out System.Single& height, System.Single[]& vertexBuffer, optional Spine.SkeletonClipping clipper = null)
+Spine.Skeleton :: System.Void PhysicsRotate(System.Single x, System.Single y, System.Single degrees)
+Spine.Skeleton :: System.Void PhysicsTranslate(System.Single x, System.Single y)
+Spine.Skeleton :: System.Void SetAttachment(System.String slotName, System.String placeholder)
+Spine.Skeleton :: System.Void SetColor(Spine.Color32F color)
+Spine.Skeleton :: System.Void SetColor(System.Single r, System.Single g, System.Single b, System.Single a)
+Spine.Skeleton :: System.Void SetPosition(System.Single x, System.Single y)
+Spine.Skeleton :: System.Void SetScale(System.Single scaleX, System.Single scaleY)
+Spine.Skeleton :: System.Void SetSkin(Spine.Skin newSkin)
+Spine.Skeleton :: System.Void SetSkin(System.String skinName)
+Spine.Skeleton :: System.Void SetupPose()
+Spine.Skeleton :: System.Void SetupPoseBones()
+Spine.Skeleton :: System.Void SetupPoseSlots()
+Spine.Skeleton :: System.Void Update(System.Single delta)
+Spine.Skeleton :: System.Void UpdateCache()
+Spine.Skeleton :: System.Void UpdateWorldTransform(Spine.Physics physics)
+Spine.Skeleton :: System.Void set_GravityX(System.Single value)
+Spine.Skeleton :: System.Void set_GravityY(System.Single value)
+Spine.Skeleton :: System.Void set_ScaleX(System.Single value)
+Spine.Skeleton :: System.Void set_ScaleY(System.Single value)
+Spine.Skeleton :: System.Void set_Skin(Spine.Skin value)
+Spine.Skeleton :: System.Void set_Time(System.Single value)
+Spine.Skeleton :: System.Void set_WindX(System.Single value)
+Spine.Skeleton :: System.Void set_WindY(System.Single value)
+Spine.Skeleton :: System.Void set_X(System.Single value)
+Spine.Skeleton :: System.Void set_Y(System.Single value)
+Spine.Skeleton :: T FindConstraint<T ReferenceTypeConstraint : Spine.IConstraint>(System.String constraintName)
+Spine.Skeleton :: property Spine.Bone RootBone
+Spine.Skeleton :: property Spine.DrawOrder DrawOrder
+Spine.Skeleton :: property Spine.ExposedList`1<Spine.Bone> Bones
+Spine.Skeleton :: property Spine.ExposedList`1<Spine.IConstraint> Constraints
+Spine.Skeleton :: property Spine.ExposedList`1<Spine.PhysicsConstraint> PhysicsConstraints
+Spine.Skeleton :: property Spine.ExposedList`1<Spine.Slot> Slots
+Spine.Skeleton :: property Spine.ExposedList`1<System.Object> UpdateCacheList
+Spine.Skeleton :: property Spine.SkeletonData Data
+Spine.Skeleton :: property Spine.Skin Skin
+Spine.Skeleton :: property System.Single GravityX
+Spine.Skeleton :: property System.Single GravityY
+Spine.Skeleton :: property System.Single ScaleX
+Spine.Skeleton :: property System.Single ScaleY
+Spine.Skeleton :: property System.Single Time
+Spine.Skeleton :: property System.Single WindX
+Spine.Skeleton :: property System.Single WindY
+Spine.Skeleton :: property System.Single X
+Spine.Skeleton :: property System.Single Y
+Spine.Skeleton :: protected Spine.Color32F color
+Spine.Skeleton :: virtual System.String ToString()
+Spine.Skeleton class : System.Object
+Spine.SkeletonBinary :: Spine.SkeletonData ReadSkeletonData(System.IO.Stream file)
+Spine.SkeletonBinary :: System.Void .ctor(Spine.Atlas[] atlasArray [ParamArray])
+Spine.SkeletonBinary :: System.Void .ctor(Spine.AttachmentLoader attachmentLoader)
+Spine.SkeletonBinary :: static System.String GetVersionString(System.IO.Stream file)
+Spine.SkeletonBinary :: static const System.Int32 ATTACHMENT_DEFORM = 0
+Spine.SkeletonBinary :: static const System.Int32 ATTACHMENT_SEQUENCE = 1
+Spine.SkeletonBinary :: static const System.Int32 BONE_INHERIT = 10
+Spine.SkeletonBinary :: static const System.Int32 BONE_ROTATE = 0
+Spine.SkeletonBinary :: static const System.Int32 BONE_SCALE = 4
+Spine.SkeletonBinary :: static const System.Int32 BONE_SCALEX = 5
+Spine.SkeletonBinary :: static const System.Int32 BONE_SCALEY = 6
+Spine.SkeletonBinary :: static const System.Int32 BONE_SHEAR = 7
+Spine.SkeletonBinary :: static const System.Int32 BONE_SHEARX = 8
+Spine.SkeletonBinary :: static const System.Int32 BONE_SHEARY = 9
+Spine.SkeletonBinary :: static const System.Int32 BONE_TRANSLATE = 1
+Spine.SkeletonBinary :: static const System.Int32 BONE_TRANSLATEX = 2
+Spine.SkeletonBinary :: static const System.Int32 BONE_TRANSLATEY = 3
+Spine.SkeletonBinary :: static const System.Int32 CONSTRAINT_IK = 0
+Spine.SkeletonBinary :: static const System.Int32 CONSTRAINT_PATH = 1
+Spine.SkeletonBinary :: static const System.Int32 CONSTRAINT_PHYSICS = 3
+Spine.SkeletonBinary :: static const System.Int32 CONSTRAINT_SLIDER = 4
+Spine.SkeletonBinary :: static const System.Int32 CONSTRAINT_TRANSFORM = 2
+Spine.SkeletonBinary :: static const System.Int32 CURVE_BEZIER = 2
+Spine.SkeletonBinary :: static const System.Int32 CURVE_LINEAR = 0
+Spine.SkeletonBinary :: static const System.Int32 CURVE_STEPPED = 1
+Spine.SkeletonBinary :: static const System.Int32 PATH_MIX = 2
+Spine.SkeletonBinary :: static const System.Int32 PATH_POSITION = 0
+Spine.SkeletonBinary :: static const System.Int32 PATH_SPACING = 1
+Spine.SkeletonBinary :: static const System.Int32 PHYSICS_DAMPING = 2
+Spine.SkeletonBinary :: static const System.Int32 PHYSICS_GRAVITY = 6
+Spine.SkeletonBinary :: static const System.Int32 PHYSICS_INERTIA = 0
+Spine.SkeletonBinary :: static const System.Int32 PHYSICS_MASS = 4
+Spine.SkeletonBinary :: static const System.Int32 PHYSICS_MIX = 7
+Spine.SkeletonBinary :: static const System.Int32 PHYSICS_RESET = 8
+Spine.SkeletonBinary :: static const System.Int32 PHYSICS_STRENGTH = 1
+Spine.SkeletonBinary :: static const System.Int32 PHYSICS_WIND = 5
+Spine.SkeletonBinary :: static const System.Int32 SLIDER_MIX = 1
+Spine.SkeletonBinary :: static const System.Int32 SLIDER_TIME = 0
+Spine.SkeletonBinary :: static const System.Int32 SLOT_ALPHA = 5
+Spine.SkeletonBinary :: static const System.Int32 SLOT_ATTACHMENT = 0
+Spine.SkeletonBinary :: static const System.Int32 SLOT_RGB = 2
+Spine.SkeletonBinary :: static const System.Int32 SLOT_RGB2 = 4
+Spine.SkeletonBinary :: static const System.Int32 SLOT_RGBA = 1
+Spine.SkeletonBinary :: static const System.Int32 SLOT_RGBA2 = 3
+Spine.SkeletonBinary class : Spine.SkeletonLoader
+Spine.SkeletonBounds :: Spine.BoundingBoxAttachment ContainsPoint(System.Single x, System.Single y)
+Spine.SkeletonBounds :: Spine.BoundingBoxAttachment IntersectsSegment(System.Single x1, System.Single y1, System.Single x2, System.Single y2)
+Spine.SkeletonBounds :: Spine.ExposedList`1<Spine.BoundingBoxAttachment> get_BoundingBoxes()
+Spine.SkeletonBounds :: Spine.ExposedList`1<Spine.Polygon> get_Polygons()
+Spine.SkeletonBounds :: Spine.Polygon GetPolygon(Spine.BoundingBoxAttachment attachment)
+Spine.SkeletonBounds :: System.Boolean AabbContainsPoint(System.Single x, System.Single y)
+Spine.SkeletonBounds :: System.Boolean AabbIntersectsSegment(System.Single x1, System.Single y1, System.Single x2, System.Single y2)
+Spine.SkeletonBounds :: System.Boolean AabbIntersectsSkeleton(Spine.SkeletonBounds bounds)
+Spine.SkeletonBounds :: System.Boolean ContainsPoint(Spine.Polygon polygon, System.Single x, System.Single y)
+Spine.SkeletonBounds :: System.Boolean IntersectsSegment(Spine.Polygon polygon, System.Single x1, System.Single y1, System.Single x2, System.Single y2)
+Spine.SkeletonBounds :: System.Single get_Height()
+Spine.SkeletonBounds :: System.Single get_MaxX()
+Spine.SkeletonBounds :: System.Single get_MaxY()
+Spine.SkeletonBounds :: System.Single get_MinX()
+Spine.SkeletonBounds :: System.Single get_MinY()
+Spine.SkeletonBounds :: System.Single get_Width()
+Spine.SkeletonBounds :: System.Void .ctor()
+Spine.SkeletonBounds :: System.Void Update(Spine.Skeleton skeleton, System.Boolean updateAabb)
+Spine.SkeletonBounds :: System.Void set_MaxX(System.Single value)
+Spine.SkeletonBounds :: System.Void set_MaxY(System.Single value)
+Spine.SkeletonBounds :: System.Void set_MinX(System.Single value)
+Spine.SkeletonBounds :: System.Void set_MinY(System.Single value)
+Spine.SkeletonBounds :: property Spine.ExposedList`1<Spine.BoundingBoxAttachment> BoundingBoxes
+Spine.SkeletonBounds :: property Spine.ExposedList`1<Spine.Polygon> Polygons
+Spine.SkeletonBounds :: property System.Single Height
+Spine.SkeletonBounds :: property System.Single MaxX
+Spine.SkeletonBounds :: property System.Single MaxY
+Spine.SkeletonBounds :: property System.Single MinX
+Spine.SkeletonBounds :: property System.Single MinY
+Spine.SkeletonBounds :: property System.Single Width
+Spine.SkeletonBounds class : System.Object
+Spine.SkeletonClipping :: Spine.ExposedList`1<System.Int32> get_ClippedTriangles()
+Spine.SkeletonClipping :: Spine.ExposedList`1<System.Single> get_ClippedUVs()
+Spine.SkeletonClipping :: Spine.ExposedList`1<System.Single> get_ClippedVertices()
+Spine.SkeletonClipping :: System.Boolean ClipTriangles(System.Single[] vertices, System.Int32[] triangles, System.Int32 trianglesLength)
+Spine.SkeletonClipping :: System.Boolean ClipTriangles(System.Single[] vertices, System.Int32[] triangles, System.Int32 trianglesLength, System.Single[] uvs)
+Spine.SkeletonClipping :: System.Boolean get_IsClipping()
+Spine.SkeletonClipping :: System.Int32 ClipStart(Spine.Skeleton skeleton, Spine.Slot slot, Spine.ClippingAttachment clip)
+Spine.SkeletonClipping :: System.Void .ctor()
+Spine.SkeletonClipping :: System.Void ClipEnd()
+Spine.SkeletonClipping :: System.Void ClipEnd(Spine.Slot slot)
+Spine.SkeletonClipping :: property Spine.ExposedList`1<System.Int32> ClippedTriangles
+Spine.SkeletonClipping :: property Spine.ExposedList`1<System.Single> ClippedUVs
+Spine.SkeletonClipping :: property Spine.ExposedList`1<System.Single> ClippedVertices
+Spine.SkeletonClipping :: property System.Boolean IsClipping
+Spine.SkeletonClipping :: static System.Boolean MakeClockwise(Spine.ExposedList`1<System.Single> polygon)
+Spine.SkeletonClipping class : System.Object
+Spine.SkeletonData :: Spine.Animation FindAnimation(System.String animationName)
+Spine.SkeletonData :: Spine.BoneData FindBone(System.String boneName)
+Spine.SkeletonData :: Spine.EventData FindEvent(System.String eventDataName)
+Spine.SkeletonData :: Spine.ExposedList`1<Spine.Animation> FindSliderAnimations(Spine.ExposedList`1<Spine.Animation> animations)
+Spine.SkeletonData :: Spine.ExposedList`1<Spine.Animation> get_Animations()
+Spine.SkeletonData :: Spine.ExposedList`1<Spine.BoneData> get_Bones()
+Spine.SkeletonData :: Spine.ExposedList`1<Spine.EventData> get_Events()
+Spine.SkeletonData :: Spine.ExposedList`1<Spine.IConstraintData> get_Constraints()
+Spine.SkeletonData :: Spine.ExposedList`1<Spine.Skin> get_Skins()
+Spine.SkeletonData :: Spine.ExposedList`1<Spine.SlotData> get_Slots()
+Spine.SkeletonData :: Spine.Skin FindSkin(System.String skinName)
+Spine.SkeletonData :: Spine.Skin get_DefaultSkin()
+Spine.SkeletonData :: Spine.SlotData FindSlot(System.String slotName)
+Spine.SkeletonData :: System.Single get_Fps()
+Spine.SkeletonData :: System.Single get_Height()
+Spine.SkeletonData :: System.Single get_ReferenceScale()
+Spine.SkeletonData :: System.Single get_Width()
+Spine.SkeletonData :: System.Single get_X()
+Spine.SkeletonData :: System.Single get_Y()
+Spine.SkeletonData :: System.String get_AudioPath()
+Spine.SkeletonData :: System.String get_Hash()
+Spine.SkeletonData :: System.String get_ImagesPath()
+Spine.SkeletonData :: System.String get_Name()
+Spine.SkeletonData :: System.String get_Version()
+Spine.SkeletonData :: System.Void .ctor()
+Spine.SkeletonData :: System.Void set_Animations(Spine.ExposedList`1<Spine.Animation> value)
+Spine.SkeletonData :: System.Void set_AudioPath(System.String value)
+Spine.SkeletonData :: System.Void set_DefaultSkin(Spine.Skin value)
+Spine.SkeletonData :: System.Void set_Events(Spine.ExposedList`1<Spine.EventData> value)
+Spine.SkeletonData :: System.Void set_Fps(System.Single value)
+Spine.SkeletonData :: System.Void set_Hash(System.String value)
+Spine.SkeletonData :: System.Void set_Height(System.Single value)
+Spine.SkeletonData :: System.Void set_ImagesPath(System.String value)
+Spine.SkeletonData :: System.Void set_Name(System.String value)
+Spine.SkeletonData :: System.Void set_ReferenceScale(System.Single value)
+Spine.SkeletonData :: System.Void set_Skins(Spine.ExposedList`1<Spine.Skin> value)
+Spine.SkeletonData :: System.Void set_Version(System.String value)
+Spine.SkeletonData :: System.Void set_Width(System.Single value)
+Spine.SkeletonData :: System.Void set_X(System.Single value)
+Spine.SkeletonData :: System.Void set_Y(System.Single value)
+Spine.SkeletonData :: T FindConstraint<T ReferenceTypeConstraint : Spine.IConstraintData>(System.String constraintName)
+Spine.SkeletonData :: property Spine.ExposedList`1<Spine.Animation> Animations
+Spine.SkeletonData :: property Spine.ExposedList`1<Spine.BoneData> Bones
+Spine.SkeletonData :: property Spine.ExposedList`1<Spine.EventData> Events
+Spine.SkeletonData :: property Spine.ExposedList`1<Spine.IConstraintData> Constraints
+Spine.SkeletonData :: property Spine.ExposedList`1<Spine.Skin> Skins
+Spine.SkeletonData :: property Spine.ExposedList`1<Spine.SlotData> Slots
+Spine.SkeletonData :: property Spine.Skin DefaultSkin
+Spine.SkeletonData :: property System.Single Fps
+Spine.SkeletonData :: property System.Single Height
+Spine.SkeletonData :: property System.Single ReferenceScale
+Spine.SkeletonData :: property System.Single Width
+Spine.SkeletonData :: property System.Single X
+Spine.SkeletonData :: property System.Single Y
+Spine.SkeletonData :: property System.String AudioPath
+Spine.SkeletonData :: property System.String Hash
+Spine.SkeletonData :: property System.String ImagesPath
+Spine.SkeletonData :: property System.String Name
+Spine.SkeletonData :: property System.String Version
+Spine.SkeletonData :: virtual System.String ToString()
+Spine.SkeletonData class : System.Object
+Spine.SkeletonJson :: Spine.SkeletonData ReadSkeletonData(System.IO.TextReader reader)
+Spine.SkeletonJson :: System.Void .ctor(Spine.Atlas[] atlasArray [ParamArray])
+Spine.SkeletonJson :: System.Void .ctor(Spine.AttachmentLoader attachmentLoader)
+Spine.SkeletonJson :: static Spine.Sequence ReadSequence(System.Object sequenceJson)
+Spine.SkeletonJson class : Spine.SkeletonLoader
+Spine.SkeletonLoader :: System.Single get_Scale()
+Spine.SkeletonLoader :: System.Void .ctor(Spine.Atlas[] atlasArray [ParamArray])
+Spine.SkeletonLoader :: System.Void .ctor(Spine.AttachmentLoader attachmentLoader)
+Spine.SkeletonLoader :: System.Void set_Scale(System.Single value)
+Spine.SkeletonLoader :: property System.Single Scale
+Spine.SkeletonLoader :: protected System.Single scale
+Spine.SkeletonLoader :: protected readonly Spine.AttachmentLoader attachmentLoader
+Spine.SkeletonLoader abstract class : System.Object
+Spine.Skin :: Spine.Attachment GetAttachment(System.Int32 slotIndex, System.String placeholder)
+Spine.Skin :: Spine.ExposedList`1<Spine.BoneData> get_Bones()
+Spine.Skin :: Spine.ExposedList`1<Spine.IConstraintData> get_Constraints()
+Spine.Skin :: System.Collections.Generic.ICollection`1<Spine.Skin/SkinEntry> get_Attachments()
+Spine.Skin :: System.String get_Name()
+Spine.Skin :: System.Void .ctor(System.String name)
+Spine.Skin :: System.Void AddSkin(Spine.Skin skin)
+Spine.Skin :: System.Void Clear()
+Spine.Skin :: System.Void CopySkin(Spine.Skin skin)
+Spine.Skin :: System.Void GetAttachments(System.Int32 slotIndex, System.Collections.Generic.List`1<Spine.Skin/SkinEntry> attachments)
+Spine.Skin :: System.Void RemoveAttachment(System.Int32 slotIndex, System.String placeholder)
+Spine.Skin :: System.Void SetAttachment(System.Int32 slotIndex, System.String placeholder, Spine.Attachment attachment)
+Spine.Skin :: property Spine.ExposedList`1<Spine.BoneData> Bones
+Spine.Skin :: property Spine.ExposedList`1<Spine.IConstraintData> Constraints
+Spine.Skin :: property System.Collections.Generic.ICollection`1<Spine.Skin/SkinEntry> Attachments
+Spine.Skin :: property System.String Name
+Spine.Skin :: virtual System.String ToString()
+Spine.Skin class : System.Object
+Spine.Skin/SkinEntry :: Spine.Attachment get_Attachment()
+Spine.Skin/SkinEntry :: System.Int32 get_SlotIndex()
+Spine.Skin/SkinEntry :: System.String get_Placeholder()
+Spine.Skin/SkinEntry :: System.Void .ctor(System.Int32 slotIndex, System.String placeholder, Spine.Attachment attachment)
+Spine.Skin/SkinEntry :: property Spine.Attachment Attachment
+Spine.Skin/SkinEntry :: property System.Int32 SlotIndex
+Spine.Skin/SkinEntry :: property System.String Placeholder
+Spine.Skin/SkinEntry sealed struct : System.ValueType
+Spine.Slider :: Spine.Bone get_Bone()
+Spine.Slider :: System.Void .ctor(Spine.SliderData data, Spine.Skeleton skeleton)
+Spine.Slider :: System.Void set_Bone(Spine.Bone value)
+Spine.Slider :: property Spine.Bone Bone
+Spine.Slider :: virtual Spine.IConstraint Copy(Spine.Skeleton skeleton)
+Spine.Slider :: virtual System.Void Sort(Spine.Skeleton skeleton)
+Spine.Slider :: virtual System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.Slider class : Spine.Constraint`3<Spine.Slider,Spine.SliderData,Spine.SliderPose>
+Spine.SliderData :: Spine.Animation get_Animation()
+Spine.SliderData :: Spine.BoneData get_Bone()
+Spine.SliderData :: Spine.TransformConstraintData/FromProperty get_Property()
+Spine.SliderData :: System.Boolean get_Additive()
+Spine.SliderData :: System.Boolean get_Local()
+Spine.SliderData :: System.Boolean get_Loop()
+Spine.SliderData :: System.Single get_Offset()
+Spine.SliderData :: System.Single get_Scale()
+Spine.SliderData :: System.Void .ctor(System.String name)
+Spine.SliderData :: System.Void set_Additive(System.Boolean value)
+Spine.SliderData :: System.Void set_Animation(Spine.Animation value)
+Spine.SliderData :: System.Void set_Bone(Spine.BoneData value)
+Spine.SliderData :: System.Void set_Local(System.Boolean value)
+Spine.SliderData :: System.Void set_Loop(System.Boolean value)
+Spine.SliderData :: System.Void set_Offset(System.Single value)
+Spine.SliderData :: System.Void set_Property(Spine.TransformConstraintData/FromProperty value)
+Spine.SliderData :: System.Void set_Scale(System.Single value)
+Spine.SliderData :: property Spine.Animation Animation
+Spine.SliderData :: property Spine.BoneData Bone
+Spine.SliderData :: property Spine.TransformConstraintData/FromProperty Property
+Spine.SliderData :: property System.Boolean Additive
+Spine.SliderData :: property System.Boolean Local
+Spine.SliderData :: property System.Boolean Loop
+Spine.SliderData :: property System.Single Offset
+Spine.SliderData :: property System.Single Scale
+Spine.SliderData :: virtual Spine.IConstraint Create(Spine.Skeleton skeleton)
+Spine.SliderData class : Spine.ConstraintData`2<Spine.Slider,Spine.SliderPose>
+Spine.SliderMixTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.SliderMixTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.SliderMixTimeline class : Spine.ConstraintTimeline1
+Spine.SliderPose :: System.Single get_Mix()
+Spine.SliderPose :: System.Single get_Time()
+Spine.SliderPose :: System.Void .ctor()
+Spine.SliderPose :: System.Void set_Mix(System.Single value)
+Spine.SliderPose :: System.Void set_Time(System.Single value)
+Spine.SliderPose :: property System.Single Mix
+Spine.SliderPose :: property System.Single Time
+Spine.SliderPose :: virtual newslot final System.Void Set(Spine.SliderPose pose)
+Spine.SliderPose class : Spine.IPose`1<Spine.SliderPose>, System.Object
+Spine.SliderTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.SliderTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.SliderTimeline class : Spine.ConstraintTimeline1
+Spine.Slot :: Spine.Bone get_Bone()
+Spine.Slot :: System.Void .ctor(Spine.Slot slot, Spine.Bone bone, Spine.Skeleton skeleton)
+Spine.Slot :: System.Void .ctor(Spine.SlotData data, Spine.Skeleton skeleton)
+Spine.Slot :: property Spine.Bone Bone
+Spine.Slot :: virtual System.Void SetupPose()
+Spine.Slot class : Spine.Posed`2<Spine.SlotData,Spine.SlotPose>
+Spine.SlotCurveTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 slotIndex, System.UInt64[] propertyIds [ParamArray])
+Spine.SlotCurveTimeline :: property System.Int32 SlotIndex
+Spine.SlotCurveTimeline :: protected abstract virtual newslot System.Void Apply(Spine.Slot slot, Spine.SlotPose pose, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add)
+Spine.SlotCurveTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.SlotCurveTimeline :: virtual newslot final System.Int32 get_SlotIndex()
+Spine.SlotCurveTimeline abstract class : Spine.CurveTimeline, Spine.ISlotTimeline
+Spine.SlotData :: Spine.BlendMode get_BlendMode()
+Spine.SlotData :: Spine.BoneData get_BoneData()
+Spine.SlotData :: System.Int32 get_Index()
+Spine.SlotData :: System.String get_AttachmentName()
+Spine.SlotData :: System.Void .ctor(System.Int32 index, System.String name, Spine.BoneData boneData)
+Spine.SlotData :: System.Void set_AttachmentName(System.String value)
+Spine.SlotData :: System.Void set_BlendMode(Spine.BlendMode value)
+Spine.SlotData :: property Spine.BlendMode BlendMode
+Spine.SlotData :: property Spine.BoneData BoneData
+Spine.SlotData :: property System.Int32 Index
+Spine.SlotData :: property System.String AttachmentName
+Spine.SlotData class : Spine.PosedData`1<Spine.SlotPose>
+Spine.SlotPose :: Spine.Attachment get_Attachment()
+Spine.SlotPose :: Spine.Color32F GetColor()
+Spine.SlotPose :: Spine.ExposedList`1<System.Single> get_Deform()
+Spine.SlotPose :: System.Boolean get_HasDarkColor()
+Spine.SlotPose :: System.Int32 get_SequenceIndex()
+Spine.SlotPose :: System.Nullable`1<Spine.Color32F> GetDarkColor()
+Spine.SlotPose :: System.Void ClampColor()
+Spine.SlotPose :: System.Void ClampDarkColor()
+Spine.SlotPose :: System.Void SetColor(Spine.Color32F color)
+Spine.SlotPose :: System.Void SetDarkColor(System.Nullable`1<Spine.Color32F> darkColor)
+Spine.SlotPose :: System.Void set_Attachment(Spine.Attachment value)
+Spine.SlotPose :: System.Void set_SequenceIndex(System.Int32 value)
+Spine.SlotPose :: property Spine.Attachment Attachment
+Spine.SlotPose :: property Spine.ExposedList`1<System.Single> Deform
+Spine.SlotPose :: property System.Boolean HasDarkColor
+Spine.SlotPose :: property System.Int32 SequenceIndex
+Spine.SlotPose :: protected Spine.Color32F color
+Spine.SlotPose :: protected System.Nullable`1<Spine.Color32F> darkColor
+Spine.SlotPose :: virtual newslot final System.Void Set(Spine.SlotPose pose)
+Spine.SlotPose class : Spine.IPose`1<Spine.SlotPose>, System.Object
+Spine.SpacingMode :: System.Int32 value__
+Spine.SpacingMode :: static const Spine.SpacingMode Fixed = 1
+Spine.SpacingMode :: static const Spine.SpacingMode Length = 0
+Spine.SpacingMode :: static const Spine.SpacingMode Percent = 2
+Spine.SpacingMode :: static const Spine.SpacingMode Proportional = 3
+Spine.SpacingMode sealed enum : System.Enum
+Spine.TextureFilter :: System.Int32 value__
+Spine.TextureFilter :: static const Spine.TextureFilter Linear = 1
+Spine.TextureFilter :: static const Spine.TextureFilter MipMap = 2
+Spine.TextureFilter :: static const Spine.TextureFilter MipMapLinearLinear = 6
+Spine.TextureFilter :: static const Spine.TextureFilter MipMapLinearNearest = 4
+Spine.TextureFilter :: static const Spine.TextureFilter MipMapNearestLinear = 5
+Spine.TextureFilter :: static const Spine.TextureFilter MipMapNearestNearest = 3
+Spine.TextureFilter :: static const Spine.TextureFilter Nearest = 0
+Spine.TextureFilter sealed enum : System.Enum
+Spine.TextureLoader :: abstract virtual newslot System.Void Load(Spine.AtlasPage page, System.String path)
+Spine.TextureLoader :: abstract virtual newslot System.Void Unload(System.Object texture)
+Spine.TextureLoader abstract interface
+Spine.TextureRegion :: System.Int32 height
+Spine.TextureRegion :: System.Int32 width
+Spine.TextureRegion :: System.Single u
+Spine.TextureRegion :: System.Single u2
+Spine.TextureRegion :: System.Single v
+Spine.TextureRegion :: System.Single v2
+Spine.TextureRegion :: System.Void .ctor()
+Spine.TextureRegion :: property System.Int32 OriginalHeight
+Spine.TextureRegion :: property System.Int32 OriginalWidth
+Spine.TextureRegion :: virtual newslot System.Int32 get_OriginalHeight()
+Spine.TextureRegion :: virtual newslot System.Int32 get_OriginalWidth()
+Spine.TextureRegion class : System.Object
+Spine.TextureWrap :: System.Int32 value__
+Spine.TextureWrap :: static const Spine.TextureWrap ClampToEdge = 1
+Spine.TextureWrap :: static const Spine.TextureWrap MirroredRepeat = 0
+Spine.TextureWrap :: static const Spine.TextureWrap Repeat = 2
+Spine.TextureWrap sealed enum : System.Enum
+Spine.Timeline :: System.Boolean get_Additive()
+Spine.Timeline :: System.Boolean get_Instant()
+Spine.Timeline :: System.Single get_Duration()
+Spine.Timeline :: System.Single[] get_Frames()
+Spine.Timeline :: System.UInt64[] get_PropertyIds()
+Spine.Timeline :: System.Void .ctor(System.Int32 frameCount, System.UInt64[] propertyIds [ParamArray])
+Spine.Timeline :: abstract virtual newslot System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.Timeline :: property System.Boolean Additive
+Spine.Timeline :: property System.Boolean Instant
+Spine.Timeline :: property System.Int32 FrameCount
+Spine.Timeline :: property System.Int32 FrameEntries
+Spine.Timeline :: property System.Single Duration
+Spine.Timeline :: property System.Single[] Frames
+Spine.Timeline :: property System.UInt64[] PropertyIds
+Spine.Timeline :: virtual newslot System.Int32 get_FrameCount()
+Spine.Timeline :: virtual newslot System.Int32 get_FrameEntries()
+Spine.Timeline abstract class : System.Object
+Spine.TrackEntry :: Spine.Animation get_Animation()
+Spine.TrackEntry :: Spine.Interpolation get_MixInterpolation()
+Spine.TrackEntry :: Spine.TrackEntry get_MixingFrom()
+Spine.TrackEntry :: Spine.TrackEntry get_MixingTo()
+Spine.TrackEntry :: Spine.TrackEntry get_Next()
+Spine.TrackEntry :: Spine.TrackEntry get_Previous()
+Spine.TrackEntry :: System.Boolean get_Additive()
+Spine.TrackEntry :: System.Boolean get_IsComplete()
+Spine.TrackEntry :: System.Boolean get_IsEmptyAnimation()
+Spine.TrackEntry :: System.Boolean get_IsNextReady()
+Spine.TrackEntry :: System.Boolean get_Loop()
+Spine.TrackEntry :: System.Boolean get_Reverse()
+Spine.TrackEntry :: System.Boolean get_ShortestRotation()
+Spine.TrackEntry :: System.Boolean get_WasApplied()
+Spine.TrackEntry :: System.Int32 get_TrackIndex()
+Spine.TrackEntry :: System.Single get_Alpha()
+Spine.TrackEntry :: System.Single get_AlphaAttachmentThreshold()
+Spine.TrackEntry :: System.Single get_AnimationEnd()
+Spine.TrackEntry :: System.Single get_AnimationLast()
+Spine.TrackEntry :: System.Single get_AnimationStart()
+Spine.TrackEntry :: System.Single get_AnimationTime()
+Spine.TrackEntry :: System.Single get_Delay()
+Spine.TrackEntry :: System.Single get_EventThreshold()
+Spine.TrackEntry :: System.Single get_MixAttachmentThreshold()
+Spine.TrackEntry :: System.Single get_MixDrawOrderThreshold()
+Spine.TrackEntry :: System.Single get_MixDuration()
+Spine.TrackEntry :: System.Single get_MixTime()
+Spine.TrackEntry :: System.Single get_TimeScale()
+Spine.TrackEntry :: System.Single get_TrackComplete()
+Spine.TrackEntry :: System.Single get_TrackEnd()
+Spine.TrackEntry :: System.Single get_TrackTime()
+Spine.TrackEntry :: System.Void .ctor()
+Spine.TrackEntry :: System.Void AllowImmediateQueue()
+Spine.TrackEntry :: System.Void ResetRotationDirections()
+Spine.TrackEntry :: System.Void SetMixDuration(System.Single mixDuration, System.Single delay)
+Spine.TrackEntry :: System.Void add_Complete(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void add_Dispose(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void add_End(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void add_Event(Spine.AnimationState/TrackEntryEventDelegate value)
+Spine.TrackEntry :: System.Void add_Interrupt(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void add_Start(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void remove_Complete(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void remove_Dispose(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void remove_End(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void remove_Event(Spine.AnimationState/TrackEntryEventDelegate value)
+Spine.TrackEntry :: System.Void remove_Interrupt(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void remove_Start(Spine.AnimationState/TrackEntryDelegate value)
+Spine.TrackEntry :: System.Void set_Additive(System.Boolean value)
+Spine.TrackEntry :: System.Void set_Alpha(System.Single value)
+Spine.TrackEntry :: System.Void set_AlphaAttachmentThreshold(System.Single value)
+Spine.TrackEntry :: System.Void set_Animation(Spine.Animation value)
+Spine.TrackEntry :: System.Void set_AnimationEnd(System.Single value)
+Spine.TrackEntry :: System.Void set_AnimationLast(System.Single value)
+Spine.TrackEntry :: System.Void set_AnimationStart(System.Single value)
+Spine.TrackEntry :: System.Void set_Delay(System.Single value)
+Spine.TrackEntry :: System.Void set_EventThreshold(System.Single value)
+Spine.TrackEntry :: System.Void set_Loop(System.Boolean value)
+Spine.TrackEntry :: System.Void set_MixAttachmentThreshold(System.Single value)
+Spine.TrackEntry :: System.Void set_MixDrawOrderThreshold(System.Single value)
+Spine.TrackEntry :: System.Void set_MixDuration(System.Single value)
+Spine.TrackEntry :: System.Void set_MixInterpolation(Spine.Interpolation value)
+Spine.TrackEntry :: System.Void set_MixTime(System.Single value)
+Spine.TrackEntry :: System.Void set_Reverse(System.Boolean value)
+Spine.TrackEntry :: System.Void set_ShortestRotation(System.Boolean value)
+Spine.TrackEntry :: System.Void set_TimeScale(System.Single value)
+Spine.TrackEntry :: System.Void set_TrackEnd(System.Single value)
+Spine.TrackEntry :: System.Void set_TrackTime(System.Single value)
+Spine.TrackEntry :: event Spine.AnimationState/TrackEntryDelegate Complete
+Spine.TrackEntry :: event Spine.AnimationState/TrackEntryDelegate Dispose
+Spine.TrackEntry :: event Spine.AnimationState/TrackEntryDelegate End
+Spine.TrackEntry :: event Spine.AnimationState/TrackEntryDelegate Interrupt
+Spine.TrackEntry :: event Spine.AnimationState/TrackEntryDelegate Start
+Spine.TrackEntry :: event Spine.AnimationState/TrackEntryEventDelegate Event
+Spine.TrackEntry :: property Spine.Animation Animation
+Spine.TrackEntry :: property Spine.Interpolation MixInterpolation
+Spine.TrackEntry :: property Spine.TrackEntry MixingFrom
+Spine.TrackEntry :: property Spine.TrackEntry MixingTo
+Spine.TrackEntry :: property Spine.TrackEntry Next
+Spine.TrackEntry :: property Spine.TrackEntry Previous
+Spine.TrackEntry :: property System.Boolean Additive
+Spine.TrackEntry :: property System.Boolean IsComplete
+Spine.TrackEntry :: property System.Boolean IsEmptyAnimation
+Spine.TrackEntry :: property System.Boolean IsNextReady
+Spine.TrackEntry :: property System.Boolean Loop
+Spine.TrackEntry :: property System.Boolean Reverse
+Spine.TrackEntry :: property System.Boolean ShortestRotation
+Spine.TrackEntry :: property System.Boolean WasApplied
+Spine.TrackEntry :: property System.Int32 TrackIndex
+Spine.TrackEntry :: property System.Single Alpha
+Spine.TrackEntry :: property System.Single AlphaAttachmentThreshold
+Spine.TrackEntry :: property System.Single AnimationEnd
+Spine.TrackEntry :: property System.Single AnimationLast
+Spine.TrackEntry :: property System.Single AnimationStart
+Spine.TrackEntry :: property System.Single AnimationTime
+Spine.TrackEntry :: property System.Single Delay
+Spine.TrackEntry :: property System.Single EventThreshold
+Spine.TrackEntry :: property System.Single MixAttachmentThreshold
+Spine.TrackEntry :: property System.Single MixDrawOrderThreshold
+Spine.TrackEntry :: property System.Single MixDuration
+Spine.TrackEntry :: property System.Single MixTime
+Spine.TrackEntry :: property System.Single TimeScale
+Spine.TrackEntry :: property System.Single TrackComplete
+Spine.TrackEntry :: property System.Single TrackEnd
+Spine.TrackEntry :: property System.Single TrackTime
+Spine.TrackEntry :: virtual System.String ToString()
+Spine.TrackEntry :: virtual newslot final System.Void Reset()
+Spine.TrackEntry class : Spine.Pool`1/IPoolable<Spine.TrackEntry>, System.Object
+Spine.TransformConstraint :: Spine.Bone get_Source()
+Spine.TransformConstraint :: Spine.ExposedList`1<Spine.BonePose> get_Bones()
+Spine.TransformConstraint :: System.Void .ctor(Spine.TransformConstraintData data, Spine.Skeleton skeleton)
+Spine.TransformConstraint :: System.Void set_Source(Spine.Bone value)
+Spine.TransformConstraint :: property Spine.Bone Source
+Spine.TransformConstraint :: property Spine.ExposedList`1<Spine.BonePose> Bones
+Spine.TransformConstraint :: property System.Boolean IsSourceActive
+Spine.TransformConstraint :: virtual Spine.IConstraint Copy(Spine.Skeleton skeleton)
+Spine.TransformConstraint :: virtual System.Boolean get_IsSourceActive()
+Spine.TransformConstraint :: virtual System.Void Sort(Spine.Skeleton skeleton)
+Spine.TransformConstraint :: virtual System.Void Update(Spine.Skeleton skeleton, Spine.Physics physics)
+Spine.TransformConstraint class : Spine.Constraint`3<Spine.TransformConstraint,Spine.TransformConstraintData,Spine.TransformConstraintPose>
+Spine.TransformConstraintData :: Spine.BoneData get_Source()
+Spine.TransformConstraintData :: Spine.ExposedList`1<Spine.BoneData> get_Bones()
+Spine.TransformConstraintData :: Spine.ExposedList`1<Spine.TransformConstraintData/FromProperty> get_Properties()
+Spine.TransformConstraintData :: System.Boolean get_Additive()
+Spine.TransformConstraintData :: System.Boolean get_Clamp()
+Spine.TransformConstraintData :: System.Boolean get_LocalSource()
+Spine.TransformConstraintData :: System.Boolean get_LocalTarget()
+Spine.TransformConstraintData :: System.Single get_OffsetRotation()
+Spine.TransformConstraintData :: System.Single get_OffsetScaleX()
+Spine.TransformConstraintData :: System.Single get_OffsetScaleY()
+Spine.TransformConstraintData :: System.Single get_OffsetShearY()
+Spine.TransformConstraintData :: System.Single get_OffsetX()
+Spine.TransformConstraintData :: System.Single get_OffsetY()
+Spine.TransformConstraintData :: System.Void .ctor(System.String name)
+Spine.TransformConstraintData :: System.Void set_Additive(System.Boolean value)
+Spine.TransformConstraintData :: System.Void set_Clamp(System.Boolean value)
+Spine.TransformConstraintData :: System.Void set_LocalSource(System.Boolean value)
+Spine.TransformConstraintData :: System.Void set_LocalTarget(System.Boolean value)
+Spine.TransformConstraintData :: System.Void set_OffsetRotation(System.Single value)
+Spine.TransformConstraintData :: System.Void set_OffsetScaleX(System.Single value)
+Spine.TransformConstraintData :: System.Void set_OffsetScaleY(System.Single value)
+Spine.TransformConstraintData :: System.Void set_OffsetShearY(System.Single value)
+Spine.TransformConstraintData :: System.Void set_OffsetX(System.Single value)
+Spine.TransformConstraintData :: System.Void set_OffsetY(System.Single value)
+Spine.TransformConstraintData :: System.Void set_Source(Spine.BoneData value)
+Spine.TransformConstraintData :: property Spine.BoneData Source
+Spine.TransformConstraintData :: property Spine.ExposedList`1<Spine.BoneData> Bones
+Spine.TransformConstraintData :: property Spine.ExposedList`1<Spine.TransformConstraintData/FromProperty> Properties
+Spine.TransformConstraintData :: property System.Boolean Additive
+Spine.TransformConstraintData :: property System.Boolean Clamp
+Spine.TransformConstraintData :: property System.Boolean LocalSource
+Spine.TransformConstraintData :: property System.Boolean LocalTarget
+Spine.TransformConstraintData :: property System.Single OffsetRotation
+Spine.TransformConstraintData :: property System.Single OffsetScaleX
+Spine.TransformConstraintData :: property System.Single OffsetScaleY
+Spine.TransformConstraintData :: property System.Single OffsetShearY
+Spine.TransformConstraintData :: property System.Single OffsetX
+Spine.TransformConstraintData :: property System.Single OffsetY
+Spine.TransformConstraintData :: static const System.Int32 ROTATION = 0
+Spine.TransformConstraintData :: static const System.Int32 SCALEX = 3
+Spine.TransformConstraintData :: static const System.Int32 SCALEY = 4
+Spine.TransformConstraintData :: static const System.Int32 SHEARY = 5
+Spine.TransformConstraintData :: static const System.Int32 X = 1
+Spine.TransformConstraintData :: static const System.Int32 Y = 2
+Spine.TransformConstraintData :: virtual Spine.IConstraint Create(Spine.Skeleton skeleton)
+Spine.TransformConstraintData class : Spine.ConstraintData`2<Spine.TransformConstraint,Spine.TransformConstraintPose>
+Spine.TransformConstraintData/FromProperty :: System.Single offset
+Spine.TransformConstraintData/FromProperty :: abstract virtual newslot System.Single Value(Spine.Skeleton skeleton, Spine.BonePose source, System.Boolean local, System.Single[] offsets)
+Spine.TransformConstraintData/FromProperty :: protected System.Void .ctor()
+Spine.TransformConstraintData/FromProperty :: readonly Spine.ExposedList`1<Spine.TransformConstraintData/ToProperty> to
+Spine.TransformConstraintData/FromProperty abstract class : System.Object
+Spine.TransformConstraintData/FromRotate :: System.Void .ctor()
+Spine.TransformConstraintData/FromRotate :: virtual System.Single Value(Spine.Skeleton skeleton, Spine.BonePose source, System.Boolean local, System.Single[] offsets)
+Spine.TransformConstraintData/FromRotate class : Spine.TransformConstraintData/FromProperty
+Spine.TransformConstraintData/FromScaleX :: System.Void .ctor()
+Spine.TransformConstraintData/FromScaleX :: virtual System.Single Value(Spine.Skeleton skeleton, Spine.BonePose source, System.Boolean local, System.Single[] offsets)
+Spine.TransformConstraintData/FromScaleX class : Spine.TransformConstraintData/FromProperty
+Spine.TransformConstraintData/FromScaleY :: System.Void .ctor()
+Spine.TransformConstraintData/FromScaleY :: virtual System.Single Value(Spine.Skeleton skeleton, Spine.BonePose source, System.Boolean local, System.Single[] offsets)
+Spine.TransformConstraintData/FromScaleY class : Spine.TransformConstraintData/FromProperty
+Spine.TransformConstraintData/FromShearY :: System.Void .ctor()
+Spine.TransformConstraintData/FromShearY :: virtual System.Single Value(Spine.Skeleton skeleton, Spine.BonePose source, System.Boolean local, System.Single[] offsets)
+Spine.TransformConstraintData/FromShearY class : Spine.TransformConstraintData/FromProperty
+Spine.TransformConstraintData/FromX :: System.Void .ctor()
+Spine.TransformConstraintData/FromX :: virtual System.Single Value(Spine.Skeleton skeleton, Spine.BonePose source, System.Boolean local, System.Single[] offsets)
+Spine.TransformConstraintData/FromX class : Spine.TransformConstraintData/FromProperty
+Spine.TransformConstraintData/FromY :: System.Void .ctor()
+Spine.TransformConstraintData/FromY :: virtual System.Single Value(Spine.Skeleton skeleton, Spine.BonePose source, System.Boolean local, System.Single[] offsets)
+Spine.TransformConstraintData/FromY class : Spine.TransformConstraintData/FromProperty
+Spine.TransformConstraintData/ToProperty :: System.Single max
+Spine.TransformConstraintData/ToProperty :: System.Single offset
+Spine.TransformConstraintData/ToProperty :: System.Single scale
+Spine.TransformConstraintData/ToProperty :: abstract virtual newslot System.Single Mix(Spine.TransformConstraintPose pose)
+Spine.TransformConstraintData/ToProperty :: abstract virtual newslot System.Void Apply(Spine.Skeleton skeleton, Spine.TransformConstraintPose pose, Spine.BonePose bone, System.Single value, System.Boolean local, System.Boolean additive)
+Spine.TransformConstraintData/ToProperty :: protected System.Void .ctor()
+Spine.TransformConstraintData/ToProperty abstract class : System.Object
+Spine.TransformConstraintData/ToRotate :: System.Void .ctor()
+Spine.TransformConstraintData/ToRotate :: virtual System.Single Mix(Spine.TransformConstraintPose pose)
+Spine.TransformConstraintData/ToRotate :: virtual System.Void Apply(Spine.Skeleton skeleton, Spine.TransformConstraintPose pose, Spine.BonePose bone, System.Single value, System.Boolean local, System.Boolean additive)
+Spine.TransformConstraintData/ToRotate class : Spine.TransformConstraintData/ToProperty
+Spine.TransformConstraintData/ToScaleX :: System.Void .ctor()
+Spine.TransformConstraintData/ToScaleX :: virtual System.Single Mix(Spine.TransformConstraintPose pose)
+Spine.TransformConstraintData/ToScaleX :: virtual System.Void Apply(Spine.Skeleton skeleton, Spine.TransformConstraintPose pose, Spine.BonePose bone, System.Single value, System.Boolean local, System.Boolean additive)
+Spine.TransformConstraintData/ToScaleX class : Spine.TransformConstraintData/ToProperty
+Spine.TransformConstraintData/ToScaleY :: System.Void .ctor()
+Spine.TransformConstraintData/ToScaleY :: virtual System.Single Mix(Spine.TransformConstraintPose pose)
+Spine.TransformConstraintData/ToScaleY :: virtual System.Void Apply(Spine.Skeleton skeleton, Spine.TransformConstraintPose pose, Spine.BonePose bone, System.Single value, System.Boolean local, System.Boolean additive)
+Spine.TransformConstraintData/ToScaleY class : Spine.TransformConstraintData/ToProperty
+Spine.TransformConstraintData/ToShearY :: System.Void .ctor()
+Spine.TransformConstraintData/ToShearY :: virtual System.Single Mix(Spine.TransformConstraintPose pose)
+Spine.TransformConstraintData/ToShearY :: virtual System.Void Apply(Spine.Skeleton skeleton, Spine.TransformConstraintPose pose, Spine.BonePose bone, System.Single value, System.Boolean local, System.Boolean additive)
+Spine.TransformConstraintData/ToShearY class : Spine.TransformConstraintData/ToProperty
+Spine.TransformConstraintData/ToX :: System.Void .ctor()
+Spine.TransformConstraintData/ToX :: virtual System.Single Mix(Spine.TransformConstraintPose pose)
+Spine.TransformConstraintData/ToX :: virtual System.Void Apply(Spine.Skeleton skeleton, Spine.TransformConstraintPose pose, Spine.BonePose bone, System.Single value, System.Boolean local, System.Boolean additive)
+Spine.TransformConstraintData/ToX class : Spine.TransformConstraintData/ToProperty
+Spine.TransformConstraintData/ToY :: System.Void .ctor()
+Spine.TransformConstraintData/ToY :: virtual System.Single Mix(Spine.TransformConstraintPose pose)
+Spine.TransformConstraintData/ToY :: virtual System.Void Apply(Spine.Skeleton skeleton, Spine.TransformConstraintPose pose, Spine.BonePose bone, System.Single value, System.Boolean local, System.Boolean additive)
+Spine.TransformConstraintData/ToY class : Spine.TransformConstraintData/ToProperty
+Spine.TransformConstraintPose :: System.Single get_MixRotate()
+Spine.TransformConstraintPose :: System.Single get_MixScaleX()
+Spine.TransformConstraintPose :: System.Single get_MixScaleY()
+Spine.TransformConstraintPose :: System.Single get_MixShearY()
+Spine.TransformConstraintPose :: System.Single get_MixX()
+Spine.TransformConstraintPose :: System.Single get_MixY()
+Spine.TransformConstraintPose :: System.Void .ctor()
+Spine.TransformConstraintPose :: System.Void set_MixRotate(System.Single value)
+Spine.TransformConstraintPose :: System.Void set_MixScaleX(System.Single value)
+Spine.TransformConstraintPose :: System.Void set_MixScaleY(System.Single value)
+Spine.TransformConstraintPose :: System.Void set_MixShearY(System.Single value)
+Spine.TransformConstraintPose :: System.Void set_MixX(System.Single value)
+Spine.TransformConstraintPose :: System.Void set_MixY(System.Single value)
+Spine.TransformConstraintPose :: property System.Single MixRotate
+Spine.TransformConstraintPose :: property System.Single MixScaleX
+Spine.TransformConstraintPose :: property System.Single MixScaleY
+Spine.TransformConstraintPose :: property System.Single MixShearY
+Spine.TransformConstraintPose :: property System.Single MixX
+Spine.TransformConstraintPose :: property System.Single MixY
+Spine.TransformConstraintPose :: virtual newslot final System.Void Set(Spine.TransformConstraintPose pose)
+Spine.TransformConstraintPose class : Spine.IPose`1<Spine.TransformConstraintPose>, System.Object
+Spine.TransformConstraintTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 constraintIndex)
+Spine.TransformConstraintTimeline :: System.Void GetCurveValue(out System.Single& rotate, out System.Single& x, out System.Single& y, out System.Single& scaleX, out System.Single& scaleY, out System.Single& shearY, System.Single time)
+Spine.TransformConstraintTimeline :: System.Void SetFrame(System.Int32 frame, System.Single time, System.Single mixRotate, System.Single mixX, System.Single mixY, System.Single mixScaleX, System.Single mixScaleY, System.Single mixShearY)
+Spine.TransformConstraintTimeline :: property System.Int32 ConstraintIndex
+Spine.TransformConstraintTimeline :: property System.Int32 FrameEntries
+Spine.TransformConstraintTimeline :: static const System.Int32 ENTRIES = 7
+Spine.TransformConstraintTimeline :: virtual System.Int32 get_FrameEntries()
+Spine.TransformConstraintTimeline :: virtual System.Void Apply(Spine.Skeleton skeleton, System.Single lastTime, System.Single time, Spine.ExposedList`1<Spine.Event> events, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut, System.Boolean appliedPose)
+Spine.TransformConstraintTimeline :: virtual newslot final System.Int32 get_ConstraintIndex()
+Spine.TransformConstraintTimeline class : Spine.CurveTimeline, Spine.IConstraintTimeline
+Spine.TranslateTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.TranslateTimeline :: System.Void GetCurveValue(out System.Single& x, out System.Single& y, System.Single time)
+Spine.TranslateTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.TranslateTimeline class : Spine.BoneTimeline2
+Spine.TranslateXTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.TranslateXTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.TranslateXTimeline class : Spine.BoneTimeline1
+Spine.TranslateYTimeline :: System.Void .ctor(System.Int32 frameCount, System.Int32 bezierCount, System.Int32 boneIndex)
+Spine.TranslateYTimeline :: protected virtual System.Void Apply(Spine.BonePose pose, Spine.BonePose setup, System.Single time, System.Single alpha, Spine.MixFrom from, System.Boolean add, System.Boolean mixOut)
+Spine.TranslateYTimeline class : Spine.BoneTimeline1
+Spine.Triangulator :: Spine.ExposedList`1<Spine.ExposedList`1<System.Single>> Decompose(Spine.ExposedList`1<System.Single> verticesArray, Spine.ExposedList`1<System.Int32> triangles)
+Spine.Triangulator :: Spine.ExposedList`1<System.Int32> Triangulate(Spine.ExposedList`1<System.Single> verticesArray)
+Spine.Triangulator :: System.Void .ctor()
+Spine.Triangulator class : System.Object
+Spine.VertexAttachment :: System.Int32 get_Id()
+Spine.VertexAttachment :: System.Int32 get_WorldVerticesLength()
+Spine.VertexAttachment :: System.Int32[] get_Bones()
+Spine.VertexAttachment :: System.Single[] get_Vertices()
+Spine.VertexAttachment :: System.Void .ctor(Spine.VertexAttachment other)
+Spine.VertexAttachment :: System.Void .ctor(System.String name)
+Spine.VertexAttachment :: System.Void ComputeWorldVertices(Spine.Skeleton skeleton, Spine.Slot slot, System.Single[] worldVertices)
+Spine.VertexAttachment :: System.Void set_Bones(System.Int32[] value)
+Spine.VertexAttachment :: System.Void set_Vertices(System.Single[] value)
+Spine.VertexAttachment :: System.Void set_WorldVerticesLength(System.Int32 value)
+Spine.VertexAttachment :: property System.Int32 Id
+Spine.VertexAttachment :: property System.Int32 WorldVerticesLength
+Spine.VertexAttachment :: property System.Int32[] Bones
+Spine.VertexAttachment :: property System.Single[] Vertices
+Spine.VertexAttachment :: virtual newslot System.Void ComputeWorldVertices(Spine.Skeleton skeleton, Spine.Slot slot, System.Int32 start, System.Int32 count, System.Single[] worldVertices, System.Int32 offset, optional System.Int32 stride = 2)
+Spine.VertexAttachment abstract class : Spine.Attachment
+WindEngine.Animation.Spine.SpineAnimation :: Spine.AnimationState get_State()
+WindEngine.Animation.Spine.SpineAnimation :: Spine.Skeleton get_Skeleton()
+WindEngine.Animation.Spine.SpineAnimation :: Spine.TrackEntry AddAnimation(System.String animationName, System.Boolean loop, optional System.Single delay = 0, optional System.Int32 trackIndex = 0)
+WindEngine.Animation.Spine.SpineAnimation :: Spine.TrackEntry SetAnimation(System.String animationName, System.Boolean loop, optional System.Int32 trackIndex = 0)
+WindEngine.Animation.Spine.SpineAnimation :: System.Void SetMix(System.String fromAnimation, System.String toAnimation, System.Single duration)
+WindEngine.Animation.Spine.SpineAnimation :: System.Void SetSkin(System.String skinName)
+WindEngine.Animation.Spine.SpineAnimation :: System.Void Update(System.Single deltaSeconds)
+WindEngine.Animation.Spine.SpineAnimation :: WindEngine.Animation.Spine.SpineAsset get_Asset()
+WindEngine.Animation.Spine.SpineAnimation :: property Spine.AnimationState State
+WindEngine.Animation.Spine.SpineAnimation :: property Spine.Skeleton Skeleton
+WindEngine.Animation.Spine.SpineAnimation :: property WindEngine.Animation.Spine.SpineAsset Asset
+WindEngine.Animation.Spine.SpineAnimation sealed class : System.Object
+WindEngine.Animation.Spine.SpineAsset :: Spine.AnimationStateData get_AnimationStateData()
+WindEngine.Animation.Spine.SpineAsset :: Spine.Atlas get_Atlas()
+WindEngine.Animation.Spine.SpineAsset :: Spine.SkeletonData get_SkeletonData()
+WindEngine.Animation.Spine.SpineAsset :: WindEngine.Animation.Spine.SpineAnimation CreateAnimation()
+WindEngine.Animation.Spine.SpineAsset :: WindEngine.Animation.Spine.SpineAssetDefinition get_Definition()
+WindEngine.Animation.Spine.SpineAsset :: property Spine.AnimationStateData AnimationStateData
+WindEngine.Animation.Spine.SpineAsset :: property Spine.Atlas Atlas
+WindEngine.Animation.Spine.SpineAsset :: property Spine.SkeletonData SkeletonData
+WindEngine.Animation.Spine.SpineAsset :: property WindEngine.Animation.Spine.SpineAssetDefinition Definition
+WindEngine.Animation.Spine.SpineAsset :: virtual newslot final System.Void Dispose()
+WindEngine.Animation.Spine.SpineAsset sealed class : System.IDisposable, System.Object
+WindEngine.Animation.Spine.SpineAssetDefinition :: System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> get_PageImages()
+WindEngine.Animation.Spine.SpineAssetDefinition :: System.Single get_Scale()
+WindEngine.Animation.Spine.SpineAssetDefinition :: System.String get_AtlasId()
+WindEngine.Animation.Spine.SpineAssetDefinition :: System.String get_Id()
+WindEngine.Animation.Spine.SpineAssetDefinition :: System.String get_SkeletonId()
+WindEngine.Animation.Spine.SpineAssetDefinition :: System.Void .ctor(System.String id, System.String skeletonId, System.String atlasId, System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> pageImages, optional System.Single scale = 1, optional WindEngine.Animation.Spine.SpineDataFormat dataFormat = 0)
+WindEngine.Animation.Spine.SpineAssetDefinition :: WindEngine.Animation.Spine.SpineDataFormat get_DataFormat()
+WindEngine.Animation.Spine.SpineAssetDefinition :: property System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> PageImages
+WindEngine.Animation.Spine.SpineAssetDefinition :: property System.Single Scale
+WindEngine.Animation.Spine.SpineAssetDefinition :: property System.String AtlasId
+WindEngine.Animation.Spine.SpineAssetDefinition :: property System.String Id
+WindEngine.Animation.Spine.SpineAssetDefinition :: property System.String SkeletonId
+WindEngine.Animation.Spine.SpineAssetDefinition :: property WindEngine.Animation.Spine.SpineDataFormat DataFormat
+WindEngine.Animation.Spine.SpineAssetDefinition sealed class : System.Object
+WindEngine.Animation.Spine.SpineDataFormat :: System.Int32 value__
+WindEngine.Animation.Spine.SpineDataFormat :: static const WindEngine.Animation.Spine.SpineDataFormat Auto = 0
+WindEngine.Animation.Spine.SpineDataFormat :: static const WindEngine.Animation.Spine.SpineDataFormat Binary = 2
+WindEngine.Animation.Spine.SpineDataFormat :: static const WindEngine.Animation.Spine.SpineDataFormat Json = 1
+WindEngine.Animation.Spine.SpineDataFormat sealed enum : System.Enum
+WindEngine.Animation.Spine.SpineModule :: static System.Void Register(WindEngine.App.Application app)
+WindEngine.Animation.Spine.SpineModule :: static System.Void Register(WindEngine.Resources.ResourceManager resources)
+WindEngine.Animation.Spine.SpineModule abstract sealed class : System.Object
+WindEngine.Animation.Spine.SpineNode :: System.Boolean get_Paused()
+WindEngine.Animation.Spine.SpineNode :: System.Single get_AnimationScaleX()
+WindEngine.Animation.Spine.SpineNode :: System.Single get_AnimationScaleY()
+WindEngine.Animation.Spine.SpineNode :: System.Single get_OriginX()
+WindEngine.Animation.Spine.SpineNode :: System.Single get_OriginY()
+WindEngine.Animation.Spine.SpineNode :: System.Void .ctor(WindEngine.Animation.Spine.SpineAnimation animation, WindEngine.Animation.Spine.SpineRenderer renderer)
+WindEngine.Animation.Spine.SpineNode :: System.Void Update()
+WindEngine.Animation.Spine.SpineNode :: System.Void Update(System.Single deltaSeconds)
+WindEngine.Animation.Spine.SpineNode :: System.Void set_AnimationScaleX(System.Single value)
+WindEngine.Animation.Spine.SpineNode :: System.Void set_AnimationScaleY(System.Single value)
+WindEngine.Animation.Spine.SpineNode :: System.Void set_OriginX(System.Single value)
+WindEngine.Animation.Spine.SpineNode :: System.Void set_OriginY(System.Single value)
+WindEngine.Animation.Spine.SpineNode :: System.Void set_Paused(System.Boolean value)
+WindEngine.Animation.Spine.SpineNode :: WindEngine.Animation.Spine.SpineAnimation get_Animation()
+WindEngine.Animation.Spine.SpineNode :: property System.Boolean Paused
+WindEngine.Animation.Spine.SpineNode :: property System.Single AnimationScaleX
+WindEngine.Animation.Spine.SpineNode :: property System.Single AnimationScaleY
+WindEngine.Animation.Spine.SpineNode :: property System.Single OriginX
+WindEngine.Animation.Spine.SpineNode :: property System.Single OriginY
+WindEngine.Animation.Spine.SpineNode :: property WindEngine.Animation.Spine.SpineAnimation Animation
+WindEngine.Animation.Spine.SpineNode :: protected virtual System.Void DrawSelf(WindEngine.Graphics.Drawing.DrawingContext graphics)
+WindEngine.Animation.Spine.SpineNode :: static const System.Single DefaultDeltaSeconds = 0.01
+WindEngine.Animation.Spine.SpineNode sealed class : WindEngine.UI.Core.UiNode
+WindEngine.Animation.Spine.SpineRenderer :: System.Action`1<System.String> get_WarningSink()
+WindEngine.Animation.Spine.SpineRenderer :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderContext render, WindEngine.Resources.ResourceManager resources)
+WindEngine.Animation.Spine.SpineRenderer :: System.Void Draw(WindEngine.Graphics.Drawing.DrawingContext graphics, Spine.Skeleton skeleton)
+WindEngine.Animation.Spine.SpineRenderer :: System.Void set_UnsupportedFeatureBehavior(WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior value)
+WindEngine.Animation.Spine.SpineRenderer :: System.Void set_WarningSink(System.Action`1<System.String> value)
+WindEngine.Animation.Spine.SpineRenderer :: WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior get_UnsupportedFeatureBehavior()
+WindEngine.Animation.Spine.SpineRenderer :: property System.Action`1<System.String> WarningSink
+WindEngine.Animation.Spine.SpineRenderer :: property WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior UnsupportedFeatureBehavior
+WindEngine.Animation.Spine.SpineRenderer :: virtual newslot final System.Void Dispose()
+WindEngine.Animation.Spine.SpineRenderer sealed class : System.IDisposable, System.Object
+WindEngine.Animation.Spine.SpineResourceLoader :: System.Void .ctor()
+WindEngine.Animation.Spine.SpineResourceLoader :: property System.Int32 FormatVersion
+WindEngine.Animation.Spine.SpineResourceLoader :: property System.String Type
+WindEngine.Animation.Spine.SpineResourceLoader :: virtual newslot final System.Int32 get_FormatVersion()
+WindEngine.Animation.Spine.SpineResourceLoader :: virtual newslot final System.String get_Type()
+WindEngine.Animation.Spine.SpineResourceLoader :: virtual newslot final WindEngine.Animation.Spine.SpineAsset Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
+WindEngine.Animation.Spine.SpineResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Animation.Spine.SpineAsset>
+WindEngine.Animation.Spine.SpineResources :: System.Void .ctor(WindEngine.Resources.ResourceManager resources)
+WindEngine.Animation.Spine.SpineResources :: WindEngine.Resources.ResourceRef`1<WindEngine.Graphics.Rendering.RenderEffectDefinition> get_TwoColor()
+WindEngine.Animation.Spine.SpineResources :: property WindEngine.Resources.ResourceRef`1<WindEngine.Graphics.Rendering.RenderEffectDefinition> TwoColor
+WindEngine.Animation.Spine.SpineResources sealed class : System.Object
+WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior :: System.Int32 value__
+WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior :: static const WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior Throw = 1
+WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior :: static const WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior WarnAndSkip = 0
+WindEngine.Animation.Spine.UnsupportedSpineFeatureBehavior sealed enum : System.Enum

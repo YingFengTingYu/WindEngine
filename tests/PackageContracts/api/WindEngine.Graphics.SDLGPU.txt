@@ -1,0 +1,78 @@
+# WindEngine.Graphics.SDLGPU
+
+# WindEngine.Graphics.SDLGPU.dll [lib/net10.0, lib/net8.0]
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: System.String get_Name()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, optional WindEngine.Graphics.Rendering.GraphicsBackend backend = 0, optional System.Boolean debug = False)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: System.Void DrawInstances(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<System.Numerics.Matrix4x4> worlds, in System.Numerics.Matrix4x4& viewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: System.Void DrawMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, in System.Numerics.Matrix4x4& worldViewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: System.Void DrawSkinnedMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<System.Numerics.Matrix4x4> palette, in System.Numerics.Matrix4x4& worldViewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: System.Void Present()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: System.Void Submit()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Boolean CanToggleFullScreen
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Boolean ConsumesUploadBeforeReturn
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Boolean IsDisposed
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Boolean IsFullScreen
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Boolean SupportsRenderEffects
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 BackBufferHeight
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 BackBufferWidth
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 DisplayHeight
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 DisplayWidth
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 MaxAssetTextureHeight
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 MaxAssetTextureWidth
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 MaxColorTargets
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 MaxInstancesPerDraw
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 MaxSkinJoints
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 PreferredBackBufferHeight
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 PreferredBackBufferWidth
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 ViewportHeight
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.Int32 ViewportWidth
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property System.String Name
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property WindEngine.Graphics.Rendering.ComputeDevice ComputeDevice
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: protected virtual System.Boolean get_IsDisposed()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: protected virtual System.Void ReadDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect rect, System.Int32[] data)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: protected virtual System.Void WriteDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect destination, System.Array data)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Boolean NeedsAssetPixelSource(System.String encoding)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Boolean SupportsAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Boolean get_CanToggleFullScreen()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Boolean get_ConsumesUploadBeforeReturn()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Boolean get_SupportsRenderEffects()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_MaxAssetTextureHeight()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_MaxAssetTextureWidth()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_MaxColorTargets()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_MaxInstancesPerDraw()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_MaxSkinJoints()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_PreferredBackBufferHeight()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_PreferredBackBufferWidth()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_ViewportHeight()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Int32 get_ViewportWidth()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void ApplyScreenChanges()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void BeginFrame(System.Int32 drawMode, WindEngine.Graphics.Rendering.RenderSortMode sortMode, WindEngine.Graphics.Rendering.RenderRasterizerMode rasterizerMode, System.Nullable`1<WindEngine.Transform2D> transform)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void ClearDepth(optional System.Single depth = 1)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void Dispose()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void EndFrame()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void FlushDraws()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void SetFullScreen(System.Boolean isFullScreen)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void SetHardwareModeSwitch(System.Boolean hardwareModeSwitch)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void SetPreferredBackBufferSize(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void SetSupportedOrientations(WindEngine.Graphics.Rendering.RenderDisplayOrientation supportedOrientations)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final System.Void UpdateMeshVertices(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage TryCreateMultisampleRenderTarget(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.ComputeDevice get_ComputeDevice()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh CreateDynamicMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh CreateMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh CreateSkinnedMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices, System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshSkinWeights> weights, System.Int32 jointCount)
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
+WindEngine.Graphics.SDLGPU.SdlGpuGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IDynamicMeshDevice, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Graphics.Rendering.ISkinnedMeshDevice, WindEngine.Graphics.Rendering.IStaticMeshDevice, WindEngine.Textures.IAssetTextureDriver

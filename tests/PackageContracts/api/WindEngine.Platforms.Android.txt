@@ -1,0 +1,129 @@
+# WindEngine.Platforms.Android
+
+# WindEngine.Platforms.Android.dll [lib/net10.0-android36.0]
+WindEngine.Platforms.Android.AndroidGraphicsDrivers :: System.Void .ctor()
+WindEngine.Platforms.Android.AndroidGraphicsDrivers :: WindEngine.Platforms.Android.AndroidGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`3<WindEngine.Graphics.Rendering.IGraphicsDriverHost,System.IntPtr,WindEngine.Platforms.Android.IAndroidGraphicsBackend> factory)
+WindEngine.Platforms.Android.AndroidGraphicsDrivers :: static WindEngine.Platforms.Android.AndroidGraphicsDrivers CreateDefault()
+WindEngine.Platforms.Android.AndroidGraphicsDrivers sealed class : System.Object
+WindEngine.Platforms.Android.AndroidHost :: System.Boolean DispatchGenericMotionEvent(Android.Views.MotionEvent e)
+WindEngine.Platforms.Android.AndroidHost :: System.Boolean DispatchKeyEvent(Android.Views.KeyEvent e, System.Boolean pressed)
+WindEngine.Platforms.Android.AndroidHost :: System.Boolean RequestExit()
+WindEngine.Platforms.Android.AndroidHost :: System.Boolean get_ExitRequested()
+WindEngine.Platforms.Android.AndroidHost :: System.Boolean get_GraphicsRecoveryRequested()
+WindEngine.Platforms.Android.AndroidHost :: System.Boolean get_HasSurface()
+WindEngine.Platforms.Android.AndroidHost :: System.Boolean get_IsActive()
+WindEngine.Platforms.Android.AndroidHost :: System.Int32 get_DrawableHeight()
+WindEngine.Platforms.Android.AndroidHost :: System.Int32 get_DrawableWidth()
+WindEngine.Platforms.Android.AndroidHost :: System.Void AttachSurface(System.IntPtr window, System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Android.AndroidHost :: System.Void AttachTextInputView(Android.Views.View view)
+WindEngine.Platforms.Android.AndroidHost :: System.Void DispatchImeSessionComposition(System.String text, System.Int32 selectionStart, System.Int32 selectionLength)
+WindEngine.Platforms.Android.AndroidHost :: System.Void DispatchTextInput(System.String text)
+WindEngine.Platforms.Android.AndroidHost :: System.Void DispatchTouchEvent(Android.Views.MotionEvent e)
+WindEngine.Platforms.Android.AndroidHost :: System.Void InvokeOnGlThread(System.Action action)
+WindEngine.Platforms.Android.AndroidHost :: System.Void OnSurfaceChanged(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Android.AndroidHost :: System.Void OnSurfaceCreated()
+WindEngine.Platforms.Android.AndroidHost :: System.Void OnSurfaceDestroyed()
+WindEngine.Platforms.Android.AndroidHost :: System.Void OnSurfaceRendered(System.Int64 frameTimeNanos)
+WindEngine.Platforms.Android.AndroidHost :: System.Void Pause()
+WindEngine.Platforms.Android.AndroidHost :: System.Void PostOnGlThread(System.Action action)
+WindEngine.Platforms.Android.AndroidHost :: System.Void Resume()
+WindEngine.Platforms.Android.AndroidHost :: T InvokeOnGlThread<T>(System.Func`1<T> action)
+WindEngine.Platforms.Android.AndroidHost :: WindEngine.App.Application get_Application()
+WindEngine.Platforms.Android.AndroidHost :: WindEngine.App.Storage.IRegistry get_Registry()
+WindEngine.Platforms.Android.AndroidHost :: WindEngine.Graphics.Rendering.RenderDisplayOrientation get_CurrentOrientation()
+WindEngine.Platforms.Android.AndroidHost :: WindEngine.Input.TextInputState DispatchImeSessionReplacement(System.Int64 sessionId, System.Int64 connectionId, System.String text, System.Int32 selectionAnchor, System.Int32 selectionCaret)
+WindEngine.Platforms.Android.AndroidHost :: property System.Boolean ExitRequested
+WindEngine.Platforms.Android.AndroidHost :: property System.Boolean GraphicsRecoveryRequested
+WindEngine.Platforms.Android.AndroidHost :: property System.Boolean HasSurface
+WindEngine.Platforms.Android.AndroidHost :: property System.Boolean IsActive
+WindEngine.Platforms.Android.AndroidHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.Android.AndroidHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.Android.AndroidHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.Android.AndroidHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.Android.AndroidHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.Android.AndroidHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.Android.AndroidHost :: property System.Int32 DrawableHeight
+WindEngine.Platforms.Android.AndroidHost :: property System.Int32 DrawableWidth
+WindEngine.Platforms.Android.AndroidHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.Android.AndroidHost :: property WindEngine.App.Application Application
+WindEngine.Platforms.Android.AndroidHost :: property WindEngine.App.Storage.IRegistry Registry
+WindEngine.Platforms.Android.AndroidHost :: property WindEngine.Graphics.Rendering.RenderDisplayOrientation CurrentOrientation
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.Android.AndroidHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
+WindEngine.Platforms.Android.AndroidHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Boolean get_EnableGravity()
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Int32 get_Height()
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Int32 get_Width()
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Void .ctor(optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True)
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Void Deconstruct(out System.Int32& Width, out System.Int32& Height, out WindEngine.Graphics.Rendering.GraphicsBackend& Backend, out System.Boolean& EnableAudio)
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.Android.AndroidHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.Android.AndroidHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_Backend()
+WindEngine.Platforms.Android.AndroidHostOptions :: WindEngine.Platforms.Android.AndroidHostOptions <Clone>$()
+WindEngine.Platforms.Android.AndroidHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.Android.AndroidHostOptions :: property System.Boolean EnableGravity
+WindEngine.Platforms.Android.AndroidHostOptions :: property System.Int32 Height
+WindEngine.Platforms.Android.AndroidHostOptions :: property System.Int32 Width
+WindEngine.Platforms.Android.AndroidHostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend Backend
+WindEngine.Platforms.Android.AndroidHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Android.AndroidHostOptions left, WindEngine.Platforms.Android.AndroidHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Android.AndroidHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Android.AndroidHostOptions left, WindEngine.Platforms.Android.AndroidHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Android.AndroidHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Android.AndroidHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Android.AndroidHostOptions :: virtual System.String ToString()
+WindEngine.Platforms.Android.AndroidHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Android.AndroidHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.Android.AndroidHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Android.AndroidHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.Android.EngineActivity :: property WindEngine.Platforms.Android.AndroidHostOptions HostOptions
+WindEngine.Platforms.Android.EngineActivity :: protected System.Void .ctor()
+WindEngine.Platforms.Android.EngineActivity :: protected abstract virtual newslot WindEngine.App.Application CreateApp(WindEngine.App.AppHostServices services)
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnActivityResult(System.Int32 requestCode, Android.App.Result resultCode, Android.Content.Intent data)
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnCreate(Android.OS.Bundle savedInstanceState)
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnDestroy()
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnNewIntent(Android.Content.Intent intent)
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnPause()
+WindEngine.Platforms.Android.EngineActivity :: protected virtual System.Void OnResume()
+WindEngine.Platforms.Android.EngineActivity :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry()
+WindEngine.Platforms.Android.EngineActivity :: protected virtual newslot WindEngine.Audio.Decoding.MusicDecoderRegistry CreateMusicDecoders()
+WindEngine.Platforms.Android.EngineActivity :: protected virtual newslot WindEngine.Platforms.Android.AndroidGraphicsDrivers CreateGraphicsDrivers()
+WindEngine.Platforms.Android.EngineActivity :: protected virtual newslot WindEngine.Platforms.Android.AndroidHostOptions get_HostOptions()
+WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnBackPressed()
+WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
+WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnMultiWindowModeChanged(System.Boolean isInMultiWindowMode)
+WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnMultiWindowModeChanged(System.Boolean isInMultiWindowMode, Android.Content.Res.Configuration newConfig)
+WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnRequestPermissionsResult(System.Int32 requestCode, System.String[] permissions, Android.Content.PM.Permission[] grantResults)
+WindEngine.Platforms.Android.EngineActivity :: virtual System.Void OnWindowFocusChanged(System.Boolean hasFocus)
+WindEngine.Platforms.Android.EngineActivity abstract class : Android.App.Activity
+WindEngine.Platforms.Android.EntryModule abstract sealed class : System.Object
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.Boolean get_HasSurface()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.String get_Name()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.Void AttachWindowSurface(System.IntPtr nativeWindow)
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.Void DestroySurface()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.Void Flush()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.Void MakeCurrent()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.Void OnDrawableSizeChanged()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.Void PresentBootstrapFrame()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot System.Void SwapBuffers()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: abstract virtual newslot WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: property System.Boolean HasSurface
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: property System.String Name
+WindEngine.Platforms.Android.IAndroidGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver GraphicsDriver
+WindEngine.Platforms.Android.IAndroidGraphicsBackend abstract interface : System.IDisposable
+WindEngine.Platforms.Android.Resource :: System.Void .ctor()
+WindEngine.Platforms.Android.Resource class : _Microsoft.Android.Resource.Designer.Resource
+WindEngine.Platforms.Android.WindReminderReceiver :: System.Void .ctor()
+WindEngine.Platforms.Android.WindReminderReceiver :: virtual System.Void OnReceive(Android.Content.Context c, Android.Content.Intent intent)
+WindEngine.Platforms.Android.WindReminderReceiver sealed class : Android.Content.BroadcastReceiver

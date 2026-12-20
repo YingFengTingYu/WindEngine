@@ -1,0 +1,21 @@
+# WindEngine.Shaders.Build
+
+# WindEngine.Shaders.Build.dll [lib/net10.0]
+WindEngine.Build.BasicShaderCompiler :: static System.Void Compile(System.String repository)
+WindEngine.Build.BasicShaderCompiler :: static System.Void CompileSdlGpu(System.String repository)
+WindEngine.Build.BasicShaderCompiler abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Build.RenderEffectCompiler :: System.String get_Target() [NullableContext:0100020000]
+WindEngine.Build.RenderEffectCompiler :: System.Void .ctor()
+WindEngine.Build.RenderEffectCompiler :: System.Void set_Target(System.String value) [NullableContext:0100020000]
+WindEngine.Build.RenderEffectCompiler :: property System.Int32 FormatVersion
+WindEngine.Build.RenderEffectCompiler :: property System.String CSharpType
+WindEngine.Build.RenderEffectCompiler :: property System.String Target [Nullable:0100020000]
+WindEngine.Build.RenderEffectCompiler :: property System.String Type
+WindEngine.Build.RenderEffectCompiler :: static System.Byte[] CompileFile(System.String path)
+WindEngine.Build.RenderEffectCompiler :: static System.Byte[] CompileFile(System.String path, System.String target)
+WindEngine.Build.RenderEffectCompiler :: static System.Byte[] CreateDeko3dHeader(System.Byte[] bytes)
+WindEngine.Build.RenderEffectCompiler :: virtual newslot final System.Int32 get_FormatVersion()
+WindEngine.Build.RenderEffectCompiler :: virtual newslot final System.String get_CSharpType()
+WindEngine.Build.RenderEffectCompiler :: virtual newslot final System.String get_Type()
+WindEngine.Build.RenderEffectCompiler :: virtual newslot final WindEngine.Build.CompiledResource Compile(WindEngine.Build.ResourceBuildInput input)
+WindEngine.Build.RenderEffectCompiler sealed class : System.Object, WindEngine.Build.IResourceCompiler [Nullable:0100000000] [NullableContext:0100010000]

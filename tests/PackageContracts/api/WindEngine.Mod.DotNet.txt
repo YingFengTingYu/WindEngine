@@ -1,0 +1,90 @@
+# WindEngine.Mod.DotNet
+
+# WindEngine.Mod.DotNet.dll [lib/net10.0]
+WindEngine.Mod.DotNet.DotNetModAbiField :: System.Int32 get_Offset()
+WindEngine.Mod.DotNet.DotNetModAbiField :: System.String get_Name()
+WindEngine.Mod.DotNet.DotNetModAbiField :: System.Type get_Type()
+WindEngine.Mod.DotNet.DotNetModAbiField :: System.Void .ctor(System.String Name, System.Type Type, System.Int32 Offset)
+WindEngine.Mod.DotNet.DotNetModAbiField :: System.Void Deconstruct(out System.String& Name, out System.Type& Type, out System.Int32& Offset)
+WindEngine.Mod.DotNet.DotNetModAbiField :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Name(System.String value)
+WindEngine.Mod.DotNet.DotNetModAbiField :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Offset(System.Int32 value)
+WindEngine.Mod.DotNet.DotNetModAbiField :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.Type value)
+WindEngine.Mod.DotNet.DotNetModAbiField :: property System.Int32 Offset
+WindEngine.Mod.DotNet.DotNetModAbiField :: property System.String Name
+WindEngine.Mod.DotNet.DotNetModAbiField :: property System.Type Type
+WindEngine.Mod.DotNet.DotNetModAbiField :: static System.Boolean op_Equality(WindEngine.Mod.DotNet.DotNetModAbiField left, WindEngine.Mod.DotNet.DotNetModAbiField right)
+WindEngine.Mod.DotNet.DotNetModAbiField :: static System.Boolean op_Inequality(WindEngine.Mod.DotNet.DotNetModAbiField left, WindEngine.Mod.DotNet.DotNetModAbiField right)
+WindEngine.Mod.DotNet.DotNetModAbiField :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
+WindEngine.Mod.DotNet.DotNetModAbiField :: virtual System.Int32 GetHashCode()
+WindEngine.Mod.DotNet.DotNetModAbiField :: virtual System.String ToString() [NullableContext:0100000000]
+WindEngine.Mod.DotNet.DotNetModAbiField :: virtual newslot final System.Boolean Equals(WindEngine.Mod.DotNet.DotNetModAbiField other)
+WindEngine.Mod.DotNet.DotNetModAbiField sealed struct : System.IEquatable`1<WindEngine.Mod.DotNet.DotNetModAbiField>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.DotNet.DotNetModAbiType :: System.Int32 get_Size()
+WindEngine.Mod.DotNet.DotNetModAbiType :: System.String get_AssemblyFullName() [NullableContext:0100020000]
+WindEngine.Mod.DotNet.DotNetModAbiType :: System.String get_TypeName()
+WindEngine.Mod.DotNet.DotNetModAbiType :: WindEngine.Mod.DotNet.DotNetModStructValue [Nullable:0100010000] CreateValue(System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
+WindEngine.Mod.DotNet.DotNetModAbiType :: property System.Int32 Size
+WindEngine.Mod.DotNet.DotNetModAbiType :: property System.String AssemblyFullName [Nullable:0100020000]
+WindEngine.Mod.DotNet.DotNetModAbiType :: property System.String TypeName
+WindEngine.Mod.DotNet.DotNetModAbiType :: static WindEngine.Mod.DotNet.DotNetModAbiType In(WindEngine.Mod.DotNet.DotNetModAbiType element)
+WindEngine.Mod.DotNet.DotNetModAbiType :: static WindEngine.Mod.DotNet.DotNetModAbiType Out(WindEngine.Mod.DotNet.DotNetModAbiType element)
+WindEngine.Mod.DotNet.DotNetModAbiType :: static WindEngine.Mod.DotNet.DotNetModAbiType Ref(WindEngine.Mod.DotNet.DotNetModAbiType element)
+WindEngine.Mod.DotNet.DotNetModAbiType :: static WindEngine.Mod.DotNet.DotNetModAbiType Struct(System.String assemblyFullName, System.String typeName, System.Int32 size, WindEngine.Mod.DotNet.DotNetModAbiField[] fields [ParamArray])
+WindEngine.Mod.DotNet.DotNetModAbiType :: static WindEngine.Mod.DotNet.DotNetModAbiType op_Implicit(System.Type scalar)
+WindEngine.Mod.DotNet.DotNetModAbiType sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.DotNet.DotNetModBackend :: System.Void .ctor()
+WindEngine.Mod.DotNet.DotNetModBackend :: System.Void .ctor(WindEngine.Mod.DotNet.DotNetModImport[] imports [ParamArray])
+WindEngine.Mod.DotNet.DotNetModBackend :: System.Void .ctor(WindEngine.Mod.DotNet.DotNetModLimits limits, WindEngine.Mod.DotNet.DotNetModImport[] imports [ParamArray])
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithAppContextSwitches(System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.Boolean> switches)
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithAssemblyStreams(optional System.Int32 maximumAssemblies = 64, optional System.Int32 maximumTotalBytes = 16777216)
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithCommandLine(System.String program, System.String[] arguments [ParamArray])
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithConsole(System.IO.TextWriter output, System.IO.TextWriter error)
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithConsoleWindow(System.Int32 width, System.Int32 height)
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithEnvironmentVariables(System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> variables)
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithExplicitGarbageCollection()
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithInvariantGlobalization()
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithLayoutPseudoAttributes()
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithLibraries(WindEngine.Mod.ModPackage[] libraries [ParamArray])
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithLoopbackTcpListeners(System.Net.IPEndPoint[] allowedEndpoints [ParamArray])
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithMonoCompatibility()
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithOptionalPInvokes()
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithPackageFileSystem()
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithPackageFileSystem(WindEngine.Mod.ModPackage resources)
+WindEngine.Mod.DotNet.DotNetModBackend :: WindEngine.Mod.DotNet.DotNetModBackend WithSystemInformation(optional System.Boolean includeUserAndMachineNames = False)
+WindEngine.Mod.DotNet.DotNetModBackend :: static System.String [Nullable:0100020000] GetGuestStackTrace(System.Exception error)
+WindEngine.Mod.DotNet.DotNetModBackend :: virtual newslot final System.IDisposable Load(WindEngine.Mod.ModContext context, WindEngine.Mod.ModPackage package)
+WindEngine.Mod.DotNet.DotNetModBackend sealed class : System.Object, WindEngine.Mod.IModBackend [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.DotNet.DotNetModImport :: static WindEngine.Mod.DotNet.DotNetModImport InternalCall(System.String assemblyFullName, System.String declaringType, System.String method, System.String gameApi, System.Type result, System.Type[] parameters [ParamArray])
+WindEngine.Mod.DotNet.DotNetModImport :: static WindEngine.Mod.DotNet.DotNetModImport InternalCallWithLayout(System.String assemblyFullName, System.String declaringType, System.String method, System.String gameApi, WindEngine.Mod.DotNet.DotNetModAbiType result, WindEngine.Mod.DotNet.DotNetModAbiType[] parameters [ParamArray])
+WindEngine.Mod.DotNet.DotNetModImport :: static WindEngine.Mod.DotNet.DotNetModImport PInvoke(System.String library, System.String entryPoint, System.String gameApi, System.Type result, System.Type[] parameters [ParamArray])
+WindEngine.Mod.DotNet.DotNetModImport :: static WindEngine.Mod.DotNet.DotNetModImport PInvokeWithLayout(System.String library, System.String entryPoint, System.String gameApi, WindEngine.Mod.DotNet.DotNetModAbiType result, WindEngine.Mod.DotNet.DotNetModAbiType[] parameters [ParamArray])
+WindEngine.Mod.DotNet.DotNetModImport sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.DotNet.DotNetModLimits :: System.Int32 get_MaximumCallDepth()
+WindEngine.Mod.DotNet.DotNetModLimits :: System.Int64 get_MaximumInstructions()
+WindEngine.Mod.DotNet.DotNetModLimits :: System.TimeSpan get_MaximumDuration()
+WindEngine.Mod.DotNet.DotNetModLimits :: System.Void .ctor(System.Int64 maximumInstructions, System.TimeSpan maximumDuration)
+WindEngine.Mod.DotNet.DotNetModLimits :: System.Void .ctor(System.Int64 maximumInstructions, System.TimeSpan maximumDuration, System.Int32 maximumCallDepth)
+WindEngine.Mod.DotNet.DotNetModLimits :: property System.Int32 MaximumCallDepth
+WindEngine.Mod.DotNet.DotNetModLimits :: property System.Int64 MaximumInstructions
+WindEngine.Mod.DotNet.DotNetModLimits :: property System.TimeSpan MaximumDuration
+WindEngine.Mod.DotNet.DotNetModLimits :: property WindEngine.Mod.DotNet.DotNetModLimits Default
+WindEngine.Mod.DotNet.DotNetModLimits :: static WindEngine.Mod.DotNet.DotNetModLimits get_Default()
+WindEngine.Mod.DotNet.DotNetModLimits sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.DotNet.DotNetModReference :: System.Object get_Value() [NullableContext:0100020000]
+WindEngine.Mod.DotNet.DotNetModReference :: System.Void set_Value(System.Object value) [NullableContext:0100020000]
+WindEngine.Mod.DotNet.DotNetModReference :: WindEngine.Mod.DotNet.DotNetModAbiType get_ElementType()
+WindEngine.Mod.DotNet.DotNetModReference :: WindEngine.Mod.DotNet.DotNetModReferenceKind get_Kind()
+WindEngine.Mod.DotNet.DotNetModReference :: property System.Object Value [Nullable:0100020000]
+WindEngine.Mod.DotNet.DotNetModReference :: property WindEngine.Mod.DotNet.DotNetModAbiType ElementType
+WindEngine.Mod.DotNet.DotNetModReference :: property WindEngine.Mod.DotNet.DotNetModReferenceKind Kind
+WindEngine.Mod.DotNet.DotNetModReference sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Mod.DotNet.DotNetModReferenceKind :: System.Int32 value__
+WindEngine.Mod.DotNet.DotNetModReferenceKind :: static const WindEngine.Mod.DotNet.DotNetModReferenceKind In = 1
+WindEngine.Mod.DotNet.DotNetModReferenceKind :: static const WindEngine.Mod.DotNet.DotNetModReferenceKind Out = 2
+WindEngine.Mod.DotNet.DotNetModReferenceKind :: static const WindEngine.Mod.DotNet.DotNetModReferenceKind Ref = 0
+WindEngine.Mod.DotNet.DotNetModReferenceKind sealed enum : System.Enum
+WindEngine.Mod.DotNet.DotNetModStructValue :: System.ReadOnlySpan`1<System.Byte> get_Bytes() [NullableContext:0100000000]
+WindEngine.Mod.DotNet.DotNetModStructValue :: WindEngine.Mod.DotNet.DotNetModAbiType get_Layout()
+WindEngine.Mod.DotNet.DotNetModStructValue :: property System.ReadOnlySpan`1<System.Byte> Bytes [Nullable:0100000000]
+WindEngine.Mod.DotNet.DotNetModStructValue :: property WindEngine.Mod.DotNet.DotNetModAbiType Layout
+WindEngine.Mod.DotNet.DotNetModStructValue sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]

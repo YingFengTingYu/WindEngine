@@ -1,0 +1,98 @@
+# WindEngine.Hosts.SDL3
+
+# WindEngine.Hosts.SDL3.dll [lib/net10.0]
+WindEngine.Hosts.SDL3.SdlHost :: System.Boolean get_IsActive()
+WindEngine.Hosts.SDL3.SdlHost :: System.Int32 get_DrawableHeight()
+WindEngine.Hosts.SDL3.SdlHost :: System.Int32 get_DrawableWidth()
+WindEngine.Hosts.SDL3.SdlHost :: System.IntPtr get_NativeVideoWindowHandle()
+WindEngine.Hosts.SDL3.SdlHost :: System.String get_GraphicsBackendName()
+WindEngine.Hosts.SDL3.SdlHost :: System.Void .ctor(WindEngine.Hosts.SDL3.SdlWindowOptions options, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Hosts.SDL3.SdlHost :: System.Void GetNativeVideoWindowSize(out System.Int32& width, out System.Int32& height)
+WindEngine.Hosts.SDL3.SdlHost :: System.Void MatchDpi(System.Int32 width, System.Int32 height, out System.Int32& dpiWidth, out System.Int32& dpiHeight)
+WindEngine.Hosts.SDL3.SdlHost :: System.Void RequestExit()
+WindEngine.Hosts.SDL3.SdlHost :: System.Void Run(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp)
+WindEngine.Hosts.SDL3.SdlHost :: System.Void SetIcon(System.ReadOnlyMemory`1<System.Byte> encodedImage, System.Int32 width, System.Int32 height) [NullableContext:0100000000]
+WindEngine.Hosts.SDL3.SdlHost :: System.Void ShowMessageBox(System.String title, System.String message, SDL.SDL_MessageBoxFlags flags)
+WindEngine.Hosts.SDL3.SdlHost :: WindEngine.App.FramePacingOptions get_FramePacing()
+WindEngine.Hosts.SDL3.SdlHost :: WindEngine.App.Storage.IRegistry get_Registry()
+WindEngine.Hosts.SDL3.SdlHost :: WindEngine.Hosts.SDL3.SdlWindowOptions get_Options()
+WindEngine.Hosts.SDL3.SdlHost :: property System.Boolean CanToggleFullScreen
+WindEngine.Hosts.SDL3.SdlHost :: property System.Boolean IsActive
+WindEngine.Hosts.SDL3.SdlHost :: property System.Boolean IsFullScreen
+WindEngine.Hosts.SDL3.SdlHost :: property System.Boolean IsRenderThread
+WindEngine.Hosts.SDL3.SdlHost :: property System.Boolean VerticalSync
+WindEngine.Hosts.SDL3.SdlHost :: property System.Int32 BackBufferHeight
+WindEngine.Hosts.SDL3.SdlHost :: property System.Int32 BackBufferWidth
+WindEngine.Hosts.SDL3.SdlHost :: property System.Int32 DisplayHeight
+WindEngine.Hosts.SDL3.SdlHost :: property System.Int32 DisplayWidth
+WindEngine.Hosts.SDL3.SdlHost :: property System.Int32 DrawableHeight
+WindEngine.Hosts.SDL3.SdlHost :: property System.Int32 DrawableWidth
+WindEngine.Hosts.SDL3.SdlHost :: property System.IntPtr NativeVideoWindowHandle
+WindEngine.Hosts.SDL3.SdlHost :: property System.IntPtr WindowHandle
+WindEngine.Hosts.SDL3.SdlHost :: property System.String GraphicsBackendName
+WindEngine.Hosts.SDL3.SdlHost :: property WindEngine.App.FramePacingOptions FramePacing
+WindEngine.Hosts.SDL3.SdlHost :: property WindEngine.App.Storage.IRegistry Registry
+WindEngine.Hosts.SDL3.SdlHost :: property WindEngine.Hosts.SDL3.SdlWindowOptions Options
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Boolean get_CanToggleFullScreen()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Boolean get_VerticalSync()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Void Dispose()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Hosts.SDL3.SdlHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Hosts.SDL3.SdlHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Hosts.SDL3.SdlNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload)
+WindEngine.Hosts.SDL3.SdlNotifications abstract sealed class : System.Object
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Boolean get_DebugGpu()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Boolean get_EnableAudio()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Boolean get_EnableGravity()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Collections.Generic.IReadOnlyList`1<System.String> get_NotificationLaunchArguments()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Int32 get_Height()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Int32 get_Width()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.String get_CacheRoot() [NullableContext:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.String get_StorageDirectory()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.String get_Title()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void .ctor(System.String Title, System.String StorageDirectory)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void .ctor(System.String Title, System.String StorageDirectory, optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True, optional WindEngine.App.FramePacingOptions FramePacing = null [Nullable:0100020000])
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void Deconstruct(out System.String& Title, out System.String& StorageDirectory)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value) [NullableContext:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DebugGpu(System.Boolean value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FramePacing(WindEngine.App.FramePacingOptions value) [NullableContext:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_NotificationLaunchArguments(System.Collections.Generic.IReadOnlyList`1<System.String> value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: WindEngine.App.FramePacingOptions get_FramePacing() [NullableContext:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_Backend()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: WindEngine.Hosts.SDL3.SdlWindowOptions <Clone>$()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.Boolean DebugGpu
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.Boolean EnableAudio
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.Boolean EnableGravity
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.Collections.Generic.IReadOnlyList`1<System.String> NotificationLaunchArguments
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.Int32 Height
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.Int32 Width
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.String CacheRoot [Nullable:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.String StorageDirectory
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property System.String Title
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property WindEngine.App.FramePacingOptions FramePacing [Nullable:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend Backend
+WindEngine.Hosts.SDL3.SdlWindowOptions :: static System.Boolean op_Equality(WindEngine.Hosts.SDL3.SdlWindowOptions left, WindEngine.Hosts.SDL3.SdlWindowOptions right) [NullableContext:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: static System.Boolean op_Inequality(WindEngine.Hosts.SDL3.SdlWindowOptions left, WindEngine.Hosts.SDL3.SdlWindowOptions right) [NullableContext:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: static WindEngine.Hosts.SDL3.SdlWindowOptions ForGame(System.String title, System.String gameId)
+WindEngine.Hosts.SDL3.SdlWindowOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: virtual System.String ToString()
+WindEngine.Hosts.SDL3.SdlWindowOptions :: virtual newslot final System.Boolean Equals(WindEngine.Hosts.SDL3.SdlWindowOptions other) [NullableContext:0100020000]
+WindEngine.Hosts.SDL3.SdlWindowOptions sealed class : System.IEquatable`1<WindEngine.Hosts.SDL3.SdlWindowOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]

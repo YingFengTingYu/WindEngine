@@ -1,0 +1,38 @@
+# WindEngine.Shaders.Compiler
+
+# WindEngine.Shaders.Compiler.dll [lib/net10.0]
+WindEngine.Shaders.Compiler.Direct3D9.D3D9Compiler :: static System.Byte[] Compile(System.ReadOnlySpan`1<System.Byte> spirv [Nullable:0100000000], WindEngine.Shaders.Compiler.ShaderStage stage, System.Collections.Generic.IReadOnlyList`1<WindEngine.Shaders.Compiler.ShaderParameter> parameters, optional System.Int32 shaderModel = 3)
+WindEngine.Shaders.Compiler.Direct3D9.D3D9Compiler :: static System.Void ValidateBinary(System.ReadOnlySpan`1<System.Byte> code, WindEngine.Shaders.Compiler.ShaderStage stage, optional System.String file = "D3D9" [Nullable:0100010000]) [NullableContext:0100000000]
+WindEngine.Shaders.Compiler.Direct3D9.D3D9Compiler sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Shaders.Compiler.Gxm.GxpCompiler :: static System.Byte[] Compile(System.ReadOnlySpan`1<System.Byte> spirv [Nullable:0100000000], WindEngine.Shaders.Compiler.ShaderStage stage, System.Collections.Generic.IReadOnlyList`1<WindEngine.Shaders.Compiler.ShaderParameter> parameters)
+WindEngine.Shaders.Compiler.Gxm.GxpCompiler :: static System.Void ValidateBinary(System.ReadOnlySpan`1<System.Byte> code, WindEngine.Shaders.Compiler.ShaderStage stage, optional System.String file = "GXP" [Nullable:0100010000]) [NullableContext:0100000000]
+WindEngine.Shaders.Compiler.Gxm.GxpCompiler sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Shaders.Compiler.ShaderParameter :: System.String get_Name()
+WindEngine.Shaders.Compiler.ShaderParameter :: System.Void .ctor(System.String Name, WindEngine.Shaders.Compiler.ShaderParameterType Type)
+WindEngine.Shaders.Compiler.ShaderParameter :: System.Void Deconstruct(out System.String& Name, out WindEngine.Shaders.Compiler.ShaderParameterType& Type)
+WindEngine.Shaders.Compiler.ShaderParameter :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Name(System.String value)
+WindEngine.Shaders.Compiler.ShaderParameter :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(WindEngine.Shaders.Compiler.ShaderParameterType value)
+WindEngine.Shaders.Compiler.ShaderParameter :: WindEngine.Shaders.Compiler.ShaderParameterType get_Type()
+WindEngine.Shaders.Compiler.ShaderParameter :: property System.String Name
+WindEngine.Shaders.Compiler.ShaderParameter :: property WindEngine.Shaders.Compiler.ShaderParameterType Type
+WindEngine.Shaders.Compiler.ShaderParameter :: static System.Boolean op_Equality(WindEngine.Shaders.Compiler.ShaderParameter left, WindEngine.Shaders.Compiler.ShaderParameter right)
+WindEngine.Shaders.Compiler.ShaderParameter :: static System.Boolean op_Inequality(WindEngine.Shaders.Compiler.ShaderParameter left, WindEngine.Shaders.Compiler.ShaderParameter right)
+WindEngine.Shaders.Compiler.ShaderParameter :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
+WindEngine.Shaders.Compiler.ShaderParameter :: virtual System.Int32 GetHashCode()
+WindEngine.Shaders.Compiler.ShaderParameter :: virtual System.String ToString() [NullableContext:0100000000]
+WindEngine.Shaders.Compiler.ShaderParameter :: virtual newslot final System.Boolean Equals(WindEngine.Shaders.Compiler.ShaderParameter other)
+WindEngine.Shaders.Compiler.ShaderParameter sealed struct : System.IEquatable`1<WindEngine.Shaders.Compiler.ShaderParameter>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Shaders.Compiler.ShaderParameterType :: System.Int32 value__
+WindEngine.Shaders.Compiler.ShaderParameterType :: static const WindEngine.Shaders.Compiler.ShaderParameterType Float = 1
+WindEngine.Shaders.Compiler.ShaderParameterType :: static const WindEngine.Shaders.Compiler.ShaderParameterType Int = 7
+WindEngine.Shaders.Compiler.ShaderParameterType :: static const WindEngine.Shaders.Compiler.ShaderParameterType Matrix4x4 = 6
+WindEngine.Shaders.Compiler.ShaderParameterType :: static const WindEngine.Shaders.Compiler.ShaderParameterType Other = 8
+WindEngine.Shaders.Compiler.ShaderParameterType :: static const WindEngine.Shaders.Compiler.ShaderParameterType Texture = 5
+WindEngine.Shaders.Compiler.ShaderParameterType :: static const WindEngine.Shaders.Compiler.ShaderParameterType Vector2 = 2
+WindEngine.Shaders.Compiler.ShaderParameterType :: static const WindEngine.Shaders.Compiler.ShaderParameterType Vector3 = 3
+WindEngine.Shaders.Compiler.ShaderParameterType :: static const WindEngine.Shaders.Compiler.ShaderParameterType Vector4 = 4
+WindEngine.Shaders.Compiler.ShaderParameterType sealed enum : System.Enum
+WindEngine.Shaders.Compiler.ShaderStage :: System.Int32 value__
+WindEngine.Shaders.Compiler.ShaderStage :: static const WindEngine.Shaders.Compiler.ShaderStage Fragment = 1
+WindEngine.Shaders.Compiler.ShaderStage :: static const WindEngine.Shaders.Compiler.ShaderStage Vertex = 0
+WindEngine.Shaders.Compiler.ShaderStage sealed enum : System.Enum

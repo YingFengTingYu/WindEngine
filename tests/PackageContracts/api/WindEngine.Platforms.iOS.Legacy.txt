@@ -1,0 +1,71 @@
+# WindEngine.Platforms.iOS.Legacy
+
+# WindEngine.Platforms.iOS.Legacy.dll [lib/net11.0-ioslegacy9.3]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriver driver, System.Action present, System.Action`3<System.Int32,System.Int32,System.UInt32> resize, optional System.Action shutdown = null [Nullable:0100020000])
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend :: System.Void PrepareFrame(System.Int32 width, System.Int32 height, System.UInt32 framebuffer)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend :: System.Void Present()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend :: WindEngine.Graphics.Rendering.IGraphicsDriver get_Driver()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver Driver
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsDrivers :: System.Void .ctor()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsDrivers :: WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend Create(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, WindEngine.Graphics.Rendering.GraphicsBackend requested)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsDrivers :: WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`2<WindEngine.Graphics.Rendering.IGraphicsDriverHost,WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsBackend> factory)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsDrivers :: static WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsDrivers CreateDefault()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: System.Exception get_Failure() [NullableContext:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: System.Int32 Run()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp [Nullable:0100010000], optional WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions options = null, optional WindEngine.Platforms.iOS.Legacy.LegacyIOSGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: System.Void PostToRenderThread(System.Action action)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: WindEngine.App.Application get_Application() [NullableContext:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions get_Options()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property System.Exception Failure [Nullable:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property WindEngine.App.Application Application [Nullable:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: property WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions Options
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Boolean get_EnableGravity()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Int32 get_LogicalHeight()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Int32 get_LogicalWidth()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Void .ctor()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_GraphicsBackend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Int32 value)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Int32 value)
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_GraphicsBackend()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions <Clone>$()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: property System.Boolean EnableGravity
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: property System.Int32 LogicalHeight
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: property System.Int32 LogicalWidth
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend GraphicsBackend
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions left, WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions left, WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: virtual System.String ToString()
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.iOS.Legacy.LegacyIOSHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHttp :: static System.Net.Http.HttpClient CreateClient(optional System.Boolean allowAutoRedirect = True) [NullableContext:0100010000]
+WindEngine.Platforms.iOS.Legacy.LegacyIOSHttp abstract sealed class : System.Object

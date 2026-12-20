@@ -1,0 +1,455 @@
+# WindEngine.Audio.Tracker
+
+# WindEngine.Audio.Tracker.dll [lib/net10.0, lib/net8.0, lib/netstandard2.1]
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Byte get_Note()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Byte get_Parameter()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Byte get_Volume()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.UInt16 get_Instrument()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Void .ctor(System.Byte Note, System.UInt16 Instrument, WindEngine.Audio.Tracker.Decoder.XmVolumeEffect VolumeEffect, System.Byte Volume, WindEngine.Audio.Tracker.Decoder.XmEffect Effect, System.Byte Parameter)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Void Deconstruct(out System.Byte& Note, out System.UInt16& Instrument, out WindEngine.Audio.Tracker.Decoder.XmVolumeEffect& VolumeEffect, out System.Byte& Volume, out WindEngine.Audio.Tracker.Decoder.XmEffect& Effect, out System.Byte& Parameter)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Effect(WindEngine.Audio.Tracker.Decoder.XmEffect value)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Instrument(System.UInt16 value)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Note(System.Byte value)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Parameter(System.Byte value)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Volume(System.Byte value)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_VolumeEffect(WindEngine.Audio.Tracker.Decoder.XmVolumeEffect value)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: WindEngine.Audio.Tracker.Decoder.XmEffect get_Effect()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: WindEngine.Audio.Tracker.Decoder.XmVolumeEffect get_VolumeEffect()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: property System.Byte Note
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: property System.Byte Parameter
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: property System.Byte Volume
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: property System.UInt16 Instrument
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: property WindEngine.Audio.Tracker.Decoder.Mo3Cell Empty
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: property WindEngine.Audio.Tracker.Decoder.XmEffect Effect
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: property WindEngine.Audio.Tracker.Decoder.XmVolumeEffect VolumeEffect
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: static System.Boolean op_Equality(WindEngine.Audio.Tracker.Decoder.Mo3Cell left, WindEngine.Audio.Tracker.Decoder.Mo3Cell right)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: static System.Boolean op_Inequality(WindEngine.Audio.Tracker.Decoder.Mo3Cell left, WindEngine.Audio.Tracker.Decoder.Mo3Cell right)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: static WindEngine.Audio.Tracker.Decoder.Mo3Cell get_Empty()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: virtual System.Int32 GetHashCode()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: virtual System.String ToString()
+WindEngine.Audio.Tracker.Decoder.Mo3Cell :: virtual newslot final System.Boolean Equals(WindEngine.Audio.Tracker.Decoder.Mo3Cell other)
+WindEngine.Audio.Tracker.Decoder.Mo3Cell sealed struct : System.IEquatable`1<WindEngine.Audio.Tracker.Decoder.Mo3Cell>, System.ValueType [IsReadOnly]
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Boolean get_Carry()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Boolean get_Enabled()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Boolean get_Filter()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Boolean get_Loop()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Boolean get_Sustain()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Int32 get_LoopEndPoint()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Int32 get_LoopStartPoint()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Int32 get_ReleasePoint()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Int32 get_SustainEndPoint()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Int32 get_SustainPoint()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.ReadOnlyMemory`1<WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint> get_Points()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: System.Void .ctor()
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Boolean Carry
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Boolean Enabled
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Boolean Filter
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Boolean Loop
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Boolean Sustain
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Int32 LoopEndPoint
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Int32 LoopStartPoint
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Int32 ReleasePoint
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Int32 SustainEndPoint
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.Int32 SustainPoint
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property System.ReadOnlyMemory`1<WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint> Points
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: property WindEngine.Audio.Tracker.Decoder.Mo3Envelope Empty [Nullable:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope :: static WindEngine.Audio.Tracker.Decoder.Mo3Envelope get_Empty() [NullableContext:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3Envelope sealed class : System.Object
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: System.Int32 get_Tick()
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: System.Int32 get_Value()
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: System.Void .ctor(System.Int32 Tick, System.Int32 Value)
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: System.Void Deconstruct(out System.Int32& Tick, out System.Int32& Value)
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Tick(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Value(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: property System.Int32 Tick
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: property System.Int32 Value
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: static System.Boolean op_Equality(WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint left, WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint right)
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: static System.Boolean op_Inequality(WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint left, WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint right)
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: virtual System.Int32 GetHashCode()
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: virtual System.String ToString()
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint :: virtual newslot final System.Boolean Equals(WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint other)
+WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint sealed struct : System.IEquatable`1<WindEngine.Audio.Tracker.Decoder.Mo3EnvelopePoint>, System.ValueType [IsReadOnly]
+WindEngine.Audio.Tracker.Decoder.Mo3FormatException :: System.String get_Feature()
+WindEngine.Audio.Tracker.Decoder.Mo3FormatException :: System.Void .ctor(System.String feature, System.String message)
+WindEngine.Audio.Tracker.Decoder.Mo3FormatException :: System.Void .ctor(System.String feature, System.String message, System.Exception inner)
+WindEngine.Audio.Tracker.Decoder.Mo3FormatException :: property System.String Feature
+WindEngine.Audio.Tracker.Decoder.Mo3FormatException sealed class : System.IO.IOException [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Boolean get_Muted()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Byte get_DuplicateAction()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Byte get_DuplicateCheck()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Byte get_NewNoteAction()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Byte get_VibratoDepth()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Byte get_VibratoRate()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Byte get_VibratoSweep()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Byte get_VibratoType()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_CutoffSwing()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_FadeOut()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_FilterCutoff()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_FilterMode()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_FilterResonance()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_GlobalVolume()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_MidiPitchWheelDepth()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_PanSwing()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_Panning()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_PitchPanCenter()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_PitchPanSeparation()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_ResamplingMode()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_ResonanceSwing()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_VolumeRampUp()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Int32 get_VolumeSwing()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.ReadOnlyMemory`1<System.Byte> get_NoteMap() [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.ReadOnlyMemory`1<System.UInt16> get_SampleMap() [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.String get_Name()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.UInt32 get_PitchTempoLock()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: System.Void .ctor()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: WindEngine.Audio.Tracker.Decoder.Mo3Envelope get_PanningEnvelope()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: WindEngine.Audio.Tracker.Decoder.Mo3Envelope get_PitchEnvelope()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: WindEngine.Audio.Tracker.Decoder.Mo3Envelope get_VolumeEnvelope()
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Boolean Muted
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Byte DuplicateAction
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Byte DuplicateCheck
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Byte NewNoteAction
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Byte VibratoDepth
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Byte VibratoRate
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Byte VibratoSweep
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Byte VibratoType
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 CutoffSwing
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 FadeOut
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 FilterCutoff
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 FilterMode
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 FilterResonance
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 GlobalVolume
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 MidiPitchWheelDepth
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 PanSwing
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 Panning
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 PitchPanCenter
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 PitchPanSeparation
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 ResamplingMode
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 ResonanceSwing
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 VolumeRampUp
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.Int32 VolumeSwing
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.ReadOnlyMemory`1<System.Byte> NoteMap [Nullable:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.ReadOnlyMemory`1<System.UInt16> SampleMap [Nullable:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.String Name
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property System.UInt32 PitchTempoLock
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property WindEngine.Audio.Tracker.Decoder.Mo3Envelope PanningEnvelope
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property WindEngine.Audio.Tracker.Decoder.Mo3Envelope PitchEnvelope
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument :: property WindEngine.Audio.Tracker.Decoder.Mo3Envelope VolumeEnvelope
+WindEngine.Audio.Tracker.Decoder.Mo3Instrument sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3LoopMode :: System.Int32 value__
+WindEngine.Audio.Tracker.Decoder.Mo3LoopMode :: static const WindEngine.Audio.Tracker.Decoder.Mo3LoopMode Forward = 1
+WindEngine.Audio.Tracker.Decoder.Mo3LoopMode :: static const WindEngine.Audio.Tracker.Decoder.Mo3LoopMode None = 0
+WindEngine.Audio.Tracker.Decoder.Mo3LoopMode :: static const WindEngine.Audio.Tracker.Decoder.Mo3LoopMode PingPong = 2
+WindEngine.Audio.Tracker.Decoder.Mo3LoopMode sealed enum : System.Enum
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Boolean get_InstrumentMode()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Boolean get_LinearSlides()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Boolean get_ModPlugMode()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Byte get_ContainerVersion()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Collections.Generic.IReadOnlyList`1<WindEngine.Audio.Tracker.Decoder.Mo3Instrument> get_Instruments()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Collections.Generic.IReadOnlyList`1<WindEngine.Audio.Tracker.Decoder.Mo3Pattern> get_Patterns()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Collections.Generic.IReadOnlyList`1<WindEngine.Audio.Tracker.Decoder.Mo3Sample> get_Samples()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Int32 get_ChannelCount()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Int32 get_DefaultGlobalVolume()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Int32 get_DefaultSpeed()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Int32 get_DefaultTempo()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Int32 get_RestartOrder()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Int32 get_SamplePreAmp()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Int32 get_TrackCount()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.ReadOnlyMemory`1<System.Byte> get_ChannelPanning() [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.ReadOnlyMemory`1<System.Byte> get_ChannelVolumes() [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.ReadOnlyMemory`1<System.Byte> get_Orders() [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.String get_Message()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.String get_Name()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.UInt32 get_Flags()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: System.Void .ctor()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: WindEngine.Audio.Tracker.Decoder.Mo3ModuleType get_ModuleType()
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Boolean InstrumentMode
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Boolean LinearSlides
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Boolean ModPlugMode
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Byte ContainerVersion
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Collections.Generic.IReadOnlyList`1<WindEngine.Audio.Tracker.Decoder.Mo3Instrument> Instruments
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Collections.Generic.IReadOnlyList`1<WindEngine.Audio.Tracker.Decoder.Mo3Pattern> Patterns
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Collections.Generic.IReadOnlyList`1<WindEngine.Audio.Tracker.Decoder.Mo3Sample> Samples
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Int32 ChannelCount
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Int32 DefaultGlobalVolume
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Int32 DefaultSpeed
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Int32 DefaultTempo
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Int32 RestartOrder
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Int32 SamplePreAmp
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.Int32 TrackCount
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.ReadOnlyMemory`1<System.Byte> ChannelPanning [Nullable:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.ReadOnlyMemory`1<System.Byte> ChannelVolumes [Nullable:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.ReadOnlyMemory`1<System.Byte> Orders [Nullable:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.String Message
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.String Name
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property System.UInt32 Flags
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: property WindEngine.Audio.Tracker.Decoder.Mo3ModuleType ModuleType
+WindEngine.Audio.Tracker.Decoder.Mo3Module :: static WindEngine.Audio.Tracker.Decoder.Mo3Module [Nullable:0100010000] Load(System.ReadOnlyMemory`1<System.Byte> data) [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Mo3Module sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3ModuleType :: System.Int32 value__
+WindEngine.Audio.Tracker.Decoder.Mo3ModuleType :: static const WindEngine.Audio.Tracker.Decoder.Mo3ModuleType It = 4
+WindEngine.Audio.Tracker.Decoder.Mo3ModuleType :: static const WindEngine.Audio.Tracker.Decoder.Mo3ModuleType Mod = 1
+WindEngine.Audio.Tracker.Decoder.Mo3ModuleType :: static const WindEngine.Audio.Tracker.Decoder.Mo3ModuleType Mtm = 2
+WindEngine.Audio.Tracker.Decoder.Mo3ModuleType :: static const WindEngine.Audio.Tracker.Decoder.Mo3ModuleType S3m = 3
+WindEngine.Audio.Tracker.Decoder.Mo3ModuleType :: static const WindEngine.Audio.Tracker.Decoder.Mo3ModuleType Xm = 0
+WindEngine.Audio.Tracker.Decoder.Mo3ModuleType sealed enum : System.Enum
+WindEngine.Audio.Tracker.Decoder.Mo3Pattern :: System.Int32 get_ChannelCount()
+WindEngine.Audio.Tracker.Decoder.Mo3Pattern :: System.Int32 get_RowCount()
+WindEngine.Audio.Tracker.Decoder.Mo3Pattern :: System.ReadOnlyMemory`1<WindEngine.Audio.Tracker.Decoder.Mo3Cell> get_Cells()
+WindEngine.Audio.Tracker.Decoder.Mo3Pattern :: WindEngine.Audio.Tracker.Decoder.Mo3Cell GetCell(System.Int32 row, System.Int32 channel)
+WindEngine.Audio.Tracker.Decoder.Mo3Pattern :: property System.Int32 ChannelCount
+WindEngine.Audio.Tracker.Decoder.Mo3Pattern :: property System.Int32 RowCount
+WindEngine.Audio.Tracker.Decoder.Mo3Pattern :: property System.ReadOnlyMemory`1<WindEngine.Audio.Tracker.Decoder.Mo3Cell> Cells
+WindEngine.Audio.Tracker.Decoder.Mo3Pattern sealed class : System.Object
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Boolean get_IsOpl()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Byte get_VibratoDepth()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Byte get_VibratoRate()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Byte get_VibratoSweep()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Byte get_VibratoType()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_Channels()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_CompressedSize()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_DeclaredLength()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_DecodedFrameCount()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_EncoderDelayBytes()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_FineTune()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_GlobalVolume()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_Length()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_LoopEnd()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_LoopStart()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_Panning()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_RelativeNote()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_SourceBitDepth()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_SustainEnd()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_SustainStart()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Int32 get_Volume()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.ReadOnlyMemory`1<System.Byte> get_OplPatch()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.ReadOnlyMemory`1<System.Int16> get_Data()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.String get_Name() [NullableContext:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.UInt32 get_C5Speed()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: System.Void .ctor()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: WindEngine.Audio.Tracker.Decoder.Mo3LoopMode get_LoopMode()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: WindEngine.Audio.Tracker.Decoder.Mo3LoopMode get_SustainLoopMode()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: WindEngine.Audio.Tracker.Decoder.Mo3Sample <Clone>$() [NullableContext:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression get_Compression()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Boolean IsOpl
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Byte VibratoDepth
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Byte VibratoRate
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Byte VibratoSweep
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Byte VibratoType
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 Channels
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 CompressedSize
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 DeclaredLength
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 DecodedFrameCount
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 EncoderDelayBytes
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 FineTune
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 GlobalVolume
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 Length
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 LoopEnd
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 LoopStart
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 Panning
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 RelativeNote
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 SourceBitDepth
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 SustainEnd
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 SustainStart
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.Int32 Volume
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.ReadOnlyMemory`1<System.Byte> OplPatch
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.ReadOnlyMemory`1<System.Int16> Data
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.String Name [Nullable:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property System.UInt32 C5Speed
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property WindEngine.Audio.Tracker.Decoder.Mo3LoopMode LoopMode
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property WindEngine.Audio.Tracker.Decoder.Mo3LoopMode SustainLoopMode
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: property WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression Compression
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: static System.Boolean op_Equality(WindEngine.Audio.Tracker.Decoder.Mo3Sample left, WindEngine.Audio.Tracker.Decoder.Mo3Sample right) [NullableContext:0100020000]
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: static System.Boolean op_Inequality(WindEngine.Audio.Tracker.Decoder.Mo3Sample left, WindEngine.Audio.Tracker.Decoder.Mo3Sample right) [NullableContext:0100020000]
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: virtual System.Int32 GetHashCode()
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Audio.Tracker.Decoder.Mo3Sample :: virtual newslot final System.Boolean Equals(WindEngine.Audio.Tracker.Decoder.Mo3Sample other) [NullableContext:0100020000]
+WindEngine.Audio.Tracker.Decoder.Mo3Sample sealed class : System.IEquatable`1<WindEngine.Audio.Tracker.Decoder.Mo3Sample>, System.Object
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression :: System.Int32 value__
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression :: static const WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression Delta = 1
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression :: static const WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression DeltaPrediction = 2
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression :: static const WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression Mpeg = 4
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression :: static const WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression None = 0
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression :: static const WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression Opl = 6
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression :: static const WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression SharedVorbis = 5
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression :: static const WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression Vorbis = 3
+WindEngine.Audio.Tracker.Decoder.Mo3SampleCompression sealed enum : System.Enum
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Boolean get_Active()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Boolean get_KeyOff()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Double get_SampleIncrement()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Double get_SamplePosition()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_Channel()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_EffectivePeriod()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_FadeOut()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_Instrument()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_Note()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_Panning()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_PanningEnvelopeTick()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_Period()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_Sample()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_Volume()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Int32 get_VolumeEnvelopeTick()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void .ctor(System.Int32 Channel, System.Int32 Instrument, System.Int32 Sample, System.Int32 Note, System.Int32 Period, System.Int32 EffectivePeriod, System.Double SamplePosition, System.Double SampleIncrement, System.Int32 Volume, System.Int32 Panning, System.Int32 VolumeEnvelopeTick, System.Int32 PanningEnvelopeTick, System.Int32 FadeOut, System.Boolean KeyOff, System.Boolean Active)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void Deconstruct(out System.Int32& Channel, out System.Int32& Instrument, out System.Int32& Sample, out System.Int32& Note, out System.Int32& Period, out System.Int32& EffectivePeriod, out System.Double& SamplePosition, out System.Double& SampleIncrement, out System.Int32& Volume, out System.Int32& Panning, out System.Int32& VolumeEnvelopeTick, out System.Int32& PanningEnvelopeTick, out System.Int32& FadeOut, out System.Boolean& KeyOff, out System.Boolean& Active)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Active(System.Boolean value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Channel(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EffectivePeriod(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FadeOut(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Instrument(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_KeyOff(System.Boolean value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Note(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Panning(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PanningEnvelopeTick(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Period(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Sample(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SampleIncrement(System.Double value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SamplePosition(System.Double value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Volume(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_VolumeEnvelopeTick(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Boolean Active
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Boolean KeyOff
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Double SampleIncrement
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Double SamplePosition
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 Channel
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 EffectivePeriod
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 FadeOut
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 Instrument
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 Note
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 Panning
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 PanningEnvelopeTick
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 Period
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 Sample
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 Volume
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: property System.Int32 VolumeEnvelopeTick
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: static System.Boolean op_Equality(WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState left, WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState right)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: static System.Boolean op_Inequality(WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState left, WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState right)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: virtual System.Int32 GetHashCode()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: virtual System.String ToString()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState :: virtual newslot final System.Boolean Equals(WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState other)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState sealed struct : System.IEquatable`1<WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState>, System.ValueType [IsReadOnly]
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation :: System.Int32 value__
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation :: static const WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation Cubic = 4
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation :: static const WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation Linear = 2
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation :: static const WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation Nearest = 1
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation :: static const WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation Sinc8 = 8
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation :: static const WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation WindowedFir = 16
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation sealed enum : System.Enum
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Boolean GetChannelMuteStatus(System.Int32 channel)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Boolean SetPositionOrderRow(System.Int32 order, System.Int32 row)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Boolean get_IsEnded()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Boolean get_VolumeRamping()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Double GetChannelVolume(System.Int32 channel)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Double get_DurationSeconds()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Double get_MasterGain()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Double get_PositionSeconds()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 CopyChannelStates(System.Span`1<WindEngine.Audio.Tracker.Decoder.Playback.Mo3ChannelState> destination) [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 ReadAndMixInterleavedStereo(System.Span`1<System.Single> destination, System.Single gain) [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 ReadInterleavedStereo(System.Span`1<System.Single> output) [NullableContext:0100000000]
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_ChannelCount()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_CurrentOrder()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_CurrentRow()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_CurrentSpeed()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_CurrentTempo()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_CurrentTick()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_RepeatCount()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_SampleRate()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_SamplesUntilNextTick()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_Speed()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Int32 get_Tempo()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void .ctor(WindEngine.Audio.Tracker.Decoder.Mo3Module module, optional System.Int32 sampleRate = 44100)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void SetChannelMuteStatus(System.Int32 channel, System.Boolean muted)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void SetChannelVolume(System.Int32 channel, System.Double volume)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void set_Interpolation(WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void set_MasterGain(System.Double value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void set_RepeatCount(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void set_Speed(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void set_Tempo(System.Int32 value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: System.Void set_VolumeRamping(System.Boolean value)
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation get_Interpolation()
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Boolean IsEnded
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Boolean VolumeRamping
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Double DurationSeconds
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Double MasterGain
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Double PositionSeconds
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 ChannelCount
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 CurrentOrder
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 CurrentRow
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 CurrentSpeed
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 CurrentTempo
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 CurrentTick
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 RepeatCount
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 SampleRate
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 SamplesUntilNextTick
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 Speed
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property System.Int32 Tempo
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player :: property WindEngine.Audio.Tracker.Decoder.Playback.Mo3Interpolation Interpolation
+WindEngine.Audio.Tracker.Decoder.Playback.Mo3Player sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Tracker.Decoder.XmEffect :: System.Int16 value__
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Arpeggio = 0
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect ChannelVolume = 41
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect ChannelVolumeSlide = 42
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect DelayCut = 43
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect EnvelopePosition = 21
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Extended = 14
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect ExtraFinePortamento = 33
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect FineVibrato = 40
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Finetune = 45
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect GlobalVolume = 16
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect GlobalVolumeSlide = 17
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect KeyOff = 20
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect MidiMacro = 35
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect None = -1
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect OrderJump = 11
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Panbrello = 34
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Panning = 8
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect PanningSlide = 25
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect ParameterExtension = 44
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect PatternBreak = 13
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect PortaDown = 2
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect PortaUp = 1
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Retrigger = 27
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect S3mExtended = 39
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect SampleOffset = 9
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect SetVolume = 12
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect SmoothFinetune = 46
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect SmoothMidiMacro = 36
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Speed = 37
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect SpeedTempo = 15
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Tempo = 38
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect TonePortamento = 3
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect TonePortamentoVolumeSlide = 5
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Tremolo = 7
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Tremor = 29
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect Vibrato = 4
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect VibratoVolumeSlide = 6
+WindEngine.Audio.Tracker.Decoder.XmEffect :: static const WindEngine.Audio.Tracker.Decoder.XmEffect VolumeSlide = 10
+WindEngine.Audio.Tracker.Decoder.XmEffect sealed enum : System.Enum
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: System.Byte value__
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect FineVolumeDown = 7
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect FineVolumeUp = 6
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect None = 0
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect PanSlideLeft = 8
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect PanSlideRight = 9
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect Panning = 2
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect PortaDown = 13
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect PortaUp = 12
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect SampleOffset = 14
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect TonePortamento = 3
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect VibratoDepth = 11
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect VibratoSpeed = 10
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect Volume = 1
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect VolumeSlideDown = 5
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect :: static const WindEngine.Audio.Tracker.Decoder.XmVolumeEffect VolumeSlideUp = 4
+WindEngine.Audio.Tracker.Decoder.XmVolumeEffect sealed enum : System.Enum
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: System.Void .ctor(System.String format)
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: WindEngine.Audio.Tracker.Decoder.Mo3Module Decode(System.ReadOnlyMemory`1<System.Byte> data)
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: property System.String Format
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: static System.Void RegisterAll(WindEngine.Audio.Decoding.MusicDecoderRegistry registry)
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: static WindEngine.Audio.Decoding.MusicPlayback CreatePlayback(WindEngine.Audio.Tracker.Decoder.Mo3Module module, System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: virtual newslot final System.String get_Format()
+WindEngine.Audio.Tracker.TrackerMusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data, System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
+WindEngine.Audio.Tracker.TrackerMusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder

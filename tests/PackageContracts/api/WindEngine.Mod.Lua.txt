@@ -1,0 +1,6 @@
+# WindEngine.Mod.Lua
+
+# WindEngine.Mod.Lua.dll [lib/net10.0, lib/net8.0, lib/netstandard2.1]
+WindEngine.Mod.Lua.LuaModBackend :: System.Void .ctor()
+WindEngine.Mod.Lua.LuaModBackend :: virtual newslot final System.IDisposable Load(WindEngine.Mod.ModContext context, WindEngine.Mod.ModPackage package)
+WindEngine.Mod.Lua.LuaModBackend sealed class : System.Object, WindEngine.Mod.IModBackend [Nullable:0100000000] [NullableContext:0100010000]

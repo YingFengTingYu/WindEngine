@@ -1,0 +1,228 @@
+# WindEngine.Platforms.macOS
+
+# WindEngine.Platforms.macOS.dll [lib/net10.0-macos26.0]
+WindEngine.Platforms.macOS.AppleRegistry :: System.Void .ctor()
+WindEngine.Platforms.macOS.AppleRegistry :: virtual newslot final System.Nullable`1<System.Boolean> GetBool(System.String name)
+WindEngine.Platforms.macOS.AppleRegistry :: virtual newslot final System.Nullable`1<System.Double> GetDouble(System.String name)
+WindEngine.Platforms.macOS.AppleRegistry :: virtual newslot final System.Nullable`1<System.Int32> GetInt(System.String name)
+WindEngine.Platforms.macOS.AppleRegistry :: virtual newslot final System.String [Nullable:0100020000] GetString(System.String name)
+WindEngine.Platforms.macOS.AppleRegistry :: virtual newslot final System.Void SetBool(System.String name, System.Boolean value)
+WindEngine.Platforms.macOS.AppleRegistry :: virtual newslot final System.Void SetDouble(System.String name, System.Double value)
+WindEngine.Platforms.macOS.AppleRegistry :: virtual newslot final System.Void SetInt(System.String name, System.Int32 value)
+WindEngine.Platforms.macOS.AppleRegistry :: virtual newslot final System.Void SetString(System.String name, System.String value)
+WindEngine.Platforms.macOS.AppleRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot CoreGraphics.CGSize get_DrawableSize()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Boolean get_Paused()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Boolean get_TimingStatsEnabled()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.String get_Name()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Void BeginFrame()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Void OnDrawableSizeChanged()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Void Present()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Void RecordCpuPhaseTimings(System.Int32 tickCalls, System.Double tickMilliseconds, System.Double renderMilliseconds)
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Void SetCursorRgba(System.Byte[] rgba, System.Int32 width, System.Int32 height, System.Int32 hotSpotX, System.Int32 hotSpotY)
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Void Start()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot System.Void set_Paused(System.Boolean value)
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: abstract virtual newslot WindEngine.Platforms.macOS.MacOSGameView get_View()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: property CoreGraphics.CGSize DrawableSize
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: property System.Boolean Paused
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: property System.Boolean TimingStatsEnabled
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: property System.String Name
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver GraphicsDriver
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: property WindEngine.Platforms.macOS.MacOSGameView View
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend :: virtual newslot System.Void MakeCurrent()
+WindEngine.Platforms.macOS.IMacOSGraphicsBackend abstract interface : System.IDisposable [NullableContext:0100010000]
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void .ctor()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void CancelTouches()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnFlagsChanged(System.UInt16 keyCode, AppKit.NSEventModifierMask modifierFlags)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnKeyDown(System.UInt16 keyCode, System.String charactersIgnoringModifiers) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnKeyUp(System.UInt16 keyCode, System.String charactersIgnoringModifiers) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnMouseButton(System.Int32 x, System.Int32 y, System.Boolean rightButton, System.Boolean pressed)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnMouseMove(System.Int32 x, System.Int32 y)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnMouseWheel(System.Single deltaY, System.Boolean hasPreciseScrollingDeltas)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnTouchBegan(Foundation.NSObject identity, WindEngine.Input.InputPoint position)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnTouchCancelled(Foundation.NSObject identity)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnTouchEnded(Foundation.NSObject identity, WindEngine.Input.InputPoint position)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnTouchMoved(Foundation.NSObject identity, WindEngine.Input.InputPoint position)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: System.Void OnWindowLeave()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: property System.Boolean SupportsGamepadVibration
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: property System.Boolean SupportsOrderedInput
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: property System.Nullable`1<System.Int32> MaximumTouchCount
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final System.Boolean SetGamepadVibration(System.Int32 id, System.Single low, System.Single high, System.TimeSpan duration)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final System.Boolean TryDequeueInputEvent(out WindEngine.Input.InputEvent& inputEvent)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final System.Boolean get_SupportsGamepadVibration()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final System.Boolean get_SupportsOrderedInput()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final System.Collections.Generic.IReadOnlyList`1<WindEngine.Input.InputTouch> GetTouchState()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final System.Nullable`1<System.Int32> get_MaximumTouchCount()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final System.Void DiscardPendingInput()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final WindEngine.Input.GamepadCapabilities GetGamepadCapabilities(WindEngine.Input.InputGamePadState pad)
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final WindEngine.Input.InputGamePadFrame GetGamePads()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final WindEngine.Input.InputKeyboardState GetKeyboardState()
+WindEngine.Platforms.macOS.Input.MacOSInputSource :: virtual newslot final WindEngine.Input.InputMouseState GetMouseState()
+WindEngine.Platforms.macOS.Input.MacOSInputSource sealed class : System.Object, WindEngine.Input.IInputSource [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Boolean get_IsComposing()
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Void .ctor()
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Void AttachView(WindEngine.Platforms.macOS.MacOSGameView textInputView) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Void OnTextComposition(System.String text, System.Int32 selectionStart, System.Int32 selectionLength)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: System.Void OnTextInput(System.String text)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> TextComposition
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> TextEdit [Nullable:01000200000002010000]
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> TextInput
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: property System.Boolean Enabled
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: property System.Boolean IsComposing
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: property System.Int32 VirtualKeyboardHeight
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Boolean get_Enabled()
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Int32 get_VirtualKeyboardHeight()
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.String GetClipboardText()
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void SetClipboardText(System.String text)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void StartTextInput(WindEngine.Input.TextInputState inputState)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void StopTextInput()
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void UpdateTextInputState(WindEngine.Input.TextInputState inputState)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void add_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void add_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value [Nullable:01000200000002010000])
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void add_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void remove_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void remove_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value [Nullable:01000200000002010000])
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler :: virtual newslot final System.Void remove_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
+WindEngine.Platforms.macOS.Input.MacOSTextInputHandler sealed class : System.Object, WindEngine.Input.IClipboardHandler, WindEngine.Input.ITextInputEditHandler, WindEngine.Input.ITextInputHandler [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.macOS.MacOSAppDelegate :: property WindEngine.Platforms.macOS.MacOSHostOptions HostOptions
+WindEngine.Platforms.macOS.MacOSAppDelegate :: protected System.Void .ctor()
+WindEngine.Platforms.macOS.MacOSAppDelegate :: protected abstract virtual newslot WindEngine.App.Application CreateApp(WindEngine.App.AppHostServices services)
+WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry()
+WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.Audio.Decoding.MusicDecoderRegistry CreateMusicDecoders()
+WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.Platforms.macOS.MacOSGraphicsDrivers CreateGraphicsDrivers()
+WindEngine.Platforms.macOS.MacOSAppDelegate :: protected virtual newslot WindEngine.Platforms.macOS.MacOSHostOptions get_HostOptions()
+WindEngine.Platforms.macOS.MacOSAppDelegate :: virtual System.Boolean ApplicationShouldTerminateAfterLastWindowClosed(AppKit.NSApplication sender)
+WindEngine.Platforms.macOS.MacOSAppDelegate :: virtual System.Void DidBecomeActive(Foundation.NSNotification notification)
+WindEngine.Platforms.macOS.MacOSAppDelegate :: virtual System.Void DidFinishLaunching(Foundation.NSNotification notification)
+WindEngine.Platforms.macOS.MacOSAppDelegate :: virtual System.Void DidResignActive(Foundation.NSNotification notification)
+WindEngine.Platforms.macOS.MacOSAppDelegate :: virtual System.Void WillTerminate(Foundation.NSNotification notification)
+WindEngine.Platforms.macOS.MacOSAppDelegate abstract class : AppKit.NSApplicationDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.macOS.MacOSGameView :: System.Void .ctor(CoreGraphics.CGRect frame, WindEngine.Platforms.macOS.Input.MacOSInputSource inputSource, WindEngine.Platforms.macOS.Input.MacOSTextInputHandler textInput)
+WindEngine.Platforms.macOS.MacOSGameView :: System.Void InsertText(Foundation.NSObject value)
+WindEngine.Platforms.macOS.MacOSGameView :: property Foundation.NSRange MarkedRange
+WindEngine.Platforms.macOS.MacOSGameView :: property Foundation.NSRange SelectedRange
+WindEngine.Platforms.macOS.MacOSGameView :: property Foundation.NSString[] ValidAttributesForMarkedText
+WindEngine.Platforms.macOS.MacOSGameView :: property System.Boolean HasMarkedText
+WindEngine.Platforms.macOS.MacOSGameView :: protected virtual System.Void Dispose(System.Boolean disposing)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual AppKit.NSView HitTest(CoreGraphics.CGPoint point) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.MacOSGameView :: virtual Foundation.NSObject GetAccessibilityFocusedUIElement() [NullableContext:0100020000]
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Boolean AcceptsFirstResponder()
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Boolean PerformKeyEquivalent(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void DidChangeBackingProperties()
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void FlagsChanged(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void KeyDown(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void KeyUp(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void MouseDown(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void MouseDragged(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void MouseMoved(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void MouseUp(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void OtherMouseDown(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void OtherMouseDragged(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void OtherMouseUp(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void ResetCursorRects()
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void RightMouseDown(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void RightMouseDragged(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void RightMouseUp(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void ScrollWheel(AppKit.NSEvent theEvent)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void SetFrameSize(CoreGraphics.CGSize newSize)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual System.Void ViewDidMoveToWindow()
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final CoreGraphics.CGRect GetFirstRect(Foundation.NSRange range, out Foundation.NSRange& actualRange)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final Foundation.NSAttributedString GetAttributedSubstring(Foundation.NSRange range, out Foundation.NSRange& actualRange) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final Foundation.NSRange get_MarkedRange()
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final Foundation.NSRange get_SelectedRange()
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final Foundation.NSString[] get_ValidAttributesForMarkedText()
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final System.Boolean get_HasMarkedText()
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final System.UIntPtr GetCharacterIndex(CoreGraphics.CGPoint point)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final System.Void InsertText(Foundation.NSObject value, Foundation.NSRange replacementRange)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final System.Void SetMarkedText(Foundation.NSObject value, Foundation.NSRange selectedRange, Foundation.NSRange replacementRange)
+WindEngine.Platforms.macOS.MacOSGameView :: virtual newslot final System.Void UnmarkText()
+WindEngine.Platforms.macOS.MacOSGameView sealed class : AppKit.INSTextInputClient, AppKit.NSView, ObjCRuntime.INativeObject, System.IDisposable [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.macOS.MacOSGraphicsDrivers :: System.Void .ctor()
+WindEngine.Platforms.macOS.MacOSGraphicsDrivers :: WindEngine.Platforms.macOS.MacOSGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`3<WindEngine.Platforms.macOS.MacOSHost,WindEngine.Platforms.macOS.Input.MacOSInputSource,WindEngine.Platforms.macOS.IMacOSGraphicsBackend> factory)
+WindEngine.Platforms.macOS.MacOSGraphicsDrivers :: static WindEngine.Platforms.macOS.MacOSGraphicsDrivers CreateDefault()
+WindEngine.Platforms.macOS.MacOSGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.macOS.MacOSHost :: System.Boolean get_IsActive()
+WindEngine.Platforms.macOS.MacOSHost :: System.Runtime.InteropServices.NFloat get_BackingScaleFactor()
+WindEngine.Platforms.macOS.MacOSHost :: System.String get_GraphicsBackendName()
+WindEngine.Platforms.macOS.MacOSHost :: System.Void .ctor(AppKit.NSWindow window, WindEngine.Platforms.macOS.Input.MacOSInputSource inputSource, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.macOS.MacOSHostOptions options = null, optional WindEngine.Platforms.macOS.MacOSGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.macOS.MacOSHost :: System.Void DrawFrame()
+WindEngine.Platforms.macOS.MacOSHost :: System.Void OnDrawableSizeWillChange(CoreGraphics.CGSize size)
+WindEngine.Platforms.macOS.MacOSHost :: System.Void RequestExit()
+WindEngine.Platforms.macOS.MacOSHost :: System.Void SetActive(System.Boolean active)
+WindEngine.Platforms.macOS.MacOSHost :: System.Void Start()
+WindEngine.Platforms.macOS.MacOSHost :: WindEngine.App.Application get_Application()
+WindEngine.Platforms.macOS.MacOSHost :: WindEngine.App.Storage.IRegistry get_Registry()
+WindEngine.Platforms.macOS.MacOSHost :: WindEngine.Platforms.macOS.Input.MacOSTextInputHandler get_TextInputHandler()
+WindEngine.Platforms.macOS.MacOSHost :: property System.Boolean CanToggleFullScreen
+WindEngine.Platforms.macOS.MacOSHost :: property System.Boolean IsActive
+WindEngine.Platforms.macOS.MacOSHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.macOS.MacOSHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.macOS.MacOSHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.macOS.MacOSHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.macOS.MacOSHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.macOS.MacOSHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.macOS.MacOSHost :: property System.Int32 DrawableHeight
+WindEngine.Platforms.macOS.MacOSHost :: property System.Int32 DrawableWidth
+WindEngine.Platforms.macOS.MacOSHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.macOS.MacOSHost :: property System.Runtime.InteropServices.NFloat BackingScaleFactor
+WindEngine.Platforms.macOS.MacOSHost :: property System.String GraphicsBackendName
+WindEngine.Platforms.macOS.MacOSHost :: property WindEngine.App.Application Application
+WindEngine.Platforms.macOS.MacOSHost :: property WindEngine.App.Storage.IRegistry Registry
+WindEngine.Platforms.macOS.MacOSHost :: property WindEngine.Platforms.macOS.Input.MacOSTextInputHandler TextInputHandler
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Boolean get_CanToggleFullScreen()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Int32 get_DrawableHeight()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Int32 get_DrawableWidth()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Void InvokeOnMainThread(System.Action action)
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Void SetCursorRgba(System.Byte[] rgba, System.Int32 width, System.Int32 height, System.Int32 hotSpotX, System.Int32 hotSpotY)
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Void SetFullScreen(System.Boolean isFullScreen)
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final T InvokeOnMainThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.macOS.MacOSHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.macOS.MacOSHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Metal.IMetalGraphicsHost, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Boolean get_StartFullScreen()
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Boolean get_UseNativeFullScreen()
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Int32 get_Height()
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Int32 get_MaxFramesPerSecond()
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Int32 get_Width()
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.String get_Title()
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void .ctor(optional System.String Title = "WindEngine", optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True, optional System.Int32 MaxFramesPerSecond = 60)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void Deconstruct(out System.String& Title, out System.Int32& Width, out System.Int32& Height, out WindEngine.Graphics.Rendering.GraphicsBackend& Backend, out System.Boolean& EnableAudio, out System.Int32& MaxFramesPerSecond)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxFramesPerSecond(System.Int32 value)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartFullScreen(System.Boolean value)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_UseNativeFullScreen(System.Boolean value)
+WindEngine.Platforms.macOS.MacOSHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.macOS.MacOSHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_Backend()
+WindEngine.Platforms.macOS.MacOSHostOptions :: WindEngine.Platforms.macOS.MacOSHostOptions <Clone>$()
+WindEngine.Platforms.macOS.MacOSHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.macOS.MacOSHostOptions :: property System.Boolean StartFullScreen
+WindEngine.Platforms.macOS.MacOSHostOptions :: property System.Boolean UseNativeFullScreen
+WindEngine.Platforms.macOS.MacOSHostOptions :: property System.Int32 Height
+WindEngine.Platforms.macOS.MacOSHostOptions :: property System.Int32 MaxFramesPerSecond
+WindEngine.Platforms.macOS.MacOSHostOptions :: property System.Int32 Width
+WindEngine.Platforms.macOS.MacOSHostOptions :: property System.String Title
+WindEngine.Platforms.macOS.MacOSHostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend Backend
+WindEngine.Platforms.macOS.MacOSHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.macOS.MacOSHostOptions left, WindEngine.Platforms.macOS.MacOSHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.MacOSHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.macOS.MacOSHostOptions left, WindEngine.Platforms.macOS.MacOSHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.MacOSHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.MacOSHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.macOS.MacOSHostOptions :: virtual System.String ToString()
+WindEngine.Platforms.macOS.MacOSHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.macOS.MacOSHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.macOS.MacOSHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.macOS.MacOSHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]

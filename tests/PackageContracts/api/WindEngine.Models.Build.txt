@@ -1,0 +1,2 @@
+# WindEngine.Models.Build
+# No lib or ref assemblies.

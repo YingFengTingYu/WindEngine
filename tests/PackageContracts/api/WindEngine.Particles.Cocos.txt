@@ -1,0 +1,229 @@
+# WindEngine.Particles.Cocos
+
+# WindEngine.Particles.Cocos.dll [lib/net10.0, lib/net8.0, lib/netstandard2.1]
+WindEngine.Particles.Cocos.CocosParticleModule :: static System.Void Register(WindEngine.App.Application app)
+WindEngine.Particles.Cocos.CocosParticleModule :: static System.Void Register(WindEngine.Resources.ResourceManager resources)
+WindEngine.Particles.Cocos.CocosParticleModule abstract sealed class : System.Object
+WindEngine.Particles.Cocos.CocosParticleResourceLoader :: System.Void .ctor()
+WindEngine.Particles.Cocos.CocosParticleResourceLoader :: property System.Int32 FormatVersion
+WindEngine.Particles.Cocos.CocosParticleResourceLoader :: property System.String Type
+WindEngine.Particles.Cocos.CocosParticleResourceLoader :: virtual newslot final System.Int32 get_FormatVersion()
+WindEngine.Particles.Cocos.CocosParticleResourceLoader :: virtual newslot final System.String get_Type()
+WindEngine.Particles.Cocos.CocosParticleResourceLoader :: virtual newslot final WindEngine.Particles.Cocos.ParticleAsset Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
+WindEngine.Particles.Cocos.CocosParticleResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Particles.Cocos.ParticleAsset>
+WindEngine.Particles.Cocos.ParticleAsset :: System.Void .ctor(WindEngine.Particles.Cocos.ParticleDefinition Definition, WindEngine.Graphics.Imaging.Image Texture)
+WindEngine.Particles.Cocos.ParticleAsset :: System.Void Deconstruct(out WindEngine.Particles.Cocos.ParticleDefinition& Definition, out WindEngine.Graphics.Imaging.Image& Texture)
+WindEngine.Particles.Cocos.ParticleAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Definition(WindEngine.Particles.Cocos.ParticleDefinition value)
+WindEngine.Particles.Cocos.ParticleAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Texture(WindEngine.Graphics.Imaging.Image value)
+WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Graphics.Imaging.Image get_Texture()
+WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Particles.Cocos.ParticleAsset <Clone>$() [NullableContext:0100010000]
+WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Particles.Cocos.ParticleDefinition get_Definition()
+WindEngine.Particles.Cocos.ParticleAsset :: WindEngine.Particles.Cocos.ParticleSystem CreateSystem(optional System.UInt32 seed = 1)
+WindEngine.Particles.Cocos.ParticleAsset :: property WindEngine.Graphics.Imaging.Image Texture
+WindEngine.Particles.Cocos.ParticleAsset :: property WindEngine.Particles.Cocos.ParticleDefinition Definition
+WindEngine.Particles.Cocos.ParticleAsset :: static System.Boolean op_Equality(WindEngine.Particles.Cocos.ParticleAsset left, WindEngine.Particles.Cocos.ParticleAsset right) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.ParticleAsset :: static System.Boolean op_Inequality(WindEngine.Particles.Cocos.ParticleAsset left, WindEngine.Particles.Cocos.ParticleAsset right) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.ParticleAsset :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.ParticleAsset :: virtual System.Int32 GetHashCode()
+WindEngine.Particles.Cocos.ParticleAsset :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Particles.Cocos.ParticleAsset :: virtual newslot final System.Boolean Equals(WindEngine.Particles.Cocos.ParticleAsset other) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.ParticleAsset sealed class : System.IEquatable`1<WindEngine.Particles.Cocos.ParticleAsset>, System.Object
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Boolean get_RotationIsDirection()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Int32 get_BlendDestination()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Int32 get_BlendSource()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Int32 get_MaxParticles()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Int32 get_YCoordFlipped()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Numerics.Vector2 get_Gravity()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Numerics.Vector2 get_Position()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Numerics.Vector2 get_PositionVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Numerics.Vector4 get_EndColor()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Numerics.Vector4 get_EndColorVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Numerics.Vector4 get_StartColor()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Numerics.Vector4 get_StartColorVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_Angle()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_AngleVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_Duration()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_EmissionRate()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_EndRadius()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_EndRadiusVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_EndSize()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_EndSizeVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_EndSpin()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_EndSpinVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_Life()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_LifeVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_RadialAcceleration()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_RadialAccelerationVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_RotatePerSecond()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_RotatePerSecondVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_Speed()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_SpeedVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_StartRadius()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_StartRadiusVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_StartSize()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_StartSizeVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_StartSpin()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_StartSpinVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_TangentialAcceleration()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Single get_TangentialAccelerationVariance()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void .ctor()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void Validate()
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Angle(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AngleVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BlendDestination(System.Int32 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BlendSource(System.Int32 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Duration(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EmitterMode(WindEngine.Particles.Cocos.ParticleEmitterMode value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndColor(System.Numerics.Vector4 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndColorVariance(System.Numerics.Vector4 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndRadius(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndRadiusVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndSize(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndSizeVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndSpin(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndSpinVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Gravity(System.Numerics.Vector2 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Life(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LifeVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxParticles(System.Int32 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Position(System.Numerics.Vector2 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PositionVariance(System.Numerics.Vector2 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RadialAcceleration(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RadialAccelerationVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RotatePerSecond(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RotatePerSecondVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RotationIsDirection(System.Boolean value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Speed(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SpeedVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartColor(System.Numerics.Vector4 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartColorVariance(System.Numerics.Vector4 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartRadius(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartRadiusVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartSize(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartSizeVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartSpin(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartSpinVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TangentialAcceleration(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TangentialAccelerationVariance(System.Single value)
+WindEngine.Particles.Cocos.ParticleDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_YCoordFlipped(System.Int32 value)
+WindEngine.Particles.Cocos.ParticleDefinition :: WindEngine.Particles.Cocos.ParticleDefinition <Clone>$()
+WindEngine.Particles.Cocos.ParticleDefinition :: WindEngine.Particles.Cocos.ParticleEmitterMode get_EmitterMode()
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Boolean RotationIsDirection
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Int32 BlendDestination
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Int32 BlendSource
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Int32 MaxParticles
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Int32 YCoordFlipped
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Numerics.Vector2 Gravity
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Numerics.Vector2 Position
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Numerics.Vector2 PositionVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Numerics.Vector4 EndColor
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Numerics.Vector4 EndColorVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Numerics.Vector4 StartColor
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Numerics.Vector4 StartColorVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single Angle
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single AngleVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single Duration
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single EmissionRate
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single EndRadius
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single EndRadiusVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single EndSize
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single EndSizeVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single EndSpin
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single EndSpinVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single Life
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single LifeVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single RadialAcceleration
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single RadialAccelerationVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single RotatePerSecond
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single RotatePerSecondVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single Speed
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single SpeedVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single StartRadius
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single StartRadiusVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single StartSize
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single StartSizeVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single StartSpin
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single StartSpinVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single TangentialAcceleration
+WindEngine.Particles.Cocos.ParticleDefinition :: property System.Single TangentialAccelerationVariance
+WindEngine.Particles.Cocos.ParticleDefinition :: property WindEngine.Particles.Cocos.ParticleEmitterMode EmitterMode
+WindEngine.Particles.Cocos.ParticleDefinition :: static System.Boolean op_Equality(WindEngine.Particles.Cocos.ParticleDefinition left, WindEngine.Particles.Cocos.ParticleDefinition right) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.ParticleDefinition :: static System.Boolean op_Inequality(WindEngine.Particles.Cocos.ParticleDefinition left, WindEngine.Particles.Cocos.ParticleDefinition right) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.ParticleDefinition :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.ParticleDefinition :: virtual System.Int32 GetHashCode()
+WindEngine.Particles.Cocos.ParticleDefinition :: virtual System.String ToString()
+WindEngine.Particles.Cocos.ParticleDefinition :: virtual newslot final System.Boolean Equals(WindEngine.Particles.Cocos.ParticleDefinition other) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.ParticleDefinition sealed class : System.IEquatable`1<WindEngine.Particles.Cocos.ParticleDefinition>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Particles.Cocos.ParticleDefinitionBinary :: static System.Byte[] Write(WindEngine.Particles.Cocos.ParticleDefinition definition)
+WindEngine.Particles.Cocos.ParticleDefinitionBinary :: static WindEngine.Particles.Cocos.ParticleDefinition Read(System.IO.Stream input)
+WindEngine.Particles.Cocos.ParticleDefinitionBinary abstract sealed class : System.Object
+WindEngine.Particles.Cocos.ParticleEmitterMode :: System.Int32 value__
+WindEngine.Particles.Cocos.ParticleEmitterMode :: static const WindEngine.Particles.Cocos.ParticleEmitterMode Gravity = 0
+WindEngine.Particles.Cocos.ParticleEmitterMode :: static const WindEngine.Particles.Cocos.ParticleEmitterMode Radius = 1
+WindEngine.Particles.Cocos.ParticleEmitterMode sealed enum : System.Enum
+WindEngine.Particles.Cocos.ParticlePositionType :: System.Int32 value__
+WindEngine.Particles.Cocos.ParticlePositionType :: static const WindEngine.Particles.Cocos.ParticlePositionType Free = 0
+WindEngine.Particles.Cocos.ParticlePositionType :: static const WindEngine.Particles.Cocos.ParticlePositionType Grouped = 2
+WindEngine.Particles.Cocos.ParticlePositionType :: static const WindEngine.Particles.Cocos.ParticlePositionType Relative = 1
+WindEngine.Particles.Cocos.ParticlePositionType sealed enum : System.Enum
+WindEngine.Particles.Cocos.ParticleRenderer :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderContext render)
+WindEngine.Particles.Cocos.ParticleRenderer :: System.Void Draw(WindEngine.Graphics.Drawing.DrawingContext graphics, WindEngine.Particles.Cocos.ParticleSystem system, WindEngine.Graphics.Imaging.Image texture, System.Numerics.Matrix3x2 worldToScreen)
+WindEngine.Particles.Cocos.ParticleRenderer sealed class : System.Object
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Numerics.Vector2 get_Position()
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Numerics.Vector4 get_Color()
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Single get_Rotation()
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Single get_Size()
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Single get_TimeToLive()
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Void .ctor(System.Numerics.Vector2 Position, System.Numerics.Vector4 Color, System.Single Size, System.Single Rotation, System.Single TimeToLive)
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Void Deconstruct(out System.Numerics.Vector2& Position, out System.Numerics.Vector4& Color, out System.Single& Size, out System.Single& Rotation, out System.Single& TimeToLive)
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Color(System.Numerics.Vector4 value)
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Position(System.Numerics.Vector2 value)
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rotation(System.Single value)
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Size(System.Single value)
+WindEngine.Particles.Cocos.ParticleSnapshot :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TimeToLive(System.Single value)
+WindEngine.Particles.Cocos.ParticleSnapshot :: property System.Numerics.Vector2 Position
+WindEngine.Particles.Cocos.ParticleSnapshot :: property System.Numerics.Vector4 Color
+WindEngine.Particles.Cocos.ParticleSnapshot :: property System.Single Rotation
+WindEngine.Particles.Cocos.ParticleSnapshot :: property System.Single Size
+WindEngine.Particles.Cocos.ParticleSnapshot :: property System.Single TimeToLive
+WindEngine.Particles.Cocos.ParticleSnapshot :: static System.Boolean op_Equality(WindEngine.Particles.Cocos.ParticleSnapshot left, WindEngine.Particles.Cocos.ParticleSnapshot right)
+WindEngine.Particles.Cocos.ParticleSnapshot :: static System.Boolean op_Inequality(WindEngine.Particles.Cocos.ParticleSnapshot left, WindEngine.Particles.Cocos.ParticleSnapshot right)
+WindEngine.Particles.Cocos.ParticleSnapshot :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Particles.Cocos.ParticleSnapshot :: virtual System.Int32 GetHashCode()
+WindEngine.Particles.Cocos.ParticleSnapshot :: virtual System.String ToString()
+WindEngine.Particles.Cocos.ParticleSnapshot :: virtual newslot final System.Boolean Equals(WindEngine.Particles.Cocos.ParticleSnapshot other)
+WindEngine.Particles.Cocos.ParticleSnapshot sealed struct : System.IEquatable`1<WindEngine.Particles.Cocos.ParticleSnapshot>, System.ValueType [IsReadOnly]
+WindEngine.Particles.Cocos.ParticleSystem :: System.Boolean AddParticle()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Boolean get_IsActive()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Boolean get_IsFinished()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Int32 get_Count()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Numerics.Matrix3x2 get_LocalTransform()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Numerics.Matrix3x2 get_ParentTransform()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Numerics.Matrix3x2 get_WorldTransform()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Numerics.Vector2 get_Position()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Single get_Elapsed()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Single get_EmissionRate()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void .ctor(WindEngine.Particles.Cocos.ParticleDefinition definition, optional System.UInt32 seed = 1)
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void Reset(optional System.Nullable`1<System.UInt32> seed = null)
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void Stop()
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void Update(System.Single seconds)
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void set_EmissionRate(System.Single value)
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void set_LocalTransform(System.Numerics.Matrix3x2 value)
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void set_ParentTransform(System.Numerics.Matrix3x2 value)
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void set_Position(System.Numerics.Vector2 value)
+WindEngine.Particles.Cocos.ParticleSystem :: System.Void set_PositionType(WindEngine.Particles.Cocos.ParticlePositionType value)
+WindEngine.Particles.Cocos.ParticleSystem :: WindEngine.Particles.Cocos.ParticleDefinition get_Definition()
+WindEngine.Particles.Cocos.ParticleSystem :: WindEngine.Particles.Cocos.ParticlePositionType get_PositionType()
+WindEngine.Particles.Cocos.ParticleSystem :: WindEngine.Particles.Cocos.ParticleSnapshot GetParticle(System.Int32 index)
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Boolean IsActive
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Boolean IsFinished
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Int32 Count
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Numerics.Matrix3x2 LocalTransform
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Numerics.Matrix3x2 ParentTransform
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Numerics.Matrix3x2 WorldTransform
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Numerics.Vector2 Position
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Single Elapsed
+WindEngine.Particles.Cocos.ParticleSystem :: property System.Single EmissionRate
+WindEngine.Particles.Cocos.ParticleSystem :: property WindEngine.Particles.Cocos.ParticleDefinition Definition
+WindEngine.Particles.Cocos.ParticleSystem :: property WindEngine.Particles.Cocos.ParticlePositionType PositionType
+WindEngine.Particles.Cocos.ParticleSystem sealed class : System.Object

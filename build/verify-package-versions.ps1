@@ -1,7 +1,8 @@
 #requires -Version 7.2
 param(
     [string]$Version,
-    [string]$Feed = "$PSScriptRoot/../artifacts/packages"
+    [string]$Feed = "$PSScriptRoot/../artifacts/packages",
+    [switch]$RequireDependencies
 )
 $ErrorActionPreference = 'Stop'
 if (!$Version) {
@@ -51,6 +52,9 @@ foreach ($file in $packages) {
             if ($dep.id -notmatch '^WindEngine($|\.)') { continue }
             if ($dep.version -cnotin $Version, "[$Version]") {
                 throw "$id references $($dep.id) $($dep.version). Expected $Version."
+            }
+            if ($RequireDependencies -and !(Test-Path -LiteralPath "$Feed/$($dep.id).$Version.nupkg" -PathType Leaf)) {
+                throw "$id depends on missing package $($dep.id) $Version."
             }
             $dependencies++
         }

@@ -1,0 +1,201 @@
+# WindEngine.Platforms.Windows
+
+# WindEngine.Platforms.Windows.dll [lib/net10.0-windows7.0]
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: abstract virtual newslot System.String get_Name()
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: abstract virtual newslot System.Void OnClientSizeChanged()
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: abstract virtual newslot System.Void Present()
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: abstract virtual newslot WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: property System.Boolean RefreshDuringInteractiveResize
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: property System.Boolean RequiresCompositedFullscreen
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: property System.String Name
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver GraphicsDriver
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: virtual newslot System.Boolean get_RefreshDuringInteractiveResize()
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: virtual newslot System.Boolean get_RequiresCompositedFullscreen()
+WindEngine.Platforms.Windows.IWindowsGraphicsBackend abstract interface : System.IDisposable
+WindEngine.Platforms.Windows.WindowOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.Windows.WindowOptions :: System.Boolean get_EnableGravity()
+WindEngine.Platforms.Windows.WindowOptions :: System.Boolean get_StartFullScreen()
+WindEngine.Platforms.Windows.WindowOptions :: System.Collections.Generic.IReadOnlyList`1<System.String> get_NotificationLaunchArguments()
+WindEngine.Platforms.Windows.WindowOptions :: System.Int32 get_Height()
+WindEngine.Platforms.Windows.WindowOptions :: System.Int32 get_Width()
+WindEngine.Platforms.Windows.WindowOptions :: System.String get_StartupDisplayName() [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: System.String get_StorageDirectory()
+WindEngine.Platforms.Windows.WindowOptions :: System.String get_Title()
+WindEngine.Platforms.Windows.WindowOptions :: System.Void .ctor(System.String Title, System.String StorageDirectory)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void .ctor(System.String Title, System.String StorageDirectory, optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True, optional WindEngine.App.FramePacingOptions FramePacing = null [Nullable:0100020000])
+WindEngine.Platforms.Windows.WindowOptions :: System.Void Deconstruct(out System.String& Title, out System.String& StorageDirectory)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Appearance(WindEngine.Platforms.Windows.WindowsWindowAppearance value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FramePacing(WindEngine.App.FramePacingOptions value) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_NotificationLaunchArguments(System.Collections.Generic.IReadOnlyList`1<System.String> value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartFullScreen(System.Boolean value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartupDisplayName(System.String value) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.Windows.WindowOptions :: WindEngine.App.FramePacingOptions get_FramePacing() [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_Backend()
+WindEngine.Platforms.Windows.WindowOptions :: WindEngine.Platforms.Windows.WindowOptions <Clone>$()
+WindEngine.Platforms.Windows.WindowOptions :: WindEngine.Platforms.Windows.WindowsWindowAppearance get_Appearance()
+WindEngine.Platforms.Windows.WindowOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.Windows.WindowOptions :: property System.Boolean EnableGravity
+WindEngine.Platforms.Windows.WindowOptions :: property System.Boolean StartFullScreen
+WindEngine.Platforms.Windows.WindowOptions :: property System.Collections.Generic.IReadOnlyList`1<System.String> NotificationLaunchArguments
+WindEngine.Platforms.Windows.WindowOptions :: property System.Int32 Height
+WindEngine.Platforms.Windows.WindowOptions :: property System.Int32 Width
+WindEngine.Platforms.Windows.WindowOptions :: property System.String StartupDisplayName [Nullable:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: property System.String StorageDirectory
+WindEngine.Platforms.Windows.WindowOptions :: property System.String Title
+WindEngine.Platforms.Windows.WindowOptions :: property WindEngine.App.FramePacingOptions FramePacing [Nullable:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend Backend
+WindEngine.Platforms.Windows.WindowOptions :: property WindEngine.Platforms.Windows.WindowsWindowAppearance Appearance
+WindEngine.Platforms.Windows.WindowOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Windows.WindowOptions left, WindEngine.Platforms.Windows.WindowOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Windows.WindowOptions left, WindEngine.Platforms.Windows.WindowOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Windows.WindowOptions :: virtual System.String ToString()
+WindEngine.Platforms.Windows.WindowOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Windows.WindowOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Windows.WindowOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Boolean get_IsPrimary()
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Int32 get_Height()
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Int32 get_RefreshRate()
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Int32 get_Width()
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Int32 get_X()
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Int32 get_Y()
+WindEngine.Platforms.Windows.WindowsDisplay :: System.String get_DeviceName()
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void .ctor(System.String DeviceName, System.Int32 X, System.Int32 Y, System.Int32 Width, System.Int32 Height, System.Int32 RefreshRate, System.Boolean IsPrimary)
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void Deconstruct(out System.String& DeviceName, out System.Int32& X, out System.Int32& Y, out System.Int32& Width, out System.Int32& Height, out System.Int32& RefreshRate, out System.Boolean& IsPrimary)
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DeviceName(System.String value)
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_IsPrimary(System.Boolean value)
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RefreshRate(System.Int32 value)
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_X(System.Int32 value)
+WindEngine.Platforms.Windows.WindowsDisplay :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Y(System.Int32 value)
+WindEngine.Platforms.Windows.WindowsDisplay :: WindEngine.Platforms.Windows.WindowsDisplay <Clone>$()
+WindEngine.Platforms.Windows.WindowsDisplay :: property System.Boolean IsPrimary
+WindEngine.Platforms.Windows.WindowsDisplay :: property System.Int32 Height
+WindEngine.Platforms.Windows.WindowsDisplay :: property System.Int32 RefreshRate
+WindEngine.Platforms.Windows.WindowsDisplay :: property System.Int32 Width
+WindEngine.Platforms.Windows.WindowsDisplay :: property System.Int32 X
+WindEngine.Platforms.Windows.WindowsDisplay :: property System.Int32 Y
+WindEngine.Platforms.Windows.WindowsDisplay :: property System.String DeviceName
+WindEngine.Platforms.Windows.WindowsDisplay :: static System.Boolean op_Equality(WindEngine.Platforms.Windows.WindowsDisplay left, WindEngine.Platforms.Windows.WindowsDisplay right) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowsDisplay :: static System.Boolean op_Inequality(WindEngine.Platforms.Windows.WindowsDisplay left, WindEngine.Platforms.Windows.WindowsDisplay right) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowsDisplay :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowsDisplay :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Windows.WindowsDisplay :: virtual System.String ToString()
+WindEngine.Platforms.Windows.WindowsDisplay :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Windows.WindowsDisplay other) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowsDisplay sealed class : System.IEquatable`1<WindEngine.Platforms.Windows.WindowsDisplay>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.Windows.WindowsGraphicsDrivers :: System.Void .ctor()
+WindEngine.Platforms.Windows.WindowsGraphicsDrivers :: WindEngine.Platforms.Windows.WindowsGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`2<WindEngine.Platforms.Windows.WindowsHost,WindEngine.Platforms.Windows.IWindowsGraphicsBackend> factory)
+WindEngine.Platforms.Windows.WindowsGraphicsDrivers :: static WindEngine.Platforms.Windows.WindowsGraphicsDrivers CreateDefault()
+WindEngine.Platforms.Windows.WindowsGraphicsDrivers sealed class : System.Object
+WindEngine.Platforms.Windows.WindowsHost :: System.Boolean SetWindowAppearance(WindEngine.Platforms.Windows.WindowsWindowAppearance appearance)
+WindEngine.Platforms.Windows.WindowsHost :: System.Boolean get_IsActive()
+WindEngine.Platforms.Windows.WindowsHost :: System.Boolean get_IsGraphicsThread()
+WindEngine.Platforms.Windows.WindowsHost :: System.Int32 get_ClientHeight()
+WindEngine.Platforms.Windows.WindowsHost :: System.Int32 get_ClientWidth()
+WindEngine.Platforms.Windows.WindowsHost :: System.String get_GraphicsBackendName()
+WindEngine.Platforms.Windows.WindowsHost :: System.Void .ctor(WindEngine.Platforms.Windows.WindowOptions options, optional WindEngine.Platforms.Windows.WindowsGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.Windows.WindowsHost :: System.Void InvokeOnGraphicsThread(System.Action action)
+WindEngine.Platforms.Windows.WindowsHost :: System.Void Present()
+WindEngine.Platforms.Windows.WindowsHost :: System.Void RequestExit()
+WindEngine.Platforms.Windows.WindowsHost :: System.Void Run(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp)
+WindEngine.Platforms.Windows.WindowsHost :: System.Void SetCursor(WindEngine.Input.CursorRequest request)
+WindEngine.Platforms.Windows.WindowsHost :: System.Void SetFullScreen(System.Boolean isFullScreen, System.String displayName)
+WindEngine.Platforms.Windows.WindowsHost :: System.Void SetIcon(System.String name)
+WindEngine.Platforms.Windows.WindowsHost :: System.Void ShowMessageBox(System.String title, System.String message)
+WindEngine.Platforms.Windows.WindowsHost :: T InvokeOnGraphicsThread<T>(System.Func`1<T> action)
+WindEngine.Platforms.Windows.WindowsHost :: WindEngine.App.FramePacingOptions get_FramePacing()
+WindEngine.Platforms.Windows.WindowsHost :: WindEngine.App.Storage.GameStorage get_Storage()
+WindEngine.Platforms.Windows.WindowsHost :: WindEngine.App.Storage.IRegistry get_Registry()
+WindEngine.Platforms.Windows.WindowsHost :: WindEngine.Platforms.Windows.WindowOptions get_Options()
+WindEngine.Platforms.Windows.WindowsHost :: WindEngine.Platforms.Windows.WindowsWindowAppearance get_WindowAppearance()
+WindEngine.Platforms.Windows.WindowsHost :: property System.Boolean CanToggleFullScreen
+WindEngine.Platforms.Windows.WindowsHost :: property System.Boolean IsActive
+WindEngine.Platforms.Windows.WindowsHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.Windows.WindowsHost :: property System.Boolean IsGraphicsThread
+WindEngine.Platforms.Windows.WindowsHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.Windows.WindowsHost :: property System.Boolean VerticalSync
+WindEngine.Platforms.Windows.WindowsHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.Windows.WindowsHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.Windows.WindowsHost :: property System.Int32 ClientHeight
+WindEngine.Platforms.Windows.WindowsHost :: property System.Int32 ClientWidth
+WindEngine.Platforms.Windows.WindowsHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.Windows.WindowsHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.Windows.WindowsHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.Windows.WindowsHost :: property System.String GraphicsBackendName
+WindEngine.Platforms.Windows.WindowsHost :: property WindEngine.App.FramePacingOptions FramePacing
+WindEngine.Platforms.Windows.WindowsHost :: property WindEngine.App.Storage.GameStorage Storage
+WindEngine.Platforms.Windows.WindowsHost :: property WindEngine.App.Storage.IRegistry Registry
+WindEngine.Platforms.Windows.WindowsHost :: property WindEngine.Platforms.Windows.WindowOptions Options
+WindEngine.Platforms.Windows.WindowsHost :: property WindEngine.Platforms.Windows.WindowsWindowAppearance WindowAppearance
+WindEngine.Platforms.Windows.WindowsHost :: static System.Collections.Generic.IReadOnlyList`1<WindEngine.Platforms.Windows.WindowsDisplay> GetDisplays()
+WindEngine.Platforms.Windows.WindowsHost :: static System.String GetGameDataRoot(System.String gameName)
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Boolean get_CanToggleFullScreen()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Boolean get_VerticalSync()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Void SetFullScreen(System.Boolean isFullScreen)
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.Windows.WindowsHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
+WindEngine.Platforms.Windows.WindowsHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Windows.WindowsNotifications :: static System.Boolean TryDecodeActivation(System.String directory, System.String uri, out System.String& payload)
+WindEngine.Platforms.Windows.WindowsNotifications abstract sealed class : System.Object
+WindEngine.Platforms.Windows.WindowsTitleBarTheme :: System.Int32 value__
+WindEngine.Platforms.Windows.WindowsTitleBarTheme :: static const WindEngine.Platforms.Windows.WindowsTitleBarTheme Dark = 2
+WindEngine.Platforms.Windows.WindowsTitleBarTheme :: static const WindEngine.Platforms.Windows.WindowsTitleBarTheme Light = 1
+WindEngine.Platforms.Windows.WindowsTitleBarTheme :: static const WindEngine.Platforms.Windows.WindowsTitleBarTheme System = 0
+WindEngine.Platforms.Windows.WindowsTitleBarTheme sealed enum : System.Enum
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Nullable`1<WindEngine.Graphics.Drawing.Color> get_BorderColor()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Nullable`1<WindEngine.Graphics.Drawing.Color> get_CaptionColor()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Nullable`1<WindEngine.Graphics.Drawing.Color> get_TextColor()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Void .ctor()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backdrop(WindEngine.Platforms.Windows.WindowsWindowBackdrop value)
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BorderColor(System.Nullable`1<WindEngine.Graphics.Drawing.Color> value)
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CaptionColor(System.Nullable`1<WindEngine.Graphics.Drawing.Color> value)
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Corners(WindEngine.Platforms.Windows.WindowsWindowCorners value)
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TextColor(System.Nullable`1<WindEngine.Graphics.Drawing.Color> value)
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Theme(WindEngine.Platforms.Windows.WindowsTitleBarTheme value)
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: WindEngine.Platforms.Windows.WindowsTitleBarTheme get_Theme()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: WindEngine.Platforms.Windows.WindowsWindowAppearance <Clone>$()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: WindEngine.Platforms.Windows.WindowsWindowBackdrop get_Backdrop()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: WindEngine.Platforms.Windows.WindowsWindowCorners get_Corners()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: property System.Nullable`1<WindEngine.Graphics.Drawing.Color> BorderColor
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: property System.Nullable`1<WindEngine.Graphics.Drawing.Color> CaptionColor
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: property System.Nullable`1<WindEngine.Graphics.Drawing.Color> TextColor
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: property WindEngine.Platforms.Windows.WindowsTitleBarTheme Theme
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: property WindEngine.Platforms.Windows.WindowsWindowBackdrop Backdrop
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: property WindEngine.Platforms.Windows.WindowsWindowCorners Corners
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: static System.Boolean op_Equality(WindEngine.Platforms.Windows.WindowsWindowAppearance left, WindEngine.Platforms.Windows.WindowsWindowAppearance right) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: static System.Boolean op_Inequality(WindEngine.Platforms.Windows.WindowsWindowAppearance left, WindEngine.Platforms.Windows.WindowsWindowAppearance right) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: virtual System.String ToString()
+WindEngine.Platforms.Windows.WindowsWindowAppearance :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Windows.WindowsWindowAppearance other) [NullableContext:0100020000]
+WindEngine.Platforms.Windows.WindowsWindowAppearance sealed class : System.IEquatable`1<WindEngine.Platforms.Windows.WindowsWindowAppearance>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.Windows.WindowsWindowBackdrop :: System.Int32 value__
+WindEngine.Platforms.Windows.WindowsWindowBackdrop :: static const WindEngine.Platforms.Windows.WindowsWindowBackdrop Acrylic = 3
+WindEngine.Platforms.Windows.WindowsWindowBackdrop :: static const WindEngine.Platforms.Windows.WindowsWindowBackdrop Mica = 2
+WindEngine.Platforms.Windows.WindowsWindowBackdrop :: static const WindEngine.Platforms.Windows.WindowsWindowBackdrop None = 1
+WindEngine.Platforms.Windows.WindowsWindowBackdrop :: static const WindEngine.Platforms.Windows.WindowsWindowBackdrop System = 0
+WindEngine.Platforms.Windows.WindowsWindowBackdrop :: static const WindEngine.Platforms.Windows.WindowsWindowBackdrop Tabbed = 4
+WindEngine.Platforms.Windows.WindowsWindowBackdrop sealed enum : System.Enum
+WindEngine.Platforms.Windows.WindowsWindowCorners :: System.Int32 value__
+WindEngine.Platforms.Windows.WindowsWindowCorners :: static const WindEngine.Platforms.Windows.WindowsWindowCorners Round = 2
+WindEngine.Platforms.Windows.WindowsWindowCorners :: static const WindEngine.Platforms.Windows.WindowsWindowCorners RoundSmall = 3
+WindEngine.Platforms.Windows.WindowsWindowCorners :: static const WindEngine.Platforms.Windows.WindowsWindowCorners Square = 1
+WindEngine.Platforms.Windows.WindowsWindowCorners :: static const WindEngine.Platforms.Windows.WindowsWindowCorners System = 0
+WindEngine.Platforms.Windows.WindowsWindowCorners sealed enum : System.Enum

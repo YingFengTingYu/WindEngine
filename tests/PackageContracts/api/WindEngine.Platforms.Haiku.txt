@@ -1,0 +1,200 @@
+# WindEngine.Platforms.Haiku
+
+# WindEngine.Platforms.Haiku.dll [lib/net10.0, lib/netstandard2.1]
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Int32 get_AxisCount()
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Int32 get_ButtonCount()
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Int32 get_HatCount()
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.String get_Name()
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.String get_Port()
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Void .ctor(System.String Name, System.String Port, System.Int32 AxisCount, System.Int32 ButtonCount, System.Int32 HatCount)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Void Deconstruct(out System.String& Name, out System.String& Port, out System.Int32& AxisCount, out System.Int32& ButtonCount, out System.Int32& HatCount)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AxisCount(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ButtonCount(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_HatCount(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Name(System.String value)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Port(System.String value)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: property System.Int32 AxisCount
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: property System.Int32 ButtonCount
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: property System.Int32 HatCount
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: property System.String Name
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: property System.String Port
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: static System.Boolean op_Equality(WindEngine.Platforms.Haiku.HaikuGamepadDevice left, WindEngine.Platforms.Haiku.HaikuGamepadDevice right)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: static System.Boolean op_Inequality(WindEngine.Platforms.Haiku.HaikuGamepadDevice left, WindEngine.Platforms.Haiku.HaikuGamepadDevice right)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual System.String ToString()
+WindEngine.Platforms.Haiku.HaikuGamepadDevice :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Haiku.HaikuGamepadDevice other)
+WindEngine.Platforms.Haiku.HaikuGamepadDevice sealed struct : System.IEquatable`1<WindEngine.Platforms.Haiku.HaikuGamepadDevice>, System.ValueType [IsReadOnly]
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Boolean get_InvertLeftX()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Boolean get_InvertLeftY()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Boolean get_InvertRightX()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Boolean get_InvertRightY()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int16 get_LeftTriggerPressed()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int16 get_LeftTriggerRest()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int16 get_RightTriggerPressed()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int16 get_RightTriggerRest()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_AButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_BButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_BackButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_DirectionHat()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_DownButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_LeftButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_LeftShoulderButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_LeftStickButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_LeftTriggerAxis()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_LeftTriggerButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_LeftX()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_LeftY()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_RightButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_RightShoulderButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_RightStickButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_RightTriggerAxis()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_RightTriggerButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_RightX()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_RightY()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_StartButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_UpButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_XButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Int32 get_YButton()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void .ctor()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BackButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DirectionHat(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DisplayType(WindEngine.Input.InputGamePadType value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DownButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_InvertLeftX(System.Boolean value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_InvertLeftY(System.Boolean value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_InvertRightX(System.Boolean value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_InvertRightY(System.Boolean value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftShoulderButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftStickButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftTriggerAxis(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftTriggerButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftTriggerPressed(System.Int16 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftTriggerRest(System.Int16 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftX(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeftY(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightShoulderButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightStickButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightTriggerAxis(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightTriggerButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightTriggerPressed(System.Int16 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightTriggerRest(System.Int16 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightX(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RightY(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_UpButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_XButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_YButton(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: WindEngine.Input.InputGamePadType get_DisplayType()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: WindEngine.Platforms.Haiku.HaikuGamepadMapping <Clone>$()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Boolean InvertLeftX
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Boolean InvertLeftY
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Boolean InvertRightX
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Boolean InvertRightY
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int16 LeftTriggerPressed
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int16 LeftTriggerRest
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int16 RightTriggerPressed
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int16 RightTriggerRest
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 AButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 BButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 BackButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 DirectionHat
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 DownButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 LeftButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 LeftShoulderButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 LeftStickButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 LeftTriggerAxis
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 LeftTriggerButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 LeftX
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 LeftY
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 RightButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 RightShoulderButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 RightStickButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 RightTriggerAxis
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 RightTriggerButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 RightX
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 RightY
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 StartButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 UpButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 XButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property System.Int32 YButton
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: property WindEngine.Input.InputGamePadType DisplayType
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: static System.Boolean op_Equality(WindEngine.Platforms.Haiku.HaikuGamepadMapping left, WindEngine.Platforms.Haiku.HaikuGamepadMapping right) [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: static System.Boolean op_Inequality(WindEngine.Platforms.Haiku.HaikuGamepadMapping left, WindEngine.Platforms.Haiku.HaikuGamepadMapping right) [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: virtual System.String ToString()
+WindEngine.Platforms.Haiku.HaikuGamepadMapping :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Haiku.HaikuGamepadMapping other) [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuGamepadMapping sealed class : System.IEquatable`1<WindEngine.Platforms.Haiku.HaikuGamepadMapping>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.Haiku.HaikuHost :: System.Void .ctor(System.IntPtr nativeServices, optional WindEngine.Platforms.Haiku.HaikuHostOptions options = null)
+WindEngine.Platforms.Haiku.HaikuHost :: System.Void Run(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp)
+WindEngine.Platforms.Haiku.HaikuHost :: property System.Boolean CanToggleFullScreen
+WindEngine.Platforms.Haiku.HaikuHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.Haiku.HaikuHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.Haiku.HaikuHost :: property System.Boolean VerticalSync
+WindEngine.Platforms.Haiku.HaikuHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.Haiku.HaikuHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.Haiku.HaikuHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.Haiku.HaikuHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.Haiku.HaikuHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Boolean get_CanToggleFullScreen()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Boolean get_VerticalSync()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.Haiku.HaikuHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
+WindEngine.Platforms.Haiku.HaikuHost sealed class : System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Boolean get_StartFullScreen()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> get_MapGamepad()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Int32 get_Height()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Int32 get_Width()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_ApplicationId()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_CacheRoot()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_StorageDirectory()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.String get_Title()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void .ctor()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ApplicationId(System.String value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FramePacing(WindEngine.App.FramePacingOptions value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MapGamepad(System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MusicDecoders(WindEngine.Audio.Decoding.MusicDecoderRegistry value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartFullScreen(System.Boolean value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.Haiku.HaikuHostOptions :: WindEngine.App.FramePacingOptions get_FramePacing()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: WindEngine.Audio.Decoding.MusicDecoderRegistry get_MusicDecoders()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: WindEngine.Platforms.Haiku.HaikuHostOptions <Clone>$() [NullableContext:0100010000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Boolean StartFullScreen
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Func`2<WindEngine.Platforms.Haiku.HaikuGamepadDevice,WindEngine.Platforms.Haiku.HaikuGamepadMapping> MapGamepad
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Int32 Height
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.Int32 Width
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String ApplicationId
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String CacheRoot
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String StorageDirectory
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property System.String Title
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property WindEngine.App.FramePacingOptions FramePacing
+WindEngine.Platforms.Haiku.HaikuHostOptions :: property WindEngine.Audio.Decoding.MusicDecoderRegistry MusicDecoders
+WindEngine.Platforms.Haiku.HaikuHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Haiku.HaikuHostOptions left, WindEngine.Platforms.Haiku.HaikuHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Haiku.HaikuHostOptions left, WindEngine.Platforms.Haiku.HaikuHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Platforms.Haiku.HaikuHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Haiku.HaikuHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.Haiku.HaikuHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Haiku.HaikuHostOptions>, System.Object

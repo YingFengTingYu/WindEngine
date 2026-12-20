@@ -1,0 +1,98 @@
+# WindEngine.Platforms.Switch.Homebrew
+
+# WindEngine.Platforms.Switch.Homebrew.dll [lib/net11.0-libnx4.12]
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsBackend :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriver driver, System.Action present, optional System.Action shutdown = null)
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsBackend :: System.Void Present()
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsBackend :: WindEngine.Graphics.Rendering.IGraphicsDriver get_Driver()
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver Driver
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsBackend :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsBackend sealed class : System.IDisposable, System.Object
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsDrivers :: System.Void .ctor()
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsDrivers :: WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsBackend Create(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, WindEngine.Graphics.Rendering.GraphicsBackend requested)
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsDrivers :: WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`2<WindEngine.Graphics.Rendering.IGraphicsDriverHost,WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsBackend> factory)
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsDrivers :: static WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsDrivers CreateDefault()
+WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsDrivers sealed class : System.Object
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions options, optional WindEngine.Platforms.Switch.Homebrew.SwitchGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: System.Void Run()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: WindEngine.App.Application get_Application()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions get_Options()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property WindEngine.App.Application Application
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: property WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions Options
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.Switch.Homebrew.SwitchHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
+WindEngine.Platforms.Switch.Homebrew.SwitchHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Boolean get_EnableGravity()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Int32 get_DevelopmentSaveBytes()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Int32 get_LogicalHeight()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Int32 get_LogicalWidth()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Int32 get_OutputHeight()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Int32 get_OutputWidth()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.String get_StorageDirectory()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void .ctor(System.String StorageDirectory)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void Deconstruct(out System.String& StorageDirectory)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DevelopmentSaveBytes(System.Int32 value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_GraphicsBackend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Int32 value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Int32 value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OutputHeight(System.Int32 value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OutputWidth(System.Int32 value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SaveMode(WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_GraphicsBackend()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions <Clone>$() [NullableContext:0100010000]
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode get_SaveMode()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property System.Boolean EnableGravity
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property System.Int32 DevelopmentSaveBytes
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property System.Int32 LogicalHeight
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property System.Int32 LogicalWidth
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property System.Int32 OutputHeight
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property System.Int32 OutputWidth
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property System.String StorageDirectory
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend GraphicsBackend
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: property WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode SaveMode
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions left, WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions left, WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Switch.Homebrew.SwitchHostOptions>, System.Object
+WindEngine.Platforms.Switch.Homebrew.SwitchHttp :: static System.Net.Http.HttpClient CreateClient(optional System.Boolean allowAutoRedirect = True)
+WindEngine.Platforms.Switch.Homebrew.SwitchHttp abstract sealed class : System.Object
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: System.Void .ctor(System.String path)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Boolean Flush()
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Nullable`1<System.Boolean> GetBool(System.String name)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Nullable`1<System.Double> GetDouble(System.String name)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Nullable`1<System.Int32> GetInt(System.String name)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.String GetString(System.String name)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Void SetBool(System.String name, System.Boolean value)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Void SetDouble(System.String name, System.Double value)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Void SetInt(System.String name, System.Int32 value)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry :: virtual newslot final System.Void SetString(System.String name, System.String value)
+WindEngine.Platforms.Switch.Homebrew.SwitchRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry
+WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode :: System.Int32 value__
+WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode :: static const WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode Account = 0
+WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode :: static const WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode DevelopmentSd = 1
+WindEngine.Platforms.Switch.Homebrew.SwitchSaveMode sealed enum : System.Enum

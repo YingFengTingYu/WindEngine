@@ -1,0 +1,235 @@
+# WindEngine.ResourcePacks
+
+# WindEngine.ResourcePacks.dll [lib/net10.0, lib/net8.0]
+WindEngine.ResourcePacks.GameProfile :: System.Int32 get_ResourceApiVersion()
+WindEngine.ResourcePacks.GameProfile :: System.String ToJson()
+WindEngine.ResourcePacks.GameProfile :: System.String get_GameId()
+WindEngine.ResourcePacks.GameProfile :: System.String get_Name()
+WindEngine.ResourcePacks.GameProfile :: System.String[] get_AdditionalTypes()
+WindEngine.ResourcePacks.GameProfile :: System.Void .ctor(System.String GameId, System.Int32 ResourceApiVersion, WindEngine.ResourcePacks.PublicAsset[] Resources)
+WindEngine.ResourcePacks.GameProfile :: System.Void Deconstruct(out System.String& GameId, out System.Int32& ResourceApiVersion, out WindEngine.ResourcePacks.PublicAsset[]& Resources)
+WindEngine.ResourcePacks.GameProfile :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_GameId(System.String value)
+WindEngine.ResourcePacks.GameProfile :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ResourceApiVersion(System.Int32 value)
+WindEngine.ResourcePacks.GameProfile :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Resources(WindEngine.ResourcePacks.PublicAsset[] value)
+WindEngine.ResourcePacks.GameProfile :: System.Void set_AdditionalTypes(System.String[] value)
+WindEngine.ResourcePacks.GameProfile :: System.Void set_Name(System.String value)
+WindEngine.ResourcePacks.GameProfile :: WindEngine.ResourcePacks.GameProfile <Clone>$() [NullableContext:0100010000]
+WindEngine.ResourcePacks.GameProfile :: WindEngine.ResourcePacks.PublicAsset[] get_Resources()
+WindEngine.ResourcePacks.GameProfile :: property System.Int32 ResourceApiVersion
+WindEngine.ResourcePacks.GameProfile :: property System.String GameId
+WindEngine.ResourcePacks.GameProfile :: property System.String Name
+WindEngine.ResourcePacks.GameProfile :: property System.String[] AdditionalTypes
+WindEngine.ResourcePacks.GameProfile :: property WindEngine.ResourcePacks.PublicAsset[] Resources
+WindEngine.ResourcePacks.GameProfile :: static System.Boolean op_Equality(WindEngine.ResourcePacks.GameProfile left, WindEngine.ResourcePacks.GameProfile right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.GameProfile :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.GameProfile left, WindEngine.ResourcePacks.GameProfile right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.GameProfile :: static WindEngine.ResourcePacks.GameProfile Parse(System.String json)
+WindEngine.ResourcePacks.GameProfile :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.GameProfile :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.GameProfile :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.ResourcePacks.GameProfile :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.GameProfile other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.GameProfile sealed class : System.IEquatable`1<WindEngine.ResourcePacks.GameProfile>, System.Object
+WindEngine.ResourcePacks.ModContent :: System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.Byte[]> get_Files()
+WindEngine.ResourcePacks.ModContent :: System.String get_Entry()
+WindEngine.ResourcePacks.ModContent :: System.String get_Id()
+WindEngine.ResourcePacks.ModContent :: WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(System.String address)
+WindEngine.ResourcePacks.ModContent :: property System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.Byte[]> Files
+WindEngine.ResourcePacks.ModContent :: property System.String Entry
+WindEngine.ResourcePacks.ModContent :: property System.String Id
+WindEngine.ResourcePacks.ModContent sealed class : System.Object
+WindEngine.ResourcePacks.PackAsset :: System.Int32 get_Version()
+WindEngine.ResourcePacks.PackAsset :: System.String get_Group()
+WindEngine.ResourcePacks.PackAsset :: System.String get_Id()
+WindEngine.ResourcePacks.PackAsset :: System.String get_Source()
+WindEngine.ResourcePacks.PackAsset :: System.String get_Target()
+WindEngine.ResourcePacks.PackAsset :: System.String get_Type()
+WindEngine.ResourcePacks.PackAsset :: System.Void .ctor(System.String Id, System.String Type, System.String Source, optional System.String Target = null, optional System.String Group = "main", optional System.Int32 Version = 1)
+WindEngine.ResourcePacks.PackAsset :: System.Void Deconstruct(out System.String& Id, out System.String& Type, out System.String& Source, out System.String& Target, out System.String& Group, out System.Int32& Version)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Source(System.String value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Target(System.String value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
+WindEngine.ResourcePacks.PackAsset :: WindEngine.ResourcePacks.PackAsset <Clone>$() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackAsset :: property System.Int32 Version
+WindEngine.ResourcePacks.PackAsset :: property System.String Group
+WindEngine.ResourcePacks.PackAsset :: property System.String Id
+WindEngine.ResourcePacks.PackAsset :: property System.String Source
+WindEngine.ResourcePacks.PackAsset :: property System.String Target
+WindEngine.ResourcePacks.PackAsset :: property System.String Type
+WindEngine.ResourcePacks.PackAsset :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackAsset left, WindEngine.ResourcePacks.PackAsset right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAsset :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackAsset left, WindEngine.ResourcePacks.PackAsset right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAsset :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAsset :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.PackAsset :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackAsset :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackAsset other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAsset sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackAsset>, System.Object
+WindEngine.ResourcePacks.PackDependency :: System.String get_Id()
+WindEngine.ResourcePacks.PackDependency :: System.String get_MinimumVersion()
+WindEngine.ResourcePacks.PackDependency :: System.Void .ctor(System.String Id, System.String MinimumVersion)
+WindEngine.ResourcePacks.PackDependency :: System.Void Deconstruct(out System.String& Id, out System.String& MinimumVersion)
+WindEngine.ResourcePacks.PackDependency :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.ResourcePacks.PackDependency :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MinimumVersion(System.String value)
+WindEngine.ResourcePacks.PackDependency :: WindEngine.ResourcePacks.PackDependency <Clone>$() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackDependency :: property System.String Id
+WindEngine.ResourcePacks.PackDependency :: property System.String MinimumVersion
+WindEngine.ResourcePacks.PackDependency :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackDependency left, WindEngine.ResourcePacks.PackDependency right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackDependency :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackDependency left, WindEngine.ResourcePacks.PackDependency right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackDependency :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackDependency :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.PackDependency :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackDependency :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackDependency other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackDependency sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackDependency>, System.Object
+WindEngine.ResourcePacks.PackLimits :: System.Int32 get_MaxAssetBytes()
+WindEngine.ResourcePacks.PackLimits :: System.Int32 get_MaxAssets()
+WindEngine.ResourcePacks.PackLimits :: System.Int32 get_MaxCodeBytes()
+WindEngine.ResourcePacks.PackLimits :: System.Int32 get_MaxDepth()
+WindEngine.ResourcePacks.PackLimits :: System.Int64 get_MaxBytes()
+WindEngine.ResourcePacks.PackLimits :: System.Void .ctor(optional System.Int32 MaxAssets = 16384, optional System.Int64 MaxBytes = 2147483648, optional System.Int32 MaxCodeBytes = 16777216, optional System.Int32 MaxAssetBytes = 134217728, optional System.Int32 MaxDepth = 64)
+WindEngine.ResourcePacks.PackLimits :: System.Void Deconstruct(out System.Int32& MaxAssets, out System.Int64& MaxBytes, out System.Int32& MaxCodeBytes, out System.Int32& MaxAssetBytes, out System.Int32& MaxDepth)
+WindEngine.ResourcePacks.PackLimits :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxAssetBytes(System.Int32 value)
+WindEngine.ResourcePacks.PackLimits :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxAssets(System.Int32 value)
+WindEngine.ResourcePacks.PackLimits :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxBytes(System.Int64 value)
+WindEngine.ResourcePacks.PackLimits :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxCodeBytes(System.Int32 value)
+WindEngine.ResourcePacks.PackLimits :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxDepth(System.Int32 value)
+WindEngine.ResourcePacks.PackLimits :: WindEngine.ResourcePacks.PackLimits <Clone>$()
+WindEngine.ResourcePacks.PackLimits :: property System.Int32 MaxAssetBytes
+WindEngine.ResourcePacks.PackLimits :: property System.Int32 MaxAssets
+WindEngine.ResourcePacks.PackLimits :: property System.Int32 MaxCodeBytes
+WindEngine.ResourcePacks.PackLimits :: property System.Int32 MaxDepth
+WindEngine.ResourcePacks.PackLimits :: property System.Int64 MaxBytes
+WindEngine.ResourcePacks.PackLimits :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackLimits left, WindEngine.ResourcePacks.PackLimits right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackLimits :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackLimits left, WindEngine.ResourcePacks.PackLimits right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackLimits :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackLimits :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.PackLimits :: virtual System.String ToString()
+WindEngine.ResourcePacks.PackLimits :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackLimits other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackLimits sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackLimits>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackManifest :: System.Boolean get_IsMod()
+WindEngine.ResourcePacks.PackManifest :: System.Boolean get_UseAtlas()
+WindEngine.ResourcePacks.PackManifest :: System.Int32 get_Format()
+WindEngine.ResourcePacks.PackManifest :: System.Int32 get_ResourceApiVersion()
+WindEngine.ResourcePacks.PackManifest :: System.String ToJson()
+WindEngine.ResourcePacks.PackManifest :: System.String get_Extension()
+WindEngine.ResourcePacks.PackManifest :: System.String get_GameId()
+WindEngine.ResourcePacks.PackManifest :: System.String get_Id()
+WindEngine.ResourcePacks.PackManifest :: System.String get_Name()
+WindEngine.ResourcePacks.PackManifest :: System.String get_TextureFormat()
+WindEngine.ResourcePacks.PackManifest :: System.String get_Version()
+WindEngine.ResourcePacks.PackManifest :: System.String[] get_Code()
+WindEngine.ResourcePacks.PackManifest :: System.Void .ctor()
+WindEngine.ResourcePacks.PackManifest :: System.Void Validate(WindEngine.ResourcePacks.GameProfile profile)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Assets(WindEngine.ResourcePacks.PackAsset[] value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Code(System.String[] value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Dependencies(WindEngine.ResourcePacks.PackDependency[] value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Format(System.Int32 value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_GameId(System.String value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Id(System.String value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Name(System.String value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_ResourceApiVersion(System.Int32 value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_TextureFormat(System.String value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_UseAtlas(System.Boolean value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Version(System.String value)
+WindEngine.ResourcePacks.PackManifest :: WindEngine.ResourcePacks.PackAsset[] get_Assets()
+WindEngine.ResourcePacks.PackManifest :: WindEngine.ResourcePacks.PackDependency[] get_Dependencies()
+WindEngine.ResourcePacks.PackManifest :: WindEngine.ResourcePacks.PackManifest <Clone>$() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackManifest :: property System.Boolean IsMod
+WindEngine.ResourcePacks.PackManifest :: property System.Boolean UseAtlas
+WindEngine.ResourcePacks.PackManifest :: property System.Int32 Format
+WindEngine.ResourcePacks.PackManifest :: property System.Int32 ResourceApiVersion
+WindEngine.ResourcePacks.PackManifest :: property System.String Extension
+WindEngine.ResourcePacks.PackManifest :: property System.String GameId
+WindEngine.ResourcePacks.PackManifest :: property System.String Id
+WindEngine.ResourcePacks.PackManifest :: property System.String Name
+WindEngine.ResourcePacks.PackManifest :: property System.String TextureFormat
+WindEngine.ResourcePacks.PackManifest :: property System.String Version
+WindEngine.ResourcePacks.PackManifest :: property System.String[] Code
+WindEngine.ResourcePacks.PackManifest :: property WindEngine.ResourcePacks.PackAsset[] Assets
+WindEngine.ResourcePacks.PackManifest :: property WindEngine.ResourcePacks.PackDependency[] Dependencies
+WindEngine.ResourcePacks.PackManifest :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackManifest left, WindEngine.ResourcePacks.PackManifest right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackManifest :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackManifest left, WindEngine.ResourcePacks.PackManifest right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackManifest :: static System.Void CheckPath(System.String path)
+WindEngine.ResourcePacks.PackManifest :: static WindEngine.ResourcePacks.PackManifest Parse(System.String json)
+WindEngine.ResourcePacks.PackManifest :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackManifest :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.PackManifest :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackManifest :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackManifest other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackManifest sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackManifest>, System.Object
+WindEngine.ResourcePacks.PackOptions :: System.Boolean get_AllowHotSwap()
+WindEngine.ResourcePacks.PackOptions :: System.Boolean get_AllowModOverrides()
+WindEngine.ResourcePacks.PackOptions :: System.Boolean get_AllowModPrivateAssets()
+WindEngine.ResourcePacks.PackOptions :: System.Boolean get_AllowResourcePacks()
+WindEngine.ResourcePacks.PackOptions :: System.Func`2<WindEngine.ResourcePacks.ModContent,System.IDisposable> get_StartMod()
+WindEngine.ResourcePacks.PackOptions :: System.Func`2<WindEngine.ResourcePacks.PackManifest,System.Boolean> get_Accept()
+WindEngine.ResourcePacks.PackOptions :: System.String get_CacheDirectory()
+WindEngine.ResourcePacks.PackOptions :: System.Void .ctor()
+WindEngine.ResourcePacks.PackOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Accept(System.Func`2<WindEngine.ResourcePacks.PackManifest,System.Boolean> value)
+WindEngine.ResourcePacks.PackOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowHotSwap(System.Boolean value)
+WindEngine.ResourcePacks.PackOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowModOverrides(System.Boolean value)
+WindEngine.ResourcePacks.PackOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowModPrivateAssets(System.Boolean value)
+WindEngine.ResourcePacks.PackOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowResourcePacks(System.Boolean value)
+WindEngine.ResourcePacks.PackOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheDirectory(System.String value)
+WindEngine.ResourcePacks.PackOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Limits(WindEngine.ResourcePacks.PackLimits value)
+WindEngine.ResourcePacks.PackOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartMod(System.Func`2<WindEngine.ResourcePacks.ModContent,System.IDisposable> value)
+WindEngine.ResourcePacks.PackOptions :: WindEngine.ResourcePacks.PackLimits get_Limits()
+WindEngine.ResourcePacks.PackOptions :: WindEngine.ResourcePacks.PackOptions <Clone>$() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackOptions :: property System.Boolean AllowHotSwap
+WindEngine.ResourcePacks.PackOptions :: property System.Boolean AllowModOverrides
+WindEngine.ResourcePacks.PackOptions :: property System.Boolean AllowModPrivateAssets
+WindEngine.ResourcePacks.PackOptions :: property System.Boolean AllowResourcePacks
+WindEngine.ResourcePacks.PackOptions :: property System.Func`2<WindEngine.ResourcePacks.ModContent,System.IDisposable> StartMod
+WindEngine.ResourcePacks.PackOptions :: property System.Func`2<WindEngine.ResourcePacks.PackManifest,System.Boolean> Accept
+WindEngine.ResourcePacks.PackOptions :: property System.String CacheDirectory
+WindEngine.ResourcePacks.PackOptions :: property WindEngine.ResourcePacks.PackLimits Limits
+WindEngine.ResourcePacks.PackOptions :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackOptions left, WindEngine.ResourcePacks.PackOptions right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackOptions :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackOptions left, WindEngine.ResourcePacks.PackOptions right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackOptions :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.PackOptions :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackOptions :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackOptions other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackOptions sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackOptions>, System.Object
+WindEngine.ResourcePacks.PackSelection :: virtual newslot final System.Void Dispose()
+WindEngine.ResourcePacks.PackSelection sealed class : System.IDisposable, System.Object
+WindEngine.ResourcePacks.PackWatcher :: System.Boolean Pump()
+WindEngine.ResourcePacks.PackWatcher :: System.Void .ctor(WindEngine.ResourcePacks.ResourcePackManager manager, System.String[] enabledFiles [ParamArray])
+WindEngine.ResourcePacks.PackWatcher :: System.Void Request()
+WindEngine.ResourcePacks.PackWatcher :: virtual newslot final System.Void Dispose()
+WindEngine.ResourcePacks.PackWatcher sealed class : System.IDisposable, System.Object
+WindEngine.ResourcePacks.PublicAsset :: System.Int32 get_Version()
+WindEngine.ResourcePacks.PublicAsset :: System.Nullable`1<System.Int32> get_Height()
+WindEngine.ResourcePacks.PublicAsset :: System.Nullable`1<System.Int32> get_Width()
+WindEngine.ResourcePacks.PublicAsset :: System.String get_Group()
+WindEngine.ResourcePacks.PublicAsset :: System.String get_Id()
+WindEngine.ResourcePacks.PublicAsset :: System.String get_Type()
+WindEngine.ResourcePacks.PublicAsset :: System.Void .ctor(System.String Id, System.String Type, optional System.Int32 Version = 1, optional System.Nullable`1<System.Int32> Width = null, optional System.Nullable`1<System.Int32> Height = null, optional System.String Group = null)
+WindEngine.ResourcePacks.PublicAsset :: System.Void Deconstruct(out System.String& Id, out System.String& Type, out System.Int32& Version, out System.Nullable`1<System.Int32>& Width, out System.Nullable`1<System.Int32>& Height, out System.String& Group)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PublicAsset :: WindEngine.ResourcePacks.PublicAsset <Clone>$() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PublicAsset :: property System.Int32 Version
+WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Height
+WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Width
+WindEngine.ResourcePacks.PublicAsset :: property System.String Group
+WindEngine.ResourcePacks.PublicAsset :: property System.String Id
+WindEngine.ResourcePacks.PublicAsset :: property System.String Type
+WindEngine.ResourcePacks.PublicAsset :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PublicAsset left, WindEngine.ResourcePacks.PublicAsset right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PublicAsset :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PublicAsset left, WindEngine.ResourcePacks.PublicAsset right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PublicAsset :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PublicAsset :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.PublicAsset :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.ResourcePacks.PublicAsset :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PublicAsset other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PublicAsset sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PublicAsset>, System.Object
+WindEngine.ResourcePacks.ResourcePackManager :: System.Collections.Generic.IReadOnlyList`1<WindEngine.Resources.ResourceId> GetOverrideChain(WindEngine.Resources.ResourceId id)
+WindEngine.ResourcePacks.ResourcePackManager :: System.Threading.Tasks.Task`1<WindEngine.ResourcePacks.PackSelection> PrepareAsync(System.Collections.Generic.IEnumerable`1<System.String> paths, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.ResourcePacks.ResourcePackManager :: System.Void .ctor(WindEngine.Resources.ResourceManager resources, WindEngine.ResourcePacks.GameProfile trustedProfile, WindEngine.ResourcePacks.PackOptions options)
+WindEngine.ResourcePacks.ResourcePackManager :: System.Void Apply(WindEngine.ResourcePacks.PackSelection selection)
+WindEngine.ResourcePacks.ResourcePackManager :: WindEngine.ResourcePacks.PackSelection Prepare(System.Collections.Generic.IEnumerable`1<System.String> paths, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.ResourcePacks.ResourcePackManager :: WindEngine.Resources.ResourceHandle`1<T> Bind<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
+WindEngine.ResourcePacks.ResourcePackManager :: WindEngine.Resources.ResourceView get_Current()
+WindEngine.ResourcePacks.ResourcePackManager :: property WindEngine.Resources.ResourceView Current
+WindEngine.ResourcePacks.ResourcePackManager :: virtual newslot final System.Void Dispose()
+WindEngine.ResourcePacks.ResourcePackManager sealed class : System.IDisposable, System.Object

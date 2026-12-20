@@ -1,0 +1,36 @@
+# WindEngine.Particles.Cocos.Build
+
+# WindEngine.Particles.Cocos.Build.dll [lib/net10.0]
+WindEngine.Particles.Cocos.Build.CocosParticleBuildPlugin :: System.Void .ctor()
+WindEngine.Particles.Cocos.Build.CocosParticleBuildPlugin :: virtual newslot final System.Void Register(WindEngine.Build.IResourceCompilerRegistry registry)
+WindEngine.Particles.Cocos.Build.CocosParticleBuildPlugin sealed class : System.Object, WindEngine.Build.IResourceBuildPlugin
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: System.Void .ctor()
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: property System.Int32 FormatVersion
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: property System.String CSharpType
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: property System.String Type
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: virtual newslot final System.Int32 get_FormatVersion()
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: virtual newslot final System.String get_CSharpType()
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: virtual newslot final System.String get_Type()
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler :: virtual newslot final WindEngine.Build.CompiledResource Compile(WindEngine.Build.ResourceBuildInput input)
+WindEngine.Particles.Cocos.Build.CocosParticleCompiler sealed class : System.Object, WindEngine.Build.IResourceCompiler
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.String get_TextureFileName()
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.String get_TextureImageData()
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.Void .ctor(WindEngine.Particles.Cocos.ParticleDefinition Definition, System.String TextureFileName, System.String TextureImageData)
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.Void Deconstruct(out WindEngine.Particles.Cocos.ParticleDefinition& Definition, out System.String& TextureFileName, out System.String& TextureImageData)
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Definition(WindEngine.Particles.Cocos.ParticleDefinition value)
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TextureFileName(System.String value)
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TextureImageData(System.String value)
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: WindEngine.Particles.Cocos.Build.CocosParticleImport <Clone>$() [NullableContext:0100010000]
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: WindEngine.Particles.Cocos.ParticleDefinition get_Definition()
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: property System.String TextureFileName
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: property System.String TextureImageData
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: property WindEngine.Particles.Cocos.ParticleDefinition Definition
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: static System.Boolean op_Equality(WindEngine.Particles.Cocos.Build.CocosParticleImport left, WindEngine.Particles.Cocos.Build.CocosParticleImport right) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: static System.Boolean op_Inequality(WindEngine.Particles.Cocos.Build.CocosParticleImport left, WindEngine.Particles.Cocos.Build.CocosParticleImport right) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: virtual System.Int32 GetHashCode()
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Particles.Cocos.Build.CocosParticleImport :: virtual newslot final System.Boolean Equals(WindEngine.Particles.Cocos.Build.CocosParticleImport other) [NullableContext:0100020000]
+WindEngine.Particles.Cocos.Build.CocosParticleImport sealed class : System.IEquatable`1<WindEngine.Particles.Cocos.Build.CocosParticleImport>, System.Object
+WindEngine.Particles.Cocos.Build.CocosParticlePlist :: static WindEngine.Particles.Cocos.Build.CocosParticleImport Read(System.IO.Stream input)
+WindEngine.Particles.Cocos.Build.CocosParticlePlist abstract sealed class : System.Object

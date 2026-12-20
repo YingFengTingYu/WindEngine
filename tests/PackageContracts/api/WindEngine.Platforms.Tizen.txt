@@ -1,0 +1,67 @@
+# WindEngine.Platforms.Tizen
+
+# WindEngine.Platforms.Tizen.dll [lib/net8.0-tizen10.0]
+WindEngine.Platforms.Tizen.TizenHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.Tizen.TizenHostOptions options = null)
+WindEngine.Platforms.Tizen.TizenHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.Tizen.TizenHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.Tizen.TizenHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.Tizen.TizenHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.Tizen.TizenHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.Tizen.TizenHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.Tizen.TizenHost :: protected virtual System.Void OnAppControlReceived(Tizen.Applications.AppControlReceivedEventArgs e)
+WindEngine.Platforms.Tizen.TizenHost :: protected virtual System.Void OnCreate()
+WindEngine.Platforms.Tizen.TizenHost :: protected virtual System.Void OnLocaleChanged(Tizen.Applications.LocaleChangedEventArgs e)
+WindEngine.Platforms.Tizen.TizenHost :: protected virtual System.Void OnPause()
+WindEngine.Platforms.Tizen.TizenHost :: protected virtual System.Void OnResume()
+WindEngine.Platforms.Tizen.TizenHost :: protected virtual System.Void OnTerminate()
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.Tizen.TizenHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
+WindEngine.Platforms.Tizen.TizenHost sealed class : Tizen.NUI.NUIApplication, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_AllowGles2Fallback()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_EnableExperimentalNotificationRelaunch()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_EnableMicrophone()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_EnableNotifications()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Boolean get_UseSoftwareCursor()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Int32 get_Height()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Int32 get_PreferredGlesVersion()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Int32 get_Width()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void .ctor()
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowGles2Fallback(System.Boolean value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableExperimentalNotificationRelaunch(System.Boolean value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableMicrophone(System.Boolean value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableNotifications(System.Boolean value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OverscanInsets(WindEngine.UI.Geometry.UiThickness value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PreferredGlesVersion(System.Int32 value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_UseSoftwareCursor(System.Boolean value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.Tizen.TizenHostOptions :: WindEngine.Platforms.Tizen.TizenHostOptions <Clone>$()
+WindEngine.Platforms.Tizen.TizenHostOptions :: WindEngine.UI.Geometry.UiThickness get_OverscanInsets()
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Boolean AllowGles2Fallback
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Boolean EnableExperimentalNotificationRelaunch
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Boolean EnableMicrophone
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Boolean EnableNotifications
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Boolean UseSoftwareCursor
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Int32 Height
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Int32 PreferredGlesVersion
+WindEngine.Platforms.Tizen.TizenHostOptions :: property System.Int32 Width
+WindEngine.Platforms.Tizen.TizenHostOptions :: property WindEngine.UI.Geometry.UiThickness OverscanInsets
+WindEngine.Platforms.Tizen.TizenHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Tizen.TizenHostOptions left, WindEngine.Platforms.Tizen.TizenHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Tizen.TizenHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Tizen.TizenHostOptions left, WindEngine.Platforms.Tizen.TizenHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Tizen.TizenHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Tizen.TizenHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Tizen.TizenHostOptions :: virtual System.String ToString()
+WindEngine.Platforms.Tizen.TizenHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Tizen.TizenHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.Tizen.TizenHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Tizen.TizenHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]

@@ -1,0 +1,133 @@
+# WindEngine.Graphics.WebGPU
+
+# WindEngine.Graphics.WebGPU.dll [lib/net10.0]
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Boolean AllocateStorageTexture(System.Int32 id, System.Int32 width, System.Int32 height)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Int32 CreateComputeBindings(System.Int32 pipeline, System.IntPtr resources, System.Int32 count)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Int32 CreateComputeBuffer(System.Int32 byteLength, System.Boolean uniform)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Int32 CreateComputePipeline(System.String source, System.String entryPoint, System.IntPtr parameters, System.Int32 count)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Int32 GetComputeLimit(WindEngine.Graphics.WebGPU.WebGPUComputeLimit limit)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Threading.Tasks.Task`1<System.Boolean> ReadComputeBufferAsync(System.Int32 id, System.IntPtr pointer, System.Int32 byteLength)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Void DeleteComputeObject(System.Int32 kind, System.Int32 id)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Void DispatchCompute(System.Int32 pipeline, System.Int32 bindings, System.Int32 x, System.Int32 y, System.Int32 z)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost :: abstract virtual newslot System.Void WriteComputeBuffer(System.Int32 id, System.IntPtr pointer, System.Int32 byteLength)
+WindEngine.Graphics.WebGPU.IWebGPUComputeHost abstract interface [NullableContext:0100010000]
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Boolean AllocateTexture(System.Int32 id, System.Int32 width, System.Int32 height)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Boolean IsTextureFormatSupported(System.UInt32 format)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Boolean ReadTexture(System.Int32 id, System.Int32 width, System.Int32 height, System.IntPtr destination, System.Int32 byteLength)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Boolean UploadTexture(System.Int32 id, System.Int32 width, System.Int32 height, System.UInt32 format, System.IntPtr data, System.Int32 byteLength, System.Int32 x, System.Int32 y, System.Int32 uploadWidth, System.Int32 uploadHeight)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Int32 CreateRenderEffectProgram(System.String vertexShaderSource, System.String vertexEntryPoint, System.String fragmentShaderSource, System.String fragmentEntryPoint)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Void Clear(System.Int32 targetId, System.Int32 targetWidth, System.Int32 targetHeight, System.Int32 x, System.Int32 y, System.Int32 width, System.Int32 height, System.Single red, System.Single green, System.Single blue, System.Single alpha)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Void DeleteRenderEffectProgram(System.Int32 programId)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Void DeleteTexture(System.Int32 id)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Void Flush()
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Void SetCursor(System.String cursor)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: abstract virtual newslot System.Void SubmitDraws(System.IntPtr vertices, System.Int32 vertexCount, System.IntPtr commands, System.Int32 commandCount)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: property System.Boolean CanToggleFullScreen
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Boolean AllocateMultisampleTexture(System.Int32 id, System.Int32 width, System.Int32 height)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Boolean SupportsAssetTexture(System.String encoding)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Boolean UploadAssetMip(System.Int32 id, System.String encoding, System.Int32 level, System.Int32 levels, System.Int32 width, System.Int32 height, System.IntPtr data, System.Int32 length)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Boolean get_CanToggleFullScreen()
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Int32 CreateDynamicMesh(System.IntPtr vertices, System.Int32 vertexCount, System.IntPtr indices, System.Int32 indexCount)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Int32 CreateMesh(System.IntPtr vertices, System.Int32 vertexCount, System.IntPtr indices, System.Int32 indexCount)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Int32 CreateSkinnedMesh(System.IntPtr vertices, System.Int32 vertexCount, System.IntPtr indices, System.Int32 indexCount, System.IntPtr weights, System.Int32 jointCount)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Int32 GetMaxColorTargets()
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Int32 GetMaxMeshInstances()
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Int32 GetMaxSkinJoints()
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Int32 GetMaxTextureSize()
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Threading.Tasks.Task`1<System.Boolean> ReadTextureAsync(System.Int32 id, System.Int32 width, System.Int32 height, System.IntPtr destination, System.Int32 length)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Void ClearMeshDepth(System.Int32 target, System.Int32 width, System.Int32 height, System.Single depth)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Void DeleteMesh(System.Int32 id)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Void DrawMesh(System.Int32 id, System.Int32 target, System.Int32 width, System.Int32 height, System.Int32 texture, System.IntPtr constants)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Void DrawMeshInstances(System.Int32 id, System.Int32 target, System.Int32 width, System.Int32 height, System.Int32 texture, System.IntPtr constants, System.IntPtr transforms, System.Int32 count)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Void DrawSkinnedMesh(System.Int32 id, System.Int32 target, System.Int32 width, System.Int32 height, System.Int32 texture, System.IntPtr constants, System.IntPtr palette, System.Int32 jointCount)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost :: virtual newslot System.Void UpdateMeshVertices(System.Int32 id, System.IntPtr vertices, System.Int32 vertexCount)
+WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost abstract interface [NullableContext:0100010000]
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: System.Int32 value__
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit BufferSize = 5
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit InvocationsPerWorkgroup = 3
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit StorageBufferBindingSize = 7
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit StorageTexturesPerStage = 8
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit UniformBufferBindingSize = 6
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit WorkgroupSizeX = 0
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit WorkgroupSizeY = 1
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit WorkgroupSizeZ = 2
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit :: static const WindEngine.Graphics.WebGPU.WebGPUComputeLimit WorkgroupsPerDimension = 4
+WindEngine.Graphics.WebGPU.WebGPUComputeLimit sealed enum : System.Enum
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: System.Void .ctor(WindEngine.Graphics.WebGPU.IWebGPUGraphicsHost host, System.Int32 width, System.Int32 height)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: System.Void BeginGpuFrame()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: System.Void DrawInstances(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<System.Numerics.Matrix4x4> worlds [Nullable:0100000000], in System.Numerics.Matrix4x4& viewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: System.Void DrawMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, in System.Numerics.Matrix4x4& worldViewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: System.Void DrawSkinnedMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<System.Numerics.Matrix4x4> palette [Nullable:0100000000], in System.Numerics.Matrix4x4& worldViewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: System.Void Present()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: System.Void ResizeBackBuffer(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: System.Void SetFullScreenState(System.Boolean isFullScreen)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: WindEngine.Graphics.Imaging.DeviceImage get_BackBufferImage()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Boolean CanToggleFullScreen
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Boolean ConsumesUploadBeforeReturn
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Boolean IsDisposed
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Boolean IsFullScreen
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Boolean SupportsRenderEffects
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 BackBufferHeight
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 BackBufferWidth
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 DisplayHeight
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 DisplayWidth
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 MaxAssetTextureHeight
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 MaxAssetTextureWidth
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 MaxColorTargets
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 MaxInstancesPerDraw
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 MaxSkinJoints
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 PreferredBackBufferHeight
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 PreferredBackBufferWidth
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 ViewportHeight
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property System.Int32 ViewportWidth
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property WindEngine.Graphics.Imaging.DeviceImage BackBufferImage
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property WindEngine.Graphics.Rendering.ComputeDevice ComputeDevice
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: protected virtual System.Boolean get_IsDisposed()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: protected virtual System.Void ReadDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Int32[] data)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: protected virtual System.Void WriteDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect rect, System.Array data)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Boolean NeedsAssetPixelSource(System.String encoding)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Boolean SupportsAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Boolean get_CanToggleFullScreen()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Boolean get_ConsumesUploadBeforeReturn()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Boolean get_SupportsRenderEffects()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_MaxAssetTextureHeight()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_MaxAssetTextureWidth()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_MaxColorTargets()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_MaxInstancesPerDraw()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_MaxSkinJoints()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_PreferredBackBufferHeight()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_PreferredBackBufferWidth()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_ViewportHeight()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Int32 get_ViewportWidth()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Threading.Tasks.ValueTask GetImageDataAsync(WindEngine.Graphics.Imaging.Image image, System.Int32[] data)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void ApplyScreenChanges()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void BeginFrame(System.Int32 drawMode, WindEngine.Graphics.Rendering.RenderSortMode sortMode, WindEngine.Graphics.Rendering.RenderRasterizerMode rasterizerMode, System.Nullable`1<WindEngine.Transform2D> transform)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void ClearDepth(optional System.Single depth = 1)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void Dispose()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void EndFrame()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void FlushDraws()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void SetFullScreen(System.Boolean isFullScreen)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void SetHardwareModeSwitch(System.Boolean hardwareModeSwitch)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void SetPreferredBackBufferSize(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void SetSupportedOrientations(WindEngine.Graphics.Rendering.RenderDisplayOrientation supportedOrientations)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final System.Void UpdateMeshVertices(WindEngine.Graphics.Rendering.IStaticMesh mesh [Nullable:0100010000], System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices) [NullableContext:0100000000]
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000])
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage [Nullable:0100010000] CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format) [NullableContext:0100000000]
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.ComputeDevice get_ComputeDevice()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateDynamicMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices) [NullableContext:0100000000]
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices) [NullableContext:0100000000]
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateSkinnedMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices, System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshSkinWeights> weights, System.Int32 jointCount) [NullableContext:0100000000]
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
+WindEngine.Graphics.WebGPU.WebGPUGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IDynamicMeshDevice, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Graphics.Rendering.ISkinnedMeshDevice, WindEngine.Graphics.Rendering.IStaticMeshDevice, WindEngine.Textures.IAssetTextureDriver [Nullable:0100000000] [NullableContext:0100010000]

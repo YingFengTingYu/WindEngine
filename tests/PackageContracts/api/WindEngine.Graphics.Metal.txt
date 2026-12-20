@@ -1,0 +1,137 @@
+# WindEngine.Graphics.Metal
+
+# WindEngine.Graphics.Metal.dll [lib/net10.0]
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Boolean get_IsFullScreen()
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Int32 get_DisplayHeight()
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Int32 get_DisplayWidth()
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Int32 get_DrawableHeight()
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Int32 get_DrawableWidth()
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Void InvokeOnMainThread(System.Action action)
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Void SetCursorRgba(System.Byte[] rgba, System.Int32 width, System.Int32 height, System.Int32 hotSpotX, System.Int32 hotSpotY)
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Void SetFullScreen(System.Boolean isFullScreen)
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot System.Void ToggleFullScreen()
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: abstract virtual newslot T InvokeOnMainThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: property System.Boolean CanToggleFullScreen
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: property System.Boolean IsFullScreen
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: property System.Int32 DisplayHeight
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: property System.Int32 DisplayWidth
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: property System.Int32 DrawableHeight
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: property System.Int32 DrawableWidth
+WindEngine.Graphics.Metal.IMetalGraphicsHost :: virtual newslot System.Boolean get_CanToggleFullScreen()
+WindEngine.Graphics.Metal.IMetalGraphicsHost abstract interface [NullableContext:0100010000]
+WindEngine.Graphics.Metal.MetalCommandMode :: System.Int32 value__
+WindEngine.Graphics.Metal.MetalCommandMode :: static const WindEngine.Graphics.Metal.MetalCommandMode Auto = 0
+WindEngine.Graphics.Metal.MetalCommandMode :: static const WindEngine.Graphics.Metal.MetalCommandMode Classic = 1
+WindEngine.Graphics.Metal.MetalCommandMode :: static const WindEngine.Graphics.Metal.MetalCommandMode Metal4 = 2
+WindEngine.Graphics.Metal.MetalCommandMode sealed enum : System.Enum
+WindEngine.Graphics.Metal.MetalDriverOptions :: System.Int32 get_FrameStatsInterval()
+WindEngine.Graphics.Metal.MetalDriverOptions :: System.Int32 get_TimingSampleFrames()
+WindEngine.Graphics.Metal.MetalDriverOptions :: System.Nullable`1<System.UInt32> get_MaxShaderApiVersion()
+WindEngine.Graphics.Metal.MetalDriverOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CommandMode(WindEngine.Graphics.Metal.MetalCommandMode value)
+WindEngine.Graphics.Metal.MetalDriverOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FrameStatsInterval(System.Int32 value)
+WindEngine.Graphics.Metal.MetalDriverOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxShaderApiVersion(System.Nullable`1<System.UInt32> value)
+WindEngine.Graphics.Metal.MetalDriverOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TimingSampleFrames(System.Int32 value)
+WindEngine.Graphics.Metal.MetalDriverOptions :: WindEngine.Graphics.Metal.MetalCommandMode get_CommandMode()
+WindEngine.Graphics.Metal.MetalDriverOptions :: property System.Int32 FrameStatsInterval
+WindEngine.Graphics.Metal.MetalDriverOptions :: property System.Int32 TimingSampleFrames
+WindEngine.Graphics.Metal.MetalDriverOptions :: property System.Nullable`1<System.UInt32> MaxShaderApiVersion
+WindEngine.Graphics.Metal.MetalDriverOptions :: property WindEngine.Graphics.Metal.MetalCommandMode CommandMode
+WindEngine.Graphics.Metal.MetalDriverOptions :: static System.Boolean op_Equality(WindEngine.Graphics.Metal.MetalDriverOptions left, WindEngine.Graphics.Metal.MetalDriverOptions right)
+WindEngine.Graphics.Metal.MetalDriverOptions :: static System.Boolean op_Inequality(WindEngine.Graphics.Metal.MetalDriverOptions left, WindEngine.Graphics.Metal.MetalDriverOptions right)
+WindEngine.Graphics.Metal.MetalDriverOptions :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Graphics.Metal.MetalDriverOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Graphics.Metal.MetalDriverOptions :: virtual System.String ToString()
+WindEngine.Graphics.Metal.MetalDriverOptions :: virtual newslot final System.Boolean Equals(WindEngine.Graphics.Metal.MetalDriverOptions other)
+WindEngine.Graphics.Metal.MetalDriverOptions sealed struct : System.IEquatable`1<WindEngine.Graphics.Metal.MetalDriverOptions>, System.ValueType [IsReadOnly]
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Boolean get_TimingStatsEnabled()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Boolean get_UsesMetal4()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.UInt32 get_ShaderApiVersion()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Metal.IMetalGraphicsHost host, System.IntPtr deviceHandle, WindEngine.Graphics.Metal.MetalPlatform platform, System.Boolean isSimulator, WindEngine.Graphics.Metal.MetalDriverOptions options)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Metal.IMetalGraphicsHost host, System.IntPtr deviceHandle, optional WindEngine.Graphics.Metal.MetalPlatform platform = 0, optional System.Boolean isSimulator = False)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void BeginDrawableFrame(System.IntPtr view, optional System.Boolean isLayer = False)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void DrawInstances(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<System.Numerics.Matrix4x4> worlds [Nullable:0100000000], in System.Numerics.Matrix4x4& viewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void DrawMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, in System.Numerics.Matrix4x4& worldViewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void DrawSkinnedMesh(WindEngine.Graphics.Rendering.IStaticMesh mesh, System.ReadOnlySpan`1<System.Numerics.Matrix4x4> palette [Nullable:0100000000], in System.Numerics.Matrix4x4& worldViewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture, System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void DrawableSizeWillChange()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void Present()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: System.Void RecordCpuPhaseTimings(System.Int32 tickCalls, System.Double tickMs, System.Double renderMs)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Boolean CanToggleFullScreen
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Boolean ConsumesUploadBeforeReturn
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Boolean IsDisposed
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Boolean IsFullScreen
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Boolean SupportsRenderEffects
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Boolean TimingStatsEnabled
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Boolean UsesMetal4
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 BackBufferHeight
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 BackBufferWidth
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 DisplayHeight
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 DisplayWidth
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 MaxAssetTextureHeight
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 MaxAssetTextureWidth
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 MaxColorTargets
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 MaxInstancesPerDraw
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 MaxSkinJoints
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 PreferredBackBufferHeight
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 PreferredBackBufferWidth
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 ViewportHeight
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.Int32 ViewportWidth
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property System.UInt32 ShaderApiVersion
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property WindEngine.Graphics.Rendering.ComputeDevice ComputeDevice [Nullable:0100020000]
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderContext Context
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: protected virtual System.Boolean get_IsDisposed()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: protected virtual System.Void ReadDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect region, System.Int32[] data)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: protected virtual System.Void WriteDeviceImage(WindEngine.Graphics.Imaging.DeviceImage image, WindEngine.Rect rect, System.Array data)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: static System.Double GetElapsedMilliseconds(System.Int64 startTimestamp, System.Int64 endTimestamp)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: static WindEngine.Graphics.Metal.MetalGraphicsDriver CreateDefault(WindEngine.Graphics.Metal.IMetalGraphicsHost host, WindEngine.Graphics.Metal.MetalPlatform platform, System.Boolean isSimulator, WindEngine.Graphics.Metal.MetalDriverOptions options)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: static WindEngine.Graphics.Metal.MetalGraphicsDriver CreateDefault(WindEngine.Graphics.Metal.IMetalGraphicsHost host, WindEngine.Graphics.Metal.MetalPlatform platform, optional System.Boolean isSimulator = False)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Boolean SupportsAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Boolean get_CanToggleFullScreen()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Boolean get_ConsumesUploadBeforeReturn()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Boolean get_SupportsRenderEffects()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_MaxAssetTextureHeight()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_MaxAssetTextureWidth()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_MaxColorTargets()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_MaxInstancesPerDraw()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_MaxSkinJoints()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_PreferredBackBufferHeight()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_PreferredBackBufferWidth()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_ViewportHeight()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Int32 get_ViewportWidth()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void ApplyScreenChanges()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void BeginFrame(System.Int32 drawMode, WindEngine.Graphics.Rendering.RenderSortMode sortMode, WindEngine.Graphics.Rendering.RenderRasterizerMode rasterizerMode, System.Nullable`1<WindEngine.Transform2D> transform)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void ClearDepth(optional System.Single depth = 1)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void Dispose()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void EndFrame()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void FlushDraws()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void SetFullScreen(System.Boolean isFullScreen)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void SetHardwareModeSwitch(System.Boolean hardwareModeSwitch)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void SetPreferredBackBufferSize(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void SetSupportedOrientations(WindEngine.Graphics.Rendering.RenderDisplayOrientation supportedOrientations)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final System.Void UpdateMeshVertices(WindEngine.Graphics.Rendering.IStaticMesh mesh [Nullable:0100010000], System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices) [NullableContext:0100000000]
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000])
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Imaging.DeviceImage [Nullable:0100010000] CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format) [NullableContext:0100000000]
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.ComputeDevice get_ComputeDevice() [NullableContext:0100020000]
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateDynamicMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices) [NullableContext:0100000000]
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices) [NullableContext:0100000000]
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateSkinnedMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices, System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshSkinWeights> weights, System.Int32 jointCount) [NullableContext:0100000000]
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context()
+WindEngine.Graphics.Metal.MetalGraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
+WindEngine.Graphics.Metal.MetalGraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IDynamicMeshDevice, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDeviceFeatureSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsMemorySource, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Graphics.Rendering.ISkinnedMeshDevice, WindEngine.Graphics.Rendering.IStaticMeshDevice, WindEngine.Textures.IAssetTextureDriver [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Graphics.Metal.MetalPlatform :: System.Int32 value__
+WindEngine.Graphics.Metal.MetalPlatform :: static const WindEngine.Graphics.Metal.MetalPlatform IOS = 1
+WindEngine.Graphics.Metal.MetalPlatform :: static const WindEngine.Graphics.Metal.MetalPlatform MacCatalyst = 3
+WindEngine.Graphics.Metal.MetalPlatform :: static const WindEngine.Graphics.Metal.MetalPlatform MacOS = 0
+WindEngine.Graphics.Metal.MetalPlatform :: static const WindEngine.Graphics.Metal.MetalPlatform TvOS = 2
+WindEngine.Graphics.Metal.MetalPlatform :: static const WindEngine.Graphics.Metal.MetalPlatform VisionOS = 4
+WindEngine.Graphics.Metal.MetalPlatform sealed enum : System.Enum

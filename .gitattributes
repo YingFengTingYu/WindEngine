@@ -17,5 +17,7 @@ licenses/components/** -text -whitespace
 src/animation/WindEngine.Animation.Spine/LICENSE -text -whitespace
 src/WindEngine/Audio/Vorbis/LICENSE -text -whitespace
 *.cs diff=csharp
+tests/PackageContracts/fixtures/** -text
+tests/PackageContracts/api/*.txt text eol=lf linguist-generated=true
 src/platforms/WindEngine.Platforms.Switch.Homebrew/Native/cacert.pem -text
 tests/WindEngine.Tests/Fixtures/text/*-OFL.txt -text -whitespace

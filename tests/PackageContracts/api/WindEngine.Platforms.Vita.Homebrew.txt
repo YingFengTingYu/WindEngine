@@ -1,0 +1,206 @@
+# WindEngine.Platforms.Vita.Homebrew
+
+# WindEngine.Platforms.Vita.Homebrew.dll [lib/net11.0-vita1.0]
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: System.Nullable`1<System.Boolean> get_Charging()
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: System.Nullable`1<System.Boolean> get_ExternalPower()
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: System.Nullable`1<System.Int32> get_Percent()
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: System.Void .ctor(System.Nullable`1<System.Int32> Percent, System.Nullable`1<System.Boolean> Charging, System.Nullable`1<System.Boolean> ExternalPower)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: System.Void Deconstruct(out System.Nullable`1<System.Int32>& Percent, out System.Nullable`1<System.Boolean>& Charging, out System.Nullable`1<System.Boolean>& ExternalPower)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Charging(System.Nullable`1<System.Boolean> value)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ExternalPower(System.Nullable`1<System.Boolean> value)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Percent(System.Nullable`1<System.Int32> value)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: property System.Nullable`1<System.Boolean> Charging
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: property System.Nullable`1<System.Boolean> ExternalPower
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: property System.Nullable`1<System.Int32> Percent
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: static System.Boolean op_Equality(WindEngine.Platforms.Vita.Homebrew.VitaBatteryState left, WindEngine.Platforms.Vita.Homebrew.VitaBatteryState right)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: static System.Boolean op_Inequality(WindEngine.Platforms.Vita.Homebrew.VitaBatteryState left, WindEngine.Platforms.Vita.Homebrew.VitaBatteryState right)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: virtual System.String ToString()
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Vita.Homebrew.VitaBatteryState other)
+WindEngine.Platforms.Vita.Homebrew.VitaBatteryState sealed struct : System.IEquatable`1<WindEngine.Platforms.Vita.Homebrew.VitaBatteryState>, System.ValueType [IsReadOnly]
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: System.Boolean TryRead(System.Span`1<System.Byte> destination)
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: System.Boolean get_IsClosed()
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: System.UInt64 get_FrameNumber()
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: System.UInt64 get_Timestamp()
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: property System.Boolean IsClosed
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: property System.UInt64 FrameNumber
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: property System.UInt64 Timestamp
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: static const System.Int32 ChromaBytes = 19200
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: static const System.Int32 FrameBytes = 115200
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: static const System.Int32 Height = 240
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: static const System.Int32 LumaBytes = 76800
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: static const System.Int32 Width = 320
+WindEngine.Platforms.Vita.Homebrew.VitaCamera :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.Vita.Homebrew.VitaCamera sealed class : System.IDisposable, System.Object
+WindEngine.Platforms.Vita.Homebrew.VitaCameraFacing :: System.Int32 value__
+WindEngine.Platforms.Vita.Homebrew.VitaCameraFacing :: static const WindEngine.Platforms.Vita.Homebrew.VitaCameraFacing Back = 1
+WindEngine.Platforms.Vita.Homebrew.VitaCameraFacing :: static const WindEngine.Platforms.Vita.Homebrew.VitaCameraFacing Front = 0
+WindEngine.Platforms.Vita.Homebrew.VitaCameraFacing sealed enum : System.Enum
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: System.Byte value__
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: static const WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery Charged = 239
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: static const WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery Charging = 238
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: static const WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery Empty = 0
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: static const WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery Level1 = 1
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: static const WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery Level2 = 2
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: static const WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery Level3 = 3
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: static const WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery Level4 = 4
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery :: static const WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery Level5 = 5
+WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery sealed enum : System.Enum
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriver driver, System.Action present, System.Action presentDialog, optional System.Action shutdown = null)
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend :: System.Void Present()
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend :: System.Void PresentDialog()
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend :: WindEngine.Graphics.Rendering.IGraphicsDriver get_Driver()
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver Driver
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend sealed class : System.IDisposable, System.Object
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsDrivers :: System.Void .ctor()
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsDrivers :: WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend Create(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, WindEngine.Graphics.Rendering.GraphicsBackend requested)
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsDrivers :: WindEngine.Platforms.Vita.Homebrew.VitaGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`2<WindEngine.Graphics.Rendering.IGraphicsDriverHost,WindEngine.Platforms.Vita.Homebrew.VitaGraphicsBackend> factory)
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsDrivers :: static WindEngine.Platforms.Vita.Homebrew.VitaGraphicsDrivers CreateDefault()
+WindEngine.Platforms.Vita.Homebrew.VitaGraphicsDrivers sealed class : System.Object
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Boolean get_CircleConfirms()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Boolean get_KeepAwake()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Collections.Generic.IReadOnlyList`1<WindEngine.Input.InputTouch> get_RearTouches()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Nullable`1<System.Single> GetTouchForce(System.Int32 id, optional System.Boolean rear = False)
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Nullable`1<WindEngine.Platforms.Vita.Homebrew.VitaControllerBattery> GetControllerBattery(System.Int32 slot)
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Nullable`1<WindEngine.Platforms.Vita.Homebrew.VitaMotionSample> get_Motion()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> create, optional WindEngine.Platforms.Vita.Homebrew.VitaHostOptions options = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null, optional WindEngine.Platforms.Vita.Homebrew.VitaGraphicsDrivers drivers = null)
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Void Run()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: System.Void set_KeepAwake(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: WindEngine.App.Application get_Application()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: WindEngine.Graphics.Rendering.IGraphicsDriver get_Graphics()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: WindEngine.Platforms.Vita.Homebrew.VitaBatteryState GetBatteryState()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: WindEngine.Platforms.Vita.Homebrew.VitaCamera OpenCamera(WindEngine.Platforms.Vita.Homebrew.VitaCameraFacing facing)
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: WindEngine.Platforms.Vita.Homebrew.VitaHostOptions get_Options()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: WindEngine.Platforms.Vita.Homebrew.VitaSaveSlots get_SaveSlots()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Boolean CircleConfirms
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Boolean KeepAwake
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Collections.Generic.IReadOnlyList`1<WindEngine.Input.InputTouch> RearTouches
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property System.Nullable`1<WindEngine.Platforms.Vita.Homebrew.VitaMotionSample> Motion
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property WindEngine.App.Application Application
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property WindEngine.Graphics.Rendering.IGraphicsDriver Graphics
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property WindEngine.Platforms.Vita.Homebrew.VitaHostOptions Options
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: property WindEngine.Platforms.Vita.Homebrew.VitaSaveSlots SaveSlots
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.Vita.Homebrew.VitaHost :: virtual newslot final T InvokeOnRenderThread<T>(System.Func`1<T> action)
+WindEngine.Platforms.Vita.Homebrew.VitaHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Action`1<System.ReadOnlySpan`1<System.Int16>> get_AudioSubmitted()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Action`1<System.String> get_LiveAreaActivated()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Action`1<WindEngine.Graphics.Rendering.IGraphicsDriver> get_BeforePresent()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Boolean get_EnableExternalHid()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Boolean get_EnableGravity()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Boolean get_EnableInlineKeyboard()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Boolean get_EnableMotion()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Boolean get_EnableNotifications()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Boolean get_EnableRearTouch()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Boolean get_EnableTouchForce()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Int32 get_LogicalHeight()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Int32 get_LogicalWidth()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Int32 get_SaveBytes()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.String get_StorageDirectory()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void .ctor()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AudioSubmitted(System.Action`1<System.ReadOnlySpan`1<System.Int16>> value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BeforePresent(System.Action`1<WindEngine.Graphics.Rendering.IGraphicsDriver> value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableExternalHid(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableInlineKeyboard(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableMotion(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableNotifications(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableRearTouch(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableTouchForce(System.Boolean value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_GraphicsBackend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LiveAreaActivated(System.Action`1<System.String> value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Int32 value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Int32 value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SaveBytes(System.Int32 value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_GraphicsBackend()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: WindEngine.Platforms.Vita.Homebrew.VitaHostOptions <Clone>$() [NullableContext:0100010000]
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Action`1<System.ReadOnlySpan`1<System.Int16>> AudioSubmitted
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Action`1<System.String> LiveAreaActivated
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Action`1<WindEngine.Graphics.Rendering.IGraphicsDriver> BeforePresent
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Boolean EnableExternalHid
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Boolean EnableGravity
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Boolean EnableInlineKeyboard
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Boolean EnableMotion
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Boolean EnableNotifications
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Boolean EnableRearTouch
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Boolean EnableTouchForce
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Int32 LogicalHeight
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Int32 LogicalWidth
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.Int32 SaveBytes
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property System.String StorageDirectory
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend GraphicsBackend
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.Vita.Homebrew.VitaHostOptions left, WindEngine.Platforms.Vita.Homebrew.VitaHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.Vita.Homebrew.VitaHostOptions left, WindEngine.Platforms.Vita.Homebrew.VitaHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Vita.Homebrew.VitaHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.Vita.Homebrew.VitaHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.Vita.Homebrew.VitaHostOptions>, System.Object
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: System.Nullable`1<System.Numerics.Quaternion> get_Orientation()
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: System.Numerics.Vector3 get_Acceleration()
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: System.Numerics.Vector3 get_AngularVelocity()
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: System.Void .ctor(System.Numerics.Vector3 Acceleration, System.Numerics.Vector3 AngularVelocity, System.Nullable`1<System.Numerics.Quaternion> Orientation)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: System.Void Deconstruct(out System.Numerics.Vector3& Acceleration, out System.Numerics.Vector3& AngularVelocity, out System.Nullable`1<System.Numerics.Quaternion>& Orientation)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Acceleration(System.Numerics.Vector3 value)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AngularVelocity(System.Numerics.Vector3 value)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Orientation(System.Nullable`1<System.Numerics.Quaternion> value)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: property System.Nullable`1<System.Numerics.Quaternion> Orientation
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: property System.Numerics.Vector3 Acceleration
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: property System.Numerics.Vector3 AngularVelocity
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: static System.Boolean op_Equality(WindEngine.Platforms.Vita.Homebrew.VitaMotionSample left, WindEngine.Platforms.Vita.Homebrew.VitaMotionSample right)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: static System.Boolean op_Inequality(WindEngine.Platforms.Vita.Homebrew.VitaMotionSample left, WindEngine.Platforms.Vita.Homebrew.VitaMotionSample right)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: virtual System.String ToString()
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Vita.Homebrew.VitaMotionSample other)
+WindEngine.Platforms.Vita.Homebrew.VitaMotionSample sealed struct : System.IEquatable`1<WindEngine.Platforms.Vita.Homebrew.VitaMotionSample>, System.ValueType [IsReadOnly]
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.Int32 get_Length()
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.String get_Detail()
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.String get_Subtitle()
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.String get_Title()
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.Void .ctor(System.String Title, System.String Subtitle, System.String Detail, System.Int32 Length)
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.Void Deconstruct(out System.String& Title, out System.String& Subtitle, out System.String& Detail, out System.Int32& Length)
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Detail(System.String value)
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Length(System.Int32 value)
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Subtitle(System.String value)
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo <Clone>$() [NullableContext:0100010000]
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: property System.Int32 Length
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: property System.String Detail
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: property System.String Subtitle
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: property System.String Title
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: static System.Boolean op_Equality(WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo left, WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo right) [NullableContext:0100020000]
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: static System.Boolean op_Inequality(WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo left, WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo right) [NullableContext:0100020000]
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo other) [NullableContext:0100020000]
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo sealed class : System.IEquatable`1<WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo>, System.Object
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlots :: System.Int32 Read(System.UInt32 id, System.Span`1<System.Byte> destination)
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlots :: System.Void Write(System.UInt32 id, System.ReadOnlySpan`1<System.Byte> payload, System.String title, optional System.String subtitle = "", optional System.String detail = "")
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlots :: WindEngine.Platforms.Vita.Homebrew.VitaSaveSlotInfo GetInfo(System.UInt32 id)
+WindEngine.Platforms.Vita.Homebrew.VitaSaveSlots sealed class : System.Object

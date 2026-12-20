@@ -1,0 +1,6 @@
+# WindEngine.Animation.Spine.Build
+
+# WindEngine.Animation.Spine.Build.dll [lib/net10.0]
+WindEngine.Animation.Spine.Build.SpineBuildPlugin :: System.Void .ctor()
+WindEngine.Animation.Spine.Build.SpineBuildPlugin :: virtual newslot final System.Void Register(WindEngine.Build.IResourceCompilerRegistry registry)
+WindEngine.Animation.Spine.Build.SpineBuildPlugin sealed class : System.Object, WindEngine.Build.IResourceBuildPlugin

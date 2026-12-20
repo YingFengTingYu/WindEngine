@@ -1,0 +1,203 @@
+# WindEngine.Platforms.MacCatalyst
+
+# WindEngine.Platforms.MacCatalyst.dll [lib/net10.0-maccatalyst26.0]
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: System.Void .ctor()
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: virtual newslot final System.Nullable`1<System.Boolean> GetBool(System.String name)
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: virtual newslot final System.Nullable`1<System.Double> GetDouble(System.String name)
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: virtual newslot final System.Nullable`1<System.Int32> GetInt(System.String name)
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: virtual newslot final System.String [Nullable:0100020000] GetString(System.String name)
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: virtual newslot final System.Void SetBool(System.String name, System.Boolean value)
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: virtual newslot final System.Void SetDouble(System.String name, System.Double value)
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: virtual newslot final System.Void SetInt(System.String name, System.Int32 value)
+WindEngine.Platforms.MacCatalyst.AppleRegistry :: virtual newslot final System.Void SetString(System.String name, System.String value)
+WindEngine.Platforms.MacCatalyst.AppleRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot CoreGraphics.CGSize get_DrawableSize()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Boolean get_TimingStatsEnabled()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.String get_Name()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Void BeginFrame()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Void DrawFrame()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Void OnDrawableSizeChanged()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Void Present()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Void RecordCpuPhaseTimings(System.Int32 tickCalls, System.Double tickMilliseconds, System.Double renderMilliseconds)
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Void SetActive(System.Boolean active)
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Void SetCursorRgba(System.Byte[] rgba, System.Int32 width, System.Int32 height, System.Int32 hotSpotX, System.Int32 hotSpotY)
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot System.Void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot UIKit.UIView get_View()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: abstract virtual newslot WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: property CoreGraphics.CGSize DrawableSize
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: property System.Boolean TimingStatsEnabled
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: property System.String Name
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: property UIKit.UIView View
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: property WindEngine.Graphics.Rendering.IGraphicsDriver GraphicsDriver
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend :: virtual newslot System.Void MakeCurrent()
+WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend abstract interface : System.IDisposable [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Boolean IsActivePointerTouch(UIKit.UITouch touch)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Boolean OnPointerHover(CoreGraphics.CGPoint point, UIKit.UIView view, UIKit.UITouchType pointerType)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Boolean OnPointerHoverEnded(CoreGraphics.CGPoint point, UIKit.UIView view, UIKit.UITouchType pointerType)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Boolean get_MouseAvailable()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void .ctor()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void OnKey(UIKit.UIKey key, System.Boolean pressed)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void OnMouseScroll(CoreGraphics.CGPoint point, UIKit.UIView view, System.Double deltaY, System.Double deltaX)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void OnTouchBegan(UIKit.UITouch touch, UIKit.UIView view, UIKit.UIEvent evt [Nullable:0100020000])
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void OnTouchCancelled(UIKit.UITouch touch, UIKit.UIView view)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void OnTouchEnded(UIKit.UITouch touch, UIKit.UIView view)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void OnTouchMoved(UIKit.UITouch touch, UIKit.UIView view, UIKit.UIEvent evt [Nullable:0100020000])
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void OnWindowLeave()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: System.Void SetTouchDisplaySize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: property System.Boolean MouseAvailable
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: property System.Boolean SupportsGamepadVibration
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: property System.Boolean SupportsOrderedInput
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: property System.Nullable`1<System.Int32> MaximumTouchCount
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final System.Boolean SetGamepadVibration(System.Int32 id, System.Single low, System.Single high, System.TimeSpan duration)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final System.Boolean TryDequeueInputEvent(out WindEngine.Input.InputEvent& inputEvent)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final System.Boolean get_SupportsGamepadVibration()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final System.Boolean get_SupportsOrderedInput()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final System.Collections.Generic.IReadOnlyList`1<WindEngine.Input.InputTouch> GetTouchState()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final System.Nullable`1<System.Int32> get_MaximumTouchCount()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final System.Nullable`1<System.Numerics.Vector3> GetGravity()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final System.Void DiscardPendingInput()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final WindEngine.Input.GamepadCapabilities GetGamepadCapabilities(WindEngine.Input.InputGamePadState pad)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final WindEngine.Input.InputGamePadFrame GetGamePads()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final WindEngine.Input.InputKeyboardState GetKeyboardState()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource :: virtual newslot final WindEngine.Input.InputMouseState GetMouseState()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource sealed class : System.Object, WindEngine.Input.IInputSource [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: System.Void .ctor()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: System.Void AttachView(UIKit.UIView view)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> TextComposition
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> TextEdit
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: event System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> TextInput
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: property System.Boolean Enabled
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: property System.Int32 VirtualKeyboardHeight
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Boolean get_Enabled()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Int32 get_VirtualKeyboardHeight()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.String GetClipboardText()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Threading.Tasks.Task`1<System.Boolean> TrySetClipboardTextAsync(System.String text)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Threading.Tasks.Task`1<System.String> TryGetClipboardTextAsync()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void SetClipboardText(System.String text)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void StartTextInput(WindEngine.Input.TextInputState inputState)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void StopTextInput()
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void UpdateTextInputState(WindEngine.Input.TextInputState inputState)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void add_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void add_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void add_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void remove_TextComposition(System.EventHandler`1<WindEngine.Input.TextCompositionEventArgs> value)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void remove_TextEdit(System.EventHandler`1<WindEngine.Input.TextInputEditEventArgs> value)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler :: virtual newslot final System.Void remove_TextInput(System.EventHandler`1<WindEngine.Input.TextInputReceivedEventArgs> value)
+WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler sealed class : System.IDisposable, System.Object, WindEngine.Input.IAsyncClipboardHandler, WindEngine.Input.IAsyncClipboardReader, WindEngine.Input.IClipboardHandler, WindEngine.Input.ITextInputEditHandler, WindEngine.Input.ITextInputHandler [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: property WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions HostOptions
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: protected System.Void .ctor()
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: protected abstract virtual newslot WindEngine.App.Application CreateApp(WindEngine.App.AppHostServices services)
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: protected virtual System.Void Dispose(System.Boolean disposing)
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: protected virtual newslot System.Void OnExitRequested()
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: protected virtual newslot WindEngine.App.Storage.IRegistry CreateRegistry()
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: protected virtual newslot WindEngine.Audio.Decoding.MusicDecoderRegistry CreateMusicDecoders()
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: protected virtual newslot WindEngine.Platforms.MacCatalyst.MacCatalystGraphicsDrivers CreateGraphicsDrivers()
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: protected virtual newslot WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions get_HostOptions()
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: virtual System.Boolean FinishedLaunching(UIKit.UIApplication application, Foundation.NSDictionary launchOptions)
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate :: virtual UIKit.UISceneConfiguration GetConfiguration(UIKit.UIApplication application, UIKit.UISceneSession connectingSceneSession, UIKit.UISceneConnectionOptions options)
+WindEngine.Platforms.MacCatalyst.MacCatalystAppDelegate abstract class : UIKit.UIApplicationDelegate [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: System.Void .ctor(WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource inputSource, WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler textInputHandler)
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: System.Void AttachApplication(WindEngine.Platforms.MacCatalyst.MacCatalystHost application)
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: System.Void SetGameView(UIKit.UIView view)
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: property UIKit.UIRectEdge PreferredScreenEdgesDeferringSystemGestures
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: virtual System.Boolean PrefersStatusBarHidden()
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: virtual System.Void LoadView()
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: virtual System.Void ViewDidAppear(System.Boolean animated)
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: virtual System.Void ViewDidLayoutSubviews()
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: virtual System.Void ViewDidLoad()
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: virtual System.Void ViewSafeAreaInsetsDidChange()
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: virtual UIKit.UIInterfaceOrientationMask GetSupportedInterfaceOrientations()
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController :: virtual UIKit.UIRectEdge get_PreferredScreenEdgesDeferringSystemGestures()
+WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController sealed class : UIKit.UIViewController [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.MacCatalystGraphicsDrivers :: System.Void .ctor()
+WindEngine.Platforms.MacCatalyst.MacCatalystGraphicsDrivers :: WindEngine.Platforms.MacCatalyst.MacCatalystGraphicsDrivers Register(WindEngine.Graphics.Rendering.GraphicsBackend backend, System.Func`4<WindEngine.Platforms.MacCatalyst.MacCatalystHost,WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource,WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler,WindEngine.Platforms.MacCatalyst.IMacCatalystGraphicsBackend> factory)
+WindEngine.Platforms.MacCatalyst.MacCatalystGraphicsDrivers :: static WindEngine.Platforms.MacCatalyst.MacCatalystGraphicsDrivers CreateDefault()
+WindEngine.Platforms.MacCatalyst.MacCatalystGraphicsDrivers sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Boolean get_IsActive()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Runtime.InteropServices.NFloat get_ContentScaleFactor()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void .ctor(UIKit.UIWindow window, WindEngine.Platforms.MacCatalyst.MacCatalystGameViewController controller, WindEngine.Platforms.MacCatalyst.Input.MacCatalystInputSource inputSource, WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler textInputHandler, System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp, optional WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions options = null, optional WindEngine.Platforms.MacCatalyst.MacCatalystGraphicsDrivers drivers = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void DrawFrame()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void OnDrawableSizeWillChange(CoreGraphics.CGSize size)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void OnViewLayoutChanged()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void RequestExit()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void SetActive(System.Boolean active)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void Start()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void add_ExitRequested(System.Action value)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: System.Void remove_ExitRequested(System.Action value)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: WindEngine.App.Application get_Application()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: WindEngine.App.Storage.IRegistry get_Registry()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler get_TextInputHandler()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: event System.Action ExitRequested
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Boolean IsActive
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Boolean IsFullScreen
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Boolean IsRenderThread
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Int32 DisplayHeight
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Int32 DisplayWidth
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Int32 DrawableHeight
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Int32 DrawableWidth
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.IntPtr WindowHandle
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property System.Runtime.InteropServices.NFloat ContentScaleFactor
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property WindEngine.App.Application Application
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property WindEngine.App.Storage.IRegistry Registry
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: property WindEngine.Platforms.MacCatalyst.Input.MacCatalystNativeTextInputHandler TextInputHandler
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Int32 get_DrawableHeight()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Int32 get_DrawableWidth()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Void InvokeOnMainThread(System.Action action)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Void SetCursorRgba(System.Byte[] rgba, System.Int32 width, System.Int32 height, System.Int32 hotSpotX, System.Int32 hotSpotY)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Void SetFullScreen(System.Boolean isFullScreen)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Void SetSystemCursor(WindEngine.Input.MouseCursorType cursorType)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final T InvokeOnMainThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.MacCatalyst.MacCatalystHost sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Metal.IMetalGraphicsHost, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Boolean get_EnableGravity()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Int32 get_Height()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Int32 get_MaxFramesPerSecond()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Int32 get_Width()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Void .ctor(optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True, optional System.Int32 MaxFramesPerSecond = 0)
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Void Deconstruct(out System.Int32& Width, out System.Int32& Height, out WindEngine.Graphics.Rendering.GraphicsBackend& Backend, out System.Boolean& EnableAudio, out System.Int32& MaxFramesPerSecond)
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableGravity(System.Boolean value)
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxFramesPerSecond(System.Int32 value)
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Int32 value)
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_Backend()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions <Clone>$()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: property System.Boolean EnableGravity
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: property System.Int32 Height
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: property System.Int32 MaxFramesPerSecond
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: property System.Int32 Width
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend Backend
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions left, WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions left, WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions right) [NullableContext:0100020000]
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: virtual System.String ToString()
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions other) [NullableContext:0100020000]
+WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.MacCatalyst.MacCatalystHostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: System.Void .ctor()
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: property UIKit.UIWindow Window
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: virtual System.Void DidBecomeActive(UIKit.UIScene scene)
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: virtual System.Void DidDisconnect(UIKit.UIScene scene)
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: virtual System.Void DidEnterBackground(UIKit.UIScene scene)
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: virtual System.Void WillConnect(UIKit.UIScene scene, UIKit.UISceneSession session, UIKit.UISceneConnectionOptions options)
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: virtual System.Void WillResignActive(UIKit.UIScene scene)
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: virtual System.Void set_Window(UIKit.UIWindow value)
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate :: virtual UIKit.UIWindow get_Window()
+WindEngine.Platforms.MacCatalyst.MacCatalystSceneDelegate sealed class : UIKit.UIWindowSceneDelegate [Nullable:0100000000] [NullableContext:0100010000]

@@ -1,0 +1,70 @@
+#requires -Version 7.2
+param([Parameter(Mandatory)][string]$Work)
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$probe = Join-Path $Work ('contract-probe-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $probe | Out-Null
+Set-Content "$probe/Directory.Build.props" '<Project />'
+Set-Content "$probe/Directory.Build.targets" '<Project />'
+Set-Content "$probe/Probe.csproj" @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <PackageId>WindEngine.Probe</PackageId>
+  </PropertyGroup>
+</Project>
+'@
+Set-Content "$probe/Probe.cs" @'
+public abstract class Probe
+{
+#if NEXT && NET10_0
+    protected Probe(string key) { }
+    public abstract void Open(int index = 2);
+    public abstract void Added();
+    public const int Default = 2;
+    public enum Kind { Item = 2 }
+#else
+    protected Probe() { }
+    public abstract void Open(int id = 1);
+    public const int Default = 1;
+    public enum Kind { Item = 1 }
+#endif
+}
+'@
+$tool = "$repo/tools/PackageContracts"
+foreach ($version in 'FIRST', 'NEXT') {
+    dotnet pack "$probe/Probe.csproj" -o "$probe/$version" "-p:DefineConstants=$version" -p:NuGetAudit=false -v:q
+    if ($LASTEXITCODE) { throw 'Failed to pack API probe.' }
+}
+dotnet run --project $tool -c Release --no-build -- snapshot "$probe/FIRST" "$probe/baseline"
+if ($LASTEXITCODE) { throw 'Failed to snapshot API probe.' }
+# Expect a nonzero exit with each diagnostic, not an unrelated tool failure.
+$PSNativeCommandUseErrorActionPreference = $false
+$diagnostics = dotnet run --project $tool -c Release --no-build -- verify "$probe/NEXT" "$probe/baseline" 2>&1 | Out-String
+if ($LASTEXITCODE -ne 1) { throw "Expected API probe failure. $diagnostics" }
+foreach ($change in '[lib/net10.0]', '.ctor(System.String key)', 'Open(optional System.Int32 index = 2)', 'Added()', 'Default = 2', 'Item = 2') {
+    if (!$diagnostics.Contains($change)) { throw "Missing $change from API diff. $diagnostics" }
+}
+
+dotnet run --project $tool -c Release --no-build -- verify "$probe/FIRST" "$probe/baseline"
+if ($LASTEXITCODE) { throw 'Unchanged API probe was rejected.' }
+
+# Different TFMs and unrelated packages can resolve independent versions.
+$assets = Join-Path $probe 'project.assets.json'
+$verify = "$repo/build/verify-resolved-packages.ps1"
+$package = @{type='package'}
+$graph = @{targets=@{
+    'net8.0'=@{'WindEngine/1.0.0'=$package; 'WindEngine.Audio.Tracker/1.0.0'=$package}
+    'net10.0'=@{'WindEngine/2.0.0'=$package; 'WindEngine.Animation.Spine/1.0.0'=$package}
+}}
+$graph | ConvertTo-Json -Depth 6 | Set-Content $assets
+& $verify -Assets $assets
+$graph.targets['net10.0']['WindEngine.Graphics.OpenGL/1.0.0'] = $package
+$graph | ConvertTo-Json -Depth 6 | Set-Content $assets
+try {
+    & $verify -Assets $assets
+    throw 'A mixed driver and core were accepted.'
+} catch {
+    if ($_.Exception.Message -notlike 'Mixed WindEngine versions on net10.0:*') { throw }
+}
+Write-Output 'PASS deliberate API and restored version mismatches were rejected.'

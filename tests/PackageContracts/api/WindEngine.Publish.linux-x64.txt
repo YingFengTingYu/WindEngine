@@ -1,0 +1,2 @@
+# WindEngine.Publish.linux-x64
+# No lib or ref assemblies.

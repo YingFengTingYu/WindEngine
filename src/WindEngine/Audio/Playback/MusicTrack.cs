@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Audio.Decoding;
 using WindEngine.Audio.Devices;
 
@@ -90,7 +91,7 @@ public sealed class MusicTrack : IPcmSource, IDisposable
     }
 
     /// <summary>Validate all handles and seek the active layers under one decoder lock.</summary>
-    public bool TrySeek(TimeSpan position, MusicTrack layer1 = null, MusicTrack layer2 = null)
+    public bool TrySeek(TimeSpan position, MusicTrack? layer1 = null, MusicTrack? layer2 = null)
     {
         return Read(main =>
         {
@@ -105,7 +106,7 @@ public sealed class MusicTrack : IPcmSource, IDisposable
         });
     }
 
-    private MusicPlayback Layer(MusicTrack layer)
+    private MusicPlayback Layer(MusicTrack? layer)
     {
         if (layer == null) return null;
         if (layer.owner != owner) throw new ArgumentException("Synchronized layers must use the same mixer.", nameof(layer));

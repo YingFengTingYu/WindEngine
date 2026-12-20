@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Textures;
 
 public sealed record AssetTextureInfo(string Encoding, string Alpha, string ColorSpace, AssetMip[] Mips);

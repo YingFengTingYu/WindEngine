@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Fonts.OpenType;
 
 namespace WindEngine.Resources

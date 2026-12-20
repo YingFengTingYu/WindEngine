@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Resources
 {
 
@@ -27,7 +28,7 @@ namespace WindEngine.Resources
 
         private readonly HashSet<ISlot> slots = [];
         private bool changing;
-        public ResourceView Current { get; private set; }
+        public ResourceView? Current { get; private set; }
 
         public ResourceBindings(ResourceView initial)
         {
@@ -65,7 +66,7 @@ namespace WindEngine.Resources
         }
 
         /// <summary>Acquires every replacement before committing. The caller owns next until the swap succeeds.</summary>
-        public void Apply(ResourceView next, Action beforeCommit = null)
+        public void Apply(ResourceView next, Action? beforeCommit = null)
         {
             Check();
             next.Store.CheckActive();

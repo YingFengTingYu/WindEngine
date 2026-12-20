@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System;
 
 namespace WindEngine
@@ -33,7 +34,7 @@ namespace WindEngine
             return this.X == other.X && this.Y == other.Y;
         }
 
-        public override readonly bool Equals(object obj)
+        public override readonly bool Equals(object? obj)
         {
             return obj is Point other && Equals(other);
         }
@@ -115,7 +116,7 @@ namespace WindEngine
             return this.X == other.X && this.Y == other.Y;
         }
 
-        public override readonly bool Equals(object obj)
+        public override readonly bool Equals(object? obj)
         {
             return obj is FPoint other && Equals(other);
         }

@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Audio.Devices
 {
     /// <summary>A live mono PCM16 input. Read returns the samples available now, including zero.</summary>

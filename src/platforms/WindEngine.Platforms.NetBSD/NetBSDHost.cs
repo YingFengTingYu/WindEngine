@@ -161,8 +161,12 @@ public sealed unsafe partial class NetBSDHost(NetBSDWindowOptions options = null
         using var audio = options.EnableAudio ? NetBsdPlayback.TryCreate() : null;
         using var notifications = NetBSDNotifications.TryCreate(options.Title);
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
-            registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+            registry, windowAppearance.SetCursor)
         {
+            TextInput = textInput,
+            Audio = audio,
+            MusicDecoders = options.MusicDecoders,
+            Loop = ownerLoop,
             Storage = storage,
             Notifications = notifications?.Notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && NetBsdMicrophone.IsAvailable()

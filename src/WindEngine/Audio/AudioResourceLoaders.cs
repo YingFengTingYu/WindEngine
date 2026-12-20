@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Audio.Playback;
 using WindEngine.Resources;
 

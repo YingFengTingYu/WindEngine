@@ -28,9 +28,12 @@ TouchKeyboardSmoke.CheckGeometry();
 FullscreenLayoutSmoke.Check();
 var displays = WindowsHost.GetDisplays();
 var startup = displays.FirstOrDefault(display => !display.IsPrimary) ?? displays.Single(display => display.IsPrimary);
-var options = new WindowOptions("Window smoke", Path.Combine(Path.GetTempPath(), "WindEngineWindowSmoke"),
-    320, 240, Backend: backend, EnableAudio: false)
+var options = new WindowOptions("Window smoke", Path.Combine(Path.GetTempPath(), "WindEngineWindowSmoke"))
 {
+    Width = 320,
+    Height = 240,
+    Backend = backend,
+    EnableAudio = false,
     StartupDisplayName = startup.DeviceName,
     StartFullScreen = true,
     Appearance = new() { Corners = WindowsWindowCorners.Round }

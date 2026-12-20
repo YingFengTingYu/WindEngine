@@ -25,8 +25,13 @@ internal sealed class LifecycleSmoke : Application
         try
         {
             LifecycleSmoke game = null;
-            using (var host = new WindowsHost(new WindowOptions("Lifecycle smoke", data, 320, 240,
-                Backend: GraphicsBackend.Direct3D11, EnableAudio: false)))
+            using (var host = new WindowsHost(new WindowOptions("Lifecycle smoke", data)
+            {
+                Width = 320,
+                Height = 240,
+                Backend = GraphicsBackend.Direct3D11,
+                EnableAudio = false
+            }))
             {
                 host.Run(services => game = new LifecycleSmoke(services, host));
             }

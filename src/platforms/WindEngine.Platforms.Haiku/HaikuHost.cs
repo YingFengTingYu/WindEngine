@@ -95,9 +95,12 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
         string cache = options.CacheRoot ?? Path.Combine(native.GetDirectory(1), options.ApplicationId);
         var storage = GameStorage.FromRoots(data, cache, data);
         using var app = AppHostServices.Create(createApp, new AppHostServices(driver, input,
-            new UserDataRegistry(storage.UserData), ApplyCursor,
-            input, audio, options.MusicDecoders, loop)
+            new UserDataRegistry(storage.UserData), ApplyCursor)
         {
+            TextInput = input,
+            Audio = audio,
+            MusicDecoders = options.MusicDecoders,
+            Loop = loop,
             Storage = storage,
             OpenMicrophoneAsync = HaikuMicrophone.IsAvailable(native) ? () => HaikuMicrophone.OpenAsync(native) : null,
             Interaction = desktop.Interaction,

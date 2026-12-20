@@ -63,7 +63,7 @@ internal static class InputReplayTests
     }
 
     private sealed class Game(Device source, ITextInputHandler text = null)
-        : Application(new(new HeadlessGraphicsDriver(new TestHost()), source, new TestRegistry(), _ => { }, text))
+        : Application(new(new HeadlessGraphicsDriver(new TestHost()), source, new TestRegistry(), _ => { }) { TextInput = text })
     {
         protected override void OnDraw(DrawingContext graphics, double interpolation) { }
     }

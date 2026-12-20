@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System.Buffers.Binary;
 using System.Text;
 
@@ -19,7 +20,7 @@ public sealed class FixedSizeUserData : GameUserData
         size = fileSize;
     }
 
-    public override byte[] Read(string name)
+    public override byte[]? Read(string name)
     {
         ValidateName(name);
         lock (gate)

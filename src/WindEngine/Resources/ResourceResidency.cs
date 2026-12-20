@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Graphics.Imaging;
 
 namespace WindEngine.Resources;

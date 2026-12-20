@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Assets.Catalog;
 using WindEngine.Assets.Storage;
 using WindEngine.App;
@@ -20,20 +21,20 @@ namespace WindEngine.Resources
         private bool disposed;
         private long nextLoadOrder;
         internal bool IsDisposed => disposed;
-        internal AppLoop OwnerLoop { get; init; }
+        internal AppLoop? OwnerLoop { get; init; }
 
         public IAssetStorage InstalledAssets { get; }
-        private readonly IDisposable ownedStorage;
+        private readonly IDisposable? ownedStorage;
 
         public ResourceManager() : this(null)
         {
         }
 
-        public ResourceManager(Func<string, Stream> openResourceFile) : this(openResourceFile, false) { }
+        public ResourceManager(Func<string, Stream>? openResourceFile) : this(openResourceFile, false) { }
 
-        public ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe) : this(openResourceFile, workerSafe, null) { }
+        public ResourceManager(Func<string, Stream>? openResourceFile, bool workerSafe) : this(openResourceFile, workerSafe, null) { }
 
-        internal ResourceManager(Func<string, Stream> openResourceFile, bool workerSafe, IAssetStorage installedAssets,
+        internal ResourceManager(Func<string, Stream>? openResourceFile, bool workerSafe, IAssetStorage? installedAssets,
             bool supportsBackgroundPreparation = true)
         {
             SupportsBackgroundPreparation = BackgroundPreparation = supportsBackgroundPreparation;
@@ -41,7 +42,7 @@ namespace WindEngine.Resources
             if (installedAssets == null) ownedStorage = InstalledAssets as IDisposable;
         }
 
-        public Assets.AssetPackage MountAssetCatalog(string package, string logicalName, IAssetStorage storage = null)
+        public Assets.AssetPackage MountAssetCatalog(string package, string logicalName, IAssetStorage? storage = null)
         {
             CheckThread();
             var mounted = new Assets.AssetPackage(package, logicalName, storage ?? InstalledAssets);
@@ -99,7 +100,7 @@ namespace WindEngine.Resources
             return new ResourceRef<T>(this, entry);
         }
 
-        public bool TryGet<T>(ResourceId id, out ResourceRef<T> reference) where T : class
+        public bool TryGet<T>(ResourceId id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ResourceRef<T>? reference) where T : class
         {
             CheckThread();
             if (!this.entries.TryGetValue(id, out ResourceEntry entry))
@@ -113,7 +114,7 @@ namespace WindEngine.Resources
             return true;
         }
 
-        public ResourceRef<T> Get<T>(string id, ResourceScope scope)
+        public ResourceRef<T> Get<T>(string id, ResourceScope? scope)
             where T : class
         {
             CheckThread();
@@ -210,7 +211,7 @@ namespace WindEngine.Resources
             }, cancellation).Unwrap().WaitAsync(loop.Lifetime);
         }
 
-        internal void AcquireEntry(ResourceEntry entry, ResourceGroupPreload caller = null)
+        internal void AcquireEntry(ResourceEntry entry, ResourceGroupPreload? caller = null)
         {
             if (entry.Loading)
             {

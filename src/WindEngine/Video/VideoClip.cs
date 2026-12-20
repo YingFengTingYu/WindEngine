@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Resources;
 
 namespace WindEngine.Video;

@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Audio.Devices
 {
     public enum AudioBus
@@ -36,7 +37,7 @@ namespace WindEngine.Audio.Devices
 
         /// <summary>Hosts with an additional software output queue can provide an isolated
         /// timeline for synchronized streams. Pull devices use AudioBus.Direct instead.</summary>
-        IScheduledPcmOutput OpenScheduledOutput() => null;
+        IScheduledPcmOutput? OpenScheduledOutput() => null;
 
         void RegisterSource(IPcmSource source, AudioBus bus);
         void UnregisterSource(IPcmSource source, AudioBus bus);

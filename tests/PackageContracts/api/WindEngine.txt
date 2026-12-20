@@ -5,14 +5,14 @@ WindEngine.AccessibilityInfo :: System.Boolean get_Password()
 WindEngine.AccessibilityInfo :: System.Nullable`1<System.Boolean> get_Checked()
 WindEngine.AccessibilityInfo :: System.String get_Description()
 WindEngine.AccessibilityInfo :: System.String get_Details()
-WindEngine.AccessibilityInfo :: System.String get_Name()
+WindEngine.AccessibilityInfo :: System.String get_Name() [NullableContext:0100010000]
 WindEngine.AccessibilityInfo :: System.String get_Value()
-WindEngine.AccessibilityInfo :: System.Void .ctor(System.String Name, optional WindEngine.AccessibilityRole Role = 0, optional System.String Value = null, optional System.String Description = null, optional System.Nullable`1<System.Boolean> Checked = null, optional System.Boolean Password = False, optional System.String Details = null)
-WindEngine.AccessibilityInfo :: System.Void Deconstruct(out System.String& Name, out WindEngine.AccessibilityRole& Role, out System.String& Value, out System.String& Description, out System.Nullable`1<System.Boolean>& Checked, out System.Boolean& Password, out System.String& Details)
+WindEngine.AccessibilityInfo :: System.Void .ctor(System.String Name [Nullable:0100010000], optional WindEngine.AccessibilityRole Role = 0, optional System.String Value = null, optional System.String Description = null, optional System.Nullable`1<System.Boolean> Checked = null, optional System.Boolean Password = False, optional System.String Details = null)
+WindEngine.AccessibilityInfo :: System.Void Deconstruct(out System.String& Name [Nullable:0100010000], out WindEngine.AccessibilityRole& Role, out System.String& Value, out System.String& Description, out System.Nullable`1<System.Boolean>& Checked, out System.Boolean& Password, out System.String& Details)
 WindEngine.AccessibilityInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Checked(System.Nullable`1<System.Boolean> value)
 WindEngine.AccessibilityInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Description(System.String value)
 WindEngine.AccessibilityInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Details(System.String value)
-WindEngine.AccessibilityInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Name(System.String value)
+WindEngine.AccessibilityInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Name(System.String value) [NullableContext:0100010000]
 WindEngine.AccessibilityInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Password(System.Boolean value)
 WindEngine.AccessibilityInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Role(WindEngine.AccessibilityRole value)
 WindEngine.AccessibilityInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Value(System.String value)
@@ -21,16 +21,16 @@ WindEngine.AccessibilityInfo :: property System.Boolean Password
 WindEngine.AccessibilityInfo :: property System.Nullable`1<System.Boolean> Checked
 WindEngine.AccessibilityInfo :: property System.String Description
 WindEngine.AccessibilityInfo :: property System.String Details
-WindEngine.AccessibilityInfo :: property System.String Name
+WindEngine.AccessibilityInfo :: property System.String Name [Nullable:0100010000]
 WindEngine.AccessibilityInfo :: property System.String Value
 WindEngine.AccessibilityInfo :: property WindEngine.AccessibilityRole Role
 WindEngine.AccessibilityInfo :: static System.Boolean op_Equality(WindEngine.AccessibilityInfo left, WindEngine.AccessibilityInfo right)
 WindEngine.AccessibilityInfo :: static System.Boolean op_Inequality(WindEngine.AccessibilityInfo left, WindEngine.AccessibilityInfo right)
-WindEngine.AccessibilityInfo :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.AccessibilityInfo :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
 WindEngine.AccessibilityInfo :: virtual System.Int32 GetHashCode()
-WindEngine.AccessibilityInfo :: virtual System.String ToString()
+WindEngine.AccessibilityInfo :: virtual System.String ToString() [NullableContext:0100000000]
 WindEngine.AccessibilityInfo :: virtual newslot final System.Boolean Equals(WindEngine.AccessibilityInfo other)
-WindEngine.AccessibilityInfo sealed struct : System.IEquatable`1<WindEngine.AccessibilityInfo>, System.ValueType [IsReadOnly]
+WindEngine.AccessibilityInfo sealed struct : System.IEquatable`1<WindEngine.AccessibilityInfo>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100020000]
 WindEngine.AccessibilityOutputState :: System.Int32 value__
 WindEngine.AccessibilityOutputState :: static const WindEngine.AccessibilityOutputState Ready = 2
 WindEngine.AccessibilityOutputState :: static const WindEngine.AccessibilityOutputState Starting = 1
@@ -116,7 +116,6 @@ WindEngine.App.AppHostServices :: System.Func`1<System.String> [Nullable:0100020
 WindEngine.App.AppHostServices :: System.Func`1<System.Threading.Tasks.Task`1<WindEngine.Audio.Devices.IMicrophoneCapture>> [Nullable:0100030000000201010000] get_OpenMicrophoneAsync()
 WindEngine.App.AppHostServices :: System.Func`2<System.String,System.IO.Stream> [Nullable:0100030000000201010000] get_OpenResourceFile()
 WindEngine.App.AppHostServices :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriver Graphics, WindEngine.Input.IInputSource Input, WindEngine.App.Storage.IRegistry Registry, System.Action`1<WindEngine.Input.CursorRequest> SetCursor) [NullableContext:0100010000]
-WindEngine.App.AppHostServices :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriver Graphics, WindEngine.Input.IInputSource Input, WindEngine.App.Storage.IRegistry Registry, System.Action`1<WindEngine.Input.CursorRequest> SetCursor, optional WindEngine.Input.ITextInputHandler TextInput = null [Nullable:0100020000], optional WindEngine.Audio.Devices.IAudioDevice Audio = null [Nullable:0100020000], optional WindEngine.Audio.Decoding.MusicDecoderRegistry MusicDecoders = null [Nullable:0100020000], optional WindEngine.App.AppLoop Loop = null [Nullable:0100020000]) [NullableContext:0100010000]
 WindEngine.App.AppHostServices :: System.Void Deconstruct(out WindEngine.Graphics.Rendering.IGraphicsDriver& Graphics, out WindEngine.Input.IInputSource& Input, out WindEngine.App.Storage.IRegistry& Registry, out System.Action`1<WindEngine.Input.CursorRequest>& SetCursor) [NullableContext:0100010000]
 WindEngine.App.AppHostServices :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Audio(WindEngine.Audio.Devices.IAudioDevice value)
 WindEngine.App.AppHostServices :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Graphics(WindEngine.Graphics.Rendering.IGraphicsDriver value) [NullableContext:0100010000]
@@ -188,15 +187,15 @@ WindEngine.App.AppLoop :: System.Int32 get_MaxCallbacksPerPump()
 WindEngine.App.AppLoop :: System.Threading.CancellationToken get_Lifetime()
 WindEngine.App.AppLoop :: System.Threading.Tasks.Task InvokeAsync(System.Action callback, optional System.Threading.CancellationToken cancellationToken = null)
 WindEngine.App.AppLoop :: System.Threading.Tasks.Task InvokeAsync(System.Func`1<System.Threading.Tasks.Task> callback, optional System.Threading.CancellationToken cancellationToken = null)
-WindEngine.App.AppLoop :: System.Threading.Tasks.Task`1<T> InvokeAsync<T>(System.Func`1<System.Threading.Tasks.Task`1<T>> callback, optional System.Threading.CancellationToken cancellationToken = null)
-WindEngine.App.AppLoop :: System.Threading.Tasks.Task`1<T> InvokeAsync<T>(System.Func`1<T> callback, optional System.Threading.CancellationToken cancellationToken = null)
-WindEngine.App.AppLoop :: System.Void .ctor(optional System.Action wake = null, optional System.Int32 maxCallbacksPerPump = 256)
+WindEngine.App.AppLoop :: System.Threading.Tasks.Task`1<T> InvokeAsync<T [Nullable:0100020000]>(System.Func`1<System.Threading.Tasks.Task`1<T>> callback, optional System.Threading.CancellationToken cancellationToken = null)
+WindEngine.App.AppLoop :: System.Threading.Tasks.Task`1<T> InvokeAsync<T [Nullable:0100020000]>(System.Func`1<T> callback, optional System.Threading.CancellationToken cancellationToken = null)
+WindEngine.App.AppLoop :: System.Void .ctor(optional System.Action wake = null, optional System.Int32 maxCallbacksPerPump = 256) [NullableContext:0100020000]
 WindEngine.App.AppLoop :: System.Void Invoke(System.Action callback)
 WindEngine.App.AppLoop :: System.Void Post(System.Action callback)
-WindEngine.App.AppLoop :: System.Void SetWakeCallback(System.Action callback)
+WindEngine.App.AppLoop :: System.Void SetWakeCallback(System.Action callback) [NullableContext:0100020000]
 WindEngine.App.AppLoop :: System.Void VerifyAccess()
 WindEngine.App.AppLoop :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SupportsSynchronousCrossThreadDispatch(System.Boolean value)
-WindEngine.App.AppLoop :: T Invoke<T>(System.Func`1<T> callback)
+WindEngine.App.AppLoop :: T Invoke<T [Nullable:0100020000]>(System.Func`1<T> callback)
 WindEngine.App.AppLoop :: WindEngine.App.AppLoop/Scope Enter()
 WindEngine.App.AppLoop :: WindEngine.App.AppSynchronizationContext get_SynchronizationContext()
 WindEngine.App.AppLoop :: property System.Boolean HasPendingWork
@@ -206,16 +205,16 @@ WindEngine.App.AppLoop :: property System.Int32 MaxCallbacksPerPump
 WindEngine.App.AppLoop :: property System.Threading.CancellationToken Lifetime
 WindEngine.App.AppLoop :: property WindEngine.App.AppSynchronizationContext SynchronizationContext
 WindEngine.App.AppLoop :: virtual newslot final System.Void Dispose()
-WindEngine.App.AppLoop sealed class : System.IDisposable, System.Object
+WindEngine.App.AppLoop sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.AppLoop/Scope :: virtual newslot final System.Void Dispose()
-WindEngine.App.AppLoop/Scope sealed struct : System.IDisposable, System.ValueType [IsReadOnly]
+WindEngine.App.AppLoop/Scope sealed struct : System.IDisposable, System.ValueType [IsReadOnly] [Nullable:0100000000]
 WindEngine.App.AppLoopWakeException sealed class : System.InvalidOperationException
 WindEngine.App.AppSynchronizationContext :: WindEngine.App.AppLoop get_Loop()
 WindEngine.App.AppSynchronizationContext :: property WindEngine.App.AppLoop Loop
 WindEngine.App.AppSynchronizationContext :: virtual System.Threading.SynchronizationContext CreateCopy()
-WindEngine.App.AppSynchronizationContext :: virtual System.Void Post(System.Threading.SendOrPostCallback callback, System.Object state)
-WindEngine.App.AppSynchronizationContext :: virtual System.Void Send(System.Threading.SendOrPostCallback callback, System.Object state)
-WindEngine.App.AppSynchronizationContext sealed class : System.Threading.SynchronizationContext
+WindEngine.App.AppSynchronizationContext :: virtual System.Void Post(System.Threading.SendOrPostCallback callback, System.Object state [Nullable:0100020000])
+WindEngine.App.AppSynchronizationContext :: virtual System.Void Send(System.Threading.SendOrPostCallback callback, System.Object state [Nullable:0100020000])
+WindEngine.App.AppSynchronizationContext sealed class : System.Threading.SynchronizationContext [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Application :: System.Boolean SetLocalizationFromSystem(System.Collections.Generic.IReadOnlyDictionary`2<System.String,WindEngine.Resources.ResourceId[]> tablesByCulture, optional WindEngine.LocalizationFallback fallback = null, optional System.Globalization.NumberFormatInfo numberFormat = null)
 WindEngine.App.Application :: System.Boolean Tick(System.TimeSpan elapsed)
 WindEngine.App.Application :: System.Boolean get_ExitRequested()
@@ -372,7 +371,7 @@ WindEngine.App.Services.LocalNotification :: System.Void modreq(System.Runtime.C
 WindEngine.App.Services.LocalNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
 WindEngine.App.Services.LocalNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Payload(System.String value)
 WindEngine.App.Services.LocalNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Title(System.String value)
-WindEngine.App.Services.LocalNotification :: WindEngine.App.Services.LocalNotification <Clone>$() [NullableContext:0100010000]
+WindEngine.App.Services.LocalNotification :: WindEngine.App.Services.LocalNotification <Clone>$()
 WindEngine.App.Services.LocalNotification :: property System.DateTimeOffset Due
 WindEngine.App.Services.LocalNotification :: property System.String Body
 WindEngine.App.Services.LocalNotification :: property System.String Id
@@ -382,9 +381,9 @@ WindEngine.App.Services.LocalNotification :: static System.Boolean op_Equality(W
 WindEngine.App.Services.LocalNotification :: static System.Boolean op_Inequality(WindEngine.App.Services.LocalNotification left, WindEngine.App.Services.LocalNotification right) [NullableContext:0100020000]
 WindEngine.App.Services.LocalNotification :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.App.Services.LocalNotification :: virtual System.Int32 GetHashCode()
-WindEngine.App.Services.LocalNotification :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.App.Services.LocalNotification :: virtual System.String ToString()
 WindEngine.App.Services.LocalNotification :: virtual newslot final System.Boolean Equals(WindEngine.App.Services.LocalNotification other) [NullableContext:0100020000]
-WindEngine.App.Services.LocalNotification sealed class : System.IEquatable`1<WindEngine.App.Services.LocalNotification>, System.Object
+WindEngine.App.Services.LocalNotification sealed class : System.IEquatable`1<WindEngine.App.Services.LocalNotification>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Services.NotificationDelivery :: System.Int32 value__
 WindEngine.App.Services.NotificationDelivery :: static const WindEngine.App.Services.NotificationDelivery ScheduledBadge = 3
 WindEngine.App.Services.NotificationDelivery :: static const WindEngine.App.Services.NotificationDelivery SystemScheduled = 2
@@ -417,12 +416,12 @@ WindEngine.App.Services.SystemNotifications :: System.Boolean TryTakeActivation(
 WindEngine.App.Services.SystemNotifications :: System.Threading.Tasks.Task`1<System.Boolean> ReplaceAsync(System.Collections.Generic.IEnumerable`1<WindEngine.App.Services.LocalNotification> reminders)
 WindEngine.App.Services.SystemNotifications :: System.Threading.Tasks.Task`1<System.Boolean> RequestPermissionAsync()
 WindEngine.App.Services.SystemNotifications :: System.Void .ctor()
-WindEngine.App.Services.SystemNotifications :: System.Void .ctor(WindEngine.App.Services.NotificationDelivery delivery, System.Func`1<System.Threading.Tasks.Task`1<System.Boolean>> requestPermission, System.Func`2<System.Collections.Generic.IReadOnlyList`1<WindEngine.App.Services.LocalNotification>,System.Threading.Tasks.Task`1<System.Boolean>> replacePending, optional System.Action close = null)
+WindEngine.App.Services.SystemNotifications :: System.Void .ctor(WindEngine.App.Services.NotificationDelivery delivery, System.Func`1<System.Threading.Tasks.Task`1<System.Boolean>> requestPermission, System.Func`2<System.Collections.Generic.IReadOnlyList`1<WindEngine.App.Services.LocalNotification>,System.Threading.Tasks.Task`1<System.Boolean>> replacePending, optional System.Action close = null [Nullable:0100020000])
 WindEngine.App.Services.SystemNotifications :: System.Void ReceiveActivation(System.String payload)
 WindEngine.App.Services.SystemNotifications :: WindEngine.App.Services.NotificationDelivery get_Delivery()
 WindEngine.App.Services.SystemNotifications :: property WindEngine.App.Services.NotificationDelivery Delivery
 WindEngine.App.Services.SystemNotifications :: virtual newslot final System.Void Dispose()
-WindEngine.App.Services.SystemNotifications sealed class : System.IDisposable, System.Object
+WindEngine.App.Services.SystemNotifications sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.DirectoryUserData :: System.String get_DirectoryPath()
 WindEngine.App.Storage.DirectoryUserData :: System.Void .ctor(System.String directory)
 WindEngine.App.Storage.DirectoryUserData :: property System.String DirectoryPath
@@ -431,9 +430,9 @@ WindEngine.App.Storage.DirectoryUserData :: virtual System.Byte[] [Nullable:0100
 WindEngine.App.Storage.DirectoryUserData :: virtual System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
 WindEngine.App.Storage.DirectoryUserData sealed class : WindEngine.App.Storage.GameUserData [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.FixedSizeUserData :: System.Void .ctor(System.String path, System.Int32 fileSize)
-WindEngine.App.Storage.FixedSizeUserData :: virtual System.Byte[] Read(System.String name)
-WindEngine.App.Storage.FixedSizeUserData :: virtual System.Void Write(System.String name, System.ReadOnlySpan`1<System.Byte> bytes)
-WindEngine.App.Storage.FixedSizeUserData sealed class : WindEngine.App.Storage.GameUserData
+WindEngine.App.Storage.FixedSizeUserData :: virtual System.Byte[] [Nullable:0100020000] Read(System.String name)
+WindEngine.App.Storage.FixedSizeUserData :: virtual System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
+WindEngine.App.Storage.FixedSizeUserData sealed class : WindEngine.App.Storage.GameUserData [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.GameStorage :: System.Func`2<System.String,System.Threading.Tasks.Task> [Nullable:0100030000000201010000] get_RestoreCacheFolderAsync()
 WindEngine.App.Storage.GameStorage :: System.Net.Http.HttpClient get_ContentHttpClient()
 WindEngine.App.Storage.GameStorage :: System.String get_CacheDirectory()
@@ -492,11 +491,11 @@ WindEngine.Assets.AssetPackage :: virtual newslot final System.Collections.Gener
 WindEngine.Assets.AssetPackage :: virtual newslot final System.String get_Name()
 WindEngine.Assets.AssetPackage :: virtual newslot final System.Void Dispose()
 WindEngine.Assets.AssetPackage :: virtual newslot final WindEngine.Resources.ResourcePayload Acquire(WindEngine.Resources.ResourceDescriptor descriptor, optional WindEngine.Resources.ResourcePayloadUsage usage = 0)
-WindEngine.Assets.AssetPackage sealed class : System.IDisposable, System.Object, WindEngine.Resources.IResourcePackage
-WindEngine.Assets.Bundles.AssetBundle :: static System.Void WriteHeader(System.IO.Stream stream, WindEngine.Assets.Catalog.AssetBlob[] blobs)
+WindEngine.Assets.AssetPackage sealed class : System.IDisposable, System.Object, WindEngine.Resources.IResourcePackage [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Assets.Bundles.AssetBundle :: static System.Void WriteHeader(System.IO.Stream stream, WindEngine.Assets.Catalog.AssetBlob[] blobs) [NullableContext:0100010000]
 WindEngine.Assets.Bundles.AssetBundle abstract sealed class : System.Object
 WindEngine.Assets.Catalog.AssetBlob :: System.Boolean get_Zstd()
-WindEngine.Assets.Catalog.AssetBlob :: System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> get_Images()
+WindEngine.Assets.Catalog.AssetBlob :: System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> [Nullable:0100030000000201010000] get_Images()
 WindEngine.Assets.Catalog.AssetBlob :: System.Int32 get_Length()
 WindEngine.Assets.Catalog.AssetBlob :: System.Int32 get_StoredLength()
 WindEngine.Assets.Catalog.AssetBlob :: System.Int64 get_Offset()
@@ -504,14 +503,14 @@ WindEngine.Assets.Catalog.AssetBlob :: System.String get_Hash()
 WindEngine.Assets.Catalog.AssetBlob :: System.Void .ctor(System.String Hash, System.Int64 Offset, System.Int32 StoredLength, System.Int32 Length, System.Boolean Zstd)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void Deconstruct(out System.String& Hash, out System.Int64& Offset, out System.Int32& StoredLength, out System.Int32& Length, out System.Boolean& Zstd)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Hash(System.String value)
-WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Images(System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> value)
+WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Images(System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> value [Nullable:0100030000000201010000])
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Length(System.Int32 value)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Offset(System.Int64 value)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StoredLength(System.Int32 value)
 WindEngine.Assets.Catalog.AssetBlob :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Zstd(System.Boolean value)
-WindEngine.Assets.Catalog.AssetBlob :: WindEngine.Assets.Catalog.AssetBlob <Clone>$() [NullableContext:0100010000]
+WindEngine.Assets.Catalog.AssetBlob :: WindEngine.Assets.Catalog.AssetBlob <Clone>$()
 WindEngine.Assets.Catalog.AssetBlob :: property System.Boolean Zstd
-WindEngine.Assets.Catalog.AssetBlob :: property System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> Images
+WindEngine.Assets.Catalog.AssetBlob :: property System.Collections.Generic.Dictionary`2<System.String,WindEngine.Textures.AssetTextureInfo> Images [Nullable:0100030000000201010000]
 WindEngine.Assets.Catalog.AssetBlob :: property System.Int32 Length
 WindEngine.Assets.Catalog.AssetBlob :: property System.Int32 StoredLength
 WindEngine.Assets.Catalog.AssetBlob :: property System.Int64 Offset
@@ -520,9 +519,9 @@ WindEngine.Assets.Catalog.AssetBlob :: static System.Boolean op_Equality(WindEng
 WindEngine.Assets.Catalog.AssetBlob :: static System.Boolean op_Inequality(WindEngine.Assets.Catalog.AssetBlob left, WindEngine.Assets.Catalog.AssetBlob right) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetBlob :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetBlob :: virtual System.Int32 GetHashCode()
-WindEngine.Assets.Catalog.AssetBlob :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Assets.Catalog.AssetBlob :: virtual System.String ToString()
 WindEngine.Assets.Catalog.AssetBlob :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Catalog.AssetBlob other) [NullableContext:0100020000]
-WindEngine.Assets.Catalog.AssetBlob sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetBlob>, System.Object
+WindEngine.Assets.Catalog.AssetBlob sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetBlob>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.Int64 get_Length()
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.String get_Hash()
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.String get_Name()
@@ -533,7 +532,7 @@ WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void modreq(System.Runtime.C
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Hash(System.String value)
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Length(System.Int64 value)
 WindEngine.Assets.Catalog.AssetBundleInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Name(System.String value)
-WindEngine.Assets.Catalog.AssetBundleInfo :: WindEngine.Assets.Catalog.AssetBundleInfo <Clone>$() [NullableContext:0100010000]
+WindEngine.Assets.Catalog.AssetBundleInfo :: WindEngine.Assets.Catalog.AssetBundleInfo <Clone>$()
 WindEngine.Assets.Catalog.AssetBundleInfo :: property System.Int64 Length
 WindEngine.Assets.Catalog.AssetBundleInfo :: property System.String Hash
 WindEngine.Assets.Catalog.AssetBundleInfo :: property System.String Name
@@ -542,9 +541,9 @@ WindEngine.Assets.Catalog.AssetBundleInfo :: static System.Boolean op_Equality(W
 WindEngine.Assets.Catalog.AssetBundleInfo :: static System.Boolean op_Inequality(WindEngine.Assets.Catalog.AssetBundleInfo left, WindEngine.Assets.Catalog.AssetBundleInfo right) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetBundleInfo :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetBundleInfo :: virtual System.Int32 GetHashCode()
-WindEngine.Assets.Catalog.AssetBundleInfo :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Assets.Catalog.AssetBundleInfo :: virtual System.String ToString()
 WindEngine.Assets.Catalog.AssetBundleInfo :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Catalog.AssetBundleInfo other) [NullableContext:0100020000]
-WindEngine.Assets.Catalog.AssetBundleInfo sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetBundleInfo>, System.Object
+WindEngine.Assets.Catalog.AssetBundleInfo sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetBundleInfo>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Assets.Catalog.AssetCatalog :: System.Int32 get_Version()
 WindEngine.Assets.Catalog.AssetCatalog :: System.String get_Package()
 WindEngine.Assets.Catalog.AssetCatalog :: System.String[] get_Startup()
@@ -556,7 +555,7 @@ WindEngine.Assets.Catalog.AssetCatalog :: System.Void modreq(System.Runtime.Comp
 WindEngine.Assets.Catalog.AssetCatalog :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Startup(System.String[] value)
 WindEngine.Assets.Catalog.AssetCatalog :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
 WindEngine.Assets.Catalog.AssetCatalog :: WindEngine.Assets.Catalog.AssetBundleInfo[] get_Bundles()
-WindEngine.Assets.Catalog.AssetCatalog :: WindEngine.Assets.Catalog.AssetCatalog <Clone>$() [NullableContext:0100010000]
+WindEngine.Assets.Catalog.AssetCatalog :: WindEngine.Assets.Catalog.AssetCatalog <Clone>$()
 WindEngine.Assets.Catalog.AssetCatalog :: WindEngine.Assets.Catalog.AssetRecord[] get_Resources()
 WindEngine.Assets.Catalog.AssetCatalog :: property System.Int32 Version
 WindEngine.Assets.Catalog.AssetCatalog :: property System.String Package
@@ -567,14 +566,14 @@ WindEngine.Assets.Catalog.AssetCatalog :: static System.Boolean op_Equality(Wind
 WindEngine.Assets.Catalog.AssetCatalog :: static System.Boolean op_Inequality(WindEngine.Assets.Catalog.AssetCatalog left, WindEngine.Assets.Catalog.AssetCatalog right) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetCatalog :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetCatalog :: virtual System.Int32 GetHashCode()
-WindEngine.Assets.Catalog.AssetCatalog :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Assets.Catalog.AssetCatalog :: virtual System.String ToString()
 WindEngine.Assets.Catalog.AssetCatalog :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Catalog.AssetCatalog other) [NullableContext:0100020000]
-WindEngine.Assets.Catalog.AssetCatalog sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetCatalog>, System.Object
+WindEngine.Assets.Catalog.AssetCatalog sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetCatalog>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Assets.Catalog.AssetMetadata :: static System.Byte[] WriteCatalog(WindEngine.Assets.Catalog.AssetCatalog catalog)
 WindEngine.Assets.Catalog.AssetMetadata :: static System.Byte[] WriteTiles(WindEngine.Assets.Catalog.TiledImageLayout layout)
 WindEngine.Assets.Catalog.AssetMetadata :: static WindEngine.Assets.Catalog.AssetCatalog ReadCatalog(System.IO.Stream input)
-WindEngine.Assets.Catalog.AssetMetadata abstract sealed class : System.Object
-WindEngine.Assets.Catalog.AssetRecord :: System.Collections.Generic.Dictionary`2<System.String,System.String> get_Properties()
+WindEngine.Assets.Catalog.AssetMetadata abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Assets.Catalog.AssetRecord :: System.Collections.Generic.Dictionary`2<System.String,System.String> [Nullable:0100030000000201010000] get_Properties()
 WindEngine.Assets.Catalog.AssetRecord :: System.Int32 get_Version()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_Blob()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_BlobBundle()
@@ -583,23 +582,23 @@ WindEngine.Assets.Catalog.AssetRecord :: System.String get_Group()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_Id()
 WindEngine.Assets.Catalog.AssetRecord :: System.String get_Type()
 WindEngine.Assets.Catalog.AssetRecord :: System.String[] get_Dependencies()
-WindEngine.Assets.Catalog.AssetRecord :: System.Void .ctor(System.String Id, System.String Group, System.String Type, System.Int32 Version, System.String Bundle, System.String BlobBundle, System.String Blob, System.Collections.Generic.Dictionary`2<System.String,System.String> Properties, System.String[] Dependencies, WindEngine.Textures.AssetTextureInfo Texture)
-WindEngine.Assets.Catalog.AssetRecord :: System.Void Deconstruct(out System.String& Id, out System.String& Group, out System.String& Type, out System.Int32& Version, out System.String& Bundle, out System.String& BlobBundle, out System.String& Blob, out System.Collections.Generic.Dictionary`2<System.String,System.String>& Properties, out System.String[]& Dependencies, out WindEngine.Textures.AssetTextureInfo& Texture)
+WindEngine.Assets.Catalog.AssetRecord :: System.Void .ctor(System.String Id, System.String Group, System.String Type, System.Int32 Version, System.String Bundle, System.String BlobBundle, System.String Blob, System.Collections.Generic.Dictionary`2<System.String,System.String> Properties [Nullable:0100030000000201010000], System.String[] Dependencies, WindEngine.Textures.AssetTextureInfo Texture [Nullable:0100020000])
+WindEngine.Assets.Catalog.AssetRecord :: System.Void Deconstruct(out System.String& Id, out System.String& Group, out System.String& Type, out System.Int32& Version, out System.String& Bundle, out System.String& BlobBundle, out System.String& Blob, out System.Collections.Generic.Dictionary`2<System.String,System.String>& Properties [Nullable:0100030000000201010000], out System.String[]& Dependencies, out WindEngine.Textures.AssetTextureInfo& Texture [Nullable:0100020000])
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Blob(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BlobBundle(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Bundle(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Dependencies(System.String[] value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
-WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Location(WindEngine.Assets.Catalog.AssetBlob value)
-WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Properties(System.Collections.Generic.Dictionary`2<System.String,System.String> value)
-WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Texture(WindEngine.Textures.AssetTextureInfo value)
+WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Location(WindEngine.Assets.Catalog.AssetBlob value) [NullableContext:0100020000]
+WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Properties(System.Collections.Generic.Dictionary`2<System.String,System.String> value [Nullable:0100030000000201010000])
+WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Texture(WindEngine.Textures.AssetTextureInfo value) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
 WindEngine.Assets.Catalog.AssetRecord :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
-WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Assets.Catalog.AssetBlob get_Location()
-WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Assets.Catalog.AssetRecord <Clone>$() [NullableContext:0100010000]
-WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Textures.AssetTextureInfo get_Texture()
-WindEngine.Assets.Catalog.AssetRecord :: property System.Collections.Generic.Dictionary`2<System.String,System.String> Properties
+WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Assets.Catalog.AssetBlob get_Location() [NullableContext:0100020000]
+WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Assets.Catalog.AssetRecord <Clone>$()
+WindEngine.Assets.Catalog.AssetRecord :: WindEngine.Textures.AssetTextureInfo get_Texture() [NullableContext:0100020000]
+WindEngine.Assets.Catalog.AssetRecord :: property System.Collections.Generic.Dictionary`2<System.String,System.String> Properties [Nullable:0100030000000201010000]
 WindEngine.Assets.Catalog.AssetRecord :: property System.Int32 Version
 WindEngine.Assets.Catalog.AssetRecord :: property System.String Blob
 WindEngine.Assets.Catalog.AssetRecord :: property System.String BlobBundle
@@ -608,15 +607,15 @@ WindEngine.Assets.Catalog.AssetRecord :: property System.String Group
 WindEngine.Assets.Catalog.AssetRecord :: property System.String Id
 WindEngine.Assets.Catalog.AssetRecord :: property System.String Type
 WindEngine.Assets.Catalog.AssetRecord :: property System.String[] Dependencies
-WindEngine.Assets.Catalog.AssetRecord :: property WindEngine.Assets.Catalog.AssetBlob Location
-WindEngine.Assets.Catalog.AssetRecord :: property WindEngine.Textures.AssetTextureInfo Texture
+WindEngine.Assets.Catalog.AssetRecord :: property WindEngine.Assets.Catalog.AssetBlob Location [Nullable:0100020000]
+WindEngine.Assets.Catalog.AssetRecord :: property WindEngine.Textures.AssetTextureInfo Texture [Nullable:0100020000]
 WindEngine.Assets.Catalog.AssetRecord :: static System.Boolean op_Equality(WindEngine.Assets.Catalog.AssetRecord left, WindEngine.Assets.Catalog.AssetRecord right) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetRecord :: static System.Boolean op_Inequality(WindEngine.Assets.Catalog.AssetRecord left, WindEngine.Assets.Catalog.AssetRecord right) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetRecord :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.AssetRecord :: virtual System.Int32 GetHashCode()
-WindEngine.Assets.Catalog.AssetRecord :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Assets.Catalog.AssetRecord :: virtual System.String ToString()
 WindEngine.Assets.Catalog.AssetRecord :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Catalog.AssetRecord other) [NullableContext:0100020000]
-WindEngine.Assets.Catalog.AssetRecord sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetRecord>, System.Object
+WindEngine.Assets.Catalog.AssetRecord sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.AssetRecord>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Assets.Catalog.AssetTile :: System.Int32 get_Height()
 WindEngine.Assets.Catalog.AssetTile :: System.Int32 get_SourceX()
 WindEngine.Assets.Catalog.AssetTile :: System.Int32 get_SourceY()
@@ -689,7 +688,7 @@ WindEngine.Assets.Storage.ContentArchive :: static System.Void Publish(System.St
 WindEngine.Assets.Storage.ContentArchive :: virtual newslot final System.Boolean get_WorkerSafe()
 WindEngine.Assets.Storage.ContentArchive :: virtual newslot final System.IO.Stream OpenRead(System.String name)
 WindEngine.Assets.Storage.ContentArchive :: virtual newslot final System.Void Dispose()
-WindEngine.Assets.Storage.ContentArchive sealed class : System.IDisposable, System.Object, WindEngine.Assets.Storage.IAssetStorage
+WindEngine.Assets.Storage.ContentArchive sealed class : System.IDisposable, System.Object, WindEngine.Assets.Storage.IAssetStorage [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Assets.Storage.IAssetStorage :: abstract virtual newslot System.IO.Stream OpenRead(System.String name)
 WindEngine.Assets.Storage.IAssetStorage :: property System.Boolean WorkerSafe
 WindEngine.Assets.Storage.IAssetStorage :: virtual newslot System.Boolean get_WorkerSafe()
@@ -703,24 +702,24 @@ WindEngine.Assets.Storage.LooseAssetStorage :: virtual newslot final System.IO.S
 WindEngine.Assets.Storage.LooseAssetStorage sealed class : System.Object, WindEngine.Assets.Storage.IAssetStorage [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.AudioService :: System.Double get_MusicVolume()
 WindEngine.Audio.AudioService :: System.Double get_SoundVolume()
-WindEngine.Audio.AudioService :: System.Void .ctor(WindEngine.Audio.Devices.IAudioDevice device, optional WindEngine.Audio.Decoding.MusicDecoderRegistry decoders = null, optional System.Int32 voiceLimit = 32)
+WindEngine.Audio.AudioService :: System.Void .ctor(WindEngine.Audio.Devices.IAudioDevice device, optional WindEngine.Audio.Decoding.MusicDecoderRegistry decoders = null [Nullable:0100020000], optional System.Int32 voiceLimit = 32)
 WindEngine.Audio.AudioService :: System.Void CommitChanges()
 WindEngine.Audio.AudioService :: System.Void Update()
 WindEngine.Audio.AudioService :: System.Void set_MusicVolume(System.Double value)
 WindEngine.Audio.AudioService :: System.Void set_SoundVolume(System.Double value)
-WindEngine.Audio.AudioService :: WindEngine.Audio.Playback.MusicTrack LoadMusic(System.ReadOnlyMemory`1<System.Byte> data, System.String extension)
-WindEngine.Audio.AudioService :: WindEngine.Audio.Playback.SoundClip LoadSound(System.ReadOnlyMemory`1<System.Byte> data)
+WindEngine.Audio.AudioService :: WindEngine.Audio.Playback.MusicTrack LoadMusic(System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000], System.String extension)
+WindEngine.Audio.AudioService :: WindEngine.Audio.Playback.SoundClip [Nullable:0100010000] LoadSound(System.ReadOnlyMemory`1<System.Byte> data) [NullableContext:0100000000]
 WindEngine.Audio.AudioService :: property System.Double MusicVolume
 WindEngine.Audio.AudioService :: property System.Double SoundVolume
 WindEngine.Audio.AudioService :: static const System.Int32 DefaultVoiceLimit = 32
 WindEngine.Audio.AudioService :: virtual newslot final System.Void Dispose()
-WindEngine.Audio.AudioService sealed class : System.IDisposable, System.Object
+WindEngine.Audio.AudioService sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Decoding.IMusicDecoder :: abstract virtual newslot System.String get_Format()
-WindEngine.Audio.Decoding.IMusicDecoder :: abstract virtual newslot WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data, System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
+WindEngine.Audio.Decoding.IMusicDecoder :: abstract virtual newslot WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000], System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
 WindEngine.Audio.Decoding.IMusicDecoder :: property System.String Format
-WindEngine.Audio.Decoding.IMusicDecoder abstract interface
+WindEngine.Audio.Decoding.IMusicDecoder abstract interface [NullableContext:0100010000]
 WindEngine.Audio.Decoding.IMusicLayerSource :: abstract virtual newslot WindEngine.Audio.Decoding.MusicPlayback CreateLayer(System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
-WindEngine.Audio.Decoding.IMusicLayerSource abstract interface
+WindEngine.Audio.Decoding.IMusicLayerSource abstract interface [NullableContext:0100010000]
 WindEngine.Audio.Decoding.ITrackerPlayback :: abstract virtual newslot System.Int32 GetMusicBpm()
 WindEngine.Audio.Decoding.ITrackerPlayback :: abstract virtual newslot System.Int32 GetMusicSpeed()
 WindEngine.Audio.Decoding.ITrackerPlayback :: abstract virtual newslot System.Nullable`1<System.ValueTuple`2<System.Int32,System.Int32>> [TupleElementNames:010002000000054F7264657203526F770000] get_TrackerPosition()
@@ -735,13 +734,13 @@ WindEngine.Audio.Decoding.ITrackerPlayback abstract interface
 WindEngine.Audio.Decoding.Mp3MusicDecoder :: System.Void .ctor()
 WindEngine.Audio.Decoding.Mp3MusicDecoder :: property System.String Format
 WindEngine.Audio.Decoding.Mp3MusicDecoder :: virtual newslot final System.String get_Format()
-WindEngine.Audio.Decoding.Mp3MusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data, System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
-WindEngine.Audio.Decoding.Mp3MusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder
+WindEngine.Audio.Decoding.Mp3MusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000], System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
+WindEngine.Audio.Decoding.Mp3MusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Decoding.MusicDecoderRegistry :: System.Void .ctor()
 WindEngine.Audio.Decoding.MusicDecoderRegistry :: System.Void Register(WindEngine.Audio.Decoding.IMusicDecoder decoder)
 WindEngine.Audio.Decoding.MusicDecoderRegistry :: WindEngine.Audio.Decoding.IMusicDecoder Get(System.String format)
 WindEngine.Audio.Decoding.MusicDecoderRegistry :: static WindEngine.Audio.Decoding.MusicDecoderRegistry CreateDefault()
-WindEngine.Audio.Decoding.MusicDecoderRegistry sealed class : System.Object
+WindEngine.Audio.Decoding.MusicDecoderRegistry sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Decoding.MusicPlayback :: System.Boolean get_IsPaused()
 WindEngine.Audio.Decoding.MusicPlayback :: System.Boolean get_IsPlaying()
 WindEngine.Audio.Decoding.MusicPlayback :: System.Boolean get_Loop()
@@ -755,7 +754,7 @@ WindEngine.Audio.Decoding.MusicPlayback :: abstract virtual newslot System.Boole
 WindEngine.Audio.Decoding.MusicPlayback :: abstract virtual newslot System.Double GetDurationSeconds()
 WindEngine.Audio.Decoding.MusicPlayback :: abstract virtual newslot System.Double GetPositionSeconds()
 WindEngine.Audio.Decoding.MusicPlayback :: abstract virtual newslot System.Void Dispose()
-WindEngine.Audio.Decoding.MusicPlayback :: abstract virtual newslot System.Void MixInto(System.Single[] destination, System.Int32 frameCount)
+WindEngine.Audio.Decoding.MusicPlayback :: abstract virtual newslot System.Void MixInto(System.Single[] destination, System.Int32 frameCount) [NullableContext:0100010000]
 WindEngine.Audio.Decoding.MusicPlayback :: property System.Boolean IsActive
 WindEngine.Audio.Decoding.MusicPlayback :: property System.Boolean IsPaused
 WindEngine.Audio.Decoding.MusicPlayback :: property System.Boolean IsPlaying
@@ -763,15 +762,15 @@ WindEngine.Audio.Decoding.MusicPlayback :: property System.Boolean Loop
 WindEngine.Audio.Decoding.MusicPlayback :: property System.Int32 OutputSampleRate
 WindEngine.Audio.Decoding.MusicPlayback :: protected System.Int32 get_OutputSampleRate()
 WindEngine.Audio.Decoding.MusicPlayback :: protected System.Single CurrentGain()
-WindEngine.Audio.Decoding.MusicPlayback :: protected System.Void .ctor(System.Func`1<System.Double> masterVolume, System.Int32 outputSampleRate)
+WindEngine.Audio.Decoding.MusicPlayback :: protected System.Void .ctor(System.Func`1<System.Double> masterVolume, System.Int32 outputSampleRate) [NullableContext:0100010000]
 WindEngine.Audio.Decoding.MusicPlayback :: protected System.Void Start(System.Int32 order, System.Boolean loop)
 WindEngine.Audio.Decoding.MusicPlayback :: protected abstract virtual newslot System.Void SeekForPlay(System.Int32 order)
 WindEngine.Audio.Decoding.MusicPlayback :: static const System.Int32 StereoChannels = 2
 WindEngine.Audio.Decoding.MusicPlayback :: virtual newslot final System.Boolean get_IsActive()
 WindEngine.Audio.Decoding.MusicPlayback abstract class : System.IDisposable, System.Object, WindEngine.Audio.Devices.IPcmSource
 WindEngine.Audio.Decoding.OggPcmDecoder :: static System.Boolean IsOgg(System.ReadOnlySpan`1<System.Byte> data)
-WindEngine.Audio.Decoding.OggPcmDecoder :: static WindEngine.Audio.Decoding.Pcm16SoundBuffer Decode(System.ReadOnlyMemory`1<System.Byte> encodedData, WindEngine.Audio.Devices.AudioFormat targetFormat)
-WindEngine.Audio.Decoding.OggPcmDecoder :: static WindEngine.Audio.Decoding.Pcm16SoundBuffer DecodeNative(System.ReadOnlyMemory`1<System.Byte> encodedData)
+WindEngine.Audio.Decoding.OggPcmDecoder :: static WindEngine.Audio.Decoding.Pcm16SoundBuffer [Nullable:0100020000] Decode(System.ReadOnlyMemory`1<System.Byte> encodedData, WindEngine.Audio.Devices.AudioFormat targetFormat)
+WindEngine.Audio.Decoding.OggPcmDecoder :: static WindEngine.Audio.Decoding.Pcm16SoundBuffer [Nullable:0100020000] DecodeNative(System.ReadOnlyMemory`1<System.Byte> encodedData)
 WindEngine.Audio.Decoding.OggPcmDecoder abstract sealed class : System.Object
 WindEngine.Audio.Decoding.Pcm16SoundBuffer :: System.Int32 get_FrameCount()
 WindEngine.Audio.Decoding.Pcm16SoundBuffer :: System.Int32 get_SourceSampleRate()
@@ -786,16 +785,16 @@ WindEngine.Audio.Decoding.Pcm16SoundBuffer sealed class : System.Object
 WindEngine.Audio.Decoding.VorbisMusicDecoder :: System.Void .ctor()
 WindEngine.Audio.Decoding.VorbisMusicDecoder :: property System.String Format
 WindEngine.Audio.Decoding.VorbisMusicDecoder :: virtual newslot final System.String get_Format()
-WindEngine.Audio.Decoding.VorbisMusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data, System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
-WindEngine.Audio.Decoding.VorbisMusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder
-WindEngine.Audio.Decoding.WavPcmDecoder :: static WindEngine.Audio.Decoding.Pcm16SoundBuffer Decode(System.ReadOnlyMemory`1<System.Byte> encodedData, WindEngine.Audio.Devices.AudioFormat targetFormat)
-WindEngine.Audio.Decoding.WavPcmDecoder :: static WindEngine.Audio.Decoding.Pcm16SoundBuffer DecodeNative(System.ReadOnlyMemory`1<System.Byte> encodedData)
+WindEngine.Audio.Decoding.VorbisMusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000], System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
+WindEngine.Audio.Decoding.VorbisMusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Decoding.WavPcmDecoder :: static WindEngine.Audio.Decoding.Pcm16SoundBuffer [Nullable:0100020000] Decode(System.ReadOnlyMemory`1<System.Byte> encodedData, WindEngine.Audio.Devices.AudioFormat targetFormat)
+WindEngine.Audio.Decoding.WavPcmDecoder :: static WindEngine.Audio.Decoding.Pcm16SoundBuffer [Nullable:0100020000] DecodeNative(System.ReadOnlyMemory`1<System.Byte> encodedData)
 WindEngine.Audio.Decoding.WavPcmDecoder abstract sealed class : System.Object
 WindEngine.Audio.Decoding.WaveMusicDecoder :: System.Void .ctor()
 WindEngine.Audio.Decoding.WaveMusicDecoder :: property System.String Format
 WindEngine.Audio.Decoding.WaveMusicDecoder :: virtual newslot final System.String get_Format()
-WindEngine.Audio.Decoding.WaveMusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data, System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
-WindEngine.Audio.Decoding.WaveMusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder
+WindEngine.Audio.Decoding.WaveMusicDecoder :: virtual newslot final WindEngine.Audio.Decoding.MusicPlayback Create(System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000], System.Func`1<System.Double> masterVolume, System.Int32 sampleRate)
+WindEngine.Audio.Decoding.WaveMusicDecoder sealed class : System.Object, WindEngine.Audio.Decoding.IMusicDecoder [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Devices.AudioBus :: System.Int32 value__
 WindEngine.Audio.Devices.AudioBus :: static const WindEngine.Audio.Devices.AudioBus Direct = 1
 WindEngine.Audio.Devices.AudioBus :: static const WindEngine.Audio.Devices.AudioBus Music = 0
@@ -815,8 +814,8 @@ WindEngine.Audio.Devices.IAudioDevice :: abstract virtual newslot System.Void Un
 WindEngine.Audio.Devices.IAudioDevice :: abstract virtual newslot System.Void WithAudioLock(WindEngine.Audio.Devices.AudioBus bus, System.Action action)
 WindEngine.Audio.Devices.IAudioDevice :: abstract virtual newslot WindEngine.Audio.Devices.AudioFormat get_MixFormat()
 WindEngine.Audio.Devices.IAudioDevice :: property WindEngine.Audio.Devices.AudioFormat MixFormat
-WindEngine.Audio.Devices.IAudioDevice :: virtual newslot WindEngine.Audio.Devices.IScheduledPcmOutput OpenScheduledOutput()
-WindEngine.Audio.Devices.IAudioDevice abstract interface
+WindEngine.Audio.Devices.IAudioDevice :: virtual newslot WindEngine.Audio.Devices.IScheduledPcmOutput OpenScheduledOutput() [NullableContext:0100020000]
+WindEngine.Audio.Devices.IAudioDevice abstract interface [NullableContext:0100010000]
 WindEngine.Audio.Devices.IMicrophoneCapture :: abstract virtual newslot System.Int32 Read(System.Span`1<System.Int16> destination)
 WindEngine.Audio.Devices.IMicrophoneCapture :: abstract virtual newslot System.Int32 get_SampleRate()
 WindEngine.Audio.Devices.IMicrophoneCapture :: property System.Int32 SampleRate
@@ -824,7 +823,7 @@ WindEngine.Audio.Devices.IMicrophoneCapture abstract interface : System.IDisposa
 WindEngine.Audio.Devices.IPcmSource :: abstract virtual newslot System.Boolean get_IsActive()
 WindEngine.Audio.Devices.IPcmSource :: abstract virtual newslot System.Void MixInto(System.Single[] destination, System.Int32 frameCount)
 WindEngine.Audio.Devices.IPcmSource :: property System.Boolean IsActive
-WindEngine.Audio.Devices.IPcmSource abstract interface
+WindEngine.Audio.Devices.IPcmSource abstract interface [NullableContext:0100010000]
 WindEngine.Audio.Devices.IScheduledPcmOutput :: abstract virtual newslot System.Nullable`1<System.Int64> get_PlayedFrames()
 WindEngine.Audio.Devices.IScheduledPcmOutput :: abstract virtual newslot System.Void Reset()
 WindEngine.Audio.Devices.IScheduledPcmOutput :: abstract virtual newslot System.Void Submit(System.Int64 startFrame, System.ReadOnlySpan`1<System.Single> samples)
@@ -833,7 +832,7 @@ WindEngine.Audio.Devices.IScheduledPcmOutput :: property System.Nullable`1<Syste
 WindEngine.Audio.Devices.IScheduledPcmOutput :: property System.Single Volume
 WindEngine.Audio.Devices.IScheduledPcmOutput abstract interface : System.IDisposable
 WindEngine.Audio.Devices.Microphone :: System.Boolean get_IsSupported()
-WindEngine.Audio.Devices.Microphone :: System.Int32 Read(System.Span`1<System.Int16> destination)
+WindEngine.Audio.Devices.Microphone :: System.Int32 Read(System.Span`1<System.Int16> destination) [NullableContext:0100000000]
 WindEngine.Audio.Devices.Microphone :: System.Int32 get_SampleRate()
 WindEngine.Audio.Devices.Microphone :: System.Threading.Tasks.Task StartAsync()
 WindEngine.Audio.Devices.Microphone :: System.Void .ctor()
@@ -841,7 +840,7 @@ WindEngine.Audio.Devices.Microphone :: System.Void Stop()
 WindEngine.Audio.Devices.Microphone :: property System.Boolean IsSupported
 WindEngine.Audio.Devices.Microphone :: property System.Int32 SampleRate
 WindEngine.Audio.Devices.Microphone :: virtual newslot final System.Void Dispose()
-WindEngine.Audio.Devices.Microphone sealed class : System.IDisposable, System.Object
+WindEngine.Audio.Devices.Microphone sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Devices.MicrophoneBuffer :: System.Int32 Read(System.Span`1<System.Int16> destination)
 WindEngine.Audio.Devices.MicrophoneBuffer :: System.Void .ctor(System.Int32 capacity)
 WindEngine.Audio.Devices.MicrophoneBuffer :: System.Void Write(System.ReadOnlySpan`1<System.Int16> input)
@@ -859,22 +858,22 @@ WindEngine.Audio.Mixing.BufferedPcmBus :: virtual newslot final System.Void Pump
 WindEngine.Audio.Mixing.BufferedPcmBus :: virtual newslot final System.Void RegisterSource(WindEngine.Audio.Devices.IPcmSource source)
 WindEngine.Audio.Mixing.BufferedPcmBus :: virtual newslot final System.Void UnregisterSource(WindEngine.Audio.Devices.IPcmSource source)
 WindEngine.Audio.Mixing.BufferedPcmBus :: virtual newslot final System.Void WithLock(System.Action action)
-WindEngine.Audio.Mixing.BufferedPcmBus sealed class : System.IDisposable, System.Object, WindEngine.Audio.Devices.IMusicBus
+WindEngine.Audio.Mixing.BufferedPcmBus sealed class : System.IDisposable, System.Object, WindEngine.Audio.Devices.IMusicBus [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Mixing.PcmSourceSet :: System.Boolean TryWithLock(System.Action action)
-WindEngine.Audio.Mixing.PcmSourceSet :: System.ReadOnlySpan`1<WindEngine.Audio.Devices.IPcmSource> get_Snapshot()
+WindEngine.Audio.Mixing.PcmSourceSet :: System.ReadOnlySpan`1<WindEngine.Audio.Devices.IPcmSource> [Nullable:01000200000000010000] get_Snapshot()
 WindEngine.Audio.Mixing.PcmSourceSet :: System.Void .ctor()
 WindEngine.Audio.Mixing.PcmSourceSet :: System.Void Add(WindEngine.Audio.Devices.IPcmSource source)
 WindEngine.Audio.Mixing.PcmSourceSet :: System.Void Remove(WindEngine.Audio.Devices.IPcmSource source)
 WindEngine.Audio.Mixing.PcmSourceSet :: System.Void WithLock(System.Action action)
-WindEngine.Audio.Mixing.PcmSourceSet :: property System.ReadOnlySpan`1<WindEngine.Audio.Devices.IPcmSource> Snapshot
-WindEngine.Audio.Mixing.PcmSourceSet sealed class : System.Object
+WindEngine.Audio.Mixing.PcmSourceSet :: property System.ReadOnlySpan`1<WindEngine.Audio.Devices.IPcmSource> Snapshot [Nullable:01000200000000010000]
+WindEngine.Audio.Mixing.PcmSourceSet sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.MusicResourceLoader :: System.Void .ctor(WindEngine.Audio.AudioService audio)
 WindEngine.Audio.MusicResourceLoader :: property System.Int32 FormatVersion
 WindEngine.Audio.MusicResourceLoader :: property System.String Type
 WindEngine.Audio.MusicResourceLoader :: virtual newslot final System.Int32 get_FormatVersion()
 WindEngine.Audio.MusicResourceLoader :: virtual newslot final System.String get_Type()
 WindEngine.Audio.MusicResourceLoader :: virtual newslot final WindEngine.Audio.Playback.MusicTrack Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
-WindEngine.Audio.MusicResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Audio.Playback.MusicTrack>
+WindEngine.Audio.MusicResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Audio.Playback.MusicTrack> [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Playback.AudioEmitter :: System.Numerics.Vector3 get_Position()
 WindEngine.Audio.Playback.AudioEmitter :: System.Numerics.Vector3 get_Velocity()
 WindEngine.Audio.Playback.AudioEmitter :: System.Single get_ReferenceDistance()
@@ -914,14 +913,14 @@ WindEngine.Audio.Playback.AudioListener :: virtual System.Int32 GetHashCode()
 WindEngine.Audio.Playback.AudioListener :: virtual System.String ToString()
 WindEngine.Audio.Playback.AudioListener :: virtual newslot final System.Boolean Equals(WindEngine.Audio.Playback.AudioListener other)
 WindEngine.Audio.Playback.AudioListener sealed struct : System.IEquatable`1<WindEngine.Audio.Playback.AudioListener>, System.ValueType [IsReadOnly]
-WindEngine.Audio.Playback.MusicTrack :: System.Boolean TrySeek(System.TimeSpan position, optional WindEngine.Audio.Playback.MusicTrack layer1 = null, optional WindEngine.Audio.Playback.MusicTrack layer2 = null)
+WindEngine.Audio.Playback.MusicTrack :: System.Boolean TrySeek(System.TimeSpan position, optional WindEngine.Audio.Playback.MusicTrack layer1 = null, optional WindEngine.Audio.Playback.MusicTrack layer2 = null) [NullableContext:0100020000]
 WindEngine.Audio.Playback.MusicTrack :: System.Boolean get_CanCreateLayer()
 WindEngine.Audio.Playback.MusicTrack :: System.Boolean get_CanSeek()
 WindEngine.Audio.Playback.MusicTrack :: System.Boolean get_IsPaused()
 WindEngine.Audio.Playback.MusicTrack :: System.Boolean get_IsPlaying()
 WindEngine.Audio.Playback.MusicTrack :: System.Int32 get_BeatsPerMinute()
 WindEngine.Audio.Playback.MusicTrack :: System.Int32 get_TicksPerRow()
-WindEngine.Audio.Playback.MusicTrack :: System.Nullable`1<System.ValueTuple`2<System.Int32,System.Int32>> [TupleElementNames:010002000000054F7264657203526F770000] get_TrackerPosition()
+WindEngine.Audio.Playback.MusicTrack :: System.Nullable`1<System.ValueTuple`2<System.Int32,System.Int32>> [TupleElementNames:010002000000054F7264657203526F770000] get_TrackerPosition() [NullableContext:0100000000]
 WindEngine.Audio.Playback.MusicTrack :: System.TimeSpan get_Duration()
 WindEngine.Audio.Playback.MusicTrack :: System.TimeSpan get_Position()
 WindEngine.Audio.Playback.MusicTrack :: System.Void FadeIn(System.Double volumePerUpdate, optional System.Boolean loop = True)
@@ -945,17 +944,17 @@ WindEngine.Audio.Playback.MusicTrack :: property System.Boolean IsPaused
 WindEngine.Audio.Playback.MusicTrack :: property System.Boolean IsPlaying
 WindEngine.Audio.Playback.MusicTrack :: property System.Int32 BeatsPerMinute
 WindEngine.Audio.Playback.MusicTrack :: property System.Int32 TicksPerRow
-WindEngine.Audio.Playback.MusicTrack :: property System.Nullable`1<System.ValueTuple`2<System.Int32,System.Int32>> TrackerPosition [TupleElementNames:010002000000054F7264657203526F770000]
+WindEngine.Audio.Playback.MusicTrack :: property System.Nullable`1<System.ValueTuple`2<System.Int32,System.Int32>> TrackerPosition [Nullable:0100000000] [TupleElementNames:010002000000054F7264657203526F770000]
 WindEngine.Audio.Playback.MusicTrack :: property System.TimeSpan Duration
 WindEngine.Audio.Playback.MusicTrack :: property System.TimeSpan Position
 WindEngine.Audio.Playback.MusicTrack :: virtual newslot final System.Void Dispose()
-WindEngine.Audio.Playback.MusicTrack sealed class : System.IDisposable, System.Object, WindEngine.Audio.Devices.IPcmSource
+WindEngine.Audio.Playback.MusicTrack sealed class : System.IDisposable, System.Object, WindEngine.Audio.Devices.IPcmSource [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Playback.SoundClip :: WindEngine.Audio.Decoding.Pcm16SoundBuffer get_Buffer()
-WindEngine.Audio.Playback.SoundClip :: WindEngine.Audio.Playback.SoundInstance CreateInstance()
+WindEngine.Audio.Playback.SoundClip :: WindEngine.Audio.Playback.SoundInstance CreateInstance() [NullableContext:0100020000]
 WindEngine.Audio.Playback.SoundClip :: WindEngine.Audio.Playback.SoundInstance CreateReusableInstance()
 WindEngine.Audio.Playback.SoundClip :: property WindEngine.Audio.Decoding.Pcm16SoundBuffer Buffer
 WindEngine.Audio.Playback.SoundClip :: virtual newslot final System.Void Dispose()
-WindEngine.Audio.Playback.SoundClip sealed class : System.IDisposable, System.Object
+WindEngine.Audio.Playback.SoundClip sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Playback.SoundInstance :: System.Boolean IsDormant()
 WindEngine.Audio.Playback.SoundInstance :: System.Boolean IsPlaying()
 WindEngine.Audio.Playback.SoundInstance :: System.Boolean IsReleased()
@@ -977,7 +976,7 @@ WindEngine.Audio.Playback.SoundInstance :: System.Void SetVolume(System.Double v
 WindEngine.Audio.Playback.SoundInstance :: System.Void Stop()
 WindEngine.Audio.Playback.SoundInstance :: property System.Boolean IsPaused
 WindEngine.Audio.Playback.SoundInstance :: virtual newslot final System.Void Dispose()
-WindEngine.Audio.Playback.SoundInstance sealed class : System.IDisposable, System.Object
+WindEngine.Audio.Playback.SoundInstance sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Playback.SoundPitch :: static System.Single GetPlaybackRate(System.Double semitoneSteps, System.Int32 sourceSampleRate)
 WindEngine.Audio.Playback.SoundPitch abstract sealed class : System.Object
 WindEngine.Audio.SoundResourceLoader :: System.Void .ctor(WindEngine.Audio.AudioService audio)
@@ -986,7 +985,7 @@ WindEngine.Audio.SoundResourceLoader :: property System.String Type
 WindEngine.Audio.SoundResourceLoader :: virtual newslot final System.Int32 get_FormatVersion()
 WindEngine.Audio.SoundResourceLoader :: virtual newslot final System.String get_Type()
 WindEngine.Audio.SoundResourceLoader :: virtual newslot final WindEngine.Audio.Playback.SoundClip Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
-WindEngine.Audio.SoundResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Audio.Playback.SoundClip>
+WindEngine.Audio.SoundResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Audio.Playback.SoundClip> [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Display.ScreenScaleMode :: System.Int32 value__
 WindEngine.Display.ScreenScaleMode :: static const WindEngine.Display.ScreenScaleMode Cover = 2
 WindEngine.Display.ScreenScaleMode :: static const WindEngine.Display.ScreenScaleMode Expand = 0
@@ -1081,9 +1080,9 @@ WindEngine.FPoint :: static WindEngine.FPoint op_Multiply(System.Double scale, W
 WindEngine.FPoint :: static WindEngine.FPoint op_Multiply(WindEngine.FPoint left, WindEngine.FPoint right)
 WindEngine.FPoint :: static WindEngine.FPoint op_Multiply(WindEngine.FPoint point, System.Double scale)
 WindEngine.FPoint :: static WindEngine.FPoint op_Subtraction(WindEngine.FPoint left, WindEngine.FPoint right)
-WindEngine.FPoint :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.FPoint :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.FPoint :: virtual System.Int32 GetHashCode() [IsReadOnly]
-WindEngine.FPoint :: virtual System.String ToString() [IsReadOnly]
+WindEngine.FPoint :: virtual System.String ToString() [IsReadOnly] [NullableContext:0100010000]
 WindEngine.FPoint :: virtual newslot final System.Boolean Equals(WindEngine.FPoint other) [IsReadOnly]
 WindEngine.FPoint sealed struct : System.IEquatable`1<WindEngine.FPoint>, System.ValueType
 WindEngine.FRect :: System.Boolean Contains(System.Double x, System.Double y) [IsReadOnly]
@@ -1105,9 +1104,9 @@ WindEngine.FRect :: static System.Boolean op_Equality(WindEngine.FRect left, Win
 WindEngine.FRect :: static System.Boolean op_Inequality(WindEngine.FRect left, WindEngine.FRect right)
 WindEngine.FRect :: static WindEngine.FRect op_Implicit(WindEngine.Rect rect)
 WindEngine.FRect :: static readonly WindEngine.FRect Empty
-WindEngine.FRect :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.FRect :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.FRect :: virtual System.Int32 GetHashCode() [IsReadOnly]
-WindEngine.FRect :: virtual System.String ToString() [IsReadOnly]
+WindEngine.FRect :: virtual System.String ToString() [IsReadOnly] [NullableContext:0100010000]
 WindEngine.FRect :: virtual newslot final System.Boolean Equals(WindEngine.FRect other) [IsReadOnly]
 WindEngine.FRect sealed struct : System.IEquatable`1<WindEngine.FRect>, System.ValueType
 WindEngine.Fonts.Font :: System.Int32 Ascent
@@ -1533,7 +1532,7 @@ WindEngine.Graphics.Drawing.Color :: static System.Boolean op_Inequality(WindEng
 WindEngine.Graphics.Drawing.Color :: static WindEngine.Graphics.Drawing.Color get_Black()
 WindEngine.Graphics.Drawing.Color :: static WindEngine.Graphics.Drawing.Color get_Transparent()
 WindEngine.Graphics.Drawing.Color :: static WindEngine.Graphics.Drawing.Color get_White()
-WindEngine.Graphics.Drawing.Color :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.Graphics.Drawing.Color :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.Graphics.Drawing.Color :: virtual System.Int32 GetHashCode() [IsReadOnly]
 WindEngine.Graphics.Drawing.Color :: virtual newslot final System.Boolean Equals(WindEngine.Graphics.Drawing.Color other) [IsReadOnly]
 WindEngine.Graphics.Drawing.Color sealed struct : System.IEquatable`1<WindEngine.Graphics.Drawing.Color>, System.ValueType
@@ -1882,7 +1881,7 @@ WindEngine.Graphics.Imaging.Image :: System.Void set_NumRows(System.Int32 value)
 WindEngine.Graphics.Imaging.Image :: System.Void set_Offset(WindEngine.Point value)
 WindEngine.Graphics.Imaging.Image :: System.Void set_Residency(WindEngine.Graphics.Rendering.TextureResidency value)
 WindEngine.Graphics.Imaging.Image :: WindEngine.Graphics.Imaging.AnimInfo get_AnimInfo()
-WindEngine.Graphics.Imaging.Image :: WindEngine.Graphics.Imaging.Image GetRenderSource()
+WindEngine.Graphics.Imaging.Image :: WindEngine.Graphics.Imaging.Image GetRenderSource() [NullableContext:0100010000]
 WindEngine.Graphics.Imaging.Image :: WindEngine.Graphics.Imaging.Image get_ParentImage()
 WindEngine.Graphics.Imaging.Image :: WindEngine.Graphics.Rendering.TextureResidency get_Residency()
 WindEngine.Graphics.Imaging.Image :: WindEngine.Point get_Offset()
@@ -1919,7 +1918,7 @@ WindEngine.Graphics.Imaging.Image :: protected System.Void .ctor(System.Int32 wi
 WindEngine.Graphics.Imaging.Image :: virtual newslot System.Boolean get_IsDisposed()
 WindEngine.Graphics.Imaging.Image :: virtual newslot System.Boolean get_IsResident()
 WindEngine.Graphics.Imaging.Image :: virtual newslot WindEngine.Graphics.Imaging.ImageDataLocation get_DataLocation()
-WindEngine.Graphics.Imaging.Image abstract class : System.IDisposable, System.Object
+WindEngine.Graphics.Imaging.Image abstract class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100020000]
 WindEngine.Graphics.Imaging.ImageDataLocation :: System.Int32 value__
 WindEngine.Graphics.Imaging.ImageDataLocation :: static const WindEngine.Graphics.Imaging.ImageDataLocation Cpu = 1
 WindEngine.Graphics.Imaging.ImageDataLocation :: static const WindEngine.Graphics.Imaging.ImageDataLocation CpuAndGpu = 3
@@ -2367,7 +2366,7 @@ WindEngine.Graphics.Rendering.IGraphicsDriver :: property WindEngine.Graphics.Re
 WindEngine.Graphics.Rendering.IGraphicsDriver :: virtual newslot System.Boolean get_CanToggleFullScreen()
 WindEngine.Graphics.Rendering.IGraphicsDriver :: virtual newslot WindEngine.Graphics.Rendering.ComputeDevice get_ComputeDevice() [NullableContext:0100020000]
 WindEngine.Graphics.Rendering.IGraphicsDriver :: virtual newslot WindEngine.Graphics.Rendering.RenderContext get_Context()
-WindEngine.Graphics.Rendering.IGraphicsDriver abstract interface : System.IDisposable, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IImageTransfers
+WindEngine.Graphics.Rendering.IGraphicsDriver abstract interface : System.IDisposable, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IImageTransfers [NullableContext:0100010000]
 WindEngine.Graphics.Rendering.IGraphicsDriverHost :: abstract virtual newslot System.Boolean get_IsFullScreen()
 WindEngine.Graphics.Rendering.IGraphicsDriverHost :: abstract virtual newslot System.Boolean get_IsRenderThread()
 WindEngine.Graphics.Rendering.IGraphicsDriverHost :: abstract virtual newslot System.Int32 get_BackBufferHeight()
@@ -2399,14 +2398,14 @@ WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot System
 WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot System.Void SetImageData(WindEngine.Graphics.Imaging.Image image, System.Int32[] data)
 WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot System.Void SetImageData(WindEngine.Graphics.Imaging.Image image, System.Nullable`1<WindEngine.Rect> destination, System.Array data)
 WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.Int32 width, System.Int32 height)
-WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot WindEngine.Graphics.Imaging.DeviceImage CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format)
 WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot WindEngine.Graphics.Imaging.DeviceImage CreateImageCopy(WindEngine.Graphics.Imaging.Image image)
 WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot WindEngine.Graphics.Imaging.DeviceImage CreateRenderTarget(System.Int32 width, System.Int32 height)
+WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot WindEngine.Graphics.Imaging.DeviceImage [Nullable:0100010000] CreateImage(System.ReadOnlySpan`1<System.UInt16> pixels, System.Int32 width, System.Int32 height, WindEngine.Graphics.Imaging.PixelFormat format) [NullableContext:0100000000]
 WindEngine.Graphics.Rendering.IImageTransfers :: abstract virtual newslot WindEngine.Graphics.Imaging.ImageView CreateImage(WindEngine.Graphics.Imaging.Image parent, System.Int32 s, System.Int32 t, System.Int32 width, System.Int32 height)
 WindEngine.Graphics.Rendering.IImageTransfers :: property System.Int32 MaxColorTargets
 WindEngine.Graphics.Rendering.IImageTransfers :: virtual newslot System.Int32 get_MaxColorTargets()
 WindEngine.Graphics.Rendering.IImageTransfers :: virtual newslot System.Threading.Tasks.ValueTask GetImageDataAsync(WindEngine.Graphics.Imaging.Image image, System.Int32[] data)
-WindEngine.Graphics.Rendering.IImageTransfers abstract interface
+WindEngine.Graphics.Rendering.IImageTransfers abstract interface [NullableContext:0100010000]
 WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver :: abstract virtual newslot WindEngine.Graphics.Imaging.DeviceImage TryCreateMultisampleRenderTarget(System.Int32 width, System.Int32 height)
 WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver :: static const System.Int32 SampleCount = 4
 WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver abstract interface
@@ -2795,10 +2794,10 @@ WindEngine.Graphics.Rendering.RenderTargetBinding :: property WindEngine.Graphic
 WindEngine.Graphics.Rendering.RenderTargetBinding :: static System.Boolean op_Equality(WindEngine.Graphics.Rendering.RenderTargetBinding left, WindEngine.Graphics.Rendering.RenderTargetBinding right)
 WindEngine.Graphics.Rendering.RenderTargetBinding :: static System.Boolean op_Inequality(WindEngine.Graphics.Rendering.RenderTargetBinding left, WindEngine.Graphics.Rendering.RenderTargetBinding right)
 WindEngine.Graphics.Rendering.RenderTargetBinding :: static WindEngine.Graphics.Rendering.RenderTargetBinding get_Screen()
-WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual System.Int32 GetHashCode()
 WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual newslot final System.Boolean Equals(WindEngine.Graphics.Rendering.RenderTargetBinding other)
-WindEngine.Graphics.Rendering.RenderTargetBinding sealed struct : System.IEquatable`1<WindEngine.Graphics.Rendering.RenderTargetBinding>, System.ValueType [IsReadOnly]
+WindEngine.Graphics.Rendering.RenderTargetBinding sealed struct : System.IEquatable`1<WindEngine.Graphics.Rendering.RenderTargetBinding>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Graphics.Rendering.StaticMeshDevices :: static WindEngine.Graphics.Rendering.IStaticMeshDevice Get(WindEngine.Graphics.Rendering.IGraphicsDriver driver)
 WindEngine.Graphics.Rendering.StaticMeshDevices abstract sealed class : System.Object
 WindEngine.Graphics.Rendering.TargetCapabilities :: System.Boolean get_RenderToTexture()
@@ -3131,7 +3130,7 @@ WindEngine.IO.NativeResidentBuffer :: virtual System.Span`1<System.Byte> GetSpan
 WindEngine.IO.NativeResidentBuffer :: virtual System.Void Unpin()
 WindEngine.IO.NativeResidentBuffer sealed class : System.Buffers.MemoryManager`1<System.Byte>
 WindEngine.IO.ReadOnlyMemoryStream :: System.String ReadUtf8TextToEnd()
-WindEngine.IO.ReadOnlyMemoryStream :: System.Void .ctor(System.ReadOnlyMemory`1<System.Byte> data)
+WindEngine.IO.ReadOnlyMemoryStream :: System.Void .ctor(System.ReadOnlyMemory`1<System.Byte> data) [NullableContext:0100000000]
 WindEngine.IO.ReadOnlyMemoryStream :: property System.Boolean CanRead
 WindEngine.IO.ReadOnlyMemoryStream :: property System.Boolean CanSeek
 WindEngine.IO.ReadOnlyMemoryStream :: property System.Boolean CanWrite
@@ -3142,7 +3141,7 @@ WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Boolean get_CanRead()
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Boolean get_CanSeek()
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Boolean get_CanWrite()
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Int32 Read(System.Byte[] buffer, System.Int32 offset, System.Int32 count)
-WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Int32 Read(System.Span`1<System.Byte> buffer)
+WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Int32 Read(System.Span`1<System.Byte> buffer) [NullableContext:0100000000]
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Int32 ReadByte()
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Int64 Seek(System.Int64 offset, System.IO.SeekOrigin origin)
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Int64 get_Length()
@@ -3151,16 +3150,16 @@ WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Threading.Tasks.Task CopyTo
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Threading.Tasks.Task FlushAsync(System.Threading.CancellationToken cancellationToken)
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Threading.Tasks.Task WriteAsync(System.Byte[] buffer, System.Int32 offset, System.Int32 count, System.Threading.CancellationToken cancellationToken)
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Threading.Tasks.Task`1<System.Int32> ReadAsync(System.Byte[] buffer, System.Int32 offset, System.Int32 count, System.Threading.CancellationToken cancellationToken)
-WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Threading.Tasks.ValueTask WriteAsync(System.ReadOnlyMemory`1<System.Byte> buffer, optional System.Threading.CancellationToken cancellationToken = null)
-WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Threading.Tasks.ValueTask`1<System.Int32> ReadAsync(System.Memory`1<System.Byte> buffer, optional System.Threading.CancellationToken cancellationToken = null)
+WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Threading.Tasks.ValueTask WriteAsync(System.ReadOnlyMemory`1<System.Byte> buffer, optional System.Threading.CancellationToken cancellationToken = null) [NullableContext:0100000000]
+WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Threading.Tasks.ValueTask`1<System.Int32> ReadAsync(System.Memory`1<System.Byte> buffer, optional System.Threading.CancellationToken cancellationToken = null) [NullableContext:0100000000]
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Void CopyTo(System.IO.Stream destination, System.Int32 bufferSize)
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Void Flush()
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Void SetLength(System.Int64 value)
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Void Write(System.Byte[] buffer, System.Int32 offset, System.Int32 count)
-WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Void Write(System.ReadOnlySpan`1<System.Byte> buffer)
+WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Void Write(System.ReadOnlySpan`1<System.Byte> buffer) [NullableContext:0100000000]
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Void WriteByte(System.Byte value)
 WindEngine.IO.ReadOnlyMemoryStream :: virtual System.Void set_Position(System.Int64 value)
-WindEngine.IO.ReadOnlyMemoryStream sealed class : System.IO.Stream
+WindEngine.IO.ReadOnlyMemoryStream sealed class : System.IO.Stream [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Input.CursorRequest :: System.Int32 get_Height()
 WindEngine.Input.CursorRequest :: System.Int32 get_HotSpotX()
 WindEngine.Input.CursorRequest :: System.Int32 get_HotSpotY()
@@ -3212,7 +3211,7 @@ WindEngine.Input.GamepadButtonMapping :: static WindEngine.Input.InputGamePadBut
 WindEngine.Input.GamepadButtonMapping :: static WindEngine.Input.InputGamePadState FromNintendoJoyCon(WindEngine.Input.InputGamePadState input, System.Boolean isLeft, System.Boolean sl, System.Boolean sr)
 WindEngine.Input.GamepadButtonMapping :: static WindEngine.Input.InputGamePadType Classify(System.String name, optional System.Int32 vendor = 0, optional System.Int32 product = 0)
 WindEngine.Input.GamepadButtonMapping :: static WindEngine.Input.InputGamePadType ClassifySdl(System.String name, System.String guid)
-WindEngine.Input.GamepadButtonMapping abstract sealed class : System.Object
+WindEngine.Input.GamepadButtonMapping abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100020000]
 WindEngine.Input.GamepadCapabilities :: System.Boolean get_IsConnected()
 WindEngine.Input.GamepadCapabilities :: System.Nullable`1<WindEngine.Input.GamepadAxes> get_Axes()
 WindEngine.Input.GamepadCapabilities :: System.Nullable`1<WindEngine.Input.InputGamePadButtons> get_Buttons()
@@ -3264,10 +3263,10 @@ WindEngine.Input.GamepadRumble :: static const WindEngine.Input.GamepadRumble No
 WindEngine.Input.GamepadRumble :: static const WindEngine.Input.GamepadRumble SingleChannel = 1
 WindEngine.Input.GamepadRumble sealed enum : System.Enum
 WindEngine.Input.GamepadVibrationTimer :: System.Boolean SetVibration(System.Int32 targetDeviceId, System.Single low, System.Single high, System.TimeSpan duration)
-WindEngine.Input.GamepadVibrationTimer :: System.Void .ctor(System.Func`4<System.Int32,System.Single,System.Single,System.Boolean> setMotors, optional System.TimeProvider clock = null)
+WindEngine.Input.GamepadVibrationTimer :: System.Void .ctor(System.Func`4<System.Int32,System.Single,System.Single,System.Boolean> setMotors, optional System.TimeProvider clock = null [Nullable:0100020000])
 WindEngine.Input.GamepadVibrationTimer :: System.Void SetVibration(System.Int32 targetDeviceId, System.TimeSpan duration)
 WindEngine.Input.GamepadVibrationTimer :: virtual newslot final System.Void Dispose()
-WindEngine.Input.GamepadVibrationTimer sealed class : System.IDisposable, System.Object
+WindEngine.Input.GamepadVibrationTimer sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Input.IAsyncClipboardHandler :: abstract virtual newslot System.Threading.Tasks.Task`1<System.Boolean> TrySetClipboardTextAsync(System.String text)
 WindEngine.Input.IAsyncClipboardHandler abstract interface : WindEngine.Input.IClipboardHandler
 WindEngine.Input.IAsyncClipboardReader :: abstract virtual newslot System.Threading.Tasks.Task`1<System.String> TryGetClipboardTextAsync()
@@ -3334,14 +3333,14 @@ WindEngine.Input.InputDispatcher :: System.Collections.Generic.IReadOnlyCollecti
 WindEngine.Input.InputDispatcher :: System.Nullable`1<System.Int32> get_MaximumTouchCount()
 WindEngine.Input.InputDispatcher :: System.Nullable`1<System.Numerics.Vector3> get_Gravity()
 WindEngine.Input.InputDispatcher :: System.Numerics.Matrix3x2 get_PointerTransform()
-WindEngine.Input.InputDispatcher :: System.Void .ctor(WindEngine.Input.IInputSource source, WindEngine.UI.Core.UiManager ui, optional WindEngine.App.AppLoop loop = null, optional System.TimeProvider clock = null)
+WindEngine.Input.InputDispatcher :: System.Void .ctor(WindEngine.Input.IInputSource source, WindEngine.UI.Core.UiManager ui, optional WindEngine.App.AppLoop loop = null [Nullable:0100020000], optional System.TimeProvider clock = null [Nullable:0100020000])
 WindEngine.Input.InputDispatcher :: System.Void Dispatch(WindEngine.Input.InputEvent input)
 WindEngine.Input.InputDispatcher :: System.Void Poll(System.TimeSpan elapsed)
 WindEngine.Input.InputDispatcher :: System.Void Reset()
-WindEngine.Input.InputDispatcher :: System.Void add_EventReceived(System.Action`1<WindEngine.Input.InputEvent> value)
-WindEngine.Input.InputDispatcher :: System.Void add_GamepadsPolled(System.Action`1<WindEngine.Input.InputGamePadFrame> value)
-WindEngine.Input.InputDispatcher :: System.Void remove_EventReceived(System.Action`1<WindEngine.Input.InputEvent> value)
-WindEngine.Input.InputDispatcher :: System.Void remove_GamepadsPolled(System.Action`1<WindEngine.Input.InputGamePadFrame> value)
+WindEngine.Input.InputDispatcher :: System.Void add_EventReceived(System.Action`1<WindEngine.Input.InputEvent> value) [NullableContext:0100020000]
+WindEngine.Input.InputDispatcher :: System.Void add_GamepadsPolled(System.Action`1<WindEngine.Input.InputGamePadFrame> value) [NullableContext:0100020000]
+WindEngine.Input.InputDispatcher :: System.Void remove_EventReceived(System.Action`1<WindEngine.Input.InputEvent> value) [NullableContext:0100020000]
+WindEngine.Input.InputDispatcher :: System.Void remove_GamepadsPolled(System.Action`1<WindEngine.Input.InputGamePadFrame> value) [NullableContext:0100020000]
 WindEngine.Input.InputDispatcher :: System.Void set_PointerTransform(System.Numerics.Matrix3x2 value)
 WindEngine.Input.InputDispatcher :: WindEngine.Input.GamepadCapabilities GetGamepadCapabilities(System.Int32 player)
 WindEngine.Input.InputDispatcher :: WindEngine.Input.InputController get_Controller()
@@ -3350,8 +3349,8 @@ WindEngine.Input.InputDispatcher :: WindEngine.Input.InputGamePadState GetGamepa
 WindEngine.Input.InputDispatcher :: WindEngine.Input.InputKeyboardState get_Keyboard()
 WindEngine.Input.InputDispatcher :: WindEngine.Input.InputMouseState get_Mouse()
 WindEngine.Input.InputDispatcher :: WindEngine.Input.TouchGestures get_Gestures()
-WindEngine.Input.InputDispatcher :: event System.Action`1<WindEngine.Input.InputEvent> EventReceived
-WindEngine.Input.InputDispatcher :: event System.Action`1<WindEngine.Input.InputGamePadFrame> GamepadsPolled
+WindEngine.Input.InputDispatcher :: event System.Action`1<WindEngine.Input.InputEvent> EventReceived [Nullable:0100020000]
+WindEngine.Input.InputDispatcher :: event System.Action`1<WindEngine.Input.InputGamePadFrame> GamepadsPolled [Nullable:0100020000]
 WindEngine.Input.InputDispatcher :: property System.Collections.Generic.IReadOnlyCollection`1<WindEngine.Input.InputTouch> Touches
 WindEngine.Input.InputDispatcher :: property System.Nullable`1<System.Int32> MaximumTouchCount
 WindEngine.Input.InputDispatcher :: property System.Nullable`1<System.Numerics.Vector3> Gravity
@@ -3363,7 +3362,7 @@ WindEngine.Input.InputDispatcher :: property WindEngine.Input.InputMouseState Mo
 WindEngine.Input.InputDispatcher :: property WindEngine.Input.TouchGestures Gestures
 WindEngine.Input.InputDispatcher :: static const System.Single StandardGravity = 9.80665
 WindEngine.Input.InputDispatcher :: virtual newslot final System.Void Dispose()
-WindEngine.Input.InputDispatcher sealed class : System.IDisposable, System.Object
+WindEngine.Input.InputDispatcher sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Input.InputEvent :: System.Boolean get_HandledByUI()
 WindEngine.Input.InputEvent :: System.Boolean get_IsInsideViewport()
 WindEngine.Input.InputEvent :: System.Int64 get_EnqueueTimestamp()
@@ -3727,9 +3726,9 @@ WindEngine.Input.TextCharacter :: static System.Boolean op_Inequality(WindEngine
 WindEngine.Input.TextCharacter :: static System.Boolean op_Inequality(WindEngine.Input.TextCharacter a, WindEngine.Input.KeyCode b)
 WindEngine.Input.TextCharacter :: static System.Boolean op_Inequality(WindEngine.Input.TextCharacter a, WindEngine.Input.TextCharacter b)
 WindEngine.Input.TextCharacter :: static System.Char op_Implicit(WindEngine.Input.TextCharacter value)
-WindEngine.Input.TextCharacter :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.Input.TextCharacter :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.Input.TextCharacter :: virtual System.Int32 GetHashCode()
-WindEngine.Input.TextCharacter :: virtual System.String ToString()
+WindEngine.Input.TextCharacter :: virtual System.String ToString() [NullableContext:0100010000]
 WindEngine.Input.TextCharacter sealed struct : System.ValueType
 WindEngine.Input.TextCompositionEventArgs :: System.Int32 get_SelectionLength()
 WindEngine.Input.TextCompositionEventArgs :: System.Int32 get_SelectionStart()
@@ -4021,9 +4020,9 @@ WindEngine.Point :: static WindEngine.Point op_Multiply(System.Int32 scale, Wind
 WindEngine.Point :: static WindEngine.Point op_Multiply(WindEngine.Point left, WindEngine.Point right)
 WindEngine.Point :: static WindEngine.Point op_Multiply(WindEngine.Point point, System.Int32 scale)
 WindEngine.Point :: static WindEngine.Point op_Subtraction(WindEngine.Point left, WindEngine.Point right)
-WindEngine.Point :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.Point :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.Point :: virtual System.Int32 GetHashCode() [IsReadOnly]
-WindEngine.Point :: virtual System.String ToString() [IsReadOnly]
+WindEngine.Point :: virtual System.String ToString() [IsReadOnly] [NullableContext:0100010000]
 WindEngine.Point :: virtual newslot final System.Boolean Equals(WindEngine.Point other) [IsReadOnly]
 WindEngine.Point sealed struct : System.IEquatable`1<WindEngine.Point>, System.ValueType
 WindEngine.Rect :: System.Boolean Contains(System.Int32 x, System.Int32 y) [IsReadOnly]
@@ -4044,9 +4043,9 @@ WindEngine.Rect :: WindEngine.Rect Union(WindEngine.Rect rect) [IsReadOnly]
 WindEngine.Rect :: static System.Boolean op_Equality(WindEngine.Rect left, WindEngine.Rect right)
 WindEngine.Rect :: static System.Boolean op_Inequality(WindEngine.Rect left, WindEngine.Rect right)
 WindEngine.Rect :: static readonly WindEngine.Rect Empty
-WindEngine.Rect :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.Rect :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.Rect :: virtual System.Int32 GetHashCode() [IsReadOnly]
-WindEngine.Rect :: virtual System.String ToString() [IsReadOnly]
+WindEngine.Rect :: virtual System.String ToString() [IsReadOnly] [NullableContext:0100010000]
 WindEngine.Rect :: virtual newslot final System.Boolean Equals(WindEngine.Rect other) [IsReadOnly]
 WindEngine.Rect sealed struct : System.IEquatable`1<WindEngine.Rect>, System.ValueType
 WindEngine.Resources.BinaryResource :: System.ReadOnlyMemory`1<System.Byte> get_Bytes()
@@ -4062,7 +4061,7 @@ WindEngine.Resources.BinaryResource :: virtual System.Int32 GetHashCode()
 WindEngine.Resources.BinaryResource :: virtual System.String ToString() [NullableContext:0100010000]
 WindEngine.Resources.BinaryResource :: virtual newslot final System.Boolean Equals(WindEngine.Resources.BinaryResource other) [NullableContext:0100020000]
 WindEngine.Resources.BinaryResource sealed class : System.IEquatable`1<WindEngine.Resources.BinaryResource>, System.Object
-WindEngine.Resources.FontAsset :: System.Collections.Generic.IReadOnlyList`1<WindEngine.Resources.FontVariationAxis> GetVariationAxes()
+WindEngine.Resources.FontAsset :: System.Collections.Generic.IReadOnlyList`1<WindEngine.Resources.FontVariationAxis> GetVariationAxes() [NullableContext:0100010000]
 WindEngine.Resources.FontAsset :: System.Int32 GetColorPaletteCount()
 WindEngine.Resources.FontAsset :: System.Int32 get_FaceIndex()
 WindEngine.Resources.FontAsset :: System.ReadOnlyMemory`1<System.Byte> get_Bytes()
@@ -4087,11 +4086,11 @@ WindEngine.Resources.FontVariationAxis :: property System.Single Minimum
 WindEngine.Resources.FontVariationAxis :: property System.String Tag
 WindEngine.Resources.FontVariationAxis :: static System.Boolean op_Equality(WindEngine.Resources.FontVariationAxis left, WindEngine.Resources.FontVariationAxis right)
 WindEngine.Resources.FontVariationAxis :: static System.Boolean op_Inequality(WindEngine.Resources.FontVariationAxis left, WindEngine.Resources.FontVariationAxis right)
-WindEngine.Resources.FontVariationAxis :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Resources.FontVariationAxis :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
 WindEngine.Resources.FontVariationAxis :: virtual System.Int32 GetHashCode()
-WindEngine.Resources.FontVariationAxis :: virtual System.String ToString()
+WindEngine.Resources.FontVariationAxis :: virtual System.String ToString() [NullableContext:0100000000]
 WindEngine.Resources.FontVariationAxis :: virtual newslot final System.Boolean Equals(WindEngine.Resources.FontVariationAxis other)
-WindEngine.Resources.FontVariationAxis sealed struct : System.IEquatable`1<WindEngine.Resources.FontVariationAxis>, System.ValueType [IsReadOnly]
+WindEngine.Resources.FontVariationAxis sealed struct : System.IEquatable`1<WindEngine.Resources.FontVariationAxis>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.IResourceLoader`1 :: abstract virtual newslot System.Int32 get_FormatVersion()
 WindEngine.Resources.IResourceLoader`1 :: abstract virtual newslot System.String get_Type()
 WindEngine.Resources.IResourceLoader`1 :: abstract virtual newslot T Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
@@ -4102,16 +4101,16 @@ WindEngine.Resources.IResourceLoader`1 :: property WindEngine.Resources.Resource
 WindEngine.Resources.IResourceLoader`1 :: virtual newslot System.Boolean get_CanShareAcrossViews()
 WindEngine.Resources.IResourceLoader`1 :: virtual newslot System.Void Unload(T asset)
 WindEngine.Resources.IResourceLoader`1 :: virtual newslot WindEngine.Resources.ResourcePayloadUsage get_PayloadUsage()
-WindEngine.Resources.IResourceLoader`1 abstract interface<T ReferenceTypeConstraint>
+WindEngine.Resources.IResourceLoader`1 abstract interface<T ReferenceTypeConstraint> [NullableContext:0100010000]
 WindEngine.Resources.IResourceLookup :: abstract virtual newslot WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
-WindEngine.Resources.IResourceLookup abstract interface
+WindEngine.Resources.IResourceLookup abstract interface [NullableContext:0100010000]
 WindEngine.Resources.IResourcePackage :: abstract virtual newslot System.Collections.Generic.IReadOnlyList`1<WindEngine.Resources.ResourceDescriptor> get_Descriptors()
 WindEngine.Resources.IResourcePackage :: abstract virtual newslot System.String get_Name()
 WindEngine.Resources.IResourcePackage :: abstract virtual newslot WindEngine.Resources.ResourcePayload Acquire(WindEngine.Resources.ResourceDescriptor descriptor, optional WindEngine.Resources.ResourcePayloadUsage usage = 0)
 WindEngine.Resources.IResourcePackage :: property System.Collections.Generic.IReadOnlyList`1<WindEngine.Resources.ResourceDescriptor> Descriptors
 WindEngine.Resources.IResourcePackage :: property System.String Name
 WindEngine.Resources.IResourcePackage :: virtual newslot System.Collections.Generic.IEnumerable`1<WindEngine.Resources.ResourceDescriptor> Group(System.String name)
-WindEngine.Resources.IResourcePackage abstract interface : System.IDisposable
+WindEngine.Resources.IResourcePackage abstract interface : System.IDisposable [NullableContext:0100010000]
 WindEngine.Resources.Loaders.BinaryResourceLoader :: System.Void .ctor()
 WindEngine.Resources.Loaders.BinaryResourceLoader :: property System.Boolean CanShareAcrossViews
 WindEngine.Resources.Loaders.BinaryResourceLoader :: property System.Int32 FormatVersion
@@ -4129,7 +4128,7 @@ WindEngine.Resources.Loaders.FontAssetLoader :: virtual newslot final System.Boo
 WindEngine.Resources.Loaders.FontAssetLoader :: virtual newslot final System.Int32 get_FormatVersion()
 WindEngine.Resources.Loaders.FontAssetLoader :: virtual newslot final System.String get_Type()
 WindEngine.Resources.Loaders.FontAssetLoader :: virtual newslot final WindEngine.Resources.FontAsset Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
-WindEngine.Resources.Loaders.FontAssetLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Resources.FontAsset>, WindEngine.Resources.Loading.IResourcePreparer
+WindEngine.Resources.Loaders.FontAssetLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Resources.FontAsset>, WindEngine.Resources.Loading.IResourcePreparer [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.Loaders.FontStyleLoader :: System.Void .ctor()
 WindEngine.Resources.Loaders.FontStyleLoader :: property System.Int32 FormatVersion
 WindEngine.Resources.Loaders.FontStyleLoader :: property System.String Type
@@ -4139,7 +4138,7 @@ WindEngine.Resources.Loaders.FontStyleLoader :: virtual newslot final System.Str
 WindEngine.Resources.Loaders.FontStyleLoader :: virtual newslot final WindEngine.Resources.FontStyle Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
 WindEngine.Resources.Loaders.FontStyleLoader :: virtual newslot final WindEngine.Resources.ResourcePayloadUsage get_PayloadUsage()
 WindEngine.Resources.Loaders.FontStyleLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Resources.FontStyle>
-WindEngine.Resources.Loaders.ImageResourceLoader :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderContext render, optional System.String cacheDirectory = null)
+WindEngine.Resources.Loaders.ImageResourceLoader :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderContext render, optional System.String cacheDirectory = null [Nullable:0100020000])
 WindEngine.Resources.Loaders.ImageResourceLoader :: property System.Boolean CanShareAcrossViews
 WindEngine.Resources.Loaders.ImageResourceLoader :: property System.Int32 FormatVersion
 WindEngine.Resources.Loaders.ImageResourceLoader :: property System.String Type
@@ -4149,7 +4148,7 @@ WindEngine.Resources.Loaders.ImageResourceLoader :: virtual newslot final System
 WindEngine.Resources.Loaders.ImageResourceLoader :: virtual newslot final System.String get_Type()
 WindEngine.Resources.Loaders.ImageResourceLoader :: virtual newslot final WindEngine.Graphics.Imaging.Image Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
 WindEngine.Resources.Loaders.ImageResourceLoader :: virtual newslot final WindEngine.Resources.ResourcePayloadUsage get_PayloadUsage()
-WindEngine.Resources.Loaders.ImageResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Graphics.Imaging.Image>, WindEngine.Resources.Loading.IResourcePreparer
+WindEngine.Resources.Loaders.ImageResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Graphics.Imaging.Image>, WindEngine.Resources.Loading.IResourcePreparer [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.Loaders.RenderEffectResourceLoader :: System.Void .ctor()
 WindEngine.Resources.Loaders.RenderEffectResourceLoader :: property System.Int32 FormatVersion
 WindEngine.Resources.Loaders.RenderEffectResourceLoader :: property System.String Type
@@ -4172,12 +4171,12 @@ WindEngine.Resources.Loading.ResourcePreparation :: property System.Int64 Worker
 WindEngine.Resources.Loading.ResourcePreparation sealed class : System.Object
 WindEngine.Resources.ResourceBindingCleanupException sealed class : System.AggregateException
 WindEngine.Resources.ResourceBindings :: System.Void .ctor(WindEngine.Resources.ResourceView initial)
-WindEngine.Resources.ResourceBindings :: System.Void Apply(WindEngine.Resources.ResourceView next, optional System.Action beforeCommit = null)
+WindEngine.Resources.ResourceBindings :: System.Void Apply(WindEngine.Resources.ResourceView next, optional System.Action beforeCommit = null [Nullable:0100020000])
 WindEngine.Resources.ResourceBindings :: WindEngine.Resources.ResourceHandle`1<T> Bind<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
-WindEngine.Resources.ResourceBindings :: WindEngine.Resources.ResourceView get_Current()
-WindEngine.Resources.ResourceBindings :: property WindEngine.Resources.ResourceView Current
+WindEngine.Resources.ResourceBindings :: WindEngine.Resources.ResourceView get_Current() [NullableContext:0100020000]
+WindEngine.Resources.ResourceBindings :: property WindEngine.Resources.ResourceView Current [Nullable:0100020000]
 WindEngine.Resources.ResourceBindings :: virtual newslot final System.Void Dispose()
-WindEngine.Resources.ResourceBindings sealed class : System.IDisposable, System.Object
+WindEngine.Resources.ResourceBindings sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceDescriptor :: System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> get_Properties()
 WindEngine.Resources.ResourceDescriptor :: System.Collections.Generic.IReadOnlyList`1<System.String> get_Dependencies()
 WindEngine.Resources.ResourceDescriptor :: System.Int32 get_FormatVersion()
@@ -4185,8 +4184,8 @@ WindEngine.Resources.ResourceDescriptor :: System.String get_Bundle()
 WindEngine.Resources.ResourceDescriptor :: System.String get_Group()
 WindEngine.Resources.ResourceDescriptor :: System.String get_Path()
 WindEngine.Resources.ResourceDescriptor :: System.String get_Type()
-WindEngine.Resources.ResourceDescriptor :: System.Void .ctor(WindEngine.Resources.ResourceId id, System.String type, System.Int32 formatVersion, System.String group, System.String path, optional System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> properties = null, optional System.String bundle = null, optional System.Collections.Generic.IReadOnlyList`1<System.String> dependencies = null)
-WindEngine.Resources.ResourceDescriptor :: WindEngine.Resources.ResourceDescriptor <Clone>$() [NullableContext:0100010000]
+WindEngine.Resources.ResourceDescriptor :: System.Void .ctor(WindEngine.Resources.ResourceId id, System.String type, System.Int32 formatVersion, System.String group, System.String path, optional System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> properties = null [Nullable:0100030000000201010000], optional System.String bundle = null [Nullable:0100020000], optional System.Collections.Generic.IReadOnlyList`1<System.String> dependencies = null [Nullable:01000200000002010000])
+WindEngine.Resources.ResourceDescriptor :: WindEngine.Resources.ResourceDescriptor <Clone>$()
 WindEngine.Resources.ResourceDescriptor :: WindEngine.Resources.ResourceId get_Id()
 WindEngine.Resources.ResourceDescriptor :: property System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> Properties
 WindEngine.Resources.ResourceDescriptor :: property System.Collections.Generic.IReadOnlyList`1<System.String> Dependencies
@@ -4200,15 +4199,15 @@ WindEngine.Resources.ResourceDescriptor :: static System.Boolean op_Equality(Win
 WindEngine.Resources.ResourceDescriptor :: static System.Boolean op_Inequality(WindEngine.Resources.ResourceDescriptor left, WindEngine.Resources.ResourceDescriptor right) [NullableContext:0100020000]
 WindEngine.Resources.ResourceDescriptor :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Resources.ResourceDescriptor :: virtual System.Int32 GetHashCode()
-WindEngine.Resources.ResourceDescriptor :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Resources.ResourceDescriptor :: virtual System.String ToString()
 WindEngine.Resources.ResourceDescriptor :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceDescriptor other) [NullableContext:0100020000]
-WindEngine.Resources.ResourceDescriptor sealed class : System.IEquatable`1<WindEngine.Resources.ResourceDescriptor>, System.Object
+WindEngine.Resources.ResourceDescriptor sealed class : System.IEquatable`1<WindEngine.Resources.ResourceDescriptor>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceHandle`1 :: T get_Value()
 WindEngine.Resources.ResourceHandle`1 :: WindEngine.Resources.ResourceId get_Id()
 WindEngine.Resources.ResourceHandle`1 :: property T Value
 WindEngine.Resources.ResourceHandle`1 :: property WindEngine.Resources.ResourceId Id
 WindEngine.Resources.ResourceHandle`1 :: virtual newslot final System.Void Dispose()
-WindEngine.Resources.ResourceHandle`1 sealed class<T ReferenceTypeConstraint> : System.IDisposable, System.Object, WindEngine.Resources.ResourceBindings/ISlot
+WindEngine.Resources.ResourceHandle`1 sealed class<T ReferenceTypeConstraint> : System.IDisposable, System.Object, WindEngine.Resources.ResourceBindings/ISlot [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceId :: System.String get_Name()
 WindEngine.Resources.ResourceId :: System.String get_Package()
 WindEngine.Resources.ResourceId :: System.Void .ctor(System.String package, System.String name)
@@ -4218,15 +4217,15 @@ WindEngine.Resources.ResourceId :: static System.Boolean op_Equality(WindEngine.
 WindEngine.Resources.ResourceId :: static System.Boolean op_Inequality(WindEngine.Resources.ResourceId left, WindEngine.Resources.ResourceId right)
 WindEngine.Resources.ResourceId :: static WindEngine.Resources.ResourceId Parse(System.String value)
 WindEngine.Resources.ResourceId :: static WindEngine.Resources.ResourceId Resolve(System.String package, System.String address)
-WindEngine.Resources.ResourceId :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Resources.ResourceId :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
 WindEngine.Resources.ResourceId :: virtual System.Int32 GetHashCode()
 WindEngine.Resources.ResourceId :: virtual System.String ToString()
 WindEngine.Resources.ResourceId :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceId other)
-WindEngine.Resources.ResourceId sealed struct : System.IEquatable`1<WindEngine.Resources.ResourceId>, System.ValueType [IsReadOnly]
+WindEngine.Resources.ResourceId sealed struct : System.IEquatable`1<WindEngine.Resources.ResourceId>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceLease`1 :: T get_Value()
 WindEngine.Resources.ResourceLease`1 :: property T Value
 WindEngine.Resources.ResourceLease`1 :: virtual newslot final System.Void Dispose()
-WindEngine.Resources.ResourceLease`1 sealed class<T ReferenceTypeConstraint> : System.IDisposable, System.Object
+WindEngine.Resources.ResourceLease`1 sealed class<T ReferenceTypeConstraint> : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceLoadContext :: T Require<T ReferenceTypeConstraint>(System.String address)
 WindEngine.Resources.ResourceLoadContext :: T Require<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceLoadContext :: WindEngine.Resources.ResourceDescriptor get_Descriptor()
@@ -4234,38 +4233,38 @@ WindEngine.Resources.ResourceLoadContext :: WindEngine.Resources.ResourceId Reso
 WindEngine.Resources.ResourceLoadContext :: WindEngine.Resources.ResourceManager get_Resources()
 WindEngine.Resources.ResourceLoadContext :: property WindEngine.Resources.ResourceDescriptor Descriptor
 WindEngine.Resources.ResourceLoadContext :: property WindEngine.Resources.ResourceManager Resources
-WindEngine.Resources.ResourceLoadContext sealed class : System.Object
+WindEngine.Resources.ResourceLoadContext sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceManager :: System.Boolean HasPackage(System.String name)
-WindEngine.Resources.ResourceManager :: System.Boolean TryGet<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id, out WindEngine.Resources.ResourceRef`1<T>& reference)
+WindEngine.Resources.ResourceManager :: System.Boolean TryGet<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id, out WindEngine.Resources.ResourceRef`1<T>& reference [NotNullWhen:0100010000] [Nullable:01000200000002010000])
 WindEngine.Resources.ResourceManager :: System.Boolean get_BackgroundPreparation()
 WindEngine.Resources.ResourceManager :: System.Threading.Tasks.Task`1<WindEngine.Resources.ResourceLease`1<T>> LoadAsync<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference, optional System.Threading.CancellationToken cancellation = null)
 WindEngine.Resources.ResourceManager :: System.Void .ctor()
-WindEngine.Resources.ResourceManager :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> openResourceFile)
-WindEngine.Resources.ResourceManager :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> openResourceFile, System.Boolean workerSafe)
+WindEngine.Resources.ResourceManager :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> openResourceFile [Nullable:0100030000000201010000])
+WindEngine.Resources.ResourceManager :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> openResourceFile [Nullable:0100030000000201010000], System.Boolean workerSafe)
 WindEngine.Resources.ResourceManager :: System.Void Mount(WindEngine.Resources.IResourcePackage package)
 WindEngine.Resources.ResourceManager :: System.Void Register<T ReferenceTypeConstraint>(WindEngine.Resources.IResourceLoader`1<T> loader)
 WindEngine.Resources.ResourceManager :: System.Void Unmount(System.String packageName)
 WindEngine.Resources.ResourceManager :: System.Void set_BackgroundPreparation(System.Boolean value)
-WindEngine.Resources.ResourceManager :: WindEngine.Assets.AssetPackage MountAssetCatalog(System.String package, System.String logicalName, optional WindEngine.Assets.Storage.IAssetStorage storage = null)
+WindEngine.Resources.ResourceManager :: WindEngine.Assets.AssetPackage MountAssetCatalog(System.String package, System.String logicalName, optional WindEngine.Assets.Storage.IAssetStorage storage = null [Nullable:0100020000])
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.Catalog.AssetCatalog GetAssetCatalog(System.String package)
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.Storage.IAssetStorage get_InstalledAssets()
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceDescriptor Describe(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceLease`1<T> Load<T ReferenceTypeConstraint>(System.String package, System.String name)
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceLease`1<T> Load<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference)
-WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(System.String id, WindEngine.Resources.ResourceScope scope)
+WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(System.String id, WindEngine.Resources.ResourceScope scope [Nullable:0100020000])
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceResidency[] CaptureResidency(System.String package)
-WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceView CreateView(optional System.Collections.Generic.IEnumerable`1<WindEngine.Resources.IResourcePackage> additions = null, optional System.Collections.Generic.IReadOnlyDictionary`2<WindEngine.Resources.ResourceId,WindEngine.Resources.ResourceId> overrides = null, optional System.IDisposable lifetime = null, optional System.Func`3<WindEngine.Resources.ResourceId,WindEngine.Resources.ResourceId,System.Boolean> allowDependency = null)
+WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceView [Nullable:0100010000] CreateView(optional System.Collections.Generic.IEnumerable`1<WindEngine.Resources.IResourcePackage> additions = null [Nullable:01000200000002010000], optional System.Collections.Generic.IReadOnlyDictionary`2<WindEngine.Resources.ResourceId,WindEngine.Resources.ResourceId> overrides = null, optional System.IDisposable lifetime = null, optional System.Func`3<WindEngine.Resources.ResourceId,WindEngine.Resources.ResourceId,System.Boolean> allowDependency = null) [NullableContext:0100020000]
 WindEngine.Resources.ResourceManager :: property System.Boolean BackgroundPreparation
 WindEngine.Resources.ResourceManager :: property WindEngine.Assets.Storage.IAssetStorage InstalledAssets
 WindEngine.Resources.ResourceManager :: virtual newslot final System.Void Dispose()
 WindEngine.Resources.ResourceManager :: virtual newslot final WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
-WindEngine.Resources.ResourceManager sealed class : System.IDisposable, System.Object, WindEngine.Resources.IResourceLookup
-WindEngine.Resources.ResourcePayload :: System.IO.Stream OpenRead()
+WindEngine.Resources.ResourceManager sealed class : System.IDisposable, System.Object, WindEngine.Resources.IResourceLookup [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Resources.ResourcePayload :: System.IO.Stream OpenRead() [NullableContext:0100010000]
 WindEngine.Resources.ResourcePayload :: System.ReadOnlyMemory`1<System.Byte> get_Bytes()
-WindEngine.Resources.ResourcePayload :: System.Void .ctor(System.ReadOnlyMemory`1<System.Byte> bytes, optional System.Action release = null)
+WindEngine.Resources.ResourcePayload :: System.Void .ctor(System.ReadOnlyMemory`1<System.Byte> bytes, optional System.Action release = null [Nullable:0100020000])
 WindEngine.Resources.ResourcePayload :: property System.ReadOnlyMemory`1<System.Byte> Bytes
-WindEngine.Resources.ResourcePayload :: static WindEngine.Resources.ResourcePayload FromStreamFactory(System.Func`1<System.IO.Stream> openRead, optional System.Action release = null)
-WindEngine.Resources.ResourcePayload :: static WindEngine.Resources.ResourcePayload ReadFrom(System.IO.Stream input)
+WindEngine.Resources.ResourcePayload :: static WindEngine.Resources.ResourcePayload FromStreamFactory(System.Func`1<System.IO.Stream> openRead, optional System.Action release = null [Nullable:0100020000]) [NullableContext:0100010000]
+WindEngine.Resources.ResourcePayload :: static WindEngine.Resources.ResourcePayload ReadFrom(System.IO.Stream input) [NullableContext:0100010000]
 WindEngine.Resources.ResourcePayload :: virtual newslot final System.Void Dispose()
 WindEngine.Resources.ResourcePayload sealed class : System.IDisposable, System.Object
 WindEngine.Resources.ResourcePayloadUsage :: System.Int32 value__
@@ -4311,22 +4310,22 @@ WindEngine.Resources.ResourceResidency :: property System.String Type
 WindEngine.Resources.ResourceResidency :: property WindEngine.Resources.ResourceId Id
 WindEngine.Resources.ResourceResidency :: static System.Boolean op_Equality(WindEngine.Resources.ResourceResidency left, WindEngine.Resources.ResourceResidency right)
 WindEngine.Resources.ResourceResidency :: static System.Boolean op_Inequality(WindEngine.Resources.ResourceResidency left, WindEngine.Resources.ResourceResidency right)
-WindEngine.Resources.ResourceResidency :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Resources.ResourceResidency :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
 WindEngine.Resources.ResourceResidency :: virtual System.Int32 GetHashCode()
-WindEngine.Resources.ResourceResidency :: virtual System.String ToString()
+WindEngine.Resources.ResourceResidency :: virtual System.String ToString() [NullableContext:0100000000]
 WindEngine.Resources.ResourceResidency :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceResidency other)
-WindEngine.Resources.ResourceResidency sealed struct : System.IEquatable`1<WindEngine.Resources.ResourceResidency>, System.ValueType [IsReadOnly]
+WindEngine.Resources.ResourceResidency sealed struct : System.IEquatable`1<WindEngine.Resources.ResourceResidency>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceScope :: System.Collections.Generic.IReadOnlyList`1<System.String> get_Packages()
 WindEngine.Resources.ResourceScope :: System.Void .ctor(System.String[] packages [ParamArray])
 WindEngine.Resources.ResourceScope :: property System.Collections.Generic.IReadOnlyList`1<System.String> Packages
-WindEngine.Resources.ResourceScope sealed class : System.Object
-WindEngine.Resources.ResourceView :: System.Boolean TryGet<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id, out WindEngine.Resources.ResourceRef`1<T>& reference)
+WindEngine.Resources.ResourceScope sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Resources.ResourceView :: System.Boolean TryGet<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id, out WindEngine.Resources.ResourceRef`1<T>& reference [NotNullWhen:0100010000] [Nullable:01000200000002010000])
 WindEngine.Resources.ResourceView :: WindEngine.Resources.ResourceId Resolve(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceView :: WindEngine.Resources.ResourceRef`1<T> GetExact<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceView :: WindEngine.Resources.ResourceResidency[] CaptureResidency(System.String package)
 WindEngine.Resources.ResourceView :: virtual newslot final System.Void Dispose()
 WindEngine.Resources.ResourceView :: virtual newslot final WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
-WindEngine.Resources.ResourceView sealed class : System.IDisposable, System.Object, WindEngine.Resources.IResourceLookup
+WindEngine.Resources.ResourceView sealed class : System.IDisposable, System.Object, WindEngine.Resources.IResourceLookup [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.SpeechPlatform :: System.Func`1<System.Boolean> get_IsAvailable()
 WindEngine.SpeechPlatform :: System.Func`1<WindEngine.IAccessibilityOutput> get_Open()
 WindEngine.SpeechPlatform :: System.Func`2<System.String,System.Threading.Tasks.Task`1<System.Collections.Generic.IReadOnlyList`1<WindEngine.AccessibilityVoice>>> get_GetVoicesAsync()
@@ -4446,11 +4445,11 @@ WindEngine.Text.TextFeatureRange :: property System.Int32 Value
 WindEngine.Text.TextFeatureRange :: property System.String Tag
 WindEngine.Text.TextFeatureRange :: static System.Boolean op_Equality(WindEngine.Text.TextFeatureRange left, WindEngine.Text.TextFeatureRange right)
 WindEngine.Text.TextFeatureRange :: static System.Boolean op_Inequality(WindEngine.Text.TextFeatureRange left, WindEngine.Text.TextFeatureRange right)
-WindEngine.Text.TextFeatureRange :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Text.TextFeatureRange :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
 WindEngine.Text.TextFeatureRange :: virtual System.Int32 GetHashCode()
-WindEngine.Text.TextFeatureRange :: virtual System.String ToString()
+WindEngine.Text.TextFeatureRange :: virtual System.String ToString() [NullableContext:0100000000]
 WindEngine.Text.TextFeatureRange :: virtual newslot final System.Boolean Equals(WindEngine.Text.TextFeatureRange other)
-WindEngine.Text.TextFeatureRange sealed struct : System.IEquatable`1<WindEngine.Text.TextFeatureRange>, System.ValueType [IsReadOnly]
+WindEngine.Text.TextFeatureRange sealed struct : System.IEquatable`1<WindEngine.Text.TextFeatureRange>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Text.TextFragment :: System.Nullable`1<System.Boolean> get_RightToLeft()
 WindEngine.Text.TextFragment :: System.Single get_X()
 WindEngine.Text.TextFragment :: System.String get_Text()
@@ -4570,7 +4569,7 @@ WindEngine.Text.Vertical.VerticalTextLayout :: WindEngine.Vector2 GetCaretPositi
 WindEngine.Text.Vertical.VerticalTextLayout :: property System.Single Height
 WindEngine.Text.Vertical.VerticalTextLayout :: property System.Single Width
 WindEngine.Text.Vertical.VerticalTextLayout sealed class : System.Object
-WindEngine.Textures.AssetBasisTexture :: static System.ValueTuple`2<System.Byte[],WindEngine.Textures.AssetMip[]> [TupleElementNames:010002000000054279746573044D6970730000] Transcode(System.ReadOnlyMemory`1<System.Byte> ktx2, System.String target, optional System.Boolean opaque = False)
+WindEngine.Textures.AssetBasisTexture :: static System.ValueTuple`2<System.Byte[],WindEngine.Textures.AssetMip[]> [Nullable:010004000000000101010000] [TupleElementNames:010002000000054279746573044D6970730000] Transcode(System.ReadOnlyMemory`1<System.Byte> ktx2, System.String target [Nullable:0100010000], optional System.Boolean opaque = False)
 WindEngine.Textures.AssetBasisTexture abstract sealed class : System.Object
 WindEngine.Textures.AssetMip :: System.Int32 get_Height()
 WindEngine.Textures.AssetMip :: System.Int32 get_Length()
@@ -4607,7 +4606,7 @@ WindEngine.Textures.AssetTextureInfo :: System.Void modreq(System.Runtime.Compil
 WindEngine.Textures.AssetTextureInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Encoding(System.String value)
 WindEngine.Textures.AssetTextureInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mips(WindEngine.Textures.AssetMip[] value)
 WindEngine.Textures.AssetTextureInfo :: WindEngine.Textures.AssetMip[] get_Mips()
-WindEngine.Textures.AssetTextureInfo :: WindEngine.Textures.AssetTextureInfo <Clone>$() [NullableContext:0100010000]
+WindEngine.Textures.AssetTextureInfo :: WindEngine.Textures.AssetTextureInfo <Clone>$()
 WindEngine.Textures.AssetTextureInfo :: property System.String Alpha
 WindEngine.Textures.AssetTextureInfo :: property System.String ColorSpace
 WindEngine.Textures.AssetTextureInfo :: property System.String Encoding
@@ -4616,11 +4615,11 @@ WindEngine.Textures.AssetTextureInfo :: static System.Boolean op_Equality(WindEn
 WindEngine.Textures.AssetTextureInfo :: static System.Boolean op_Inequality(WindEngine.Textures.AssetTextureInfo left, WindEngine.Textures.AssetTextureInfo right) [NullableContext:0100020000]
 WindEngine.Textures.AssetTextureInfo :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
 WindEngine.Textures.AssetTextureInfo :: virtual System.Int32 GetHashCode()
-WindEngine.Textures.AssetTextureInfo :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Textures.AssetTextureInfo :: virtual System.String ToString()
 WindEngine.Textures.AssetTextureInfo :: virtual newslot final System.Boolean Equals(WindEngine.Textures.AssetTextureInfo other) [NullableContext:0100020000]
-WindEngine.Textures.AssetTextureInfo sealed class : System.IEquatable`1<WindEngine.Textures.AssetTextureInfo>, System.Object
+WindEngine.Textures.AssetTextureInfo sealed class : System.IEquatable`1<WindEngine.Textures.AssetTextureInfo>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Textures.IAssetTextureDriver :: abstract virtual newslot System.Boolean SupportsAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips)
-WindEngine.Textures.IAssetTextureDriver :: abstract virtual newslot WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data)
+WindEngine.Textures.IAssetTextureDriver :: abstract virtual newslot WindEngine.Graphics.Imaging.DeviceImage CreateAssetTexture(System.String encoding, System.Collections.Generic.IReadOnlyList`1<WindEngine.Textures.AssetMip> mips, System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000])
 WindEngine.Textures.IAssetTextureDriver :: property System.Boolean ConsumesUploadBeforeReturn
 WindEngine.Textures.IAssetTextureDriver :: property System.Int32 MaxAssetTextureHeight
 WindEngine.Textures.IAssetTextureDriver :: property System.Int32 MaxAssetTextureWidth
@@ -4628,7 +4627,7 @@ WindEngine.Textures.IAssetTextureDriver :: virtual newslot System.Boolean NeedsA
 WindEngine.Textures.IAssetTextureDriver :: virtual newslot System.Boolean get_ConsumesUploadBeforeReturn()
 WindEngine.Textures.IAssetTextureDriver :: virtual newslot System.Int32 get_MaxAssetTextureHeight()
 WindEngine.Textures.IAssetTextureDriver :: virtual newslot System.Int32 get_MaxAssetTextureWidth()
-WindEngine.Textures.IAssetTextureDriver abstract interface
+WindEngine.Textures.IAssetTextureDriver abstract interface [NullableContext:0100010000]
 WindEngine.Textures.RawTextureFormat :: System.UInt32 value__
 WindEngine.Textures.RawTextureFormat :: static const WindEngine.Textures.RawTextureFormat Bc6HSFloat = 169
 WindEngine.Textures.RawTextureFormat :: static const WindEngine.Textures.RawTextureFormat Bc6HUFloat = 168
@@ -4737,7 +4736,7 @@ WindEngine.Textures.TiledImage :: System.Int32 get_Width()
 WindEngine.Textures.TiledImage :: System.Void Draw(WindEngine.Graphics.Drawing.DrawingContext graphics, System.Int32 x, System.Int32 y)
 WindEngine.Textures.TiledImage :: property System.Int32 Height
 WindEngine.Textures.TiledImage :: property System.Int32 Width
-WindEngine.Textures.TiledImage sealed class : System.Object
+WindEngine.Textures.TiledImage sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.ThreadedAccessibilityOutput :: System.Void .ctor(System.Func`1<WindEngine.IAccessibilitySpeechVoice> createVoice)
 WindEngine.ThreadedAccessibilityOutput :: property WindEngine.AccessibilityOutputState State
 WindEngine.ThreadedAccessibilityOutput :: virtual newslot final System.Void Configure(WindEngine.AccessibilitySpeechSettings value)
@@ -4784,9 +4783,9 @@ WindEngine.Transform2D :: static WindEngine.Transform2D get_Identity()
 WindEngine.Transform2D :: static WindEngine.Transform2D get_Zero()
 WindEngine.Transform2D :: static WindEngine.Transform2D op_Multiply(WindEngine.Transform2D left, WindEngine.Transform2D right)
 WindEngine.Transform2D :: static WindEngine.Vector2 op_Multiply(WindEngine.Transform2D matrix, WindEngine.Vector2 vector)
-WindEngine.Transform2D :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.Transform2D :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.Transform2D :: virtual System.Int32 GetHashCode() [IsReadOnly]
-WindEngine.Transform2D :: virtual System.String ToString() [IsReadOnly]
+WindEngine.Transform2D :: virtual System.String ToString() [IsReadOnly] [NullableContext:0100010000]
 WindEngine.Transform2D :: virtual newslot final System.Boolean Equals(WindEngine.Transform2D other) [IsReadOnly]
 WindEngine.Transform2D sealed struct : System.IEquatable`1<WindEngine.Transform2D>, System.ValueType
 WindEngine.UI.Collections.UiDataGridColumn :: System.Comparison`1<System.Int32> get_Compare()
@@ -7368,9 +7367,9 @@ WindEngine.Vector2 :: static WindEngine.Vector2 op_Multiply(System.Single scale,
 WindEngine.Vector2 :: static WindEngine.Vector2 op_Multiply(WindEngine.Vector2 value, System.Single scale)
 WindEngine.Vector2 :: static WindEngine.Vector2 op_Subtraction(WindEngine.Vector2 left, WindEngine.Vector2 right)
 WindEngine.Vector2 :: static WindEngine.Vector2 op_UnaryNegation(WindEngine.Vector2 value)
-WindEngine.Vector2 :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.Vector2 :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.Vector2 :: virtual System.Int32 GetHashCode() [IsReadOnly]
-WindEngine.Vector2 :: virtual System.String ToString() [IsReadOnly]
+WindEngine.Vector2 :: virtual System.String ToString() [IsReadOnly] [NullableContext:0100010000]
 WindEngine.Vector2 :: virtual newslot final System.Boolean Equals(WindEngine.Vector2 other) [IsReadOnly]
 WindEngine.Vector2 sealed struct : System.IEquatable`1<WindEngine.Vector2>, System.ValueType
 WindEngine.Vector3 :: System.Single Dot(WindEngine.Vector3 value) [IsReadOnly]
@@ -7390,13 +7389,13 @@ WindEngine.Vector3 :: static WindEngine.Vector3 op_Multiply(System.Single scale,
 WindEngine.Vector3 :: static WindEngine.Vector3 op_Multiply(WindEngine.Vector3 value, System.Single scale)
 WindEngine.Vector3 :: static WindEngine.Vector3 op_Subtraction(WindEngine.Vector3 left, WindEngine.Vector3 right)
 WindEngine.Vector3 :: static WindEngine.Vector3 op_UnaryNegation(WindEngine.Vector3 value)
-WindEngine.Vector3 :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly]
+WindEngine.Vector3 :: virtual System.Boolean Equals(System.Object obj) [IsReadOnly] [NullableContext:0100020000]
 WindEngine.Vector3 :: virtual System.Int32 GetHashCode() [IsReadOnly]
-WindEngine.Vector3 :: virtual System.String ToString() [IsReadOnly]
+WindEngine.Vector3 :: virtual System.String ToString() [IsReadOnly] [NullableContext:0100010000]
 WindEngine.Vector3 :: virtual newslot final System.Boolean Equals(WindEngine.Vector3 other) [IsReadOnly]
 WindEngine.Vector3 sealed struct : System.IEquatable`1<WindEngine.Vector3>, System.ValueType
-WindEngine.Video.IVideoBackend :: abstract virtual newslot WindEngine.Video.IVideoPlayback Open(WindEngine.Video.VideoClip clip, WindEngine.Graphics.Rendering.IGraphicsDriver graphics, WindEngine.Audio.Devices.IAudioDevice audio)
-WindEngine.Video.IVideoBackend abstract interface
+WindEngine.Video.IVideoBackend :: abstract virtual newslot WindEngine.Video.IVideoPlayback Open(WindEngine.Video.VideoClip clip, WindEngine.Graphics.Rendering.IGraphicsDriver graphics, WindEngine.Audio.Devices.IAudioDevice audio [Nullable:0100020000])
+WindEngine.Video.IVideoBackend abstract interface [NullableContext:0100010000]
 WindEngine.Video.IVideoPlayback :: abstract virtual newslot System.Boolean Advance(System.TimeSpan elapsed)
 WindEngine.Video.IVideoPlayback :: abstract virtual newslot System.Single get_Volume()
 WindEngine.Video.IVideoPlayback :: abstract virtual newslot System.TimeSpan get_Duration()
@@ -7414,9 +7413,9 @@ WindEngine.Video.IVideoPlayback :: property WindEngine.Graphics.Imaging.Image Fr
 WindEngine.Video.IVideoPlayback :: virtual newslot System.Int32 get_Height()
 WindEngine.Video.IVideoPlayback :: virtual newslot System.Int32 get_Width()
 WindEngine.Video.IVideoPlayback :: virtual newslot System.Void SetDisplayArea(WindEngine.Video.VideoDisplayArea area)
-WindEngine.Video.IVideoPlayback abstract interface : System.IDisposable
+WindEngine.Video.IVideoPlayback abstract interface : System.IDisposable [NullableContext:0100020000]
 WindEngine.Video.VideoClip :: System.IO.Stream OpenRead()
-WindEngine.Video.VideoClip sealed class : System.Object
+WindEngine.Video.VideoClip sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Video.VideoClipLoader :: System.Void .ctor()
 WindEngine.Video.VideoClipLoader :: property System.Int32 FormatVersion
 WindEngine.Video.VideoClipLoader :: property System.String Type
@@ -7427,7 +7426,7 @@ WindEngine.Video.VideoClipLoader :: virtual newslot final System.String get_Type
 WindEngine.Video.VideoClipLoader :: virtual newslot final System.Void Unload(WindEngine.Video.VideoClip clip)
 WindEngine.Video.VideoClipLoader :: virtual newslot final WindEngine.Resources.ResourcePayloadUsage get_PayloadUsage()
 WindEngine.Video.VideoClipLoader :: virtual newslot final WindEngine.Video.VideoClip Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
-WindEngine.Video.VideoClipLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Video.VideoClip>
+WindEngine.Video.VideoClipLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Video.VideoClip> [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Video.VideoDisplayArea :: System.Boolean get_IsVisible()
 WindEngine.Video.VideoDisplayArea :: System.Double get_Height()
 WindEngine.Video.VideoDisplayArea :: System.Double get_Width()
@@ -7488,10 +7487,10 @@ WindEngine.Video.VideoPlayer :: property System.TimeSpan Position
 WindEngine.Video.VideoPlayer :: property WindEngine.Graphics.Imaging.Image Frame
 WindEngine.Video.VideoPlayer :: property WindEngine.Video.VideoPlaybackState State
 WindEngine.Video.VideoPlayer :: virtual newslot final System.Void Dispose()
-WindEngine.Video.VideoPlayer sealed class : System.IDisposable, System.Object
-WindEngine.Video.VideoService :: System.Void set_Backend(WindEngine.Video.IVideoBackend value)
-WindEngine.Video.VideoService :: WindEngine.Video.IVideoBackend get_Backend()
-WindEngine.Video.VideoService :: WindEngine.Video.VideoPlayer Open(WindEngine.Resources.ResourceRef`1<WindEngine.Video.VideoClip> resource, optional WindEngine.Video.IVideoBackend backend = null)
-WindEngine.Video.VideoService :: property WindEngine.Video.IVideoBackend Backend
-WindEngine.Video.VideoService sealed class : System.Object
+WindEngine.Video.VideoPlayer sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.Video.VideoService :: System.Void set_Backend(WindEngine.Video.IVideoBackend value) [NullableContext:0100020000]
+WindEngine.Video.VideoService :: WindEngine.Video.IVideoBackend get_Backend() [NullableContext:0100020000]
+WindEngine.Video.VideoService :: WindEngine.Video.VideoPlayer Open(WindEngine.Resources.ResourceRef`1<WindEngine.Video.VideoClip> resource, optional WindEngine.Video.IVideoBackend backend = null [Nullable:0100020000])
+WindEngine.Video.VideoService :: property WindEngine.Video.IVideoBackend Backend [Nullable:0100020000]
+WindEngine.Video.VideoService sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 [lib/net10.0, lib/net8.0] forward System.Runtime.CompilerServices.IsExternalInit -> System.Runtime

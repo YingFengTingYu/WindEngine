@@ -131,9 +131,12 @@ namespace WindEngine.Platforms.iOS.Legacy
                     this.input.SetGravityActive(true);
 
                 var resourceDirectory = ManagedHost.Bundle;
-                Application = AppHostServices.Create(createApp, new(backend.Driver, input, registry, _ => { },
-                    textInput, audio, musicDecoders, loop)
+                Application = AppHostServices.Create(createApp, new(backend.Driver, input, registry, _ => { })
                 {
+                    TextInput = textInput,
+                    Audio = audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = loop,
                     OpenMicrophoneAsync = LegacyMicrophone.OpenAsync,
                     SystemLanguageProvider = static () => ObjC.Text(NSArray.FirstObject(NSLocale.PreferredLanguages())) ?? "en",
                     Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput),

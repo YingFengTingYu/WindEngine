@@ -81,8 +81,12 @@ namespace WindEngine.Platforms.macOS
                 TextInputHandler.AttachView(graphicsBackend.View);
                 graphicsBackend.View.CursorRefreshRequested = () => runtime?.Cursor.Refresh();
                 var resourceDirectory = NSBundle.MainBundle.ResourcePath;
-                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop)
+                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor)
                 {
+                    TextInput = TextInputHandler,
+                    Audio = audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = loop,
                     OpenMicrophoneAsync = AppleMicrophone.OpenAsync,
                     SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(),
                     Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput),

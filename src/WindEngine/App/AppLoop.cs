@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.App
 {
     /// <summary>A host wake failed after work was queued. A posted action can still run. Do not repost it.</summary>
@@ -17,7 +18,7 @@ namespace WindEngine.App
         private readonly Queue<WorkItem> pending = new();
         private readonly CancellationTokenSource lifetime = new();
         private readonly CancellationToken lifetimeToken;
-        private Action wake;
+        private Action? wake;
         private bool wakePending;
         private bool pumping;
         private bool inCallback;
@@ -52,7 +53,7 @@ namespace WindEngine.App
         /// <param name="wake">Schedules a future host pump. Must be thread-safe, nonblocking,
         /// and must not execute the pump inline. Serialized with shutdown.</param>
         /// <param name="maxCallbacksPerPump">Maximum number of queued callbacks to run in one pump.</param>
-        public AppLoop(Action wake = null, int maxCallbacksPerPump = 256)
+        public AppLoop(Action? wake = null, int maxCallbacksPerPump = 256)
         {
             BclCompat.ThrowIfLessThan(maxCallbacksPerPump, 1);
             this.wake = wake;
@@ -80,7 +81,7 @@ namespace WindEngine.App
         }
 
         /// <summary>Changes the platform wake hook without changing the loop's owner thread.</summary>
-        public void SetWakeCallback(Action callback)
+        public void SetWakeCallback(Action? callback)
         {
             VerifyAccess();
             lock (wakeGate)

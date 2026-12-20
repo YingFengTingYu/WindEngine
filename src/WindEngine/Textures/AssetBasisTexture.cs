@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Textures.Basis;
 using WindEngine.Textures.Formats;
 using WindEngine.Textures.Layout;

@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Graphics.Imaging;
 
 namespace WindEngine.Graphics.Rendering
@@ -81,7 +82,7 @@ namespace WindEngine.Graphics.Rendering
             return true;
         }
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
             return obj is RenderTargetBinding other && Equals(other);
         }

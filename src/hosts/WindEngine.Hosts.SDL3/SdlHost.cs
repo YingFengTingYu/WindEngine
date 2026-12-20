@@ -241,8 +241,12 @@ namespace WindEngine.Hosts.SDL3
                 }
 
                 var files = new SdlFileDialogs(this, () => runtime);
-                runtime = AppHostServices.Create(createApp, new(graphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop)
+                runtime = AppHostServices.Create(createApp, new(graphicsDriver, inputSource, Registry, SetCursor)
                 {
+                    TextInput = TextInputHandler,
+                    Audio = audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = loop,
                     OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()),
                     SystemLanguageProvider = GetSystemLanguage,
                     Speech = CreateSpeech(),

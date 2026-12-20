@@ -134,8 +134,12 @@ namespace WindEngine.Platforms.Uwp
                     audio.SetActive(visible && !suspended);
                 }
 
-                runtime = AppHostServices.Create(createApp, new(renderer.Driver, input, Registry, SetCursor, input, audio, musicDecoders, loop)
+                runtime = AppHostServices.Create(createApp, new(renderer.Driver, input, Registry, SetCursor)
                 {
+                    TextInput = input,
+                    Audio = audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = loop,
                     OpenMicrophoneAsync = UwpMicrophone.OpenAsync,
                     SystemLanguageProvider = static () => global::Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault(),
                     Storage = storage,

@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Audio.Decoding;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Mixing;
@@ -20,7 +21,7 @@ public sealed class AudioService : IDisposable
     internal IAudioDevice Device { get; }
     internal bool Active => active;
 
-    public AudioService(IAudioDevice device, MusicDecoderRegistry decoders = null, int voiceLimit = DefaultVoiceLimit)
+    public AudioService(IAudioDevice device, MusicDecoderRegistry? decoders = null, int voiceLimit = DefaultVoiceLimit)
     {
         BclCompat.ThrowIfNull(device);
         BclCompat.ThrowIfNegativeOrZero(voiceLimit);

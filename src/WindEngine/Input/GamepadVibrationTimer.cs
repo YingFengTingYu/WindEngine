@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System;
 using System.Threading;
 
@@ -15,7 +16,7 @@ namespace WindEngine.Input
         private long started;
         private TimeSpan length;
 
-        public GamepadVibrationTimer(Func<int, float, float, bool> setMotors, TimeProvider clock = null)
+        public GamepadVibrationTimer(Func<int, float, float, bool> setMotors, TimeProvider? clock = null)
         {
             this.setMotors = setMotors ?? throw new ArgumentNullException(nameof(setMotors));
             this.clock = clock ?? TimeProvider.System;

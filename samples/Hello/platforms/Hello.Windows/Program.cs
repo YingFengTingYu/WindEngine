@@ -13,7 +13,11 @@ int frames = args.Length > 1 ? int.Parse(args[1]) : 0;
 bool verticalSync = args.Length < 3 || bool.Parse(args[2]);
 int frameRate = args.Length < 4 ? 60 : int.Parse(args[3]);
 string storage = Path.Combine(WindowsHost.GetGameDataRoot("WindEngine"), "Hello");
-using WindowsHost host = new(new WindowOptions(WindEngine.Generated.AppInfo.Title, storage, Backend: backend, FramePacing: new(frameRate, 15, verticalSync)));
+using WindowsHost host = new(new WindowOptions(WindEngine.Generated.AppInfo.Title, storage)
+{
+    Backend = backend,
+    FramePacing = new(frameRate, 15, verticalSync)
+});
 host.Run(services => new HelloApp(services, host.GraphicsBackendName, frames));
 Console.WriteLine($"PASS {host.GraphicsBackendName}: application exited and returned ownership to host.");
 sealed class HelloApp : Application

@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.App;
 using WindEngine.Display;
 using WindEngine.UI.Core;
@@ -44,10 +45,10 @@ public sealed class InputDispatcher : IDisposable
         }
     }
 
-    public event Action<InputGamePadFrame> GamepadsPolled;
-    public event Action<InputEvent> EventReceived;
+    public event Action<InputGamePadFrame>? GamepadsPolled;
+    public event Action<InputEvent>? EventReceived;
 
-    public InputDispatcher(IInputSource source, UiManager ui, AppLoop loop = null, TimeProvider clock = null)
+    public InputDispatcher(IInputSource source, UiManager ui, AppLoop? loop = null, TimeProvider? clock = null)
     {
         loop?.VerifyAccess();
         this.source = source ?? throw new ArgumentNullException(nameof(source));

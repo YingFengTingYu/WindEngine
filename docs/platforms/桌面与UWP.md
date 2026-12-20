@@ -24,7 +24,7 @@ using WindEngine.Platforms.Windows;
 
 var storage = WindowsHost.GetGameDataRoot("Game");
 using var host = new WindowsHost(
-    new WindowOptions("Game", storage, 960, 540, Backend: GraphicsBackend.Direct3D11));
+    new WindowOptions("Game", storage) { Width = 960, Height = 540, Backend = GraphicsBackend.Direct3D11 });
 host.Run(services => new GameApp(services));
 ```
 

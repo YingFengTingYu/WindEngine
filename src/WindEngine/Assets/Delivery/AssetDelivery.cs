@@ -152,12 +152,14 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
 
     private bool HasInstalledBundle(string file, AssetBundleInfo bundle, CancellationToken token)
     {
-        // Published archive entries are immutable. Loose files and the writable download
-        // cache may change in place, even with unchanged size and timestamps.
+        // A snapshot pins offsets, but other writers can still change the file in place.
         using Stream? local = TryOpen(install, file);
-        if (install is not ContentArchive archive || local == null)
-            return MatchesBundle(local, bundle, token);
-        return archive.VerifyEntry(file, bundle.Hash, bundle.Length, () => MatchesBundle(local, bundle, token));
+        if (local == null) return false;
+        if (install is ContentArchive archive && archive.Entry(file).Hash != bundle.Hash) return false;
+        if (MatchesBundle(local, bundle, token)) return true;
+        if (http == null && install is ContentArchive)
+            throw new InvalidDataException($"Installed bundle checksum failed: {file}");
+        return false;
     }
 
     private static bool MatchesBundle(Stream? input, AssetBundleInfo expected, CancellationToken token)

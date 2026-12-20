@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Audio.Decoding;
 
 namespace WindEngine.Audio.Playback;

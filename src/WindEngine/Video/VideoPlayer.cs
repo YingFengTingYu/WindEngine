@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Graphics.Imaging;
 using WindEngine.Resources;
 
@@ -17,13 +18,13 @@ public sealed class VideoPlayer : IDisposable
     }
 
     /// <summary>Borrowed from the backend. The player owns its lifetime.</summary>
-    public Image Frame => playback?.Frame;
+    public Image? Frame => playback?.Frame;
     public int Width => playback?.Width ?? 0;
     public int Height => playback?.Height ?? 0;
     public TimeSpan Duration => playback?.Duration ?? TimeSpan.Zero;
     public TimeSpan Position => playback?.Position ?? TimeSpan.Zero;
     public VideoPlaybackState State { get; private set; } = VideoPlaybackState.Ready;
-    public Exception Error { get; private set; }
+    public Exception? Error { get; private set; }
     public bool IsLooping
     {
         get => isLooping;

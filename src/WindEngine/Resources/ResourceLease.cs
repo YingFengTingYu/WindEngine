@@ -1,8 +1,9 @@
+#nullable enable annotations
 namespace WindEngine.Resources;
 
 public sealed class ResourceLease<T> : IDisposable where T : class
 {
-    private ResourceRef<T> reference;
+    private ResourceRef<T>? reference;
     internal ResourceLease(ResourceRef<T> reference) => this.reference = reference;
     public T Value => (this.reference ?? throw new ObjectDisposedException(nameof(ResourceLease<T>))).Value;
 

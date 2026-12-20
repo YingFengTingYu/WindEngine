@@ -20,17 +20,6 @@ namespace WindEngine.App
         IRegistry Registry,
         Action<CursorRequest> SetCursor)
     {
-        /// <summary>Optional services can also be supplied through the initializer.</summary>
-        public AppHostServices(IGraphicsDriver Graphics, IInputSource Input, IRegistry Registry, Action<CursorRequest> SetCursor,
-            ITextInputHandler? TextInput = null, IAudioDevice? Audio = null, MusicDecoderRegistry? MusicDecoders = null,
-            AppLoop? Loop = null) : this(Graphics, Input, Registry, SetCursor)
-        {
-            this.TextInput = TextInput;
-            this.Audio = Audio;
-            this.MusicDecoders = MusicDecoders;
-            this.Loop = Loop;
-        }
-
         public ITextInputHandler? TextInput { get; init; }
         public IAudioDevice? Audio { get; init; }
         public MusicDecoderRegistry? MusicDecoders { get; init; }

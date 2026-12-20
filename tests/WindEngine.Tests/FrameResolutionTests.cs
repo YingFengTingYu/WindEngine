@@ -29,7 +29,7 @@ internal static class FrameResolutionTests
         using var driver = TestGraphics.Create(new TestHost());
         var input = new TouchSource();
         var ime = new TextInputProbe();
-        using var app = new ResolutionApp(new(driver, input, new TestRegistry(), _ => { }, ime));
+        using var app = new ResolutionApp(new(driver, input, new TestRegistry(), _ => { }) { TextInput = ime });
         app.Resize(32, 32, 16, 12, new UiThickness(4, 6, 2, 4));
         app.Initialize();
         var safeArea = app.SafeAreaBounds;
@@ -99,7 +99,7 @@ internal static class FrameResolutionTests
     {
         using var driver = TestGraphics.Create(new TestHost());
         var source = new TouchSource();
-        using var app = new ResolutionApp(new(driver, source, new TestRegistry(), _ => { }, null));
+        using var app = new ResolutionApp(new(driver, source, new TestRegistry(), _ => { }));
         app.Resize(32, 32, 16, 12);
         app.Initialize();
         var initial = app.Viewport;

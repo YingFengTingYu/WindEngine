@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Resources
 {
     public readonly record struct ResourceId

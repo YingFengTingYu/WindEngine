@@ -147,8 +147,12 @@ public sealed unsafe partial class OpenBSDHost(OpenBSDWindowOptions options = nu
         using var audio = options.EnableAudio ? SndioPlayback.TryCreate() : null;
         using var notifications = new OpenBSDNotifications(options.Title);
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
-            registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+            registry, windowAppearance.SetCursor)
         {
+            TextInput = textInput,
+            Audio = audio,
+            MusicDecoders = options.MusicDecoders,
+            Loop = ownerLoop,
             Storage = storage,
             Interaction = OpenBSDDesktop.Create(ownerLoop),
             Notifications = notifications.Api,

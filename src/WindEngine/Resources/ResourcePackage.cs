@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System.Collections.ObjectModel;
 
 namespace WindEngine.Resources
@@ -13,8 +14,8 @@ namespace WindEngine.Resources
         public IReadOnlyList<string> Dependencies { get; }
         public IReadOnlyDictionary<string, string> Properties { get; }
 
-        public ResourceDescriptor(ResourceId id, string type, int formatVersion, string group, string path, IReadOnlyDictionary<string, string> properties = null,
-            string bundle = null, IReadOnlyList<string> dependencies = null)
+        public ResourceDescriptor(ResourceId id, string type, int formatVersion, string group, string path, IReadOnlyDictionary<string, string>? properties = null,
+            string? bundle = null, IReadOnlyList<string>? dependencies = null)
         {
             if (string.IsNullOrWhiteSpace(id.Package) || string.IsNullOrWhiteSpace(id.Name))
             {

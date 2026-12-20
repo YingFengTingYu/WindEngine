@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Audio.Devices;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -22,13 +23,13 @@ public enum VideoPlaybackState
 /// <summary>The engine owns scheduling. Backends receive one Advance call per presentation tick.</summary>
 public interface IVideoBackend
 {
-    IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice audio);
+    IVideoPlayback Open(VideoClip clip, IGraphicsDriver graphics, IAudioDevice? audio);
 }
 
 public interface IVideoPlayback : IDisposable
 {
     /// <summary>Borrowed until the next advance, seek or disposal. May be null before the first picture.</summary>
-    Image Frame { get; }
+    Image? Frame { get; }
     int Width => Frame?.Width ?? 0;
     int Height => Frame?.Height ?? 0;
     TimeSpan Duration { get; }

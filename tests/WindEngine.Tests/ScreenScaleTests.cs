@@ -170,7 +170,7 @@ internal static class ScreenScaleTests
     }
 
     private static ScaleApp CreateApp(IGraphicsDriver driver) =>
-        new(new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }, null));
+        new(new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }));
 
     private sealed class ScaleApp(AppHostServices services) : Application(services)
     {

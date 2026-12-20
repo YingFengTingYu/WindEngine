@@ -1,0 +1,24 @@
+<Project>
+    <!-- A direct dependency can override an exact transitive constraint with NU1608.
+         Check the compile assets actually selected for this target framework. -->
+    <Target Name="WindCheckFriendVersions" AfterTargets="ResolvePackageAssets"
+            Condition="'@(ResolvedCompileFileDefinitions)' != ''">
+        <ReadLinesFromFile File="$(MSBuildThisFileDirectory)friends.tsv">
+            <Output TaskParameter="Lines" ItemName="_WindResolvedFriendPair" />
+        </ReadLinesFromFile>
+        <ItemGroup>
+            <_WindResolvedCore Include="@(ResolvedCompileFileDefinitions)" Condition="'%(ResolvedCompileFileDefinitions.NuGetPackageId)' == 'WindEngine'" />
+            <_WindResolvedMod Include="@(ResolvedCompileFileDefinitions)" Condition="'%(ResolvedCompileFileDefinitions.NuGetPackageId)' == 'WindEngine.Mod'" />
+            <_WindResolvedModule Include="@(ResolvedCompileFileDefinitions)" Condition="$([System.String]::Copy('%(ResolvedCompileFileDefinitions.NuGetPackageId)').StartsWith('WindEngine.'))" />
+        </ItemGroup>
+        <PropertyGroup>
+            <_WindResolvedFriends>;@(_WindResolvedFriendPair);</_WindResolvedFriends>
+            <_WindCoreVersion>@(_WindResolvedCore->'%(NuGetPackageVersion)')</_WindCoreVersion>
+            <_WindModVersion>@(_WindResolvedMod->'%(NuGetPackageVersion)')</_WindModVersion>
+        </PropertyGroup>
+        <Error Code="WIND001" Condition="'$(_WindCoreVersion)' != '' and '%(_WindResolvedModule.NuGetPackageVersion)' != '$(_WindCoreVersion)' and $(_WindResolvedFriends.Contains(';WindEngine&#x9;%(_WindResolvedModule.NuGetPackageId);'))"
+               Text="%(_WindResolvedModule.NuGetPackageId) %(_WindResolvedModule.NuGetPackageVersion) requires the same version of WindEngine. Resolved $(_WindCoreVersion)." />
+        <Error Code="WIND001" Condition="'$(_WindModVersion)' != '' and '%(_WindResolvedModule.NuGetPackageVersion)' != '$(_WindModVersion)' and $(_WindResolvedFriends.Contains(';WindEngine.Mod&#x9;%(_WindResolvedModule.NuGetPackageId);'))"
+               Text="%(_WindResolvedModule.NuGetPackageId) %(_WindResolvedModule.NuGetPackageVersion) requires the same version of WindEngine.Mod. Resolved $(_WindModVersion)." />
+    </Target>
+</Project>

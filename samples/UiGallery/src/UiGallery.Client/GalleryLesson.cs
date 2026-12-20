@@ -88,8 +88,12 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             using WindEngine.Graphics.Rendering;
             using WindEngine.Platforms.Windows;
 
-            var options = new WindowOptions("Beacon", WindowsHost.GetGameDataRoot("Beacon"), 960, 540,
-                Backend: GraphicsBackend.Direct3D11);
+            var options = new WindowOptions("Beacon", WindowsHost.GetGameDataRoot("Beacon"))
+            {
+                Width = 960,
+                Height = 540,
+                Backend = GraphicsBackend.Direct3D11
+            };
             using var host = new WindowsHost(options);
             host.Run(services => new FirstGame(services));
             """));

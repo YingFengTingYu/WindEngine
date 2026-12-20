@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Assets.Catalog;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
@@ -15,13 +16,11 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     private readonly FileStream source;
     private readonly Dictionary<string, ContentEntry> entries;
     private readonly SystemLock gate = new();
-    // Publish appends and never rewrites a committed range. A reopened archive has its own cache.
-    private readonly HashSet<string> verified = new(StringComparer.Ordinal);
     private int references = 1;
     private bool closed;
     public IEnumerable<string> Names => entries.Keys;
 
-    public ContentArchive(string path) : this(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { }
+    public ContentArchive(string path) : this(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1)) { }
 
     internal ContentArchive(FileStream ownedStream)
     {
@@ -31,17 +30,6 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
     }
 
     internal ContentEntry Entry(string name) => entries[name];
-
-    internal bool VerifyEntry(string name, string hash, long length, Func<bool> verify)
-    {
-        if (!entries.TryGetValue(name, out var entry) || entry.Hash != hash || entry.Length != length)
-            return false;
-        lock (gate)
-            if (verified.Contains(name)) return true;
-        if (!verify()) return false;
-        lock (gate) verified.Add(name);
-        return true;
-    }
 
     public Stream OpenRead(string name)
     {
@@ -96,7 +84,11 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         {
             LooseAssetStorage.ValidateName(name);
             AssetMetadata.ValidateHash(expected);
-            if (previous.TryGetValue(name, out var old) && old.Hash == expected) { updated.Add(name, old); continue; }
+            if (previous.TryGetValue(name, out var old) && old.Hash == expected && MatchesStoredBytes(output, old, buffer))
+            {
+                updated.Add(name, old);
+                continue;
+            }
             using var input = incoming.OpenRead(name);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             long offset = output.Position;
@@ -122,6 +114,26 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         output.Flush(flushToDisk: true);
         output.Write(footer);
         output.Flush(flushToDisk: true);
+    }
+
+    // The directory checksum covers metadata only. Verify the payload before reusing its offset.
+    private static bool MatchesStoredBytes(FileStream output, ContentEntry entry, byte[] buffer)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        output.Position = entry.Offset;
+        try
+        {
+            long remaining = entry.Length;
+            while (remaining > 0)
+            {
+                int n = output.Read(buffer, 0, (int)Math.Min(remaining, buffer.Length));
+                if (n == 0) return false;
+                hash.AppendData(buffer, 0, n);
+                remaining -= n;
+            }
+            return AssetMetadata.FormatHash(hash.GetHashAndReset()) == entry.Hash;
+        }
+        finally { output.Position = output.Length; }
     }
 
     private static Dictionary<string, ContentEntry> ReadDirectory(FileStream stream, bool allowUncommitted = false)
@@ -154,7 +166,7 @@ public sealed class ContentArchive : IAssetStorage, IDisposable
         throw new InvalidDataException("No committed content directory.");
     }
 
-    private static Dictionary<string, ContentEntry> TryReadDirectory(FileStream stream, long footerOffset)
+    private static Dictionary<string, ContentEntry>? TryReadDirectory(FileStream stream, long footerOffset)
     {
         if (footerOffset < Header.Length) return null;
         Span<byte> footer = stackalloc byte[FooterSize];

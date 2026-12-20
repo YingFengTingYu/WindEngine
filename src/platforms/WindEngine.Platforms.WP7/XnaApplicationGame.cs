@@ -30,8 +30,10 @@ namespace WindEngine.Platforms.WP7
             audio = new XnaAudioDevice();
             keyboard = new PhoneTextInput((PhoneInput)Input);
             interaction = new PhoneInteraction();
-            var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { }, keyboard, audio)
+            var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { })
             {
+                TextInput = keyboard,
+                Audio = audio,
                 OpenResourceFile = PhoneAssetStorage.OpenTitle,
                 ResourceFilesWorkerSafe = true,
                 InstalledAssets = Assets = new PhoneAssetStorage(),

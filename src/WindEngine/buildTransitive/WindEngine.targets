@@ -3,4 +3,5 @@
         <None Include="$(MSBuildThisFileDirectory)../assets/*" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="false" />
     </ItemGroup>
     <Import Project="AssetFiles.targets" Condition="'$(WindEngineAssetFilesImported)' != 'true'" />
+    <Import Project="FriendVersions.targets" />
 </Project>

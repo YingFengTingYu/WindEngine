@@ -73,7 +73,7 @@ if (args.Contains("--headless"))
 GraphicsBackend backend = Enum.Parse<GraphicsBackend>(Value("--backend", "Direct3D11"), true);
 int frames = int.Parse(Value("--frames", "0"));
 string storage = Path.Combine(WindowsHost.GetGameDataRoot("WindEngine"), "CocosParticle");
-using WindowsHost host = new(new WindowOptions("WindEngine · Cocos particles", storage, Backend: backend, EnableAudio: false));
+using WindowsHost host = new(new WindowOptions("WindEngine · Cocos particles", storage) { Backend = backend, EnableAudio = false });
 host.Run(services => new ParticleApp(services, catalog, frames));
 Console.WriteLine($"PASS {host.GraphicsBackendName}: original particle demo exited.");
 

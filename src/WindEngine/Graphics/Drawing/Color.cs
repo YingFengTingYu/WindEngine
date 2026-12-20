@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System;
 using System.Threading;
 
@@ -129,7 +130,7 @@ namespace WindEngine.Graphics.Drawing
             return this.Red == other.Red && this.Green == other.Green && this.Blue == other.Blue && this.Alpha == other.Alpha;
         }
 
-        public override readonly bool Equals(object obj)
+        public override readonly bool Equals(object? obj)
         {
             return obj is Color other && Equals(other);
         }

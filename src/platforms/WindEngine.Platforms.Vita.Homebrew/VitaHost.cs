@@ -123,8 +123,12 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
             backend = (drivers ?? VitaGraphicsDrivers.CreateDefault()).Create(this, Options.GraphicsBackend);
             if (Options.EnableAudio) audio = new VitaAudio(Options.AudioSubmitted);
             Application = AppHostServices.Create(create, new(Graphics, input, registry,
-                request => cursor?.Set(request), textInput, Audio: audio, MusicDecoders: musicDecoders, Loop: loop)
+                request => cursor?.Set(request))
             {
+                TextInput = textInput,
+                Audio = audio,
+                MusicDecoders = musicDecoders,
+                Loop = loop,
                 Storage = storage,
                 Notifications = Options.EnableNotifications ? VitaSystem.OpenNotifications(out ownsNotificationModule) : null,
                 ResourceFilesWorkerSafe = true,

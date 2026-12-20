@@ -171,8 +171,12 @@ namespace WindEngine.Platforms.Windows
                     this.audio = new Win32AudioEngine(lowLatency: Registry.GetBool("audio.lowLatency") ?? false);
                 }
 
-                this.runtime = AppHostServices.Create(createApp, new(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor, TextInputHandler, this.audio, this.musicDecoders, this.loop)
+                this.runtime = AppHostServices.Create(createApp, new(this.graphicsBackend.GraphicsDriver, this.inputSource, Registry, SetCursor)
                 {
+                    TextInput = TextInputHandler,
+                    Audio = this.audio,
+                    MusicDecoders = this.musicDecoders,
+                    Loop = this.loop,
                     OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new Win32Microphone()),
                     SystemLanguageProvider = Win32Native.GetSystemLanguage,
                     Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()),

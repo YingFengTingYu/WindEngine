@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Assets.Catalog;
 using WindEngine.Assets.Storage;
 using System.Buffers.Binary;

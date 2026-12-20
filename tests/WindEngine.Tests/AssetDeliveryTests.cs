@@ -9,6 +9,41 @@ using WindEngine.Build;
 
 internal static class AssetDeliveryTests
 {
+    private static async Task VerifyArchiveRepair(string directory, string name, AssetCatalog catalog)
+    {
+        string path = Path.Combine(directory, "Game.content");
+        var files = new LooseAssetStorage(directory);
+        var hashes = catalog.Bundles.ToDictionary(b => b.Hash + ".bundle", b => b.Hash);
+        hashes.Add(name, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(directory, name)))));
+        ContentArchive.Publish(path, hashes, files);
+        using var archive = new ContentArchive(path);
+        using var snapshot = await AssetDelivery.OpenAsync("sample", name, archive, null, AssetNetworkPolicy.Offline);
+        await snapshot.PrepareAsync(["skin"]);
+        string file = catalog.Bundles.Single(b => b.Name == "skin").Hash + ".bundle";
+        var entry = archive.Entry(file);
+        var modified = File.GetLastWriteTimeUtc(path);
+        using (var writer = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+        {
+            writer.Position = entry.Offset + entry.Length - 1;
+            int value = writer.ReadByte();
+            writer.Position--;
+            writer.WriteByte((byte)(value ^ 1));
+        }
+        File.SetLastWriteTimeUtc(path, modified);
+        try { await snapshot.PrepareAsync(["skin"]); throw new Exception("Accepted corrupt archived bytes on reuse."); }
+        catch (InvalidDataException) { }
+
+        ContentArchive.Publish(path, hashes, files);
+        using var repaired = new ContentArchive(path);
+        if (repaired.Entry(file).Offset == entry.Offset || repaired.Entry(name) != archive.Entry(name))
+            throw new Exception("Repair must replace only the damaged entry.");
+        using var reopened = await AssetDelivery.OpenAsync("sample", name, repaired, null, AssetNetworkPolicy.Offline);
+        await reopened.PrepareAsync(["skin"]);
+        long length = new FileInfo(path).Length;
+        ContentArchive.Publish(path, hashes, files);
+        if (new FileInfo(path).Length != length) throw new Exception("An intact archive grew on republish.");
+    }
+
     internal static async Task Run()
     {
         var root = Directory.CreateTempSubdirectory();
@@ -35,6 +70,7 @@ internal static class AssetDeliveryTests
                 builder.Write(Path.Combine(root.FullName,"game.catalog"));
             }
             var initial = Build(1);
+            await VerifyArchiveRepair(root.FullName, name, initial);
             var boot = initial.Bundles.Single(b => b.Name == "home").Hash + ".bundle";
             int ownerThread = Environment.CurrentManagedThreadId;
             var restricted = new LooseAssetStorage(file =>

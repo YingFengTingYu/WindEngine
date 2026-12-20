@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System;
 using System.Globalization;
 
@@ -6,7 +7,7 @@ namespace WindEngine.Input
     /// <summary>按按钮素材前四格统一逻辑 A/B/X/Y；平台先完成原始协议和握持方向转换。</summary>
     public static class GamepadButtonMapping
     {
-        public static InputGamePadType Classify(string name, int vendor = 0, int product = 0)
+        public static InputGamePadType Classify(string? name, int vendor = 0, int product = 0)
         {
             // 虚拟 Xbox 来源按它实际暴露的布局显示，不猜测背后的实体手柄。
             if (Contains("Xbox") || Contains("XInput"))
@@ -43,7 +44,7 @@ namespace WindEngine.Input
             bool Contains(string value) => name?.Contains(value, StringComparison.OrdinalIgnoreCase) == true;
         }
 
-        public static InputGamePadType ClassifySdl(string name, string guid)
+        public static InputGamePadType ClassifySdl(string? name, string? guid)
         {
             ReadSdlIds(guid, out int vendor, out int product);
             return Classify(name, vendor, product);
@@ -61,7 +62,7 @@ namespace WindEngine.Input
         }
 
         /// <summary>仅识别有依据的 Nintendo 布局；虚拟 Xbox 设备保留其上报布局。</summary>
-        public static bool IsNintendoLayout(string name, int vendor = 0, int product = 0, bool knownNintendoFamily = false)
+        public static bool IsNintendoLayout(string? name, int vendor = 0, int product = 0, bool knownNintendoFamily = false)
         {
             if (!string.IsNullOrEmpty(name) && (name.Contains("Xbox", StringComparison.OrdinalIgnoreCase) || name.Contains("XInput", StringComparison.OrdinalIgnoreCase) || name.Contains("NES Controller", StringComparison.OrdinalIgnoreCase) || name.Contains("HVC Controller", StringComparison.OrdinalIgnoreCase) || name.Contains("N64 Controller", StringComparison.OrdinalIgnoreCase) || name.Contains("GameCube", StringComparison.OrdinalIgnoreCase)))
             {
@@ -81,13 +82,13 @@ namespace WindEngine.Input
             return name.Contains("Nintendo Switch", StringComparison.OrdinalIgnoreCase) || name.Contains("Switch Pro", StringComparison.OrdinalIgnoreCase) || name.Contains("Joy-Con", StringComparison.OrdinalIgnoreCase) || name.Contains("JoyCon", StringComparison.OrdinalIgnoreCase) || name.Equals("Pro Controller", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static bool IsNintendoSdlLayout(string name, string guid)
+        public static bool IsNintendoSdlLayout(string? name, string? guid)
         {
             ReadSdlIds(guid, out int vendor, out int product);
             return IsNintendoLayout(name, vendor, product);
         }
 
-        private static void ReadSdlIds(string guid, out int vendor, out int product)
+        private static void ReadSdlIds(string? guid, out int vendor, out int product)
         {
             vendor = 0;
             product = 0;
@@ -99,7 +100,7 @@ namespace WindEngine.Input
         }
 
         // 0 为完整/未知手柄，1 为左单只，2 为右单只；组合名称不能误判成单只。
-        public static int GetJoyConSide(string name, int vendor = 0, int product = 0)
+        public static int GetJoyConSide(string? name, int vendor = 0, int product = 0)
         {
             if (!IsNintendoLayout(name, vendor, product))
             {

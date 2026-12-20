@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Assets.Catalog;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;

@@ -194,8 +194,12 @@ namespace WindEngine.Hosts.SDL2
                 }
 
                 var files = new SdlFileDialogs(() => runtime, () => NativeVideoWindowHandle, Options.StorageDirectory);
-                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, TextInputHandler, audio, musicDecoders, loop)
+                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor)
                 {
+                    TextInput = TextInputHandler,
+                    Audio = audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = loop,
                     OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()),
                     SystemLanguageProvider = GetSystemLanguage,
                     Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),

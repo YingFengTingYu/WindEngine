@@ -22,6 +22,8 @@ $packages = @(Get-ChildItem -LiteralPath $Feed -File -Filter 'WindEngine.*.nupkg
 if (!$packages.Count) { throw "No WindEngine packages in $Feed." }
 $hosts = 'WindEngine.Hosts.SDL2', 'WindEngine.Hosts.SDL3', 'WindEngine.Platforms.Linux'
 $revision = $ExpectedCommit
+$friendFile = "$PSScriptRoot/../tests/PackageContracts/api/friends.tsv"
+$friends = Import-Csv -LiteralPath $friendFile -Delimiter "`t" -Header Owner, Friend
 $dependencies = 0
 $selectors = 0
 foreach ($file in $packages) {
@@ -48,6 +50,17 @@ foreach ($file in $packages) {
         if (!$metadata.repository.url -or !$metadata.repository.commit) { throw "$id lacks repository metadata." }
         if (!$revision) { $revision = $metadata.repository.commit }
         if ($revision -ne $metadata.repository.commit) { throw "$id was built from a different revision." }
+        # An assembly that can use another package's internals must pin that package in every TFM.
+        foreach ($pair in $friends | Where-Object Friend -EQ $id) {
+            $groups = @($xml.SelectNodes("//*[local-name()='dependencies']/*[local-name()='group']"))
+            if (!$groups.Count) { throw "$id has no dependency groups." }
+            foreach ($group in $groups) {
+                $owner = @($group.dependency | Where-Object id -EQ $pair.Owner)
+                if ($owner.Count -ne 1 -or $owner[0].version -cne "[$Version]") {
+                    throw "$id must reference $($pair.Owner) [$Version] on $($group.targetFramework)."
+                }
+            }
+        }
         # NuGet writes a version per framework dependency group.
         foreach ($dep in $xml.SelectNodes("//*[local-name()='dependency']")) {
             if ($dep.id -notmatch '^WindEngine($|\.)') { continue }

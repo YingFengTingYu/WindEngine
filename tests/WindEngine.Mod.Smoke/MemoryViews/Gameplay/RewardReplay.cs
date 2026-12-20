@@ -22,7 +22,7 @@ internal static class RewardReplay
         const string guest = "RewardGuest.dll";
         var host = new HeadlessHost();
         var driver = TestGraphics.Create(host);
-        using var game = new RewardGame(new AppHostServices(driver, host, host, _ => { }, null), test);
+        using var game = new RewardGame(new AppHostServices(driver, host, host, _ => { }), test);
         game.Initialize();
         var backend = new DotNetModBackend().WithPackageFileSystem();
         using var slot = new ModSession(typeof(RewardGame).Assembly);

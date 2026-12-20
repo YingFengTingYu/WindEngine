@@ -75,8 +75,12 @@ namespace WindEngine.Platforms.OpenHarmony
 
                 TextInputHandler = new(this);
                 var resourceDirectory = options.ResourceDirectory;
-                Application = AppHostServices.Create(createApp, new(this.backend.GraphicsDriver, this.input, registry, this.setCursor, TextInputHandler, this.audio, musicDecoders, this.loop)
+                Application = AppHostServices.Create(createApp, new(this.backend.GraphicsDriver, this.input, registry, this.setCursor)
                 {
+                    TextInput = TextInputHandler,
+                    Audio = this.audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = this.loop,
                     OpenMicrophoneAsync = options.OpenMicrophoneAsync ?? (static () => Task.FromResult<IMicrophoneCapture>(new HarmonyMicrophone())),
                     SystemLanguageProvider = options.SystemLanguageProvider,
                     Speech = options.Speech,

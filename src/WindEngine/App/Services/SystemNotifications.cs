@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.App.Services;
 
 /// <summary>One local reminder. Payload is opaque application data returned on activation.</summary>
@@ -18,7 +19,7 @@ public sealed class SystemNotifications : IDisposable
 
     public SystemNotifications() => stopped = shutdown.Token;
     public SystemNotifications(NotificationDelivery delivery, Func<Task<bool>> requestPermission,
-        Func<IReadOnlyList<LocalNotification>, Task<bool>> replacePending, Action close = null) : this()
+        Func<IReadOnlyList<LocalNotification>, Task<bool>> replacePending, Action? close = null) : this()
     {
         Delivery = delivery;
         permission = requestPermission ?? throw new ArgumentNullException(nameof(requestPermission));

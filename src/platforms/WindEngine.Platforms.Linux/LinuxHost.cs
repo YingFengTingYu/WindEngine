@@ -169,8 +169,12 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions options = null) 
         using var notifications = LinuxNotifications.Create(options.Title, ((DirectoryUserData)storage.UserData).DirectoryPath);
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
-            registry, windowAppearance.SetCursor, textInput, Audio: audio, MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+            registry, windowAppearance.SetCursor)
         {
+            TextInput = textInput,
+            Audio = audio,
+            MusicDecoders = options.MusicDecoders,
+            Loop = ownerLoop,
             Storage = storage,
             Notifications = notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()

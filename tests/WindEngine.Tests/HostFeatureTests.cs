@@ -48,7 +48,7 @@ internal static class HostFeatureTests
     }
 
     private static HostApp Create(Source input, SpeechPlatform speech, Func<string> systemLanguage = null, CommandRecorder recorder = null) => new(new AppHostServices(
-        new HeadlessGraphicsDriver(new TestHost(), recorder), input, new TestRegistry(), _ => { }, null)
+        new HeadlessGraphicsDriver(new TestHost(), recorder), input, new TestRegistry(), _ => { })
     {
         Speech = speech,
         SystemLanguageProvider = systemLanguage

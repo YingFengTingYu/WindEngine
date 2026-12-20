@@ -102,8 +102,12 @@ namespace WindEngine.Platforms.Switch.Homebrew
                 this.textInput.ShouldOpenOnFocus = () => !this.input.HardwareKeyboardUsed && !this.input.HasTouchContacts;
                 this.input.HardwareTextInput += this.textInput.ReceiveHardwareText;
                 this.input.HardwareKeyRepeat += OnKeyRepeat;
-                Application = AppHostServices.Create(createApp, new(this.backend.Driver, this.input, registry, SetCursor, this.textInput, this.audio, musicDecoders, this.loop)
+                Application = AppHostServices.Create(createApp, new(this.backend.Driver, this.input, registry, SetCursor)
                 {
+                    TextInput = this.textInput,
+                    Audio = this.audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = this.loop,
                     OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new SwitchMicrophone()),
                     SystemLanguageProvider = SwitchNative.GetSystemLanguage,
                     Storage = storage,

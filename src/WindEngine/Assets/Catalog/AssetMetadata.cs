@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System.Buffers.Binary;
 using System.Text;
 using WindEngine.Textures;

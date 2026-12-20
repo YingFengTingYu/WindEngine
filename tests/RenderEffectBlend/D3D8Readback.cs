@@ -15,7 +15,13 @@ internal static class D3D8Readback
         string data = Directory.CreateTempSubdirectory("WindEngine-D3D8-").FullName;
         try
         {
-            var options = new WindowOptions("D3D8 selection", data, 320, 192, Backend: GraphicsBackend.Direct3D8, EnableAudio: false);
+            var options = new WindowOptions("D3D8 selection", data)
+            {
+                Width = 320,
+                Height = 192,
+                Backend = GraphicsBackend.Direct3D8,
+                EnableAudio = false
+            };
             if (x86)
             {
                 using var selected = new WindowsHost(options);

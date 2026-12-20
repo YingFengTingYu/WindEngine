@@ -23,7 +23,7 @@ namespace Hello.Mod.Game
             var host = new HeadlessHost();
             var driver = TestGraphics.Create(host);
             var rules = new ScoreRules(bonus: 3);
-            using var game = new CoinGame(new AppHostServices(driver, host, host, _ => { }, null), rules);
+            using var game = new CoinGame(new AppHostServices(driver, host, host, _ => { }), rules);
             game.Initialize();
 
             var gameplay = typeof(ScoreRules).Assembly;

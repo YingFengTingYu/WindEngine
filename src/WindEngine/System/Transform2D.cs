@@ -1,3 +1,4 @@
+#nullable enable annotations
 using System;
 
 namespace WindEngine
@@ -198,7 +199,7 @@ namespace WindEngine
             return this.M00.Equals(other.M00) && this.M01.Equals(other.M01) && this.M02.Equals(other.M02) && this.M10.Equals(other.M10) && this.M11.Equals(other.M11) && this.M12.Equals(other.M12) && this.M20.Equals(other.M20) && this.M21.Equals(other.M21) && this.M22.Equals(other.M22);
         }
 
-        public override readonly bool Equals(object obj)
+        public override readonly bool Equals(object? obj)
         {
             return obj is Transform2D other && Equals(other);
         }

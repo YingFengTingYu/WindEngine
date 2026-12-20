@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
 
@@ -15,12 +16,12 @@ namespace WindEngine.Graphics.Imaging
     public abstract class Image : IDisposable
     {
         public int Flags { get; set; }
-        public string FilePath { get; set; }
+        public string? FilePath { get; set; }
         public int Width { get; private set; }
         public int Height { get; private set; }
         public int NumRows { get; set; } = 1;
         public int NumCols { get; set; } = 1;
-        public AnimInfo AnimInfo { get; set; }
+        public AnimInfo? AnimInfo { get; set; }
         public float InvScale { get; private set; } = 1;
         public Point Offset { get; set; }
 
@@ -58,7 +59,7 @@ namespace WindEngine.Graphics.Imaging
         public int TextureY => T + (parentImage?.TextureY ?? 0);
         public int TextureWidth => parentImage?.TextureWidth ?? PixelWidth;
         public int TextureHeight => parentImage?.TextureHeight ?? PixelHeight;
-        public Image ParentImage => parentImage;
+        public Image? ParentImage => parentImage;
         internal void ReplaceParent(Image parent)
         {
             parentImage = parent;
@@ -112,13 +113,13 @@ namespace WindEngine.Graphics.Imaging
         internal virtual object ResourceIdentity => this;
 
         /// <summary>Compares backing storage independently of region and logical scale.</summary>
-        public bool SharesStorageWith(Image other)
+        public bool SharesStorageWith(Image? other)
         {
             if (other == null || IsDisposed || other.IsDisposed) return false;
             return ReferenceEquals(GetRenderSource().ResourceIdentity, other.GetRenderSource().ResourceIdentity);
         }
 
-        public bool IsSameRegion(Image other) => SharesStorageWith(other) &&
+        public bool IsSameRegion(Image? other) => SharesStorageWith(other) &&
             TextureX == other.TextureX && TextureY == other.TextureY &&
             PixelWidth == other.PixelWidth && PixelHeight == other.PixelHeight;
 

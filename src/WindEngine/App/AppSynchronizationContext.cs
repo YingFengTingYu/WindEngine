@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.App
 {
     /// <summary>Routes captured async continuations to an application's Core loop.</summary>
@@ -10,7 +11,7 @@ namespace WindEngine.App
             Loop = loop;
         }
 
-        public override void Post(SendOrPostCallback callback, object state)
+        public override void Post(SendOrPostCallback callback, object? state)
         {
             BclCompat.ThrowIfNull(callback);
             // Native shutdown may outlive an external I/O operation. A retired context must
@@ -18,7 +19,7 @@ namespace WindEngine.App
             Loop.TryPost(() => callback(state));
         }
 
-        public override void Send(SendOrPostCallback callback, object state)
+        public override void Send(SendOrPostCallback callback, object? state)
         {
             BclCompat.ThrowIfNull(callback);
             if (!Loop.CheckAccess())

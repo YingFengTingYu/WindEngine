@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Resources
 {
 
@@ -21,7 +22,7 @@ namespace WindEngine.Resources
             Store.CheckActive();
             return Store.Get<T>(id);
         }
-        public bool TryGet<T>(ResourceId id, out ResourceRef<T> reference) where T : class
+        public bool TryGet<T>(ResourceId id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ResourceRef<T>? reference) where T : class
         {
             Store.CheckActive();
             return Store.TryGet(Store.Redirect(id), out reference);
@@ -43,7 +44,7 @@ namespace WindEngine.Resources
         private Func<ResourceId, ResourceId, bool> dependencyAllowed;
         private bool retired, closing;
 
-        private ResourceManager(ResourceManager owner, IDisposable lifetime) :
+        private ResourceManager(ResourceManager owner, IDisposable? lifetime) :
             this(null, false, owner.InstalledAssets, owner.SupportsBackgroundPreparation)
         {
             OwnerLoop = owner.OwnerLoop;
@@ -70,9 +71,9 @@ namespace WindEngine.Resources
         /// An addition with the same name replaces a mount in this view only. Each view has its own
         /// instance cache so a composite asset cannot retain another view's resolved dependencies.
         /// </summary>
-        public ResourceView CreateView(IEnumerable<IResourcePackage> additions = null,
-            IReadOnlyDictionary<ResourceId, ResourceId> overrides = null, IDisposable lifetime = null,
-            Func<ResourceId, ResourceId, bool> allowDependency = null)
+        public ResourceView CreateView(IEnumerable<IResourcePackage>? additions = null,
+            IReadOnlyDictionary<ResourceId, ResourceId>? overrides = null, IDisposable? lifetime = null,
+            Func<ResourceId, ResourceId, bool>? allowDependency = null)
         {
             CheckThread();
             EnsureMutable();

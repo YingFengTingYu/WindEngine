@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.IO;
 using WindEngine.Audio.Devices;
 using System;
@@ -15,12 +16,12 @@ namespace WindEngine.Audio.Decoding
             return data.Length >= 4 && data[..4].SequenceEqual("OggS"u8);
         }
 
-        public static Pcm16SoundBuffer DecodeNative(ReadOnlyMemory<byte> encodedData)
+        public static Pcm16SoundBuffer? DecodeNative(ReadOnlyMemory<byte> encodedData)
         {
             return Decode(encodedData, null);
         }
 
-        public static Pcm16SoundBuffer Decode(ReadOnlyMemory<byte> encodedData, AudioFormat targetFormat)
+        public static Pcm16SoundBuffer? Decode(ReadOnlyMemory<byte> encodedData, AudioFormat targetFormat)
         {
             if (targetFormat.ChannelCount != 2)
             {

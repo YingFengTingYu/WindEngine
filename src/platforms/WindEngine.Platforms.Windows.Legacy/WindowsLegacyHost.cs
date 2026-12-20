@@ -201,8 +201,10 @@ namespace WindEngine.Platforms.Windows.Legacy
                 else
                 {
                     if (enableAudio) audio = new WaveOutAudio();
-                    var services = new AppHostServices(driver, input, new UserDataRegistry(storage.UserData), SetCursor, textInput, audio)
+                    var services = new AppHostServices(driver, input, new UserDataRegistry(storage.UserData), SetCursor)
                     {
+                        TextInput = textInput,
+                        Audio = audio,
                         Storage = storage,
                         Interaction = WindowInteraction.Create(this),
                         SystemLanguageProvider = () => Thread.CurrentThread.CurrentUICulture.Name

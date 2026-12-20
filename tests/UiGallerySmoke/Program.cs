@@ -30,7 +30,7 @@ void Run(int width, int height, IEnumerable<string> lessons)
 {
     using var driver = TestGraphics.Create(new TestHost(width, height));
     var audio = new Output();
-    using var app = new GalleryApp(new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }, Audio: audio),
+    using var app = new GalleryApp(new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }) { Audio = audio },
         frameLimit: int.MaxValue);
     app.Resize(width, height, width, height);
     app.Initialize();

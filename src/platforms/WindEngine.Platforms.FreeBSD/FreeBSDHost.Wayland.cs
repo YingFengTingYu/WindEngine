@@ -30,9 +30,12 @@ public sealed partial class FreeBSDHost
         using var audio = options.EnableAudio ? OssPlayback.TryCreate() : null;
         using var notifications = FreeBSDNotifications.TryCreate(options.Title, window.RequestActivation);
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, nativeInput,
-            registry, window.SetCursor, nativeInput, Audio: audio,
-            MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+            registry, window.SetCursor)
         {
+            TextInput = nativeInput,
+            Audio = audio,
+            MusicDecoders = options.MusicDecoders,
+            Loop = ownerLoop,
             Storage = storage,
             Notifications = notifications?.Notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && OssMicrophone.IsAvailable()

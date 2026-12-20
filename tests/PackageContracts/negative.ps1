@@ -67,4 +67,31 @@ try {
 } catch {
     if ($_.Exception.Message -notlike 'Mixed WindEngine versions on net10.0:*') { throw }
 }
+# Exercise the consumer target even when NuGet's NU1608 warning is suppressed.
+Copy-Item "$repo/build/FriendVersions.targets", "$repo/tests/PackageContracts/api/friends.tsv" -Destination $probe
+Set-Content "$probe/Versions.proj" @'
+<Project>
+  <Import Project="FriendVersions.targets" />
+  <Target Name="ResolvePackageAssets">
+    <ItemGroup>
+      <ResolvedCompileFileDefinitions Include="owner.dll" NuGetPackageId="$(Owner)" NuGetPackageVersion="2.0.0" />
+      <ResolvedCompileFileDefinitions Include="friend.dll" NuGetPackageId="$(Friend)" NuGetPackageVersion="$(Selected)" />
+    </ItemGroup>
+  </Target>
+</Project>
+'@
+foreach ($pair in @(
+    @{Owner='WindEngine'; Friend='WindEngine.Graphics.OpenGL'}
+    @{Owner='WindEngine.Mod'; Friend='WindEngine.Mod.Lua'}
+)) {
+    $arguments = @("$probe/Versions.proj", '-t:ResolvePackageAssets', '-v:q', "-p:Owner=$($pair.Owner)", "-p:Friend=$($pair.Friend)")
+    dotnet msbuild @arguments -p:Selected=2.0.0
+    if ($LASTEXITCODE) { throw "Equal versions rejected for $($pair.Friend)." }
+    $diagnostics = dotnet msbuild @arguments -p:Selected=1.0.0 2>&1 | Out-String
+    if (!$LASTEXITCODE -or !$diagnostics.Contains("WIND001: $($pair.Friend) 1.0.0")) {
+        throw "Expected a specific friend version error. $diagnostics"
+    }
+}
+dotnet msbuild "$probe/Versions.proj" -t:ResolvePackageAssets -v:q -p:Owner=WindEngine -p:Friend=WindEngine.Animation.Spine -p:Selected=1.0.0
+if ($LASTEXITCODE) { throw 'Unrelated versions were rejected.' }
 Write-Output 'PASS deliberate API and restored version mismatches were rejected.'

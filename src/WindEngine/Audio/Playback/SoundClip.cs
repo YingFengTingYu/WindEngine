@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Audio.Decoding;
 using WindEngine.Audio.Mixing;
 
@@ -21,7 +22,7 @@ public sealed class SoundClip : IDisposable
 
     /// <summary>Reserve a channel now, or return null if all are occupied.
     /// Stop and completion return the channel. A replay competes for a new one.</summary>
-    public SoundInstance CreateInstance() => Mixer.Create(this, reserve: true);
+    public SoundInstance? CreateInstance() => Mixer.Create(this, reserve: true);
 
     /// <summary>Prepare without reserving a channel. Play can fail and be retried.</summary>
     public SoundInstance CreateReusableInstance() => Mixer.Create(this, reserve: false);

@@ -83,7 +83,9 @@ namespace WindEngine.Platforms.Web
             bool submitOnEnter);
         string GetCacheDirectory();
         void RestoreCacheFolder(string name, int id);
-        string ReadSetting(string key);
+#nullable enable annotations
+        string? ReadSetting(string key);
+#nullable restore annotations
         void WriteSetting(string key, string value);
     }
 }

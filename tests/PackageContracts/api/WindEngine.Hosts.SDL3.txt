@@ -61,7 +61,6 @@ WindEngine.Hosts.SDL3.SdlWindowOptions :: System.String get_CacheRoot() [Nullabl
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.String get_StorageDirectory()
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.String get_Title()
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void .ctor(System.String Title, System.String StorageDirectory)
-WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void .ctor(System.String Title, System.String StorageDirectory, optional System.Int32 Width = 960, optional System.Int32 Height = 540, optional WindEngine.Graphics.Rendering.GraphicsBackend Backend = 0, optional System.Boolean EnableAudio = True, optional WindEngine.App.FramePacingOptions FramePacing = null [Nullable:0100020000])
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void Deconstruct(out System.String& Title, out System.String& StorageDirectory)
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
 WindEngine.Hosts.SDL3.SdlWindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CacheRoot(System.String value) [NullableContext:0100020000]

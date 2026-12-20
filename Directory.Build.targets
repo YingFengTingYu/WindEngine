@@ -9,6 +9,29 @@
         <None Include="$(WindEngineRoot)LICENSE" Pack="true" PackagePath="/" />
         <None Include="$(WindEngineRoot)build/$(_WindReadme)" Condition="'$(_WindReadme)' != ''" Pack="true" PackagePath="README.md" />
     </ItemGroup>
+    <!-- NuGet otherwise turns project references into minimum versions. Only friends
+         consume implementation details of the owning assembly. -->
+    <Target Name="WindPinFriendVersions" AfterTargets="_GetProjectReferenceVersions"
+            Condition="$(MSBuildProjectName.StartsWith('WindEngine')) and '@(_ProjectReferencesWithVersions)' != ''">
+        <ReadLinesFromFile File="$(WindEngineRoot)tests/PackageContracts/api/friends.tsv">
+            <Output TaskParameter="Lines" ItemName="_WindFriendPair" />
+        </ReadLinesFromFile>
+        <PropertyGroup>
+            <_WindFriends>;@(_WindFriendPair);</_WindFriends>
+        </PropertyGroup>
+        <ItemGroup>
+            <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)">
+                <ProjectVersion Condition="$(_WindFriends.Contains(';%(_ProjectReferencesWithVersions.Filename)&#x9;$(MSBuildProjectName);'))">[%(_ProjectReferencesWithVersions.ProjectVersion)]</ProjectVersion>
+            </_ProjectReferencesWithVersions>
+        </ItemGroup>
+    </Target>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine' or '$(MSBuildProjectName)' == 'WindEngine.Mod'">
+        <None Include="$(WindEngineRoot)tests/PackageContracts/api/friends.tsv" Pack="true" PackagePath="buildTransitive/friends.tsv" />
+        <None Include="$(WindEngineRoot)build/FriendVersions.targets" Pack="true" PackagePath="buildTransitive/FriendVersions.targets"
+              Condition="'$(MSBuildProjectName)' == 'WindEngine'" />
+        <None Include="$(WindEngineRoot)build/FriendVersions.targets" Pack="true" PackagePath="buildTransitive/WindEngine.Mod.targets"
+              Condition="'$(MSBuildProjectName)' == 'WindEngine.Mod'" />
+    </ItemGroup>
     <Import Project="build/Licenses.targets" />
     <Import Project="build/AssetFiles.targets" Condition="'$(WindEngineAssetFilesImported)' != 'true'" />
     <Import Project="src/platforms/WindEngine.Platforms.tvOS/buildTransitive/WindEngine.Platforms.tvOS.targets"

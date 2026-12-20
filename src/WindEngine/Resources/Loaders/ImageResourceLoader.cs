@@ -1,3 +1,4 @@
+#nullable enable annotations
 using StbImageSharp;
 using WindEngine.Assets;
 using WindEngine.Assets.Catalog;
@@ -18,9 +19,9 @@ public sealed class ImageResourceLoader : IResourceLoader<Image>, IResourcePrepa
     private readonly TextureConversionCache cache;
     private readonly ResourcePreparation atlas;
 
-    public ImageResourceLoader(RenderContext render, string cacheDirectory = null) : this(render, cacheDirectory, null) { }
+    public ImageResourceLoader(RenderContext render, string? cacheDirectory = null) : this(render, cacheDirectory, null) { }
 
-    internal ImageResourceLoader(RenderContext render, string cacheDirectory, TextureConversionCache cache)
+    internal ImageResourceLoader(RenderContext render, string? cacheDirectory, TextureConversionCache cache)
     {
         driver = render.GraphicsDriver;
         atlas = new ResourcePreparation(0, null, Load);

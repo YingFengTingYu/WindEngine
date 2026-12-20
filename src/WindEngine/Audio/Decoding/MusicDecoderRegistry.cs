@@ -1,3 +1,4 @@
+#nullable enable annotations
 namespace WindEngine.Audio.Decoding
 {
     public interface IMusicDecoder

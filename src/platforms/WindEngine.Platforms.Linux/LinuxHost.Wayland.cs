@@ -30,9 +30,12 @@ public sealed partial class LinuxHost
         using var notifications = LinuxNotifications.Create(options.Title, ((DirectoryUserData)storage.UserData).DirectoryPath);
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, nativeInput,
-            registry, window.SetCursor, nativeInput, Audio: audio,
-            MusicDecoders: options.MusicDecoders, Loop: ownerLoop)
+            registry, window.SetCursor)
         {
+            TextInput = nativeInput,
+            Audio = audio,
+            MusicDecoders = options.MusicDecoders,
+            Loop = ownerLoop,
             Storage = storage,
             Notifications = notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()

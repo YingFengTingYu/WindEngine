@@ -11,17 +11,6 @@ namespace WindEngine.Platforms.Windows
         public bool EnableAudio { get; init; } = true;
         public FramePacingOptions? FramePacing { get; init; }
 
-        public WindowOptions(string Title, string StorageDirectory, int Width = 960, int Height = 540,
-            GraphicsBackend Backend = GraphicsBackend.Auto, bool EnableAudio = true, FramePacingOptions? FramePacing = null)
-            : this(Title, StorageDirectory)
-        {
-            this.Width = Width;
-            this.Height = Height;
-            this.Backend = Backend;
-            this.EnableAudio = EnableAudio;
-            this.FramePacing = FramePacing;
-        }
-
         public IReadOnlyList<string> NotificationLaunchArguments { get; init; } = [];
         public bool EnableGravity { get; init; }
         public string? StartupDisplayName { get; init; }

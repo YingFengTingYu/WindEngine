@@ -90,8 +90,12 @@ namespace WindEngine.Platforms.tvOS
                 graphicsBackend.View.AddSubview(pointerCursor);
                 UpdateDrawableSize(graphicsBackend.DrawableSize);
                 var resourceDirectory = NSBundle.MainBundle.ResourcePath;
-                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop)
+                runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor)
                 {
+                    TextInput = textInputHandler,
+                    Audio = audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = loop,
                     OpenMicrophoneAsync = OperatingSystem.IsTvOSVersionAtLeast(17) ? AppleMicrophone.OpenAsync : null,
                     SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(),
                     Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput),

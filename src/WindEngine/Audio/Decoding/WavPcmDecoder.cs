@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Audio.Devices;
 using System;
 using System.Buffers.Binary;
@@ -6,12 +7,12 @@ namespace WindEngine.Audio.Decoding
 {
     public static class WavPcmDecoder
     {
-        public static Pcm16SoundBuffer DecodeNative(ReadOnlyMemory<byte> encodedData)
+        public static Pcm16SoundBuffer? DecodeNative(ReadOnlyMemory<byte> encodedData)
         {
             return Decode(encodedData, null);
         }
 
-        public static Pcm16SoundBuffer Decode(ReadOnlyMemory<byte> encodedData, AudioFormat targetFormat)
+        public static Pcm16SoundBuffer? Decode(ReadOnlyMemory<byte> encodedData, AudioFormat targetFormat)
         {
             if (targetFormat.ChannelCount != 2)
             {

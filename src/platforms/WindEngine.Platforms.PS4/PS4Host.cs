@@ -92,9 +92,12 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
             Graphics = new GnmGraphicsDriver(Options.OutputWidth, Options.OutputHeight);
             if (Options.EnableAudio) audio = new PS4AudioDevice(Options.MuteAudio);
             Application = AppHostServices.Create(create, new(Graphics, input, registry,
-                request => cursor?.Set(request), TextInput: input.TextInput,
-                Audio: audio, MusicDecoders: musicDecoders, Loop: loop)
+                request => cursor?.Set(request))
             {
+                TextInput = input.TextInput,
+                Audio = audio,
+                MusicDecoders = musicDecoders,
+                Loop = loop,
                 Storage = storage,
                 OpenResourceFile = OpenAsset,
                 ResourceFilesWorkerSafe = true,

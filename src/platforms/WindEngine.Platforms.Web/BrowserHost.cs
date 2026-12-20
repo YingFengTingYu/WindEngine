@@ -76,8 +76,12 @@ namespace WindEngine.Platforms.Web
                 var previous = new BrowserRegistry(bridge);
                 string cache = bridge.GetCacheDirectory();
                 var storage = new GameStorage(new KeyValueUserData(previous), string.IsNullOrEmpty(cache) ? null : cache, null) { RestoreCacheFolderAsync = RestoreCacheFolderAsync };
-                Application = AppHostServices.Create(createApp, new(this.backend.Driver, this.input, registry ?? previous, SetCursor, this.textInput, this.audio, musicDecoders, this.loop)
+                Application = AppHostServices.Create(createApp, new(this.backend.Driver, this.input, registry ?? previous, SetCursor)
                 {
+                    TextInput = this.textInput,
+                    Audio = this.audio,
+                    MusicDecoders = musicDecoders,
+                    Loop = this.loop,
                     Notifications = bridge.SupportsNotifications()
                         ? new SystemNotifications(NotificationDelivery.WhileRunning, async () => await bridge.RequestNotifications() != 0,
                             items => Task.FromResult(bridge.ReplaceNotifications(NotificationJson.Serialize(items))))

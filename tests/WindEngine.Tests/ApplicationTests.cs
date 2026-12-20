@@ -16,7 +16,7 @@ internal static class ApplicationTests
         using var driver = new HeadlessGraphicsDriver(new TestHost());
         var device = new TestAudioDevice();
         List<string> events = [];
-        using var game = new Probe(new(driver, new EmptyInput(), new TestRegistry(), _ => { }, null, device), events);
+        using var game = new Probe(new(driver, new EmptyInput(), new TestRegistry(), _ => { }) { Audio = device }, events);
         game.Input.GamepadsPolled += _ => events.Add("input");
         var step = game.Frames.Step;
         game.Resize(32, 32, 32, 32);
@@ -52,7 +52,7 @@ internal static class ApplicationTests
         var previous = SynchronizationContext.Current;
         using var driver = new HeadlessGraphicsDriver(new TestHost());
         using var loop = new AppLoop();
-        var host = new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }, Loop: loop);
+        var host = new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { }) { Loop = loop };
         List<string> events = [];
         using var app = new Probe(host, events);
         Throws<InvalidOperationException>(() => new Probe(host, []));
@@ -143,9 +143,10 @@ internal static class ApplicationTests
             using var loop = new AppLoop();
             var input = new PartialInput();
             int closed = 0;
-            var host = new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { },
-                stage == "input" ? input : null, Loop: loop)
+            var host = new AppHostServices(driver, new EmptyInput(), new TestRegistry(), _ => { })
             {
+                TextInput = stage == "input" ? input : null,
+                Loop = loop,
                 Notifications = new(NotificationDelivery.WhileRunning, () => Task.FromResult(true),
                     _ => Task.FromResult(true), () => closed++)
             };

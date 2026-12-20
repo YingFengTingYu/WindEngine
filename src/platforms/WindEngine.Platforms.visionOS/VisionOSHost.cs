@@ -121,9 +121,12 @@ namespace WindEngine.Platforms.visionOS
             Interaction = new LegacyInteraction(loop, storage.CacheDirectory, () => Scene?.Window?.RootViewController);
             registry = new UserDataRegistry(storage.UserData);
             audio = options.EnableAudio ? new LegacyAudioDevice(Diagnostics) : null;
-            Application = AppHostServices.Create(createApp, new(graphics, input, registry, _ => { }, editor,
-                audio, musicDecoders, loop)
+            Application = AppHostServices.Create(createApp, new(graphics, input, registry, _ => { })
             {
+                TextInput = editor,
+                Audio = audio,
+                MusicDecoders = musicDecoders,
+                Loop = loop,
                 Storage = storage,
                 Notifications = Notifications.Create(),
                 OpenMicrophoneAsync = LegacyMicrophone.OpenAsync,

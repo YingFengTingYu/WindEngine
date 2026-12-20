@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.Fonts;
 
 namespace WindEngine.Text;
@@ -42,7 +43,7 @@ internal readonly struct TextFeatureSlice : IEquatable<TextFeatureSlice>
     public bool Equals(TextFeatureSlice other) => start == other.start && length == other.length &&
         (ReferenceEquals(ranges, other.ranges) || Entries.SequenceEqual(other.Entries));
 
-    public override bool Equals(object obj) => obj is TextFeatureSlice other && Equals(other);
+    public override bool Equals(object? obj) => obj is TextFeatureSlice other && Equals(other);
     public override int GetHashCode() => HashCode.Combine(start, length, Entries.Length);
 
     internal bool Includes(string tag)

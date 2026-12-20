@@ -23,7 +23,7 @@ internal static class FrameScenario
         var invalid = new ModPackage(dll, new Dictionary<string, byte[]> { [dll] = [0] });
         var host = new HeadlessHost();
         var driver = TestGraphics.Create(host);
-        using var game = new FrameGame(new AppHostServices(driver, host, host, _ => { }, null));
+        using var game = new FrameGame(new AppHostServices(driver, host, host, _ => { }));
         game.Initialize();
         var backend = new DotNetModBackend();
         using var active = new ModSession(typeof(FrameGame).Assembly) { GameApi = game.ApplyModEvent };

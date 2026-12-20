@@ -143,8 +143,12 @@ namespace WindEngine.Platforms.Android
                     }
 
                     var assetManager = activity.Assets;
-                    runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor, textInputHandler, audio, musicDecoders, loop)
+                    runtime = AppHostServices.Create(createApp, new(graphicsBackend.GraphicsDriver, inputSource, Registry, SetCursor)
                     {
+                        TextInput = textInputHandler,
+                        Audio = audio,
+                        MusicDecoders = musicDecoders,
+                        Loop = loop,
                         OpenMicrophoneAsync = activity.OpenMicrophoneAsync,
                         SystemLanguageProvider = GetSystemLanguage,
                         Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput),

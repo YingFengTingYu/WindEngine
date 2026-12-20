@@ -1,3 +1,4 @@
+#nullable enable annotations
 using WindEngine.IO;
 
 namespace WindEngine.Resources;
@@ -13,14 +14,14 @@ public sealed class ResourcePayload : IDisposable
 
     public ReadOnlyMemory<byte> Bytes { get; internal set; }
 
-    public ResourcePayload(ReadOnlyMemory<byte> bytes, Action release = null)
+    public ResourcePayload(ReadOnlyMemory<byte> bytes, Action? release = null)
     {
         Bytes = bytes;
         this.release = release;
     }
 
     /// <summary>The factory must return a new, readable and seekable stream for each caller.</summary>
-    public static ResourcePayload FromStreamFactory(Func<Stream> openRead, Action release = null)
+    public static ResourcePayload FromStreamFactory(Func<Stream> openRead, Action? release = null)
     {
         BclCompat.ThrowIfNull(openRead);
         return new ResourcePayload(ReadOnlyMemory<byte>.Empty, release) { openStream = openRead };

@@ -251,8 +251,11 @@ public sealed class TizenHost : NUIApplication, IGraphicsDriverHost, IGraphicsBu
             loop = new AppLoop(() => ui.Post(_ => { if (!stopping) view?.RenderOnce(); }, null));
             audio = options.EnableAudio ? TizenAudio.TryOpen() : null;
             var registry = new UserDataRegistry(storage.UserData);
-            app = AppHostServices.Create(createApp, new AppHostServices(driver, input, registry, request => cursor?.Set(request), text, audio, Loop: loop)
+            app = AppHostServices.Create(createApp, new AppHostServices(driver, input, registry, request => cursor?.Set(request))
             {
+                TextInput = text,
+                Audio = audio,
+                Loop = loop,
                 Storage = storage,
                 Interaction = interaction.Create(loop.Lifetime),
                 Notifications = notifications?.Create(loop.Lifetime),

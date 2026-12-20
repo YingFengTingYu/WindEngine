@@ -21,8 +21,7 @@ if (args.Contains("--offline-only"))
             ? throw new InvalidOperationException("Attempted runtime conversion of an offline SDL GPU shader.") : 0);
 }
 var backend = Enum.Parse<GraphicsBackend>(args.FirstOrDefault(a => !a.StartsWith("--")) ?? "Auto", true);
-var options = new WindEngine.Hosts.SDL3.SdlWindowOptions("SDL GPU render test", Path.GetTempPath(), 64, 32,
-    Backend: backend, EnableAudio: false) { DebugGpu = args.Contains("--debug") };
+var options = new WindEngine.Hosts.SDL3.SdlWindowOptions("SDL GPU render test", Path.GetTempPath()) { Width = 64, Height = 32, Backend = backend, EnableAudio = false, DebugGpu = args.Contains("--debug") };
 using var sdl = new WindEngine.Hosts.SDL3.SdlHost(options);
 Console.WriteLine(sdl.GraphicsBackendName);
 sdl.Run(services => new ProbeApp(services, checks));
@@ -41,7 +40,13 @@ if (OperatingSystem.IsLinux() || requestedApi is "OpenGLES" or "SdlCapture")
         WindEngine.Hosts.SDL2.SdlHintPriority.Override) != WindEngine.Hosts.SDL2.SdlBool.True)
         throw new InvalidOperationException("Could not select SDL's dummy capture driver.");
     var api = capture ? GraphicsBackend.OpenGLES : Enum.Parse<GraphicsBackend>(requestedApi);
-    var options = new WindEngine.Hosts.SDL2.SdlWindowOptions("SDL2 render test", Path.GetTempPath(), 64, 32, Backend: api, EnableAudio: false);
+    var options = new WindEngine.Hosts.SDL2.SdlWindowOptions("SDL2 render test", Path.GetTempPath())
+    {
+        Width = 64,
+        Height = 32,
+        Backend = api,
+        EnableAudio = false
+    };
     using var sdl = new WindEngine.Hosts.SDL2.SdlHost(options);
     sdl.Run(services => capture ? new CaptureProbe(services) : new ProbeApp(services, checks));
     return;
@@ -64,7 +69,13 @@ if (requestedApi is "OpenGL" or "Vulkan" || (requestedApi is "Direct3D8" or "Dir
 {
     if (requestedApi == "Direct3D8" && args.Length == 2) checks = LegacyReadback.VerifyDrawing;
     var requested = Enum.Parse<GraphicsBackend>(args[0]);
-    var options = new WindEngine.Platforms.Windows.WindowOptions("Render effect test", Path.GetTempPath(), 64, 32, Backend: requested, EnableAudio: false);
+    var options = new WindEngine.Platforms.Windows.WindowOptions("Render effect test", Path.GetTempPath())
+    {
+        Width = 64,
+        Height = 32,
+        Backend = requested,
+        EnableAudio = false
+    };
     var drivers = requested == GraphicsBackend.OpenGL && args.Contains("--legacy")
         ? new WindEngine.Platforms.Windows.WindowsGraphicsDrivers().Register(requested,
             app => new WindEngine.Platforms.Windows.OpenGLWindowsGraphicsBackend(app, fixedFunction: true))

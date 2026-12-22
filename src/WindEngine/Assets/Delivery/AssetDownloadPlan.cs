@@ -34,7 +34,7 @@ internal sealed record DeliveryItem(AssetDelivery Package, AssetBundleInfo Bundl
 }
 
 /// <summary>Frozen dependency selection with a point-in-time estimate. Keep the source catalogs open until execution ends.</summary>
-public sealed class AssetDownloadPlan
+public sealed partial class AssetDownloadPlan
 {
     private readonly DeliveryItem[] items;
     private readonly object sync = new();

@@ -842,6 +842,7 @@ WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int64 get_PartialBytes()
 WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int64 get_RequiredDiskBytes()
 WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int64 get_TotalBytes()
 WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Threading.Tasks.Task [Nullable:0100010000] ExecuteAsync(optional System.IProgress`1<WindEngine.Assets.Delivery.AssetDownloadProgress> progress = null, optional System.Threading.CancellationToken cancellation = null, optional WindEngine.Assets.Delivery.AssetDownloadOptions options = null) [NullableContext:0100020000]
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Threading.Tasks.Task`1<WindEngine.Resources.ResourceLease`1<T>> LoadAsync<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference, optional System.IProgress`1<WindEngine.Assets.Delivery.ResourceReadyProgress> progress = null [Nullable:0100020000], optional System.Threading.CancellationToken cancellation = null, optional WindEngine.Assets.Delivery.AssetDownloadOptions options = null [Nullable:0100020000], optional WindEngine.Resources.Loading.ResourceLoadPriority priority = 0)
 WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Void Pause()
 WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Void Resume()
 WindEngine.Assets.Delivery.AssetDownloadPlan :: WindEngine.Assets.Delivery.AssetDownloadProgress get_Progress()
@@ -901,6 +902,35 @@ WindEngine.Assets.Delivery.AssetTransferStage :: static const WindEngine.Assets.
 WindEngine.Assets.Delivery.AssetTransferStage :: static const WindEngine.Assets.Delivery.AssetTransferStage Retrying = 2
 WindEngine.Assets.Delivery.AssetTransferStage :: static const WindEngine.Assets.Delivery.AssetTransferStage Verifying = 3
 WindEngine.Assets.Delivery.AssetTransferStage sealed enum : System.Enum
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Double get_Fraction()
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Int32 get_LoadedCount()
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Int32 get_TotalCount()
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Void .ctor(WindEngine.Assets.Delivery.ResourceReadyStage Stage, WindEngine.Assets.Delivery.AssetDownloadProgress Download, System.Int32 LoadedCount, System.Int32 TotalCount)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Void Deconstruct(out WindEngine.Assets.Delivery.ResourceReadyStage& Stage, out WindEngine.Assets.Delivery.AssetDownloadProgress& Download, out System.Int32& LoadedCount, out System.Int32& TotalCount)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Download(WindEngine.Assets.Delivery.AssetDownloadProgress value)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LoadedCount(System.Int32 value)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Stage(WindEngine.Assets.Delivery.ResourceReadyStage value)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TotalCount(System.Int32 value)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: WindEngine.Assets.Delivery.AssetDownloadProgress get_Download()
+WindEngine.Assets.Delivery.ResourceReadyProgress :: WindEngine.Assets.Delivery.ResourceReadyStage get_Stage()
+WindEngine.Assets.Delivery.ResourceReadyProgress :: property System.Double Fraction
+WindEngine.Assets.Delivery.ResourceReadyProgress :: property System.Int32 LoadedCount
+WindEngine.Assets.Delivery.ResourceReadyProgress :: property System.Int32 TotalCount
+WindEngine.Assets.Delivery.ResourceReadyProgress :: property WindEngine.Assets.Delivery.AssetDownloadProgress Download
+WindEngine.Assets.Delivery.ResourceReadyProgress :: property WindEngine.Assets.Delivery.ResourceReadyStage Stage
+WindEngine.Assets.Delivery.ResourceReadyProgress :: static System.Boolean op_Equality(WindEngine.Assets.Delivery.ResourceReadyProgress left, WindEngine.Assets.Delivery.ResourceReadyProgress right)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: static System.Boolean op_Inequality(WindEngine.Assets.Delivery.ResourceReadyProgress left, WindEngine.Assets.Delivery.ResourceReadyProgress right)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Assets.Delivery.ResourceReadyProgress :: virtual System.Int32 GetHashCode()
+WindEngine.Assets.Delivery.ResourceReadyProgress :: virtual System.String ToString()
+WindEngine.Assets.Delivery.ResourceReadyProgress :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Delivery.ResourceReadyProgress other)
+WindEngine.Assets.Delivery.ResourceReadyProgress sealed struct : System.IEquatable`1<WindEngine.Assets.Delivery.ResourceReadyProgress>, System.ValueType [IsReadOnly]
+WindEngine.Assets.Delivery.ResourceReadyStage :: System.Int32 value__
+WindEngine.Assets.Delivery.ResourceReadyStage :: static const WindEngine.Assets.Delivery.ResourceReadyStage Delivery = 0
+WindEngine.Assets.Delivery.ResourceReadyStage :: static const WindEngine.Assets.Delivery.ResourceReadyStage Finalizing = 2
+WindEngine.Assets.Delivery.ResourceReadyStage :: static const WindEngine.Assets.Delivery.ResourceReadyStage Preparing = 1
+WindEngine.Assets.Delivery.ResourceReadyStage :: static const WindEngine.Assets.Delivery.ResourceReadyStage Ready = 3
+WindEngine.Assets.Delivery.ResourceReadyStage sealed enum : System.Enum
 WindEngine.Assets.Storage.ContentArchive :: System.Collections.Generic.IEnumerable`1<System.String> get_Names()
 WindEngine.Assets.Storage.ContentArchive :: System.Void .ctor(System.String path)
 WindEngine.Assets.Storage.ContentArchive :: property System.Boolean WorkerSafe

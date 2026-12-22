@@ -258,7 +258,8 @@ namespace WindEngine.Resources
 
         // Transfer ownership before leaving the resource thread, including for callers without a synchronization context.
         internal Task<TResult> LoadAsync<T, TResult>(ResourceRef<T> reference, ResourceLoadPriority priority,
-            CancellationToken cancellation, Func<ResourceLease<T>, TResult> accept) where T : class
+            CancellationToken cancellation, Func<ResourceLease<T>, TResult> accept,
+            Action<int, int>? report = null) where T : class
         {
             CheckThread();
             BclCompat.ThrowIfNull(reference);
@@ -284,13 +285,22 @@ namespace WindEngine.Resources
                 using var preload = BeginPreload(reference, false, priority, cancellation);
                 // Stop runs on the owner even when a pending continuation can no longer be pumped.
                 using var shutdown = loop.Lifetime.Register(preload.Dispose);
+                report?.Invoke(0, preload.TotalCount);
                 if (frame.Overtaken(priority, request)) await Task.Yield();
+                int reported = 0;
                 while (true)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    if (preload.Advance(TimeSpan.Zero))
+                    bool done = preload.Advance(TimeSpan.Zero);
+                    if (reported != preload.LoadedCount)
+                    {
+                        reported = preload.LoadedCount;
+                        report?.Invoke(reported, preload.TotalCount);
+                    }
+                    if (done)
                     {
                         cancellation.ThrowIfCancellationRequested();
+                        preload.Validate();
                         var lease = Load(reference, null, stack);
                         try { preload.Dispose(); return accept(lease); }
                         catch { lease.Dispose(); throw; }
@@ -559,7 +569,7 @@ namespace WindEngine.Resources
             }
         }
 
-        private static void CheckPriority(ResourceLoadPriority priority)
+        internal static void CheckPriority(ResourceLoadPriority priority)
         {
             if (priority is < ResourceLoadPriority.Background or > ResourceLoadPriority.High)
                 throw new ArgumentOutOfRangeException(nameof(priority));

@@ -94,7 +94,7 @@ public sealed class ResourceGroupPreload : IDisposable
 
     internal void Fail(Exception error) => failure ??= ExceptionDispatchInfo.Capture(error);
 
-    private void Validate()
+    internal void Validate()
     {
         failure?.Throw();
         if (revision != manager.SelectionRevision) throw new OperationCanceledException("Resource selection changed while preloading.");

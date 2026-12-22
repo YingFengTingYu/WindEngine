@@ -6,6 +6,8 @@ using WindEngine.Assets.Delivery;
 using WindEngine.Assets.Storage;
 using WindEngine.Build;
 using WindEngine.Resources;
+using WindEngine.App;
+using WindEngine.Resources.Loaders;
 
 internal static class DownloadPlanTests
 {
@@ -34,6 +36,57 @@ internal static class DownloadPlanTests
     private sealed class Observer(Action<AssetDownloadProgress> report) : IProgress<AssetDownloadProgress>
     {
         public void Report(AssetDownloadProgress value) => report(value);
+    }
+
+    private sealed class ReadyObserver(Action<ResourceReadyProgress> report) : IProgress<ResourceReadyProgress>
+    {
+        public void Report(ResourceReadyProgress value) => report(value);
+    }
+
+    private static void Load(AssetDelivery delivery, AssetDownloadPlan plan, byte[] bytes, long expectedTraffic)
+    {
+        using var loop = new AppLoop();
+        using var scope = loop.Enter();
+        using var manager = new ResourceManager { BackgroundPreparation = true };
+        manager.Register(new BinaryResourceLoader());
+        manager.Mount(new AssetPackage("sample", "sample.catalog", delivery));
+        var art = manager.Get<BinaryResource>(new("sample", "Art"));
+        var history = new List<ResourceReadyProgress>();
+        ResourceLease<BinaryResource> Run(Action<ResourceReadyProgress> report, CancellationToken token = default)
+        {
+            var task = plan.LoadAsync(art, new ReadyObserver(report), token);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!task.IsCompleted)
+            {
+                if (watch.Elapsed.TotalSeconds > 10) throw new TimeoutException();
+                loop.Pump();
+                Thread.Yield();
+            }
+            return task.GetAwaiter().GetResult();
+        }
+        using (var lease = Run(history.Add))
+        {
+            if (!lease.Value.Bytes.Span.SequenceEqual(bytes) || history[^1].Download.NetworkBytes != expectedTraffic ||
+                history[^1] is not { Stage: ResourceReadyStage.Ready, Fraction: 1, LoadedCount: 2, TotalCount: 2 } ||
+                history.Take(history.Count - 1).Any(p => p.Fraction >= 1) ||
+                !history.Any(p => p.Stage == ResourceReadyStage.Delivery && p.Download.NetworkBytes > 0) ||
+                !history.Any(p => p.Stage == ResourceReadyStage.Finalizing && p.LoadedCount == 1))
+                throw new Exception("Delivery completed before resource publication.");
+        }
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            using var unused = Run(p => { if (p.LoadedCount == 1) cancel.Cancel(); }, cancel.Token);
+            throw new Exception("Cancelled local load completed.");
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+        try
+        {
+            using var unused = Run(p => { if (p.Stage == ResourceReadyStage.Ready) throw new InvalidOperationException("observer"); });
+            throw new Exception("Observer failure lost.");
+        }
+        catch (InvalidOperationException e) when (e.Message == "observer") { }
+        if (manager.CaptureResidency("sample").Any(r => r.IsLoaded)) throw new Exception("Cancelled delivery leaked leases.");
     }
 
     public static async Task Run()
@@ -88,9 +141,9 @@ internal static class DownloadPlanTests
             var resumed = await reopened.PlanResourcesAsync(["Art"], new ResourceSelection());
             if (offset <= 0 || offset >= art.Length || resumed.DownloadBytes != art.Length - offset || resumed.PartialBytes != offset)
                 throw new Exception("Wrong remaining bytes.");
-            await resumed.ExecuteAsync();
+            Load(reopened, resumed, payload, art.Length - offset);
             if (!server.Starts.SequenceEqual([0L, offset]) || resumed.Progress.ReadyBundles != 2 ||
-                resumed.Progress.Fraction != 1 || resumed.Progress.NetworkBytes != art.Length - offset || File.Exists(part))
+                resumed.Progress.Fraction != 1 || File.Exists(part))
                 throw new Exception("Range was not resumed");
             var complete = await reopened.PlanAsync(["chapter"]);
             if (complete.DownloadBytes != 0) throw new Exception("Complete file missing from cache.");

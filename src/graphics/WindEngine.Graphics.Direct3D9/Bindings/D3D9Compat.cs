@@ -456,6 +456,8 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
             }
         }
 
+        public int TestCooperativeLevel() => D3D9Compat.TestCooperativeLevel(this.handle);
+
         public void Reset(PresentParameters presentParameters)
         {
             ArgumentNullException.ThrowIfNull(presentParameters);
@@ -1134,6 +1136,9 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
             swapChain.Handle = result;
             return hresult;
         }
+
+        public static int TestCooperativeLevel(ComPtr<IDirect3DDevice9> device) =>
+            ((delegate* unmanaged[Stdcall]<IDirect3DDevice9*, int>)GetVTable(device)[3])(device.Handle);
 
         public static int Reset(ComPtr<IDirect3DDevice9> device, ref NativePresentParameters presentParameters)
         {

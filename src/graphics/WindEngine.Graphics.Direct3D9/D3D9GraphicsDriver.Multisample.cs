@@ -33,6 +33,7 @@ public unsafe sealed partial class D3D9GraphicsDriver
             using (Surface destination = target.Texture.GetSurfaceLevel(0))
                 this.device.ResolveColor(color, destination);
             target.MultisampleColor = color;
+            target.Multisampled = true;
             target.DepthSurface = depth;
             color = depth = null;
             return new D3D9DeviceImage(this, target);

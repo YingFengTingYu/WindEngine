@@ -74,6 +74,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             mesh.Vertices = device.CreateVertexBuffer(checked(vertices.Length * sizeof(MeshVertex3D)),
                 dynamic ? Usage.WriteOnly | Usage.Dynamic : Usage.WriteOnly, dynamic ? Pool.Default : Pool.Managed);
             mesh.Vertices.SetData(0, vertices, dynamic ? LockFlags.Discard : LockFlags.None);
+            if (dynamic) mesh.LastVertices = vertices.ToArray();
             if (jointCount > 0)
             {
                 mesh.Skin = device.CreateVertexBuffer(checked(weights.Length * sizeof(MeshSkinWeights)), Usage.WriteOnly, Pool.Managed);
@@ -102,6 +103,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
         if (vertices.Length != geometry.VertexCount)
             throw new ArgumentException("Updated vertex count must match the original mesh.", nameof(vertices));
         geometry.Vertices.SetData(0, vertices, LockFlags.Discard);
+        vertices.CopyTo(geometry.LastVertices);
     }
 
     public void ClearDepth(float depth = 1f)
@@ -426,12 +428,14 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
         public readonly int TriangleCount = triangleCount;
         public readonly int JointCount = jointCount;
         public VertexBuffer Vertices;
+        // Only dynamic vertex buffers live in D3DPOOL_DEFAULT. Static buffers survive Reset.
+        public MeshVertex3D[] LastVertices;
         public VertexBuffer Skin;
         public IndexBuffer Indices;
 
         public void Dispose()
         {
-            if (Vertices == null) return;
+            if (Indices == null) return;
             if (Owner.host.IsRenderThread) Owner.DeleteMesh(this);
             else Owner.InvokeOnD3D9Thread(Dispose);
         }
@@ -443,6 +447,7 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             Skin?.Dispose();
             Indices?.Dispose();
             Vertices = null;
+            LastVertices = null;
             Skin = null;
             Indices = null;
         }

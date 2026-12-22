@@ -1374,6 +1374,18 @@ namespace WindEngine.Platforms.Windows
                 return;
             }
 
+            var d9 = graphicsBackend?.GraphicsDriver as WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver;
+            if (d9 != null && !d9.TryRecoverDevice())
+            {
+                frames.Sample();
+                return;
+            }
+            try { DrawReadyFrame(); }
+            catch (Exception error) when (d9?.HandleDeviceLoss(error) == true) { }
+        }
+
+        private void DrawReadyFrame()
+        {
             RefreshFullscreenLayout();
             ApplyPendingClientSizeReset();
             TimeSpan elapsed = frames.Sample();

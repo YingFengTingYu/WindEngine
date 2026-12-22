@@ -125,7 +125,7 @@ namespace WindEngine.Graphics.Direct3D9
 
         GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes)
         {
-            if (disposed || device == null) return default;
+            if (disposed || device == null || deviceLost) return default;
             uint free = host.IsRenderThread ? D3D9Compat.GetAvailableTextureMem(device.Handle)
                 : InvokeOnD3D9Thread(() => D3D9Compat.GetAvailableTextureMem(device.Handle));
             return free is 0 or uint.MaxValue ? default : GraphicsBudgetEstimate.FromAvailable(trackedBytes, free);
@@ -190,15 +190,19 @@ namespace WindEngine.Graphics.Direct3D9
 
         public void Present()
         {
-            if (this.disposed || this.presentationSwapChain == null)
+            if (this.disposed || this.presentationSwapChain == null || deviceLost)
             {
                 return;
             }
 
-            Flush();
-            ResolveMultisampleTarget();
-            EndSceneIfNeeded();
-            this.presentationSwapChain.Present();
+            try
+            {
+                Flush();
+                ResolveMultisampleTarget();
+                EndSceneIfNeeded();
+                this.presentationSwapChain.Present();
+            }
+            catch (D3D9Exception error) when (HandleDeviceLoss(error)) { }
         }
 
         internal void InvokeOnD3D9Thread(Action action)
@@ -219,7 +223,7 @@ namespace WindEngine.Graphics.Direct3D9
                 return;
             }
 
-            if (this.disposed || this.device == null)
+            if (this.disposed || this.device == null || deviceLost || resetting)
             {
                 return;
             }
@@ -587,6 +591,12 @@ namespace WindEngine.Graphics.Direct3D9
                 return;
             }
 
+            if (deviceLost)
+            {
+                this.currentContext = context;
+                return;
+            }
+
             Flush();
             ResolveMultisampleTarget();
             this.currentContext = context;
@@ -891,7 +901,7 @@ namespace WindEngine.Graphics.Direct3D9
                 return;
             }
 
-            if (!this.disposed)
+            if (!this.disposed && !deviceLost)
             {
                 Flush();
                 EndMeshState();
@@ -972,51 +982,9 @@ namespace WindEngine.Graphics.Direct3D9
             this.presentParameters = newPresentParameters;
         }
 
-        private ResettableTextureState[] PreserveResettableTextures()
-        {
-            if (this.resettableTextures.Count == 0)
-            {
-                return Array.Empty<ResettableTextureState>();
-            }
-
-            List<ResettableTextureState> states = new(this.resettableTextures.Count);
-            foreach (D3D9Texture texture in this.resettableTextures.ToArray())
-            {
-                if (texture == null || texture.IsDeviceTextureDisposed)
-                {
-                    continue;
-                }
-
-                byte[] bgra = TryReadRenderTargetBgra(texture);
-                states.Add(new ResettableTextureState(texture, bgra));
-            }
-
-            return states.ToArray();
-        }
-
-        private byte[] TryReadRenderTargetBgra(D3D9Texture texture)
-        {
-            try
-            {
-                using Surface source = texture.Texture.GetSurfaceLevel(0);
-                using Surface destination = Surface.CreateOffscreenPlain(this.device, texture.StorageWidth, texture.StorageHeight, Format.A8R8G8B8, Pool.SystemMemory);
-                this.device.GetRenderTargetData(source, destination);
-                return ReadSurfaceBgra(destination, texture.StorageWidth, texture.StorageHeight);
-            }
-            catch (D3D9Exception ex)
-            {
-                Debug.Log(DebugType.Warn, $"[D3D9] Failed to preserve render target before device reset: {ex.Message}");
-                return null;
-            }
-        }
-
         private void ReleaseDeviceReferences()
         {
             UnbindDepth();
-            this.screenDepth?.Dispose();
-            this.screenDepth = null;
-            foreach (var target in this.resettableTextures) ReleaseTargetDepth(target);
-            this.currentTexture = null;
             this.device.SetTexture(0, null);
             this.device.SetTexture(1, null);
             this.device.VertexShader = null;
@@ -1024,11 +992,8 @@ namespace WindEngine.Graphics.Direct3D9
             this.device.VertexDeclaration = null;
             this.device.SetStreamSource(0, null, 0, 0);
             this.device.SetIndices(null);
-            DisposeDynamicVertexBuffers();
             using Surface backBuffer = this.device.GetBackBuffer(0, 0);
             this.device.SetRenderTarget(0, backBuffer);
-            InvalidateBatchDeviceState();
-            this.appliedScissorStateValid = false;
         }
 
         private void InitializeDynamicVertexBuffers()
@@ -1066,54 +1031,6 @@ namespace WindEngine.Graphics.Direct3D9
             this.dynamicVertexOffset = 0;
             this.dynamicIndexOffset = 0;
             this.dynamicPoolVertexOffset = 0;
-        }
-
-        private static void ReleaseResettableTextureResources(ReadOnlySpan<ResettableTextureState> states)
-        {
-            foreach (ResettableTextureState state in states)
-            {
-                state.Texture.ReleaseDeviceTexture()?.Dispose();
-            }
-        }
-
-        private void RestoreResettableTextures(ReadOnlySpan<ResettableTextureState> states)
-        {
-            foreach (ResettableTextureState state in states)
-            {
-                Texture texture = CreateD3DTexture(state.Texture.StorageWidth, state.Texture.StorageHeight, true, state.Texture.Format);
-                state.Texture.ReplaceDeviceTexture(texture);
-                if (state.Bgra != null)
-                {
-                    TryRestoreRenderTargetBgra(state.Texture, state.Bgra);
-                }
-            }
-        }
-
-        private void TryRestoreRenderTargetBgra(D3D9Texture texture, byte[] bgra)
-        {
-            try
-            {
-                using Surface source = Surface.CreateOffscreenPlain(this.device, texture.StorageWidth, texture.StorageHeight, Format.A8R8G8B8, Pool.SystemMemory);
-                DataRectangle locked = source.LockRectangle(LockFlags.None);
-                try
-                {
-                    fixed (byte* sourceBgra = bgra)
-                    {
-                        CopyBgra8888ToLockedTexture(sourceBgra, locked, texture.StorageWidth, texture.StorageHeight);
-                    }
-                }
-                finally
-                {
-                    source.UnlockRectangle();
-                }
-
-                using Surface destination = texture.Texture.GetSurfaceLevel(0);
-                this.device.UpdateSurface(source, destination);
-            }
-            catch (D3D9Exception ex)
-            {
-                Debug.Log(DebugType.Warn, $"[D3D9] Failed to restore render target after device reset: {ex.Message}");
-            }
         }
 
         private void InitializeDeviceState()
@@ -1804,22 +1721,6 @@ namespace WindEngine.Graphics.Direct3D9
             }
         }
 
-        private static byte[] ReadSurfaceBgra(Surface surface, int width, int height)
-        {
-            DataRectangle locked = surface.LockRectangle(LockFlags.ReadOnly);
-            try
-            {
-                var bgra = GC.AllocateUninitializedArray<byte>(checked(width * height * 4));
-                fixed (byte* destination = bgra)
-                    CopyLockedBgra8888(locked, width, height, destination);
-                return bgra;
-            }
-            finally
-            {
-                surface.UnlockRectangle();
-            }
-        }
-
         private static void CopyBgra8888ToLockedTexture(byte* source, DataRectangle locked, int width, int height)
         {
             byte* destination = (byte*)locked.DataPointer;
@@ -1896,15 +1797,6 @@ namespace WindEngine.Graphics.Direct3D9
                     uint alpha = (uint)(value & 1);
                     destinationRow[x] = (ushort)((alpha << 15) | (red << 10) | (green << 5) | blue);
                 }
-            }
-        }
-
-        private static void CopyLockedBgra8888(DataRectangle locked, int width, int height, byte* destination)
-        {
-            byte* source = (byte*)locked.DataPointer;
-            for (int row = 0; row < height; row++)
-            {
-                System.Buffer.MemoryCopy(source + row * locked.Pitch, destination + row * width * 4, width * 4, width * 4);
             }
         }
 
@@ -2048,11 +1940,12 @@ namespace WindEngine.Graphics.Direct3D9
             }
 
             this.disposed = true;
+            if (deviceLost) ReleaseVolatileResources();
             this.whitePixel?.Dispose();
             DisposeMeshResources();
             DisposeShaderResources();
             EndSceneIfNeeded();
-            if (this.device != null)
+            if (this.device != null && !deviceLost)
             {
                 this.device.SetStreamSource(0, null, 0, 0);
                 this.device.SetIndices(null);
@@ -2116,7 +2009,6 @@ namespace WindEngine.Graphics.Direct3D9
         }
 
         private readonly record struct VertexColor(float R, float G, float B, float A);
-        private readonly record struct ResettableTextureState(D3D9Texture Texture, byte[] Bgra);
 
         internal sealed class D3D9Texture : ITextureResource, ITextureStorage
         {
@@ -2137,6 +2029,7 @@ namespace WindEngine.Graphics.Direct3D9
 
             public Texture Texture { get; private set; }
             public Surface MultisampleColor;
+            public bool Multisampled;
             public Surface DepthSurface;
             public D3D9GraphicsDriver Owner => this.driver;
             public long AllocationBytes => (long)StorageWidth * StorageHeight * (Format == Format.A4R4G4B4 ? 2 : 4);
@@ -2148,7 +2041,6 @@ namespace WindEngine.Graphics.Direct3D9
             public Format Format { get; set; }
             public Pool Pool { get; }
             public bool IsDisposed => this.disposed || Texture == null || Texture.IsDisposed;
-            public bool IsDeviceTextureDisposed => Texture == null || Texture.IsDisposed;
 
             public void Dispose()
             {

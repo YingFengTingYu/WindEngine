@@ -319,6 +319,11 @@ namespace WindEngine.Platforms.Windows.Legacy
                     scheduler.Reset();
                     return;
                 }
+                if (driver is D3D9GraphicsDriver d9 && !d9.TryRecoverDevice())
+                {
+                    scheduler.Reset();
+                    return;
+                }
                 if (app == null) scheduler.Advance(elapsed, Update);
                 if (exiting || IsDisposed) return;
                 if (sizeChanged)
@@ -352,6 +357,7 @@ namespace WindEngine.Platforms.Windows.Legacy
                 presentDriver();
                 PresentedFrames++;
             }
+            catch (Exception error) when (driver is D3D9GraphicsDriver d9 && d9.HandleDeviceLoss(error)) { }
             catch (Exception error) { Fail(error); }
             finally { FinishFrame(); }
         }

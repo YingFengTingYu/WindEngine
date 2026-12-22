@@ -96,6 +96,11 @@ if (args.Contains("--legacy"))
 #endif
 using var standalone = new RenderContext(host.CreateDriver());
 #if WINDOWS
+if (requestedApi == "Direct3D9" && args.Contains("--recovery"))
+{
+    D3D9Recovery.Run(standalone, host, args.Contains("--legacy"));
+    return;
+}
 if (standalone.GraphicsDriver is WindEngine.Graphics.Direct3D8.D3D8GraphicsDriver &&
     args.Skip(1).All(a => a is "--legacy" or "--16bit" or "--no-targets"))
 {

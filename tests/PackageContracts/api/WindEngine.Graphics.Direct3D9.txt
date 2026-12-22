@@ -15,6 +15,8 @@ WindEngine.Graphics.Direct3D9.D3D9CompatibilityOptions :: property System.Boolea
 WindEngine.Graphics.Direct3D9.D3D9CompatibilityOptions :: property System.Boolean ForcePowerOfTwo
 WindEngine.Graphics.Direct3D9.D3D9CompatibilityOptions :: property System.Int32 MaxPrimitivesPerBatch
 WindEngine.Graphics.Direct3D9.D3D9CompatibilityOptions sealed class : System.Object
+WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver :: System.Boolean HandleDeviceLoss(System.Exception error)
+WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver :: System.Boolean TryRecoverDevice()
 WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriverHost host)
 WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriverHost host, WindEngine.Graphics.Direct3D9.D3D9CompatibilityOptions limits)
 WindEngine.Graphics.Direct3D9.D3D9GraphicsDriver :: System.Void DrawInstances(WindEngine.Graphics.Rendering.IStaticMesh mesh [Nullable:0100010000], System.ReadOnlySpan`1<System.Numerics.Matrix4x4> worlds, in System.Numerics.Matrix4x4& viewProjection [IsReadOnly], WindEngine.Graphics.Imaging.Image texture [Nullable:0100020000], System.Numerics.Vector4 tint, optional System.Single alphaCutoff = 0) [NullableContext:0100000000]

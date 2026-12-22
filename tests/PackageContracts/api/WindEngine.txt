@@ -511,6 +511,10 @@ WindEngine.App.Storage.FixedSizeUserData :: virtual System.Byte[] [Nullable:0100
 WindEngine.App.Storage.FixedSizeUserData :: virtual System.Collections.Generic.IReadOnlyList`1<System.String> Enumerate(optional System.String directory = "")
 WindEngine.App.Storage.FixedSizeUserData :: virtual System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
 WindEngine.App.Storage.FixedSizeUserData sealed class : WindEngine.App.Storage.GameUserData [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.App.Storage.GameSave`1 :: System.Boolean Delete()
+WindEngine.App.Storage.GameSave`1 :: System.Void Write(System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
+WindEngine.App.Storage.GameSave`1 :: T Read(out WindEngine.App.Storage.SaveSource& source) [NullableContext:0100020000]
+WindEngine.App.Storage.GameSave`1 sealed class<T ReferenceTypeConstraint> : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.GameStorage :: System.Func`2<System.String,System.Threading.Tasks.Task> [Nullable:0100030000000201010000] get_RestoreCacheFolderAsync()
 WindEngine.App.Storage.GameStorage :: System.Net.Http.HttpClient get_ContentHttpClient()
 WindEngine.App.Storage.GameStorage :: System.String get_CacheDirectory()
@@ -529,6 +533,7 @@ WindEngine.App.Storage.GameStorage :: property WindEngine.App.Storage.GameUserDa
 WindEngine.App.Storage.GameStorage :: static WindEngine.App.Storage.GameStorage FromRoots(System.String userRoot, System.String cacheRoot, System.String contentRoot) [NullableContext:0100010000]
 WindEngine.App.Storage.GameStorage :: static WindEngine.App.Storage.GameStorage InDirectory(System.String root) [NullableContext:0100010000]
 WindEngine.App.Storage.GameStorage sealed class : System.Object [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.App.Storage.GameUserData :: WindEngine.App.Storage.GameSave`1<T> OpenSave<T ReferenceTypeConstraint>(System.String name, System.Func`2<System.ReadOnlyMemory`1<System.Byte>,T> decode [Nullable:0100030000000100020000])
 WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Byte[] [Nullable:0100020000] Read(System.String name)
 WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
 WindEngine.App.Storage.GameUserData :: protected System.Void .ctor()
@@ -566,6 +571,12 @@ WindEngine.App.Storage.MemoryRegistry :: virtual newslot final System.Void SetDo
 WindEngine.App.Storage.MemoryRegistry :: virtual newslot final System.Void SetInt(System.String name, System.Int32 value)
 WindEngine.App.Storage.MemoryRegistry :: virtual newslot final System.Void SetString(System.String name, System.String value)
 WindEngine.App.Storage.MemoryRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.App.Storage.SaveSource :: System.Int32 value__
+WindEngine.App.Storage.SaveSource :: static const WindEngine.App.Storage.SaveSource Backup = 2
+WindEngine.App.Storage.SaveSource :: static const WindEngine.App.Storage.SaveSource Corrupt = 3
+WindEngine.App.Storage.SaveSource :: static const WindEngine.App.Storage.SaveSource Missing = 0
+WindEngine.App.Storage.SaveSource :: static const WindEngine.App.Storage.SaveSource Primary = 1
+WindEngine.App.Storage.SaveSource sealed enum : System.Enum
 WindEngine.App.Storage.UserDataRegistry :: System.Void .ctor(WindEngine.App.Storage.GameUserData storage)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Nullable`1<System.Boolean> GetBool(System.String key)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Nullable`1<System.Double> GetDouble(System.String key)

@@ -40,6 +40,39 @@ internal static class GameStorageTests
         }
     }
 
+    internal static void SaveRecovery()
+    {
+        var data = new KeyValueUserData(new MemoryRegistry());
+        var save = data.OpenSave("p/a", bytes => bytes.Span is [1, _] ? bytes.ToArray() : null);
+        Check(save.Read(out var source) == null && source == SaveSource.Missing);
+        save.Write([1, 2]);
+        save.Write([1, 3]);
+        Check(save.Read(out source) is [1, 3] && source == SaveSource.Primary && data.Read("p/a.bak") is [1, 2]);
+        data.Write("p/a", [7]);
+        Check(save.Read(out source) is [1, 2] && source == SaveSource.Backup && data.Read("p/a") is [7]);
+        try { save.Write([2]); throw new Exception("Invalid save allowed"); } catch (InvalidDataException) { }
+        Check(data.Enumerate().Count == 2 && data.Read("p/a") is [7]);
+        save.Write([1, 4]);
+        Check(data.Read(data.Enumerate().Single(k => k.StartsWith("p/a.corrupt-"))) is [7]);
+        Check(data.Read("p/a.bak") is [1, 2]);
+        data.Delete("p/a");
+        Check(save.Read(out source) is [1, 2] && source == SaveSource.Backup);
+        data.Write("p/a.bak", []);
+        Check(save.Read(out source) == null && source == SaveSource.Corrupt);
+        save.Write([1, 5]);
+        save.Write([1, 6]);
+        Check(data.Enumerate().Count == 4 && data.Read("p/a.bak") is [1, 5]);
+        Check(save.Delete() && !save.Delete() && save.Read(out source) == null && source == SaveSource.Missing);
+
+        var limited = new LimitedStore();
+        foreach (bool acceptPrimary in new[] { false, true })
+        {
+            var full = limited.OpenSave("settings.json", b => acceptPrimary || b.Span is [1] ? "ok" : null);
+            try { full.Write([1]); throw new Exception("Ignored failure to preserve previous data"); } catch (IOException) { }
+            Check(limited.PrimaryWrites == 0);
+        }
+    }
+
     internal static void Run()
     {
         string root = Directory.CreateTempSubdirectory().FullName;

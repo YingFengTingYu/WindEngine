@@ -54,6 +54,18 @@ public sealed class GameStorage(GameUserData userData, string? cacheDirectory, s
 /// <summary>Durable small-file storage. A successful Write publishes the whole value.</summary>
 public abstract class GameUserData
 {
+    // Coordinate the read, backup and publish sequence across wrappers over the same storage.
+    internal static readonly SystemLock SaveWriters = new();
+
+    /// <summary>The decoder returns null for invalid data and must have no side effects.</summary>
+    public GameSave<T> OpenSave<T>(string name, Func<ReadOnlyMemory<byte>, T?> decode) where T : class
+    {
+        ValidateName(name);
+        ValidateName(name + ".bak");
+        ValidateName(name + ".corrupt-" + new string('0', 32));
+        return new GameSave<T>(this, name, decode);
+    }
+
     public abstract byte[]? Read(string name);
     public abstract void Write(string name, ReadOnlySpan<byte> bytes);
 

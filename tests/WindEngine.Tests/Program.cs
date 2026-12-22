@@ -26,6 +26,7 @@ int passed = 0;
 void RunRuntimeChecks()
 {
     Run("User file lookup, deletion and enumeration", GameStorageTests.FileOperations);
+    Run("Save validation, backup, repair and failed writes", GameStorageTests.SaveRecovery);
     Run("Tween sampling, control, callbacks and player", PlaybackDiagnosticsTests.Playback);
     Run("Temporary target reuse, lifetime and budgets", PlaybackDiagnosticsTests.Pool);
     Run("Frame history, resource diffs, overlay and export", PlaybackDiagnosticsTests.Diagnostics);

@@ -4742,6 +4742,15 @@ WindEngine.Resources.ResourceId :: virtual System.Int32 GetHashCode()
 WindEngine.Resources.ResourceId :: virtual System.String ToString()
 WindEngine.Resources.ResourceId :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceId other)
 WindEngine.Resources.ResourceId sealed struct : System.IEquatable`1<WindEngine.Resources.ResourceId>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Resources.ResourceLeaseGroup :: System.Int32 get_Count()
+WindEngine.Resources.ResourceLeaseGroup :: System.Threading.Tasks.Task`1<T> LoadAsync<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference, WindEngine.Resources.Loading.ResourceLoadPriority priority, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.Resources.ResourceLeaseGroup :: System.Threading.Tasks.Task`1<T> LoadAsync<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.Resources.ResourceLeaseGroup :: System.Void .ctor()
+WindEngine.Resources.ResourceLeaseGroup :: T Load<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference)
+WindEngine.Resources.ResourceLeaseGroup :: T Own<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceLease`1<T> lease)
+WindEngine.Resources.ResourceLeaseGroup :: property System.Int32 Count
+WindEngine.Resources.ResourceLeaseGroup :: virtual newslot final System.Void Dispose()
+WindEngine.Resources.ResourceLeaseGroup sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.ResourceLeaseInfo :: System.Boolean get_IsAbandoned()
 WindEngine.Resources.ResourceLeaseInfo :: System.Nullable`1<WindEngine.Resources.ResourceId> get_Owner()
 WindEngine.Resources.ResourceLeaseInfo :: System.String get_StackTrace()

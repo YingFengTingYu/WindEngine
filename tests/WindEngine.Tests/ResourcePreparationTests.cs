@@ -246,6 +246,35 @@ internal static class ResourcePreparationTests
         if (second.Value.Bytes.Span[0] != 1) throw new Exception("Incorrect asynchronous lease.");
     }
 
+    public static void LeaseGroups()
+    {
+        using var app = new TestApp(new HeadlessGraphicsDriver(new TestHost()));
+        app.Initialize();
+        app.Resources.Mount(new TestCatalog("demo", [
+            new("A", "level", "wind.binary", 1, new byte[] { 1 }),
+            new("B", "level", "wind.binary", 1, new byte[] { 2 })
+        ]).Open());
+        var a = app.Resources.Get<BinaryResource>(new("demo", "A"));
+        var b = app.Resources.Get<BinaryResource>(new("demo", "B"));
+        using var left = new ResourceLeaseGroup();
+        using var right = new ResourceLeaseGroup();
+        var task = left.LoadAsync(a, ResourceLoadPriority.High);
+        PumpUntil(app.Loop, task);
+        var value = task.GetAwaiter().GetResult();
+        if (value != left.Load(a) || left.Own(a.Load()) != value || left.Count != 1 || a.CaptureResidency().LeaseCount != 1)
+            throw new Exception("Duplicate resource lease.");
+        if (right.Load(a) != value || a.CaptureResidency().LeaseCount != 2) throw new Exception("Missing shared lease.");
+        var abandoned = left.LoadAsync(b);
+        left.Dispose();
+        left.Dispose();
+        PumpUntil(app.Loop, abandoned);
+        if (!abandoned.IsCanceled || b.CaptureResidency().IsLoaded || a.CaptureResidency().LeaseCount != 1)
+            throw new Exception("Group disposal leaked pending work or invalidated another group.");
+        Expect<ObjectDisposedException>(() => left.Load(a));
+        right.Dispose();
+        if (a.CaptureResidency().IsLoaded) throw new Exception("Last group did not release its lease.");
+    }
+
     public static void PriorityWorkers()
     {
         const int bytes = 256 * 256 * 4;

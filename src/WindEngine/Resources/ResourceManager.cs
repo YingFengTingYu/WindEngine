@@ -253,14 +253,24 @@ namespace WindEngine.Resources
             => LoadAsync(reference, ResourceLoadPriority.Normal, cancellation);
 
         public Task<ResourceLease<T>> LoadAsync<T>(ResourceRef<T> reference, ResourceLoadPriority priority,
-            CancellationToken cancellation) where T : class
+            CancellationToken cancellation) where T : class =>
+            LoadAsync(reference, priority, cancellation, static lease => lease);
+
+        // Transfer ownership before leaving the resource thread, including for callers without a synchronization context.
+        internal Task<TResult> LoadAsync<T, TResult>(ResourceRef<T> reference, ResourceLoadPriority priority,
+            CancellationToken cancellation, Func<ResourceLease<T>, TResult> accept) where T : class
         {
             CheckThread();
             BclCompat.ThrowIfNull(reference);
             CheckPriority(priority);
             if (reference.Manager != this) throw new ArgumentException("Resource belongs to another manager.", nameof(reference));
-            if (cancellation.IsCancellationRequested) return Task.FromCanceled<ResourceLease<T>>(cancellation);
-            if (reference.Entry.Asset != null) return Task.FromResult(Load(reference));
+            if (cancellation.IsCancellationRequested) return Task.FromCanceled<TResult>(cancellation);
+            if (reference.Entry.Asset != null)
+            {
+                var loaded = Load(reference);
+                try { return Task.FromResult(accept(loaded)); }
+                catch { loaded.Dispose(); throw; }
+            }
             // Standalone managers can be used by tools in an explicit loop scope.
             // Game-owned resources always dispatch to their own instance, even on a shared thread.
             var loop = OwnerLoop ?? AppLoop.Current
@@ -269,7 +279,7 @@ namespace WindEngine.Resources
             var frame = scheduler.Frame;
             long request = frame.Submit(priority);
             // Once the callback starts, cancellation must not orphan an acquired lease.
-            return loop.InvokeAsync<Task<ResourceLease<T>>>(async () =>
+            return loop.InvokeAsync<Task<TResult>>(async () =>
             {
                 using var preload = BeginPreload(reference, false, priority, cancellation);
                 // Stop runs on the owner even when a pending continuation can no longer be pumped.
@@ -282,7 +292,7 @@ namespace WindEngine.Resources
                     {
                         cancellation.ThrowIfCancellationRequested();
                         var lease = Load(reference, null, stack);
-                        try { preload.Dispose(); return lease; }
+                        try { preload.Dispose(); return accept(lease); }
                         catch { lease.Dispose(); throw; }
                     }
                     if (frame.Exhausted) await frame.WaitForFrame().WaitAsync(cancellation);

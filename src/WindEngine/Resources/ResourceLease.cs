@@ -5,6 +5,7 @@ public sealed class ResourceLease<T> : IDisposable where T : class
 {
     private ResourceRef<T>? reference;
     internal ResourceLease(ResourceRef<T> reference) => this.reference = reference;
+    internal ResourceEntry Entry => (reference ?? throw new ObjectDisposedException(nameof(ResourceLease<T>))).Entry;
     public T Value => (this.reference ?? throw new ObjectDisposedException(nameof(ResourceLease<T>))).Value;
 
     public void Dispose()

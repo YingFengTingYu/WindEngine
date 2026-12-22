@@ -3,7 +3,7 @@ using static OpenOrbis.AudioOut;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Mixing;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>Blocking SceAudioOut main port. The decoder and output thread are owned by the host.</summary>
 internal sealed unsafe class PS4AudioDevice : BufferedAudioDevice, IDisposable

@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using WindEngine.Input;
-using WindEngine.Platforms.PS4;
+using WindEngine.Platforms.PS4.Homebrew;
 using Buttons = WindEngine.Input.InputGamePadButtons;
 using Sample = OpenOrbis.OrbisPadData;
 

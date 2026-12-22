@@ -6,10 +6,10 @@
         <OpenOrbisContentId>IV0000-WHST10001_00-WINDENGINEHOST01</OpenOrbisContentId>
     </PropertyGroup>
     <ItemGroup Condition="'$(WindPlatformPackageVersion)' != ''">
-        <PackageReference Include="WindEngine.Platforms.PS4" Version="$(WindPlatformPackageVersion)" />
+        <PackageReference Include="WindEngine.Platforms.PS4.Homebrew" Version="$(WindPlatformPackageVersion)" />
     </ItemGroup>
     <ItemGroup Condition="'$(WindPlatformPackageVersion)' == ''">
-        <ProjectReference Include="../../src/platforms/WindEngine.Platforms.PS4/WindEngine.Platforms.PS4.csproj" />
+        <ProjectReference Include="../../src/platforms/WindEngine.Platforms.PS4.Homebrew/WindEngine.Platforms.PS4.Homebrew.csproj" />
     </ItemGroup>
     <Import Project="../../src/graphics/WindEngine.Graphics.Gnm/buildTransitive/WindEngine.Graphics.Gnm.targets" Condition="'$(WindPlatformPackageVersion)' == ''" />
 </Project>

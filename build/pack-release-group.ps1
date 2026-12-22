@@ -37,7 +37,7 @@ try {
         }
         community {
             foreach ($name in 'Gnm','Gxm') { New-ReleasePackage "graphics/WindEngine.Graphics.$name" }
-            foreach ($name in 'visionOS','iOS.Legacy','PS4','Switch.Homebrew','Vita.Homebrew') {
+            foreach ($name in 'visionOS','iOS.Legacy','PS4.Homebrew','Switch.Homebrew','Vita.Homebrew') {
                 New-ReleasePackage "platforms/WindEngine.Platforms.$name"
             }
         }

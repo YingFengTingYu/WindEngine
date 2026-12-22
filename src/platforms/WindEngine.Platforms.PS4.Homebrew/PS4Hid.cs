@@ -3,7 +3,7 @@ using WindEngine.Input;
 using NativeKeys = OpenOrbis.ShadPS4.Keyboard;
 using NativeMouse = OpenOrbis.ShadPS4.Mouse;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>Optional keyboard and merged mouse for the first logged-in user.</summary>
 internal sealed unsafe class PS4Hid : IDisposable

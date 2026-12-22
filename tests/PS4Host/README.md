@@ -1,6 +1,6 @@
 # PS4Host 模拟器验收
 
-本套件在 Windows x64 的 PowerShell 7.3 以上环境使用 [NativeAOT_OpenOrbis 11.0.1-preview.4](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.4)、[OpenOrbis v0.5.4](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/tree/b458dfd9d2f5c40aa249b127c9b9b4488afdc686) 和 [shadPS4 v.0.21.0 SDL](https://github.com/shadps4-emu/shadPS4/tree/11557f2eb60b3b00712c8887c30852de7615d6df)。SDK 固定 .NET 11.0.101、[runtime 和 ILC 基线](https://github.com/dotnet/runtime/commit/81b3306e17ccc2f3f29c7ffa492fa03a46fca299)及 LLVM 18.1.8。本目录仅用于测平台层。普通游戏只需引用 NuGet 包和运行 `dotnet publish`，见[宿主使用说明](../../src/platforms/WindEngine.Platforms.PS4/README.md)。
+本套件在 Windows x64 的 PowerShell 7.3 以上环境使用 [NativeAOT_OpenOrbis 11.0.1-preview.4](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis/releases/tag/v11.0.1-preview.4)、[OpenOrbis v0.5.4](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/tree/b458dfd9d2f5c40aa249b127c9b9b4488afdc686) 和 [shadPS4 v.0.21.0 SDL](https://github.com/shadps4-emu/shadPS4/tree/11557f2eb60b3b00712c8887c30852de7615d6df)。SDK 固定 .NET 11.0.101、[runtime 和 ILC 基线](https://github.com/dotnet/runtime/commit/81b3306e17ccc2f3f29c7ffa492fa03a46fca299)及 LLVM 18.1.8。本目录仅用于测平台层。普通游戏只需引用 NuGet 包和运行 `dotnet publish`，见[宿主使用说明](../../src/platforms/WindEngine.Platforms.PS4.Homebrew/README.md)。
 
 ## 复现
 

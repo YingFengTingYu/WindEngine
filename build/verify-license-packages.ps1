@@ -19,7 +19,7 @@ $specialFrameworks = @{
     'WindEngine.Platforms.Vita.Homebrew' = 'net11\.0-vita(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Switch.Homebrew' = 'net11\.0-libnx(?:\d+(?:\.\d+)*)?'
     'WindEngine.Graphics.Gnm' = 'net11\.0'
-    'WindEngine.Platforms.PS4' = 'net11\.0-openorbis(?:\d+(?:\.\d+)*)?'
+    'WindEngine.Platforms.PS4.Homebrew' = 'net11\.0-openorbis(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.iOS.Legacy' = 'net11\.0-ioslegacy(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.visionOS' = 'net11\.0-visionos(?:\d+(?:\.\d+)*)?'
     'WindEngine.Platforms.Tizen' = 'net8\.0-tizen10\.0'
@@ -116,7 +116,9 @@ foreach ($package in $packages) {
                 throw "Unexpected WP7 runtime or missing SDK settings in $name."
             }
         }
-        if ($name -like 'WindEngine.Platforms.*.Homebrew' -and !$archive.GetEntry("buildTransitive/$name.targets")) {
+        # PS4 gets its native build targets from WindEngine.Graphics.Gnm.
+        if ($name -in 'WindEngine.Platforms.Switch.Homebrew','WindEngine.Platforms.Vita.Homebrew','WindEngine.Graphics.Gnm' -and
+            !$archive.GetEntry("buildTransitive/$name.targets")) {
             throw "Missing buildTransitive/$name.targets in $name."
         }
         if ($name -in $multiTargetPackages -or $name -in $net8And10) {

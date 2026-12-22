@@ -6,7 +6,7 @@ using static OpenOrbis.UserService;
 using WindEngine.Input;
 using Buttons = WindEngine.Input.InputGamePadButtons;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>Polls each signed-in user's standard controller on the application thread.</summary>
 internal sealed unsafe class PS4InputSource : IInputSource, IDisposable

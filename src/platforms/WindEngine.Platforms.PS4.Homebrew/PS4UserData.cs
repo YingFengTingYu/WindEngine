@@ -1,6 +1,6 @@
 using WindEngine.App.Storage;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>Small-file saves on a writable homebrew mount. All writes use the same
 /// lock and staging file so an interrupted write leaves the previous save intact.</summary>

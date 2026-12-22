@@ -3,7 +3,7 @@ using static OpenOrbis.OrbisSystemServiceParamId;
 using WindEngine.UI.Geometry;
 using Events = OpenOrbis.ShadPS4.SystemService;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>The event body is only valid during the callback. Layout depends on the native event type.</summary>
 public delegate void PS4SystemEventHandler(int eventType, ReadOnlySpan<byte> parameters);

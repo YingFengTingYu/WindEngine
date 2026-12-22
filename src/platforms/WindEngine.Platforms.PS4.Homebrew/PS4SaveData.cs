@@ -2,7 +2,7 @@ using OpenOrbis;
 using WindEngine.App.Storage;
 using NativeSave = OpenOrbis.ShadPS4.SaveData;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>One initial-user slot. Release each mount after the small-file transaction so
 /// pausing the game or losing power between writes does not leave a save mounted.</summary>

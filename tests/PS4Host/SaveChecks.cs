@@ -1,7 +1,7 @@
 using WindEngine;
 using WindEngine.App;
 using WindEngine.Graphics.Drawing;
-using WindEngine.Platforms.PS4;
+using WindEngine.Platforms.PS4.Homebrew;
 
 internal sealed class SaveChecks(AppHostServices services, bool restore) : Application(services)
 {

@@ -1,6 +1,6 @@
 # WindEngine
 
-WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。核心包、OpenGL、Spine、Tracker 音乐、Cocos 粒子、模型库以及模组 SDK 和 Lua、JavaScript 后端均支持 .NET 8 和 .NET 10。平台按运行时分别构建，Switch、Vita、[PS4](src/platforms/WindEngine.Platforms.PS4) 和 visionOS 使用 .NET 11，Tizen TV 使用 .NET 8，BSD 和 Haiku 还提供经典 Mono 入口。各平台目标框架见[平台包与发布](docs/平台包与发布.md)。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
+WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静态和骨骼 3D 模型。核心包、OpenGL、Spine、Tracker 音乐、Cocos 粒子、模型库以及模组 SDK 和 Lua、JavaScript 后端均支持 .NET 8 和 .NET 10。平台按运行时分别构建，Switch、Vita、[PS4](src/platforms/WindEngine.Platforms.PS4.Homebrew) 和 visionOS 使用 .NET 11，Tizen TV 使用 .NET 8，BSD 和 Haiku 还提供经典 Mono 入口。各平台目标框架见[平台包与发布](docs/平台包与发布.md)。游戏逻辑可以在各平台共用，平台宿主负责窗口、输入和系统生命周期。包版本见 [Directory.Build.props](Directory.Build.props)。
 
 `WindEngine.App.Application` 提供渲染、资源、字体、本地化、UI、输入、音频、光标和设置服务，宿主通过构造参数传入平台实现。游戏逻辑引用 `WindEngine` 和所需的功能包，入口项目引用对应的 `WindEngine.Platforms.*` 或 `WindEngine.Hosts.*`。
 
@@ -58,7 +58,7 @@ dotnet run --project samples/Hello/hosts/Hello.SDL3 -- Auto 120 --msaa
 ./build/pack-local.ps1 -Hosts SDL3
 ```
 
-从 dev.99 起，[Switch](docs/platforms/OpenHarmony与Switch.md#switch) 和 [PS Vita](docs/platforms/Vita.md) 的自制软件平台包分别使用 `WindEngine.Platforms.Switch.Homebrew` 和 `WindEngine.Platforms.Vita.Homebrew`。升级时同步修改 NuGet 引用和 C# 的 `using`。Deko3d 和 Gxm 图形包名称不变。
+从 dev.99 起，[Switch](docs/platforms/OpenHarmony与Switch.md#switch) 和 [PS Vita](docs/platforms/Vita.md) 的自制软件平台包分别使用 `WindEngine.Platforms.Switch.Homebrew` 和 `WindEngine.Platforms.Vita.Homebrew`。[PS4](src/platforms/WindEngine.Platforms.PS4.Homebrew) 也采用相同的后缀，包名为 `WindEngine.Platforms.PS4.Homebrew`。升级时同步修改 NuGet 引用和 C# 的 `using`。Deko3d、Gxm 和 Gnm 图形包名称不变。
 
 从 dev.94 或更早版本迁移时，把 SDL 的 NuGet 引用和 `using` 改为 `WindEngine.Hosts.SDL2`。从 dev.96 起，NativeAOT 发布在有对应静态库时默认静态链接 SDL2。需要动态链接时设置 `WindEngineSdlStatic=false`。源码引用见 [Hello.SDL2](samples/Hello/hosts/Hello.SDL2/Hello.SDL2.csproj)。
 

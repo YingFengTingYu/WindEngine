@@ -63,7 +63,7 @@ dotnet publish "$PSScriptRoot/PS4Host.csproj" -c Release -o "$Out/publish" -p:Ar
     Tee-Object -FilePath "$Out/publish.log"
 if ($PackageVersion) {
     $assets = Get-Content "$Out/build/obj/PS4Host/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
-    foreach ($id in 'WindEngine.Platforms.PS4','WindEngine.Graphics.Gnm','WindEngine') {
+    foreach ($id in 'WindEngine.Platforms.PS4.Homebrew','WindEngine.Graphics.Gnm','WindEngine') {
         $local = "$PSScriptRoot/../../artifacts/packages/$id.$PackageVersion.nupkg"
         $hash = [Convert]::FromHexString((Get-FileHash -LiteralPath $local -Algorithm SHA512).Hash)
         if ($assets.libraries["$id/$PackageVersion"].sha512 -cne [Convert]::ToBase64String($hash)) {

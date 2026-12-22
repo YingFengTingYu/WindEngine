@@ -1,7 +1,7 @@
 using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Input;
-using WindEngine.Platforms.PS4;
+using WindEngine.Platforms.PS4.Homebrew;
 using MouseSample = OpenOrbis.ShadPS4.Mouse.OrbisMouseData;
 
 internal sealed class HidChecks(AppHostServices services, bool pointer) : Application(services)

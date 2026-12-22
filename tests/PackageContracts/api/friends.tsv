@@ -23,7 +23,7 @@ WindEngine	WindEngine.Platforms.MacCatalyst
 WindEngine	WindEngine.Platforms.NetBSD
 WindEngine	WindEngine.Platforms.OpenBSD
 WindEngine	WindEngine.Platforms.OpenHarmony
-WindEngine	WindEngine.Platforms.PS4
+WindEngine	WindEngine.Platforms.PS4.Homebrew
 WindEngine	WindEngine.Platforms.Switch.Homebrew
 WindEngine	WindEngine.Platforms.Tizen
 WindEngine	WindEngine.Platforms.Uwp

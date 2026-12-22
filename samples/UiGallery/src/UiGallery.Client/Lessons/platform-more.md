@@ -15,5 +15,5 @@
 
 - [Switch](platform-switch) 使用 libnx，检查底座模式与手柄变化。
 - [PlayStation Vita](platform-vita) 使用 GXM，交付 VPK。
-- [PS4](../../../../../src/platforms/WindEngine.Platforms.PS4/README.md) 的社区入口使用 `net11.0-openorbis`，GNM 驱动随平台包引入。仓库记录了模拟器运行结果，真机仍需验证。
+- [PS4](../../../../../src/platforms/WindEngine.Platforms.PS4.Homebrew/README.md) 的社区入口使用 `net11.0-openorbis`，GNM 驱动随平台包引入。仓库记录了模拟器运行结果，真机仍需验证。
 - Unity 和 Godot 的 Windows x64 Player 宿主由[独立项目](../../../../../README.md#原生平台与第三方宿主)维护。将宿主与 WindEngine 放在同一父目录，按对应项目说明构建。

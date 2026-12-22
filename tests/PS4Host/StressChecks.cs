@@ -3,7 +3,7 @@ using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Gnm;
 using WindEngine.Graphics.Imaging;
-using WindEngine.Platforms.PS4;
+using WindEngine.Platforms.PS4.Homebrew;
 
 internal sealed class StressChecks(AppHostServices services, int seconds) : Application(services)
 {

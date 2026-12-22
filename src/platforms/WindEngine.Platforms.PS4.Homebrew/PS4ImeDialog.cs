@@ -2,7 +2,7 @@ using WindEngine.Input;
 using static OpenOrbis.ImeDialog;
 using static OpenOrbis.ShadPS4.ImeDialog;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>One outstanding native editor. The system owns access to the UTF-16 buffer until Term.</summary>
 internal sealed unsafe class PS4ImeDialog : IDisposable

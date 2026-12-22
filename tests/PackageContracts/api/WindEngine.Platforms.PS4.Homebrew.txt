@@ -1,0 +1,98 @@
+# WindEngine.Platforms.PS4.Homebrew
+
+# WindEngine.Platforms.PS4.Homebrew.dll [lib/net11.0-openorbis0.5.4]
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: System.Int64 get_AudioFramesSubmitted()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: System.Int64 get_NonSilentAudioFrames()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: System.Void .ctor(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> create [Nullable:0100010000], optional WindEngine.Platforms.PS4.Homebrew.PS4HostOptions options = null, optional WindEngine.App.Storage.IRegistry registry = null, optional WindEngine.Audio.Decoding.MusicDecoderRegistry musicDecoders = null) [NullableContext:0100020000]
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: System.Void Run()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: WindEngine.App.Application get_Application()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: WindEngine.Graphics.Gnm.GnmGraphicsDriver get_Graphics()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: WindEngine.Platforms.PS4.Homebrew.PS4HostOptions get_Options()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.Boolean IsFullScreen
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.Boolean IsRenderThread
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.Int32 BackBufferHeight
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.Int32 BackBufferWidth
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.Int32 DisplayHeight
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.Int32 DisplayWidth
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.Int64 AudioFramesSubmitted
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.Int64 NonSilentAudioFrames
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property System.IntPtr WindowHandle
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property WindEngine.App.Application Application
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property WindEngine.Graphics.Gnm.GnmGraphicsDriver Graphics
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: property WindEngine.Platforms.PS4.Homebrew.PS4HostOptions Options
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Boolean get_IsFullScreen()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Boolean get_IsRenderThread()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Int32 get_BackBufferHeight()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Int32 get_BackBufferWidth()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Int32 get_DisplayHeight()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Int32 get_DisplayWidth()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.IntPtr get_WindowHandle()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Void Dispose()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Void InvokeOnRenderThread(System.Action action)
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Void SetFullScreen(System.Boolean fullScreen)
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Void SetPreferredWindowSize(System.Int32 width, System.Int32 height)
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final System.Void ToggleFullScreen()
+WindEngine.Platforms.PS4.Homebrew.PS4Host :: virtual newslot final T InvokeOnRenderThread<T [Nullable:0100020000]>(System.Func`1<T> action)
+WindEngine.Platforms.PS4.Homebrew.PS4Host sealed class : System.IDisposable, System.Object, WindEngine.Graphics.Rendering.IGraphicsDriverHost [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Action`1<WindEngine.Graphics.Gnm.GnmGraphicsDriver> [Nullable:01000200000002010000] get_BeforePresent()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Boolean get_EnableAudio()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Boolean get_EnableKeyboard()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Boolean get_EnableMouse()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Boolean get_EnableSoftwareKeyboard()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Boolean get_MapTouchpadToScreen()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Boolean get_MuteAudio()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Int32 get_LogicalHeight()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Int32 get_LogicalWidth()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Int32 get_OutputHeight()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Int32 get_OutputWidth()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Int32 get_SaveDataBlocks()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.String get_SaveDataSlot()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.String get_StorageDirectory() [NullableContext:0100010000]
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void .ctor()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BeforePresent(System.Action`1<WindEngine.Graphics.Gnm.GnmGraphicsDriver> value [Nullable:01000200000002010000])
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableKeyboard(System.Boolean value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableMouse(System.Boolean value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableSoftwareKeyboard(System.Boolean value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_GraphicsBackend(WindEngine.Graphics.Rendering.GraphicsBackend value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Int32 value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Int32 value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MapTouchpadToScreen(System.Boolean value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MuteAudio(System.Boolean value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OutputHeight(System.Int32 value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OutputWidth(System.Int32 value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SaveDataBlocks(System.Int32 value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SaveDataSlot(System.String value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value) [NullableContext:0100010000]
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SystemEvent(WindEngine.Platforms.PS4.Homebrew.PS4SystemEventHandler value)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_GraphicsBackend()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: WindEngine.Platforms.PS4.Homebrew.PS4HostOptions <Clone>$() [NullableContext:0100010000]
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: WindEngine.Platforms.PS4.Homebrew.PS4SystemEventHandler get_SystemEvent()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Action`1<WindEngine.Graphics.Gnm.GnmGraphicsDriver> BeforePresent [Nullable:01000200000002010000]
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Boolean EnableAudio
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Boolean EnableKeyboard
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Boolean EnableMouse
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Boolean EnableSoftwareKeyboard
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Boolean MapTouchpadToScreen
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Boolean MuteAudio
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Int32 LogicalHeight
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Int32 LogicalWidth
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Int32 OutputHeight
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Int32 OutputWidth
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.Int32 SaveDataBlocks
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.String SaveDataSlot
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property System.String StorageDirectory [Nullable:0100010000]
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property WindEngine.Graphics.Rendering.GraphicsBackend GraphicsBackend
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: property WindEngine.Platforms.PS4.Homebrew.PS4SystemEventHandler SystemEvent
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: static System.Boolean op_Equality(WindEngine.Platforms.PS4.Homebrew.PS4HostOptions left, WindEngine.Platforms.PS4.Homebrew.PS4HostOptions right)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: static System.Boolean op_Inequality(WindEngine.Platforms.PS4.Homebrew.PS4HostOptions left, WindEngine.Platforms.PS4.Homebrew.PS4HostOptions right)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions :: virtual newslot final System.Boolean Equals(WindEngine.Platforms.PS4.Homebrew.PS4HostOptions other)
+WindEngine.Platforms.PS4.Homebrew.PS4HostOptions sealed class : System.IEquatable`1<WindEngine.Platforms.PS4.Homebrew.PS4HostOptions>, System.Object [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.Platforms.PS4.Homebrew.PS4SystemEventHandler :: System.Void .ctor(System.Object object, System.IntPtr method)
+WindEngine.Platforms.PS4.Homebrew.PS4SystemEventHandler :: virtual newslot System.IAsyncResult BeginInvoke(System.Int32 eventType, System.ReadOnlySpan`1<System.Byte> parameters, System.AsyncCallback callback, System.Object object)
+WindEngine.Platforms.PS4.Homebrew.PS4SystemEventHandler :: virtual newslot System.Void EndInvoke(System.IAsyncResult result)
+WindEngine.Platforms.PS4.Homebrew.PS4SystemEventHandler :: virtual newslot System.Void Invoke(System.Int32 eventType, System.ReadOnlySpan`1<System.Byte> parameters)
+WindEngine.Platforms.PS4.Homebrew.PS4SystemEventHandler sealed class : System.MulticastDelegate

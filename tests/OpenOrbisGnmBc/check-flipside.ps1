@@ -12,7 +12,7 @@ $guest = Get-Content -LiteralPath "$Game/run/guest.log" -Raw
 $app = "$Game/app"
 $temp = "$Game/run/user/temp"
 if ($run.packageSha256) {
-    if ((Get-FileHash -LiteralPath "$app/Flipside.PS4.pkg").Hash -ne $run.packageSha256) { throw 'Wrong replay package.' }
+    if ((Get-FileHash -LiteralPath "$app/Flipside.PS4.Homebrew.pkg").Hash -ne $run.packageSha256) { throw 'Wrong replay package.' }
     $app = "$Game/run/package/uroot"
     $titleId = (Get-Content -LiteralPath "$Game/package.json" -Raw | ConvertFrom-Json).titleId
     if ($titleId -cnotmatch '^[A-Z]{4}[0-9]{5}$') { throw 'Invalid replay title ID.' }
@@ -48,10 +48,10 @@ foreach ($name in 'title','race') {
 }
 if ($frames.title.sha256 -eq $frames.race.sha256) { throw 'Unexpected identical readbacks.' }
 
-$project = Get-Content -LiteralPath "$Game/build/obj/Flipside.PS4/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
+$project = Get-Content -LiteralPath "$Game/build/obj/Flipside.PS4.Homebrew/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
 $gnm = @($project.libraries.Keys | Where-Object { $_ -cmatch '^WindEngine\.Graphics\.Gnm/' })
 if ($gnm.Count -ne 1) { throw 'Missing or ambiguous GNM package.' }
-[void][Reflection.Assembly]::LoadFrom("$Game/build/bin/Flipside.PS4/release/WindEngine.dll")
+[void][Reflection.Assembly]::LoadFrom("$Game/build/bin/Flipside.PS4.Homebrew/release/WindEngine.dll")
 $catalogPath = "$app/wind-assets/Flipside.catalog"
 $inputFile = [IO.File]::OpenRead($catalogPath)
 try { $catalog = [WindEngine.Assets.Catalog.AssetMetadata]::ReadCatalog($inputFile) }

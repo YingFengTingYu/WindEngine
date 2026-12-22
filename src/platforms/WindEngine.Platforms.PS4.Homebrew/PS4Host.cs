@@ -6,7 +6,7 @@ using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Gnm;
 using WindEngine.Graphics.Rendering;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 public sealed record PS4HostOptions
 {

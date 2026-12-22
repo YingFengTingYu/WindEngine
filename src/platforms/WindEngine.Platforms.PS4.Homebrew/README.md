@@ -1,4 +1,4 @@
-# WindEngine.Platforms.PS4
+# WindEngine.Platforms.PS4.Homebrew
 
 社区自制软件后端，面向 [NativeAOT_OpenOrbis](https://github.com/YingFengTingYu/NativeAOT_OpenOrbis) 和公开的 OpenOrbis v0.5.4。目标框架 `net11.0-openorbis`，Windows x64 构建，shadPS4 v.0.21.0 SDL 已运行，PS4 真机未验证。`dotnet publish` 默认输出包含程序、图标与资源的 OpenOrbis 自制软件 `.pkg`。
 
@@ -10,7 +10,7 @@
 $version = ([xml](Get-Content ./Directory.Build.props -Raw)).Project.PropertyGroup.Version
 ./build/pack-local.ps1 -Platforms PS4
 dotnet new openorbis -n GnmDemo -o artifacts/GnmDemo
-dotnet add artifacts/GnmDemo package WindEngine.Platforms.PS4 --version $version
+dotnet add artifacts/GnmDemo package WindEngine.Platforms.PS4.Homebrew --version $version
 ```
 
 将 `Program.cs` 替换为下列代码。平台包通过 NuGet 带入 GNM 驱动。SDK 提供 C# 绑定、原生入口、AOT 编译与链接。
@@ -19,7 +19,7 @@ dotnet add artifacts/GnmDemo package WindEngine.Platforms.PS4 --version $version
 using WindEngine;
 using WindEngine.App;
 using WindEngine.Graphics.Drawing;
-using WindEngine.Platforms.PS4;
+using WindEngine.Platforms.PS4.Homebrew;
 
 using var host = new PS4Host(services => new Demo(services),
     new PS4HostOptions { StorageDirectory = "/data/GnmDemo", MuteAudio = true });
@@ -66,7 +66,7 @@ var options = new PS4HostOptions
 ```
 
 - [GNM 驱动](https://github.com/YingFengTingYu/WindEngine/tree/main/src/graphics/WindEngine.Graphics.Gnm)提供 720p 和 1080p 两档全屏输出。逻辑尺寸独立设置。主线程负责绘制、轮询输入、提交和翻页。其他图形后端会显式报错。
-- [输入与手柄映射](https://github.com/YingFengTingYu/WindEngine/blob/main/src/platforms/WindEngine.Platforms.PS4/Input.md)支持四名登录用户和双马达指令。触摸板按下始终映射到 Back。触点、物理键盘、鼠标及手柄软件键盘分别通过 `MapTouchpadToScreen`、`EnableKeyboard`、`EnableMouse`、`EnableSoftwareKeyboard` 开启。模拟器可能记录软件键盘提交的文本，请勿输入密码。
+- [输入与手柄映射](https://github.com/YingFengTingYu/WindEngine/blob/main/src/platforms/WindEngine.Platforms.PS4.Homebrew/Input.md)支持四名登录用户和双马达指令。触摸板按下始终映射到 Back。触点、物理键盘、鼠标及手柄软件键盘分别通过 `MapTouchpadToScreen`、`EnableKeyboard`、`EnableMouse`、`EnableSoftwareKeyboard` 开启。模拟器可能记录软件键盘提交的文本，请勿输入密码。
 - 音频通过 `SceAudioOut` 主端口提交 48 kHz、16 位立体声。`MuteAudio` 在最终提交前清零，适合自动测试。`EnableAudio = false` 可完全关闭设备。
 - 启动及恢复时读取显示安全区和确认键配置。系统界面覆盖或切换至后台时，宿主会暂停游戏、停止振动、使音频静音并刷新设置，返回时等按键松开再恢复输入。可选的 `SystemEvent` 回调会接管进程级事件队列，每帧最多消费 16 个原始事件。回调期间才能使用事件数据，留空时应用可以自行读取队列。
 - 平台层依赖 SDK 的 `OpenOrbis.Bindings`。部分系统服务、键鼠、输入法和存档接口使用针对 [shadPS4 v.0.21.0](https://github.com/shadps4-emu/shadPS4/tree/11557f2eb60b3b00712c8887c30852de7615d6df) 核对的 `OpenOrbis.ShadPS4` 声明。真机 ABI 和实际行为均未验证。

@@ -40,14 +40,14 @@ $projects = @('src/WindEngine/WindEngine.csproj')
 $backends = @('Direct3D8', 'Direct3D9', 'Direct3D10', 'Direct3D11', 'Direct3D12', 'OpenGL', 'Vulkan', 'Metal', 'WebGPU', 'Deko3d')
 # Accept both the short platform selectors and the full Homebrew project suffixes.
 $Platforms = @($Platforms | ForEach-Object {
-    if ($_ -in 'Switch', 'Vita') { "$_.Homebrew" } else { $_ }
+    if ($_ -in 'Switch', 'Vita', 'PS4') { "$_.Homebrew" } else { $_ }
 } | Select-Object -Unique)
-$ps4Only = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'PS4' -and !$Hosts.Count
+$ps4Only = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'PS4.Homebrew' -and !$Hosts.Count
 $vitaOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'Vita.Homebrew' -and !$Hosts.Count
 $iosLegacyOnly = $Platforms.Count -eq 1 -and $Platforms[0] -eq 'iOS.Legacy' -and !$Hosts.Count
 if ('SDL3' -in $Hosts) { $backends += 'SDLGPU' }
 if ($vitaOnly -or $ps4Only) { $backends = @() }
-if ('PS4' -in $Platforms) { $backends += 'Gnm' }
+if ('PS4.Homebrew' -in $Platforms) { $backends += 'Gnm' }
 if ($iosLegacyOnly) { $backends = @('OpenGL') }
 if ('Vita.Homebrew' -in $Platforms) { $backends += 'Gxm' }
 foreach ($backend in $backends) {

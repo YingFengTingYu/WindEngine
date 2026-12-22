@@ -2,7 +2,7 @@ using WindEngine;
 using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Input;
-using WindEngine.Platforms.PS4;
+using WindEngine.Platforms.PS4.Homebrew;
 
 internal sealed class ImeChecks(AppHostServices services) : Application(services)
 {

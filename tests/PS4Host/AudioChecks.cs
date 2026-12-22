@@ -1,5 +1,5 @@
 using WindEngine.Audio.Devices;
-using WindEngine.Platforms.PS4;
+using WindEngine.Platforms.PS4.Homebrew;
 
 internal static class AudioChecks
 {

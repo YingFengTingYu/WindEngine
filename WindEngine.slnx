@@ -31,7 +31,7 @@
         <Project Path="src/platforms/WindEngine.Platforms.MacCatalyst/WindEngine.Platforms.MacCatalyst.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.macOS/WindEngine.Platforms.macOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.OpenHarmony/WindEngine.Platforms.OpenHarmony.csproj" />
-        <Project Path="src/platforms/WindEngine.Platforms.PS4/WindEngine.Platforms.PS4.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.PS4.Homebrew/WindEngine.Platforms.PS4.Homebrew.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Switch.Homebrew/WindEngine.Platforms.Switch.Homebrew.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.tvOS/WindEngine.Platforms.tvOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.visionOS/WindEngine.Platforms.visionOS.csproj" />

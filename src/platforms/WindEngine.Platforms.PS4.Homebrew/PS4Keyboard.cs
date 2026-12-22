@@ -1,7 +1,7 @@
 using System.Text;
 using WindEngine.Input;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>US HID text and optional modal system editor. The engine owns the committed document.</summary>
 internal sealed class PS4Keyboard(bool software = false, bool physical = true) : ITextInputEditHandler, ISoftwareKeyboardHandler

@@ -1,7 +1,7 @@
 using OpenOrbis;
 using WindEngine.Input;
 
-namespace WindEngine.Platforms.PS4;
+namespace WindEngine.Platforms.PS4.Homebrew;
 
 /// <summary>Each controller owns its two hardware contacts. Retain IDs across order changes.</summary>
 internal sealed class PS4Touchpad(int width, int height)

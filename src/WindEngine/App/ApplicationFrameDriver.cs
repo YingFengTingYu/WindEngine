@@ -82,7 +82,7 @@ internal sealed class ApplicationFrameDriver
         if (stopRequested) return;
         services.Videos.Advance(elapsed);
         if (stopRequested) return;
-        services.Audio?.Update();
+        services.Audio?.Update(elapsed);
         if (stopRequested) return;
 
         Draw();

@@ -21,6 +21,9 @@ public sealed class SoundInstance : IDisposable
     private SpatialMix? spatial;
     internal volatile int Slot = -1;
     internal bool AutoRelease { get; private set; }
+    /// <summary>When a reusable instance starts with no free channel, it can replace a strictly
+    /// lower priority auto-releasing instance. Equal priorities preserve the existing voice.</summary>
+    public int Priority { get; set; }
 
     internal SoundInstance(SoundClip clip, int outputRate)
     {

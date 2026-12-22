@@ -96,6 +96,7 @@ internal sealed class ApplicationServices
         cleanup.Dispose(Cursor);
         cleanup.Dispose(Localization);
         cleanup.Dispose(Fonts);
+        Audio?.ReleasePlayers(cleanup);
         if (Resources != null) cleanup.Run(Resources.Shutdown);
         cleanup.Dispose(Microphone);
         cleanup.Dispose(Audio);

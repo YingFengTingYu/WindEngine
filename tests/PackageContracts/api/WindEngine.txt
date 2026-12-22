@@ -903,6 +903,7 @@ WindEngine.Audio.AudioService :: System.Double get_SoundVolume()
 WindEngine.Audio.AudioService :: System.Void .ctor(WindEngine.Audio.Devices.IAudioDevice device, optional WindEngine.Audio.Decoding.MusicDecoderRegistry decoders = null [Nullable:0100020000], optional System.Int32 voiceLimit = 32)
 WindEngine.Audio.AudioService :: System.Void CommitChanges()
 WindEngine.Audio.AudioService :: System.Void Update()
+WindEngine.Audio.AudioService :: System.Void Update(System.TimeSpan elapsed)
 WindEngine.Audio.AudioService :: System.Void set_MusicVolume(System.Double value)
 WindEngine.Audio.AudioService :: System.Void set_SoundVolume(System.Double value)
 WindEngine.Audio.AudioService :: WindEngine.Audio.Playback.MusicTrack LoadMusic(System.ReadOnlyMemory`1<System.Byte> data [Nullable:0100000000], System.String extension)
@@ -1160,6 +1161,7 @@ WindEngine.Audio.Playback.SoundInstance :: System.Boolean Play(System.Boolean lo
 WindEngine.Audio.Playback.SoundInstance :: System.Boolean get_IsPaused()
 WindEngine.Audio.Playback.SoundInstance :: System.Double GetVolume()
 WindEngine.Audio.Playback.SoundInstance :: System.Int32 GetSoundPosition()
+WindEngine.Audio.Playback.SoundInstance :: System.Int32 get_Priority()
 WindEngine.Audio.Playback.SoundInstance :: System.Void AdjustPitch(System.Double semitoneSteps)
 WindEngine.Audio.Playback.SoundInstance :: System.Void Apply3D(in WindEngine.Audio.Playback.AudioListener& listener [IsReadOnly], in WindEngine.Audio.Playback.AudioEmitter& emitter [IsReadOnly])
 WindEngine.Audio.Playback.SoundInstance :: System.Void Clear3D()
@@ -1172,7 +1174,9 @@ WindEngine.Audio.Playback.SoundInstance :: System.Void SetPan(System.Int32 posit
 WindEngine.Audio.Playback.SoundInstance :: System.Void SetSoundPosition(System.Int32 position)
 WindEngine.Audio.Playback.SoundInstance :: System.Void SetVolume(System.Double volume)
 WindEngine.Audio.Playback.SoundInstance :: System.Void Stop()
+WindEngine.Audio.Playback.SoundInstance :: System.Void set_Priority(System.Int32 value)
 WindEngine.Audio.Playback.SoundInstance :: property System.Boolean IsPaused
+WindEngine.Audio.Playback.SoundInstance :: property System.Int32 Priority
 WindEngine.Audio.Playback.SoundInstance :: virtual newslot final System.Void Dispose()
 WindEngine.Audio.Playback.SoundInstance sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Audio.Playback.SoundPitch :: static System.Single GetPlaybackRate(System.Double semitoneSteps, System.Int32 sourceSampleRate)

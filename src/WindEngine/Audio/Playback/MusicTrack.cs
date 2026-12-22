@@ -16,7 +16,16 @@ public sealed class MusicTrack : IPcmSource, IDisposable
     }
 
     internal MusicPlayback Playback => Volatile.Read(ref playback) ?? throw new ObjectDisposedException(nameof(MusicTrack));
-    internal MusicPlayback Detach() => Interlocked.Exchange(ref playback, null);
+    // Only a resource-backed track retains an input for decoders without shared layers.
+    internal Func<MusicTrack> ReopenResource { private get; set; }
+    internal MusicTrack CreateResourcePlayback() => CanCreateLayer ? CreateLayer()
+        : ReopenResource?.Invoke() ?? throw new NotSupportedException("The track has no reusable resource source.");
+
+    internal MusicPlayback Detach()
+    {
+        ReopenResource = null;
+        return Interlocked.Exchange(ref playback, null);
+    }
     public void Dispose()
     {
         if (Volatile.Read(ref playback) != null) owner.Unload(this);

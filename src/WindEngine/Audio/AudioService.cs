@@ -13,6 +13,26 @@ public sealed class AudioService : IDisposable
     private readonly SoundMixer sounds;
     private readonly MusicDecoderRegistry decoders;
     private readonly HashSet<MusicTrack> tracks = [];
+    private readonly HashSet<IDisposable> players = [];
+    private event Action<TimeSpan> controlUpdate;
+
+    internal void AttachPlayer(IDisposable player, Action<TimeSpan> update)
+    {
+        CheckAlive();
+        if (players.Add(player)) controlUpdate += update;
+    }
+
+    internal void DetachPlayer(IDisposable player, Action<TimeSpan> update)
+    {
+        if (players.Remove(player)) controlUpdate -= update;
+    }
+
+    internal void ReleasePlayers(DisposalBatch cleanup)
+    {
+        foreach (var player in players.ToArray()) cleanup.Dispose(player);
+        players.Clear();
+        controlUpdate = null;
+    }
     private readonly Action updateFades;
     private readonly Func<double> readMusicVolume;
     private double musicVolume = 1;
@@ -121,9 +141,14 @@ public sealed class AudioService : IDisposable
 
     /// <summary>Called once by Application.Tick, even when several simulation steps ran.
     /// Standalone hosts call this once per control update.</summary>
-    public void Update()
+    public void Update() => Update(TimeSpan.Zero);
+
+    /// <summary>Advances event timelines and sends changes once per control update.</summary>
+    public void Update(TimeSpan elapsed)
     {
         CheckAlive();
+        BclCompat.ThrowIfLessThan(elapsed, TimeSpan.Zero);
+        if (Active) controlUpdate?.Invoke(elapsed);
         sounds.ReclaimFinished();
         if (Active) Device.TryWithAudioLock(AudioBus.Music, updateFades);
         CommitChanges();
@@ -144,7 +169,7 @@ public sealed class AudioService : IDisposable
             if (Active == active) return;
             this.active = active;
             // A one-shot may already report stopped while its tail is still queued.
-            if (!active && tracks.Count != 0) Device.DiscardBufferedAudio(AudioBus.Music);
+            if (!active && (tracks.Count != 0 || players.Count != 0)) Device.DiscardBufferedAudio(AudioBus.Music);
         });
     }
 
@@ -154,6 +179,7 @@ public sealed class AudioService : IDisposable
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         DisposalBatch cleanup = new();
+        ReleasePlayers(cleanup);
         MusicTrack[] remaining = [];
         cleanup.Run(() => Device.WithAudioLock(AudioBus.Music, () => remaining = [.. tracks]));
         foreach (var track in remaining) cleanup.Dispose(track);

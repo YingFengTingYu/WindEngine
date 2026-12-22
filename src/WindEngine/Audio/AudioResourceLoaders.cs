@@ -27,7 +27,13 @@ public sealed class MusicResourceLoader(AudioService audio) : IResourceLoader<Mu
     public MusicTrack Load(ResourceLoadContext context, ResourcePayload payload)
     {
         string extension = context.Descriptor.Properties.GetValueOrDefault("extension") ?? Path.GetExtension(context.Descriptor.Path);
-        try { return audio.LoadMusic(payload.Bytes, extension); }
+        try
+        {
+            var bytes = payload.Bytes;
+            var track = audio.LoadMusic(bytes, extension);
+            if (!track.CanCreateLayer) track.ReopenResource = () => audio.LoadMusic(bytes, extension);
+            return track;
+        }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException)
         {
             throw new InvalidDataException($"Unable to load music {context.Descriptor.Id}: {error.Message}", error);

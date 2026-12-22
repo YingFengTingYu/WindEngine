@@ -80,7 +80,18 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
             if (sound.Slot < 0)
             {
                 int slot = FindSlot();
-                if (slot < 0) return false;
+                if (slot < 0)
+                {
+                    int lowest = sound.Priority;
+                    foreach (var candidate in slots)
+                    {
+                        if (candidate == null || !candidate.AutoRelease || candidate.Priority >= lowest) continue;
+                        lowest = candidate.Priority;
+                        slot = candidate.Slot;
+                    }
+                    if (slot < 0) return false;
+                    Detach(slots[slot], true, stop: true);
+                }
                 Attach(sound, slot);
             }
             return sound.Start(looping, autoRelease);

@@ -78,7 +78,7 @@
         <Border Classes="panel" Padding="16,18,16,12">
           <Grid RowDefinitions="Auto,Auto,Auto,*">
             <TextBlock x:Name="ListTitle" Classes="caption" Margin="3,0,0,14" Text="全部资源"/>
-            <TextBox x:Name="Search" Grid.Row="1" Watermark="搜索资源 ID、分组或类型…" />
+            <TextBox x:Name="Search" Grid.Row="1" PlaceholderText="搜索资源 ID、分组或类型…" />
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="12,19,12,8">
               <TextBlock Classes="note" Text="资源名称 / 类型"/>
               <TextBlock Grid.Column="1" Classes="note" Text="状态"/>

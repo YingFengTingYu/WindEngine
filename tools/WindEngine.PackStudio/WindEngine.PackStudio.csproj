@@ -8,8 +8,8 @@
     </PropertyGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="WindEngine.PackStudio.Tests" />
-        <PackageReference Include="Avalonia.Desktop" Version="11.3.8" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.8" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
         <ProjectReference Include="../WindEngine.Assets.Build/WindEngine.Assets.Build.csproj" />
         <AvaloniaResource Include="Studio.ico;Studio.png" />
         <None Include="../../samples/PackStudio/Studio.md" Link="使用说明.md" CopyToOutputDirectory="PreserveNewest" />
@@ -17,6 +17,12 @@
         <None Include="../../samples/PackStudio/Crystal/**/*" Link="Examples/Crystal/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <None Include="../../samples/PackStudio/Glow/**/*" Link="Examples/Glow/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
+    <Target Name="FilterStudioNativeSymbols" AfterTargets="ResolvePackageAssets" Condition="'$(RuntimeIdentifier)' != '' And '$(DebugType)' == 'none'">
+        <!-- SkiaSharp and HarfBuzzSharp ship their Windows PDBs as native runtime assets. -->
+        <ItemGroup>
+            <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.Extension)' == '.pdb'" />
+        </ItemGroup>
+    </Target>
     <Target Name="FilterStudioRuntime" AfterTargets="ComputeFilesToPublish" Condition="'$(RuntimeIdentifier)' != ''">
         <!-- Studio uses system fonts. BasisUniversal.Native also exports binaries for unrelated platforms. -->
         <ItemGroup>

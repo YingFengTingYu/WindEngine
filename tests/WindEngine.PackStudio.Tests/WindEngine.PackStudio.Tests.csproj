@@ -5,7 +5,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="Avalonia.Headless" Version="11.3.8" />
+        <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
         <ProjectReference Include="../../tools/WindEngine.PackStudio/WindEngine.PackStudio.csproj" />
         <ProjectReference Include="../../src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
     </ItemGroup>

@@ -1,8 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using WindEngine.PackStudio;
 
@@ -22,7 +23,7 @@ if (list.ItemCount != 4 || window.FindControl<Image>("Preview")!.Source == null)
 if (args.Length > 0)
 {
     using var frame = window.CaptureRenderedFrame();
-    frame!.Save(args[0]);
+    frame!.Save(args[0], PngBitmapEncoderOptions.Default);
 }
 static void Click(Button button)
 {
@@ -33,13 +34,13 @@ static void Click(Button button)
 Click(window.FindControl<Button>("ManageAtlases")!);
 var atlasDialog = window.OwnedWindows.Single();
 var controls = atlasDialog.GetVisualDescendants().ToArray();
-controls.OfType<TextBox>().Single(t => t.Watermark == "图集 ID").Text = "Crystals";
+controls.OfType<TextBox>().Single(t => t.PlaceholderText == "图集 ID").Text = "Crystals";
 controls.OfType<CheckBox>().Single(c => c.Content?.ToString()?.Contains("island:Crystal") == true).IsChecked = true;
 Dispatcher.UIThread.RunJobs();
 if (args.Length > 0)
 {
     using var frame = atlasDialog.CaptureRenderedFrame();
-    frame!.Save(Path.ChangeExtension(args[0], "atlas.png"));
+    frame!.Save(Path.ChangeExtension(args[0], "atlas.png"), PngBitmapEncoderOptions.Default);
 }
 Click(controls.OfType<Button>().Single(b => b.Content?.ToString() == "应用"));
 if (!window.FindControl<TextBlock>("Details")!.Text!.Contains("图集 Crystals"))

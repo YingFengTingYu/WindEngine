@@ -18,11 +18,11 @@ public sealed partial class StudioWindow
 
     private static string Optional(TextBox box) => string.IsNullOrWhiteSpace(box.Text) ? null : box.Text.Trim();
     private static int? Number(TextBox box) => Optional(box) is string text ? int.Parse(text) : null;
-    private static TextBox Input(object value = null, string hint = null) => new() { Text = value?.ToString() ?? "", Watermark = hint };
+    private static TextBox Input(object value = null, string hint = null) => new() { Text = value?.ToString() ?? "", PlaceholderText = hint };
     private static TextBox JsonField<T>(T value, string example) where T : class => new()
     {
         Text = value == null ? "" : JsonSerializer.Serialize(value, Fields),
-        Watermark = example, AcceptsReturn = true, MinHeight = 70, MaxHeight = 155,
+        PlaceholderText = example, AcceptsReturn = true, MinHeight = 70, MaxHeight = 155,
         TextWrapping = Avalonia.Media.TextWrapping.Wrap
     };
 

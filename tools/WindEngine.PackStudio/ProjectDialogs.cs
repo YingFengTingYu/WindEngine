@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using Avalonia.Platform.Storage;
 using WindEngine.Build;
 using WindEngine.ResourcePacks;
@@ -264,21 +263,21 @@ namespace WindEngine.PackStudio
                 Text = string.Join("\n", project.Code),
                 AcceptsReturn = true,
                 Height = 96,
-                Watermark = "首行放置入口文件，留空则导出 .wpack"
+                PlaceholderText = "首行放置入口文件，留空则导出 .wpack"
             };
             var deps = new TextBox
             {
                 Text = string.Join("\n", project.Dependencies.Select(d => $"{d.Id} {d.MinimumVersion}")),
                 AcceptsReturn = true,
                 Height = 80,
-                Watermark = "example.common 1.0.0"
+                PlaceholderText = "example.common 1.0.0"
             };
             var browse = new Button { Content = "添加脚本、DLL 或数据文件…" };
             browse.Click += async (_, _) =>
             {
                 try
                 {
-                    if (browse.GetVisualRoot() is not Window dialog)
+                    if (TopLevel.GetTopLevel(browse) is not Window dialog)
                     {
                         return;
                     }

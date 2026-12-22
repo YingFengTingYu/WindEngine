@@ -9,6 +9,11 @@ internal sealed class PS4UserData(string root) : GameUserData
     private readonly Lock gate = new();
     private readonly string directory = Path.Combine(root, "userdata");
     private readonly string pending = Path.Combine(root, "pending.save");
+    private readonly DirectoryUserData files = new(Path.Combine(root, "userdata"));
+
+    public override bool Exists(string name) { lock (gate) return files.Exists(name); }
+    public override bool Delete(string name) { lock (gate) return files.Delete(name); }
+    public override IReadOnlyList<string> Enumerate(string directory = "") { lock (gate) return files.Enumerate(directory); }
 
     public override byte[] Read(string name)
     {

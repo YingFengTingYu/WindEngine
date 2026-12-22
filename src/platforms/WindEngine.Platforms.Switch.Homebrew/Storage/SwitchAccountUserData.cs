@@ -39,12 +39,102 @@ internal sealed unsafe class SwitchAccountUserData : GameUserData, IDisposable
     private static byte[] GetPath(string name)
     {
         ValidateName(name);
-        string path = "/userdata/" + name;
+        return EncodePath("/userdata/" + name);
+    }
+
+    private static byte[] EncodePath(string path)
+    {
         if (Encoding.UTF8.GetByteCount(path) >= FS_MAX_PATH) throw new PathTooLongException();
         // libnx passes a complete FsPath over IPC.
         byte[] buffer = new byte[FS_MAX_PATH];
         Encoding.UTF8.GetBytes(path, buffer);
         return buffer;
+    }
+
+    public override bool Exists(string name)
+    {
+        byte[] path = GetPath(name);
+        lock (gate)
+        {
+            CheckAvailable();
+            NX.FsDirEntryType type;
+            fixed (NX.FsFileSystem* fs = &save)
+            fixed (byte* p = path)
+            {
+                uint status = fsFsGetEntryType(fs, p, &type);
+                if (R_VALUE(status) == PathNotFound) return false;
+                Check(status, "stat");
+            }
+            return (uint)type == FsDirEntryType_File;
+        }
+    }
+
+    public override bool Delete(string name)
+    {
+        byte[] path = GetPath(name);
+        lock (gate)
+        {
+            CheckAvailable();
+            fixed (NX.FsFileSystem* fs = &save)
+            fixed (byte* p = path)
+            {
+                uint status = fsFsDeleteFile(fs, p);
+                if (R_VALUE(status) == PathNotFound) return false;
+                Check(status, "delete");
+                try { Check(fsFsCommit(fs), "commit"); }
+                catch
+                {
+                    failed = true;
+                    fsFsClose(fs);
+                    throw;
+                }
+            }
+            return true;
+        }
+    }
+
+    public override IReadOnlyList<string> Enumerate(string directory = "")
+    {
+        var pending = new Stack<string>();
+        pending.Push(DirectoryPrefix(directory));
+        var result = new List<string>();
+        lock (gate)
+        {
+            CheckAvailable();
+            while (pending.Count != 0)
+            {
+                string prefix = pending.Pop();
+                byte[] path = prefix.Length == 0 ? EncodePath("/userdata") : GetPath(prefix[..^1]);
+                NX.FsDir dir;
+                fixed (NX.FsFileSystem* fs = &save)
+                fixed (byte* p = path)
+                {
+                    uint status = fsFsOpenDirectory(fs, p, FsDirOpenMode_ReadDirs | FsDirOpenMode_ReadFiles, &dir);
+                    if (R_VALUE(status) == PathNotFound) continue;
+                    Check(status, "list");
+                }
+                try
+                {
+                    while (true)
+                    {
+                        long count;
+                        NX.FsDirectoryEntry entry;
+                        Check(fsDirRead(&dir, &count, 1, &entry), "read directory");
+                        if (count == 0) break;
+                        ReadOnlySpan<byte> bytes = entry.name;
+                        int end = bytes.IndexOf((byte)0);
+                        if (end <= 0) throw new IOException("Invalid account save entry.");
+                        string leaf = Encoding.UTF8.GetString(bytes[..end]);
+                        ValidateName(leaf);
+                        if (entry.type == FsDirEntryType_Dir) pending.Push(prefix + leaf + "/");
+                        else if (entry.type == FsDirEntryType_File) result.Add(prefix + leaf);
+                    }
+                }
+                finally { fsDirClose(&dir); }
+            }
+        }
+        result.Sort(StringComparer.Ordinal);
+        return result;
     }
 
     public override byte[] Read(string name)

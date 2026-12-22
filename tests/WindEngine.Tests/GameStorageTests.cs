@@ -3,6 +3,43 @@ using WindEngine;
 
 internal static class GameStorageTests
 {
+    internal static void FileOperations()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var memory = new MemoryRegistry();
+            CheckStore(() => new DirectoryUserData(root.FullName));
+            CheckStore(() => new FixedSizeUserData(Path.Combine(root.FullName, "fixed"), 4096));
+            CheckStore(() => new KeyValueUserData(memory));
+            memory.SetString("userdata/old.bin", "AQ==");
+            var adapter = new KeyValueUserData(memory);
+            Check(adapter.Read("old.bin") is [1] && adapter.Enumerate().Contains("old.bin"));
+            adapter.Write("new.bin", []);
+            Check(new KeyValueUserData(memory).Enumerate().Contains("old.bin"));
+        }
+        finally { root.Delete(true); }
+
+        static void CheckStore(Func<GameUserData> open)
+        {
+            var s = open();
+            Check(!s.Delete("missing") && !s.Exists("missing") && s.Enumerate("missing").Count == 0);
+            s.Write("slot/z", [1]);
+            s.Write("slot/deep/file", []);
+            s.Write("slot2/other", [2]);
+            var names = open().Enumerate("slot");
+            Check(names.SequenceEqual(["slot/deep/file", "slot/z"]));
+            Check(s.Exists("slot/deep/file") && open().Read("slot/deep/file") is []);
+            Check(s.Delete("slot/deep/file") && !open().Delete("slot/deep/file"));
+            Check(!s.Exists("slot/deep/file") && s.Read("slot/deep/file") == null && names.Count == 2);
+            Check(open().Enumerate().SequenceEqual(["slot/z", "slot2/other"]));
+            s.Write("slot/deep/file", [7]);
+            Check(open().Read("slot/deep/file") is [7]);
+            foreach (var invalid in new Action[] { () => s.Exists("../a"), () => s.Delete("../a"), () => s.Enumerate("../a") })
+                try { invalid(); throw new Exception("Traversal accepted"); } catch (InvalidDataException) { }
+        }
+    }
+
     internal static void Run()
     {
         string root = Directory.CreateTempSubdirectory().FullName;

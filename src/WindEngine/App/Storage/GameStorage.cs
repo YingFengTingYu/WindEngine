@@ -57,6 +57,22 @@ public abstract class GameUserData
     public abstract byte[]? Read(string name);
     public abstract void Write(string name, ReadOnlySpan<byte> bytes);
 
+    public virtual bool Exists(string name) => Read(name) != null;
+
+    /// <summary>Deletes one file. Returns false if it was already absent.</summary>
+    public virtual bool Delete(string name) => throw new NotSupportedException("This storage cannot delete files.");
+
+    /// <summary>Returns an ordinally sorted snapshot of complete relative names under a directory, including its descendants.</summary>
+    public virtual IReadOnlyList<string> Enumerate(string directory = "") =>
+        throw new NotSupportedException("This storage cannot list files.");
+
+    protected static string DirectoryPrefix(string directory)
+    {
+        if (directory == "") return "";
+        ValidateName(directory);
+        return directory + "/";
+    }
+
     protected static void ValidateName(string name)
     {
         BclCompat.ThrowIfNullOrEmpty(name);
@@ -67,6 +83,66 @@ public abstract class GameUserData
 public sealed class DirectoryUserData(string directory) : GameUserData
 {
     public string DirectoryPath { get; } = directory ?? throw new ArgumentNullException(nameof(directory));
+
+    public override bool Exists(string name)
+    {
+        ValidateName(name);
+        return File.Exists(Path.Combine(DirectoryPath, name));
+    }
+
+    public override bool Delete(string name)
+    {
+        ValidateName(name);
+        string path = Path.Combine(DirectoryPath, name);
+        if (!File.Exists(path) || HasLinkedParent(name)) return false;
+        File.Delete(path);
+        return true;
+    }
+
+    public override IReadOnlyList<string> Enumerate(string directory = "")
+    {
+        string prefix = DirectoryPrefix(directory);
+        var files = new List<string>();
+        if (HasLinkedParent(prefix)) return files;
+        var pending = new Stack<string>();
+        pending.Push(prefix);
+        while (pending.Count != 0)
+        {
+            string parent = pending.Pop();
+            string path = Path.Combine(DirectoryPath, parent);
+            if (!Directory.Exists(path)) continue;
+            foreach (string entry in Directory.GetFileSystemEntries(path))
+            {
+                string leaf = Path.GetFileName(entry);
+                try { LooseAssetStorage.ValidateName(leaf); }
+                catch (InvalidDataException) { continue; }
+                FileAttributes attributes = new FileInfo(entry).Attributes;
+                if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if ((attributes & FileAttributes.Directory) != 0) pending.Push(parent + leaf + "/");
+                else if (leaf != ".settings.lock" && !IsTemporary(leaf)) files.Add(parent + leaf);
+            }
+        }
+        files.Sort(StringComparer.Ordinal);
+        return files;
+    }
+
+    private bool HasLinkedParent(string name)
+    {
+        for (int i = name.IndexOf('/'); i >= 0; i = name.IndexOf('/', i + 1))
+        {
+            var parent = new DirectoryInfo(Path.Combine(DirectoryPath, name.Substring(0, i)));
+            if ((parent.Attributes & FileAttributes.ReparsePoint) != 0) return true;
+        }
+        return false;
+    }
+
+    private static bool IsTemporary(string leaf)
+    {
+        if (leaf.Length <= 37 || !leaf.EndsWith(".tmp", StringComparison.Ordinal) || leaf[leaf.Length - 37] != '.') return false;
+        for (int i = leaf.Length - 36; i < leaf.Length - 4; i++)
+            if (leaf[i] is not (>= '0' and <= '9' or >= 'a' and <= 'f')) return false;
+        return true;
+    }
 
     internal FileStream LockSettings()
     {
@@ -128,6 +204,11 @@ public sealed class DirectoryUserData(string directory) : GameUserData
 /// <summary>Small-file adapter for platforms with a persistent key/value store.</summary>
 public sealed class KeyValueUserData : GameUserData
 {
+    // Registries expose neither keys nor physical deletion. An empty string is a valid empty save.
+    private const string Index = "userdata-index";
+    private const string Deleted = "!";
+    private static readonly SystemLock IndexLock = new();
+    private readonly HashSet<string> discovered = new(StringComparer.Ordinal);
     private readonly Func<string, string?> read;
     private readonly Action<string, string> write;
 
@@ -147,12 +228,78 @@ public sealed class KeyValueUserData : GameUserData
     public override byte[]? Read(string name)
     {
         ValidateName(name);
-        return read("userdata/" + name) is {} value ? Convert.FromBase64String(value) : null;
+        lock (IndexLock)
+        {
+            if (Value(name) is not { } value) return null;
+            discovered.Add(name);
+            return Convert.FromBase64String(value);
+        }
+    }
+
+    private string? Value(string name)
+    {
+        string? value = read("userdata/" + name);
+        return value == Deleted ? null : value;
+    }
+
+    public override bool Exists(string name)
+    {
+        ValidateName(name);
+        lock (IndexLock)
+        {
+            if (Value(name) == null) return false;
+            discovered.Add(name);
+            return true;
+        }
+    }
+
+    public override bool Delete(string name)
+    {
+        ValidateName(name);
+        lock (IndexLock)
+        {
+            if (Value(name) == null) return false;
+            write("userdata/" + name, Deleted);
+            discovered.Remove(name);
+            return true;
+        }
+    }
+
+    private HashSet<string> Names()
+    {
+        var names = new HashSet<string>(discovered, StringComparer.Ordinal);
+        foreach (string name in (read(Index) ?? "").Split('\n'))
+        {
+            if (name.Length == 0) continue;
+            ValidateName(name);
+            names.Add(name);
+        }
+        return names;
+    }
+
+    public override IReadOnlyList<string> Enumerate(string directory = "")
+    {
+        string prefix = DirectoryPrefix(directory);
+        lock (IndexLock)
+            return Names().Where(n => n.StartsWith(prefix, StringComparison.Ordinal) && Value(n) != null)
+                .OrderBy(n => n, StringComparer.Ordinal).ToArray();
     }
 
     public override void Write(string name, ReadOnlySpan<byte> bytes)
     {
         ValidateName(name);
-        write("userdata/" + name, Convert.ToBase64String(bytes));
+        lock (IndexLock)
+        {
+            // Publish the index first. A failed value write leaves a harmless missing entry.
+            var names = Names();
+            bool added = names.Add(name);
+            if (added || discovered.Count != 0)
+            {
+                string index = string.Join("\n", names.OrderBy(n => n, StringComparer.Ordinal));
+                if (read(Index) != index) write(Index, index);
+                discovered.Clear();
+            }
+            write("userdata/" + name, Convert.ToBase64String(bytes));
+        }
     }
 }

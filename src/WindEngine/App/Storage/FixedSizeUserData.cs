@@ -31,18 +31,38 @@ public sealed class FixedSizeUserData : GameUserData
         }
     }
 
-    public override void Write(string name, ReadOnlySpan<byte> bytes)
+    public override IReadOnlyList<string> Enumerate(string directory = "")
+    {
+        string prefix = DirectoryPrefix(directory);
+        lock (gate)
+        {
+            if (!File.Exists(path)) return [];
+            using var file = Open();
+            return Load(file).Files.Keys.Where(n => n.StartsWith(prefix, StringComparison.Ordinal))
+                .OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        }
+    }
+
+    public override bool Delete(string name) => Update(name, default, true);
+    public override void Write(string name, ReadOnlySpan<byte> bytes) => Update(name, bytes, false);
+
+    private bool Update(string name, ReadOnlySpan<byte> bytes, bool delete)
     {
         ValidateName(name);
         lock (gate)
         {
             int limit = size / 2 - HeaderSize;
+            if (delete && !File.Exists(path)) return false;
             if (bytes.Length > limit) throw new IOException("User data capacity exceeded.");
             if (Path.GetDirectoryName(path) is { Length: > 0 } directory) Directory.CreateDirectory(directory);
             if (!File.Exists(path)) Initialize();
             using var file = Open();
             var current = Load(file);
-            current.Files[name] = bytes.ToArray();
+            if (delete)
+            {
+                if (!current.Files.Remove(name)) return false;
+            }
+            else current.Files[name] = bytes.ToArray();
             using var payload = new MemoryStream();
             using (var writer = new BinaryWriter(payload, Encoding.UTF8, true))
             {
@@ -55,6 +75,7 @@ public sealed class FixedSizeUserData : GameUserData
                 }
             }
             WriteSlot(file, 1 - current.Slot, checked(current.Generation + 1), payload.GetBuffer().AsSpan(0, (int)payload.Length));
+            return true;
         }
     }
 

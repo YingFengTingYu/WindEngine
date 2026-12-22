@@ -70,6 +70,37 @@ internal sealed unsafe class PS4SaveData : GameUserData, IDisposable
         mounted = false;
     }
 
+    public override bool Exists(string name)
+    {
+        ValidateName(name);
+        lock (gate)
+        {
+            try { return Open(write: false)?.Exists(name) ?? false; }
+            finally { Close(); }
+        }
+    }
+
+    public override bool Delete(string name)
+    {
+        ValidateName(name);
+        lock (gate)
+        {
+            if (!Exists(name)) return false;
+            try { return Open(write: true).Delete(name); }
+            finally { Close(); }
+        }
+    }
+
+    public override IReadOnlyList<string> Enumerate(string directory = "")
+    {
+        DirectoryPrefix(directory);
+        lock (gate)
+        {
+            try { return Open(write: false)?.Enumerate(directory) ?? []; }
+            finally { Close(); }
+        }
+    }
+
     public override byte[] Read(string name)
     {
         ValidateName(name);

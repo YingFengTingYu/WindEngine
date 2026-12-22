@@ -499,11 +499,16 @@ WindEngine.App.Storage.DirectoryUserData :: System.String get_DirectoryPath()
 WindEngine.App.Storage.DirectoryUserData :: System.Void .ctor(System.String directory)
 WindEngine.App.Storage.DirectoryUserData :: property System.String DirectoryPath
 WindEngine.App.Storage.DirectoryUserData :: static System.Void ImportFile(System.String source, System.String destination)
+WindEngine.App.Storage.DirectoryUserData :: virtual System.Boolean Delete(System.String name)
+WindEngine.App.Storage.DirectoryUserData :: virtual System.Boolean Exists(System.String name)
 WindEngine.App.Storage.DirectoryUserData :: virtual System.Byte[] [Nullable:0100020000] Read(System.String name)
+WindEngine.App.Storage.DirectoryUserData :: virtual System.Collections.Generic.IReadOnlyList`1<System.String> Enumerate(optional System.String directory = "")
 WindEngine.App.Storage.DirectoryUserData :: virtual System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
 WindEngine.App.Storage.DirectoryUserData sealed class : WindEngine.App.Storage.GameUserData [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.FixedSizeUserData :: System.Void .ctor(System.String path, System.Int32 fileSize)
+WindEngine.App.Storage.FixedSizeUserData :: virtual System.Boolean Delete(System.String name)
 WindEngine.App.Storage.FixedSizeUserData :: virtual System.Byte[] [Nullable:0100020000] Read(System.String name)
+WindEngine.App.Storage.FixedSizeUserData :: virtual System.Collections.Generic.IReadOnlyList`1<System.String> Enumerate(optional System.String directory = "")
 WindEngine.App.Storage.FixedSizeUserData :: virtual System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
 WindEngine.App.Storage.FixedSizeUserData sealed class : WindEngine.App.Storage.GameUserData [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.GameStorage :: System.Func`2<System.String,System.Threading.Tasks.Task> [Nullable:0100030000000201010000] get_RestoreCacheFolderAsync()
@@ -524,11 +529,15 @@ WindEngine.App.Storage.GameStorage :: property WindEngine.App.Storage.GameUserDa
 WindEngine.App.Storage.GameStorage :: static WindEngine.App.Storage.GameStorage FromRoots(System.String userRoot, System.String cacheRoot, System.String contentRoot) [NullableContext:0100010000]
 WindEngine.App.Storage.GameStorage :: static WindEngine.App.Storage.GameStorage InDirectory(System.String root) [NullableContext:0100010000]
 WindEngine.App.Storage.GameStorage sealed class : System.Object [Nullable:0100000000] [NullableContext:0100020000]
-WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Byte[] [Nullable:0100020000] Read(System.String name) [NullableContext:0100010000]
-WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes)
+WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Byte[] [Nullable:0100020000] Read(System.String name)
+WindEngine.App.Storage.GameUserData :: abstract virtual newslot System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
 WindEngine.App.Storage.GameUserData :: protected System.Void .ctor()
-WindEngine.App.Storage.GameUserData :: protected static System.Void ValidateName(System.String name) [NullableContext:0100010000]
-WindEngine.App.Storage.GameUserData abstract class : System.Object
+WindEngine.App.Storage.GameUserData :: protected static System.String DirectoryPrefix(System.String directory)
+WindEngine.App.Storage.GameUserData :: protected static System.Void ValidateName(System.String name)
+WindEngine.App.Storage.GameUserData :: virtual newslot System.Boolean Delete(System.String name)
+WindEngine.App.Storage.GameUserData :: virtual newslot System.Boolean Exists(System.String name)
+WindEngine.App.Storage.GameUserData :: virtual newslot System.Collections.Generic.IReadOnlyList`1<System.String> Enumerate(optional System.String directory = "")
+WindEngine.App.Storage.GameUserData abstract class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Nullable`1<System.Boolean> GetBool(System.String name)
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Nullable`1<System.Double> GetDouble(System.String name)
 WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Nullable`1<System.Int32> GetInt(System.String name)
@@ -540,7 +549,10 @@ WindEngine.App.Storage.IRegistry :: abstract virtual newslot System.Void SetStri
 WindEngine.App.Storage.IRegistry :: virtual newslot System.Boolean Flush()
 WindEngine.App.Storage.IRegistry abstract interface [NullableContext:0100010000]
 WindEngine.App.Storage.KeyValueUserData :: System.Void .ctor(WindEngine.App.Storage.IRegistry registry)
+WindEngine.App.Storage.KeyValueUserData :: virtual System.Boolean Delete(System.String name)
+WindEngine.App.Storage.KeyValueUserData :: virtual System.Boolean Exists(System.String name)
 WindEngine.App.Storage.KeyValueUserData :: virtual System.Byte[] [Nullable:0100020000] Read(System.String name)
+WindEngine.App.Storage.KeyValueUserData :: virtual System.Collections.Generic.IReadOnlyList`1<System.String> Enumerate(optional System.String directory = "")
 WindEngine.App.Storage.KeyValueUserData :: virtual System.Void Write(System.String name [Nullable:0100010000], System.ReadOnlySpan`1<System.Byte> bytes) [NullableContext:0100000000]
 WindEngine.App.Storage.KeyValueUserData sealed class : WindEngine.App.Storage.GameUserData [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.Storage.MemoryRegistry :: System.Void .ctor()

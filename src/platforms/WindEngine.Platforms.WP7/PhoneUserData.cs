@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.IsolatedStorage;
 using System.Text;
@@ -15,6 +16,60 @@ namespace WindEngine.Platforms.WP7
         {
             ValidateName(name);
             return "user-" + BitConverter.ToString(Encoding.UTF8.GetBytes(name));
+        }
+
+        public override bool Exists(string name)
+        {
+            lock (gate)
+            {
+                string path = FileName(name);
+                using var store = IsolatedStorageFile.GetUserStoreForApplication();
+                return store.FileExists(path) || store.FileExists(path + ".bak");
+            }
+        }
+
+        public override bool Delete(string name)
+        {
+            lock (gate)
+            {
+                string path = FileName(name);
+                using var store = IsolatedStorageFile.GetUserStoreForApplication();
+                bool found = false;
+                foreach (string item in new[] { path + ".bak", path })
+                {
+                    if (!store.FileExists(item)) continue;
+                    store.DeleteFile(item);
+                    found = true;
+                }
+                return found;
+            }
+        }
+
+        public override IList<string> Enumerate(string directory = "")
+        {
+            string prefix = DirectoryPrefix(directory);
+            lock (gate)
+            {
+                using var store = IsolatedStorageFile.GetUserStoreForApplication();
+                var files = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string key in store.GetFileNames("user-*"))
+                {
+                    string path = key.EndsWith(".bak", StringComparison.Ordinal) ? key.Substring(0, key.Length - 4) : key;
+                    if (path.IndexOf('.') >= 0) continue;
+                    string[] hex = path.Substring(5).Split('-');
+                    var bytes = new byte[hex.Length];
+                    try
+                    {
+                        for (int i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex[i], 16);
+                        string name = Encoding.UTF8.GetString(bytes, 0, bytes.Length);
+                        if (name.StartsWith(prefix, StringComparison.Ordinal) && FileName(name) == path) files.Add(name);
+                    }
+                    catch (Exception error) when (error is FormatException or OverflowException or ArgumentException or InvalidDataException) { }
+                }
+                var result = new List<string>(files);
+                result.Sort(StringComparer.Ordinal);
+                return result;
+            }
         }
 
         public override byte[] Read(string name)

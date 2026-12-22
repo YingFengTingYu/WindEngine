@@ -60,7 +60,7 @@ namespace WindEngine.PackStudio
             {
                 if (AssetList.SelectedItem is Row { Asset: { } item } row)
                 {
-                    project.Assets = project.Assets.Where(a => a != item).ToArray();
+                    project = StudioAssets.Change(project, item.Id, null);
                     Update(true, row.Label);
                 }
                 return Task.CompletedTask;
@@ -168,12 +168,13 @@ namespace WindEngine.PackStudio
             }
 
             selected ??= (AssetList.SelectedItem as Row)?.Label;
-            var overrides = project.Assets.Where(a => a.Target != null).ToDictionary(a => a.Target);
+            var assets = project.AllAssets.ToArray();
+            var overrides = assets.Where(a => a.Target != null).ToDictionary(a => a.Target);
             var rows = profile.Resources.Select(t => new Row(t.Id, t.Type, t.Group ?? "main", t, overrides.GetValueOrDefault(t.Id)))
-                .Concat(project.Assets.Where(a => a.Target == null).Select(a => new Row(a.Id, a.Type, a.Group, null, a)));
-            AllCount.Text = (profile.Resources.Length + project.Assets.Length - overrides.Count).ToString();
+                .Concat(assets.Where(a => a.Target == null).Select(a => new Row(a.Id, a.Type, a.Group, null, a)));
+            AllCount.Text = (profile.Resources.Length + assets.Length - overrides.Count).ToString();
             ChangedCount.Text = overrides.Count.ToString();
-            PrivateCount.Text = (project.Assets.Length - overrides.Count).ToString();
+            PrivateCount.Text = (assets.Length - overrides.Count).ToString();
             foreach (var button in new[] { All, Changed, Private })
             {
                 button.Classes.Set("selected", filter == button);
@@ -201,7 +202,9 @@ namespace WindEngine.PackStudio
 
             AssetTitle.Text = row.Label;
             string size = row.Target?.Width is int w ? $"   /   {w} × {row.Target.Height} 逻辑尺寸" : "";
-            Details.Text = row.Type + size + "   /   " + row.Group;
+            var atlas = row.Asset == null ? null : StudioAssets.Owner(project, row.Asset.Id);
+            Details.Text = row.Type + size + "   /   " + (row.Asset?.Group ?? row.Group) +
+                (atlas == null ? "" : "   /   图集 " + atlas.Id);
             Reset.IsEnabled = row.Asset != null;
             Reset.Content = row.Target == null ? "移除" : "恢复默认";
             Replace.Content = row.Asset == null ? "选择替换文件" : "更换文件";
@@ -274,7 +277,7 @@ namespace WindEngine.PackStudio
 
         private static void CopyProject(string from, string to, PackManifest manifest)
         {
-            foreach (string relative in manifest.Assets.Select(a => a.Source).Concat(manifest.Code).Distinct(StringComparer.Ordinal))
+            foreach (string relative in manifest.AllAssets.Select(a => a.Source).Concat(manifest.Code).Distinct(StringComparer.Ordinal))
             {
                 string file = PlayerPackBuilder.Source(from, relative);
                 string target = Path.Combine(to, relative);
@@ -309,7 +312,7 @@ namespace WindEngine.PackStudio
                 return;
             }
 
-            if (row.Type == "wind.image")
+            if (row.Type == "wind.image" && !Path.GetExtension(file).Equals(".ktx2", StringComparison.OrdinalIgnoreCase))
             {
                 using var stream = File.OpenRead(file);
                 _ = StbImageSharp.ImageInfo.FromStream(stream) ?? throw new InvalidDataException("无法识别图片。");
@@ -318,7 +321,9 @@ namespace WindEngine.PackStudio
             string id = previous?.Id ?? row.Label.Replace(':', '_');
             var asset = previous != null ? previous with { Source = CopyAsset(file) } :
                 new PackAsset(id, row.Type, CopyAsset(file), row.Target?.Id, row.Group, row.Target?.Version ?? 1);
-            project.Assets = project.Assets.Where(a => a != previous).Append(asset).ToArray();
+            var candidate = StudioAssets.Change(project, previous?.Id, asset);
+            candidate.Validate(profile);
+            project = candidate;
             Update(true, row.Label);
         }
 
@@ -344,7 +349,7 @@ namespace WindEngine.PackStudio
             {
                 string target = output ?? Path.Combine(scratch.FullName, "preview" + project.Extension);
                 await Task.Run(() => PlayerPackBuilder.Build(directory, project, profile, target));
-                Message(export ? "导出成功  ·  " + target : $"校验通过  ·  {project.Assets.Length} 项素材，{project.Code.Length} 个模组文件");
+                Message(export ? "导出成功  ·  " + target : $"校验通过  ·  {project.AllAssets.Count()} 项素材，{project.Code.Length} 个模组文件");
             }
             finally
             {

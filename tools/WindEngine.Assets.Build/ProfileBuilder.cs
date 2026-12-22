@@ -67,7 +67,9 @@ namespace WindEngine.Build
             var result = new GameProfile(opts.GetProperty("gameId").GetString(), opts.GetProperty("resourceApiVersion").GetInt32(), assets.ToArray())
             {
                 Name = opts.TryGetProperty("name", out var name) ? name.GetString() : null,
-                AdditionalTypes = Strings("additionalTypes")
+                AdditionalTypes = Strings("additionalTypes"),
+                AllowedProperties = opts.TryGetProperty("allowedProperties", out var allowed)
+                    ? allowed.Deserialize<Dictionary<string, string[]>>() : null
             };
             return GameProfile.Parse(result.ToJson());
         }

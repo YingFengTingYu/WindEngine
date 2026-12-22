@@ -193,8 +193,8 @@ internal static class ResourceBuildTests
                 icon.Value.GetAnimCel(25) == 1, "mapped sprite timings and hold last frame");
             var project = new PackManifest
             {
-                Id = "skin", Name = "skin", GameId = profile.GameId, UseAtlas = atlas,
-                Assets = [new("Replacement", "wind.image", "alt.tga", "demo:Hero"),
+                Id = "skin", Name = "skin", GameId = profile.GameId,
+                Resources = [new("Replacement", "wind.image", "alt.tga", "demo:Hero"),
                     new("Override", "wind.image", "alt.tga", "demo:Icon")
                         { AnimInfo = new() { FrameMap = [0, 1, 0], PerFrameDelay = [2, 3] } },
                     new("Private", "wind.image", "icon.tga", LogicalWidth: 8, LogicalHeight: 6, Rows: 3, OffsetX: 1)
@@ -202,7 +202,18 @@ internal static class ResourceBuildTests
             };
             string path = At("skin" + project.Extension);
             project = PackManifest.Parse(project.ToJson());
-            PlayerPackBuilder.Build(folder, project, profile, path);
+            PackManifest Arrange()
+            {
+                if (!atlas) return project;
+                return PackManifest.Parse((project with
+                {
+                    Resources = [new("Solo", "wind.image", "hero.tga") { Format = "rgb565", Oversize = "resize", MaxSize = 8, Mipmaps = true }],
+                    Atlases = [
+                        new("Actors", "actors", [PackSprite.FromAsset(project.Resources[0])], MaxSize: 8, Padding: 2),
+                        new("Icons", "icons", project.Resources.Skip(1).Select(PackSprite.FromAsset).ToArray(), "rgba4444", 16, 1, true)]
+                }).ToJson());
+            }
+            PlayerPackBuilder.Build(folder, Arrange(), profile, path);
             try { PlayerPackBuilder.Verify(path, alternate); throw new Exception("Accepted stale inherited animation."); }
             catch (InvalidDataException) { }
             using var packs = new ResourcePackManager(manager, profile, new() { AllowResourcePacks = true });
@@ -218,19 +229,26 @@ internal static class ResourceBuildTests
                 changed.Value.GetAnimCel(5) == 0 && changed.Value.GetAnimCel(8) == 1, "replacement overrides the whole animation");
             using var added = packs.Current.GetExact<Image>(new("skin", "Private")).Load();
             Check(added.Value.GetAnimCel(7) == 2, "private image animation uses its own grid");
-            project.Assets[0] = project.Assets[0] with { AnimInfo = new() { Type = "none" } };
+            if (atlas)
+            {
+                using var solo = packs.Current.GetExact<Image>(new("skin", "Solo")).Load();
+                Check(solo.Value is { Width: 17, Height: 9, PixelWidth: 8, PixelHeight: 5 } &&
+                    added.Value.SharesStorageWith(changed.Value) && !added.Value.SharesStorageWith(replacement.Value) &&
+                    !added.Value.SharesStorageWith(solo.Value), "mixed standalone and independent atlas pages");
+            }
+            project.Resources[0] = project.Resources[0] with { AnimInfo = new() { Type = "none" } };
             string disabled = At("disabled" + project.Extension);
-            PlayerPackBuilder.Build(folder, project, profile, disabled);
+            PlayerPackBuilder.Build(folder, Arrange(), profile, disabled);
             using var noAnimation = new ResourcePackManager(manager, profile, new() { AllowResourcePacks = true });
             using var selection = noAnimation.Prepare([disabled]);
             noAnimation.Apply(selection);
             using var still = noAnimation.Current.Get<Image>(new("demo", "Hero")).Load();
             Check(still.Value.AnimInfo == null && still.Value.GetAnimCel(15) == 0, "replacement disables animation");
-            project.Assets[0] = project.Assets[0] with { AnimInfo = new() { FrameMap = [3] } };
-            try { project.Validate(profile); throw new Exception("Invalid frame on inherited grid."); }
+            project.Resources[0] = project.Resources[0] with { AnimInfo = new() { FrameMap = [3] } };
+            try { Arrange().Validate(profile); throw new Exception("Invalid frame on inherited grid."); }
             catch (InvalidDataException) { }
-            project.Assets[0] = project.Assets[0] with { AnimInfo = null, Cols = 2 };
-            try { project.Validate(profile); throw new Exception("Override changed frame grid."); }
+            project.Resources[0] = project.Resources[0] with { AnimInfo = null, Cols = 2 };
+            try { Arrange().Validate(profile); throw new Exception("Override changed frame grid."); }
             catch (InvalidDataException) { }
         }
     }

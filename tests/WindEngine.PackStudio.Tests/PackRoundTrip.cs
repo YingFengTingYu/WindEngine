@@ -45,10 +45,15 @@ internal static class PackRoundTrip
 
             string crystal = Build("Crystal"), glow = Build("Glow");
             string folder = Path.Combine(source, "Crystal");
-            var atlas = PackManifest.Parse(File.ReadAllText(Path.Combine(folder, "pack.json"))) with { UseAtlas = true };
+            var project = PackManifest.Parse(File.ReadAllText(Path.Combine(folder, "pack.json")));
+            var atlas = project with
+            {
+                Resources = [],
+                Atlases = [new("CrystalAtlas", "icons", project.Resources.Select(PackSprite.FromAsset).ToArray())]
+            };
             string packed = Path.Combine(temp.FullName, "sprites.wpack");
             PlayerPackBuilder.Build(folder, atlas, profile, packed);
-            if (!PlayerPackBuilder.Verify(packed, profile).UseAtlas)
+            if (PlayerPackBuilder.Verify(packed, profile).Atlases.Single().Id != "CrystalAtlas")
             {
                 throw new Exception("Atlas metadata missing.");
             }

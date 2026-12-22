@@ -1,6 +1,7 @@
 # WindEngine.ResourcePacks
 
 # WindEngine.ResourcePacks.dll [lib/net10.0, lib/net8.0]
+WindEngine.ResourcePacks.GameProfile :: System.Collections.Generic.Dictionary`2<System.String,System.String[]> [Nullable:010004000000020101010000] get_AllowedProperties()
 WindEngine.ResourcePacks.GameProfile :: System.Int32 get_ResourceApiVersion()
 WindEngine.ResourcePacks.GameProfile :: System.String ToJson()
 WindEngine.ResourcePacks.GameProfile :: System.String get_GameId()
@@ -8,6 +9,7 @@ WindEngine.ResourcePacks.GameProfile :: System.String get_Name() [NullableContex
 WindEngine.ResourcePacks.GameProfile :: System.String[] get_AdditionalTypes()
 WindEngine.ResourcePacks.GameProfile :: System.Void .ctor(System.String GameId, System.Int32 ResourceApiVersion, WindEngine.ResourcePacks.PublicAsset[] Resources)
 WindEngine.ResourcePacks.GameProfile :: System.Void Deconstruct(out System.String& GameId, out System.Int32& ResourceApiVersion, out WindEngine.ResourcePacks.PublicAsset[]& Resources)
+WindEngine.ResourcePacks.GameProfile :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowedProperties(System.Collections.Generic.Dictionary`2<System.String,System.String[]> value [Nullable:010004000000020101010000])
 WindEngine.ResourcePacks.GameProfile :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_GameId(System.String value)
 WindEngine.ResourcePacks.GameProfile :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ResourceApiVersion(System.Int32 value)
 WindEngine.ResourcePacks.GameProfile :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Resources(WindEngine.ResourcePacks.PublicAsset[] value)
@@ -15,6 +17,7 @@ WindEngine.ResourcePacks.GameProfile :: System.Void set_AdditionalTypes(System.S
 WindEngine.ResourcePacks.GameProfile :: System.Void set_Name(System.String value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.GameProfile :: WindEngine.ResourcePacks.GameProfile <Clone>$()
 WindEngine.ResourcePacks.GameProfile :: WindEngine.ResourcePacks.PublicAsset[] get_Resources()
+WindEngine.ResourcePacks.GameProfile :: property System.Collections.Generic.Dictionary`2<System.String,System.String[]> AllowedProperties [Nullable:010004000000020101010000]
 WindEngine.ResourcePacks.GameProfile :: property System.Int32 ResourceApiVersion
 WindEngine.ResourcePacks.GameProfile :: property System.String GameId
 WindEngine.ResourcePacks.GameProfile :: property System.String Name [Nullable:0100020000]
@@ -36,15 +39,20 @@ WindEngine.ResourcePacks.ModContent :: property System.Collections.Generic.IRead
 WindEngine.ResourcePacks.ModContent :: property System.String Entry
 WindEngine.ResourcePacks.ModContent :: property System.String Id
 WindEngine.ResourcePacks.ModContent sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackAsset :: System.Collections.Generic.Dictionary`2<System.String,System.Text.Json.JsonElement> [Nullable:01000200000002010000] get_Properties()
 WindEngine.ResourcePacks.PackAsset :: System.Int32 get_Version()
+WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Boolean> get_Mipmaps()
 WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_Cols()
 WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_LogicalHeight()
 WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_LogicalWidth()
+WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_MaxSize()
 WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_OffsetX()
 WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_OffsetY()
 WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_Rows()
+WindEngine.ResourcePacks.PackAsset :: System.String get_Format() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.String get_Group()
 WindEngine.ResourcePacks.PackAsset :: System.String get_Id()
+WindEngine.ResourcePacks.PackAsset :: System.String get_Oversize() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.String get_Source()
 WindEngine.ResourcePacks.PackAsset :: System.String get_Target() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.String get_Type()
@@ -52,12 +60,17 @@ WindEngine.ResourcePacks.PackAsset :: System.Void .ctor(System.String Id, System
 WindEngine.ResourcePacks.PackAsset :: System.Void Deconstruct(out System.String& Id, out System.String& Type, out System.String& Source, out System.String& Target [Nullable:0100020000], out System.String& Group, out System.Int32& Version, out System.Nullable`1<System.Int32>& LogicalWidth, out System.Nullable`1<System.Int32>& LogicalHeight, out System.Nullable`1<System.Int32>& Cols, out System.Nullable`1<System.Int32>& Rows, out System.Nullable`1<System.Int32>& OffsetX, out System.Nullable`1<System.Int32>& OffsetY)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AnimInfo(WindEngine.Graphics.Imaging.ImageAnimationDefinition value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Cols(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Format(System.String value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxSize(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mipmaps(System.Nullable`1<System.Boolean> value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetX(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetY(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Oversize(System.String value) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Properties(System.Collections.Generic.Dictionary`2<System.String,System.Text.Json.JsonElement> value [Nullable:01000200000002010000])
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rows(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Source(System.String value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Target(System.String value) [NullableContext:0100020000]
@@ -65,15 +78,20 @@ WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.Compiler
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
 WindEngine.ResourcePacks.PackAsset :: WindEngine.Graphics.Imaging.ImageAnimationDefinition get_AnimInfo() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: WindEngine.ResourcePacks.PackAsset <Clone>$()
+WindEngine.ResourcePacks.PackAsset :: property System.Collections.Generic.Dictionary`2<System.String,System.Text.Json.JsonElement> Properties [Nullable:01000200000002010000]
 WindEngine.ResourcePacks.PackAsset :: property System.Int32 Version
+WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Boolean> Mipmaps
 WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> Cols
 WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> LogicalHeight
 WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> LogicalWidth
+WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> MaxSize
 WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> OffsetX
 WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> OffsetY
 WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> Rows
+WindEngine.ResourcePacks.PackAsset :: property System.String Format [Nullable:0100020000]
 WindEngine.ResourcePacks.PackAsset :: property System.String Group
 WindEngine.ResourcePacks.PackAsset :: property System.String Id
+WindEngine.ResourcePacks.PackAsset :: property System.String Oversize [Nullable:0100020000]
 WindEngine.ResourcePacks.PackAsset :: property System.String Source
 WindEngine.ResourcePacks.PackAsset :: property System.String Target [Nullable:0100020000]
 WindEngine.ResourcePacks.PackAsset :: property System.String Type
@@ -85,6 +103,37 @@ WindEngine.ResourcePacks.PackAsset :: virtual System.Int32 GetHashCode()
 WindEngine.ResourcePacks.PackAsset :: virtual System.String ToString()
 WindEngine.ResourcePacks.PackAsset :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackAsset other) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackAsset>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackAtlas :: System.Nullable`1<System.Boolean> get_Mipmaps()
+WindEngine.ResourcePacks.PackAtlas :: System.Nullable`1<System.Int32> get_MaxSize()
+WindEngine.ResourcePacks.PackAtlas :: System.Nullable`1<System.Int32> get_Padding()
+WindEngine.ResourcePacks.PackAtlas :: System.String get_Format() [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAtlas :: System.String get_Group()
+WindEngine.ResourcePacks.PackAtlas :: System.String get_Id()
+WindEngine.ResourcePacks.PackAtlas :: System.Void .ctor(System.String Id, System.String Group, WindEngine.ResourcePacks.PackSprite[] Images, optional System.String Format = null [Nullable:0100020000], optional System.Nullable`1<System.Int32> MaxSize = null, optional System.Nullable`1<System.Int32> Padding = null, optional System.Nullable`1<System.Boolean> Mipmaps = null)
+WindEngine.ResourcePacks.PackAtlas :: System.Void Deconstruct(out System.String& Id, out System.String& Group, out WindEngine.ResourcePacks.PackSprite[]& Images, out System.String& Format [Nullable:0100020000], out System.Nullable`1<System.Int32>& MaxSize, out System.Nullable`1<System.Int32>& Padding, out System.Nullable`1<System.Boolean>& Mipmaps)
+WindEngine.ResourcePacks.PackAtlas :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Format(System.String value) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAtlas :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
+WindEngine.ResourcePacks.PackAtlas :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.ResourcePacks.PackAtlas :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Images(WindEngine.ResourcePacks.PackSprite[] value)
+WindEngine.ResourcePacks.PackAtlas :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxSize(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAtlas :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mipmaps(System.Nullable`1<System.Boolean> value)
+WindEngine.ResourcePacks.PackAtlas :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Padding(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAtlas :: WindEngine.ResourcePacks.PackAtlas <Clone>$()
+WindEngine.ResourcePacks.PackAtlas :: WindEngine.ResourcePacks.PackSprite[] get_Images()
+WindEngine.ResourcePacks.PackAtlas :: property System.Nullable`1<System.Boolean> Mipmaps
+WindEngine.ResourcePacks.PackAtlas :: property System.Nullable`1<System.Int32> MaxSize
+WindEngine.ResourcePacks.PackAtlas :: property System.Nullable`1<System.Int32> Padding
+WindEngine.ResourcePacks.PackAtlas :: property System.String Format [Nullable:0100020000]
+WindEngine.ResourcePacks.PackAtlas :: property System.String Group
+WindEngine.ResourcePacks.PackAtlas :: property System.String Id
+WindEngine.ResourcePacks.PackAtlas :: property WindEngine.ResourcePacks.PackSprite[] Images
+WindEngine.ResourcePacks.PackAtlas :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackAtlas left, WindEngine.ResourcePacks.PackAtlas right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAtlas :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackAtlas left, WindEngine.ResourcePacks.PackAtlas right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAtlas :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAtlas :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.PackAtlas :: virtual System.String ToString()
+WindEngine.ResourcePacks.PackAtlas :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackAtlas other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackAtlas sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackAtlas>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.ResourcePacks.PackDependency :: System.String get_Id()
 WindEngine.ResourcePacks.PackDependency :: System.String get_MinimumVersion()
 WindEngine.ResourcePacks.PackDependency :: System.Void .ctor(System.String Id, System.String MinimumVersion)
@@ -127,8 +176,9 @@ WindEngine.ResourcePacks.PackLimits :: virtual System.String ToString()
 WindEngine.ResourcePacks.PackLimits :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackLimits other) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackLimits sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackLimits>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.ResourcePacks.PackManifest :: System.Boolean get_IsMod()
-WindEngine.ResourcePacks.PackManifest :: System.Boolean get_UseAtlas()
+WindEngine.ResourcePacks.PackManifest :: System.Collections.Generic.IEnumerable`1<WindEngine.ResourcePacks.PackAsset> get_AllAssets()
 WindEngine.ResourcePacks.PackManifest :: System.Int32 get_Format()
+WindEngine.ResourcePacks.PackManifest :: System.Int32 get_MaxTextureSize()
 WindEngine.ResourcePacks.PackManifest :: System.Int32 get_ResourceApiVersion()
 WindEngine.ResourcePacks.PackManifest :: System.String ToJson()
 WindEngine.ResourcePacks.PackManifest :: System.String get_Extension()
@@ -140,23 +190,26 @@ WindEngine.ResourcePacks.PackManifest :: System.String get_Version()
 WindEngine.ResourcePacks.PackManifest :: System.String[] get_Code()
 WindEngine.ResourcePacks.PackManifest :: System.Void .ctor()
 WindEngine.ResourcePacks.PackManifest :: System.Void Validate(WindEngine.ResourcePacks.GameProfile profile)
-WindEngine.ResourcePacks.PackManifest :: System.Void set_Assets(WindEngine.ResourcePacks.PackAsset[] value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Atlases(WindEngine.ResourcePacks.PackAtlas[] value)
 WindEngine.ResourcePacks.PackManifest :: System.Void set_Code(System.String[] value)
 WindEngine.ResourcePacks.PackManifest :: System.Void set_Dependencies(WindEngine.ResourcePacks.PackDependency[] value)
 WindEngine.ResourcePacks.PackManifest :: System.Void set_Format(System.Int32 value)
 WindEngine.ResourcePacks.PackManifest :: System.Void set_GameId(System.String value)
 WindEngine.ResourcePacks.PackManifest :: System.Void set_Id(System.String value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_MaxTextureSize(System.Int32 value)
 WindEngine.ResourcePacks.PackManifest :: System.Void set_Name(System.String value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackManifest :: System.Void set_ResourceApiVersion(System.Int32 value)
+WindEngine.ResourcePacks.PackManifest :: System.Void set_Resources(WindEngine.ResourcePacks.PackAsset[] value)
 WindEngine.ResourcePacks.PackManifest :: System.Void set_TextureFormat(System.String value)
-WindEngine.ResourcePacks.PackManifest :: System.Void set_UseAtlas(System.Boolean value)
 WindEngine.ResourcePacks.PackManifest :: System.Void set_Version(System.String value)
-WindEngine.ResourcePacks.PackManifest :: WindEngine.ResourcePacks.PackAsset[] get_Assets()
+WindEngine.ResourcePacks.PackManifest :: WindEngine.ResourcePacks.PackAsset[] get_Resources()
+WindEngine.ResourcePacks.PackManifest :: WindEngine.ResourcePacks.PackAtlas[] get_Atlases()
 WindEngine.ResourcePacks.PackManifest :: WindEngine.ResourcePacks.PackDependency[] get_Dependencies()
 WindEngine.ResourcePacks.PackManifest :: WindEngine.ResourcePacks.PackManifest <Clone>$()
 WindEngine.ResourcePacks.PackManifest :: property System.Boolean IsMod
-WindEngine.ResourcePacks.PackManifest :: property System.Boolean UseAtlas
+WindEngine.ResourcePacks.PackManifest :: property System.Collections.Generic.IEnumerable`1<WindEngine.ResourcePacks.PackAsset> AllAssets
 WindEngine.ResourcePacks.PackManifest :: property System.Int32 Format
+WindEngine.ResourcePacks.PackManifest :: property System.Int32 MaxTextureSize
 WindEngine.ResourcePacks.PackManifest :: property System.Int32 ResourceApiVersion
 WindEngine.ResourcePacks.PackManifest :: property System.String Extension
 WindEngine.ResourcePacks.PackManifest :: property System.String GameId
@@ -165,7 +218,8 @@ WindEngine.ResourcePacks.PackManifest :: property System.String Name [Nullable:0
 WindEngine.ResourcePacks.PackManifest :: property System.String TextureFormat
 WindEngine.ResourcePacks.PackManifest :: property System.String Version
 WindEngine.ResourcePacks.PackManifest :: property System.String[] Code
-WindEngine.ResourcePacks.PackManifest :: property WindEngine.ResourcePacks.PackAsset[] Assets
+WindEngine.ResourcePacks.PackManifest :: property WindEngine.ResourcePacks.PackAsset[] Resources
+WindEngine.ResourcePacks.PackManifest :: property WindEngine.ResourcePacks.PackAtlas[] Atlases
 WindEngine.ResourcePacks.PackManifest :: property WindEngine.ResourcePacks.PackDependency[] Dependencies
 WindEngine.ResourcePacks.PackManifest :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackManifest left, WindEngine.ResourcePacks.PackManifest right) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackManifest :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackManifest left, WindEngine.ResourcePacks.PackManifest right) [NullableContext:0100020000]
@@ -211,6 +265,48 @@ WindEngine.ResourcePacks.PackOptions :: virtual newslot final System.Boolean Equ
 WindEngine.ResourcePacks.PackOptions sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackOptions>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.ResourcePacks.PackSelection :: virtual newslot final System.Void Dispose()
 WindEngine.ResourcePacks.PackSelection sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.ResourcePacks.PackSprite :: System.Nullable`1<System.Int32> get_Cols()
+WindEngine.ResourcePacks.PackSprite :: System.Nullable`1<System.Int32> get_LogicalHeight()
+WindEngine.ResourcePacks.PackSprite :: System.Nullable`1<System.Int32> get_LogicalWidth()
+WindEngine.ResourcePacks.PackSprite :: System.Nullable`1<System.Int32> get_OffsetX()
+WindEngine.ResourcePacks.PackSprite :: System.Nullable`1<System.Int32> get_OffsetY()
+WindEngine.ResourcePacks.PackSprite :: System.Nullable`1<System.Int32> get_Rows()
+WindEngine.ResourcePacks.PackSprite :: System.String get_Id()
+WindEngine.ResourcePacks.PackSprite :: System.String get_Source()
+WindEngine.ResourcePacks.PackSprite :: System.String get_Target() [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite :: System.Void .ctor(System.String Id, System.String Source, optional System.String Target = null [Nullable:0100020000], optional System.Nullable`1<System.Int32> LogicalWidth = null, optional System.Nullable`1<System.Int32> LogicalHeight = null, optional System.Nullable`1<System.Int32> Cols = null, optional System.Nullable`1<System.Int32> Rows = null, optional System.Nullable`1<System.Int32> OffsetX = null, optional System.Nullable`1<System.Int32> OffsetY = null, optional WindEngine.Graphics.Imaging.ImageAnimationDefinition AnimInfo = null [Nullable:0100020000])
+WindEngine.ResourcePacks.PackSprite :: System.Void Deconstruct(out System.String& Id, out System.String& Source, out System.String& Target [Nullable:0100020000], out System.Nullable`1<System.Int32>& LogicalWidth, out System.Nullable`1<System.Int32>& LogicalHeight, out System.Nullable`1<System.Int32>& Cols, out System.Nullable`1<System.Int32>& Rows, out System.Nullable`1<System.Int32>& OffsetX, out System.Nullable`1<System.Int32>& OffsetY, out WindEngine.Graphics.Imaging.ImageAnimationDefinition& AnimInfo [Nullable:0100020000])
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AnimInfo(WindEngine.Graphics.Imaging.ImageAnimationDefinition value) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Cols(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetX(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetY(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rows(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Source(System.String value)
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Target(System.String value) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite :: WindEngine.Graphics.Imaging.ImageAnimationDefinition get_AnimInfo() [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite :: WindEngine.ResourcePacks.PackAsset ToAsset(System.String group)
+WindEngine.ResourcePacks.PackSprite :: WindEngine.ResourcePacks.PackSprite <Clone>$()
+WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> Cols
+WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> LogicalHeight
+WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> LogicalWidth
+WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> OffsetX
+WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> OffsetY
+WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> Rows
+WindEngine.ResourcePacks.PackSprite :: property System.String Id
+WindEngine.ResourcePacks.PackSprite :: property System.String Source
+WindEngine.ResourcePacks.PackSprite :: property System.String Target [Nullable:0100020000]
+WindEngine.ResourcePacks.PackSprite :: property WindEngine.Graphics.Imaging.ImageAnimationDefinition AnimInfo [Nullable:0100020000]
+WindEngine.ResourcePacks.PackSprite :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackSprite left, WindEngine.ResourcePacks.PackSprite right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackSprite left, WindEngine.ResourcePacks.PackSprite right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite :: static WindEngine.ResourcePacks.PackSprite FromAsset(WindEngine.ResourcePacks.PackAsset asset)
+WindEngine.ResourcePacks.PackSprite :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.PackSprite :: virtual System.String ToString()
+WindEngine.ResourcePacks.PackSprite :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.PackSprite other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite sealed class : System.IEquatable`1<WindEngine.ResourcePacks.PackSprite>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.ResourcePacks.PackWatcher :: System.Boolean Pump()
 WindEngine.ResourcePacks.PackWatcher :: System.Void .ctor(WindEngine.ResourcePacks.ResourcePackManager manager, System.String[] enabledFiles [ParamArray])
 WindEngine.ResourcePacks.PackWatcher :: System.Void Request()

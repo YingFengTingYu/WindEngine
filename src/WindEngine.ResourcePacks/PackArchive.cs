@@ -5,6 +5,7 @@ using WindEngine.Assets.Catalog;
 using WindEngine.Assets.Storage;
 using WindEngine.Resources;
 using WindEngine.Textures.Layout;
+using WindEngine.Textures.Formats;
 
 namespace WindEngine.ResourcePacks
 {
@@ -104,7 +105,7 @@ namespace WindEngine.ResourcePacks
                     throw new InvalidDataException($"Expected {Manifest.Extension} for this manifest.");
                 }
 
-                if (Manifest.Assets.Length > limits.MaxAssets)
+                if (Manifest.AllAssets.Count() > limits.MaxAssets)
                 {
                     throw new InvalidDataException("Too many assets.");
                 }
@@ -117,7 +118,7 @@ namespace WindEngine.ResourcePacks
                     Code.Add(Manifest.Code[i], data);
                 }
 
-                if (Manifest.Assets.Length != 0)
+                if (Manifest.AllAssets.Any())
                 {
                     Verify("assets.catalog", 16 << 20);
                     Assets = new AssetPackage(Manifest.Id, "assets.catalog", archive);
@@ -146,23 +147,28 @@ namespace WindEngine.ResourcePacks
 
         private void ValidateCatalog(GameProfile profile, PackLimits limits, CancellationToken cancellation)
         {
-            var declared = Manifest.Assets.ToDictionary(a => a.Id, StringComparer.Ordinal);
+            var declared = Manifest.AllAssets.ToDictionary(a => a.Id, StringComparer.Ordinal);
             var exposed = profile.Resources.ToDictionary(a => a.Id, StringComparer.Ordinal);
             var records = Assets.Catalog.Resources;
             var descriptors = Assets.Descriptors.ToDictionary(d => d.Id.Name, StringComparer.Ordinal);
             var verified = new HashSet<(string, AssetBlob)>();
             var pages = new Dictionary<string, AssetRecord>(StringComparer.Ordinal);
             var referenced = new HashSet<string>(StringComparer.Ordinal);
-            if (Manifest.UseAtlas)
+            var sprites = new Dictionary<string, PackAtlas>(StringComparer.Ordinal);
+            var owners = new Dictionary<string, PackAtlas>(StringComparer.Ordinal);
+            foreach (var atlas in Manifest.Atlases)
             {
-                foreach (var r in records)
+                for (int i = 0; i < atlas.Images.Length; i++)
                 {
-                    if (r.Id.StartsWith("__windAtlasPage", StringComparison.Ordinal) && r.Type == "wind.image" &&
-                                    r.Version == 1 && r.Group == "pages" && r.Texture != null && r.Dependencies.Count == 0)
-                    {
-                        pages.Add(r.Id, r);
-                    }
+                    sprites.Add(atlas.Images[i].Id, atlas);
+                    owners.Add(atlas.PageId(i), atlas);
                 }
+            }
+            foreach (var r in records)
+            {
+                if (owners.TryGetValue(r.Id, out var owner) && r.Type == "wind.image" &&
+                    r.Version == 1 && r.Group == owner.Group && r.Texture != null && r.Dependencies.Count == 0)
+                    pages.Add(r.Id, r);
             }
 
             if (records.Count != declared.Count + pages.Count || pages.Count > declared.Count)
@@ -195,11 +201,12 @@ namespace WindEngine.ResourcePacks
                 if (r.Type == "wind.image")
                 {
                     int w, h;
-                    if (!page && Manifest.UseAtlas)
+                    if (sprites.TryGetValue(r.Id, out var atlas))
                     {
                         var descriptor = descriptors[r.Id];
                         if (r.Texture != null || location.Length != 0 || !AtlasRegion.TryRead(descriptor, out var region) ||
-                            !pages.TryGetValue(region.Parent, out var parent) || !r.Dependencies.SequenceEqual([region.Parent]) ||
+                            !pages.TryGetValue(region.Parent, out var parent) || owners[region.Parent].Id != atlas.Id ||
+                            !r.Dependencies.SequenceEqual([region.Parent]) ||
                             region.Width < 1 || region.Height < 1 || region.X < 0 || region.Y < 0 ||
                             region.X > parent.Texture.Mips[0].Width - (long)region.Width ||
                             region.Y > parent.Texture.Mips[0].Height - (long)region.Height)
@@ -219,6 +226,16 @@ namespace WindEngine.ResourcePacks
                         }
 
                         TextureLayout.ValidateStorage(r.Texture, location.Length);
+                        string requested = (page ? owners[r.Id].Format : item.Format) ?? Manifest.TextureFormat;
+                        string encoding = TextureFormatInfo.CanonicalName(requested.ToLowerInvariant());
+                        var level = r.Texture.Mips[0];
+                        int limit = page ? Manifest.MaxTextureSize : Math.Min(item.MaxSize ?? Manifest.MaxTextureSize, Manifest.MaxTextureSize);
+                        // The shared encoder may reduce an ASTC footprint to fit a padded edge.
+                        if (level.Width > limit || level.Height > limit ||
+                            r.Texture.Encoding != encoding && !(TextureFormatInfo.TryAstc(encoding, out _, out bool hdr) &&
+                            r.Texture.Encoding == (hdr ? "astc4x4-hdr" : "astc4x4")))
+                            throw new InvalidDataException($"Unexpected texture size or encoding for {r.Id}.");
+
                         if (page)
                         {
                             if (ImageLayout.Read(r.Id, r.Properties) != new ImageLayout(null, null))
@@ -235,6 +252,8 @@ namespace WindEngine.ResourcePacks
                     }
                     var layout = ImageLayout.Read(r.Id, r.Properties);
                     var expected = item.ResolveLayout(exposed);
+                    if (item.Oversize == "resize" && expected.LogicalWidth == null && layout.LogicalWidth != null)
+                        expected = expected with { LogicalWidth = layout.LogicalWidth, LogicalHeight = layout.LogicalHeight };
                     if (layout != expected || layout.Cols > (layout.LogicalWidth ?? w) || layout.Rows > (layout.LogicalHeight ?? h))
                         throw new InvalidDataException($"Unexpected image layout for {item.Id}.");
                 }

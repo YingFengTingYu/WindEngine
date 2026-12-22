@@ -134,7 +134,7 @@ namespace WindEngine.ResourcePacks
                         throw new InvalidDataException($"Duplicate or rejected package: {manifest.Id}");
                     }
 
-                    if (manifest.IsMod && manifest.Assets.Any(item =>
+                    if (manifest.IsMod && manifest.AllAssets.Any(item =>
                                         item.Target == null ? !options.AllowModPrivateAssets : !options.AllowModOverrides))
                     {
                         throw new InvalidDataException($"Mod asset access denied: {manifest.Id}");
@@ -280,7 +280,7 @@ namespace WindEngine.ResourcePacks
                         permitted.Add(descriptor.Id, new(descriptor.Dependencies.Select(d => ResourceId.Resolve(id, d))));
                     }
 
-                    foreach (var item in pack.Manifest.Assets)
+                    foreach (var item in pack.Manifest.AllAssets)
                     {
                         if (item.Target == null)
                         {

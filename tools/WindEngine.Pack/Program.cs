@@ -104,7 +104,7 @@ namespace WindEngine.Build
                 try
                 {
                     var verified = PlayerPackBuilder.Verify(archive, GameProfile.Parse(File.ReadAllText(definition)));
-                    Console.WriteLine($"{verified.Id} {verified.Version} ({verified.Assets.Length} assets)");
+                    Console.WriteLine($"{verified.Id} {verified.Version} ({verified.AllAssets.Count()} assets)");
                     return 0;
                 }
                 catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }

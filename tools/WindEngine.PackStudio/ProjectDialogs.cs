@@ -135,7 +135,7 @@ namespace WindEngine.PackStudio
             }
 
             var game = await ReadGame(definition);
-            if (manifest.Assets?.Length != 0 || manifest.Code?.Length != 0)
+            if (manifest.Resources?.Length != 0 || manifest.Atlases?.Length != 0 || manifest.Code?.Length != 0)
             {
                 manifest.Validate(game);
             }
@@ -203,8 +203,8 @@ namespace WindEngine.PackStudio
                 .Append(project.TextureFormat).Distinct().ToArray(),
                 SelectedItem = project.TextureFormat
             };
-            var atlas = new CheckBox { IsChecked = project.UseAtlas, Content = "合并图片到图集" };
-            if (!await Dialog("工程设置", "应用", ("名称", name), ("唯一 ID", id), ("版本", version), ("纹理格式", format), ("图片打包", atlas)))
+            var size = new TextBox { Text = project.MaxTextureSize.ToString() };
+            if (!await Dialog("工程设置", "应用", ("名称", name), ("唯一 ID", id), ("版本", version), ("默认纹理格式", format), ("纹理尺寸上限", size)))
             {
                 return;
             }
@@ -215,7 +215,7 @@ namespace WindEngine.PackStudio
                 Id = id.Text?.Trim(),
                 Version = version.Text?.Trim(),
                 TextureFormat = (string)format.SelectedItem,
-                UseAtlas = atlas.IsChecked == true
+                MaxTextureSize = int.Parse(size.Text)
             };
             if (!Version.TryParse(next.Version, out _) || string.IsNullOrWhiteSpace(next.Id) || string.IsNullOrWhiteSpace(next.Name))
             {
@@ -242,7 +242,7 @@ namespace WindEngine.PackStudio
             }
 
             var asset = new PackAsset(id.Text.Trim(), (string)type.SelectedItem, CopyAsset(path));
-            var candidate = project with { Assets = [.. project.Assets, asset] };
+            var candidate = project with { Resources = [.. project.Resources, asset] };
             candidate.Validate(profile);
             project = candidate;
             Search.Text = "";
@@ -311,7 +311,7 @@ namespace WindEngine.PackStudio
                     return new PackDependency(parts[0], parts[1]);
                 }).ToArray()
             };
-            if (candidate.IsMod || candidate.Assets.Length > 0)
+            if (candidate.IsMod || candidate.AllAssets.Any())
             {
                 candidate.Validate(profile);
             }

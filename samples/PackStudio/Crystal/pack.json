@@ -3,7 +3,7 @@
     "name": "潮汐水晶",
     "version": "1.0.0",
     "gameId": "demo.island",
-    "assets": [
+    "resources": [
         {
             "id": "Crystal",
             "type": "wind.image",

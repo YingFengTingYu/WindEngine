@@ -111,7 +111,7 @@ internal static class PlayerPackTests
                     Name = id,
                     GameId = profile.GameId,
                     Code = mod ? ["main.lua"] : [],
-                    Assets = [new("Local", "wind.binary", "source.bin", mod ? null : "game:Main")],
+                    Resources = [new("Local", "wind.binary", "source.bin", mod ? null : "game:Main")],
                     Dependencies = mod ? [new("blue", "1.0.0")] : []
                 };
                 string file = FileAt(id + project.Extension);

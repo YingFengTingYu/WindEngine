@@ -46,7 +46,7 @@ namespace WindEngine.Build
                 throw new InvalidDataException($"Output must be {manifest.Extension}.");
             }
 
-            if (manifest.Assets.Length > limits.MaxAssets)
+            if (manifest.AllAssets.Count() > limits.MaxAssets)
             {
                 throw new InvalidDataException("Too many assets.");
             }
@@ -55,7 +55,7 @@ namespace WindEngine.Build
             registry.Register(new LocalizationCompiler());
             registry.Register(new FontCompiler());
             registry.Register(new FontStyleCompiler());
-            registry.Register(new BundleImageCompiler(manifest.TextureFormat));
+            registry.Register(new BundleImageCompiler(manifest.TextureFormat, manifest.MaxTextureSize));
             foreach (var type in new[] { "wind.binary", "wind.sound", "wind.music" })
             {
                 registry.Register(new PassthroughCompiler(type, null));
@@ -86,41 +86,51 @@ namespace WindEngine.Build
                     remaining -= (int)length;
                     File.Copy(path, FileAt($"code-{i}.bin"));
                 }
-                if (manifest.Assets.Length > 0)
+                if (manifest.AllAssets.Any())
                 {
                     using var bundle = new AssetBundleBuilder(JsonSerializer.SerializeToElement(new { package = manifest.Id }));
-                    if (manifest.UseAtlas)
+                    string CheckedSource(string relative)
                     {
-                        var sprites = manifest.Assets.Where(a => a.Type == "wind.image").ToDictionary(a => a.Id);
-                        var images = sprites.Values.Select(a => new { id = a.Id, source = Source(directory, a.Source) }).ToArray();
-                        var atlas = JsonSerializer.SerializeToElement(new { id = "__windAtlas", group = "pages", images });
-                        foreach (var record in AtlasCompiler.Compile(atlas, directory, manifest.TextureFormat))
-                        {
-                            if (sprites.TryGetValue(record.Id, out var sprite))
-                            {
-                                var properties = new Dictionary<string, string>(record.Properties);
-                                sprite.ResolveLayout(exposed).Write(properties);
-                                bundle.Add(record with { Group = sprite.Group, Properties = properties });
-                            }
-                            else bundle.Add(record);
-                        }
-                    }
-                    foreach (var asset in manifest.Assets)
-                    {
-                        if (manifest.UseAtlas && asset.Type == "wind.image")
-                        {
-                            continue;
-                        }
-
-                        var compiler = registry.Get(asset.Type, asset.Version);
-                        var path = Source(directory, asset.Source);
+                        string path = Source(directory, relative);
                         if (new FileInfo(path).Length > limits.MaxAssetBytes)
-                        {
-                            throw new InvalidDataException($"Source too large: {asset.Source}");
-                        }
+                            throw new InvalidDataException($"Source too large: {relative}");
+                        return path;
+                    }
 
-                        var properties = new Dictionary<string, string>();
-                        if (asset.Type == "wind.image") asset.ResolveLayout(exposed).Write(properties);
+                    foreach (var atlas in manifest.Atlases)
+                    {
+                        // Resolve inherited layout before the shared atlas compiler validates animation frames.
+                        var images = atlas.Images.Select(sprite =>
+                        {
+                            var layout = sprite.ToAsset(atlas.Group).ResolveLayout(exposed);
+                            return sprite with
+                            {
+                                Source = CheckedSource(sprite.Source),
+                                LogicalWidth = layout.LogicalWidth, LogicalHeight = layout.LogicalHeight,
+                                Cols = layout.Cols, Rows = layout.Rows, OffsetX = layout.OffsetX, OffsetY = layout.OffsetY,
+                                AnimInfo = layout.AnimInfo
+                            };
+                        }).ToArray();
+                        var input = JsonSerializer.SerializeToElement(atlas with { Images = images }, PackJson.Default.PackAtlas);
+                        foreach (var record in AtlasCompiler.Compile(input, directory, manifest.TextureFormat, manifest.MaxTextureSize))
+                            bundle.Add(record);
+                    }
+                    foreach (var asset in manifest.Resources)
+                    {
+                        var compiler = registry.Get(asset.Type, asset.Version);
+                        var path = CheckedSource(asset.Source);
+                        var properties = new Dictionary<string, string>(StringComparer.Ordinal);
+                        if (asset.Properties != null)
+                            foreach (var (key, value) in asset.Properties)
+                                properties.Add(key, value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText());
+                        if (asset.Type == "wind.image")
+                        {
+                            asset.ResolveLayout(exposed).Write(properties);
+                            if (asset.Format != null) properties.Add("format", asset.Format);
+                            if (asset.MaxSize is int size) properties.Add("maxSize", size.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                            if (asset.Mipmaps is bool mips) properties.Add("mipmaps", mips ? "true" : "false");
+                            if (asset.Oversize != null) properties.Add("oversize", asset.Oversize);
+                        }
                         var result = compiler.Compile(new(asset.Id, asset.Group, path, properties));
                         if (result.Id != asset.Id || result.Group != asset.Group || result.Type != asset.Type || result.FormatVersion != asset.Version)
                         {

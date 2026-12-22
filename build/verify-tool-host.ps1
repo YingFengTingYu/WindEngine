@@ -23,7 +23,12 @@ try {
     [IO.File]::WriteAllBytes("$run/badge.bin", [byte[]](0,1,127,128,255))
     & "$run/cli/windpack" bundle "$run/input.json" "$run/archive.catalog"
     if ($LASTEXITCODE) { throw 'Cannot run the host-specific WindPack.' }
-    foreach ($file in Get-ChildItem "$repo/tests/PackageContracts/fixtures/dev.101" -File | Where-Object Extension -in '.bundle','.catalog') {
+    # WindCat5 includes a source table even for a single neutral file. Archive.cs also reads the legacy fixtures.
+    $reference = "$repo/tests/PackageContracts/fixtures/preview.3"
+    $expected = @(Get-ChildItem -LiteralPath $reference -File | Where-Object Extension -in '.bundle','.catalog')
+    $actual = @(Get-ChildItem -LiteralPath $run -File | Where-Object Extension -in '.bundle','.catalog')
+    if ($expected.Count -ne 2 -or (Compare-Object $expected.Name $actual.Name)) { throw 'Unexpected archive files.' }
+    foreach ($file in $expected) {
         if ((Get-FileHash "$run/$($file.Name)").Hash -ne (Get-FileHash $file.FullName).Hash) { throw "$($file.Name) changed." }
     }
     if ($IsWindows) {

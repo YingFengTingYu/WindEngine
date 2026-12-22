@@ -16,7 +16,9 @@ internal static class Archive
     {
         await CheckVersion(fixtures, "dev.100", 16);
         await CheckVersion(fixtures, "dev.101", 17);
+        await CheckVersion(fixtures, "preview.3", 18);
         await CheckRepair(Path.Combine(fixtures, "dev.101"));
+        await CheckRepair(Path.Combine(fixtures, "preview.3"));
     }
 
     private static async Task CheckRepair(string root)

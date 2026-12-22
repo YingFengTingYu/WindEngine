@@ -122,6 +122,11 @@ internal static class D3D8Readback
         driver.SetImageData(target, new Rect(3, 1, 1, 1), new[] { green });
         actual[8] = green;
         int[] restored = new int[15];
+        using var borrowed = context.BorrowRenderTarget(16, 16);
+        var temporary = borrowed.Image;
+        var spare = context.BorrowRenderTarget(16, 16);
+        var idle = spare.Image;
+        spare.Dispose();
         foreach (int change in new[] { 16, -8, 8 })
         {
             nint beforeChain = Chain(driver);
@@ -129,12 +134,18 @@ internal static class D3D8Readback
             driver.OnClientSizeChanged();
             if (beforeChain != 0 && (Chain(driver) == 0 || Chain(driver) == beforeChain))
                 throw new Exception("The presentation chain was not replaced.");
+            if (beforeChain != 0 && (borrowed.WasReset || idle.IsDisposed))
+                throw new Exception("Ordinary resize invalidated the target pool.");
             driver.GetImageData(target, restored);
             if (driver.BackBufferWidth != host.BackBufferWidth || !restored.SequenceEqual(actual))
                 throw new Exception("Offscreen content changed during resize.");
             driver.Present();
         }
         Reset(driver);
+        if (!borrowed.WasReset || !idle.IsDisposed || borrowed.Image != temporary)
+            throw new Exception("D3D8 reset did not retire temporary content.");
+        borrowed.Dispose();
+        if (!temporary.IsDisposed) throw new Exception("D3D8 returned a stale lease.");
         if (Chain(driver) != 0) throw new Exception("Reset kept a stale presentation chain.");
         driver.GetImageData(target, restored);
         if (driver.BackBufferWidth != host.BackBufferWidth || !restored.SequenceEqual(actual))

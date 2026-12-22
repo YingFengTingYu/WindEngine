@@ -37,7 +37,14 @@ internal static class D3D9Recovery
         if (mesh != null) driver.UpdateMeshVertices(mesh, vertices);
         for (int pass = 0; pass < 3; pass++)
         {
-            var target = pass == 1 ? ms : output;
+            using var borrowed = context.BorrowRenderTarget(16, 16);
+            var spare = context.BorrowRenderTarget(16, 16);
+            var idle = spare.Image;
+            spare.Dispose();
+            host.BackBufferWidth += 8;
+            driver.OnClientSizeChanged();
+            if (idle.IsDisposed || borrowed.WasReset) throw new Exception("D3D9 resize invalidated the pool.");
+            var target = pass == 2 ? borrowed.Image : pass == 1 ? ms : output;
             using var scope = context.BorrowGraphics(target);
             var g = scope.Graphics;
             Lost(driver) = true;
@@ -47,6 +54,8 @@ internal static class D3D9Recovery
             driver.Present();
             bool ready = pass == 0 ? Recover(driver, unchecked((int)0x88760869)) : driver.TryRecoverDevice();
             if (!ready || Lost(driver)) throw new Exception("Reset failed.");
+            if (!borrowed.WasReset || !idle.IsDisposed || borrowed.Image.IsDisposed)
+                throw new Exception("D3D9 failed to retire temporary content.");
             driver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             g.Clear(Color.Black);
             g.DrawImage(image, 0, 0);

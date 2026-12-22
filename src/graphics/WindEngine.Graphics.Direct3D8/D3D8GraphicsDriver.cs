@@ -221,14 +221,16 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
     private void ResetDevice()
     {
         EndScene();
+        var pool = Context?.RenderTargets;
+        pool?.BeginDeviceReset();
         var parameters = Parameters();
-        // Managed textures survive Reset. Save only default-pool targets on a planned resize.
+        // Preserve owned targets on a planned reset. Temporary targets are always redrawable.
         if (!lost && screen != 0)
         {
             Texture(device, 0);
             SetSurface(device, screen);
             foreach (var image in images)
-                if (image.IsRenderTarget) image.SaveTarget();
+                if (image.IsRenderTarget && pool?.IsBorrowed(image) != true) image.SaveTarget();
         }
         if (buffer != 0) Stream(device, 0, 0);
         Release(ref buffer);
@@ -240,6 +242,7 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
         if (hr is DeviceLost or DeviceNotReset) { lost = true; return; }
         Check(hr, "Reset");
         RestoreDevice(parameters);
+        pool?.EndDeviceReset();
     }
 
     private void CheckDevice()

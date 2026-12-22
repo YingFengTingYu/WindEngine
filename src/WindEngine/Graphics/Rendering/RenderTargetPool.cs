@@ -10,19 +10,24 @@ public readonly record struct RenderTargetPoolStatistics(long Hits, long Misses,
 public sealed class RenderTargetLease : IDisposable
 {
     private readonly RenderTargetPool owner;
+    private readonly long generation;
     private DeviceImage? image;
     internal RenderTargetLease(RenderTargetPool owner, DeviceImage image)
     {
         this.owner = owner;
+        generation = owner.Generation;
         this.image = image;
     }
+    /// <summary>True if the device was reset since acquisition. Redraw before sampling again.</summary>
+    public bool WasReset => generation != owner.Generation;
+
     public DeviceImage Image => image is { IsDisposed: false } ? image :
         throw new ObjectDisposedException(nameof(RenderTargetLease));
 
     public void Dispose()
     {
         if (image == null) return;
-        owner.Return(image);
+        owner.Return(image, WasReset);
         image = null;
     }
 }
@@ -36,6 +41,8 @@ public sealed class RenderTargetPool
     private long frame, hits, misses, evictions, idleBytes, activeBytes;
     private long limit = 64L << 20;
     private int age = 120;
+    private bool resetting;
+    internal long Generation { get; private set; }
 
     internal RenderTargetPool(RenderContext context) => this.context = context;
 
@@ -63,6 +70,7 @@ public sealed class RenderTargetPool
     internal RenderTargetLease Borrow(int width, int height, bool enableMsaa)
     {
         BclCompat.ThrowIfDisposed(context.IsDisposed, context);
+        if (resetting) throw new InvalidOperationException("Cannot borrow a render target during device reset.");
         int samples = enableMsaa ? IMultisampleRenderTargetDriver.SampleCount : 1;
         for (int i = idle.Count - 1; i >= 0; i--)
         {
@@ -86,12 +94,33 @@ public sealed class RenderTargetPool
         return new(this, image);
     }
 
-    internal void Return(DeviceImage image)
+    internal bool IsBorrowed(DeviceImage image) => live.Contains(image);
+
+    // Reset may be retried. Do not submit a deferred batch to the lost device.
+    internal void BeginDeviceReset()
+    {
+        if (resetting) return;
+        resetting = true;
+        Generation++;
+        Trim();
+    }
+
+    internal void EndDeviceReset() => resetting = false;
+
+    internal void Return(DeviceImage image, bool wasReset)
     {
         if (context.IsDisposed || !live.Contains(image)) return;
         if (image.HasLock || image.DrawingScopes != 0 || context.RenderDevice.CurrentTargets.ContainsTarget(image))
             throw new InvalidOperationException("Finish drawing and unlock the render target before returning it.");
         live.Remove(image);
+        if (wasReset)
+        {
+            // The native handle may already be null between attempts. Always unregister the image.
+            activeBytes = live.Sum(target => target.StorageBytes);
+            evictions++;
+            image.Dispose();
+            return;
+        }
         if (image.IsDisposed)
         {
             activeBytes = live.Sum(target => target.StorageBytes);
@@ -118,7 +147,7 @@ public sealed class RenderTargetPool
         {
             var (image, lastUse) = idle[count];
             if (!all && idleBytes <= limit && (age == 0 || frame - lastUse < age)) break;
-            if (lastUse == frame) context.FlushDraws();
+            if (!resetting && lastUse == frame) context.FlushDraws();
             idleBytes -= image.StorageBytes;
             image.Dispose();
             evictions++;

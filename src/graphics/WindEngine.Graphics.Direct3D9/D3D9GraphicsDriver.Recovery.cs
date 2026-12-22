@@ -43,6 +43,7 @@ public sealed unsafe partial class D3D9GraphicsDriver
                 vertexCount = indexCount = 0;
                 multisampleDirty = false;
                 multisampleTarget = null;
+                Context?.RenderTargets.BeginDeviceReset();
                 try
                 {
                     EndSceneIfNeeded();
@@ -80,6 +81,7 @@ public sealed unsafe partial class D3D9GraphicsDriver
             if (!currentContext.IsScreen && GetTexture(currentContext.Image).Multisampled)
                 multisampleTarget = GetTexture(currentContext.Image);
             BindCurrentRenderTarget();
+            Context?.RenderTargets.EndDeviceReset();
             deviceLost = false;
             return true;
         }

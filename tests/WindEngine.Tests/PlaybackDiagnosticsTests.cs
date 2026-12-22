@@ -112,7 +112,26 @@ internal static class PlaybackDiagnosticsTests
         render.BorrowRenderTarget(8, 8).Dispose();
         render.EndAppFrame();
         Check(pool.Statistics.Idle == 0, "Pressure eviction");
+        var pending = render.BorrowRenderTarget(8, 8);
+        var retired = pending.Image;
+        using var kept = render.BorrowRenderTarget(8, 8);
+        var spare = render.BorrowRenderTarget(8, 8);
+        var idle = spare.Image;
+        spare.Dispose();
+        pool.BeginDeviceReset();
+        pool.BeginDeviceReset();
+        Check(idle.IsDisposed && pool.Statistics.IdleBytes == 0 && kept.WasReset, "Reset retained temporary content");
+        try { render.BorrowRenderTarget(8, 8); throw new Exception("Borrowed while resetting"); }
+        catch (InvalidOperationException) { }
+        pending.Dispose();
+        Check(retired.IsDisposed && pool.Statistics.InUse == 1, "Release between resets");
+        pool.EndDeviceReset();
+        var held = kept.Image;
+        using (var drawing = render.BorrowGraphics(held)) drawing.Graphics.Clear(Color.Transparent);
+        kept.Dispose();
+        Check(held.IsDisposed && pool.Statistics.InUseBytes == 0 && pool.Statistics.Idle == 0, "Returned a stale lease");
         var live = render.BorrowRenderTarget(16, 16);
+        Check(!live.WasReset, "New lease inherited reset");
         var target = live.Image;
         render.Dispose();
         live.Dispose();

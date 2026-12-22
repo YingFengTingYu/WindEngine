@@ -3183,7 +3183,9 @@ WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual System.Boolean Equa
 WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual System.Int32 GetHashCode()
 WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual newslot final System.Boolean Equals(WindEngine.Graphics.Rendering.RenderTargetBinding other)
 WindEngine.Graphics.Rendering.RenderTargetBinding sealed struct : System.IEquatable`1<WindEngine.Graphics.Rendering.RenderTargetBinding>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.Graphics.Rendering.RenderTargetLease :: System.Boolean get_WasReset()
 WindEngine.Graphics.Rendering.RenderTargetLease :: WindEngine.Graphics.Imaging.DeviceImage get_Image()
+WindEngine.Graphics.Rendering.RenderTargetLease :: property System.Boolean WasReset
 WindEngine.Graphics.Rendering.RenderTargetLease :: property WindEngine.Graphics.Imaging.DeviceImage Image
 WindEngine.Graphics.Rendering.RenderTargetLease :: virtual newslot final System.Void Dispose()
 WindEngine.Graphics.Rendering.RenderTargetLease sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]

@@ -93,6 +93,15 @@ internal sealed class ResourceProfiles
         return JsonSerializer.SerializeToElement(root);
     }
 
+    internal static ResourceBuildInput ReadInput(JsonElement item, string path)
+    {
+        Dictionary<string, string> properties = new(StringComparer.Ordinal);
+        if (item.TryGetProperty("properties", out var fields))
+            foreach (var field in fields.EnumerateObject())
+                properties.Add(field.Name, field.Value.GetString());
+        return new(item.GetProperty("id").GetString(), item.GetProperty("group").GetString(), path, properties);
+    }
+
     private static void CheckFormat(JsonValue value) =>
         TextureEncoders.GetFormat(TextureFormatInfo.CanonicalName(value.GetValue<string>().ToLowerInvariant()));
 

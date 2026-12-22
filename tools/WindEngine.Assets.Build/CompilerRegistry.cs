@@ -2,6 +2,19 @@ namespace WindEngine.Build
 {
     public sealed class CompilerRegistry : IResourceCompilerRegistry
     {
+        internal static CompilerRegistry Create(string textureFormat, int maxTextureSize)
+        {
+            var registry = new CompilerRegistry();
+            registry.Register(new BundleImageCompiler(textureFormat, maxTextureSize));
+            registry.Register(new LocalizationCompiler());
+            registry.Register(new FontCompiler());
+            registry.Register(new FontStyleCompiler());
+            registry.Register(new PassthroughCompiler("wind.binary", "global::WindEngine.Resources.BinaryResource"));
+            registry.Register(new PassthroughCompiler("wind.sound", "global::WindEngine.Audio.Playback.SoundClip"));
+            registry.Register(new PassthroughCompiler("wind.music", "global::WindEngine.Audio.Playback.MusicTrack"));
+            return registry;
+        }
+
         private readonly Dictionary<(string, int), IResourceCompiler> compilers = new();
         public void Register(IResourceCompiler compiler) => this.compilers.Add((compiler.Type, compiler.FormatVersion), compiler);
         public IResourceCompiler Get(string type, int version) => this.compilers.TryGetValue((type, version), out IResourceCompiler compiler) ? compiler : throw new InvalidDataException($"No compiler registered for {type} v{version}.");

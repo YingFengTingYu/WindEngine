@@ -113,6 +113,7 @@ internal static class ResourceBuildTests
                 """);
             Check(Build().Resources.Single().Texture.Mips.Count == 14, "8192 mip chain");
             CheckImageLayouts(folder.FullName);
+            CheckPlayerManifest(folder.FullName);
             CheckPluginInputs(folder.FullName);
             CheckCacheLimit(folder.FullName);
             ImageFile("square.tga", 512, 512);
@@ -251,6 +252,61 @@ internal static class ResourceBuildTests
             try { Arrange().Validate(profile); throw new Exception("Override changed frame grid."); }
             catch (InvalidDataException) { }
         }
+    }
+
+    private static void CheckPlayerManifest(string folder)
+    {
+        const string json = """
+            {"id":"mix","gameId":"layout.game","name":"mixed","textureFormat":"rgba8888",
+             "resources":[
+                {"id":"Local","type":"wind.binary","source":"main.dat","properties":{"category":17}},
+                {"id":"Photo","type":"wind.image","source":"hero.tga","maxSize":8,"oversize":"resize",
+                 "format":"rgb565","mipmaps":true,"properties":{"colorSpace":"srgb"}}],
+             "atlases":[
+                {"id":"Tiles","group":"ui","maxSize":8,"padding":2,"format":"rgba4444","mipmaps":true,
+                 "images":[{"id":"First","source":"alt.tga"},{"id":"Second","source":"alt.tga"}]},
+                {"id":"Hud","group":"ui","images":[{"id":"Third","source":"icon.tga"}]}]}
+            """;
+        var profile = new GameProfile("layout.game", 1, [])
+        {
+            AdditionalTypes = ["wind.image", "wind.binary"],
+            AllowedProperties = new() { ["wind.binary"] = ["category"] }
+        };
+        var project = PackManifest.Parse(json);
+        string path = Path.Combine(folder, "mixed.wpack");
+        PlayerPackBuilder.Build(folder, project, profile, path);
+        using (var archive = new ContentArchive(path))
+        using (var input = archive.OpenRead("assets.catalog"))
+        {
+            var catalog = AssetMetadata.ReadCatalog(input);
+            AssetRecord Find(string name) => catalog.Resources.Single(a => a.Id == name);
+            Check(Find("Photo").Texture is { Encoding: "rgb565", ColorSpace: "srgb", Mips.Count: 4 } &&
+                Find("Local").Properties["category"] == "17", "typed image settings and allowed scalar properties");
+            Check(Find("TilesPage0").Texture is { Encoding: "rgba4444", Mips.Count: 4 } &&
+                Find("TilesPage1").Texture.Encoding == "rgba4444" && Find("HudPage0").Texture.Encoding == "rgba8888",
+                "atlas-specific settings, page splitting and root defaults");
+        }
+        void Reject(string text)
+        {
+            try { PackManifest.Parse(text).Validate(profile); }
+            catch (InvalidDataException) { return; }
+            catch (JsonException) { return; }
+            throw new Exception("Unexpectedly accepted " + text);
+        }
+        Reject(json.Replace("category", "manifest"));
+        Reject(json.Replace("First", "Photo"));
+        Reject(json.Replace("First", "TilesPage0"));
+        Reject(json.Replace("Third", "First"));
+        Reject(json.Replace("icon.tga", "../icon.tga"));
+        Reject(json.Replace("resources", "assets"));
+        Reject(json.Replace("resources", "useAtlas"));
+        Reject(json.Replace("srgb", "unknown"));
+        try
+        {
+            PlayerPackBuilder.Build(folder, project, profile, path, limits: new(MaxAssets: 4));
+            throw new Exception("Sprites bypassed the asset limit.");
+        }
+        catch (InvalidDataException) { }
     }
 
     private static void CheckWorkersAndBudgets(string folder)

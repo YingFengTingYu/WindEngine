@@ -124,16 +124,12 @@ internal sealed class ResourceBuildCommand
         List<PluginContext> contexts = [];
         try
         {
-            CompilerRegistry registry = new();
-            registry.Register(new PassthroughCompiler("wind.binary", "global::WindEngine.Resources.BinaryResource"));
-            registry.Register(new LocalizationCompiler());
-            registry.Register(new FontCompiler());
-            registry.Register(new FontStyleCompiler());
+            string textureFormat = root.TryGetProperty("textureFormat", out var format) ? format.GetString() : "rgba8888";
+            int maxTextureSize = root.TryGetProperty("maxTextureSize", out var limit) ? limit.GetInt32() : 4096;
+            var registry = CompilerRegistry.Create(textureFormat, maxTextureSize);
             var effects = new RenderEffectCompiler();
             if (effectTarget != null) effects.Target = effectTarget;
             registry.Register(effects);
-            registry.Register(new PassthroughCompiler("wind.sound", "global::WindEngine.Audio.Playback.SoundClip"));
-            registry.Register(new PassthroughCompiler("wind.music", "global::WindEngine.Audio.Playback.MusicTrack"));
             registry.Register(new PassthroughCompiler(VideoClipLoader.ResourceType, "global::WindEngine.Video.VideoClip"));
             foreach (string pluginPath in plugins)
             {
@@ -153,9 +149,6 @@ internal sealed class ResourceBuildCommand
             }
 
             using var bundle = new AssetBundleBuilder(root);
-            string textureFormat = root.TryGetProperty("textureFormat", out var format) ? format.GetString() : "rgba8888";
-            int maxTextureSize = root.TryGetProperty("maxTextureSize", out var limit) ? limit.GetInt32() : 4096;
-            registry.Register(new BundleImageCompiler(textureFormat, maxTextureSize));
             var cache = new ResourceBuildCache(cachePath, textureFormat, maxTextureSize);
             cache.Track(manifestPath);
             if (profilesPath != null) cache.Track(profilesPath);
@@ -180,21 +173,11 @@ internal sealed class ResourceBuildCommand
             foreach (JsonElement item in root.GetProperty("resources").EnumerateArray())
             {
                 string id = item.GetProperty("id").GetString();
-                string group = item.GetProperty("group").GetString();
                 string type = item.GetProperty("type").GetString();
                 int version = item.TryGetProperty("version", out JsonElement v) ? v.GetInt32() : 1;
                 string sourceFile = Path.GetFullPath(item.GetProperty("source").GetString(), Path.GetDirectoryName(manifestPath));
-                Dictionary<string, string> properties = new(StringComparer.Ordinal);
-                if (item.TryGetProperty("properties", out JsonElement p))
-                {
-                    foreach (JsonProperty property in p.EnumerateObject())
-                    {
-                        properties.Add(property.Name, property.Value.GetString());
-                    }
-                }
-
                 bool generateCode = !item.TryGetProperty("generateCode", out var generate) || generate.GetBoolean();
-                var input = new ResourceBuildInput(id, group, sourceFile, properties);
+                var input = ResourceProfiles.ReadInput(item, sourceFile);
                 if (type == "wind.tiled-image" && version == 1)
                 {
                     queue.Compile(input, null);

@@ -51,16 +51,7 @@ namespace WindEngine.Build
                 throw new InvalidDataException("Too many assets.");
             }
 
-            var registry = new CompilerRegistry();
-            registry.Register(new LocalizationCompiler());
-            registry.Register(new FontCompiler());
-            registry.Register(new FontStyleCompiler());
-            registry.Register(new BundleImageCompiler(manifest.TextureFormat, manifest.MaxTextureSize));
-            foreach (var type in new[] { "wind.binary", "wind.sound", "wind.music" })
-            {
-                registry.Register(new PassthroughCompiler(type, null));
-            }
-
+            var registry = CompilerRegistry.Create(manifest.TextureFormat, manifest.MaxTextureSize);
             foreach (var compiler in customCompilers ?? [])
             {
                 registry.Register(compiler);
@@ -97,41 +88,38 @@ namespace WindEngine.Build
                         return path;
                     }
 
-                    foreach (var atlas in manifest.Atlases)
+                    // Apply trusted target layout before the same normalization and compilers used by bundle.
+                    PackAsset Resolve(PackAsset asset)
                     {
-                        // Resolve inherited layout before the shared atlas compiler validates animation frames.
-                        var images = atlas.Images.Select(sprite =>
+                        asset = asset with { Source = CheckedSource(asset.Source) };
+                        if (asset.Type != "wind.image" || asset.Target == null) return asset;
+                        var layout = asset.ResolveLayout(exposed);
+                        return asset with
                         {
-                            var layout = sprite.ToAsset(atlas.Group).ResolveLayout(exposed);
-                            return sprite with
-                            {
-                                Source = CheckedSource(sprite.Source),
-                                LogicalWidth = layout.LogicalWidth, LogicalHeight = layout.LogicalHeight,
-                                Cols = layout.Cols, Rows = layout.Rows, OffsetX = layout.OffsetX, OffsetY = layout.OffsetY,
-                                AnimInfo = layout.AnimInfo
-                            };
-                        }).ToArray();
-                        var input = JsonSerializer.SerializeToElement(atlas with { Images = images }, PackJson.Default.PackAtlas);
-                        foreach (var record in AtlasCompiler.Compile(input, directory, manifest.TextureFormat, manifest.MaxTextureSize))
-                            bundle.Add(record);
+                            LogicalWidth = layout.LogicalWidth, LogicalHeight = layout.LogicalHeight,
+                            Cols = layout.Cols, Rows = layout.Rows, OffsetX = layout.OffsetX, OffsetY = layout.OffsetY,
+                            AnimInfo = layout.AnimInfo
+                        };
                     }
-                    foreach (var asset in manifest.Resources)
+
+                    var inputs = manifest with
+                    {
+                        Resources = manifest.Resources.Select(Resolve).ToArray(),
+                        Atlases = manifest.Atlases.Select(atlas => atlas with
+                        {
+                            Images = atlas.Images.Select(i => PackSprite.FromAsset(Resolve(i.ToAsset(atlas.Group)))).ToArray()
+                        }).ToArray()
+                    };
+                    var root = ResourceProfiles.Resolve(JsonSerializer.SerializeToUtf8Bytes(inputs, PackJson.Default.PackManifest),
+                        null, null, strict: true);
+                    foreach (var atlas in root.GetProperty("atlases").EnumerateArray())
+                        foreach (var record in AtlasCompiler.Compile(atlas, directory, manifest.TextureFormat, manifest.MaxTextureSize))
+                            bundle.Add(record);
+
+                    foreach (var (item, asset) in root.GetProperty("resources").EnumerateArray().Zip(inputs.Resources))
                     {
                         var compiler = registry.Get(asset.Type, asset.Version);
-                        var path = CheckedSource(asset.Source);
-                        var properties = new Dictionary<string, string>(StringComparer.Ordinal);
-                        if (asset.Properties != null)
-                            foreach (var (key, value) in asset.Properties)
-                                properties.Add(key, value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText());
-                        if (asset.Type == "wind.image")
-                        {
-                            asset.ResolveLayout(exposed).Write(properties);
-                            if (asset.Format != null) properties.Add("format", asset.Format);
-                            if (asset.MaxSize is int size) properties.Add("maxSize", size.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                            if (asset.Mipmaps is bool mips) properties.Add("mipmaps", mips ? "true" : "false");
-                            if (asset.Oversize != null) properties.Add("oversize", asset.Oversize);
-                        }
-                        var result = compiler.Compile(new(asset.Id, asset.Group, path, properties));
+                        var result = compiler.Compile(ResourceProfiles.ReadInput(item, asset.Source));
                         if (result.Id != asset.Id || result.Group != asset.Group || result.Type != asset.Type || result.FormatVersion != asset.Version)
                         {
                             throw new InvalidDataException($"Compiler changed identity: {asset.Id}");

@@ -103,7 +103,7 @@ namespace WindEngine.Samples.UiGallery
                     Resources.DiagnosticsLevel = ResourceDiagnosticsLevel.Detailed;
                     Diagnostics.Page = DiagnosticsPage.Overview;
                 }
-                else if (Diagnostics.Page == DiagnosticsPage.Leases)
+                else if (Diagnostics.Page == DiagnosticsPage.Audio)
                 {
                     Diagnostics.Enabled = false;
                     Diagnostics.Baseline = null;

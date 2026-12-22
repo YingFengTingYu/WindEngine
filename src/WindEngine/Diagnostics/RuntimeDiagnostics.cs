@@ -8,7 +8,7 @@ using WindEngine.Resources.Loading;
 
 namespace WindEngine.Diagnostics;
 
-public enum DiagnosticsPage { Hidden, Overview, Memory, Resources, Delivery, Leases }
+public enum DiagnosticsPage { Hidden, Overview, Memory, Resources, Delivery, Leases, Audio }
 
 /// <summary>CPU times are in milliseconds. Frame interval comes from the host and may include presentation waits.</summary>
 public readonly record struct FrameSample(long Frame, double IntervalMs, double CpuMs, double UpdateMs, double DrawMs,
@@ -165,6 +165,8 @@ public sealed class RuntimeDiagnostics
         var p = s.Pool;
         switch (page)
         {
+            case DiagnosticsPage.Audio:
+                return services.Audio?.DescribeAudio() ?? ["No audio device."];
             case DiagnosticsPage.Memory:
                 var memory = services.Render.Memory;
                 return [

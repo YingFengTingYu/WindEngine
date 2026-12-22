@@ -11,6 +11,61 @@ public sealed partial class AudioEventPlayer
     private readonly Dictionary<uint, AudioPlaybackRamp> busLowPassActions = [];
     private bool volumeTransitionActive;
     private readonly List<ActiveSnapshot> snapshots = [];
+    private readonly Dictionary<uint, double> highPass = [];
+    private readonly Dictionary<uint, (AudioPlaybackRamp Ramp, uint Release)> duckEnvelopes = [];
+    private uint solo;
+
+    /// <summary>Audition a bus and its descendants. Pass null to return to the complete mix.</summary>
+    public void SoloBus(string? bus)
+    {
+        BclCompat.ThrowIfDisposed(disposed, this);
+        solo = bus == null ? 0 : EventId(bus);
+        ApplyVolumeActions();
+    }
+
+    public void SetBusHighPass(string bus, double percent)
+    {
+        BclCompat.ThrowIfDisposed(disposed, this);
+        if (!double.IsFinite(percent) || percent is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(percent));
+        if (percent == 0) highPass.Remove(EventId(bus));
+        else highPass[EventId(bus)] = percent;
+        ApplyVolumeActions();
+    }
+
+    private Dictionary<uint, double>? Ducks()
+    {
+        Dictionary<uint, AudioEventPolicy>? strongest = null;
+        foreach (var e in events)
+        {
+            var p = e.Policy;
+            if (p.DuckBus == 0 || e.Paused || e.Finished) continue;
+            strongest ??= [];
+            if (!strongest.TryGetValue(p.DuckBus, out var previous) || p.DuckDb < previous.DuckDb)
+                strongest[p.DuckBus] = p;
+        }
+        if (strongest != null)
+            foreach (var bus in strongest.Keys)
+                if (!duckEnvelopes.ContainsKey(bus)) duckEnvelopes.Add(bus, default);
+        if (duckEnvelopes.Count == 0) return null;
+        Dictionary<uint, double> gains = [];
+        foreach (var (bus, envelope) in duckEnvelopes.ToArray())
+        {
+            var p = strongest?.GetValueOrDefault(bus);
+            double target = p?.DuckDb ?? 0;
+            var ramp = envelope.Ramp;
+            if (ramp.To != target)
+            {
+                uint duration = target < ramp.To ? p!.DuckAttackMs : envelope.Release;
+                ramp = new(VolumeAt(ramp, clock.Ticks), target, clock.Ticks,
+                    duration * TimeSpan.TicksPerMillisecond, 4);
+            }
+            if (ramp.IsComplete(clock.Ticks) && target == 0) { duckEnvelopes.Remove(bus); continue; }
+            duckEnvelopes[bus] = (ramp, p?.DuckReleaseMs ?? envelope.Release);
+            if (!ramp.IsComplete(clock.Ticks)) volumeTransitionActive = true;
+            gains.Add(bus, VolumeAt(ramp, clock.Ticks));
+        }
+        return gains;
+    }
 
     /// <summary>Apply additive bus gains in decibels until the returned scope is disposed.</summary>
     public IDisposable PushSnapshot(string name)
@@ -151,14 +206,7 @@ public sealed partial class AudioEventPlayer
                 buses[pair.Key] = buses.GetValueOrDefault(pair.Key) + pair.Value;
             }
         // Several overlapping announcements should produce the strongest duck, not multiply attenuation.
-        Dictionary<uint, double>? ducks = null;
-        foreach (var playback in events)
-        {
-            var policy = playback.Policy;
-            if (policy.DuckBus == 0 || playback.Paused || playback.Finished) continue;
-            ducks ??= [];
-            ducks[policy.DuckBus] = Math.Min(ducks.GetValueOrDefault(policy.DuckBus), policy.DuckDb);
-        }
+        var ducks = Ducks();
         if (ducks != null)
             foreach (var pair in ducks)
             {
@@ -171,12 +219,15 @@ public sealed partial class AudioEventPlayer
         var globalPitch = ReadVolumeOffsets(globalPitchActions);
         var globalFilters = ReadVolumeOffsets(globalLowPassActions);
         var globalMutes = ReadVolumeOffsets(globalMuteActions, neutral: 1);
+        Dictionary<uint, double>? high = highPass.Count > 0 ? new(highPass) : null;
         foreach (var scope in AllObjects())
         {
             scope.EventVolumes = new AudioVolumeSnapshot(ReadVolumeOffsets(scope.VolumeActions), buses,
                 ReadVolumeOffsets(scope.MuteActions, neutral: 1), busMutes, ReadVolumeOffsets(scope.LowPassActions), busFilters,
-                globalVolumes, ReadVolumeOffsets(scope.PitchActions), globalPitch, globalFilters, globalMutes);
-            if (scope.Music is { } playback) playback.EventVolumes = scope.EventVolumes;
+                globalVolumes, ReadVolumeOffsets(scope.PitchActions), globalPitch, globalFilters, globalMutes)
+                { Solo = solo, BusHighPass = high };
+            if (scope.Music is { } playback) playback.EventVolumes = catalog.HasMusicCurves
+                ? scope.EventVolumes with { Parameters = CurrentParameters(scope) } : scope.EventVolumes;
             if (scope.Graph is { } graph) graph.EventVolumes = scope.EventVolumes;
         }
         track?.SetVolume(TrackLevel());
@@ -210,6 +261,10 @@ internal sealed record AudioVolumeSnapshot(IReadOnlyDictionary<uint, double>? Vo
     IReadOnlyDictionary<uint, double>? GlobalMuteGains = null)
 {
     public static readonly AudioVolumeSnapshot Empty = new(null, null);
+    internal IReadOnlyDictionary<uint, double>? Parameters { get; init; }
+    internal uint Solo { get; init; }
+    internal Dictionary<uint, double>? BusHighPass { get; init; }
+    internal double HighPassAt(AudioEventCatalog catalog, uint[] route) => Sum(catalog, route, BusHighPass, bus: true);
 
     public double At(AudioEventCatalog catalog, uint[] route)
     {
@@ -229,6 +284,7 @@ internal sealed record AudioVolumeSnapshot(IReadOnlyDictionary<uint, double>? Vo
     }
 
     public double MuteGainAt(AudioEventCatalog catalog, uint[] route) =>
+        Solo != 0 && !catalog.Matches(route, Solo, true) ? 0 :
         Mute(catalog, route, MuteGains) * Mute(catalog, route, GlobalMuteGains) *
         Mute(catalog, route, BusMuteGains, bus: true);
 

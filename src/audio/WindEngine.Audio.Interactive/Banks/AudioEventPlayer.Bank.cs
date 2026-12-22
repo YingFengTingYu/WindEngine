@@ -125,6 +125,37 @@ public sealed partial class AudioEventPlayer
     public void StopObjectMusic(ulong gameObjectId) => GetObject(gameObjectId).Music?.Stop(null);
 
     public MusicTrack? CurrentTrack => track;
+    private sealed record TrackerChange(string Name, bool Loop, (int Order, int Row) Target, (int Order, int Row) Previous);
+    private TrackerChange? trackerChange;
+
+    /// <summary>Switch at the first control update observing or crossing the target tracker row.</summary>
+    public bool QueueMusicAtRow(string name, int order, int row, bool loop = true)
+    {
+        BclCompat.ThrowIfDisposed(disposed, this);
+        if (order < 0) throw new ArgumentOutOfRangeException(nameof(order));
+        if (row < 0) throw new ArgumentOutOfRangeException(nameof(row));
+        if (draining || bankLease == null || track?.TrackerPosition is not { } current) return false;
+        var bank = bankLease.Value;
+        if (!bank.Tracks.ContainsKey(name) && !bank.DeferredTracks.ContainsKey(name) && !bank.Streams.ContainsKey(name))
+            return false;
+        trackerChange = new(name, loop, (order, row), current);
+        return true;
+    }
+
+    public void CancelQueuedMusic() => trackerChange = null;
+
+    private void AdvanceTracker()
+    {
+        if (trackerChange is not { } change || track?.IsPlaying != true || track.TrackerPosition is not { } now) return;
+        bool wrapped = now.CompareTo(change.Previous) < 0;
+        bool crossed = change.Target.CompareTo(change.Previous) >= 0 && change.Target.CompareTo(now) <= 0;
+        if (crossed || wrapped && (change.Target.CompareTo(change.Previous) >= 0 || change.Target.CompareTo(now) <= 0))
+        {
+            trackerChange = null;
+            PlayMusic(change.Name, change.Loop);
+        }
+        else if (change.Previous != now) trackerChange = change with { Previous = now };
+    }
 
     /// <summary>Play a named wind.music resource. Repeating the same request preserves its position.</summary>
     public bool PlayMusic(string name, bool loop = true)
@@ -177,6 +208,7 @@ public sealed partial class AudioEventPlayer
     // The decoder already applies AudioService.MusicVolume.
     private double TrackLevel()
     {
+        if (solo != 0 && solo != MusicBus) return 0;
         double db = catalog.BusVolumesDb.GetValueOrDefault(MusicBus)
             + (basicObject.EventVolumes?.BusOffsets?.GetValueOrDefault(MusicBus) ?? 0);
         double mute = basicObject.EventVolumes?.BusMuteGains?.GetValueOrDefault(MusicBus, 1) ?? 1;
@@ -195,6 +227,7 @@ public sealed partial class AudioEventPlayer
 
     private void AdvanceTrack()
     {
+        AdvanceTracker();
         if (trackLease != null && track?.Playback.IsPlaying == false) { StopMusic(); return; }
         stream?.Fill();
         if (fadeEnd == default) return;
@@ -205,6 +238,7 @@ public sealed partial class AudioEventPlayer
 
     public void StopMusic()
     {
+        trackerChange = null;
         var previous = track;
         var lease = trackLease;
         trackLease = null;

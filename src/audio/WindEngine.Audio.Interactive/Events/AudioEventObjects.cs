@@ -8,6 +8,10 @@ public sealed partial class AudioEventPlayer
 
     private readonly AudioObjectPlayback basicObject = new();
     private readonly Dictionary<ulong, AudioObjectPlayback> registeredObjects = [];
+    // A callback can unregister its emitter or register another one during an update.
+    private AudioObject[] followers = [];
+    internal void Follow(AudioObject handle) => followers = [.. followers, handle];
+    internal void Unfollow(AudioObject handle) => followers = followers.Where(other => other != handle).ToArray();
 
     public bool RegisterGameObject(ulong gameObjectId)
     {
@@ -66,7 +70,8 @@ public sealed partial class AudioEventPlayer
         {
             scope.Music = createMusic();
             scope.Music.Volume = appliedMusic;
-            scope.Music.EventVolumes = scope.EventVolumes;
+            scope.Music.EventVolumes = catalog.HasMusicCurves
+                ? scope.EventVolumes with { Parameters = CurrentParameters(scope) } : scope.EventVolumes;
             if (paused) scope.Music.SetPaused(true);
         }
         if (effects && scope.Graph == null && createSoundGraph != null)
@@ -82,6 +87,8 @@ public sealed partial class AudioEventPlayer
 
     private void ReleaseObject(AudioObjectPlayback scope)
     {
+        scope.Handle?.Detach();
+        scope.Handle = null;
         scope.Active = false;
         for (int i = scheduled.Count - 1; i >= 0; --i)
             if (scheduled.Values[i].Scope == scope && !scheduled.Values[i].Action.IsGlobal) scheduled.RemoveAt(i);

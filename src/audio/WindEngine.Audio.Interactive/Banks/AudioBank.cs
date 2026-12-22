@@ -17,6 +17,8 @@ internal sealed record AudioEventPolicy
     public string Overflow { get; set; } = "reject";
     public uint DuckBus { get; set; }
     public double DuckDb { get; set; }
+    public uint DuckAttackMs { get; set; }
+    public uint DuckReleaseMs { get; set; }
     public bool Music { get; set; }
     public uint Bus { get; set; }
 }
@@ -85,6 +87,9 @@ public sealed class AudioBank
 
     internal async Task PrepareAsync(string media, AudioFormat format, ResourceLoadPriority priority, CancellationToken token)
     {
+        // Named music layers and compact catalogs can use an internal key distinct from the asset ID.
+        if (!Catalog.Media.ContainsKey(media))
+            media = Catalog.Media.FirstOrDefault(entry => entry.Value == media).Key ?? throw new KeyNotFoundException(media);
         if (sounds.TryGetValue(media, out var sound))
         {
             if (Cache.Find(this, sound.Entry, 0) != null) return;
@@ -99,7 +104,6 @@ public sealed class AudioBank
             token.ThrowIfCancellationRequested();
             ReadDeferred(media, format);
         }
-        else if (!Catalog.Media.ContainsKey(media)) throw new KeyNotFoundException(media);
     }
 
     internal static AudioEventCatalog Read(ReadOnlySpan<byte> bytes)

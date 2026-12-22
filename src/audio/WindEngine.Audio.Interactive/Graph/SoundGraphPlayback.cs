@@ -69,6 +69,17 @@ internal sealed class SoundGraphPlayback : IPcmSource, IDisposable
     }
 
     internal int RunCount { get { lock (playbackGate) return runs.Count; } }
+    internal int VoiceCount
+    {
+        get
+        {
+            int count = 0;
+            lock (playbackGate)
+                foreach (var run in runs)
+                    if (!musicPaused || !run.MusicVoice) count += run.Root.VoiceCount;
+            return count;
+        }
+    }
     internal void Observe()
     {
         lock (playbackGate)
@@ -287,13 +298,15 @@ internal sealed class SoundGraphPlayback : IPcmSource, IDisposable
         {
             if (musicPaused && run.MusicVoice || !run.Root.Advancing) continue;
             float level = (run.MusicVoice ? musicVolume : soundVolume) * (run.Playback?.Volume ?? 1) * spatial.Gain;
-            for (int frame = 0; frame < frameCount && run.Root.Advancing; frame++)
+            int frame = 0;
+            for (; frame < frameCount && run.Root.Advancing; frame++)
             {
                 Stereo sample = default;
                 run.Root.Render(ref sample);
                 destination[frame * 2] += sample.Left * level;
                 destination[frame * 2 + 1] += sample.Right * level;
             }
+            run.Playback?.Advance(run.Frames += frame, sampleRate);
         }
         UpdateActivity();
     }
@@ -462,6 +475,7 @@ internal sealed class SoundGraphPlayback : IPcmSource, IDisposable
 
     private sealed class Run
     {
+        public long Frames;
         public SoundGraphPlayback Owner { get; }
         public Voice Root { get; }
         public bool MusicVoice { get; }
@@ -560,6 +574,7 @@ internal sealed class SoundGraphPlayback : IPcmSource, IDisposable
         }
 
         public bool Finished => stopped || (delay == 0 && ContentFinished);
+        internal virtual int VoiceCount => this is PcmVoice && Advancing && delay == 0 ? 1 : 0;
         public bool Advancing => !Finished && !(pauseDepth > 0 && pause.Complete) && (delay > 0 || ContentAdvancing);
         public bool Stopped => stopped || eventFade.Ending;
         public long InitialDelay => delay;
@@ -701,21 +716,24 @@ internal sealed class SoundGraphPlayback : IPcmSource, IDisposable
             }
         }
 
+        private Dictionary<uint, double>? lastParameters;
         private void UpdateProperties()
         {
-            if (revision == Owner.mixRevision) return;
+            var parameters = Run.Playback?.Parameters;
+            if (revision == Owner.mixRevision && ReferenceEquals(lastParameters, parameters)) return;
+            lastParameters = parameters;
             revision = Owner.mixRevision;
             var offsets = Owner.volumes;
             double db = Properties.Db + offsets.At(Owner.catalog, Route);
             double cents = Properties.Cents + offsets.PitchAt(Owner.catalog, Route);
             double filterPercent = Properties.LowPass + offsets.LowPassAt(Owner.catalog, Route);
-            double high = Properties.HighPass;
+            double high = Properties.HighPass + offsets.HighPassAt(Owner.catalog, Route);
             double balance = Properties.Pan + Owner.spatial.Pan;
             foreach (var curve in Properties.Curves)
             {
                 double input = Owner.renderParameters.TryGetValue(curve.Parameter, out double value)
                     ? value : Owner.catalog.GameParameters.GetValueOrDefault(curve.Parameter);
-                double amount = curve.Evaluate(input);
+                double amount = curve.Evaluate(parameters?.GetValueOrDefault(curve.Parameter, input) ?? input);
                 if (curve.PropertyId == AudioRtpcCurve.Volume) db += amount;
                 else if (curve.PropertyId == AudioRtpcCurve.Pitch) cents += amount;
                 else if (curve.PropertyId == AudioRtpcCurve.LowPass) filterPercent += amount;
@@ -800,6 +818,16 @@ internal sealed class SoundGraphPlayback : IPcmSource, IDisposable
     private abstract class CompositeVoice(Run run, Plan plan, uint[] route, Properties inherit) : Voice(run, plan, route, inherit)
     {
         protected List<Voice> Voices { get; } = [];
+        internal override int VoiceCount
+        {
+            get
+            {
+                if (!Advancing || InitialDelay > 0) return 0;
+                int count = 0;
+                foreach (var voice in Voices) count += voice.VoiceCount;
+                return count;
+            }
+        }
 
         protected Voice Spawn(Plan child)
         {

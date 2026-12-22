@@ -195,9 +195,14 @@ internal static class AudioBankTests
         using var a = audio.LoadBank(bank);
         using var b = audio.LoadBank(bank);
         a.VoiceBudget.Limit = 3;
+        for (ulong id = 1; id <= 256; id++) a.RegisterGameObject(id);
+        Check(a.CaptureDiagnostics().PreparedObjects == 1, "Idle emitter allocated playback graphs.");
         var one = a.Post("One");
         var two = b.Post("One");
         var pair = a.Post("Pair");
+        var diag = a.CaptureDiagnostics();
+        Check(diag.SoundVoices == 2 && diag.BusReservations["FX"] == 2 &&
+            audio.DescribeAudio().Any(line => line.Contains("Reserved 2/3")), "Missing diagnostic voices and bus reservations.");
         Check(!one.IsActive && !two.IsActive && pair.IsActive && b.VoiceBudget.Reserved == 2,
             "Parent bus did not arbitrate layered child buses across players.");
         Check(b.Post("One") == null && pair.IsActive, "Lower priority replaced a layered event.");
@@ -226,7 +231,7 @@ internal static class AudioBankTests
         var xm = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tracker", "basic.xm"));
         resources.Mount(new TestCatalog("game", [
             new("Song", "audio", "wind.music", 1, xm, new Dictionary<string, string> { ["extension"] = "xm" }),
-            Compile("""{"tracks":{"Menu":"Song"}}""")
+            Compile("""{"tracks":{"Menu":"Song","Next":"Song"}}""")
         ]).Open());
         var reference = resources.Get<AudioBank>(new("game", "Bank"));
         using var first = audio.LoadBank(reference);
@@ -241,9 +246,111 @@ internal static class AudioBankTests
         float[] pcm = new float[8192];
         foreach (var source in device.Sources) if (source.IsActive) source.MixInto(pcm, pcm.Length / 2);
         Check(second.CurrentTrack.IsPlaying && pcm.Any(x => x != 0), "Second tracker stopped with the first.");
+        var original = second.CurrentTrack;
+        var (order, row) = original.TrackerPosition.Value;
+        Check(second.QueueMusicAtRow("Next", order, row), "Failed to arm tracker change.");
+        audio.Update();
+        Check(original != second.CurrentTrack && second.CurrentTrack.IsPlaying, "Tracker row cue did not switch.");
         second.Dispose();
         resources.Unmount("game");
         Check(device.Sources.Count == 0, "Leaked a tracker layer.");
+    }
+
+    internal static void NamedMusic()
+    {
+        var device = new TestAudioDevice();
+        using var audio = new AudioService(device);
+        using var resources = new ResourceManager();
+        resources.Register(new AudioBankLoader());
+        resources.Register(new WindEngine.Resources.Loaders.BinaryResourceLoader());
+        resources.Register(new SoundResourceLoader(audio));
+        var bank = Compile("""
+        {
+          "parameters":{"Intensity":0},"parameterRanges":{"Intensity":[0,1]},
+          "loading":{"Stem":"onDemand"},
+          "events":{
+            "Ambience":{"bus":"FX","play":{"sound":"Tone","loopCount":0}},
+            "Voice":{"duckBus":"FX","duckDb":-12.04119982656,"duckAttackMs":100,"duckReleaseMs":100,
+                     "play":{"type":"silent","durationMs":1000}},
+            "Battle":{"bus":"Music","play":{"type":"musicSwitch","group":"Scene","state":true,
+              "sync":"beat","default":"Calm",
+              "cases":{
+                "Calm":{"type":"musicSegment","tempo":1200,"durationMs":200,
+                  "markers":{"Early":20},"tracks":[{"media":"Stem","curves":[
+                    {"parameter":"Intensity","property":"volumeDb","points":[[0,0],[1,-6.02059991328],[2,-20]]}
+                  ]}]},
+                "Rush":{"type":"musicPlaylist","loopCount":0,"items":[
+                  {"type":"musicSegment","tempo":1200,"durationMs":100,"tracks":[{"media":"Stem"},{"media":"Stem"}]}]}
+              },
+              "stingers":{"Win":{"sync":"immediate","segment":{"type":"musicSegment","durationMs":10,"tracks":[{"media":"Stem"}]}}}
+            }}
+          }
+        }
+        """);
+        resources.Mount(new TestCatalog("game", [
+            new("Tone", "audio", "wind.sound", 1, AudioTests.Wave(256)),
+            new("Stem", "audio", "wind.binary", 1, AudioTests.Wave(8820)), bank
+        ]).Open());
+        using var p = audio.LoadBank(resources.Get<AudioBank>(new("game","Bank")));
+        List<AudioNotification> log = [];
+        p.Notification += log.Add;
+        float Sample(int count = 1)
+        {
+            float[] pcm = new float[count * 2];
+            foreach (var source in device.Sources) if (source.IsActive) source.MixInto(pcm, count);
+            return pcm[0];
+        }
+        void Level(double expected) => Check(Math.Abs(Sample() - expected) < .0002, $"Incorrect mix, expected {expected}.");
+        using var loop = new WindEngine.App.AppLoop();
+        using var ambient = loop.Enter();
+        var preload = p.PrepareMediaAsync("Stem");
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (!preload.IsCompleted && timeout.Elapsed < TimeSpan.FromSeconds(5)) { loop.Pump(); Thread.Yield(); }
+        Check(preload.IsCompleted, "Named music layer preload stalled.");
+        preload.GetAwaiter().GetResult();
+        Check(p.CaptureDiagnostics().CachedPcmBytes > 0, "Named layer was not preloaded by asset ID.");
+        using var score = p.Post("Battle");
+        Level(.5);
+        p.SetParameter("Intensity", 2);
+        Level(.25);
+        score.SetParameter("Intensity", 0);
+        Level(.5);
+        score.ResetParameter("Intensity");
+        Level(.25);
+        p.SetState("Scene","Rush");
+        Check(p.CaptureDiagnostics().Music.Single().TransitionFrame == 2205, "Missing transition diagnostics.");
+        Sample(2201);
+        Level(1);
+        audio.Update();
+        Check(log.Any(n => n.Kind == AudioNotificationKind.Exit && n.Frame == 2205) &&
+            log.Any(n => n.Kind == AudioNotificationKind.TransitionCompleted && n.Frame == 2205) &&
+            log.Any(n => n.Kind == AudioNotificationKind.Marker && n.Marker == AudioEventPlayer.EventId("Early")),
+            "Lost sample-accurate authored transition or marker.");
+        Check(p.Trigger("Win"), "Named stinger not triggered.");
+        Level(1.5);
+        score.Stop();
+        using var fx = p.Post("Ambience");
+        Level(.5);
+        p.SoloBus("Music");
+        Level(0);
+        p.SoloBus(null);
+        using var duck = p.Post("Voice");
+        audio.Update(TimeSpan.FromMilliseconds(50));
+        Level(.25);
+        audio.Update(TimeSpan.FromMilliseconds(50));
+        Level(.125);
+        duck.Stop();
+        audio.Update(TimeSpan.FromMilliseconds(50));
+        Level(.25);
+        audio.Update(TimeSpan.FromMilliseconds(50));
+        Level(.5);
+        p.SetBusHighPass("FX", 100);
+        Sample(512);
+        Level(0);
+        var pos = fx.Position;
+        fx.Pause();
+        Sample(100);
+        Check(pos > TimeSpan.Zero && pos == fx.Position, "Playback position advanced through pause.");
     }
 
     internal static void MusicClock()
@@ -368,7 +475,25 @@ internal static class AudioBankTests
         left.SetSpatial(new(default, -Vector3.UnitZ, Vector3.UnitY), new(Vector3.UnitX));
         Check(Sample()[0] == 0 && Sample()[1] > .24, "Spatial pan not applied.");
         left.ClearSpatial();
+        float distance = 1;
+        left.Follow(() => new(default, -Vector3.UnitZ, Vector3.UnitY), () => new(-Vector3.UnitZ * distance),
+            d => 1 - d / 4);
+        audio.Update();
+        Level(.1875f);
+        distance = 4;
+        audio.Update();
+        Level(0);
+        left.ClearSpatial();
         left.ResetParameter("Speed");
+        using var transient = player.CreateObject(501);
+        bool remove = false;
+        transient.Follow(() =>
+        {
+            if (remove) transient.Dispose();
+            return new(default, -Vector3.UnitZ, Vector3.UnitY);
+        }, () => new(Vector3.UnitX));
+        remove = true;
+        audio.Update();
         Level(.5f);
         active.Stop();
         left.SetSwitch("Surface", "Mud");

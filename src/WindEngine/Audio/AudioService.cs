@@ -6,6 +6,11 @@ using WindEngine.Audio.Playback;
 
 namespace WindEngine.Audio;
 
+internal interface IAudioDiagnosticsProvider
+{
+    IEnumerable<string> DescribeAudio();
+}
+
 /// <summary>Owns clips and tracks. The host owns the output device and its callbacks.</summary>
 public sealed class AudioService : IDisposable
 {
@@ -41,6 +46,14 @@ public sealed class AudioService : IDisposable
     internal IAudioDevice Device { get; }
     internal bool Active => active;
     internal int OccupiedVoices => sounds.Occupied;
+    private readonly int voiceCapacity;
+    internal string[] DescribeAudio()
+    {
+        var lines = new List<string> { $"Core SFX {OccupiedVoices}/{voiceCapacity}    Tracks {tracks.Count}    Players {players.Count}" };
+        foreach (var player in players)
+            if (player is IAudioDiagnosticsProvider provider) lines.AddRange(provider.DescribeAudio());
+        return lines.Take(12).ToArray();
+    }
 
     public AudioService(IAudioDevice device, MusicDecoderRegistry? decoders = null, int voiceLimit = DefaultVoiceLimit)
     {
@@ -49,6 +62,7 @@ public sealed class AudioService : IDisposable
         if (device.MixFormat.ChannelCount != 2)
             throw new ArgumentException("The mixer requires stereo output.", nameof(device));
         Device = device;
+        voiceCapacity = voiceLimit;
         sounds = new(device, voiceLimit);
         this.decoders = decoders ?? MusicDecoderRegistry.CreateDefault();
         readMusicVolume = () => MusicVolume;

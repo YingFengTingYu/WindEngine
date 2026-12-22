@@ -13,9 +13,14 @@ internal sealed class AudioEventCatalog
     public Dictionary<uint, uint> BusParents { get; set; } = new();
     public Dictionary<uint, double> BusVolumesDb { get; set; } = new();
     public Dictionary<uint, float> GameParameters { get; set; } = new();
+    public Dictionary<uint, float[]> ParameterRanges { get; set; } = [];
+    internal double Bound(uint id, double value) => ParameterRanges.TryGetValue(id, out var bounds)
+        ? Math.Clamp(value, bounds[0], bounds[1]) : value;
+    internal bool HasMusicCurves { get; private set; }
     public ParameterSwitchBinding[] ParameterSwitches { get; set; } = [];
     public Dictionary<uint, AudioEventPolicy> Policies { get; set; } = [];
     public Dictionary<uint, int> BusLimits { get; set; } = [];
+    public Dictionary<uint, string> BusNames { get; set; } = [];
     public Dictionary<string, Dictionary<uint, double>> Snapshots { get; set; } = [];
     public Dictionary<string, string> Tracks { get; set; } = [];
     public Dictionary<string, string> Loading { get; set; } = [];
@@ -27,6 +32,10 @@ internal sealed class AudioEventCatalog
     public void Validate()
     {
         if (Version != 1) throw new InvalidDataException($"Unsupported audio catalog version {Version}.");
+        foreach (var (id, range) in ParameterRanges)
+            if (!GameParameters.TryGetValue(id, out float initial) || range.Length != 2 ||
+                !float.IsFinite(range[0]) || !float.IsFinite(range[1]) || initial < range[0] || initial > range[1])
+                throw new InvalidDataException($"Invalid parameter range for {id}.");
         var mediaIds = Media.Values.ToHashSet(StringComparer.Ordinal);
         if (BusLimits.Any(pair => pair.Key == 0 || pair.Value <= 0))
             throw new InvalidDataException("Bus voice limits must be positive.");
@@ -102,6 +111,7 @@ internal sealed class AudioEventCatalog
 
         foreach (var (id, node) in Nodes)
         {
+            if (node.Kind.StartsWith("music", StringComparison.Ordinal) && node.RtpcCurves.Length != 0) HasMusicCurves = true;
             bool valid = node.Kind switch
             {
                 "sound" => Media.ContainsKey(node.Media),

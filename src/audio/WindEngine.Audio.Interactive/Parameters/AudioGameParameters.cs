@@ -5,6 +5,21 @@ namespace WindEngine.Audio.Interactive;
 public sealed partial class AudioEventPlayer
 {
     private readonly HashSet<uint> knownParameters;
+    internal bool SetInstanceParameter(PlayingEvent instance, uint id, float? value)
+    {
+        if (!knownParameters.Contains(id)) return false;
+        var values = instance.Parameters == null ? new Dictionary<uint, double>() : new(instance.Parameters);
+        if (value is float next)
+        {
+            if (!float.IsFinite(next)) throw new ArgumentOutOfRangeException(nameof(value));
+            values[id] = catalog.Bound(id, next);
+        }
+        else values.Remove(id);
+        instance.Parameters = values;
+        foreach (var sound in sounds)
+            if (sound.Playback == instance) ApplyVoiceProperties(sound);
+        return true;
+    }
     private readonly Dictionary<uint, double> parameterValues = [];
     private readonly Dictionary<uint, AudioParameterRamp> parameterRamps = [];
 
@@ -16,7 +31,7 @@ public sealed partial class AudioEventPlayer
         if (!knownParameters.Contains(parameterId)) return false;
 
         parameterRamps.Remove(parameterId);
-        ApplyParameterValue(parameterId, value);
+        ApplyParameterValue(parameterId, catalog.Bound(parameterId, value));
         return true;
     }
 
@@ -28,7 +43,7 @@ public sealed partial class AudioEventPlayer
 
         var scope = GetObject(gameObjectId);
         scope.ParameterRamps.Remove(parameterId);
-        scope.ParameterValues[parameterId] = value;
+        scope.ParameterValues[parameterId] = catalog.Bound(parameterId, value);
         UpdateObjectParameter(scope, parameterId);
         return true;
     }
@@ -43,7 +58,7 @@ public sealed partial class AudioEventPlayer
         double target = reset
             ? scope is null ? catalog.GameParameters.GetValueOrDefault(action.Target) : ParameterValue(action.Target)
             : action.ParameterValue + (action.ParameterRange?.Sample(propertyRandom) ?? 0) + (action.Relative ? current : 0);
-        target = Math.Clamp(target, -float.MaxValue, float.MaxValue);
+        target = catalog.Bound(action.Target, Math.Clamp(target, -float.MaxValue, float.MaxValue));
         if (action.TransitionMs == 0 || current == target)
         {
             ramps.Remove(action.Target);
@@ -122,6 +137,8 @@ public sealed partial class AudioEventPlayer
         }
         double value = ParameterValue(parameter, scope);
         scope.Graph?.SetParameter(parameter, value);
+        if (scope.Music is { } music && catalog.HasMusicCurves)
+            music.EventVolumes = scope.EventVolumes with { Parameters = CurrentParameters(scope) };
         List<uint> changed = [];
         foreach (var binding in parameterSwitches[parameter])
         {
@@ -149,7 +166,8 @@ public sealed partial class AudioEventPlayer
         double cents = sound.Cents + volumes.PitchAt(catalog, sound.Route);
         foreach (var curve in sound.Curves)
         {
-            double amount = curve.Evaluate(ParameterValue(curve.Parameter, sound.Scope));
+            double amount = curve.Evaluate(sound.Playback?.Parameters?.GetValueOrDefault(curve.Parameter,
+                ParameterValue(curve.Parameter, sound.Scope)) ?? ParameterValue(curve.Parameter, sound.Scope));
             if (curve.PropertyId == AudioRtpcCurve.Volume) decibels += amount;
             else if (curve.PropertyId == AudioRtpcCurve.Pitch) cents += amount;
         }

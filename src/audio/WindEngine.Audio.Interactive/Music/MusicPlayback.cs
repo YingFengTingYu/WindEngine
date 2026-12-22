@@ -41,6 +41,15 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
     private List<MusicProgramPlayback> EventPrograms => startingPrograms ?? programs;
     private volatile int programCount;
     internal int ProgramCount => programCount;
+    internal void Capture(List<MusicPosition> positions)
+    {
+        if (programCount == 0) return;
+        device.WithAudioLock(AudioBus.Music, () =>
+        {
+            foreach (var voice in programs)
+                if (voice.Position is { } position) positions.Add(position);
+        });
+    }
 
     internal void Observe()
     {
@@ -276,6 +285,16 @@ internal sealed partial class MusicProgramPlayback
     private bool EventPaused => eventPauseDepth > 0 && eventPauseGain == 0;
     internal bool IsActive => active && !EventPaused;
     internal bool HasContext => active || program is not null;
+    internal MusicPosition? Position
+    {
+        get
+        {
+            if (current is not { } cue) return null;
+            long local = cue.LocalAt(clock);
+            long beat = cue.BeatFrames >= 1 ? (long)Math.Floor((local - cue.Segment.Entry) / cue.BeatFrames) : -1;
+            return new(cue.Segment.Id, local, beat, cue.LayerCount(local), pending?.At);
+        }
+    }
     internal PlayingEvent? Playback { get; private set; }
     internal uint? Root => program?.Root;
     internal IReadOnlyDictionary<string, Pcm16SoundBuffer>? Buffers => (requestedSwitch?.Program ?? program)?.Buffers;
@@ -482,6 +501,7 @@ internal sealed partial class MusicProgramPlayback
             {
                 if (pending is null)
                 {
+                    Playback?.Notify(AudioNotificationKind.Exit, clock, cue.Segment.Id);
                     EndStingerSource(cue, clock);
                     if (program is not null) lastExitTimes.Remove((program.Lineage[^1], cue.Segment.Id));
                     current = null;
@@ -517,6 +537,7 @@ internal sealed partial class MusicProgramPlayback
 
             if (current is null && tails.Count == 0 && stingers.Count == 0) active = false;
         }
+        Playback?.Advance(clock, sampleRate);
     }
 
     private void BeginFromSilence(Program nextProgram, Cue? next)
@@ -623,6 +644,7 @@ internal sealed partial class MusicProgramPlayback
     {
         if (current is { } old)
         {
+            Playback?.Notify(AudioNotificationKind.Exit, clock, old.Segment.Id);
             EndStingerSource(old, change.At);
             if (program is not null && !playingBridge)
             {
@@ -641,6 +663,8 @@ internal sealed partial class MusicProgramPlayback
         }
 
         current = change.Cue;
+        if (change.Following == null && current != null)
+            Playback?.Notify(AudioNotificationKind.TransitionCompleted, clock, current.Segment.Id);
         program = change.NewProgram;
         pending = change.Following;
         playingBridge = pending is not null;
@@ -961,7 +985,7 @@ internal sealed partial class MusicProgramPlayback
             }
             double decibels = owner.Decibels + segment.Decibels + track.Decibels;
             uint[] route = [track.Id, .. cueRoute];
-            foreach (Clip clip in track.Spans[subtrack]) tracks.Add(new MixedClip(clip, decibels, route));
+            foreach (Clip clip in track.Spans[subtrack]) tracks.Add(new MixedClip(clip, decibels, route, Playback));
         }
         var meter = cueRoute.Select(id => catalog.Nodes.GetValueOrDefault(id)).FirstOrDefault(node => node?.Tempo > 0);
         return new Cue(catalog, segment, cueRoute, tracks.ToArray())
@@ -1002,6 +1026,13 @@ internal sealed partial class MusicProgramPlayback
         public Fader FadeOut { get; set; }
         public uint[] Route { get; } = route;
         internal double BeatFrames { get; init; }
+        internal int LayerCount(long local)
+        {
+            int result = 0;
+            foreach (var layer in clips)
+                if (local >= layer.Clip.Start && local < layer.Clip.End && AbsoluteAt(local) < layer.StopAt) result++;
+            return result;
+        }
         internal int BeatsPerBar { get; init; }
         private int nextMarker;
 
@@ -1097,6 +1128,7 @@ internal sealed partial class MusicProgramPlayback
 
                 if (level <= 0) continue;
                 float gain = level * layer.EventGainAt(frame, startGain) * layer.GainFor(catalog, volumes);
+                layer.HighPass(ref left, ref right, sampleRate);
                 foreach (var envelope in clip.Automation) gain *= Gain(EnvelopeAt(envelope, time));
                 destination[index] += left * (gain / 32768);
                 destination[index + 1] += right * (gain / 32768);
@@ -1164,9 +1196,12 @@ internal sealed partial class MusicProgramPlayback
         public bool IsEntry => Id is 0 or 43573010;
         public bool IsExit => Id is 1 or 1539036744;
     }
-    private sealed class MixedClip(Clip clip, double decibels, uint[] route)
+    private sealed class MixedClip(Clip clip, double decibels, uint[] route, PlayingEvent? playing)
     {
         private AudioVolumeSnapshot? lastVolumes;
+        private Dictionary<uint, double>? lastParameters;
+        private double highPassPercent;
+        private float highStateLeft, highStateRight, highCoefficient;
         private float gain = Gain(decibels);
         private double lowPassPercent;
         private AudioPlaybackRamp? stopRamp;
@@ -1199,12 +1234,44 @@ internal sealed partial class MusicProgramPlayback
 
         private void RefreshProperties(AudioEventCatalog catalog, AudioVolumeSnapshot volumes)
         {
-            if (ReferenceEquals(lastVolumes, volumes)) return;
-            gain = Gain(decibels + volumes.At(catalog, Route)) * (float)volumes.MuteGainAt(catalog, Route);
+            var parameters = playing?.Parameters;
+            if (ReferenceEquals(lastVolumes, volumes) && ReferenceEquals(lastParameters, parameters)) return;
+            lastParameters = parameters;
+            double db = decibels + volumes.At(catalog, Route);
             lowPassPercent = volumes.LowPassAt(catalog, Route);
+            highPassPercent = volumes.HighPassAt(catalog, Route);
             foreach (uint id in Route)
-                if (catalog.Nodes.TryGetValue(id, out var node)) lowPassPercent += node.LowPassPercent;
+            {
+                if (!catalog.Nodes.TryGetValue(id, out var node)) continue;
+                lowPassPercent += node.LowPassPercent;
+                highPassPercent += node.HighPassPercent;
+                foreach (var curve in node.RtpcCurves)
+                {
+                    double input = catalog.GameParameters.GetValueOrDefault(curve.Parameter);
+                    input = volumes.Parameters?.GetValueOrDefault(curve.Parameter, input) ?? input;
+                    double value = curve.Evaluate(parameters?.GetValueOrDefault(curve.Parameter, input) ?? input);
+                    if (curve.PropertyId == AudioRtpcCurve.Volume) db += value;
+                    if (curve.PropertyId == AudioRtpcCurve.LowPass) lowPassPercent += value;
+                    if (curve.PropertyId == AudioRtpcCurve.HighPass) highPassPercent += value;
+                }
+            }
+            highCoefficient = 0;
+            gain = Gain(db) * (float)volumes.MuteGainAt(catalog, Route);
             lastVolumes = volumes;
+        }
+
+        internal void HighPass(ref float left, ref float right, int rate)
+        {
+            if (highPassPercent <= 0) { highStateLeft = highStateRight = 0; return; }
+            if (highCoefficient == 0)
+            {
+                double hz = Math.Min(rate * .45, 20 * Math.Pow(800, Math.Min(1, highPassPercent / 100)));
+                highCoefficient = (float)(1 - Math.Exp(-2 * Math.PI * hz / rate));
+            }
+            highStateLeft += highCoefficient * (left - highStateLeft);
+            highStateRight += highCoefficient * (right - highStateRight);
+            left -= highStateLeft;
+            right -= highStateRight;
         }
     }
 }

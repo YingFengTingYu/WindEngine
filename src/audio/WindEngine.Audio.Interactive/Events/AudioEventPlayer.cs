@@ -116,6 +116,7 @@ public sealed partial class AudioEventPlayer : IDisposable
     public bool PlayMusicVoice(string eventName)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
+        if (draining) return false;
         ReleaseFinished();
         return PostEvent(ResolveEvent(eventName), musicVoice: true, basicObject);
     }
@@ -125,6 +126,7 @@ public sealed partial class AudioEventPlayer : IDisposable
     {
         BclCompat.ThrowIfDisposed(disposed, this);
         BclCompat.ThrowIfNull(callback);
+        if (draining) return false;
         ReleaseFinished();
         return PostEvent(ResolveEvent(eventName), musicVoice: false, GetObject(gameObjectId), callback);
     }
@@ -165,6 +167,7 @@ public sealed partial class AudioEventPlayer : IDisposable
     public MusicOverride BeginMusicOverride()
     {
         BclCompat.ThrowIfDisposed(disposed, this);
+        if (draining) throw new InvalidOperationException("The bank is draining.");
         if (musicOverride is not null) throw new InvalidOperationException("A music override is already active.");
         var context = CreateScope();
         foreach (var pair in basicObject.Switches) context.Switches[pair.Key] = pair.Value;
@@ -198,6 +201,8 @@ public sealed partial class AudioEventPlayer : IDisposable
     {
         BclCompat.ThrowIfDisposed(disposed, this);
         if (elapsed < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(elapsed));
+        foreach (var follower in followers) follower.RefreshSpatial();
+        if (disposed) return;
         ApplyOutputLevels();
         ReleaseFinished();
         TimeSpan end = clock + elapsed;

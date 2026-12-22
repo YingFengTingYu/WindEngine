@@ -2,7 +2,7 @@ using WindEngine.Audio.Playback;
 
 namespace WindEngine.Audio.Interactive;
 
-public enum AudioNotificationKind { Started, Completed, Stopped, Stolen, Entry, Marker, Beat, Bar }
+public enum AudioNotificationKind { Started, Completed, Stopped, Stolen, Entry, Marker, Beat, Bar, Exit, TransitionCompleted, PreparationFailed }
 
 /// <summary>Frame is a mixed sample-frame offset in this music program, not an output device timestamp.</summary>
 public readonly record struct AudioNotification(long PlayingId, uint EventId, ulong ObjectId,
@@ -24,6 +24,14 @@ internal sealed class PlayingEvent(long id, uint eventId, ulong objectId, AudioO
     internal int References = 1;
     internal bool Started, Stopping, Paused, Finished, Observed;
     internal volatile float Volume = 1;
+    internal volatile Dictionary<uint, double>? Parameters;
+    internal long Frames;
+    internal int Rate;
+    internal void Advance(long frame, int rate)
+    {
+        Rate = rate;
+        if (frame > Interlocked.Read(ref Frames)) Interlocked.Exchange(ref Frames, frame);
+    }
     internal Action<AudioNotification>? Publish;
     internal void Observe() => Observed = true;
 
@@ -46,6 +54,13 @@ public sealed class AudioPlayback : IDisposable
     public long Id => instance.Id;
     public bool IsActive => owner != null && !instance.Finished;
     public bool IsPaused => IsActive && instance.Paused;
+    /// <summary>Furthest mixed frame of this post's roots, excluding a pending delay.</summary>
+    public TimeSpan Position => instance.Rate == 0 ? default :
+        TimeSpan.FromSeconds(Interlocked.Read(ref instance.Frames) / (double)instance.Rate);
+    public bool SetParameter(string name, float value) =>
+        IsActive && owner!.SetInstanceParameter(instance, AudioEventPlayer.EventId(name), value);
+    public bool ResetParameter(string name) =>
+        IsActive && owner!.SetInstanceParameter(instance, AudioEventPlayer.EventId(name), null);
     public void Pause() => owner?.Pause(instance, true);
     public void Resume() => owner?.Pause(instance, false);
     public void SetVolume(float value)
@@ -68,6 +83,9 @@ public sealed class AudioPlayback : IDisposable
 /// <summary>A registered emitter with isolated switches, parameters and pending actions.</summary>
 public sealed class AudioObject : IDisposable
 {
+    private Func<AudioListener>? listener;
+    private Func<AudioEmitter>? emitter;
+    private Func<float, float>? attenuation;
     private AudioEventPlayer? owner;
     public ulong Id { get; }
     internal AudioObject(AudioEventPlayer owner, ulong id) { this.owner = owner; Id = id; }
@@ -94,11 +112,58 @@ public sealed class AudioObject : IDisposable
         Player.SetSpatial(Id, mix);
     }
 
-    public void ClearSpatial() => Player.SetSpatial(Id, new(1, 0, 1));
+    /// <summary>Refresh the emitter on each control update. Custom gain is evaluated at distance in metres.</summary>
+    public void Follow(Func<AudioListener> listener, Func<AudioEmitter> emitter, Func<float, float>? attenuation = null)
+    {
+        BclCompat.ThrowIfNull(listener);
+        BclCompat.ThrowIfNull(emitter);
+        if (this.listener == null) Player.Follow(this);
+        this.listener = listener;
+        this.emitter = emitter;
+        this.attenuation = attenuation;
+        RefreshSpatial();
+    }
+
+    internal void RefreshSpatial()
+    {
+        if (listener is not { } readListener || emitter is not { } readEmitter) return;
+        var hear = readListener();
+        if (readListener != listener || readEmitter != emitter) return;
+        var source = readEmitter();
+        var mix = SpatialMix.Calculate(hear, source);
+        if (attenuation != null)
+        {
+            float gain = attenuation((source.Position - hear.Position).Length());
+            if (!float.IsFinite(gain)) throw new InvalidOperationException("Attenuation returned a non-finite gain.");
+            mix = mix with { Gain = Math.Clamp(gain, 0, 1) };
+        }
+        if (readListener == listener && readEmitter == emitter && owner?.IsRegistered(Id, this) == true)
+            owner.SetSpatial(Id, mix);
+    }
+
+    public void ClearSpatial()
+    {
+        StopFollowing();
+        Player.SetSpatial(Id, new(1, 0, 1));
+    }
+
+    private void StopFollowing()
+    {
+        if (listener != null) owner?.Unfollow(this);
+        listener = null;
+        emitter = null;
+        attenuation = null;
+    }
+
+    internal void Detach()
+    {
+        StopFollowing();
+        owner = null;
+    }
 
     public void Dispose()
     {
         if (owner != null && owner.IsRegistered(Id, this)) owner.UnregisterGameObject(Id);
-        owner = null;
+        else Detach();
     }
 }

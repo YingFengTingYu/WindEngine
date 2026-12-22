@@ -29,7 +29,7 @@ internal sealed class AudioStreamCompiler : IResourceCompiler, IResourceBuildInp
 }
 
 /// <summary>Converts a named cue sheet or an already prepared version 1 event graph into a bank.</summary>
-public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
+public sealed partial class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
 {
     public string Type => "wind.audioBank";
     public int FormatVersion => 1;
@@ -101,6 +101,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
         public int Version { get; init; } = 1;
         public Dictionary<string, Cue> Events { get; init; } = [];
         public Dictionary<string, float> Parameters { get; init; } = [];
+        public Dictionary<string, float[]> ParameterRanges { get; init; } = [];
         public Dictionary<string, double> Buses { get; init; } = [];
         public Dictionary<string, int> BusLimits { get; init; } = [];
         public Dictionary<string, Dictionary<string, double>> Snapshots { get; init; } = [];
@@ -118,6 +119,8 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
         public uint CooldownMs { get; init; }
         public string? DuckBus { get; init; }
         public double DuckDb { get; init; }
+        public uint DuckAttackMs { get; init; }
+        public uint DuckReleaseMs { get; init; }
         public bool Music { get; init; }
         public Node? Play { get; init; }
         public Command[] Actions { get; init; } = [];
@@ -137,7 +140,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
         public int Curve { get; init; } = 4;
     }
 
-    private sealed class Node
+    private sealed partial class Node
     {
         public string? Type { get; init; }
         public string? Sound { get; init; }
@@ -165,7 +168,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
 
     private sealed record Curve(string Parameter, string Property, double[][] Points);
 
-    private sealed class Authoring
+    private sealed partial class Authoring
     {
         private readonly AudioEventCatalog result = new();
         private readonly Dictionary<uint, string> names = [];
@@ -189,6 +192,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
             uint id = Id(name);
             if (!result.BusParents.ContainsKey(id))
             {
+                result.BusNames[id] = name;
                 int separator = name.LastIndexOf('.');
                 result.BusParents[id] = separator < 0 ? 0 : Bus(name[..separator]);
             }
@@ -203,6 +207,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
             foreach (var (name, volume) in sheet.Buses) result.BusVolumesDb.Add(Bus(name), volume);
             foreach (var (name, count) in sheet.BusLimits) result.BusLimits.Add(Bus(name), count);
             foreach (var (name, value) in sheet.Parameters) result.GameParameters.Add(Id(name), value);
+            foreach (var (name, bounds) in sheet.ParameterRanges) result.ParameterRanges.Add(Id(name), bounds);
             foreach (var (name, levels) in sheet.Snapshots)
                 result.Snapshots.Add(name, levels.ToDictionary(p => Bus(p.Key), p => p.Value));
             foreach (var (name, cue) in sheet.Events)
@@ -216,6 +221,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
                 result.Policies.Add(id, new()
                 {
                     Priority = cue.Priority, MaxInstances = cue.MaxInstances, MaxPerObject = cue.MaxPerObject,
+                    DuckAttackMs = cue.DuckAttackMs, DuckReleaseMs = cue.DuckReleaseMs,
                     Overflow = cue.Overflow, CooldownMs = cue.CooldownMs, Music = cue.Music,
                     DuckBus = Bus(cue.DuckBus), DuckDb = cue.DuckDb, Bus = Bus(cue.Bus)
                 });
@@ -280,6 +286,9 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
 
             switch (kind)
             {
+                case "musicSegment" or "musicPlaylist" or "musicSwitch":
+                    CompileProgram(node, input, id);
+                    break;
                 case "sound" when !string.IsNullOrWhiteSpace(input.Sound):
                     result.Media[input.Sound] = node.Media = input.Sound;
                     break;

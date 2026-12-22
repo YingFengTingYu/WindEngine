@@ -39,6 +39,7 @@ public sealed partial class AudioEventPlayer
     internal void SetSpatial(ulong id, SpatialMix mix)
     {
         var target = GetObject(id);
+        if (target.Spatial == mix) return;
         target.Spatial = mix;
         target.Graph?.SetSpatial(mix);
     }
@@ -129,6 +130,7 @@ public sealed partial class AudioEventPlayer
         }
         catch (Exception error)
         {
+            instance.Notify(AudioNotificationKind.PreparationFailed);
             throw DisposalBatch.Preserve(error, () => Stop(instance, 0));
         }
 

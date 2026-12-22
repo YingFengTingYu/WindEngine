@@ -100,6 +100,8 @@ namespace WindEngine.Graphics.OpenGL
         private uint activeRenderEffectProgram;
         private OpenGLDeviceImage whitePixel;
         private bool disposed;
+        private bool usesExternalContext;
+        private bool contextLost;
         protected internal override bool IsDisposed => disposed;
         public OpenGLGraphicsDriver(IGraphicsDriverHost host, GL gl) : this(host, gl, false)
         {
@@ -151,6 +153,21 @@ namespace WindEngine.Graphics.OpenGL
         public uint RenderEffectApiVersion { get; }
         internal string RenderEffectBackend => this.isOpenGLES ? "opengles" : "opengl";
         public uint DefaultFramebuffer { get; set; }
+
+        /// <summary>The host bound a new frame and may have changed the texture binding while attaching it.</summary>
+        internal void BeginExternalFrame(uint framebuffer)
+        {
+            // A driver stays with one context. A nonzero default FBO alone does not imply external ownership.
+            usesExternalContext = true;
+            DefaultFramebuffer = framebuffer;
+            appliedFramebuffer = InvalidStateObject;
+            appliedTexture2D = InvalidStateObject;
+            BindCurrentFramebuffer();
+        }
+
+        /// <summary>Call before tearing down an application whose GL context can no longer be made current.
+        /// Native objects died with the context. Only release managed bookkeeping during disposal.</summary>
+        internal void OnContextLost() => contextLost = true;
         private bool IsScreenTarget => this.currentContext.IsScreen;
 
         public void Present()
@@ -739,6 +756,11 @@ namespace WindEngine.Graphics.OpenGL
             ResolveMultisampleTarget();
             this.currentContext = context;
             OpenGLTexture target = context.IsScreen ? null : GetTexture(context.Image);
+            // ANGLE can leave the sampler unbound after a feedback loop, even when the
+            // untextured shader branch never samples it. Force a real bind on the next blit.
+            if (usesExternalContext && isOpenGLES && target != null &&
+                (appliedTexture2D == InvalidStateObject || appliedTexture2D == target.TextureId))
+                BindTexture2D(0);
             this.multisampleTarget = target is { MultisampleFramebuffer: not 0 } ? target : null;
             this.currentTransform = Context.GetTargetCamera(this.currentContext);
             this.currentTransformStackVersion = Context.TransformStackVersion;
@@ -1012,6 +1034,7 @@ namespace WindEngine.Graphics.OpenGL
 
         internal void DeleteTexture(OpenGLTexture texture)
         {
+            if (contextLost) return;
             if (!this.host.IsRenderThread)
             {
                 InvokeOnRenderThread(() => DeleteTexture(texture));
@@ -2011,6 +2034,7 @@ namespace WindEngine.Graphics.OpenGL
             this.computeDevice?.DisposeResources();
             DisposeMeshes();
             this.whitePixel?.Dispose();
+            if (contextLost) return;
             if (this.vertexArray != 0)
             {
                 this.gl.DeleteVertexArray(this.vertexArray);

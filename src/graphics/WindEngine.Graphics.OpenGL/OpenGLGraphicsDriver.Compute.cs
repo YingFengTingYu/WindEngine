@@ -97,7 +97,7 @@ public unsafe partial class OpenGLGraphicsDriver
                 driver.gl.LinkProgram(program);
                 if (driver.gl.GetProgram(program, ProgramPropertyARB.LinkStatus) == 0)
                     throw new InvalidOperationException("GL compute pipeline link failed: " + driver.gl.GetProgramInfoLog(program));
-                return (program, () => driver.gl.DeleteProgram(program));
+                return (program, () => { if (!driver.contextLost) driver.gl.DeleteProgram(program); });
             }
             catch
             {
@@ -142,7 +142,7 @@ public unsafe partial class OpenGLGraphicsDriver
             driver.gl.BindBuffer(target, 0);
             GLEnum error = driver.gl.GetError();
             if (error == 0)
-                return (buffer, () => driver.gl.DeleteBuffer(buffer));
+                return (buffer, () => { if (!driver.contextLost) driver.gl.DeleteBuffer(buffer); });
             driver.gl.DeleteBuffer(buffer);
             throw new InvalidOperationException($"OpenGL compute buffer allocation failed: {error}.");
         }

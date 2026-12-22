@@ -19,7 +19,7 @@ try {
     $env:EnablePackageValidation = 'true'
     switch ($Group) {
         general {
-            & "$PSScriptRoot/pack-local.ps1" -Platforms Windows,Linux,FreeBSD,NetBSD,OpenBSD,Haiku,Web,Uwp,OpenHarmony,Tizen -Hosts SDL2,SDL3 -OutputDirectory $feed
+            & "$PSScriptRoot/pack-local.ps1" -Platforms Windows,Linux,FreeBSD,NetBSD,OpenBSD,Haiku,Web,Uwp,OpenHarmony,Tizen -Hosts Avalonia,SDL2,SDL3 -OutputDirectory $feed
             $env:EnablePackageValidation = $oldValidation
             & "$PSScriptRoot/pack-hotfix-ilruntime.ps1" -OutputDirectory $feed
         }

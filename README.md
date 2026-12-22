@@ -49,7 +49,9 @@ dotnet run --project samples/Hello/examples/Hello.Resources -p:NuGetAudit=false
 
 ## 原生平台与第三方宿主
 
-原生平台入口位于 [src/platforms](src/platforms)，使用 `WindEngine.Platforms.*`。桌面宿主有 [SDL2](src/hosts/WindEngine.Hosts.SDL2) 和 [SDL3](src/hosts/WindEngine.Hosts.SDL3)。`WindEngine.Hosts.SDL3` 支持 Windows、macOS、Linux，自动引用独立图形库 [WindEngine.Graphics.SDLGPU](src/graphics/WindEngine.Graphics.SDLGPU)。详见 [SDL3 接入和发布](docs/platforms/桌面与UWP.md#sdl3)。
+在 Avalonia 窗口中嵌入游戏可以使用 [WindEngine.Hosts.Avalonia](src/hosts/WindEngine.Hosts.Avalonia)。`WindEngineView` 通过 `OpenGlControlBase` 使用 OpenGL 或 OpenGL ES，支持多个独立视口。运行交互示例请用 `dotnet run --project samples/Hello/hosts/Hello.Avalonia`。
+
+原生平台入口位于 [src/platforms](src/platforms)，使用 `WindEngine.Platforms.*`。桌面还可以选择 [SDL2](src/hosts/WindEngine.Hosts.SDL2) 和 [SDL3](src/hosts/WindEngine.Hosts.SDL3)。`WindEngine.Hosts.SDL3` 支持 Windows、macOS、Linux，自动引用独立图形库 [WindEngine.Graphics.SDLGPU](src/graphics/WindEngine.Graphics.SDLGPU)。详见 [SDL3 接入和发布](docs/platforms/桌面与UWP.md#sdl3)。
 
 ```powershell
 dotnet run --project samples/Hello/hosts/Hello.SDL3 -- Auto 120 --msaa

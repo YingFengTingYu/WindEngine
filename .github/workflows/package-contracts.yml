@@ -41,11 +41,11 @@ jobs:
             8.0.x
             10.0.x
             11.0.x
-      - name: Pack Windows and SDL with framework compatibility checks
+      - name: Pack Windows, Avalonia and SDL with framework compatibility checks
         shell: pwsh
         env:
           EnablePackageValidation: 'true'
-        run: ./build/pack-local.ps1 -Platforms Windows -Hosts SDL2,SDL3
+        run: ./build/pack-local.ps1 -Platforms Windows -Hosts Avalonia,SDL2,SDL3
       - name: Check resource profiles, output integrity and texture budgets
         shell: pwsh
         run: |

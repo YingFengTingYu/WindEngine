@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+        <Nullable>enable</Nullable>
+        <Description>Embed a WindEngine application in an Avalonia OpenGL control.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <PackageReference Include="Avalonia" Version="12.2.2" />
+    </ItemGroup>
+</Project>

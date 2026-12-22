@@ -9,5 +9,6 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\..\WindEngine\WindEngine.csproj" />
+        <InternalsVisibleTo Include="WindEngine.Hosts.Avalonia" />
     </ItemGroup>
 </Project>

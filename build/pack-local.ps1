@@ -2,7 +2,7 @@ param(
     [string]$Configuration = 'Release',
     [string]$Version,
     [string[]]$Platforms = @(),
-    [ValidateSet('SDL2','SDL3')][string[]]$Hosts = @(),
+    [ValidateSet('Avalonia','SDL2','SDL3')][string[]]$Hosts = @(),
     [switch]$IncludeHotfixILRuntime,
     [string]$OutputDirectory = "$PSScriptRoot/../artifacts/packages"
 )
@@ -11,7 +11,7 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 # Selecting either group explicitly skips the defaults for both groups.
 if (!$PSBoundParameters.ContainsKey('Platforms') -and !$PSBoundParameters.ContainsKey('Hosts')) {
     $Platforms = @('Windows', 'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'Haiku', 'Web', 'Android', 'Uwp', 'iOS', 'tvOS', 'MacCatalyst', 'macOS', 'OpenHarmony')
-    $Hosts = @('SDL2','SDL3')
+    $Hosts = @('Avalonia','SDL2','SDL3')
     if ([int]((dotnet --version).Split('.')[0]) -ge 11) {
         $Platforms += 'visionOS'
         # These workloads may be installed in separate SDK roots.
@@ -28,8 +28,8 @@ if ($Platforms -contains 'WP7') {
 if ($Platforms -contains 'Windows.Legacy') {
     throw 'Windows.Legacy is source-only. See its platform README for ILBackport setup.'
 }
-if ('SDL' -in $Platforms -or 'SDL2' -in $Platforms -or 'SDL3' -in $Platforms) {
-    throw 'SDL2 and SDL3 are hosts. Use -Hosts SDL2,SDL3 and include only native platforms in -Platforms.'
+if ('SDL' -in $Platforms -or 'SDL2' -in $Platforms -or 'SDL3' -in $Platforms -or 'Avalonia' -in $Platforms) {
+    throw 'Use -Hosts Avalonia,SDL2,SDL3 and include only native platforms in -Platforms.'
 }
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
@@ -58,7 +58,7 @@ $visionOnly = 'visionOS' -in $Platforms -and $applePlatforms.Count -eq 0
 foreach ($platform in $Platforms) {
     $projects += "src/platforms/WindEngine.Platforms.$platform/WindEngine.Platforms.$platform.csproj"
 }
-foreach ($selectedHost in 'SDL2', 'SDL3') {
+foreach ($selectedHost in 'Avalonia', 'SDL2', 'SDL3') {
     if ($selectedHost -in $Hosts) {
         $projects += "src/hosts/WindEngine.Hosts.$selectedHost/WindEngine.Hosts.$selectedHost.csproj"
     }

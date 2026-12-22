@@ -30,6 +30,14 @@ Release 的 `win-x86` 版本通过 YY-Thunks 和 VC-LTL 针对 Windows XP 5.1 �
 
 Web、旧版 iOS、OpenHarmony 和 Switch 使用各自的 Native AOT 工具链。各平台发布入口见 [平台包与发布](../../docs/平台包与发布.md)。
 
+### Avalonia 控件宿主
+
+```powershell
+dotnet run --project samples/Hello/hosts/Hello.Avalonia
+```
+
+[Hello.Avalonia](hosts/Hello.Avalonia) 在 Avalonia 12 窗口里嵌入一个可交互的风筝场景。可以拖动风筝或按方向键移动它，用上方的按钮暂停和重置。运行时需要可用的 OpenGL 或 OpenGL ES 上下文。详见 [控件接入说明](../../src/hosts/WindEngine.Hosts.Avalonia/README.md)。
+
 ### SDL3 桌面宿主
 
 ```powershell

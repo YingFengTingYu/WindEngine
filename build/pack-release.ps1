@@ -17,7 +17,7 @@ if (!$UseExistingFeed) {
     $old = $env:EnablePackageValidation
     try {
         $env:EnablePackageValidation = 'true'
-        & "$PSScriptRoot/pack-local.ps1" -Platforms Windows,Linux,FreeBSD,NetBSD,OpenBSD,Haiku,Web,Android,Uwp,iOS,tvOS,MacCatalyst,macOS,OpenHarmony,visionOS,iOS.Legacy,PS4,Switch,Vita,Tizen -Hosts SDL2,SDL3 -OutputDirectory $feed
+        & "$PSScriptRoot/pack-local.ps1" -Platforms Windows,Linux,FreeBSD,NetBSD,OpenBSD,Haiku,Web,Android,Uwp,iOS,tvOS,MacCatalyst,macOS,OpenHarmony,visionOS,iOS.Legacy,PS4,Switch,Vita,Tizen -Hosts Avalonia,SDL2,SDL3 -OutputDirectory $feed
     } finally { $env:EnablePackageValidation = $old }
     dotnet pack "$repo/src/graphics/WindEngine.Graphics.Xna" -c Release -o $feed "-p:PhoneRefs=$PhoneRefs" -p:NuGetAudit=false
     if ($LASTEXITCODE) { throw 'Phone driver packaging failed.' }

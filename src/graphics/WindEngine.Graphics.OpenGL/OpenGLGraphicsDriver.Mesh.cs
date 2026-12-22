@@ -445,6 +445,11 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
     private void ReleaseMesh(NativeMesh mesh)
     {
         mesh.Allocation.Release();
+        if (contextLost)
+        {
+            mesh.VertexBuffer = mesh.IndexBuffer = mesh.WeightBuffer = 0;
+            return;
+        }
         if (boundMesh == mesh) EndMeshDrawing();
         DeleteMeshBuffer(mesh.VertexBuffer);
         DeleteMeshBuffer(mesh.IndexBuffer);
@@ -456,6 +461,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
     {
         foreach (NativeMesh mesh in meshes) ReleaseMesh(mesh);
         meshes.Clear();
+        if (contextLost) return;
         if (staticMeshProgram != null) gl.DeleteProgram(staticMeshProgram.Handle);
         if (skinMeshProgram != null) gl.DeleteProgram(skinMeshProgram.Handle);
         if (instanceProgram != null) gl.DeleteProgram(instanceProgram.Handle);

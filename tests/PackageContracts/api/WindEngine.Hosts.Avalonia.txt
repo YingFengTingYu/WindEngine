@@ -1,0 +1,45 @@
+# WindEngine.Hosts.Avalonia
+
+# WindEngine.Hosts.Avalonia.dll [lib/net10.0, lib/net8.0]
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Boolean get_IsPaused()
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Boolean get_IsRunning()
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Int32 get_LogicalHeight()
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Int32 get_LogicalWidth()
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Threading.Tasks.Task InvokeAsync(System.Action`1<WindEngine.App.Application> action, optional System.Threading.CancellationToken cancellationToken = null)
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void .ctor()
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void Pause()
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void Resume()
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void Start(System.Func`2<WindEngine.App.AppHostServices,WindEngine.App.Application> createApp)
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void Stop()
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void add_Started(System.EventHandler value) [NullableContext:0100020000]
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void add_Stopped(System.EventHandler value) [NullableContext:0100020000]
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void remove_Started(System.EventHandler value) [NullableContext:0100020000]
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void remove_Stopped(System.EventHandler value) [NullableContext:0100020000]
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void set_LogicalHeight(System.Int32 value)
+WindEngine.Hosts.Avalonia.WindEngineView :: System.Void set_LogicalWidth(System.Int32 value)
+WindEngine.Hosts.Avalonia.WindEngineView :: event System.EventHandler Started [Nullable:0100020000]
+WindEngine.Hosts.Avalonia.WindEngineView :: event System.EventHandler Stopped [Nullable:0100020000]
+WindEngine.Hosts.Avalonia.WindEngineView :: property System.Boolean IsPaused
+WindEngine.Hosts.Avalonia.WindEngineView :: property System.Boolean IsRunning
+WindEngine.Hosts.Avalonia.WindEngineView :: property System.Int32 LogicalHeight
+WindEngine.Hosts.Avalonia.WindEngineView :: property System.Int32 LogicalWidth
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnKeyDown(Avalonia.Input.KeyEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnKeyUp(Avalonia.Input.KeyEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnLostFocus(Avalonia.Input.FocusChangedEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnOpenGlDeinit(Avalonia.OpenGL.GlInterface gl)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnOpenGlLost()
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnOpenGlRender(Avalonia.OpenGL.GlInterface gl, System.Int32 fb)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnPointerCaptureLost(Avalonia.Input.PointerCaptureLostEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnPointerExited(Avalonia.Input.PointerEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnPointerMoved(Avalonia.Input.PointerEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnPointerPressed(Avalonia.Input.PointerPressedEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnPointerReleased(Avalonia.Input.PointerReleasedEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnPointerWheelChanged(Avalonia.Input.PointerWheelEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
+WindEngine.Hosts.Avalonia.WindEngineView :: protected virtual System.Void OnTextInput(Avalonia.Input.TextInputEventArgs e)
+WindEngine.Hosts.Avalonia.WindEngineView :: static readonly Avalonia.StyledProperty`1<System.Int32> LogicalHeightProperty
+WindEngine.Hosts.Avalonia.WindEngineView :: static readonly Avalonia.StyledProperty`1<System.Int32> LogicalWidthProperty
+WindEngine.Hosts.Avalonia.WindEngineView :: virtual System.Void Render(Avalonia.Media.DrawingContext context)
+WindEngine.Hosts.Avalonia.WindEngineView class : Avalonia.OpenGL.Controls.OpenGlControlBase [Nullable:0100000000] [NullableContext:0100010000]

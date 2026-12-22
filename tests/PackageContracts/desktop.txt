@@ -15,6 +15,7 @@ WindEngine.Graphics.OpenGL
 WindEngine.Graphics.SDLGPU
 WindEngine.Graphics.Vulkan
 WindEngine.Graphics.WebGPU
+WindEngine.Hosts.Avalonia
 WindEngine.Hosts.SDL2
 WindEngine.Hosts.SDL3
 WindEngine.Mod

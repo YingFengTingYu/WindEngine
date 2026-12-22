@@ -12,6 +12,7 @@ WindEngine	WindEngine.Graphics.OpenGL
 WindEngine	WindEngine.Graphics.SDLGPU
 WindEngine	WindEngine.Graphics.Vulkan
 WindEngine	WindEngine.Graphics.WebGPU
+WindEngine	WindEngine.Hosts.Avalonia
 WindEngine	WindEngine.Hosts.SDL2
 WindEngine	WindEngine.Hosts.SDL3
 WindEngine	WindEngine.Platforms.Android
@@ -36,6 +37,7 @@ WindEngine	WindEngine.Platforms.tvOS
 WindEngine	WindEngine.Platforms.visionOS
 WindEngine	WindEngine.ResourcePacks
 WindEngine	WindEngine.Testing
+WindEngine.Graphics.OpenGL	WindEngine.Hosts.Avalonia
 WindEngine.Mod	WindEngine.Mod.DotNet
 WindEngine.Mod	WindEngine.Mod.JavaScript
 WindEngine.Mod	WindEngine.Mod.Lua

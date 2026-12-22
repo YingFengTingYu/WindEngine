@@ -62,6 +62,11 @@ internal sealed class ApplicationFrameDriver
         services.Audio?.Update();
         if (stopRequested) return;
 
+        Draw();
+    }
+
+    internal void Draw()
+    {
         var graphics = services.Graphics;
         var render = services.Render;
         graphics.Reset();

@@ -39,6 +39,7 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.macOS" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Web" />
         <InternalsVisibleTo Include="WindEngine.Platforms.OpenHarmony" />
+        <InternalsVisibleTo Include="WindEngine.Hosts.Avalonia" />
         <InternalsVisibleTo Include="WindEngine.Hosts.SDL2" />
         <InternalsVisibleTo Include="WindEngine.Hosts.SDL3" />
         <InternalsVisibleTo Include="WindEngine.Platforms.FreeBSD" />

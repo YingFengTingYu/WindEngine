@@ -1,0 +1,21 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wind="using:WindEngine.Hosts.Avalonia"
+        x:Class="Hello.Avalonia.MainWindow"
+        Title="WindEngine · Avalonia" Width="960" Height="604" MinWidth="560" MinHeight="360"
+        Background="#102236" RequestedThemeVariant="Dark" WindowStartupLocation="CenterScreen">
+    <Grid RowDefinitions="Auto,*">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="20,14" ColumnSpacing="16">
+            <TextBlock Text="WindEngine" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" x:Name="Backend" Foreground="#98B6CE" VerticalAlignment="Center"
+                       Text="Waiting for a compatible GL context…" TextTrimming="CharacterEllipsis" />
+            <Button Grid.Column="2" x:Name="PauseButton" Click="TogglePause" IsEnabled="False" Content="Pause" />
+            <Button Grid.Column="3" x:Name="ResetButton" Click="Reset" IsEnabled="False" Content="Reset kite" />
+        </Grid>
+        <wind:WindEngineView Grid.Row="1" x:Name="GameView" LogicalWidth="960" LogicalHeight="540" />
+        <Border Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="20"
+                Background="#C0102236" CornerRadius="6" Padding="14,8" IsHitTestVisible="False">
+            <TextBlock Text="Drag the kite or use the arrow keys" Foreground="White" />
+        </Border>
+    </Grid>
+</Window>

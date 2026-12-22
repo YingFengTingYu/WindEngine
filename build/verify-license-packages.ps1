@@ -8,7 +8,7 @@ $repoRoot = Split-Path $PSScriptRoot -Parent
 if (!$Version) {
     $Version = ([xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 }
-$net8And10 = 'WindEngine.Graphics.SDLGPU', 'WindEngine.ResourcePacks'
+$net8And10 = 'WindEngine.Graphics.SDLGPU', 'WindEngine.Hosts.Avalonia', 'WindEngine.ResourcePacks'
 $multiTargetPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'multi-target-packages.txt')
 $portablePlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'portable-platform-packages.txt')
 $classicMonoPlatformPackages = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'classic-mono-platform-packages.txt')

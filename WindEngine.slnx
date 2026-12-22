@@ -41,6 +41,7 @@
         <Project Path="src/platforms/WindEngine.Platforms.Windows/WindEngine.Platforms.Windows.csproj" />
     </Folder>
     <Folder Name="/Hosts/">
+        <Project Path="src/hosts/WindEngine.Hosts.Avalonia/WindEngine.Hosts.Avalonia.csproj" />
         <Project Path="src/hosts/WindEngine.Hosts.SDL2/WindEngine.Hosts.SDL2.csproj" />
         <Project Path="src/hosts/WindEngine.Hosts.SDL3/WindEngine.Hosts.SDL3.csproj" />
     </Folder>
@@ -92,6 +93,7 @@
         <Project Path="tests/WindEngine.Testing/WindEngine.Testing.csproj" />
         <Project Path="tests/WindEngine.Tests/WindEngine.Tests.csproj" />
         <Project Path="tests/WindEngine.Tests.Android/WindEngine.Tests.Android.csproj" />
+        <Project Path="tests/WindEngine.Tests.Avalonia/WindEngine.Tests.Avalonia.csproj" />
         <Project Path="tests/WindEngine.Tests.SDL2/WindEngine.Tests.SDL2.csproj" />
         <Project Path="tests/WindEngine.Tests.SDL3/WindEngine.Tests.SDL3.csproj" />
     </Folder>

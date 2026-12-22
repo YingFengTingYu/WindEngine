@@ -122,6 +122,16 @@ public abstract class Application : IDisposable
     // Native loops that already dispatched a bounded snapshot for this iteration.
     internal bool TickAfterPump(TimeSpan elapsed) => Tick(elapsed, pump: false);
 
+    // A paused embedded view may still get a fresh, empty framebuffer (for example on resize).
+    // Do not poll input, run even a zero-duration variable update, or advance media.
+    internal bool RedrawAfterPump()
+    {
+        VerifyAlive();
+        if (state != State.Running || ExitRequested || Loop.InCallback || Loop.IsPumping) return false;
+        Execute(static (app, _) => app.driver.Draw(), 0);
+        return !IsDisposed;
+    }
+
     private bool Tick(TimeSpan elapsed, bool pump)
     {
         VerifyAlive();

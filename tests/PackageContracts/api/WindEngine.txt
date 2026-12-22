@@ -4877,6 +4877,7 @@ WindEngine.Resources.ResourceManager :: System.Void Mount(WindEngine.Resources.I
 WindEngine.Resources.ResourceManager :: System.Void Register<T ReferenceTypeConstraint>(WindEngine.Resources.IResourceLoader`1<T> loader)
 WindEngine.Resources.ResourceManager :: System.Void Select(WindEngine.Resources.ResourceSelection selection)
 WindEngine.Resources.ResourceManager :: System.Void SetDisplay(System.Single scale, optional System.String quality = null) [NullableContext:0100020000]
+WindEngine.Resources.ResourceManager :: System.Void SetMemoryPressure(WindEngine.Graphics.Rendering.GraphicsMemoryPressure pressure)
 WindEngine.Resources.ResourceManager :: System.Void Unmount(System.String packageName)
 WindEngine.Resources.ResourceManager :: System.Void set_BackgroundPreparation(System.Boolean value)
 WindEngine.Resources.ResourceManager :: System.Void set_BackgroundPreparationBudgetBytes(System.Int64 value)
@@ -4886,6 +4887,7 @@ WindEngine.Resources.ResourceManager :: System.Void set_TraceLeaseStacks(System.
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.AssetPackage MountAssetCatalog(System.String package, System.String logicalName, optional WindEngine.Assets.Storage.IAssetStorage storage = null [Nullable:0100020000])
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.Catalog.AssetCatalog GetAssetCatalog(System.String package)
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.Storage.IAssetStorage get_InstalledAssets()
+WindEngine.Resources.ResourceManager :: WindEngine.Graphics.Rendering.GraphicsMemoryPressure get_MemoryPressure()
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.Loading.ResourcePreparationStatus CapturePreparation()
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceDescriptor Describe(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceDiagnosticsLevel get_DiagnosticsLevel()
@@ -4905,6 +4907,7 @@ WindEngine.Resources.ResourceManager :: property System.Int64 BackgroundPreparat
 WindEngine.Resources.ResourceManager :: property System.Int64 IdleDecodeBufferBytes
 WindEngine.Resources.ResourceManager :: property System.TimeSpan PreloadFrameBudget
 WindEngine.Resources.ResourceManager :: property WindEngine.Assets.Storage.IAssetStorage InstalledAssets
+WindEngine.Resources.ResourceManager :: property WindEngine.Graphics.Rendering.GraphicsMemoryPressure MemoryPressure
 WindEngine.Resources.ResourceManager :: property WindEngine.Resources.ResourceDiagnosticsLevel DiagnosticsLevel
 WindEngine.Resources.ResourceManager :: property WindEngine.Resources.ResourceSelection Selection
 WindEngine.Resources.ResourceManager :: static System.Int64 TrimIdleDecodeBuffers()

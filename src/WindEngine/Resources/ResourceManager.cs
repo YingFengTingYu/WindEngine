@@ -2,6 +2,7 @@
 using WindEngine.Assets.Catalog;
 using WindEngine.Assets.Storage;
 using WindEngine.App;
+using WindEngine.Graphics.Rendering;
 using WindEngine.Resources.Loading;
 
 namespace WindEngine.Resources
@@ -28,7 +29,24 @@ namespace WindEngine.Resources
             scheduler.Frame.BeginFrame();
         }
 
-        internal void EndPreloadFrame() => scheduler.Frame.BeginFrame();
+        /// <summary>Effective pressure shared with every resource view. The more severe host or device signal wins.</summary>
+        public GraphicsMemoryPressure MemoryPressure
+        {
+            get { CheckThread(); return scheduler.Frame.Pressure; }
+        }
+
+        /// <summary>Set a host pressure floor. Return to Normal to follow the graphics budget alone.</summary>
+        public void SetMemoryPressure(GraphicsMemoryPressure pressure)
+        {
+            CheckThread();
+            scheduler.Frame.SetPressure(pressure, fromDevice: false);
+        }
+
+        internal void EndPreloadFrame(GraphicsMemoryPressure pressure)
+        {
+            scheduler.Frame.SetPressure(pressure, fromDevice: true);
+            scheduler.Frame.BeginFrame();
+        }
 
         /// <summary>Soft limit for concurrent background reads. A single larger read may run alone.
         /// New views copy this budget. Changing it does not cancel reads in progress.</summary>
@@ -305,7 +323,7 @@ namespace WindEngine.Resources
                         try { preload.Dispose(); return accept(lease); }
                         catch { lease.Dispose(); throw; }
                     }
-                    if (frame.Exhausted) await frame.WaitForFrame().WaitAsync(cancellation);
+                    if (frame.Exhausted || frame.Paused(priority)) await frame.WaitForFrame().WaitAsync(cancellation);
                     else
                     {
                         if (preload.PendingPreparation is Task work) await work.WaitAsync(cancellation);

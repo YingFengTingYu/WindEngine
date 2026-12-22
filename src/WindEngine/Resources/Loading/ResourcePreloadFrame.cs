@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using WindEngine.Graphics.Rendering;
 
 namespace WindEngine.Resources.Loading;
 
@@ -15,6 +16,37 @@ internal sealed class ResourcePreloadFrame
     private long sequence, lastHigh, lastNormal;
     internal TimeSpan Budget { get; private set; } = TimeSpan.MaxValue;
     internal bool Exhausted => spent >= Budget;
+    private GraphicsMemoryPressure device, host;
+    private bool trimPending;
+    internal GraphicsMemoryPressure Pressure => device > host ? device : host;
+    internal bool Constrained => Pressure != GraphicsMemoryPressure.Normal;
+    internal bool Paused(ResourceLoadPriority priority) =>
+        priority == ResourceLoadPriority.Background && Pressure == GraphicsMemoryPressure.OverBudget;
+
+    internal void SetPressure(GraphicsMemoryPressure value, bool fromDevice)
+    {
+        if (value is < GraphicsMemoryPressure.Normal or > GraphicsMemoryPressure.OverBudget)
+            throw new ArgumentOutOfRangeException(nameof(value));
+        var previous = Pressure;
+        if (fromDevice) device = value;
+        else host = value;
+        if (previous == Pressure) return;
+        if (Constrained) ResourceManager.TrimIdleDecodeBuffers();
+        if (Pressure == GraphicsMemoryPressure.OverBudget)
+        {
+            // A loader may signal pressure during publication. Wait until the scheduler is consistent.
+            trimPending = true;
+            if (!advancing) TrimBackground();
+        }
+        Wake();
+    }
+
+    private void TrimBackground()
+    {
+        trimPending = false;
+        foreach (var group in pending)
+            if (Paused(group.Priority)) group.DiscardLookahead();
+    }
 
     internal void SetBudget(TimeSpan budget)
     {
@@ -27,6 +59,7 @@ internal sealed class ResourcePreloadFrame
 
     internal void BeginFrame()
     {
+        if (Pressure == GraphicsMemoryPressure.OverBudget) ResourceManager.TrimIdleDecodeBuffers();
         spent = TimeSpan.Zero;
         Wake();
     }
@@ -63,7 +96,7 @@ internal sealed class ResourcePreloadFrame
 
     internal bool Advance(ResourceGroupPreload caller, TimeSpan budget)
     {
-        if (advancing || Exhausted) return false;
+        if (advancing || Exhausted || Paused(caller.Priority)) return false;
         var available = Budget - spent;
         if (budget > available) budget = available;
         long start = Stopwatch.GetTimestamp();
@@ -74,6 +107,7 @@ internal sealed class ResourcePreloadFrame
             // A higher-priority worker still waiting for I/O leaves the owner free for ready work.
             while (AdvanceHigher(caller))
                 if (BclCompat.GetElapsedTime(start) >= budget) return false;
+            if (Paused(caller.Priority)) return false;
 
             // Check again after a single ready entry if an urgent read is still outstanding.
             bool urgentRead = pending.Count != 0 && pending[0].Priority > caller.Priority;
@@ -85,6 +119,7 @@ internal sealed class ResourcePreloadFrame
         finally
         {
             advancing = false;
+            if (trimPending) TrimBackground();
             spent += BclCompat.GetElapsedTime(start);
         }
     }

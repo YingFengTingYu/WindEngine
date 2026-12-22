@@ -28,6 +28,7 @@ void RunRuntimeChecks()
     Run("User file lookup, deletion and enumeration", GameStorageTests.FileOperations);
     Run("Save validation, backup, repair and failed writes", GameStorageTests.SaveRecovery);
     Run("Lease group sharing, async ownership and cancellation", ResourcePreparationTests.LeaseGroups);
+    Run("Resource pressure, background suspension and recovery", ResourcePreparationTests.MemoryPressure);
     Run("Tween sampling, control, callbacks and player", PlaybackDiagnosticsTests.Playback);
     Run("Temporary target reuse, lifetime and budgets", PlaybackDiagnosticsTests.Pool);
     Run("Frame history, resource diffs, overlay and export", PlaybackDiagnosticsTests.Diagnostics);

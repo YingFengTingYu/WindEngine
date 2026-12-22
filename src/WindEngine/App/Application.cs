@@ -131,7 +131,7 @@ public abstract class Application : IDisposable
         VerifyAlive();
         if (state != State.Running || ExitRequested || Loop.InCallback || Loop.IsPumping) return false;
         try { Execute(static (app, _) => app.driver.Draw(), 0); }
-        finally { Resources.EndPreloadFrame(); }
+        finally { if (!IsDisposed) Resources.EndPreloadFrame(Render.Memory.Pressure); }
         return !IsDisposed;
     }
 
@@ -152,7 +152,7 @@ public abstract class Application : IDisposable
             return !IsDisposed;
         }
         // Host loops may pump several times between ticks. Only a frame boundary restores credit.
-        finally { Resources.EndPreloadFrame(); }
+        finally { if (!IsDisposed) Resources.EndPreloadFrame(Render.Memory.Pressure); }
     }
 
     public void SetActive(bool active)

@@ -275,6 +275,52 @@ internal static class ResourcePreparationTests
         if (a.CaptureResidency().IsLoaded) throw new Exception("Last group did not release its lease.");
     }
 
+    public static void MemoryPressure()
+    {
+        using var app = new TestApp(new HeadlessGraphicsDriver(new TestHost()));
+        app.Initialize();
+        app.Resize(32, 32, 32, 32);
+        var manager = app.Resources;
+        manager.Mount(new TestCatalog("demo", [
+            new("A", "level", "wind.binary", 1, new byte[] { 1 }),
+            new("B", "level", "wind.binary", 1, new byte[] { 2 })
+        ]).Open());
+        using var view = manager.CreateView();
+        var a = view.Get<BinaryResource>(new("demo", "A"));
+        var b = manager.Get<BinaryResource>(new("demo", "B"));
+        using var held = AssetDecodeBuffers.Allocate(5, 256, borrow: true);
+        held.WritableBytes.Fill(42);
+        using (AssetDecodeBuffers.Allocate(7, 512, borrow: true)) { }
+        manager.SetMemoryPressure(GraphicsMemoryPressure.High);
+        if (ResourceManager.IdleDecodeBufferBytes != 0 || held.Bytes.Span[0] != 42)
+            throw new Exception("Trimming affected borrowed memory.");
+        using var target = app.Render.BorrowRenderTarget(16, 16);
+        app.Render.Memory.BudgetBytes = 10;
+        app.Tick(TimeSpan.FromMilliseconds(16));
+        if (manager.MemoryPressure != GraphicsMemoryPressure.OverBudget) throw new Exception("Device pressure ignored.");
+        using var low = a.BeginPreload(ResourceLoadPriority.Background);
+        if (low.Advance(Timeout) || low.LoadedCount != 0) throw new Exception("Background view was not suspended.");
+        var deferred = a.LoadAsync(ResourceLoadPriority.Background, default);
+        using var cancel = new CancellationTokenSource();
+        var stopped = a.LoadAsync(ResourceLoadPriority.Background, cancel.Token);
+        var urgent = b.LoadAsync(ResourceLoadPriority.High, default);
+        PumpUntil(app.Loop, urgent);
+        using var active = urgent.GetAwaiter().GetResult();
+        cancel.Cancel();
+        PumpUntil(app.Loop, stopped);
+        if (!stopped.IsCanceled || deferred.IsCompleted || a.CaptureResidency().IsLoaded)
+            throw new Exception("Suspended request ran or missed cancellation.");
+        manager.SetMemoryPressure(GraphicsMemoryPressure.OverBudget);
+        app.Render.Memory.BudgetBytes = 1L << 30;
+        app.Tick(TimeSpan.FromMilliseconds(16));
+        if (low.Advance(Timeout)) throw new Exception("Device recovery overrode the host pressure.");
+        manager.SetMemoryPressure(GraphicsMemoryPressure.Normal);
+        PumpUntil(app.Loop, deferred);
+        using var resumed = deferred.GetAwaiter().GetResult();
+        if (!low.Advance(Timeout) || resumed.Value.Bytes.Span[0] != 1 || active.Value.Bytes.Span[0] != 2)
+            throw new Exception("Pressure recovery lost an active lease.");
+    }
+
     public static void PriorityWorkers()
     {
         const int bytes = 256 * 256 * 4;

@@ -105,7 +105,7 @@ internal sealed class ResourcePreloadScheduler
                 reserved += lane.Plan.WorkerBytes;
             }
         }
-        if (free == null) return false;
+        if (free == null || Frame.Constrained && pending != 0) return false;
         var plan = entry.Preparation ??= preparer.Plan(entry.Package, entry.Descriptor);
         if (plan is not { WorkerBytes: > 0 }) return true;
         if (reserved != 0 && plan.WorkerBytes > BudgetBytes - reserved) return false;

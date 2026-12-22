@@ -63,11 +63,12 @@ public sealed class ResourceGroupPreload : IDisposable
 
     private void Schedule()
     {
-        if (!background) return;
-        while (inspected < Math.Min(order.Length, acquired + Lookahead))
+        if (!background || scheduler.Frame.Paused(Priority)) return;
+        int limit = scheduler.Frame.Constrained ? 1 : Lookahead;
+        while (inspected < Math.Min(order.Length, acquired + limit))
         {
             planned = inspected + 1;
-            if (!manager.Schedule(this, order[inspected])) break;
+            if (reserved?.Contains(order[inspected]) != true && !manager.Schedule(this, order[inspected])) break;
             inspected++;
         }
     }
@@ -107,6 +108,7 @@ public sealed class ResourceGroupPreload : IDisposable
         Schedule();
         while (acquired < order.Length)
         {
+            if (scheduler.Frame.Paused(Priority)) return false;
             var entry = order[acquired];
             var remaining = budget - BclCompat.GetElapsedTime(start);
             if (background && inspected <= acquired && scheduler.Busy() is { } busy)
@@ -130,12 +132,8 @@ public sealed class ResourceGroupPreload : IDisposable
         return acquired == order.Length;
     }
 
-    public void Dispose()
+    internal void DiscardLookahead()
     {
-        if (manager == null) return;
-        manager.CheckThread();
-        var cleanup = new DisposalBatch();
-        scheduler.Frame.Remove(this);
         scheduler.Unsubscribe(this);
         // Lookahead may plan a synchronous read or hit the byte limit before a
         // worker starts. Do not let that plan retain an old device policy forever.
@@ -145,6 +143,16 @@ public sealed class ResourceGroupPreload : IDisposable
             if (entry.Preparation != null && scheduler.Pending(entry) == null)
                 entry.Preparation = null;
         }
+        inspected = planned = acquired;
+    }
+
+    public void Dispose()
+    {
+        if (manager == null) return;
+        manager.CheckThread();
+        var cleanup = new DisposalBatch();
+        scheduler.Frame.Remove(this);
+        DiscardLookahead();
         void Release(ResourceEntry entry)
         {
             manager.ForgetLease(entry, this);

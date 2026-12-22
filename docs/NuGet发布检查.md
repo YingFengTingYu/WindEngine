@@ -95,7 +95,7 @@ dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提�
 
 1. 更新版本文件、指南和示例，提交并推送到 `main`。普通分支推送不会发布。
 2. 在 Actions 中打开 **Build and publish NuGet packages**，从 `main` 手动运行，填写与 `Directory.Build.props` 完全一致的版本。默认只构建和验收，产物在 `verified-release`。勾选 **Create a GitHub release and publish to NuGet.org** 会正式发布。也可以直接推送匹配的新标签（如 `v0.1.0-preview.1`）触发正式发布，两种方式任选其一。开发版本只能手动验收。
-3. 六组全部通过后，CI 合并 59 个包，检查提交、版本、依赖、许可证、公共 API 和消费测试。发布时自动创建 GitHub Release，版本带预发布后缀时标记为预发布。附件为 `WindEngine.<版本>.zip`，说明中记录 SHA-256。独立发布作业重新下载、核对并解压同一份附件，最后才申请 NuGet 短期凭据并推送。
+3. 六组全部通过后，CI 合并各组产出的包，检查提交、版本、依赖、许可证、公共 API 和消费测试。发布时自动创建 GitHub Release，版本带预发布后缀时标记为预发布。附件为 `WindEngine.<版本>.zip`，说明中记录 SHA-256。独立发布作业重新下载、核对并解压同一份附件，最后才申请 NuGet 短期凭据并推送。
 
 构建期间请保持 `main` 不变。如果已创建 Release，上传中途失败，等已接收的包完成索引后选择 **Re-run failed jobs**，保留原构建产物。工作流逐项比较同版本包内的文件，忽略 NuGet.org 追加的仓库签名，只跳过内容相同的包。若内容不同，停止发布并调查，不能覆盖已发布版本。
 

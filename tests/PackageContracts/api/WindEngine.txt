@@ -4592,10 +4592,17 @@ WindEngine.Resources.Loading.IResourcePreparer abstract interface [NullableConte
 WindEngine.Resources.Loading.ResourceGroupPreload :: System.Boolean Advance(System.TimeSpan budget)
 WindEngine.Resources.Loading.ResourceGroupPreload :: System.Int32 get_LoadedCount()
 WindEngine.Resources.Loading.ResourceGroupPreload :: System.Int32 get_TotalCount()
+WindEngine.Resources.Loading.ResourceGroupPreload :: WindEngine.Resources.Loading.ResourceLoadPriority get_Priority()
 WindEngine.Resources.Loading.ResourceGroupPreload :: property System.Int32 LoadedCount
 WindEngine.Resources.Loading.ResourceGroupPreload :: property System.Int32 TotalCount
+WindEngine.Resources.Loading.ResourceGroupPreload :: property WindEngine.Resources.Loading.ResourceLoadPriority Priority
 WindEngine.Resources.Loading.ResourceGroupPreload :: virtual newslot final System.Void Dispose()
 WindEngine.Resources.Loading.ResourceGroupPreload sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Resources.Loading.ResourceLoadPriority :: System.Int32 value__
+WindEngine.Resources.Loading.ResourceLoadPriority :: static const WindEngine.Resources.Loading.ResourceLoadPriority Background = -1
+WindEngine.Resources.Loading.ResourceLoadPriority :: static const WindEngine.Resources.Loading.ResourceLoadPriority High = 1
+WindEngine.Resources.Loading.ResourceLoadPriority :: static const WindEngine.Resources.Loading.ResourceLoadPriority Normal = 0
+WindEngine.Resources.Loading.ResourceLoadPriority sealed enum : System.Enum
 WindEngine.Resources.Loading.ResourcePreparation :: System.Func`1<WindEngine.Resources.ResourcePayload> [Nullable:01000200000002010000] get_Read()
 WindEngine.Resources.Loading.ResourcePreparation :: System.Func`3<WindEngine.Resources.ResourceLoadContext,WindEngine.Resources.ResourcePayload,System.Object> [Nullable:010004000000010102010000] get_Load()
 WindEngine.Resources.Loading.ResourcePreparation :: System.Int64 get_WorkerBytes()
@@ -4792,10 +4799,13 @@ WindEngine.Resources.ResourceManager :: System.Boolean TryGet<T ReferenceTypeCon
 WindEngine.Resources.ResourceManager :: System.Boolean get_BackgroundPreparation()
 WindEngine.Resources.ResourceManager :: System.Boolean get_TraceLeaseStacks()
 WindEngine.Resources.ResourceManager :: System.Int64 get_BackgroundPreparationBudgetBytes()
+WindEngine.Resources.ResourceManager :: System.Threading.Tasks.Task`1<WindEngine.Resources.ResourceLease`1<T>> LoadAsync<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference, WindEngine.Resources.Loading.ResourceLoadPriority priority, System.Threading.CancellationToken cancellation)
 WindEngine.Resources.ResourceManager :: System.Threading.Tasks.Task`1<WindEngine.Resources.ResourceLease`1<T>> LoadAsync<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.Resources.ResourceManager :: System.TimeSpan get_PreloadFrameBudget()
 WindEngine.Resources.ResourceManager :: System.Void .ctor()
 WindEngine.Resources.ResourceManager :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> openResourceFile [Nullable:0100030000000201010000])
 WindEngine.Resources.ResourceManager :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> openResourceFile [Nullable:0100030000000201010000], System.Boolean workerSafe)
+WindEngine.Resources.ResourceManager :: System.Void BeginPreloadFrame()
 WindEngine.Resources.ResourceManager :: System.Void Mount(WindEngine.Resources.IResourcePackage package)
 WindEngine.Resources.ResourceManager :: System.Void Register<T ReferenceTypeConstraint>(WindEngine.Resources.IResourceLoader`1<T> loader)
 WindEngine.Resources.ResourceManager :: System.Void Select(WindEngine.Resources.ResourceSelection selection)
@@ -4804,6 +4814,7 @@ WindEngine.Resources.ResourceManager :: System.Void Unmount(System.String packag
 WindEngine.Resources.ResourceManager :: System.Void set_BackgroundPreparation(System.Boolean value)
 WindEngine.Resources.ResourceManager :: System.Void set_BackgroundPreparationBudgetBytes(System.Int64 value)
 WindEngine.Resources.ResourceManager :: System.Void set_DiagnosticsLevel(WindEngine.Resources.ResourceDiagnosticsLevel value)
+WindEngine.Resources.ResourceManager :: System.Void set_PreloadFrameBudget(System.TimeSpan value)
 WindEngine.Resources.ResourceManager :: System.Void set_TraceLeaseStacks(System.Boolean value)
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.AssetPackage MountAssetCatalog(System.String package, System.String logicalName, optional WindEngine.Assets.Storage.IAssetStorage storage = null [Nullable:0100020000])
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.Catalog.AssetCatalog GetAssetCatalog(System.String package)
@@ -4825,6 +4836,7 @@ WindEngine.Resources.ResourceManager :: property System.Boolean BackgroundPrepar
 WindEngine.Resources.ResourceManager :: property System.Boolean TraceLeaseStacks
 WindEngine.Resources.ResourceManager :: property System.Int64 BackgroundPreparationBudgetBytes
 WindEngine.Resources.ResourceManager :: property System.Int64 IdleDecodeBufferBytes
+WindEngine.Resources.ResourceManager :: property System.TimeSpan PreloadFrameBudget
 WindEngine.Resources.ResourceManager :: property WindEngine.Assets.Storage.IAssetStorage InstalledAssets
 WindEngine.Resources.ResourceManager :: property WindEngine.Resources.ResourceDiagnosticsLevel DiagnosticsLevel
 WindEngine.Resources.ResourceManager :: property WindEngine.Resources.ResourceSelection Selection
@@ -4891,10 +4903,13 @@ WindEngine.Resources.ResourcePayloadUsage :: static const WindEngine.Resources.R
 WindEngine.Resources.ResourcePayloadUsage sealed enum : System.Enum
 WindEngine.Resources.ResourceRef`1 :: System.String get_Bundle()
 WindEngine.Resources.ResourceRef`1 :: System.String get_Group()
+WindEngine.Resources.ResourceRef`1 :: System.Threading.Tasks.Task`1<WindEngine.Resources.ResourceLease`1<T>> LoadAsync(WindEngine.Resources.Loading.ResourceLoadPriority priority, System.Threading.CancellationToken cancellation)
 WindEngine.Resources.ResourceRef`1 :: System.Threading.Tasks.Task`1<WindEngine.Resources.ResourceLease`1<T>> LoadAsync(optional System.Threading.CancellationToken cancellation = null)
 WindEngine.Resources.ResourceRef`1 :: T get_Value()
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.Loading.ResourceGroupPreload BeginGroupPreload()
+WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.Loading.ResourceGroupPreload BeginGroupPreload(WindEngine.Resources.Loading.ResourceLoadPriority priority)
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.Loading.ResourceGroupPreload BeginPreload()
+WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.Loading.ResourceGroupPreload BeginPreload(WindEngine.Resources.Loading.ResourceLoadPriority priority)
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.ResourceHandle`1<T> Bind()
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.ResourceId get_Id()
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.ResourceLease`1<T> Load()

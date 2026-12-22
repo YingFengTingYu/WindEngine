@@ -573,6 +573,9 @@ void RunAssetLifetime()
     Run("Shared preparation faults, retry, shutdown and cancellation", ResourcePreparationTests.Run);
     Run("Resource diagnostics modes, allocation-free snapshots and abandoned leases", ResourcePackageTests.Diagnostics);
     Run("Preload budgets, shared view pins and immutable statistics", ResourcePreparationTests.Budget);
+    Run("Shared preload frame, asynchronous priority, cancellation and multiple pumps", ResourcePreparationTests.PriorityAndFrames);
+    Run("Preload priority controls background reservations", ResourcePreparationTests.PriorityWorkers);
+    Run("Prioritized preload failure reaches only the owning group", ResourcePreparationTests.PriorityFailure);
     Run("Idle decoder buffers expire without revoking borrowed bytes", ResourcePreparationTests.IdleBuffers);
     Run("Transient payloads and streams retire once even when release fails", ResourcePreparationTests.Lifetime);
     Run("Bundled fonts share one decoded buffer and retire it with the last lease", FontPipelineTests.PackedFontsShareResidentStorage);

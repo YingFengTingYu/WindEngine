@@ -130,7 +130,8 @@ public abstract class Application : IDisposable
     {
         VerifyAlive();
         if (state != State.Running || ExitRequested || Loop.InCallback || Loop.IsPumping) return false;
-        Execute(static (app, _) => app.driver.Draw(), 0);
+        try { Execute(static (app, _) => app.driver.Draw(), 0); }
+        finally { Resources.EndPreloadFrame(); }
         return !IsDisposed;
     }
 
@@ -142,11 +143,16 @@ public abstract class Application : IDisposable
         BclCompat.ThrowIfLessThan(elapsed, TimeSpan.Zero);
         if (Loop.InCallback || Loop.IsPumping) return false;
 
-        if (pump && !ExitRequested) Loop.Pump();
-        if (ExitRequested || (!IsActive && !RunWhenInactive)) return false;
+        try
+        {
+            if (pump && !ExitRequested) Loop.Pump();
+            if (ExitRequested || (!IsActive && !RunWhenInactive)) return false;
 
-        Execute(static (app, delta) => app.driver.Run(delta), elapsed);
-        return !IsDisposed;
+            Execute(static (app, delta) => app.driver.Run(delta), elapsed);
+            return !IsDisposed;
+        }
+        // Host loops may pump several times between ticks. Only a frame boundary restores credit.
+        finally { Resources.EndPreloadFrame(); }
     }
 
     public void SetActive(bool active)

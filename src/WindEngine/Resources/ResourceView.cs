@@ -68,6 +68,7 @@ namespace WindEngine.Resources
             this(null, false, owner.InstalledAssets, owner.SupportsBackgroundPreparation)
         {
             Selection = owner.Selection;
+            scheduler.Frame = owner.scheduler.Frame;
             scheduler.SetLevel(owner.scheduler.Level);
             OwnerLoop = owner.OwnerLoop;
             BackgroundPreparation = owner.BackgroundPreparation;

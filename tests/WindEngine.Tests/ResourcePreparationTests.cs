@@ -4,6 +4,8 @@ using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Resources;
 using WindEngine.Resources.Loaders;
+using WindEngine.Resources.Loading;
+using WindEngine.Build;
 using WindEngine;
 
 internal static class ResourcePreparationTests
@@ -184,6 +186,101 @@ internal static class ResourcePreparationTests
             loop.Pump();
             Thread.Yield();
         }
+    }
+
+    public static void PriorityAndFrames()
+    {
+        var catalog = new TestCatalog("demo", new CompiledResource[]
+        {
+            new("A", "level", "wind.binary", 1, new byte[] { 1 }),
+            new("B", "level", "wind.binary", 1, new byte[] { 2 }),
+            new("C", "menu", "wind.binary", 1, new byte[] { 3 })
+        });
+        using (var manager = new ResourceManager { BackgroundPreparation = false })
+        {
+            manager.Register(new BinaryResourceLoader());
+            manager.Mount(catalog.Open());
+            using var view = manager.CreateView();
+            var a = manager.Get<BinaryResource>(new("demo", "A"));
+            var c = view.Get<BinaryResource>(new("demo", "C"));
+            if (manager.PreloadFrameBudget != TimeSpan.MaxValue) throw new Exception("Default frame cap changed.");
+            Expect<ArgumentOutOfRangeException>(() => manager.PreloadFrameBudget = TimeSpan.Zero);
+            Expect<ArgumentOutOfRangeException>(() => a.BeginPreload((ResourceLoadPriority)99));
+            manager.PreloadFrameBudget = TimeSpan.FromTicks(1);
+            using var low = a.BeginGroupPreload(ResourceLoadPriority.Background);
+            using var high = c.BeginPreload(ResourceLoadPriority.High);
+            if (low.Advance(TimeSpan.Zero) || high.LoadedCount != 1 || low.LoadedCount != 0 || !high.Advance(Timeout))
+                throw new Exception("A later high priority view must win the first slot.");
+            if (low.Advance(Timeout) || low.LoadedCount != 0) throw new Exception("View did not charge the root frame.");
+            manager.BeginPreloadFrame();
+            if (low.Advance(Timeout) || low.LoadedCount != 1 || low.Advance(TimeSpan.Zero))
+                throw new Exception("Per-call time or a zero budget bypassed the global frame limit.");
+            manager.BeginPreloadFrame();
+            if (!low.Advance(Timeout)) throw new Exception("New frame failed to resume the group.");
+        }
+
+        using var app = new TestApp(new HeadlessGraphicsDriver(new TestHost()));
+        app.Initialize();
+        app.Resize(32, 32, 32, 32);
+        app.Resources.Mount(catalog.Open());
+        app.Resources.BackgroundPreparation = false;
+        app.Resources.PreloadFrameBudget = TimeSpan.FromTicks(1);
+        Expect<InvalidOperationException>(app.Resources.BeginPreloadFrame);
+        var background = app.Resources.Get<BinaryResource>(new("demo", "A"));
+        var urgent = app.Resources.Get<BinaryResource>(new("demo", "C"));
+        var deferred = background.LoadAsync(ResourceLoadPriority.Background, default);
+        var immediate = urgent.LoadAsync(ResourceLoadPriority.High, default);
+        PumpUntil(app.Loop, immediate);
+        using var first = immediate.GetAwaiter().GetResult();
+        using var cancel = new CancellationTokenSource();
+        var cancelled = app.Resources.Get<BinaryResource>(new("demo", "B")).LoadAsync(cancel.Token);
+        for (int i = 0; i < 5; i++) app.Loop.Pump();
+        if (deferred.IsCompleted || background.CaptureResidency().IsLoaded || cancelled.IsCompleted)
+            throw new Exception("An extra pump incorrectly replenished the frame.");
+        cancel.Cancel();
+        PumpUntil(app.Loop, cancelled);
+        if (!cancelled.IsCanceled) throw new Exception("Budget wait ignored cancellation.");
+        app.Tick(TimeSpan.FromMilliseconds(16));
+        PumpUntil(app.Loop, deferred);
+        using var second = deferred.GetAwaiter().GetResult();
+        if (second.Value.Bytes.Span[0] != 1) throw new Exception("Incorrect asynchronous lease.");
+    }
+
+    public static void PriorityWorkers()
+    {
+        const int bytes = 256 * 256 * 4;
+        var packed = new TestCatalog("demo", [
+            TestCatalog.Image("A", "level", 256, 256, new byte[bytes]),
+            TestCatalog.Image("B", "menu", 256, 256, new byte[bytes])
+        ], compress: false);
+        using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
+        using var manager = new ResourceManager { BackgroundPreparationBudgetBytes = bytes };
+        manager.Register(new ImageResourceLoader(render));
+        manager.MountAssetCatalog("demo", "demo.catalog", new LooseAssetStorage(packed.OpenRead) { WorkerSafe = true });
+        using var low = manager.Get<Image>(new("demo", "A")).BeginPreload(ResourceLoadPriority.Background);
+        using var high = manager.Get<Image>(new("demo", "B")).BeginPreload(ResourceLoadPriority.High);
+        low.Advance(TimeSpan.Zero);
+        if ((high.PendingPreparation == null && high.LoadedCount == 0) || low.PendingPreparation != null)
+            throw new Exception("A low priority worker took the only available reservation.");
+        if (!high.Advance(Timeout) || !low.Advance(Timeout)) throw new TimeoutException();
+    }
+
+    public static void PriorityFailure()
+    {
+        using var manager = new ResourceManager { BackgroundPreparation = false };
+        var package = new TransientPackage();
+        manager.Mount(package);
+        manager.Register(package);
+        using var view = manager.CreateView();
+        using var low = manager.Get<object>(new("demo", "value")).BeginPreload(ResourceLoadPriority.Background);
+        using var high = view.Get<object>(new("demo", "value")).BeginPreload(ResourceLoadPriority.High);
+        package.DuringLoad = () => throw new IOException("priority failure");
+        if (low.Advance(TimeSpan.Zero)) throw new Exception("Skipped a failing urgent request.");
+        package.DuringLoad = null;
+        if (!low.Advance(TimeSpan.Zero)) throw new Exception("Failure blocked unrelated work.");
+        Expect<IOException>(() => high.Advance(TimeSpan.Zero));
+        low.Dispose();
+        if (package.Releases != 2 || package.Unloads != 1) throw new Exception("Leaked a failed priority request.");
     }
 
     public static void Lifetime()

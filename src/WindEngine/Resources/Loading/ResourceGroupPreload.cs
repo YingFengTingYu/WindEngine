@@ -19,9 +19,11 @@ public sealed class ResourceGroupPreload : IDisposable
     /// <summary>Local resources prepared on the owning thread, independent of network bytes.</summary>
     public int LoadedCount => acquired;
     public int TotalCount => order.Length;
+    public ResourceLoadPriority Priority { get; }
+    internal CancellationToken Cancellation { get; init; }
 
     internal ResourceGroupPreload(ResourceManager manager, ResourceEntry root, ResourceEntry[] order,
-        ResourcePreloadScheduler scheduler, bool background)
+        ResourcePreloadScheduler scheduler, bool background, ResourceLoadPriority priority)
     {
         this.manager = manager;
         this.root = root;
@@ -29,6 +31,7 @@ public sealed class ResourceGroupPreload : IDisposable
         this.order = order;
         this.scheduler = scheduler;
         this.background = background;
+        Priority = priority;
         // A different subscriber can publish the shared worker result. Record the caller only once.
         OriginStack = manager.LeaseStack();
     }
@@ -69,13 +72,18 @@ public sealed class ResourceGroupPreload : IDisposable
         }
     }
 
-    // Zero attempts one entry without waiting for a worker. Upload itself may exceed the budget.
+    /// <summary>Advance higher-priority preloads first, within both the call and frame budgets.
+    /// Zero attempts one entry without waiting for a worker. An upload may exceed the budget.</summary>
     public bool Advance(TimeSpan budget)
     {
         BclCompat.ThrowIfDisposed(manager == null, this);
         manager.CheckThread();
         BclCompat.ThrowIfLessThan(budget, TimeSpan.Zero);
-        try { return AdvanceCore(budget); }
+        try
+        {
+            Validate();
+            return acquired == order.Length || scheduler.Frame.Advance(this, budget);
+        }
         catch (Exception error)
         {
             try { Dispose(); }
@@ -86,10 +94,15 @@ public sealed class ResourceGroupPreload : IDisposable
 
     internal void Fail(Exception error) => failure ??= ExceptionDispatchInfo.Capture(error);
 
-    private bool AdvanceCore(TimeSpan budget)
+    private void Validate()
     {
         failure?.Throw();
         if (revision != manager.SelectionRevision) throw new OperationCanceledException("Resource selection changed while preloading.");
+    }
+
+    internal bool AdvanceCore(TimeSpan budget)
+    {
+        Validate();
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         Schedule();
         while (acquired < order.Length)
@@ -103,8 +116,11 @@ public sealed class ResourceGroupPreload : IDisposable
                 continue;
             }
             // Only await this group's read. An unrelated worker's fault belongs to its subscribers.
-            if (scheduler.Pending(entry) is { } pending && !ResourcePreloadScheduler.Ready(pending, remaining))
-                return false;
+            if (scheduler.Pending(entry) is { IsCompleted: false } pending)
+            {
+                if (!ResourcePreloadScheduler.Ready(pending, remaining)) return false;
+                if (BclCompat.GetElapsedTime(start) >= budget) return false;
+            }
             if (reserved?.Remove(entry) != true) manager.AcquireEntry(entry, this);
             acquired++;
             inspected = Math.Max(inspected, acquired);
@@ -119,6 +135,7 @@ public sealed class ResourceGroupPreload : IDisposable
         if (manager == null) return;
         manager.CheckThread();
         var cleanup = new DisposalBatch();
+        scheduler.Frame.Remove(this);
         scheduler.Unsubscribe(this);
         // Lookahead may plan a synchronous read or hit the byte limit before a
         // worker starts. Do not let that plan retain an old device policy forever.

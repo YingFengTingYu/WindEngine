@@ -44,6 +44,10 @@ public sealed class ResourceRef<T>
 
     public ResourceLease<T> Load() => Manager.Load(this);
     public Task<ResourceLease<T>> LoadAsync(CancellationToken cancellation = default) => Manager.LoadAsync(this, cancellation);
+    public Task<ResourceLease<T>> LoadAsync(ResourceLoadPriority priority, CancellationToken cancellation) =>
+        Manager.LoadAsync(this, priority, cancellation);
     public ResourceGroupPreload BeginGroupPreload() => Manager.BeginPreload(this, wholeGroup: true);
+    public ResourceGroupPreload BeginGroupPreload(ResourceLoadPriority priority) => Manager.BeginPreload(this, true, priority);
     public ResourceGroupPreload BeginPreload() => Manager.BeginPreload(this, wholeGroup: false);
+    public ResourceGroupPreload BeginPreload(ResourceLoadPriority priority) => Manager.BeginPreload(this, false, priority);
 }

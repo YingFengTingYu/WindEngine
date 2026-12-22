@@ -7,6 +7,7 @@ public readonly record struct ResourcePreparationStatus(long BudgetBytes, long R
 // Only the owner thread changes jobs and subscriptions. Workers only read bytes.
 internal sealed class ResourcePreloadScheduler
 {
+    internal ResourcePreloadFrame Frame { get; set; } = new();
     internal long BudgetBytes { get; set; } = 64L << 20;
     private readonly Lane[] lanes = [new(), new()];
     private long peakBytes, started, oversized;

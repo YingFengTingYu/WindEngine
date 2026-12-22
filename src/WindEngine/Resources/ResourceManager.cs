@@ -12,6 +12,24 @@ namespace WindEngine.Resources
         private readonly ResourcePreloadScheduler scheduler = new();
         public bool BackgroundPreparation { get; set; }
 
+        /// <summary>Shared soft limit for preload work on this manager and its views per application frame.
+        /// Defaults to unlimited. Each individual resource upload is indivisible.</summary>
+        public TimeSpan PreloadFrameBudget
+        {
+            get { CheckThread(); return scheduler.Frame.Budget; }
+            set { CheckThread(); scheduler.Frame.SetBudget(value); }
+        }
+
+        /// <summary>Start a new budget period for a standalone manager. Applications advance it automatically.</summary>
+        public void BeginPreloadFrame()
+        {
+            CheckThread();
+            if (OwnerLoop != null) throw new InvalidOperationException("The application owns the preload frame.");
+            scheduler.Frame.BeginFrame();
+        }
+
+        internal void EndPreloadFrame() => scheduler.Frame.BeginFrame();
+
         /// <summary>Soft limit for concurrent background reads. A single larger read may run alone.
         /// New views copy this budget. Changing it does not cancel reads in progress.</summary>
         public long BackgroundPreparationBudgetBytes
@@ -232,9 +250,14 @@ namespace WindEngine.Resources
 
         /// <summary>Prepares dependencies over successive application loop pumps and returns an owning lease.</summary>
         public Task<ResourceLease<T>> LoadAsync<T>(ResourceRef<T> reference, CancellationToken cancellation = default) where T : class
+            => LoadAsync(reference, ResourceLoadPriority.Normal, cancellation);
+
+        public Task<ResourceLease<T>> LoadAsync<T>(ResourceRef<T> reference, ResourceLoadPriority priority,
+            CancellationToken cancellation) where T : class
         {
             CheckThread();
             BclCompat.ThrowIfNull(reference);
+            CheckPriority(priority);
             if (reference.Manager != this) throw new ArgumentException("Resource belongs to another manager.", nameof(reference));
             if (cancellation.IsCancellationRequested) return Task.FromCanceled<ResourceLease<T>>(cancellation);
             if (reference.Entry.Asset != null) return Task.FromResult(Load(reference));
@@ -243,12 +266,15 @@ namespace WindEngine.Resources
             var loop = OwnerLoop ?? AppLoop.Current
                 ?? throw new InvalidOperationException("Start asynchronous loading on the application loop.");
             var stack = LeaseStack();
+            var frame = scheduler.Frame;
+            long request = frame.Submit(priority);
             // Once the callback starts, cancellation must not orphan an acquired lease.
             return loop.InvokeAsync<Task<ResourceLease<T>>>(async () =>
             {
-                using var preload = reference.BeginPreload();
+                using var preload = BeginPreload(reference, false, priority, cancellation);
                 // Stop runs on the owner even when a pending continuation can no longer be pumped.
                 using var shutdown = loop.Lifetime.Register(preload.Dispose);
+                if (frame.Overtaken(priority, request)) await Task.Yield();
                 while (true)
                 {
                     cancellation.ThrowIfCancellationRequested();
@@ -259,8 +285,12 @@ namespace WindEngine.Resources
                         try { preload.Dispose(); return lease; }
                         catch { lease.Dispose(); throw; }
                     }
-                    if (preload.PendingPreparation is Task work) await work.WaitAsync(cancellation);
-                    await Task.Yield();
+                    if (frame.Exhausted) await frame.WaitForFrame().WaitAsync(cancellation);
+                    else
+                    {
+                        if (preload.PendingPreparation is Task work) await work.WaitAsync(cancellation);
+                        await Task.Yield();
+                    }
                 }
             }, cancellation).Unwrap().WaitAsync(loop.Lifetime);
         }
@@ -519,16 +549,25 @@ namespace WindEngine.Resources
             }
         }
 
-        internal ResourceGroupPreload BeginPreload<T>(ResourceRef<T> reference, bool wholeGroup) where T : class
+        private static void CheckPriority(ResourceLoadPriority priority)
+        {
+            if (priority is < ResourceLoadPriority.Background or > ResourceLoadPriority.High)
+                throw new ArgumentOutOfRangeException(nameof(priority));
+        }
+
+        internal ResourceGroupPreload BeginPreload<T>(ResourceRef<T> reference, bool wholeGroup,
+            ResourceLoadPriority priority = ResourceLoadPriority.Normal, CancellationToken cancellation = default) where T : class
         {
             CheckActive();
+            CheckPriority(priority);
             ValidateType<T>(reference.Entry);
             var root = reference.Entry;
             if (root.Descriptor.Selected == null) throw new KeyNotFoundException($"No matching source for {root.Descriptor.Id}.");
             var order = ResourceDependencyResolver.GetOrder(this, entries, root, wholeGroup);
             var background = SupportsBackgroundPreparation && BackgroundPreparation;
-            var handle = new ResourceGroupPreload(this, root, order, scheduler, background);
+            var handle = new ResourceGroupPreload(this, root, order, scheduler, background, priority) { Cancellation = cancellation };
             preloads.Add(handle);
+            if (order.Length != 0) scheduler.Frame.Add(handle);
             return handle;
         }
 

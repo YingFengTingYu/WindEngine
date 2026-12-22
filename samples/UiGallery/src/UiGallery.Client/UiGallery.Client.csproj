@@ -2,6 +2,9 @@
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <IsPackable>false</IsPackable>
+        <!-- This library has flat sources and declares each embedded lesson explicitly.
+             Do not scan generated Web publish directories on the second evaluation. -->
+        <EnableDefaultItems>false</EnableDefaultItems>
         <GalleryPackerProject>$(WindEngineRoot)tools/WindEngine.Pack/WindEngine.Pack.csproj</GalleryPackerProject>
         <GalleryModelCompiler>$(WindEngineRoot)tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj</GalleryModelCompiler>
         <GallerySpineCompiler>$(WindEngineRoot)tools/WindEngine.Animation.Spine.Build/WindEngine.Animation.Spine.Build.csproj</GallerySpineCompiler>
@@ -10,6 +13,7 @@
         <DefineConstants Condition="'$(WindGallerySpine)' == 'true'">$(DefineConstants);WIND_GALLERY_SPINE</DefineConstants>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="*.cs" />
         <InternalsVisibleTo Include="UiGallerySmoke" />
         <ProjectReference Include="$(WindEngineRoot)src/video/WindEngine.Video.Managed/WindEngine.Video.Managed.csproj" />
         <ProjectReference Include="$(WindEngineRoot)src/models/WindEngine.Models/WindEngine.Models.csproj" />

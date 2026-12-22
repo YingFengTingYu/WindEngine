@@ -5437,6 +5437,7 @@ WindEngine.App.Storage.GameStorage :: System.Net.Http.HttpClient get_ContentHttp
 WindEngine.App.Storage.GameStorage :: System.String get_CacheDirectory()
 WindEngine.App.Storage.GameStorage :: System.String get_ContentDirectory()
 WindEngine.App.Storage.GameStorage :: System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> OpenContentAsync(System.String package, System.String catalogName, WindEngine.Assets.Storage.IAssetStorage install, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null)
+WindEngine.App.Storage.GameStorage :: System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> OpenProfileContentAsync(System.String profile, System.String package, System.String catalogName, WindEngine.Assets.Storage.IAssetStorage install, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null)
 WindEngine.App.Storage.GameStorage :: System.Void .ctor(WindEngine.App.Storage.GameUserData userData, System.String cacheDirectory, System.String contentDirectory)
 WindEngine.App.Storage.GameStorage :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RestoreCacheFolderAsync(System.Func`2<System.String,System.Threading.Tasks.Task> value)
 WindEngine.App.Storage.GameStorage :: System.Void set_ContentHttpClient(System.Net.Http.HttpClient value)
@@ -5673,10 +5674,13 @@ WindEngine.Assets.Catalog.TiledImageLayout :: virtual System.String ToString()
 WindEngine.Assets.Catalog.TiledImageLayout :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Catalog.TiledImageLayout other)
 WindEngine.Assets.Catalog.TiledImageLayout sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.TiledImageLayout>, System.Object
 WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task PrepareAsync(System.Collections.Generic.IEnumerable`1<System.String> requested, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task PrepareBundlesAsync(System.Collections.Generic.IEnumerable`1<System.String> requested, WindEngine.Resources.ResourceSelection selection, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task PrepareResourcesAsync(System.Collections.Generic.IEnumerable`1<System.String> names, WindEngine.Resources.ResourceSelection selection, optional System.Threading.CancellationToken cancellation = null)
 WindEngine.Assets.Delivery.AssetDelivery :: WindEngine.Assets.Catalog.AssetCatalog get_Catalog()
 WindEngine.Assets.Delivery.AssetDelivery :: property System.Boolean WorkerSafe
 WindEngine.Assets.Delivery.AssetDelivery :: property WindEngine.Assets.Catalog.AssetCatalog Catalog
 WindEngine.Assets.Delivery.AssetDelivery :: static System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> OpenAsync(System.String package, System.String catalogName, WindEngine.Assets.Storage.IAssetStorage install, System.String cacheDirectory, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null)
+WindEngine.Assets.Delivery.AssetDelivery :: static System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> OpenSelectedAsync(WindEngine.Resources.ResourceSelection selection, System.String package, System.String catalogName, WindEngine.Assets.Storage.IAssetStorage install, System.String cacheDirectory, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null)
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.Boolean get_WorkerSafe()
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.IO.Stream OpenRead(System.String fileName)
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.Void Dispose()
@@ -9204,6 +9208,36 @@ WindEngine.Resources.Loading.ResourcePreparation :: property System.Func`1<WindE
 WindEngine.Resources.Loading.ResourcePreparation :: property System.Func`3<WindEngine.Resources.ResourceLoadContext,WindEngine.Resources.ResourcePayload,System.Object> Load
 WindEngine.Resources.Loading.ResourcePreparation :: property System.Int64 WorkerBytes
 WindEngine.Resources.Loading.ResourcePreparation sealed class : System.Object
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Int32 get_PeakPendingCount()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Int32 get_PendingCount()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Int64 get_BudgetBytes()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Int64 get_OversizedCount()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Int64 get_PeakReservedBytes()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Int64 get_ReservedBytes()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Int64 get_StartedCount()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void .ctor(System.Int64 BudgetBytes, System.Int64 ReservedBytes, System.Int64 PeakReservedBytes, System.Int32 PendingCount, System.Int32 PeakPendingCount, System.Int64 StartedCount, System.Int64 OversizedCount)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void Deconstruct(out System.Int64& BudgetBytes, out System.Int64& ReservedBytes, out System.Int64& PeakReservedBytes, out System.Int32& PendingCount, out System.Int32& PeakPendingCount, out System.Int64& StartedCount, out System.Int64& OversizedCount)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BudgetBytes(System.Int64 value)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OversizedCount(System.Int64 value)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PeakPendingCount(System.Int32 value)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PeakReservedBytes(System.Int64 value)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PendingCount(System.Int32 value)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ReservedBytes(System.Int64 value)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartedCount(System.Int64 value)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: property System.Int32 PeakPendingCount
+WindEngine.Resources.Loading.ResourcePreparationStatus :: property System.Int32 PendingCount
+WindEngine.Resources.Loading.ResourcePreparationStatus :: property System.Int64 BudgetBytes
+WindEngine.Resources.Loading.ResourcePreparationStatus :: property System.Int64 OversizedCount
+WindEngine.Resources.Loading.ResourcePreparationStatus :: property System.Int64 PeakReservedBytes
+WindEngine.Resources.Loading.ResourcePreparationStatus :: property System.Int64 ReservedBytes
+WindEngine.Resources.Loading.ResourcePreparationStatus :: property System.Int64 StartedCount
+WindEngine.Resources.Loading.ResourcePreparationStatus :: static System.Boolean op_Equality(WindEngine.Resources.Loading.ResourcePreparationStatus left, WindEngine.Resources.Loading.ResourcePreparationStatus right)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: static System.Boolean op_Inequality(WindEngine.Resources.Loading.ResourcePreparationStatus left, WindEngine.Resources.Loading.ResourcePreparationStatus right)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Resources.Loading.ResourcePreparationStatus :: virtual System.Int32 GetHashCode()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: virtual System.String ToString()
+WindEngine.Resources.Loading.ResourcePreparationStatus :: virtual newslot final System.Boolean Equals(WindEngine.Resources.Loading.ResourcePreparationStatus other)
+WindEngine.Resources.Loading.ResourcePreparationStatus sealed struct : System.IEquatable`1<WindEngine.Resources.Loading.ResourcePreparationStatus>, System.ValueType
 WindEngine.Resources.ResourceBindingCleanupException sealed class : System.AggregateException
 WindEngine.Resources.ResourceBindings :: System.Void .ctor(WindEngine.Resources.ResourceView initial)
 WindEngine.Resources.ResourceBindings :: System.Void Apply(WindEngine.Resources.ResourceView next, optional System.Action beforeCommit = null)
@@ -9237,6 +9271,11 @@ WindEngine.Resources.ResourceDescriptor :: virtual System.Int32 GetHashCode()
 WindEngine.Resources.ResourceDescriptor :: virtual System.String ToString()
 WindEngine.Resources.ResourceDescriptor :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceDescriptor other)
 WindEngine.Resources.ResourceDescriptor sealed class : System.IEquatable`1<WindEngine.Resources.ResourceDescriptor>, System.Object
+WindEngine.Resources.ResourceDiagnosticsLevel :: System.Int32 value__
+WindEngine.Resources.ResourceDiagnosticsLevel :: static const WindEngine.Resources.ResourceDiagnosticsLevel Basic = 1
+WindEngine.Resources.ResourceDiagnosticsLevel :: static const WindEngine.Resources.ResourceDiagnosticsLevel Detailed = 2
+WindEngine.Resources.ResourceDiagnosticsLevel :: static const WindEngine.Resources.ResourceDiagnosticsLevel Off = 0
+WindEngine.Resources.ResourceDiagnosticsLevel sealed enum : System.Enum
 WindEngine.Resources.ResourceHandle`1 :: T get_Value()
 WindEngine.Resources.ResourceHandle`1 :: WindEngine.Resources.ResourceId get_Id()
 WindEngine.Resources.ResourceHandle`1 :: property T Value
@@ -9257,6 +9296,36 @@ WindEngine.Resources.ResourceId :: virtual System.Int32 GetHashCode()
 WindEngine.Resources.ResourceId :: virtual System.String ToString()
 WindEngine.Resources.ResourceId :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceId other)
 WindEngine.Resources.ResourceId sealed struct : System.IEquatable`1<WindEngine.Resources.ResourceId>, System.ValueType
+WindEngine.Resources.ResourceLeaseInfo :: System.Boolean get_IsAbandoned()
+WindEngine.Resources.ResourceLeaseInfo :: System.Nullable`1<WindEngine.Resources.ResourceId> get_Owner()
+WindEngine.Resources.ResourceLeaseInfo :: System.String get_StackTrace()
+WindEngine.Resources.ResourceLeaseInfo :: System.Void .ctor(WindEngine.Resources.ResourceId Id, WindEngine.Resources.ResourceLeaseKind Kind, System.Nullable`1<WindEngine.Resources.ResourceId> Owner, System.Boolean IsAbandoned, System.String StackTrace)
+WindEngine.Resources.ResourceLeaseInfo :: System.Void Deconstruct(out WindEngine.Resources.ResourceId& Id, out WindEngine.Resources.ResourceLeaseKind& Kind, out System.Nullable`1<WindEngine.Resources.ResourceId>& Owner, out System.Boolean& IsAbandoned, out System.String& StackTrace)
+WindEngine.Resources.ResourceLeaseInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(WindEngine.Resources.ResourceId value)
+WindEngine.Resources.ResourceLeaseInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_IsAbandoned(System.Boolean value)
+WindEngine.Resources.ResourceLeaseInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Kind(WindEngine.Resources.ResourceLeaseKind value)
+WindEngine.Resources.ResourceLeaseInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Owner(System.Nullable`1<WindEngine.Resources.ResourceId> value)
+WindEngine.Resources.ResourceLeaseInfo :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StackTrace(System.String value)
+WindEngine.Resources.ResourceLeaseInfo :: WindEngine.Resources.ResourceId get_Id()
+WindEngine.Resources.ResourceLeaseInfo :: WindEngine.Resources.ResourceLeaseKind get_Kind()
+WindEngine.Resources.ResourceLeaseInfo :: property System.Boolean IsAbandoned
+WindEngine.Resources.ResourceLeaseInfo :: property System.Nullable`1<WindEngine.Resources.ResourceId> Owner
+WindEngine.Resources.ResourceLeaseInfo :: property System.String StackTrace
+WindEngine.Resources.ResourceLeaseInfo :: property WindEngine.Resources.ResourceId Id
+WindEngine.Resources.ResourceLeaseInfo :: property WindEngine.Resources.ResourceLeaseKind Kind
+WindEngine.Resources.ResourceLeaseInfo :: static System.Boolean op_Equality(WindEngine.Resources.ResourceLeaseInfo left, WindEngine.Resources.ResourceLeaseInfo right)
+WindEngine.Resources.ResourceLeaseInfo :: static System.Boolean op_Inequality(WindEngine.Resources.ResourceLeaseInfo left, WindEngine.Resources.ResourceLeaseInfo right)
+WindEngine.Resources.ResourceLeaseInfo :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Resources.ResourceLeaseInfo :: virtual System.Int32 GetHashCode()
+WindEngine.Resources.ResourceLeaseInfo :: virtual System.String ToString()
+WindEngine.Resources.ResourceLeaseInfo :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceLeaseInfo other)
+WindEngine.Resources.ResourceLeaseInfo sealed struct : System.IEquatable`1<WindEngine.Resources.ResourceLeaseInfo>, System.ValueType
+WindEngine.Resources.ResourceLeaseKind :: System.Int32 value__
+WindEngine.Resources.ResourceLeaseKind :: static const WindEngine.Resources.ResourceLeaseKind Dependency = 1
+WindEngine.Resources.ResourceLeaseKind :: static const WindEngine.Resources.ResourceLeaseKind Direct = 0
+WindEngine.Resources.ResourceLeaseKind :: static const WindEngine.Resources.ResourceLeaseKind Preload = 2
+WindEngine.Resources.ResourceLeaseKind :: static const WindEngine.Resources.ResourceLeaseKind View = 3
+WindEngine.Resources.ResourceLeaseKind sealed enum : System.Enum
 WindEngine.Resources.ResourceLease`1 :: T get_Value()
 WindEngine.Resources.ResourceLease`1 :: property T Value
 WindEngine.Resources.ResourceLease`1 :: virtual newslot final System.Void Dispose()
@@ -9269,31 +9338,107 @@ WindEngine.Resources.ResourceLoadContext :: WindEngine.Resources.ResourceManager
 WindEngine.Resources.ResourceLoadContext :: property WindEngine.Resources.ResourceDescriptor Descriptor
 WindEngine.Resources.ResourceLoadContext :: property WindEngine.Resources.ResourceManager Resources
 WindEngine.Resources.ResourceLoadContext sealed class : System.Object
+WindEngine.Resources.ResourceLoadStatistics :: System.Int64 get_BackgroundReadCount()
+WindEngine.Resources.ResourceLoadStatistics :: System.Int64 get_FailedLoadCount()
+WindEngine.Resources.ResourceLoadStatistics :: System.Int64 get_LoadCount()
+WindEngine.Resources.ResourceLoadStatistics :: System.Int64 get_ReuseCount()
+WindEngine.Resources.ResourceLoadStatistics :: System.Int64 get_SynchronousReadCount()
+WindEngine.Resources.ResourceLoadStatistics :: System.Int64 get_TextureEvictionCount()
+WindEngine.Resources.ResourceLoadStatistics :: System.Int64 get_TextureRestorationCount()
+WindEngine.Resources.ResourceLoadStatistics :: System.Int64 get_UnloadCount()
+WindEngine.Resources.ResourceLoadStatistics :: System.TimeSpan get_LastLoadTime()
+WindEngine.Resources.ResourceLoadStatistics :: System.TimeSpan get_MaxLoadTime()
+WindEngine.Resources.ResourceLoadStatistics :: System.TimeSpan get_TotalBackgroundReadTime()
+WindEngine.Resources.ResourceLoadStatistics :: System.TimeSpan get_TotalDeferredUploadTime()
+WindEngine.Resources.ResourceLoadStatistics :: System.TimeSpan get_TotalLoadTime()
+WindEngine.Resources.ResourceLoadStatistics :: System.TimeSpan get_TotalSynchronousReadTime()
+WindEngine.Resources.ResourceLoadStatistics :: System.TimeSpan get_TotalTextureRestorationTime()
+WindEngine.Resources.ResourceLoadStatistics :: WindEngine.Resources.ResourceLoadStatistics <Clone>$()
+WindEngine.Resources.ResourceLoadStatistics :: property System.Int64 BackgroundReadCount
+WindEngine.Resources.ResourceLoadStatistics :: property System.Int64 FailedLoadCount
+WindEngine.Resources.ResourceLoadStatistics :: property System.Int64 LoadCount
+WindEngine.Resources.ResourceLoadStatistics :: property System.Int64 ReuseCount
+WindEngine.Resources.ResourceLoadStatistics :: property System.Int64 SynchronousReadCount
+WindEngine.Resources.ResourceLoadStatistics :: property System.Int64 TextureEvictionCount
+WindEngine.Resources.ResourceLoadStatistics :: property System.Int64 TextureRestorationCount
+WindEngine.Resources.ResourceLoadStatistics :: property System.Int64 UnloadCount
+WindEngine.Resources.ResourceLoadStatistics :: property System.TimeSpan LastLoadTime
+WindEngine.Resources.ResourceLoadStatistics :: property System.TimeSpan MaxLoadTime
+WindEngine.Resources.ResourceLoadStatistics :: property System.TimeSpan TotalBackgroundReadTime
+WindEngine.Resources.ResourceLoadStatistics :: property System.TimeSpan TotalDeferredUploadTime
+WindEngine.Resources.ResourceLoadStatistics :: property System.TimeSpan TotalLoadTime
+WindEngine.Resources.ResourceLoadStatistics :: property System.TimeSpan TotalSynchronousReadTime
+WindEngine.Resources.ResourceLoadStatistics :: property System.TimeSpan TotalTextureRestorationTime
+WindEngine.Resources.ResourceLoadStatistics :: static System.Boolean op_Equality(WindEngine.Resources.ResourceLoadStatistics left, WindEngine.Resources.ResourceLoadStatistics right)
+WindEngine.Resources.ResourceLoadStatistics :: static System.Boolean op_Inequality(WindEngine.Resources.ResourceLoadStatistics left, WindEngine.Resources.ResourceLoadStatistics right)
+WindEngine.Resources.ResourceLoadStatistics :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Resources.ResourceLoadStatistics :: virtual System.Int32 GetHashCode()
+WindEngine.Resources.ResourceLoadStatistics :: virtual System.String ToString()
+WindEngine.Resources.ResourceLoadStatistics :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceLoadStatistics other)
+WindEngine.Resources.ResourceLoadStatistics sealed class : System.IEquatable`1<WindEngine.Resources.ResourceLoadStatistics>, System.Object
 WindEngine.Resources.ResourceManager :: System.Boolean HasPackage(System.String name)
 WindEngine.Resources.ResourceManager :: System.Boolean TryGet<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id, out WindEngine.Resources.ResourceRef`1<T>& reference)
 WindEngine.Resources.ResourceManager :: System.Boolean get_BackgroundPreparation()
+WindEngine.Resources.ResourceManager :: System.Boolean get_TraceLeaseStacks()
+WindEngine.Resources.ResourceManager :: System.Int64 get_BackgroundPreparationBudgetBytes()
 WindEngine.Resources.ResourceManager :: System.Threading.Tasks.Task`1<WindEngine.Resources.ResourceLease`1<T>> LoadAsync<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference, optional System.Threading.CancellationToken cancellation = null)
 WindEngine.Resources.ResourceManager :: System.Void .ctor()
 WindEngine.Resources.ResourceManager :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> openResourceFile)
 WindEngine.Resources.ResourceManager :: System.Void .ctor(System.Func`2<System.String,System.IO.Stream> openResourceFile, System.Boolean workerSafe)
 WindEngine.Resources.ResourceManager :: System.Void Mount(WindEngine.Resources.IResourcePackage package)
 WindEngine.Resources.ResourceManager :: System.Void Register<T ReferenceTypeConstraint>(WindEngine.Resources.IResourceLoader`1<T> loader)
+WindEngine.Resources.ResourceManager :: System.Void Select(WindEngine.Resources.ResourceSelection selection)
+WindEngine.Resources.ResourceManager :: System.Void SetDisplay(System.Single scale, optional System.String quality = null)
 WindEngine.Resources.ResourceManager :: System.Void Unmount(System.String packageName)
 WindEngine.Resources.ResourceManager :: System.Void set_BackgroundPreparation(System.Boolean value)
+WindEngine.Resources.ResourceManager :: System.Void set_BackgroundPreparationBudgetBytes(System.Int64 value)
+WindEngine.Resources.ResourceManager :: System.Void set_DiagnosticsLevel(WindEngine.Resources.ResourceDiagnosticsLevel value)
+WindEngine.Resources.ResourceManager :: System.Void set_TraceLeaseStacks(System.Boolean value)
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.AssetPackage MountAssetCatalog(System.String package, System.String logicalName, optional WindEngine.Assets.Storage.IAssetStorage storage = null)
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.Catalog.AssetCatalog GetAssetCatalog(System.String package)
 WindEngine.Resources.ResourceManager :: WindEngine.Assets.Storage.IAssetStorage get_InstalledAssets()
+WindEngine.Resources.ResourceManager :: WindEngine.Resources.Loading.ResourcePreparationStatus CapturePreparation()
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceDescriptor Describe(WindEngine.Resources.ResourceId id)
+WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceDiagnosticsLevel get_DiagnosticsLevel()
+WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceLeaseInfo[] CaptureLeases()
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceLease`1<T> Load<T ReferenceTypeConstraint>(System.String package, System.String name)
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceLease`1<T> Load<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceRef`1<T> reference)
+WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceMatch Match(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(System.String id, WindEngine.Resources.ResourceScope scope)
+WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceRef`1<T> GetExact<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceResidency[] CaptureResidency(System.String package)
+WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceSelection get_Selection()
 WindEngine.Resources.ResourceManager :: WindEngine.Resources.ResourceView CreateView(optional System.Collections.Generic.IEnumerable`1<WindEngine.Resources.IResourcePackage> additions = null, optional System.Collections.Generic.IDictionary`2<WindEngine.Resources.ResourceId,WindEngine.Resources.ResourceId> overrides = null, optional System.IDisposable lifetime = null, optional System.Func`3<WindEngine.Resources.ResourceId,WindEngine.Resources.ResourceId,System.Boolean> allowDependency = null)
 WindEngine.Resources.ResourceManager :: property System.Boolean BackgroundPreparation
+WindEngine.Resources.ResourceManager :: property System.Boolean TraceLeaseStacks
+WindEngine.Resources.ResourceManager :: property System.Int64 BackgroundPreparationBudgetBytes
+WindEngine.Resources.ResourceManager :: property System.Int64 IdleDecodeBufferBytes
 WindEngine.Resources.ResourceManager :: property WindEngine.Assets.Storage.IAssetStorage InstalledAssets
+WindEngine.Resources.ResourceManager :: property WindEngine.Resources.ResourceDiagnosticsLevel DiagnosticsLevel
+WindEngine.Resources.ResourceManager :: property WindEngine.Resources.ResourceSelection Selection
+WindEngine.Resources.ResourceManager :: static System.Int64 TrimIdleDecodeBuffers()
+WindEngine.Resources.ResourceManager :: static System.Int64 get_IdleDecodeBufferBytes()
 WindEngine.Resources.ResourceManager :: virtual newslot final System.Void Dispose()
 WindEngine.Resources.ResourceManager :: virtual newslot final WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceManager sealed class : System.IDisposable, System.Object, WindEngine.Resources.IResourceLookup
+WindEngine.Resources.ResourceMatch :: System.Void .ctor(WindEngine.Resources.ResourceId LogicalId, WindEngine.Resources.ResourceId PhysicalId, WindEngine.Resources.ResourceVariant Variant)
+WindEngine.Resources.ResourceMatch :: System.Void Deconstruct(out WindEngine.Resources.ResourceId& LogicalId, out WindEngine.Resources.ResourceId& PhysicalId, out WindEngine.Resources.ResourceVariant& Variant)
+WindEngine.Resources.ResourceMatch :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalId(WindEngine.Resources.ResourceId value)
+WindEngine.Resources.ResourceMatch :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PhysicalId(WindEngine.Resources.ResourceId value)
+WindEngine.Resources.ResourceMatch :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Variant(WindEngine.Resources.ResourceVariant value)
+WindEngine.Resources.ResourceMatch :: WindEngine.Resources.ResourceId get_LogicalId()
+WindEngine.Resources.ResourceMatch :: WindEngine.Resources.ResourceId get_PhysicalId()
+WindEngine.Resources.ResourceMatch :: WindEngine.Resources.ResourceVariant get_Variant()
+WindEngine.Resources.ResourceMatch :: property WindEngine.Resources.ResourceId LogicalId
+WindEngine.Resources.ResourceMatch :: property WindEngine.Resources.ResourceId PhysicalId
+WindEngine.Resources.ResourceMatch :: property WindEngine.Resources.ResourceVariant Variant
+WindEngine.Resources.ResourceMatch :: static System.Boolean op_Equality(WindEngine.Resources.ResourceMatch left, WindEngine.Resources.ResourceMatch right)
+WindEngine.Resources.ResourceMatch :: static System.Boolean op_Inequality(WindEngine.Resources.ResourceMatch left, WindEngine.Resources.ResourceMatch right)
+WindEngine.Resources.ResourceMatch :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Resources.ResourceMatch :: virtual System.Int32 GetHashCode()
+WindEngine.Resources.ResourceMatch :: virtual System.String ToString()
+WindEngine.Resources.ResourceMatch :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceMatch other)
+WindEngine.Resources.ResourceMatch sealed struct : System.IEquatable`1<WindEngine.Resources.ResourceMatch>, System.ValueType
 WindEngine.Resources.ResourcePayload :: System.IO.Stream OpenRead()
 WindEngine.Resources.ResourcePayload :: System.ReadOnlyMemory`1<System.Byte> get_Bytes()
 WindEngine.Resources.ResourcePayload :: System.Void .ctor(System.ReadOnlyMemory`1<System.Byte> bytes, optional System.Action release = null)
@@ -9313,18 +9458,29 @@ WindEngine.Resources.ResourceRef`1 :: System.Threading.Tasks.Task`1<WindEngine.R
 WindEngine.Resources.ResourceRef`1 :: T get_Value()
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.Loading.ResourceGroupPreload BeginGroupPreload()
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.Loading.ResourceGroupPreload BeginPreload()
+WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.ResourceHandle`1<T> Bind()
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.ResourceId get_Id()
+WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.ResourceId get_LogicalId()
 WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.ResourceLease`1<T> Load()
+WindEngine.Resources.ResourceRef`1 :: WindEngine.Resources.ResourceResidency CaptureResidency()
 WindEngine.Resources.ResourceRef`1 :: property System.String Bundle
 WindEngine.Resources.ResourceRef`1 :: property System.String Group
 WindEngine.Resources.ResourceRef`1 :: property T Value
 WindEngine.Resources.ResourceRef`1 :: property WindEngine.Resources.ResourceId Id
+WindEngine.Resources.ResourceRef`1 :: property WindEngine.Resources.ResourceId LogicalId
 WindEngine.Resources.ResourceRef`1 sealed class<T ReferenceTypeConstraint> : System.Object
 WindEngine.Resources.ResourceResidency :: System.Boolean get_IsLoaded()
+WindEngine.Resources.ResourceResidency :: System.Boolean get_IsShared()
+WindEngine.Resources.ResourceResidency :: System.Boolean get_IsTextureResident()
 WindEngine.Resources.ResourceResidency :: System.Int32 get_LeaseCount()
+WindEngine.Resources.ResourceResidency :: System.Int32 get_PreloadLeaseCount()
 WindEngine.Resources.ResourceResidency :: System.Int32 get_TextureHeight()
 WindEngine.Resources.ResourceResidency :: System.Int32 get_TextureWidth()
 WindEngine.Resources.ResourceResidency :: System.Int64 get_LastLoadOrder()
+WindEngine.Resources.ResourceResidency :: System.Int64 get_ResidentTextureBytes()
+WindEngine.Resources.ResourceResidency :: System.Int64 get_RetainedPayloadBytes()
+WindEngine.Resources.ResourceResidency :: System.String get_Bundle()
+WindEngine.Resources.ResourceResidency :: System.String get_Group()
 WindEngine.Resources.ResourceResidency :: System.String get_Type()
 WindEngine.Resources.ResourceResidency :: System.Void .ctor(WindEngine.Resources.ResourceId Id, System.String Type, System.Int32 LeaseCount, System.Int64 LastLoadOrder, System.Boolean IsLoaded, System.Int32 TextureWidth, System.Int32 TextureHeight)
 WindEngine.Resources.ResourceResidency :: System.Void Deconstruct(out WindEngine.Resources.ResourceId& Id, out System.String& Type, out System.Int32& LeaseCount, out System.Int64& LastLoadOrder, out System.Boolean& IsLoaded, out System.Int32& TextureWidth, out System.Int32& TextureHeight)
@@ -9336,13 +9492,22 @@ WindEngine.Resources.ResourceResidency :: System.Void modreq(System.Runtime.Comp
 WindEngine.Resources.ResourceResidency :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TextureWidth(System.Int32 value)
 WindEngine.Resources.ResourceResidency :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
 WindEngine.Resources.ResourceResidency :: WindEngine.Resources.ResourceId get_Id()
+WindEngine.Resources.ResourceResidency :: WindEngine.Resources.ResourceLoadStatistics get_Statistics()
 WindEngine.Resources.ResourceResidency :: property System.Boolean IsLoaded
+WindEngine.Resources.ResourceResidency :: property System.Boolean IsShared
+WindEngine.Resources.ResourceResidency :: property System.Boolean IsTextureResident
 WindEngine.Resources.ResourceResidency :: property System.Int32 LeaseCount
+WindEngine.Resources.ResourceResidency :: property System.Int32 PreloadLeaseCount
 WindEngine.Resources.ResourceResidency :: property System.Int32 TextureHeight
 WindEngine.Resources.ResourceResidency :: property System.Int32 TextureWidth
 WindEngine.Resources.ResourceResidency :: property System.Int64 LastLoadOrder
+WindEngine.Resources.ResourceResidency :: property System.Int64 ResidentTextureBytes
+WindEngine.Resources.ResourceResidency :: property System.Int64 RetainedPayloadBytes
+WindEngine.Resources.ResourceResidency :: property System.String Bundle
+WindEngine.Resources.ResourceResidency :: property System.String Group
 WindEngine.Resources.ResourceResidency :: property System.String Type
 WindEngine.Resources.ResourceResidency :: property WindEngine.Resources.ResourceId Id
+WindEngine.Resources.ResourceResidency :: property WindEngine.Resources.ResourceLoadStatistics Statistics
 WindEngine.Resources.ResourceResidency :: static System.Boolean op_Equality(WindEngine.Resources.ResourceResidency left, WindEngine.Resources.ResourceResidency right)
 WindEngine.Resources.ResourceResidency :: static System.Boolean op_Inequality(WindEngine.Resources.ResourceResidency left, WindEngine.Resources.ResourceResidency right)
 WindEngine.Resources.ResourceResidency :: virtual System.Boolean Equals(System.Object obj)
@@ -9354,10 +9519,46 @@ WindEngine.Resources.ResourceScope :: System.Collections.Generic.IList`1<System.
 WindEngine.Resources.ResourceScope :: System.Void .ctor(System.String[] packages [ParamArray])
 WindEngine.Resources.ResourceScope :: property System.Collections.Generic.IList`1<System.String> Packages
 WindEngine.Resources.ResourceScope sealed class : System.Object
+WindEngine.Resources.ResourceSelection :: System.Collections.Generic.IList`1<System.String> get_Cultures()
+WindEngine.Resources.ResourceSelection :: System.Single get_Scale()
+WindEngine.Resources.ResourceSelection :: System.String get_Quality()
+WindEngine.Resources.ResourceSelection :: System.Void .ctor(optional System.String culture = null, optional System.Single scale = 1, optional System.String quality = null, optional WindEngine.LocalizationFallback fallback = null)
+WindEngine.Resources.ResourceSelection :: property System.Collections.Generic.IList`1<System.String> Cultures
+WindEngine.Resources.ResourceSelection :: property System.Single Scale
+WindEngine.Resources.ResourceSelection :: property System.String Quality
+WindEngine.Resources.ResourceSelection sealed class : System.Object
+WindEngine.Resources.ResourceVariant :: System.Single get_Scale()
+WindEngine.Resources.ResourceVariant :: System.String get_Id()
+WindEngine.Resources.ResourceVariant :: System.String get_Locale()
+WindEngine.Resources.ResourceVariant :: System.String get_Quality()
+WindEngine.Resources.ResourceVariant :: System.Void .ctor(System.String Id, optional System.String Locale = null, optional System.Single Scale = 1, optional System.String Quality = null)
+WindEngine.Resources.ResourceVariant :: System.Void AddTo(System.Collections.Generic.IDictionary`2<System.String,System.String> properties)
+WindEngine.Resources.ResourceVariant :: System.Void Deconstruct(out System.String& Id, out System.String& Locale, out System.Single& Scale, out System.String& Quality)
+WindEngine.Resources.ResourceVariant :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.Resources.ResourceVariant :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Locale(System.String value)
+WindEngine.Resources.ResourceVariant :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Quality(System.String value)
+WindEngine.Resources.ResourceVariant :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Scale(System.Single value)
+WindEngine.Resources.ResourceVariant :: WindEngine.Resources.ResourceVariant <Clone>$()
+WindEngine.Resources.ResourceVariant :: property System.Single Scale
+WindEngine.Resources.ResourceVariant :: property System.String Id
+WindEngine.Resources.ResourceVariant :: property System.String Locale
+WindEngine.Resources.ResourceVariant :: property System.String Quality
+WindEngine.Resources.ResourceVariant :: static System.Boolean op_Equality(WindEngine.Resources.ResourceVariant left, WindEngine.Resources.ResourceVariant right)
+WindEngine.Resources.ResourceVariant :: static System.Boolean op_Inequality(WindEngine.Resources.ResourceVariant left, WindEngine.Resources.ResourceVariant right)
+WindEngine.Resources.ResourceVariant :: static System.Collections.Generic.IEnumerable`1<WindEngine.Resources.ResourceVariant> Read(System.Collections.Generic.IDictionary`2<System.String,System.String> properties)
+WindEngine.Resources.ResourceVariant :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Resources.ResourceVariant :: virtual System.Int32 GetHashCode()
+WindEngine.Resources.ResourceVariant :: virtual System.String ToString()
+WindEngine.Resources.ResourceVariant :: virtual newslot final System.Boolean Equals(WindEngine.Resources.ResourceVariant other)
+WindEngine.Resources.ResourceVariant sealed class : System.IEquatable`1<WindEngine.Resources.ResourceVariant>, System.Object
 WindEngine.Resources.ResourceView :: System.Boolean TryGet<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id, out WindEngine.Resources.ResourceRef`1<T>& reference)
+WindEngine.Resources.ResourceView :: WindEngine.Resources.Loading.ResourcePreparationStatus CapturePreparation()
+WindEngine.Resources.ResourceView :: WindEngine.Resources.ResourceDiagnosticsLevel get_DiagnosticsLevel()
 WindEngine.Resources.ResourceView :: WindEngine.Resources.ResourceId Resolve(WindEngine.Resources.ResourceId id)
+WindEngine.Resources.ResourceView :: WindEngine.Resources.ResourceLeaseInfo[] CaptureLeases()
 WindEngine.Resources.ResourceView :: WindEngine.Resources.ResourceRef`1<T> GetExact<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceView :: WindEngine.Resources.ResourceResidency[] CaptureResidency(System.String package)
+WindEngine.Resources.ResourceView :: property WindEngine.Resources.ResourceDiagnosticsLevel DiagnosticsLevel
 WindEngine.Resources.ResourceView :: virtual newslot final System.Void Dispose()
 WindEngine.Resources.ResourceView :: virtual newslot final WindEngine.Resources.ResourceRef`1<T> Get<T ReferenceTypeConstraint>(WindEngine.Resources.ResourceId id)
 WindEngine.Resources.ResourceView sealed class : System.IDisposable, System.Object, WindEngine.Resources.IResourceLookup

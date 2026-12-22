@@ -50,7 +50,7 @@ internal sealed class AssetBundleGraph
                 if (package != null)
                 {
                     var imported = graphOf(package);
-                    foreach (string name in imported.Variants.Targets(id.Name).Prepend(id.Name))
+                    foreach (string name in new[] { id.Name }.Concat(imported.Variants.Targets(id.Name)))
                     {
                         if (!imported.Records.TryGetValue(name, out var record)) continue;
                         pending.Push((package, record.Bundle));

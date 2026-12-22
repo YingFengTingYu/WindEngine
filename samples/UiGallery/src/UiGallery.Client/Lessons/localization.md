@@ -19,6 +19,10 @@
 
 <!-- preview -->
 
+## 让图标跟随语言
+
+这个示例给 `Badge` 声明了两条 `variants` 规则。选择简体中文时，`zh-CN` 命中 `zh-Hans` 的心形图标。切到日语会换成蓝色图标，英语使用默认星形。界面只需保留 `assets.Badge.Bind()` 返回的句柄，每次切换后把句柄的 `Value` 赋给图片控件。完整配置见 [Gallery 清单](../../../assets/gallery.pack.json)。
+
 ## 区分两个层次的回退
 
 - **选哪种语言** 由偏好列表和可用语言决定。只提供英语时，未命中的日语偏好可以退到英语。`SetPreferredCulture` 若一个候选也未匹配，会返回 `false` 并保留原状态。

@@ -186,7 +186,7 @@
             "buildHost": "Samsung.Tizen.Sdk"
         },
         {
-            "id": "ps4",
+            "id": "ps4-homebrew",
             "framework": "net11.0-openorbis",
             "backends": [
                 "Gnm"

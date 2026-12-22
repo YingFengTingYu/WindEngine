@@ -25,7 +25,7 @@ public sealed record ResourceVariant(string Id, string? Locale = null, float Sca
         int index = 0;
         while (properties.ContainsKey(Prefix + index.ToString(CultureInfo.InvariantCulture))) index++;
         properties.Add(Prefix + index.ToString(CultureInfo.InvariantCulture),
-            string.Join("|", item.Locale, Scale.ToString("R", CultureInfo.InvariantCulture), Quality, Id));
+            string.Join("|", new[] { item.Locale, Scale.ToString("R", CultureInfo.InvariantCulture), Quality, Id }));
     }
 
     /// <summary>Enumerate the logical names declared on a physical asset or descriptor.</summary>
@@ -35,11 +35,16 @@ public sealed record ResourceVariant(string Id, string? Locale = null, float Sca
         foreach (var pair in properties)
         {
             if (!pair.Key.StartsWith(Prefix, StringComparison.Ordinal)) continue;
-            var parts = pair.Value.Split('|', 4);
-            if (parts.Length != 4 || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float scale))
+            string value = pair.Value;
+            int first = value.IndexOf('|');
+            int second = value.IndexOf('|', first + 1);
+            int third = value.IndexOf('|', second + 1);
+            if (first < 0 || second < 0 || third < 0 ||
+                !float.TryParse(value[(first + 1)..second], NumberStyles.Float, CultureInfo.InvariantCulture, out float scale))
                 throw new InvalidDataException("Invalid resource variant.");
-            yield return new ResourceVariant(parts[3], parts[0].Length == 0 ? null : parts[0], scale,
-                parts[2].Length == 0 ? null : parts[2]).Normalize();
+            string? locale = first == 0 ? null : value[..first];
+            string? quality = third == second + 1 ? null : value[(second + 1)..third];
+            yield return new ResourceVariant(value[(third + 1)..], locale, scale, quality).Normalize();
         }
     }
 }

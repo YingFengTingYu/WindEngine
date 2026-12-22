@@ -147,7 +147,7 @@ $project = @"
 </Project>
 "@
 Set-Content (Join-Path $consumer 'Consumer.csproj') $project -Encoding utf8NoBOM
-Set-Content (Join-Path $inputs 'bank.json') '{"events":{"UI.Click":{"play":{"sound":"Click"}}},"tracks":{"Menu":"Theme"}}' -Encoding utf8NoBOM
+Set-Content (Join-Path $inputs 'bank.json') '{"events":{"UI.Click":{"play":{"sound":"Click"}}},"parameters":{"Speed":0},"tracks":{"Menu":"Theme"}}' -Encoding utf8NoBOM
 Set-Content (Join-Path $inputs 'character.json') '{"skeleton":"Skeleton","atlas":"Atlas","images":{"page.png":"Page"}}' -Encoding utf8NoBOM
 Set-Content (Join-Path $inputs 'skeleton.json') '{"bones":[{"name":"root"}],"animations":{"idle":{}}}' -Encoding utf8NoBOM
 Set-Content (Join-Path $inputs 'turn.json') '{"skeleton":"Binary","format":"binary","atlas":"Atlas","images":{"page.png":"Page"}}' -Encoding utf8NoBOM
@@ -262,7 +262,9 @@ resources.MountAssetCatalog("demo", "demo.catalog");
 Demo.@namespace.@event generated = new(resources);
 using (var events = audio.LoadBank(generated.SoundBank))
 {
-    if (events.Post("UI.Click") == null) throw new InvalidOperationException("Missing compiled interactive sound.");
+    if (!events.SetParameter(Demo.@namespace.@event.SoundBankParameters.Speed, 1) ||
+        events.Post(Demo.@namespace.@event.SoundBankEvents.UI_Click) == null)
+        throw new InvalidOperationException("Missing compiled interactive audio IDs.");
     if (!events.PlayMusic("Menu") || events.CurrentTrack?.TrackerPosition == null)
         throw new InvalidOperationException("Missing interactive tracker track.");
 }

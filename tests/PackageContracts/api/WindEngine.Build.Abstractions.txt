@@ -98,6 +98,8 @@ WindEngine.Build.IResourceCompiler :: property System.String Type
 WindEngine.Build.IResourceCompiler abstract interface [NullableContext:0100010000]
 WindEngine.Build.IResourceCompilerRegistry :: abstract virtual newslot System.Void Register(WindEngine.Build.IResourceCompiler compiler)
 WindEngine.Build.IResourceCompilerRegistry abstract interface [NullableContext:0100010000]
+WindEngine.Build.IResourceSymbolProvider :: abstract virtual newslot System.Collections.Generic.IEnumerable`1<WindEngine.Build.ResourceSymbol> GetSymbols(WindEngine.Build.ResourceBuildInput input)
+WindEngine.Build.IResourceSymbolProvider abstract interface [NullableContext:0100010000]
 WindEngine.Build.ResourceBuildInput :: System.Collections.Generic.IReadOnlyDictionary`2<System.String,System.String> get_Properties()
 WindEngine.Build.ResourceBuildInput :: System.String get_Group()
 WindEngine.Build.ResourceBuildInput :: System.String get_Id()
@@ -120,3 +122,25 @@ WindEngine.Build.ResourceBuildInput :: virtual System.Int32 GetHashCode()
 WindEngine.Build.ResourceBuildInput :: virtual System.String ToString()
 WindEngine.Build.ResourceBuildInput :: virtual newslot final System.Boolean Equals(WindEngine.Build.ResourceBuildInput other) [NullableContext:0100020000]
 WindEngine.Build.ResourceBuildInput sealed class : System.IEquatable`1<WindEngine.Build.ResourceBuildInput>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Build.ResourceSymbol :: System.String get_CSharpType()
+WindEngine.Build.ResourceSymbol :: System.String get_Group()
+WindEngine.Build.ResourceSymbol :: System.String get_Name()
+WindEngine.Build.ResourceSymbol :: System.UInt32 get_Value()
+WindEngine.Build.ResourceSymbol :: System.Void .ctor(System.String Group, System.String Name, System.String CSharpType, System.UInt32 Value)
+WindEngine.Build.ResourceSymbol :: System.Void Deconstruct(out System.String& Group, out System.String& Name, out System.String& CSharpType, out System.UInt32& Value)
+WindEngine.Build.ResourceSymbol :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CSharpType(System.String value)
+WindEngine.Build.ResourceSymbol :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
+WindEngine.Build.ResourceSymbol :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Name(System.String value)
+WindEngine.Build.ResourceSymbol :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Value(System.UInt32 value)
+WindEngine.Build.ResourceSymbol :: WindEngine.Build.ResourceSymbol <Clone>$()
+WindEngine.Build.ResourceSymbol :: property System.String CSharpType
+WindEngine.Build.ResourceSymbol :: property System.String Group
+WindEngine.Build.ResourceSymbol :: property System.String Name
+WindEngine.Build.ResourceSymbol :: property System.UInt32 Value
+WindEngine.Build.ResourceSymbol :: static System.Boolean op_Equality(WindEngine.Build.ResourceSymbol left, WindEngine.Build.ResourceSymbol right) [NullableContext:0100020000]
+WindEngine.Build.ResourceSymbol :: static System.Boolean op_Inequality(WindEngine.Build.ResourceSymbol left, WindEngine.Build.ResourceSymbol right) [NullableContext:0100020000]
+WindEngine.Build.ResourceSymbol :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Build.ResourceSymbol :: virtual System.Int32 GetHashCode()
+WindEngine.Build.ResourceSymbol :: virtual System.String ToString()
+WindEngine.Build.ResourceSymbol :: virtual newslot final System.Boolean Equals(WindEngine.Build.ResourceSymbol other) [NullableContext:0100020000]
+WindEngine.Build.ResourceSymbol sealed class : System.IEquatable`1<WindEngine.Build.ResourceSymbol>, System.Object [Nullable:0100000000] [NullableContext:0100010000]

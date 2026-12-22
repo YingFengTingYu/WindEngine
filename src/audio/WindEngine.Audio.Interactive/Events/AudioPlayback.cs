@@ -58,9 +58,13 @@ public sealed class AudioPlayback : IDisposable
     public TimeSpan Position => instance.Rate == 0 ? default :
         TimeSpan.FromSeconds(Interlocked.Read(ref instance.Frames) / (double)instance.Rate);
     public bool SetParameter(string name, float value) =>
-        IsActive && owner!.SetInstanceParameter(instance, AudioEventPlayer.EventId(name), value);
+        SetParameter(new AudioParameterId(AudioEventPlayer.EventId(name)), value);
+    public bool SetParameter(AudioParameterId parameter, float value) =>
+        IsActive && owner!.SetInstanceParameter(instance, parameter.Value, value);
     public bool ResetParameter(string name) =>
-        IsActive && owner!.SetInstanceParameter(instance, AudioEventPlayer.EventId(name), null);
+        ResetParameter(new AudioParameterId(AudioEventPlayer.EventId(name)));
+    public bool ResetParameter(AudioParameterId parameter) =>
+        IsActive && owner!.SetInstanceParameter(instance, parameter.Value, null);
     public void Pause() => owner?.Pause(instance, true);
     public void Resume() => owner?.Pause(instance, false);
     public void SetVolume(float value)
@@ -92,11 +96,16 @@ public sealed class AudioObject : IDisposable
     private AudioEventPlayer Player => owner != null && owner.IsRegistered(Id, this)
         ? owner : throw new ObjectDisposedException(nameof(AudioObject));
     public AudioPlayback? Post(string name) => Player.Post(name, Id);
+    public AudioPlayback? Post(AudioEventId id) => Player.Post(id, Id);
     public void SetSwitch(string group, string value) => Player.SetSwitch(group, value, Id);
     public bool SetParameter(string name, float value, TimeSpan transition = default) =>
-        Player.ChangeParameter(name, value, transition, Id, false);
+        SetParameter(new AudioParameterId(AudioEventPlayer.EventId(name)), value, transition);
+    public bool SetParameter(AudioParameterId parameter, float value, TimeSpan transition = default) =>
+        Player.ChangeParameter(parameter.Value, value, transition, Id, false);
     public bool ResetParameter(string name, TimeSpan transition = default) =>
-        Player.ChangeParameter(name, 0, transition, Id, true);
+        ResetParameter(new AudioParameterId(AudioEventPlayer.EventId(name)), transition);
+    public bool ResetParameter(AudioParameterId parameter, TimeSpan transition = default) =>
+        Player.ChangeParameter(parameter.Value, 0, transition, Id, true);
     public bool Trigger(string name) => Player.Trigger(name, Id);
 
     /// <summary>Uses inverse distance by default. Supply a maximum distance for a linear falloff.</summary>

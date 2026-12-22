@@ -18,6 +18,16 @@ namespace WindEngine.Build
         CompiledResource Compile(ResourceBuildInput input);
     }
 
+    /// <summary>A named ID exposed under the resource's generated C# API.
+    /// CSharpType must be a qualified type with a public constructor accepting a uint.</summary>
+    public sealed record ResourceSymbol(string Group, string Name, string CSharpType, uint Value);
+
+    /// <summary>Optional build-time API for sub-resources. Called on cache hits as well as fresh builds.</summary>
+    public interface IResourceSymbolProvider
+    {
+        IEnumerable<ResourceSymbol> GetSymbols(ResourceBuildInput input);
+    }
+
     /// <summary>Identifies pre-authored atlas pages before image encoding, independent of manifest order.</summary>
     public interface IAtlasPageProvider
     {

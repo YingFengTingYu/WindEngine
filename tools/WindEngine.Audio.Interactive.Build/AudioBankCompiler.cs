@@ -29,12 +29,41 @@ internal sealed class AudioStreamCompiler : IResourceCompiler, IResourceBuildInp
 }
 
 /// <summary>Converts a named cue sheet or an already prepared version 1 event graph into a bank.</summary>
-public sealed partial class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
+public sealed partial class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs, IResourceSymbolProvider
 {
     public string Type => "wind.audioBank";
     public int FormatVersion => 1;
     public string CSharpType => "global::WindEngine.Audio.Interactive.AudioBank";
     public IEnumerable<string> GetAdditionalInputs(ResourceBuildInput input) => [];
+
+    public IEnumerable<ResourceSymbol> GetSymbols(ResourceBuildInput input)
+    {
+        const string prefix = "global::WindEngine.Audio.Interactive.";
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(input.SourceFile));
+        var root = doc.RootElement;
+        bool compact = root.TryGetProperty("nodes", out _);
+        if (root.TryGetProperty(compact ? "names" : "events", out var events))
+            foreach (var item in events.EnumerateObject())
+                yield return new("Events", Identifier(item.Name), prefix + "AudioEventId",
+                    compact ? item.Value.GetUInt32() : AudioEventPlayer.EventId(item.Name));
+        if (!compact && root.TryGetProperty("parameters", out var parameters))
+            foreach (var parameter in parameters.EnumerateObject())
+                yield return new("Parameters", Identifier(parameter.Name), prefix + "AudioParameterId",
+                    AudioEventPlayer.EventId(parameter.Name));
+
+        static string Identifier(string name)
+        {
+            var result = new System.Text.StringBuilder();
+            if (name.Length == 0 || char.IsAsciiDigit(name[0])) result.Append('_');
+            foreach (char c in name)
+            {
+                if (char.IsAsciiLetterOrDigit(c) || c == '_') result.Append(c);
+                else if (c is '.' or ' ' or '-' or '/') result.Append('_');
+                else result.Append('_').Append(((int)c).ToString("X4"));
+            }
+            return result.ToString();
+        }
+    }
 
     public CompiledResource Compile(ResourceBuildInput input)
     {

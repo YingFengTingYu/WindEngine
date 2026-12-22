@@ -170,6 +170,9 @@ internal sealed class ResourceBuildCommand
                 ? new BuildMemory(textureFormat, maxTextureSize, jobs, buildMemoryMiB) : null;
             using var queue = new ResourceCompilerQueue(jobs, cache, bundle, compilation);
             List<(string, string)> generated = new();
+            bool generateApi = codePath != null ||
+                diagnostic && (root.TryGetProperty("namespace", out _) || root.TryGetProperty("class", out _));
+            List<(string, ResourceSymbol)> symbols = new();
             foreach (JsonElement item in root.GetProperty("resources").EnumerateArray())
             {
                 string id = item.GetProperty("id").GetString();
@@ -188,6 +191,8 @@ internal sealed class ResourceBuildCommand
                 bool page = compiler is BundleImageCompiler && (atlasPages.Contains(id) || atlasPages.Contains(package + ":" + id));
                 queue.Compile(input, compiler, page, VariantInput.Read(item));
                 if (generateCode) generated.Add((id, compiler.CSharpType));
+                if (generateApi && generateCode && compiler is IResourceSymbolProvider provider)
+                    foreach (var symbol in provider.GetSymbols(input)) symbols.Add((id, symbol));
             }
 
             if (root.TryGetProperty("localizationSources", out var localizationSources))
@@ -228,10 +233,8 @@ internal sealed class ResourceBuildCommand
             if (reportPath != null && cache.IsInput(reportPath))
                 throw new ArgumentException("The report path cannot overwrite a build input.");
             string profile = ProfileBuilder.Create(root, bundle)?.ToJson();
-            bool generateApi = codePath != null ||
-                diagnostic && (root.TryGetProperty("namespace", out _) || root.TryGetProperty("class", out _));
-            string code = generateApi ? ResourceCodeGenerator.Generate(package, root.GetProperty("namespace").GetString(),
-                root.GetProperty("class").GetString(), generated, profile,
+            string code = generateApi ? ResourceCodeGenerator.GenerateWithSymbols(package, root.GetProperty("namespace").GetString(),
+                root.GetProperty("class").GetString(), generated, symbols, profile,
                 root.TryGetProperty("internalAccess", out var access) && access.GetBoolean()) : null;
             var memory = needsReport || textureBudgetMiB != null || root.TryGetProperty("textureBudget", out _)
                 ? TextureMemoryReport.Analyze(root, bundle, textureBudgetMiB) : null;

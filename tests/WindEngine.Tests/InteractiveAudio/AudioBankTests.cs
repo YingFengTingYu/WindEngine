@@ -53,6 +53,32 @@ internal static class AudioBankTests
     {
         var built = Compile(Definition);
         Check(built.Dependencies.SequenceEqual(["Theme", "Tone"]), "Missing or duplicated resource dependency.");
+        string file = Path.GetTempFileName();
+        try
+        {
+            var compiler = new AudioBankCompiler();
+            string Generate(string json)
+            {
+                File.WriteAllText(file, json);
+                var input = new ResourceBuildInput("Bank", "audio", file, new Dictionary<string, string>());
+                var symbols = compiler.GetSymbols(input).Select(s => ("Bank", s)).ToList();
+                return ResourceCodeGenerator.GenerateWithSymbols("demo", "Demo", "Content",
+                    [("Bank", compiler.CSharpType)], symbols, null, false);
+            }
+            string code = Generate(Definition);
+            Check(code.Contains("@BankEvents") && code.Contains("AudioEventId(" + AudioEventPlayer.EventId("Foot") + "u)")
+                && code.Contains("@BankParameters") && code.Contains("AudioParameterId(" + AudioEventPlayer.EventId("Speed") + "u)"),
+                "Named audio IDs were not emitted.");
+            Check(Generate("""{"nodes":{},"names":{"UI.Click":21}}""").Contains("@UI_Click = new global::WindEngine.Audio.Interactive.AudioEventId(21u)"),
+                "Generated aliases must retain their numeric IDs.");
+            try
+            {
+                Generate("""{"events":{"UI.Click":{},"UI_Click":{}}}""");
+                throw new Exception("Ambiguous generated ID accepted.");
+            }
+            catch (InvalidDataException) { }
+        }
+        finally { File.Delete(file); }
         foreach (var invalid in new[]
         {
             """{"events":{"A":{"actions":[{"kind":"event","target":"A"}]}}}""",
@@ -309,13 +335,14 @@ internal static class AudioBankTests
         Check(preload.IsCompleted, "Named music layer preload stalled.");
         preload.GetAwaiter().GetResult();
         Check(p.CaptureDiagnostics().CachedPcmBytes > 0, "Named layer was not preloaded by asset ID.");
-        using var score = p.Post("Battle");
+        var intensity = new AudioParameterId(AudioEventPlayer.EventId("Intensity"));
+        using var score = p.Post(new AudioEventId(AudioEventPlayer.EventId("Battle")));
         Level(.5);
         p.SetParameter("Intensity", 2);
         Level(.25);
-        score.SetParameter("Intensity", 0);
+        score.SetParameter(intensity, 0);
         Level(.5);
-        score.ResetParameter("Intensity");
+        score.ResetParameter(intensity);
         Level(.25);
         p.SetState("Scene","Rush");
         Check(p.CaptureDiagnostics().Music.Single().TransitionFrame == 2205, "Missing transition diagnostics.");

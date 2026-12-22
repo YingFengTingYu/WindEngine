@@ -1189,6 +1189,7 @@ WindEngine.Audio.SoundResourceLoader :: virtual newslot final System.String get_
 WindEngine.Audio.SoundResourceLoader :: virtual newslot final WindEngine.Audio.Playback.SoundClip Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
 WindEngine.Audio.SoundResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Audio.Playback.SoundClip> [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Diagnostics.DiagnosticsPage :: System.Int32 value__
+WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Audio = 6
 WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Delivery = 4
 WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Hidden = 0
 WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Leases = 5

@@ -3,6 +3,9 @@ using WindEngine.Audio.Playback;
 
 namespace WindEngine.Audio.Interactive;
 
+public readonly record struct AudioEventId(uint Value);
+public readonly record struct AudioParameterId(uint Value);
+
 public sealed partial class AudioEventPlayer
 {
     private static readonly AudioEventPolicy defaultPolicy = new();
@@ -49,17 +52,20 @@ public sealed partial class AudioEventPlayer
         SetSwitch(EventId(group), EventId(value), gameObjectId);
 
     public bool SetParameter(string name, float value, TimeSpan transition = default) =>
-        ChangeParameter(name, value, transition, null, false);
+        SetParameter(new AudioParameterId(EventId(name)), value, transition);
+    public bool SetParameter(AudioParameterId parameter, float value, TimeSpan transition = default) =>
+        ChangeParameter(parameter.Value, value, transition, null, false);
     public bool ResetParameter(string name, TimeSpan transition = default) =>
-        ChangeParameter(name, 0, transition, null, true);
+        ResetParameter(new AudioParameterId(EventId(name)), transition);
+    public bool ResetParameter(AudioParameterId parameter, TimeSpan transition = default) =>
+        ChangeParameter(parameter.Value, 0, transition, null, true);
 
-    internal bool ChangeParameter(string name, float value, TimeSpan duration, ulong? target, bool reset)
+    internal bool ChangeParameter(uint id, float value, TimeSpan duration, ulong? target, bool reset)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
         if (!float.IsFinite(value)) throw new ArgumentOutOfRangeException(nameof(value));
         if (duration < TimeSpan.Zero || duration.TotalMilliseconds > uint.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(duration));
-        uint id = EventId(name);
         if (!knownParameters.Contains(id)) return false;
         return ExecuteParameterAction(new()
         {
@@ -69,6 +75,7 @@ public sealed partial class AudioEventPlayer
     }
 
     public AudioPlayback? Post(string name, ulong gameObjectId = BasicGameObjectId) => Post(ResolveEvent(name), gameObjectId);
+    public AudioPlayback? Post(AudioEventId id, ulong gameObjectId = BasicGameObjectId) => Post(id.Value, gameObjectId);
 
     public AudioPlayback? Post(uint eventId, ulong gameObjectId = BasicGameObjectId)
     {

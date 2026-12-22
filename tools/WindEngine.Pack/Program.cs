@@ -33,6 +33,11 @@ namespace WindEngine.Build
     public static class ResourceCodeGenerator
     {
         public static string Generate(string package, string namespaceName, string className, IReadOnlyList<(string Id, string CSharpType)> resources, string profile = null, bool internalAccess = false)
+            => GenerateWithSymbols(package, namespaceName, className, resources, [], profile, internalAccess);
+
+        internal static string GenerateWithSymbols(string package, string namespaceName, string className,
+            IReadOnlyList<(string Id, string CSharpType)> resources, IReadOnlyList<(string Id, ResourceSymbol Symbol)> symbols,
+            string profile, bool internalAccess)
         {
             if (!namespaceName.Split('.').All(Identifier) || !Identifier(className))
             {
@@ -55,12 +60,29 @@ namespace WindEngine.Build
                     throw new InvalidDataException("A resource property cannot have the generated class name.");
                 }
 
-                if (!Regex.IsMatch(type, @"^global::[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)+$", RegexOptions.CultureInvariant))
+                if (!QualifiedType(type))
                 {
                     throw new InvalidDataException($"Compiler returned an invalid qualified C# type: {type}");
                 }
 
                 result.Append($"        public global::WindEngine.Resources.ResourceRef<{type}> @{id} {{ get; }}\n");
+            }
+
+            var occupied = resources.Select(r => r.Id).Append(className).ToHashSet(StringComparer.Ordinal);
+            foreach (var group in symbols.GroupBy(s => (s.Id, s.Symbol.Group)))
+            {
+                string container = group.Key.Id + group.Key.Group;
+                if (!Identifier(group.Key.Group) || !occupied.Add(container))
+                    throw new InvalidDataException($"Invalid or conflicting symbol group '{container}'.");
+                result.Append($"\n        public static class @{container}\n        {{\n");
+                var members = new HashSet<string>(StringComparer.Ordinal) { container };
+                foreach (var (_, symbol) in group.OrderBy(s => s.Symbol.Name, StringComparer.Ordinal))
+                {
+                    if (!Identifier(symbol.Name) || !QualifiedType(symbol.CSharpType) || !members.Add(symbol.Name))
+                        throw new InvalidDataException($"Invalid or conflicting symbol '{container}.{symbol.Name}'.");
+                    result.Append($"            public static readonly {symbol.CSharpType} @{symbol.Name} = new {symbol.CSharpType}({symbol.Value}u);\n");
+                }
+                result.Append("        }\n");
             }
 
             result.Append($"\n        public @{className}(global::WindEngine.Resources.IResourceLookup resources)\n        {{\n");
@@ -75,7 +97,9 @@ namespace WindEngine.Build
             return result.Append("}\n").ToString();
         }
 
-        private static bool Identifier(string text) => Regex.IsMatch(text, "^[A-Za-z_][A-Za-z_0-9]*$", RegexOptions.CultureInvariant);
+        private static bool QualifiedType(string type) =>
+            Regex.IsMatch(type, @"^global::[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)+\z", RegexOptions.CultureInvariant);
+        private static bool Identifier(string text) => Regex.IsMatch(text, @"^[A-Za-z_][A-Za-z_0-9]*\z", RegexOptions.CultureInvariant);
     }
 
     internal static class Program

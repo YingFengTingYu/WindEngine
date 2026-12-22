@@ -88,7 +88,7 @@ namespace WindEngine.ResourcePacks
         private readonly PackOptions options;
         private readonly ResourceBindings bindings;
         private List<IDisposable> sessions = [];
-        private Dictionary<ResourceId, List<ResourceId>> chains = [];
+        private List<ResourceOverride> chains = [];
         private bool initialized, applying, disposed;
 
         public ResourcePackManager(ResourceManager resources, GameProfile trustedProfile, PackOptions options)
@@ -102,7 +102,8 @@ namespace WindEngine.ResourcePacks
         public ResourceView? Current => bindings.Current;
         public ResourceHandle<T> Bind<T>(ResourceId id) where T : class => bindings.Bind<T>(id);
         public IReadOnlyList<ResourceId> GetOverrideChain(ResourceId id) =>
-            chains.TryGetValue(id, out var chain) ? chain.AsReadOnly() : [id];
+            chains.Where(r => r.Target == id && (r.Variant == null || r.Variant == resources.Describe(id).Selected?.Variant))
+                .Select(r => r.Source).Append(id).ToArray();
 
         public Task<PackSelection> PrepareAsync(IEnumerable<string> paths, CancellationToken cancellation = default)
         {
@@ -256,7 +257,7 @@ namespace WindEngine.ResourcePacks
             applying = true;
             ResourceView next = null;
             var pending = new List<IDisposable>();
-            var newChains = new Dictionary<ResourceId, List<ResourceId>>();
+            var newChains = new List<ResourceOverride>();
             var permitted = new Dictionary<ResourceId, HashSet<ResourceId>>();
             var names = new HashSet<string>(StringComparer.Ordinal);
             try
@@ -280,7 +281,7 @@ namespace WindEngine.ResourcePacks
                         permitted.Add(descriptor.Id, new(descriptor.Dependencies.Select(d => ResourceId.Resolve(id, d))));
                     }
 
-                    foreach (var item in pack.Manifest.AllAssets)
+                    foreach (var item in pack.Manifest.AllAssets.OrderBy(item => item.Variant == null))
                     {
                         if (item.Target == null)
                         {
@@ -294,22 +295,14 @@ namespace WindEngine.ResourcePacks
                             throw new InvalidDataException($"Base resource mismatch: {target}");
                         }
 
-                        if (!newChains.TryGetValue(target, out var chain))
-                        {
-                            newChains.Add(target, chain = []);
-                        }
-
-                        chain.Add(new ResourceId(id, item.Id));
+                        newChains.Add(new(target, new ResourceId(id, item.Id), item.Variant?.Normalize()));
                     }
-                }
-                foreach (var pair in newChains)
-                {
-                    pair.Value.Add(pair.Key);
                 }
 
                 next = resources.CreateView(selection.Packs.Where(p => p.Assets != null).Select(p => p.Assets),
-                                newChains.ToDictionary(x => x.Key, x => x.Value[0]), new Storage(selection),
-                                (owner, child) => !names.Contains(owner.Package) || permitted[owner].Contains(child));
+                    lifetime: new Storage(selection),
+                    allowDependency: (owner, child) => !names.Contains(owner.Package) || permitted[owner].Contains(child),
+                    replacements: newChains);
                 selection.Consumed = true;
                 foreach (var pack in selection.Packs)
                 {

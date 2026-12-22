@@ -9,7 +9,15 @@ public sealed class ResourceRef<T>
     internal ResourceManager Manager { get; }
     private readonly ResourceEntry anchor;
     private readonly ResourceId? logical;
-    internal ResourceEntry Entry => logical is { } name && anchor.Mounted ? Manager.ResolveEntry(name) : anchor;
+    internal ResourceEntry Entry
+    {
+        get
+        {
+            if (logical == null) return anchor;
+            if (!anchor.Mounted || !Manager.IsMounted(anchor)) return anchor;
+            return Manager.ResolveEntry(logical.Value);
+        }
+    }
 
     internal ResourceRef(ResourceManager manager, ResourceEntry entry, ResourceId? logical = null)
     {
@@ -18,10 +26,9 @@ public sealed class ResourceRef<T>
         this.logical = logical;
     }
 
-    public ResourceId LogicalId => logical ?? anchor.Descriptor.Id;
     /// <summary>Keep a live lease that follows the resource selection.</summary>
-    public ResourceHandle<T> Bind() => new(null, LogicalId, Load(), Manager, exact: logical == null);
-    public ResourceId Id => Entry.Descriptor.Id;
+    public ResourceHandle<T> Bind() => new(null, Id, Load(), Manager, logical == null ? anchor.Descriptor.Selected?.Variant : null);
+    public ResourceId Id => logical ?? anchor.Descriptor.Id;
     public string Group => Entry.Descriptor.Group;
     public string Bundle => Entry.Descriptor.Bundle;
     /// <summary>Borrowed until the last lease is released. Retain a lease when storing the asset.</summary>
@@ -31,7 +38,7 @@ public sealed class ResourceRef<T>
     public ResourceResidency CaptureResidency()
     {
         Manager.CheckThread();
-        if (!Entry.Mounted) throw new InvalidOperationException($"Package unmounted: {Id}");
+        if (!Entry.Mounted || !Manager.IsMounted(Entry)) throw new InvalidOperationException($"Package unmounted: {Id}");
         return ResourceResidency.Capture(Entry);
     }
 

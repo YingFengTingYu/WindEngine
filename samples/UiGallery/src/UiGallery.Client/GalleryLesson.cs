@@ -308,7 +308,7 @@ internal sealed record GalleryLesson(string Document, bool HasPreview, string Se
             "切换最近邻与线性采样，拖动滑块比较同一块像素的边缘。");
         yield return Lesson("localization", "资源与语言", "语言表与回退", "切换资源语言表，观察地区文字和回退。",
             "切换中文、英文或日文，再查看没有翻译的键。", new GallerySnippet("SetCulture", """
-            Localization.SetCulture("ja", assets.Japanese.Id, assets.English.Id);
+            Localization.SetCulture("ja", assets.Messages.Id);
             title.Text = Localization.Translate("TITLE");
             """));
         yield return Lesson("input", "输入", "键盘、指针与手柄", "比较 LogicalPosition 与像素坐标，查看 HandledByUI、输入重置和手柄状态。",

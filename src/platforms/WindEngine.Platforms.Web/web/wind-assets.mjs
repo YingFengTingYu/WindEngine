@@ -1,7 +1,8 @@
 // Both loaders use the same binary records to locate payloads and select derived textures.
 export function readCatalog(bytes) {
     const utf8 = new TextDecoder('utf-8', {fatal:true});
-    if (utf8.decode(bytes.subarray(0, 8)) !== 'WindCat4') throw new Error('Unsupported binary asset catalog version.');
+    const signature = utf8.decode(bytes.subarray(0, 8));
+    if (signature !== 'WindCat4' && signature !== 'WindCat5') throw new Error('Unsupported binary asset catalog version.');
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const strings = [];
     let offset = 8;
@@ -32,10 +33,9 @@ export function readCatalog(bytes) {
         const length = Number(view.getBigInt64(take(8), true));
         return {name, hash, length, dependencies:names()};
     }, 48);
-    const resources = array(() => ({id:string(), bundle:string(), dependencies:names()}), 12);
     const flag = () => { const n = bytes[take(1)]; if (n > 1) throw new Error('Invalid catalog flag'); return n; };
-    for (const r of resources) {
-        string(); const type = string(); int(); r.owner = string();
+    function details(r, type) {
+        r.owner = string();
         r.blob = bytes.subarray(take(32), offset);
         array(() => {
             const name = string(); string();
@@ -49,6 +49,25 @@ export function readCatalog(bytes) {
             }, 24);
         }
         if (flag()) { take(16); flag(); }
+    }
+    let resources;
+    if (signature === 'WindCat4') {
+        resources = array(() => ({id:string(), bundle:string(), dependencies:names()}), 12);
+        for (const r of resources) {
+            string(); const type = string(); int(); details(r, type);
+        }
+    } else {
+        resources = array(() => {
+            const id = string(), group = string(), type = string(), version = int();
+            const variants = array(() => {
+                const locale = string(), scale = view.getFloat32(take(4), true), quality = string();
+                const source = {id, locale, scale, quality, bundle:string(), dependencies:names()};
+                details(source, type);
+                return source;
+            }, 62);
+            if (!variants.length) throw new Error('Missing asset source ' + id);
+            return {id, group, type, version, variants};
+        }, 72);
     }
     if (offset !== bytes.length) throw new Error('Unexpected catalog data');
     return {version, package:pkg, startup, bundles, resources};
@@ -228,7 +247,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
             visited.add(bundle);
             physical.add(files.get('wind-assets/' + bundle.hash + '.bundle'));
             for (const dep of bundle.dependencies) pending.push(bundle.siblings.get(dep));
-            for (const id of bundle.imports) pending.push(addresses.get(id));
+            for (const id of bundle.imports) pending.push(...(addresses.get(id) ?? [undefined]));
         }
         const ready = [];
         for (const file of physical) {
@@ -297,17 +316,21 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
                 else if (files.get(address).length !== bundle.length) throw new Error('Conflicting bundle lengths');
             }
             catalogs.set(path, bundles);
-            for (const resource of catalog.resources) {
-                const address = catalog.package + ':' + resource.id, bundle = bundles.get(resource.bundle);
-                if (!bundle || addresses.has(address)) throw new Error('Invalid asset address ' + address);
-                const owner = bundles.get(resource.owner);
-                if (!owner) throw new Error('Unknown physical bundle');
-                files.get('wind-assets/' + owner.hash + '.bundle').resources.push(resource);
-                addresses.set(address, bundle);
-                for (const dependency of resource.dependencies) {
-                    const split = dependency.indexOf(':');
-                    if (split >= 0 && dependency.slice(0, split) !== catalog.package) bundle.imports.add(dependency);
+            for (const record of catalog.resources) {
+                const address = catalog.package + ':' + record.id;
+                if (addresses.has(address)) throw new Error('Duplicate asset address ' + address);
+                const locations = new Set();
+                for (const resource of record.variants ?? [record]) {
+                    const bundle = bundles.get(resource.bundle), owner = bundles.get(resource.owner);
+                    if (!bundle || !owner) throw new Error('Invalid asset bundle for ' + address);
+                    files.get('wind-assets/' + owner.hash + '.bundle').resources.push(resource);
+                    locations.add(bundle);
+                    for (const dependency of resource.dependencies) {
+                        const split = dependency.indexOf(':');
+                        if (split >= 0 && dependency.slice(0, split) !== catalog.package) bundle.imports.add(dependency);
+                    }
                 }
+                addresses.set(address, locations);
             }
             for (const key of catalog.startup) startup.push([path, key]);
         }

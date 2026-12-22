@@ -141,8 +141,16 @@ namespace WindEngine
             {
                 resources.Select(selection, () =>
                 {
+                    // Explicit tables have priority over per-key fallback to a neutral file.
                     foreach (ResourceId id in tableIds)
                         next.Add(resources.Get<LocalizationTable>(id).Load());
+                    foreach (ResourceId id in tableIds)
+                    {
+                        var descriptor = resources.Describe(id);
+                        if (descriptor.Selected?.Variant.Locale != null &&
+                            descriptor.Variants.Any(file => file.Variant == ResourceVariant.Default))
+                            next.Add(resources.GetExact<LocalizationTable>(id).Load());
+                    }
                 }, () =>
                 {
                     var old = tables;

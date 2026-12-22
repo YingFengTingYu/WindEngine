@@ -14,7 +14,13 @@ internal sealed record ResourceReport(string Package, string[] Profiles, string 
         string Cache, string[] Applied, string RequestedFormat, int? MaxSize, string Encoding,
         int? Width, int? Height, int? LogicalWidth, int? LogicalHeight, int? MipCount,
         long? TextureBytes, long? Rgba8Bytes, int? StoredBytes, IReadOnlyList<string> Dependencies,
-        string Blob, string BlobBundle, string MetadataHash);
+        string Blob, string BlobBundle, string MetadataHash)
+    {
+        public SourceInfo[] Variants { get; init; }
+    }
+
+    internal sealed record SourceInfo(string Locale, float Scale, string Quality, string Bundle, string BlobBundle,
+        string Blob, int? StoredBytes, IReadOnlyList<string> Dependencies, long? TextureBytes);
 
     internal static Entry DescribeRecord(AssetRecord record, string prefix = "", string source = null, string cache = null,
         string[] applied = null, string requestedFormat = null, int? maxSize = null)
@@ -30,12 +36,19 @@ internal sealed record ResourceReport(string Package, string[] Profiles, string 
         }
         // Ignore storage offsets. Repacking an unrelated resource may move a blob.
         string metadata = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
-            new { record.Version, record.Properties, record.Texture })));
+            new { record.Version, Sources = record.Variants.Select(v => new { v.Variant, v.Properties, v.Texture }) })));
         return new(prefix + record.Id, record.Type, record.Group, source, prefix + record.Bundle,
             cache, applied ?? [], requestedFormat, maxSize, record.Texture?.Encoding, mip?.Width, mip?.Height,
             Size("Width", mip?.Width), Size("Height", mip?.Height), record.Texture?.Mips.Count,
             size?.EstimatedBytes, size?.Rgba8Bytes, record.Location?.StoredLength, record.Dependencies,
-            record.Blob, prefix + record.BlobBundle, metadata);
+            record.Variants.Count == 1 ? record.Blob :
+                Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(record.Variants.Select(v => v.Blob)))),
+            prefix + record.BlobBundle, metadata)
+        {
+            Variants = record.Variants.Select(v => new SourceInfo(v.Variant.Locale, v.Variant.Scale, v.Variant.Quality,
+                prefix + v.Bundle, prefix + v.BlobBundle, v.Blob, v.Location?.StoredLength, v.Dependencies,
+                v.Texture == null ? null : TextureMemoryReport.Measure(v.Texture).EstimatedBytes)).ToArray()
+        };
     }
 
     internal static ResourceReport Read(string output, JsonElement root, ResourceBuildCache cache, string format, int limit,
@@ -43,22 +56,25 @@ internal sealed record ResourceReport(string Package, string[] Profiles, string 
     {
         using var input = File.OpenRead(output);
         var catalog = AssetMetadata.ReadCatalog(input);
-        var items = root.GetProperty("resources").EnumerateArray().ToDictionary(item => item.GetProperty("id").GetString());
+        var items = root.GetProperty("resources").EnumerateArray().DistinctBy(item => item.GetProperty("id").GetString()).ToDictionary(item => item.GetProperty("id").GetString());
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
         if (root.TryGetProperty("atlases", out var atlases))
             foreach (var atlas in atlases.EnumerateArray())
                 foreach (var sprite in atlas.GetProperty("images").EnumerateArray())
                 {
                     string id = sprite.GetProperty("id").GetString();
-                    items.Add(id, atlas);
+                    items.TryAdd(id, atlas);
                     sources[id] = sprite.GetProperty("source").GetString();
                 }
         foreach (var record in catalog.Resources)
         {
             if (!items.TryGetValue(record.Id, out var owner)) continue;
-            if (record.Type == "wind.tiled-image")
-                foreach (string page in record.Dependencies) items[page] = owner;
-            if (record.Properties?.GetValueOrDefault("atlas") is string atlasPage) items[atlasPage] = owner;
+            foreach (var source in record.Variants)
+            {
+                if (record.Type == "wind.tiled-image")
+                    foreach (string page in source.Dependencies) items[page] = owner;
+                if (source.Properties?.GetValueOrDefault("atlas") is string atlasPage) items[atlasPage] = owner;
+            }
         }
 
         Entry Describe(AssetRecord record)

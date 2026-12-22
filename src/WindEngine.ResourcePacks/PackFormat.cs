@@ -8,6 +8,9 @@ using WindEngine.Graphics.Imaging;
 
 namespace WindEngine.ResourcePacks
 {
+    public sealed record VariantLayout(ResourceVariant Variant, int? Width, int? Height,
+        int? Cols, int? Rows, int? OffsetX, int? OffsetY, ImageAnimationDefinition? AnimInfo);
+
     public sealed record PublicAsset(string Id, string Type, int Version = 1, int? Width = null, int? Height = null,
         string? Group = null, int? Cols = null, int? Rows = null, int? OffsetX = null, int? OffsetY = null)
     {
@@ -16,6 +19,19 @@ namespace WindEngine.ResourcePacks
         /// <summary>Trusted selection rules for this replacement target. Player packs can replace only exposed IDs.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public ResourceVariant[]? Variants { get; init; }
+
+        public VariantLayout[]? Layouts { get; init; }
+
+        public PublicAsset ForVariant(ResourceVariant? variant)
+        {
+            if (variant == null || Layouts == null) return this;
+            var match = Layouts.FirstOrDefault(item => item.Variant.Normalize() == variant.Normalize());
+            return match == null ? this : this with
+            {
+                Width = match.Width, Height = match.Height, Cols = match.Cols, Rows = match.Rows,
+                OffsetX = match.OffsetX, OffsetY = match.OffsetY, AnimInfo = match.AnimInfo
+            };
+        }
 
         internal ImageLayout Layout => new(Width, Height, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0, AnimInfo);
     }
@@ -48,6 +64,18 @@ namespace WindEngine.ResourcePacks
                 {
                     throw new InvalidDataException($"Invalid or duplicate public resource: {r?.Id}");
                 }
+                if (r.Variants != null) ResourceVariant.Validate(r.Variants);
+                if (r.Layouts != null)
+                {
+                    if (r.Type != "wind.image" || r.Variants == null)
+                        throw new InvalidDataException($"Unexpected variant layouts for {r.Id}.");
+                    ResourceVariant.Validate(r.Layouts.Select(l => l.Variant));
+                    foreach (var layout in r.Layouts)
+                    {
+                        if (!r.Variants.Contains(layout.Variant)) throw new InvalidDataException($"Unknown variant for {r.Id}.");
+                        r.ForVariant(layout.Variant).Layout.Validate(r.Id);
+                    }
+                }
                 if (r.Type == "wind.image") r.Layout.Validate(r.Id);
                 else if (r.AnimInfo != null) throw new InvalidDataException($"Only images accept animInfo: {r.Id}.");
             }
@@ -62,6 +90,8 @@ namespace WindEngine.ResourcePacks
     {
         public ImageAnimationDefinition? AnimInfo { get; init; }
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ResourceVariant? Variant { get; init; }
         public string? Format { get; init; }
         public int? MaxSize { get; init; }
         public bool? Mipmaps { get; init; }
@@ -99,7 +129,7 @@ namespace WindEngine.ResourcePacks
             var layout = new ImageLayout(LogicalWidth, LogicalHeight, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0, AnimInfo);
             if (Target != null)
             {
-                var original = exposed[Target].Layout;
+                var original = exposed[Target].ForVariant(Variant).Layout;
                 layout = new(LogicalWidth ?? original.LogicalWidth, LogicalHeight ?? original.LogicalHeight,
                     Cols ?? original.Cols, Rows ?? original.Rows, OffsetX ?? original.OffsetX, OffsetY ?? original.OffsetY, original.AnimInfo);
                 if (layout != original)
@@ -115,8 +145,11 @@ namespace WindEngine.ResourcePacks
         int? LogicalWidth = null, int? LogicalHeight = null, int? Cols = null, int? Rows = null,
         int? OffsetX = null, int? OffsetY = null, ImageAnimationDefinition? AnimInfo = null)
     {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ResourceVariant? Variant { get; init; }
+
         public PackAsset ToAsset(string group) => new(Id, "wind.image", Source, Target, group, 1,
-            LogicalWidth, LogicalHeight, Cols, Rows, OffsetX, OffsetY) { AnimInfo = AnimInfo };
+            LogicalWidth, LogicalHeight, Cols, Rows, OffsetX, OffsetY) { AnimInfo = AnimInfo, Variant = Variant };
 
         public static PackSprite FromAsset(PackAsset asset)
         {
@@ -125,7 +158,7 @@ namespace WindEngine.ResourcePacks
                 Path.GetExtension(asset.Source).Equals(".ktx2", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Only source images without individual texture settings can join an atlas: {asset.Id}.");
             return new(asset.Id, asset.Source, asset.Target, asset.LogicalWidth, asset.LogicalHeight, asset.Cols,
-                asset.Rows, asset.OffsetX, asset.OffsetY, asset.AnimInfo);
+                asset.Rows, asset.OffsetX, asset.OffsetY, asset.AnimInfo) { Variant = asset.Variant };
         }
     }
 
@@ -198,7 +231,7 @@ namespace WindEngine.ResourcePacks
 
             var exposed = profile.Resources.ToDictionary(item => item.Id, StringComparer.Ordinal);
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            var targets = new HashSet<string>(StringComparer.Ordinal);
+            var targets = new HashSet<(string, ResourceVariant?)>();
             foreach (var atlas in Atlases)
             {
                 if (atlas == null || string.IsNullOrWhiteSpace(atlas.Id) || string.IsNullOrWhiteSpace(atlas.Group) ||
@@ -229,13 +262,14 @@ namespace WindEngine.ResourcePacks
                 item.ValidateSettings(profile);
                 if (item.Target != null)
                 {
-                    if (!targets.Add(item.Target) || !exposed.TryGetValue(item.Target, out var definition) ||
+                    if (!targets.Add((item.Target, item.Variant?.Normalize())) || !exposed.TryGetValue(item.Target, out var definition) ||
+                        item.Variant != null && definition.Variants?.Any(v => v.Normalize() == item.Variant.Normalize()) != true ||
                         definition.Type != item.Type || definition.Version != item.Version)
                     {
                         throw new InvalidDataException($"Override not permitted or incompatible: {item.Target}");
                     }
                 }
-                else if (!profile.AdditionalTypes.Contains(item.Type, StringComparer.Ordinal))
+                else if (item.Variant != null || !profile.AdditionalTypes.Contains(item.Type, StringComparer.Ordinal))
                 {
                     throw new InvalidDataException($"Private asset type not allowed: {item.Type}");
                 }

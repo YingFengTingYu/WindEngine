@@ -1,6 +1,7 @@
 #nullable enable annotations
 using WindEngine.Assets.Delivery;
 using WindEngine.Assets.Storage;
+using WindEngine.Resources;
 
 namespace WindEngine.App.Storage;
 
@@ -22,14 +23,14 @@ public sealed class GameStorage(GameUserData userData, string? cacheDirectory, s
 
     public Task<AssetDelivery> OpenContentAsync(string package, string catalogName, IAssetStorage? install,
         AssetNetworkPolicy policy, HttpClient? client = null, Uri? remoteDirectory = null,
-        CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null) =>
-        AssetDelivery.OpenAsync(package, catalogName, install, ContentDirectory, policy, client ?? ContentHttpClient, remoteDirectory, cancellation, importedPackages);
+        CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null, ResourceSelection? selection = null) =>
+        AssetDelivery.OpenSelectedAsync(selection, package, catalogName, install, ContentDirectory, policy, client ?? ContentHttpClient, remoteDirectory, cancellation, importedPackages);
 
     /// <summary>Use a separate writable snapshot and remote subdirectory for a resource profile.
     /// The installation, if supplied, must already contain assets built for this profile.</summary>
     public Task<AssetDelivery> OpenProfileContentAsync(string profile, string package, string catalogName, IAssetStorage? install,
         AssetNetworkPolicy policy, HttpClient? client = null, Uri? remoteDirectory = null,
-        CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null)
+        CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null, ResourceSelection? selection = null)
     {
         BclCompat.ThrowIfNullOrEmpty(profile);
         // Prefix reserved device names and distinguish case even on Windows.
@@ -45,7 +46,7 @@ public sealed class GameStorage(GameUserData userData, string? cacheDirectory, s
             throw new ArgumentException("Expected an absolute remote directory ending in '/'.", nameof(remoteDirectory));
         var remote = remoteDirectory == null ? null : new Uri(remoteDirectory, profile + "/");
         string? cache = string.IsNullOrEmpty(ContentDirectory) ? null : Path.Combine(ContentDirectory, "profiles", folder.ToString());
-        return AssetDelivery.OpenAsync(package, catalogName, install, cache, policy, client ?? ContentHttpClient,
+        return AssetDelivery.OpenSelectedAsync(selection, package, catalogName, install, cache, policy, client ?? ContentHttpClient,
             remote, cancellation, importedPackages);
     }
 }

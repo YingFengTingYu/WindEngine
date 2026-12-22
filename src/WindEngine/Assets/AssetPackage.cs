@@ -44,22 +44,29 @@ public sealed class AssetPackage : IResourcePackage
         var descriptors = new List<ResourceDescriptor>(records.Count);
         foreach (var r in Catalog.Resources)
         {
-            AssetMetadata.ValidateHash(r.Blob);
-            if (!bundles.ContainsKey(r.Bundle) || !bundles.ContainsKey(r.BlobBundle)) throw new InvalidDataException($"Unknown bundle for {r.Id}.");
-            if (r.Location is {} location)
+            var sources = new List<ResourceSource>(r.Variants.Count);
+            foreach (var source in r.Variants)
             {
-                if (location.Length < 0 || !location.Zstd && location.StoredLength != location.Length)
-                    throw new InvalidDataException("Invalid catalog blob length.");
-                AssetReadStream.ValidateRange(location.Offset, location.StoredLength, bundles[r.BlobBundle].Length);
-                records[r.Id] = r with { Location = location with { BundleHash = bundles[r.BlobBundle].Hash } };
+                AssetMetadata.ValidateHash(source.Blob);
+                if (!bundles.ContainsKey(source.Bundle) || !bundles.ContainsKey(source.BlobBundle))
+                    throw new InvalidDataException($"Unknown bundle for {r.Id}.");
+                if (source.Location is {} location)
+                {
+                    if (location.Length < 0 || !location.Zstd && location.StoredLength != location.Length)
+                        throw new InvalidDataException("Invalid catalog blob length.");
+                    AssetReadStream.ValidateRange(location.Offset, location.StoredLength, bundles[source.BlobBundle].Length);
+                }
+                sources.Add(new(source.Variant, r.Id, source.Bundle, source.Properties, source.Dependencies));
             }
-            descriptors.Add(new ResourceDescriptor(new ResourceId(name, r.Id), r.Type, r.Version, r.Group, r.Id, r.Properties, r.Bundle, r.Dependencies));
+            descriptors.Add(new ResourceDescriptor(new ResourceId(name, r.Id), r.Type, r.Version, r.Group, sources));
         }
         Descriptors = descriptors.AsReadOnly();
         groups = descriptors.ToLookup(item => item.Group, StringComparer.Ordinal);
     }
 
-    public string GetBundle(string resource) => records[resource].Bundle;
+    public string GetBundle(string resource) => GetBundle(resource, new ResourceSelection());
+    public string GetBundle(string resource, ResourceSelection selection) =>
+        records[resource].Select(selection)?.Bundle ?? throw new KeyNotFoundException($"No matching source for {resource}.");
     internal string GetBlobBundleFile(string resource) => bundles[records[resource].BlobBundle].Hash + ".bundle";
 
     public ResourcePayload Acquire(ResourceDescriptor descriptor, ResourcePayloadUsage usage = ResourcePayloadUsage.Retained)
@@ -93,16 +100,17 @@ public sealed class AssetPackage : IResourcePackage
         if (descriptor.Id.Package != Name || !records.TryGetValue(descriptor.Id.Name, out var record) ||
             descriptor.Path != record.Id || descriptor.Type != record.Type || descriptor.FormatVersion != record.Version ||
             descriptor.Group != record.Group) throw new ArgumentException("Unknown asset.");
-        var bundle = bundles[record.BlobBundle];
-        texture = record.Texture;
-        if (record.Location is {} location) return location;
+        var source = record.Variants.First(v => v.Variant == descriptor.Selected?.Variant);
+        var bundle = bundles[source.BlobBundle];
+        texture = source.Texture;
+        if (source.Location is {} location) return location with { BundleHash = bundle.Hash };
         if (!indexes.TryGetValue(bundle.Name, out var index))
         {
             using var stream = storage.OpenRead(bundle.Hash + ".bundle");
             if (stream.Length != bundle.Length) throw new InvalidDataException("Incomplete bundle.");
             indexes.Add(bundle.Name, index = AssetBundle.ReadIndex(stream, bundle.Hash));
         }
-        var blob = index[record.Blob];
+        var blob = index[source.Blob];
         texture ??= blob.Images?.GetValueOrDefault(record.Id);
         return blob;
     }

@@ -78,16 +78,20 @@ internal sealed partial class GalleryDemos
         var localization = Keep(new Localization(app.Resources));
         var badge = Keep(assets.Badge.Bind());
         var preview = area.Add(new UiImageNode { Layout = Place(18, 220, 64, 64) });
+        var selection = LessonLabel(area, "", 286, 60, smallFont);
         releaseLesson = () => app.Resources.Select(original);
         var headline = LessonLabel(area, "", 60, 42, titleFont);
         var help = LessonLabel(area, "", 106, 60);
         var missing = LessonLabel(area, "", 172, 45, smallFont);
         string[] cultures = ["zh-CN", "en", "ja"];
-        ResourceId[] resources = [assets.Chinese.Id, assets.English.Id, assets.Japanese.Id];
         void Select(int index)
         {
-            localization.SetCulture(cultures[index], resources[index], assets.English.Id);
+            localization.SetCulture(cultures[index], assets.Messages.Id);
             preview.Image = badge.Value;
+            var match = app.Resources.Match(assets.Badge.Id);
+            var memory = assets.Badge.CaptureResidency();
+            selection.Text = $"{match.Id.Name} · {match.Variant?.Locale ?? "通用"} · {match.Variant?.Scale}×" +
+                $" · {match.Fallback} · 载荷 {memory.RetainedPayloadBytes} B · 显存 {memory.ResidentTextureBytes} B";
             headline.Text = localization.Translate("TITLE");
             help.Text = localization.Translate("HELP");
             missing.Text = $"缺少 MISSING 的翻译 → {localization.Translate("MISSING")}";

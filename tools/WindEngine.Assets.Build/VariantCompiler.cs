@@ -4,99 +4,93 @@ using WindEngine.Resources;
 
 namespace WindEngine.Build;
 
-// Expand alternate files before profile resolution. Each file is a normal compiler input,
-// with independent cache keys, texture rules and dependencies. Aliases add no data.
+internal sealed record VariantInput(ResourceVariant Key, string Bundle)
+{
+    internal static VariantInput Read(JsonElement row)
+    {
+        string Text(string name) => row.TryGetProperty(name, out var value) ? value.GetString() : null;
+        var key = new ResourceVariant(Text("locale"), row.TryGetProperty("scale", out var scale) ? scale.GetSingle() : 1,
+            Text("quality")).Normalize();
+        return new(key, Text("bundle"));
+    }
+}
+
+// Resolve profile settings and compile each file under its declared ID. The queue carries
+// the condition separately so even a custom compiler sees only the real public name.
 internal static class VariantCompiler
 {
     internal static void Expand(JsonObject root)
     {
-        var links = root["variants"]?.AsArray() ?? new JsonArray();
-        var resources = root["resources"].AsArray();
-        foreach (var entry in resources.ToArray()) ExpandEntry(entry.AsObject(), resources);
-        if (root["atlases"] is JsonArray atlases)
+        if (root.ContainsKey("variants"))
+            throw new InvalidDataException("Move top-level variant mappings into each resource's variants array with source files.");
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var resources = new JsonArray();
+        foreach (var entry in root["resources"].AsArray().ToArray())
+            foreach (var file in Files(entry.AsObject())) resources.Add(file);
+        root["resources"] = resources;
+        if (root["atlases"] is not JsonArray atlases) return;
+        var sheets = new JsonArray();
+        foreach (var atlas in atlases.ToArray())
         {
-            foreach (var atlas in atlases.ToArray())
+            var batches = new Dictionary<VariantInput, JsonArray>();
+            foreach (var image in atlas["images"].AsArray().ToArray())
+                foreach (var file in Files(image.AsObject()))
+                {
+                    var key = VariantInput.Read(JsonSerializer.SerializeToElement(file));
+                    if (!batches.TryGetValue(key, out var images)) batches.Add(key, images = new JsonArray());
+                    images.Add(file);
+                }
+            int batch = 0;
+            foreach (var (input, images) in batches)
             {
-                var images = atlas["images"].AsArray();
-                var pages = new Dictionary<string, JsonArray>(StringComparer.Ordinal);
-                foreach (var item in images.ToArray()) ExpandEntry(item.AsObject(), images, atlas.AsObject(), pages);
+                var sheet = atlas.DeepClone().AsObject();
+                sheet["images"] = images;
+                // Independent pages let a sparse sprite fall back while its neighbour uses a translation.
+                if (batch++ != 0) sheet["id"] = atlas["id"].GetValue<string>() + "Batch" + batch;
+                sheets.Add(sheet);
             }
         }
-        if (root["variants"] == null && links.Count != 0) root["variants"] = links;
+        root["atlases"] = sheets;
 
-        void ExpandEntry(JsonObject entry, JsonArray entries, JsonObject atlas = null, Dictionary<string, JsonArray> pages = null)
+        IEnumerable<JsonObject> Files(JsonObject entry)
         {
-            if (entry["variants"] == null) return;
             string id = entry["id"].GetValue<string>();
-            JsonArray variants = entry["variants"].AsArray();
+            if (!ids.Add(id)) throw new InvalidDataException($"Duplicate asset {id}.");
+            var variants = entry["variants"]?.AsArray();
             entry.Remove("variants");
+            if (entry["source"] == null && (variants == null || variants.Count == 0))
+                throw new InvalidDataException($"No file for {id}.");
+            bool first = true;
+            if (entry["source"] != null)
+            {
+                yield return entry.DeepClone().AsObject();
+                first = false;
+            }
+            if (variants == null) yield break;
             foreach (var node in variants)
             {
-                var link = node.DeepClone().AsObject();
-                if (link.ContainsKey("id") || (link["source"] == null) == (link["resource"] == null))
-                    throw new InvalidDataException($"Variant of {id} requires exactly one source or resource.");
-                link["id"] = id;
-                if (link["source"] != null)
+                var row = node.AsObject();
+                if (string.IsNullOrWhiteSpace(row["source"]?.GetValue<string>()))
+                    throw new InvalidDataException($"Variant of {id} requires a source file.");
+                var file = entry.DeepClone().AsObject();
+                if (file["overrides"] is JsonObject overrides)
+                    foreach (var (_, options) in overrides) options.AsObject().Remove("source");
+                foreach (var (name, value) in row)
                 {
-                    var copy = entry.DeepClone().AsObject();
-                    string suffix = Suffix(link);
-                    string physical = id + "__variant_" + suffix;
-                    copy["id"] = physical;
-                    copy["source"] = link["source"].DeepClone();
-                    copy["generateCode"] = false;
-                    if (copy["overrides"] is JsonObject overrides)
-                        foreach (var (_, options) in overrides) options.AsObject().Remove("source");
-                    link.Remove("source");
-                    link["resource"] = physical;
-                    if (atlas == null) entries.Add(copy);
-                    else
+                    if (name is not ("locale" or "scale" or "quality" or "bundle" or "source" or "properties" or
+                        "overrides" or "format" or "maxSize" or "oversize" or "mipmaps" or "preset" or
+                        "logicalWidth" or "logicalHeight" or "cols" or "rows" or "offsetX" or "offsetY" or "animInfo"))
+                        throw new InvalidDataException($"Unexpected variant field {name} on {id}.");
+                    if (name == "properties" && file[name] is JsonObject props)
                     {
-                        if (!pages.TryGetValue(suffix, out var sprites))
-                        {
-                            var page = atlas.DeepClone().AsObject();
-                            page["id"] = atlas["id"].GetValue<string>() + "__variant_" + suffix;
-                            pages.Add(suffix, sprites = new JsonArray());
-                            page["images"] = sprites;
-                            root["atlases"].AsArray().Add(page);
-                        }
-                        sprites.Add(copy);
+                        foreach (var (k, v) in value.AsObject()) props[k] = v.DeepClone();
                     }
+                    else file[name] = value.DeepClone();
                 }
-                links.Add(link);
+                if (!first) file["generateCode"] = false;
+                first = false;
+                yield return file;
             }
         }
-    }
-
-    private static string Suffix(JsonObject rule)
-    {
-        var key = new ResourceVariant("key", rule["locale"]?.GetValue<string>(), rule["scale"]?.GetValue<float>() ?? 1,
-            rule["quality"]?.GetValue<string>()).Normalize();
-        string bundle = rule["bundle"]?.GetValue<string>();
-        string label = FormattableString.Invariant($"{key.Locale}|{key.Scale:R}|{key.Quality}|{bundle}");
-        return Convert.ToHexStringLower(System.Text.Encoding.UTF8.GetBytes(label));
-    }
-
-    internal static VariantIndex Attach(JsonElement root, SortedDictionary<string, WindEngine.Assets.Catalog.AssetRecord> records)
-    {
-        if (root.TryGetProperty("variants", out var variants))
-        {
-            foreach (var rule in variants.EnumerateArray())
-            {
-                foreach (var field in rule.EnumerateObject())
-                    if (field.Name is not ("id" or "resource" or "quality" or "locale" or "scale" or "bundle"))
-                        throw new InvalidDataException($"Unknown variant field {field.Name}.");
-                string Text(string name) => rule.TryGetProperty(name, out var value) ? value.GetString() : null;
-                string target = rule.GetProperty("resource").GetString();
-                if (!records.TryGetValue(target, out var record))
-                    throw new InvalidDataException($"Unknown variant resource {target}.");
-                var properties = new Dictionary<string, string>(record.Properties ?? new Dictionary<string, string>(), StringComparer.Ordinal);
-                var key = new ResourceVariant(rule.GetProperty("id").GetString(), Text("locale"),
-                    rule.TryGetProperty("scale", out var scale) ? scale.GetSingle() : 1, Text("quality"));
-                key.AddTo(properties);
-                records[target] = new(record.Id, record.Group, record.Type, record.Version, record.Bundle, record.BlobBundle,
-                    record.Blob, properties, record.Dependencies, record.Texture);
-            }
-        }
-        return new VariantIndex(records.Values);
     }
 }

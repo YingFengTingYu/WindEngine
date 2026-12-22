@@ -8,6 +8,7 @@ namespace WindEngine.Resources;
 public readonly record struct ResourceResidency(ResourceId Id, string Type, int LeaseCount,
     long LastLoadOrder, bool IsLoaded, int TextureWidth, int TextureHeight)
 {
+    public ResourceVariant? Variant { get; internal init; }
     public string Group { get; internal init; } = "";
     public string Bundle { get; internal init; } = "";
     /// <summary>Subset of LeaseCount held by active preloads, including entries awaiting a slower subscriber.</summary>
@@ -32,7 +33,8 @@ public readonly record struct ResourceResidency(ResourceId Id, string Type, int 
             image?.TextureWidth ?? 0, image?.TextureHeight ?? 0)
         {
             Group = entry.Descriptor.Group,
-            Bundle = entry.Descriptor.Bundle,
+            Variant = entry.Descriptor.Selected?.Variant,
+            Bundle = entry.Descriptor.Selected?.Bundle ?? "",
             PreloadLeaseCount = entry.PreloadLeases,
             IsShared = shared,
             RetainedPayloadBytes = entry.Payload?.Bytes.Length ?? 0,

@@ -6,7 +6,7 @@ import { openBrowserAssets, readCatalog, readCatalogNames } from '../../src/plat
 import {bindGalleryVideoBundle} from '../../samples/UiGallery/platforms/UiGallery.Web/video-bundle.mjs';
 
 function catalogBytes(c) {
-    const parts = [Buffer.from('WindCat4')];
+    const parts = [Buffer.from(c.typed ? 'WindCat5' : 'WindCat4')];
     const int = n => { const b = Buffer.alloc(4); b.writeInt32LE(n); parts.push(b); };
     const str = s => { const b = Buffer.from(s); int(~b.length); parts.push(b); };
     const names = a => {int(a.length); a.forEach(str);};
@@ -16,9 +16,14 @@ function catalogBytes(c) {
         const length = Buffer.alloc(8); length.writeBigInt64LE(BigInt(b.length)); parts.push(length); names(b.dependencies);
     }
     int(c.resources.length);
-    for (const r of c.resources) {str(r.id); str(r.bundle); names(r.dependencies);}
+    if (!c.typed) for (const r of c.resources) {str(r.id); str(r.bundle); names(r.dependencies);}
     for (const r of c.resources) {
-        str('group'); str(r.texture || r.atlas ? 'wind.image' : 'wind.binary'); int(1); str(r.bundle);
+        if (c.typed) str(r.id);
+        str('group'); str(r.texture || r.atlas ? 'wind.image' : 'wind.binary'); int(1);
+        if (c.typed) {
+            int(1); str('ja'); int(0x40000000); str('high'); str(r.bundle); names(r.dependencies);
+        }
+        str(r.bundle);
         parts.push(r.blob ?? Buffer.alloc(32)); int(r.atlas ? 1 : 0);
         if (r.atlas) {str('atlas'); str(r.atlas);}
         if (r.texture) {
@@ -34,7 +39,7 @@ function listBytesOf(name) {return Buffer.concat([Buffer.from('WindLst2'), Buffe
 test('reads the binary catalog emitted by windpack and finds the matching physical file', async () => {
     const dir = new URL('../../assets/compiled/', import.meta.url);
     const data = await readFile(new URL('engine.catalog', dir));
-    assert.equal(data.subarray(0, 8).toString(), 'WindCat4');
+    assert.match(data.subarray(0, 8).toString(), /^WindCat[45]$/);
     const catalog = readCatalog(data);
     assert.equal(catalog.package, 'engine');
     assert.ok(catalog.resources.length);
@@ -252,4 +257,16 @@ test('browser texture cache matches the new Basis targets and retains UASTC alph
         assert.ok(checked);
         store.dispose();
     }
+});
+
+test('WindCat5 keeps conditions on each source under one address', () => {
+    const bytes = catalogBytes({typed:true, version:1, package:'game', startup:[], bundles:[],
+        resources:[{id:'Logo', bundle:'jp', dependencies:['Sheet']}]});
+    const [record] = readCatalog(bytes).resources;
+    assert.equal(record.id, 'Logo');
+    assert.equal(record.variants.length, 1);
+    const [source] = record.variants;
+    assert.deepEqual([source.locale, source.scale, source.quality, source.bundle], ['ja', 2, 'high', 'jp']);
+    assert.deepEqual(source.dependencies, ['Sheet']);
+    assert.throws(() => readCatalog(bytes.subarray(0, -1)));
 });

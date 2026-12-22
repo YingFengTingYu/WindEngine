@@ -63,11 +63,12 @@ internal sealed record TextureMemoryReport(TextureMemoryReport.Usage Total, Text
 
         var initial = StartupBundles(root.GetProperty("package").GetString(), bundle);
         foreach (var record in bundle.Records)
+        foreach (var file in record.Variants)
         {
-            if (record.Texture == null) continue;
-            var texture = Measure(record.Texture);
+            if (file.Texture == null) continue;
+            var texture = Measure(file.Texture);
             total.Add(record.Id, texture);
-            if (initial.Contains(record.Bundle)) startup.Add(record.Id, texture);
+            if (initial.Contains(file.Bundle)) startup.Add(record.Id, texture);
             if (!groups.TryGetValue(record.Group, out var group))
                 groups.Add(record.Group, group = new Usage(Bytes(groupBudgets, record.Group)));
             group.Add(record.Id, texture);
@@ -79,8 +80,8 @@ internal sealed record TextureMemoryReport(TextureMemoryReport.Usage Total, Text
     // have separate manifests and budgets. Shared blob-only bundles own no textures.
     private static HashSet<string> StartupBundles(string package, AssetBundleBuilder bundle)
     {
-        var records = bundle.Records.ToLookup(r => r.Bundle, StringComparer.Ordinal);
-        var owners = bundle.Records.ToDictionary(r => r.Id, r => r.Bundle, StringComparer.Ordinal);
+        var records = bundle.Records.SelectMany(r => r.Variants).ToLookup(r => r.Bundle, StringComparer.Ordinal);
+        var owners = bundle.Records.ToDictionary(r => r.Id, r => r.Variants, StringComparer.Ordinal);
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<string>(bundle.Startup);
         while (pending.TryPop(out string name))
@@ -91,8 +92,8 @@ internal sealed record TextureMemoryReport(TextureMemoryReport.Usage Total, Text
                 {
                     int split = address.IndexOf(':');
                     if (split >= 0 && address[..split] != package) continue;
-                    if (owners.TryGetValue(address[(split + 1)..], out var owner) && !visited.Contains(owner))
-                        pending.Push(owner);
+                    if (owners.TryGetValue(address[(split + 1)..], out var files))
+                        foreach (var file in files) pending.Push(file.Bundle);
                 }
         }
         return visited;

@@ -8,12 +8,13 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using WindEngine.Build;
 using WindEngine.ResourcePacks;
+using WindEngine.Resources;
 
 namespace WindEngine.PackStudio
 {
     public sealed partial class StudioWindow : Window
     {
-        private sealed record Row(string Label, string Type, string Group, PublicAsset Target, PackAsset Asset);
+        private sealed record Row(string Label, string Type, string Group, PublicAsset Target, PackAsset Asset, ResourceVariant Variant = null);
         private PackManifest project;
         private GameProfile profile;
         private string directory, projectFile;
@@ -105,10 +106,9 @@ namespace WindEngine.PackStudio
         };
 
         private static IBrush Color(string hex) => Brush.Parse(hex);
-        private static string VariantLabel(Row row) =>
-            row.Target?.Variants is { Length: > 0 } variants
-                ? string.Join(" · ", variants.Select(v => $"{v.Id} / {v.Locale ?? "通用"} / {v.Scale}×{(v.Quality == null ? "" : " / " + v.Quality)}"))
-                : "";
+        private static string VariantLabel(Row row) => row.Variant is { } v
+            ? $"{v.Locale ?? "通用"} / {v.Scale}×{(v.Quality == null ? "" : " / " + v.Quality)}"
+            : "全部版本";
 
         private static Control RowControl(Row row)
         {
@@ -178,8 +178,19 @@ namespace WindEngine.PackStudio
             var assets = project.AllAssets.ToArray();
             var atlasIds = project.Atlases.SelectMany(a => a.Images.Select(i => (i.Id, Atlas: a.Id)))
                 .ToDictionary(i => i.Id, i => i.Atlas);
-            var overrides = assets.Where(a => a.Target != null).ToDictionary(a => a.Target);
-            var rows = profile.Resources.Select(t => new Row(t.Id, t.Type, t.Group ?? "main", t, overrides.GetValueOrDefault(t.Id)))
+            var overrides = assets.Where(a => a.Target != null).ToDictionary(a => (a.Target, a.Variant));
+            IEnumerable<Row> Targets(PublicAsset target)
+            {
+                yield return new(target.Id, target.Type, target.Group ?? "main", target,
+                    overrides.GetValueOrDefault((target.Id, null)));
+                foreach (var key in target.Variants ?? [])
+                {
+                    var row = new Row(target.Id, target.Type, target.Group ?? "main", target.ForVariant(key),
+                        overrides.GetValueOrDefault((target.Id, key)), key);
+                    yield return row with { Label = target.Id + " · " + VariantLabel(row) };
+                }
+            }
+            var rows = profile.Resources.SelectMany(Targets)
                 .Concat(assets.Where(a => a.Target == null).Select(a => new Row(a.Id, a.Type, a.Group, null, a)));
             AllCount.Text = (profile.Resources.Length + assets.Length - overrides.Count).ToString();
             ChangedCount.Text = overrides.Count.ToString();
@@ -209,7 +220,7 @@ namespace WindEngine.PackStudio
                 return;
             }
 
-            AssetTitle.Text = row.Target?.Variants?.Length > 0 ? VariantLabel(row) : row.Label;
+            AssetTitle.Text = row.Label;
             string size = row.Target?.Width is int w ? $"   /   {w} × {row.Target.Height} 逻辑尺寸" : "";
             var atlas = row.Asset == null ? null : StudioAssets.Owner(project, row.Asset.Id);
             Details.Text = row.Type + size + "   /   " + (row.Asset?.Group ?? row.Group) +
@@ -218,21 +229,24 @@ namespace WindEngine.PackStudio
             Reset.IsEnabled = row.Asset != null;
             Reset.Content = row.Target == null ? "移除" : "恢复默认";
             Replace.Content = row.Asset == null ? "选择替换文件" : "更换文件";
-            SourceLabel.Text = row.Asset?.Source ?? "当前使用游戏原始资源";
-            PreviewHint.Text = row.Asset == null ? "拖入文件替换此资源" : Path.GetFileName(row.Asset.Source);
-            if (row.Asset != null && Path.GetExtension(row.Asset.Source).Equals(".ktx2", StringComparison.OrdinalIgnoreCase))
+            var file = row.Asset ?? (row.Variant == null ? null :
+                project.AllAssets.FirstOrDefault(a => a.Target == row.Target.Id && a.Variant == null));
+            SourceLabel.Text = file == null ? "当前使用游戏原始资源" :
+                row.Asset == null ? "沿用全部版本 · " + file.Source : file.Source;
+            PreviewHint.Text = file == null ? "拖入文件替换此资源" : Path.GetFileName(file.Source);
+            if (file != null && Path.GetExtension(file.Source).Equals(".ktx2", StringComparison.OrdinalIgnoreCase))
             {
                 PreviewHint.Text = "KTX2 纹理无法预览";
                 return;
             }
-            if (row.Asset == null || row.Type != "wind.image")
+            if (file == null || row.Type != "wind.image")
             {
                 return;
             }
 
             try
             {
-                using var input = File.OpenRead(PlayerPackBuilder.Source(directory, row.Asset.Source));
+                using var input = File.OpenRead(PlayerPackBuilder.Source(directory, file.Source));
                 bitmap = Bitmap.DecodeToWidth(input, 480);
                 Preview.Source = bitmap;
                 PreviewHint.Text = "";
@@ -333,9 +347,9 @@ namespace WindEngine.PackStudio
                 _ = StbImageSharp.ImageInfo.FromStream(stream) ?? throw new InvalidDataException("无法识别图片。");
             }
             var previous = row.Asset;
-            string id = previous?.Id ?? row.Label.Replace(':', '_');
+            string id = previous?.Id ?? (row.Variant == null ? row.Label.Replace(':', '_') : "asset_" + Guid.NewGuid().ToString("N"));
             var asset = previous != null ? previous with { Source = CopyAsset(file) } :
-                new PackAsset(id, row.Type, CopyAsset(file), row.Target?.Id, row.Group, row.Target?.Version ?? 1);
+                new PackAsset(id, row.Type, CopyAsset(file), row.Target?.Id, row.Group, row.Target?.Version ?? 1) { Variant = row.Variant };
             var candidate = StudioAssets.Change(project, previous?.Id, asset);
             candidate.Validate(profile);
             project = candidate;

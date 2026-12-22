@@ -3,50 +3,66 @@ namespace WindEngine.Resources;
 
 public sealed partial class ResourceManager
 {
-    private readonly Dictionary<string, VariantIndex> variantSets = new(StringComparer.Ordinal);
+    private readonly HashSet<ResourceId> variable = [];
+    private readonly HashSet<ResourceId> pages = [];
+    private readonly Dictionary<(ResourceId, ResourceVariant), ResourceEntry> exactEntries = [];
     private readonly HashSet<ResourceEntry> previousVersions = [];
     internal readonly HashSet<ResourceBindings.ISlot> LiveSlots = [];
     private bool selecting;
     public ResourceSelection Selection { get; private set; } = new();
     internal long SelectionRevision { get; private set; }
-    private IEnumerable<ResourceEntry> AllEntries => previousVersions.Count == 0 ? entries.Values : entries.Values.Concat(previousVersions);
+    private IEnumerable<ResourceEntry> AllEntries => entries.Values.Concat(previousVersions).Concat(exactEntries.Values);
 
-    /// <summary>Inspect the chosen physical descriptor without acquiring the resource.</summary>
+    /// <summary>Inspect the current source without loading any data.</summary>
     public ResourceMatch Match(ResourceId id)
     {
         CheckThread();
-        var match = variantSets.TryGetValue(id.Package, out var index) ? index.Match(id, Selection) : new ResourceMatch(id, id, null);
-        ResourceId physical = match.PhysicalId;
-        if (redirects != null && (redirects.TryGetValue(physical, out var replacement) || redirects.TryGetValue(id, out replacement)))
-            physical = replacement;
-        return match with { PhysicalId = physical };
+        var target = Redirect(id);
+        var source = Describe(target).Selected;
+        var key = Describe(id).Selected?.Variant;
+        var reason = Selection.Explain(key);
+        if (target != id) reason |= ResourceFallback.Override;
+        return new(id, key, source?.Bundle, reason, target == id ? null : target);
     }
 
-    internal ResourceId Redirect(ResourceId id) => Match(id).PhysicalId;
+    internal ResourceId Redirect(ResourceId id)
+    {
+        if (conditional != null && conditional.TryGetValue(id, out var options))
+        {
+            var key = entries[id].Descriptor.Selected?.Variant;
+            foreach (var rule in options)
+                if (rule.Variant == null || rule.Variant == key) return rule.Source;
+        }
+        return redirects != null && redirects.TryGetValue(id, out var target) ? target : id;
+    }
+
     internal ResourceEntry ResolveEntry(ResourceId id) => entries[Redirect(id)];
 
-    /// <summary>Load a named physical descriptor without locale or player redirects.</summary>
-    public ResourceRef<T> GetExact<T>(ResourceId id) where T : class
+    /// <summary>Read the neutral source, bypassing player overrides.</summary>
+    public ResourceRef<T> GetExact<T>(ResourceId id) where T : class => GetExact<T>(id, ResourceVariant.Default);
+
+    public ResourceRef<T> GetExact<T>(ResourceId id, ResourceVariant variant) where T : class
     {
         CheckThread();
         var entry = entries[id];
         ValidateType<T>(entry);
-        return new(this, entry);
+        var key = variant.Normalize();
+        if (!entry.Descriptor.Variable && key == ResourceVariant.Default) return new(this, entry);
+        if (!exactEntries.TryGetValue((id, key), out var exact))
+        {
+            var source = entry.Descriptor.Variants.FirstOrDefault(v => v.Variant == key)
+                ?? throw new KeyNotFoundException($"No such variant for {id}: {key}.");
+            exact = new ResourceEntry(entry.Descriptor.WithSource(source), entry.Package);
+            exactEntries.Add((id, key), exact);
+        }
+        return new(this, exact);
     }
 
     internal IEnumerable<ResourceId> GroupIds(ResourceDescriptor item)
     {
-        var id = item.Id;
-        if (!variantSets.TryGetValue(id.Package, out var index))
-        {
-            yield return Redirect(id);
-            yield break;
-        }
-        foreach (string name in index.LogicalFor(id.Name))
-        {
-            var target = Redirect(new ResourceId(id.Package, name));
-            if (entries.ContainsKey(target)) yield return target;
-        }
+        if (pages.Contains(item.Id)) yield break;
+        var target = Redirect(item.Id);
+        if (entries[target].Descriptor.Selected != null) yield return target;
     }
 
     public void SetDisplay(float scale, string? quality = null) =>
@@ -76,7 +92,7 @@ public sealed partial class ResourceManager
                 foreach (var store in stores)
                 {
                     store.Selection = selection;
-                    if (store.StageChanges(previous, changed)) affected.Add(store);
+                    if (store.StageChanges(changed)) affected.Add(store);
                 }
                 prepare?.Invoke();
                 foreach (var store in affected)
@@ -97,7 +113,8 @@ public sealed partial class ResourceManager
                 throw DisposalBatch.Preserve(error, () => cleanup.ThrowIfFailed("Variant rollback failed."));
             }
 
-            foreach (var (store, entry) in changed) store.previousVersions.Add(entry);
+            foreach (var (store, entry) in changed)
+                if (entry.Leases > 0) store.previousVersions.Add(entry);
             foreach (var store in affected) store.SelectionRevision++;
             foreach (var slot in pending) slot.Swap();
             var release = new DisposalBatch();
@@ -109,15 +126,19 @@ public sealed partial class ResourceManager
         finally { selecting = false; }
     }
 
-    private bool StageChanges(ResourceSelection previous, List<(ResourceManager, ResourceEntry)> changed)
+    private bool StageChanges(List<(ResourceManager, ResourceEntry)> changed)
     {
         HashSet<ResourceId> dirty = [];
-        foreach (var (package, index) in variantSets)
-            foreach (string name in index.LogicalNames)
-            {
-                ResourceId id = new(package, name);
-                if (index.Match(id, previous).PhysicalId != index.Match(id, Selection).PhysicalId) dirty.Add(id);
-            }
+        foreach (var id in variable)
+        {
+            var entry = entries[id];
+            var next = entry.Descriptor.Select(Selection);
+            if (ReferenceEquals(next, entry.Descriptor)) continue;
+            if (entry.Loading) throw new InvalidOperationException("Cannot switch variants inside a resource loader.");
+            changed.Add((this, entry));
+            entries[id] = new ResourceEntry(next, entry.Package);
+            dirty.Add(id);
+        }
         if (dirty.Count == 0) return false;
         if (entries.Values.Any(e => e.Loading))
             throw new InvalidOperationException("Cannot switch variants inside a resource loader.");

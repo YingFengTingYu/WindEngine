@@ -15,7 +15,7 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 
 ## 开始使用
 
-当前预览版为 `0.1.0-preview.2`。从 NuGet.org 安装时，勾选“包括预发行版”，或在项目目录运行 `dotnet add package WindEngine --version 0.1.0-preview.2`。请让平台包与构建工具使用相同版本。预览期内公共接口仍可能调整。
+当前预览版为 `0.1.0-preview.3`。从 NuGet.org 安装时，勾选“包括预发行版”，或在项目目录运行 `dotnet add package WindEngine --version 0.1.0-preview.3`。请让平台包与构建工具使用相同版本。预览期内公共接口仍可能调整。
 
 已有项目请先参阅[从 dev.100 升级到 dev.101](docs/升级到dev.101.md)。从 dev.102 到 dev.104，平台宿主的可选参数已改为属性初始化，资源目录改用只读集合，并补全了常用接口的可空标注。升级时请同步更新依赖引擎的模块并重编译。按构建机选择工具包及完整发布步骤见 [NuGet 发布检查](docs/NuGet发布检查.md)。
 

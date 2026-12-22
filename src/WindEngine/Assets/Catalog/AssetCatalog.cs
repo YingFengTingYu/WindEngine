@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.ObjectModel;
 using WindEngine.Textures;
+using WindEngine.Resources;
 
 namespace WindEngine.Assets.Catalog;
 
@@ -19,12 +20,54 @@ public sealed record AssetBundleInfo(string Name, string Hash, long Length, IRea
     public IReadOnlyList<string> Dependencies { get; } = CatalogCollections.Copy(Dependencies);
 }
 
-public sealed record AssetRecord(string Id, string Group, string Type, int Version, string Bundle, string BlobBundle,
+public sealed record AssetVariant(ResourceVariant Variant, string Bundle, string BlobBundle,
     string Blob, IReadOnlyDictionary<string, string>? Properties, IReadOnlyList<string> Dependencies, AssetTextureInfo? Texture)
 {
+    public ResourceVariant Variant { get; } = Variant.Normalize();
     public IReadOnlyDictionary<string, string>? Properties { get; } = CatalogCollections.Copy(Properties);
     public IReadOnlyList<string> Dependencies { get; } = CatalogCollections.Copy(Dependencies);
     public AssetBlob? Location { get; init; }
+}
+
+public sealed record AssetRecord
+{
+    public string Id { get; }
+    public string Group { get; }
+    public string Type { get; }
+    public int Version { get; }
+    public IReadOnlyList<AssetVariant> Variants { get; private init; }
+
+    public AssetRecord(string Id, string Group, string Type, int Version, IReadOnlyList<AssetVariant> variants)
+    {
+        this.Id = Id;
+        this.Group = Group;
+        this.Type = Type;
+        this.Version = Version;
+        Variants = CatalogCollections.Copy(variants);
+        if (Variants.Count != 1) ResourceVariant.Validate(Variants.Select(v => v.Variant));
+    }
+
+    public AssetRecord(string Id, string Group, string Type, int Version, string Bundle, string BlobBundle,
+        string Blob, IReadOnlyDictionary<string, string>? Properties, IReadOnlyList<string> Dependencies, AssetTextureInfo? Texture)
+        : this(Id, Group, Type, Version, [new AssetVariant(ResourceVariant.Default, Bundle, BlobBundle, Blob, Properties, Dependencies, Texture)]) { }
+
+    public AssetVariant? Select(ResourceSelection selection) => selection.Choose(Variants, v => v.Variant);
+    // Compatibility accessors for single-source catalogs.
+    public string Bundle => Variants[0].Bundle;
+    public string BlobBundle => Variants[0].BlobBundle;
+    public string Blob => Variants[0].Blob;
+    public IReadOnlyDictionary<string, string>? Properties => Variants[0].Properties;
+    public IReadOnlyList<string> Dependencies => Variants[0].Dependencies;
+    public AssetTextureInfo? Texture => Variants[0].Texture;
+    public AssetBlob? Location
+    {
+        get => Variants[0].Location;
+        init
+        {
+            if (Variants.Count != 1) throw new InvalidOperationException("Set the location on each source.");
+            Variants = CatalogCollections.Copy<AssetVariant>([Variants[0] with { Location = value }]);
+        }
+    }
 }
 
 public sealed record AssetBlob(string Hash, long Offset, int StoredLength, int Length, bool Zstd)

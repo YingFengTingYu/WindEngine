@@ -25,9 +25,6 @@ internal sealed class AssetBundleBuilder : IDisposable
     private readonly SortedDictionary<string, AssetRecord> resources = new(StringComparer.Ordinal);
     private readonly List<(Regex Pattern, string Replacement)> rules = new();
     private readonly string[] startup;
-    private readonly Dictionary<string, string> variantBundles = new(StringComparer.Ordinal);
-    private readonly JsonElement manifest;
-    private VariantIndex variants;
     private readonly bool compress;
     private readonly string package;
     private readonly HashSet<string> imports;
@@ -35,20 +32,7 @@ internal sealed class AssetBundleBuilder : IDisposable
 
     public AssetBundleBuilder(JsonElement manifest)
     {
-        this.manifest = manifest;
         package = manifest.GetProperty("package").GetString();
-        if (manifest.TryGetProperty("variants", out var rows))
-        {
-            foreach (var row in rows.EnumerateArray())
-            {
-                if (!row.TryGetProperty("bundle", out var value)) continue;
-                string resource = row.GetProperty("resource").GetString();
-                string name = value.GetString();
-                if (string.IsNullOrWhiteSpace(name) || variantBundles.TryGetValue(resource, out var other) && other != name)
-                    throw new InvalidDataException($"Invalid variant bundle for {resource}.");
-                variantBundles[resource] = name;
-            }
-        }
         compress = !manifest.TryGetProperty("compress", out var compression) || compression.GetBoolean();
         imports = manifest.TryGetProperty("imports", out var external) ? external.EnumerateArray().Select(x => x.GetString()).ToHashSet(StringComparer.Ordinal) : [];
         startup = ["main"];
@@ -65,7 +49,7 @@ internal sealed class AssetBundleBuilder : IDisposable
     internal IReadOnlyList<string> Startup => startup;
     internal void DeclareImport(string address) => imports.Add(address);
 
-    public void Add(CompiledResource item)
+    public void Add(CompiledResource item, VariantInput variant = null)
     {
         _ = new ResourceId(package, item.Id);
         string owner = "main";
@@ -74,19 +58,16 @@ internal sealed class AssetBundleBuilder : IDisposable
             Match match = rule.Pattern.Match(item.Group);
             if (match.Success) { owner = match.Result(rule.Replacement); break; }
         }
-        if (variantBundles.TryGetValue(item.Id, out string assigned))
+        if (variant?.Bundle != null)
         {
-            owner = assigned;
-            // AtlasCompiler emits sprites before their page. Keep its pixels in the same
-            // physical bundle as the selected sprite, including on compiler cache hits.
-            if (item.Properties?.TryGetValue("atlas", out var page) == true)
-            {
-                if (variantBundles.TryGetValue(page, out var previous) && previous != owner)
-                    throw new InvalidDataException($"Conflicting variant bundles on atlas page {page}.");
-                variantBundles[page] = owner;
-            }
+            if (string.IsNullOrWhiteSpace(variant.Bundle)) throw new InvalidDataException($"Empty bundle for {item.Id}.");
+            owner = variant.Bundle;
         }
-        if (resources.ContainsKey(item.Id)) throw new InvalidDataException($"Duplicate asset {item.Id}.");
+        var key = variant?.Key ?? ResourceVariant.Default;
+        if (resources.TryGetValue(item.Id, out var existing) && (existing.Type != item.Type ||
+            existing.Version != item.FormatVersion || existing.Group != item.Group ||
+            existing.Variants.Any(v => v.Variant == key)))
+            throw new InvalidDataException($"Duplicate or incompatible asset {item.Id} {key}.");
         string hash = Convert.ToHexStringLower(SHA256.HashData(item.Data.Span));
         if (!blobs.TryGetValue(hash, out var blob))
         {
@@ -109,25 +90,22 @@ internal sealed class AssetBundleBuilder : IDisposable
         var image = item.Image;
         var props = item.Properties == null || item.Properties.Count == 0 ? null :
             item.Properties.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToDictionary(kv => kv.Key, kv => kv.Value);
-        resources.Add(item.Id, new(item.Id, item.Group, item.Type, item.FormatVersion, owner, "", hash, props,
+        var source = new AssetVariant(key, owner, "", hash, props,
             item.Dependencies?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray() ?? [],
             image == null ? null : new(image.Encoding, image.Alpha, image.ColorSpace,
-                image.Mips.Select(m => new AssetMip(m.Width, m.Height, m.Offset, m.Length, m.RowPitch)).ToArray())));
-    }
-
-    internal void FinishVariants()
-    {
-        variants ??= VariantCompiler.Attach(manifest, resources);
+                image.Mips.Select(m => new AssetMip(m.Width, m.Height, m.Offset, m.Length, m.RowPitch)).ToArray()));
+        resources[item.Id] = new(item.Id, item.Group, item.Type, item.FormatVersion,
+            existing == null ? [source] : [.. existing.Variants, source]);
     }
 
     public void Write(string path)
     {
-        FinishVariants();
         var directory = Path.GetDirectoryName(path);
         Directory.CreateDirectory(directory);
         var locations = new Dictionary<string, AssetBlob>(StringComparer.Ordinal);
         var sets = new SortedDictionary<string, List<Blob>>(StringComparer.Ordinal);
-        foreach (var r in resources.Values) sets.TryAdd(r.Bundle, []);
+        var sources = resources.Values.SelectMany(r => r.Variants);
+        foreach (var source in sources) sets.TryAdd(source.Bundle, []);
         foreach (var blob in blobs.Values.OrderBy(b => b.Hash, StringComparer.Ordinal))
         {
             blob.Bundle = blob.Owners.Count == 1 ? blob.Owners.Min : "shared-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n", blob.Owners))));
@@ -143,33 +121,32 @@ internal sealed class AssetBundleBuilder : IDisposable
         {
             if (done.Contains(asset.Id)) return;
             if (!visiting.Add(asset.Id)) throw new InvalidDataException($"Dependency cycle at {asset.Id}.");
-            var deps = dependencies[asset.Bundle];
-            string owner = blobs[asset.Blob].Bundle;
-            if (owner != asset.Bundle) deps.Add(owner);
-            foreach (string address in asset.Dependencies)
+            foreach (var source in asset.Variants)
             {
-                int split = address.IndexOf(':');
-                if (split >= 0 && address[..split] != package)
+                var deps = dependencies[source.Bundle];
+                string owner = blobs[source.Blob].Bundle;
+                if (owner != source.Bundle) deps.Add(owner);
+                foreach (string address in source.Dependencies)
                 {
-                    if (!imports.Contains(address)) throw new InvalidDataException($"Undeclared import {address}.");
-                    continue;
-                }
-                string logical = address[(split + 1)..];
-                bool found = false;
-                foreach (string target in variants.Targets(logical).Prepend(logical))
-                {
-                    if (!resources.TryGetValue(target, out var child)) continue;
-                    found = true;
-                    if (child.Bundle != asset.Bundle) deps.Add(child.Bundle);
+                    int split = address.IndexOf(':');
+                    if (split >= 0 && address[..split] != package)
+                    {
+                        if (!imports.Contains(address)) throw new InvalidDataException($"Undeclared import {address}.");
+                        continue;
+                    }
+                    if (!resources.TryGetValue(address[(split + 1)..], out var child))
+                        throw new InvalidDataException($"Missing {address} in {asset.Id}.");
+                    foreach (var file in child.Variants)
+                        if (file.Bundle != source.Bundle) deps.Add(file.Bundle);
                     Visit(child);
                 }
-                if (!found) throw new InvalidDataException($"Missing {address} in {asset.Id}.");
             }
             visiting.Remove(asset.Id);
             done.Add(asset.Id);
         }
         foreach (var r in resources.Values) Visit(r);
-        var images = resources.Values.Where(r => r.Texture != null).ToLookup(r => r.Blob, StringComparer.Ordinal);
+        var images = resources.Values.SelectMany(r => r.Variants.Where(s => s.Texture != null)
+            .Select(s => (r.Id, s.Blob, s.Texture))).ToLookup(r => r.Blob, StringComparer.Ordinal);
         List<AssetBundleInfo> bundles = [];
         foreach (var (name, contents) in sets)
         {
@@ -178,7 +155,7 @@ internal sealed class AssetBundleBuilder : IDisposable
             {
                 var entry = new AssetBlob(b.Hash, offset, b.StoredLength, b.Length, b.Zstd)
                 {
-                    Images = images.Contains(b.Hash) ? images[b.Hash].ToDictionary(r => r.Id, r => r.Texture, StringComparer.Ordinal) : null
+                    Images = images.Contains(b.Hash) ? images[b.Hash].DistinctBy(r => r.Id).ToDictionary(r => r.Id, r => r.Texture, StringComparer.Ordinal) : null
                 };
                 offset += b.StoredLength;
                 return entry;
@@ -206,7 +183,9 @@ internal sealed class AssetBundleBuilder : IDisposable
             }
             finally { File.Delete(temp); }
         }
-        AssetCatalog catalog = new(1, package, startup, bundles, resources.Values.Select(r => r with { BlobBundle = blobs[r.Blob].Bundle, Location = locations[r.Blob] }).ToArray());
+        AssetCatalog catalog = new(1, package, startup, bundles, resources.Values.Select(r =>
+            new AssetRecord(r.Id, r.Group, r.Type, r.Version, r.Variants.Select(s =>
+                s with { BlobBundle = blobs[s.Blob].Bundle, Location = locations[s.Blob] }).ToArray())).ToArray());
         BuildFiles.WriteAtomically(path + ".files", Encoding.UTF8.GetBytes(string.Join("\n", bundles.Select(b => b.Hash + ".bundle").Distinct(StringComparer.Ordinal)) + "\n"));
         BuildFiles.WriteAtomically(path, AssetMetadata.WriteCatalog(catalog));
     }

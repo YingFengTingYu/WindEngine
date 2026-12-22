@@ -85,7 +85,7 @@ internal static class ResourceAudit
         var unresolved = new List<Reference>();
         foreach (var (package, catalog) in catalogs)
             foreach (var record in catalog.Resources)
-                foreach (string address in record.Dependencies)
+                foreach (string address in record.Variants.SelectMany(v => v.Dependencies).Distinct(StringComparer.Ordinal))
                 {
                     string target = address.Contains(':') ? address : package + ":" + address;
                     bool external = !target.StartsWith(package + ":", StringComparison.Ordinal);
@@ -115,20 +115,22 @@ internal static class ResourceAudit
         {
             var usage = packages[package] = new(null);
             foreach (var record in catalog.Resources)
+            foreach (var source in record.Variants)
             {
-                if (record.Texture == null) continue;
+                if (source.Texture == null) continue;
                 string id = package + ":" + record.Id;
-                var image = TextureMemoryReport.Measure(record.Texture);
+                var image = TextureMemoryReport.Measure(source.Texture);
                 total.Add(id, image);
                 usage.Add(id, image);
-                if (start.Contains((graphs[package], record.Bundle))) startup.Add(id, image);
+                if (start.Contains((graphs[package], source.Bundle))) startup.Add(id, image);
                 if (!groups.TryGetValue(record.Group, out var group))
                     groups.Add(record.Group, group = new(null));
                 group.Add(id, image);
             }
         }
         var memory = new TextureMemoryReport(total, startup, groups);
-        var duplicates = records.Where(p => p.Value.Location?.Length > 0)
+        var duplicates = records.SelectMany(r => r.Value.Variants.Select(v => (r.Key, Value: v)))
+            .Where(p => p.Value.Location?.Length > 0)
             .GroupBy(p => p.Value.Blob, StringComparer.Ordinal).Where(g => g.Count() > 1)
             .Select(g => new { Hash = g.Key, Bytes = g.First().Value.Location.Length, Ids = g.Select(p => p.Key).ToArray() })
             .OrderByDescending(g => g.Bytes).ToArray();

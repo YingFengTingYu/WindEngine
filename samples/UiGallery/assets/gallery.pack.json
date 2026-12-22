@@ -13,8 +13,12 @@
                 { "locale": "ja", "source": "../../PackStudio/Game/Blue.png" }
             ]
         },
-        { "id": "Chinese", "group": "text", "type": "wind.localization", "source": "zh.txt" },
-        { "id": "English", "group": "text", "type": "wind.localization", "source": "en.txt" },
-        { "id": "Japanese", "group": "text", "type": "wind.localization", "source": "ja.txt" }
+        {
+            "id": "Messages", "group": "text", "type": "wind.localization", "source": "en.txt",
+            "variants": [
+                { "locale": "zh-Hans", "source": "zh.txt" },
+                { "locale": "ja", "source": "ja.txt" }
+            ]
+        }
     ]
 }

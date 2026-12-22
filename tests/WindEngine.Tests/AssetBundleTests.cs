@@ -36,7 +36,7 @@ internal static class AssetBundleTests
             }
             using var first = Build(false, 7);
             byte[] original = File.ReadAllBytes(Path.Combine(dir, "game.catalog"));
-            if (!original.AsSpan(0, 8).SequenceEqual("WindCat4"u8)) throw new Exception("Unexpected catalog format.");
+            if (!original.AsSpan(0, 8).SequenceEqual("WindCat5"u8)) throw new Exception("Unexpected catalog format.");
             foreach (byte[] invalid in new[] { original[..^1], original.Concat(new byte[] { 0 }).ToArray() })
             {
                 try { AssetMetadata.ReadCatalog(new MemoryStream(invalid)); throw new Exception("Invalid catalog size accepted."); }

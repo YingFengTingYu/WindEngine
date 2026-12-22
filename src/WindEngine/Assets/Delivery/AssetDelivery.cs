@@ -180,12 +180,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         {
             if (!graph.Members.Contains(bundle)) direct.Add(bundle);
             foreach (var record in graph.Members[bundle])
-                foreach (string name in graph.Variants.LogicalFor(record.Id))
-                {
-                    // Optional language-only sprites have no descriptor outside their locales.
-                    var match = graph.Variants.Match(new ResourceId(Catalog.Package, name), selection);
-                    if (graph.Records.ContainsKey(match.PhysicalId.Name)) selected.Add(name);
-                }
+                if (!graph.Pages.Contains(record.Id) && record.Select(selection) != null) selected.Add(record.Id);
         }
         return PreparePhysical(Selected(selected, selection).Concat(direct.Select(b => (this, graph.Bundles[b]))), cancellation);
     }
@@ -203,18 +198,23 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         {
             var (package, name) = next;
             var index = package.graph;
-            string target = index.Variants.Match(new ResourceId(package.Catalog.Package, name), selection).PhysicalId.Name;
-            if (!visited.Add((package, target))) continue;
-            if (!index.Records.TryGetValue(target, out var asset))
+            if (!visited.Add((package, name))) continue;
+            if (!index.Records.TryGetValue(name, out var record) || record.Select(selection) is not { } asset)
                 throw new InvalidDataException($"No matching resource for {package.Catalog.Package}:{name}.");
-            yield return (package, index.Bundles[asset.Bundle]);
-            if (asset.BlobBundle != asset.Bundle) yield return (package, index.Bundles[asset.BlobBundle]);
-            foreach (string address in asset.Dependencies)
+            foreach (var source in record.Variants)
             {
-                var id = ResourceId.Resolve(package.Catalog.Package, address);
-                var source = id.Package == package.Catalog.Package ? package : package.imports?.GetValueOrDefault(id.Package);
-                if (source == null) throw new InvalidDataException($"Unresolved asset import {address}.");
-                pending.Push((source, id.Name));
+                bool fallback = record.Type == "wind.localization" && asset.Variant.Locale != null &&
+                    source.Variant == ResourceVariant.Default;
+                if (!ReferenceEquals(asset, source) && !fallback) continue;
+                yield return (package, index.Bundles[source.Bundle]);
+                if (source.BlobBundle != source.Bundle) yield return (package, index.Bundles[source.BlobBundle]);
+                foreach (string address in source.Dependencies)
+                {
+                    var id = ResourceId.Resolve(package.Catalog.Package, address);
+                    var origin = id.Package == package.Catalog.Package ? package : package.imports?.GetValueOrDefault(id.Package);
+                    if (origin == null) throw new InvalidDataException($"Unresolved asset import {address}.");
+                    pending.Push((origin, id.Name));
+                }
             }
         }
     }

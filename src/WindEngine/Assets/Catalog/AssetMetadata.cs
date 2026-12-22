@@ -1,6 +1,7 @@
 #nullable enable annotations
 using System.Buffers.Binary;
 using System.Text;
+using WindEngine.Resources;
 using WindEngine.Textures;
 using WindEngine.Textures.Layout;
 
@@ -129,22 +130,28 @@ public static class AssetMetadata
     public static byte[] WriteCatalog(AssetCatalog catalog)
     {
         using var w = new Writer();
-        w.Write("WindCat4"u8); w.Write(catalog.Version); w.Text(catalog.Package); w.Names(catalog.Startup);
+        w.Write("WindCat5"u8); w.Write(catalog.Version); w.Text(catalog.Package); w.Names(catalog.Startup);
         w.Write(catalog.Bundles.Count);
         foreach (var b in catalog.Bundles) { w.Text(b.Name); w.Hash(b.Hash); w.Write(b.Length); w.Names(b.Dependencies); }
-        // Keep addresses together; texture details follow in the same order for cache planning.
         w.Write(catalog.Resources.Count);
-        foreach (var r in catalog.Resources) { w.Text(r.Id); w.Text(r.Bundle); w.Names(r.Dependencies); }
-        foreach (var r in catalog.Resources)
+        foreach (var asset in catalog.Resources)
         {
-            w.Text(r.Group); w.Text(r.Type); w.Write(r.Version); w.Text(r.BlobBundle); w.Hash(r.Blob);
-            w.Write(r.Properties?.Count ?? 0);
-            if (r.Properties != null) foreach (var p in r.Properties.OrderBy(p => p.Key, StringComparer.Ordinal)) { w.Text(p.Key); w.Text(p.Value); }
-            w.Texture(r.Texture);
-            w.Write(r.Location != null);
-            if (r.Location is {} location)
+            w.Text(asset.Id); w.Text(asset.Group); w.Text(asset.Type); w.Write(asset.Version);
+            w.Write(asset.Variants.Count);
+            foreach (var source in asset.Variants)
             {
-                w.Write(location.Offset); w.Write(location.StoredLength); w.Write(location.Length); w.Write(location.Zstd);
+                var key = source.Variant;
+                w.Text(key.Locale ?? ""); w.Write(key.Scale); w.Text(key.Quality ?? "");
+                w.Text(source.Bundle); w.Names(source.Dependencies); w.Text(source.BlobBundle); w.Hash(source.Blob);
+                w.Write(source.Properties?.Count ?? 0);
+                if (source.Properties != null)
+                    foreach (var p in source.Properties.OrderBy(p => p.Key, StringComparer.Ordinal)) { w.Text(p.Key); w.Text(p.Value); }
+                w.Texture(source.Texture);
+                w.Write(source.Location != null);
+                if (source.Location is {} location)
+                {
+                    w.Write(location.Offset); w.Write(location.StoredLength); w.Write(location.Length); w.Write(location.Zstd);
+                }
             }
         }
         return w.Finish();
@@ -160,26 +167,46 @@ public static class AssetMetadata
             var data = bytes.AsSpan(0, (int)length);
             input.ReadExactly(data);
             data = data[CatalogOffset(data)..];
-            if (!data.StartsWith("WindCat4"u8)) throw new InvalidDataException("Invalid asset catalog signature.");
+            bool typed = data.StartsWith("WindCat5"u8);
+            if (!typed && !data.StartsWith("WindCat4"u8)) throw new InvalidDataException("Invalid asset catalog signature.");
             var r = new Reader(data[8..]);
             int version = r.Int(); string package = r.Text(); var startup = r.Names();
             var bundles = new AssetBundleInfo[r.Count(48)];
             for (int i = 0; i < bundles.Length; i++) bundles[i] = new(r.Text(), r.Hash(), r.Long(), r.Names());
-            var resources = new AssetRecord[r.Count(12)];
-            var addresses = new (string Id, string Bundle, string[] Dependencies)[resources.Length];
-            for (int i = 0; i < addresses.Length; i++) addresses[i] = (r.Text(), r.Text(), r.Names());
+            var resources = new AssetRecord[r.Count(typed ? 72 : 12)];
+            var legacy = new (string Id, string Bundle, string[] Dependencies)[typed ? 0 : resources.Length];
+            for (int i = 0; i < legacy.Length; i++) legacy[i] = (r.Text(), r.Text(), r.Names());
             for (int i = 0; i < resources.Length; i++)
             {
-                var a = addresses[i];
-                string group = r.Text(), type = r.Text(); int v = r.Int(); string owner = r.Text(), blob = r.Hash();
-                int n = r.Count(8);
-                var props = n == 0 ? null : new Dictionary<string, string>(n, StringComparer.Ordinal);
-                for (int j = 0; j < n; j++) props.Add(r.Text(), r.Text());
-                var texture = r.Texture();
-                var location = r.Flag() ? new AssetBlob(blob, r.Long(), r.Int(), r.Int(), r.Flag()) : null;
-                resources[i] = new(a.Id, group, type, v, a.Bundle, owner, blob, props, a.Dependencies, texture) { Location = location };
+                string id = typed ? r.Text() : legacy[i].Id;
+                string group = r.Text(), type = r.Text();
+                int v = r.Int();
+                var sources = new AssetVariant[typed ? r.Count(62) : 1];
+                for (int j = 0; j < sources.Length; j++)
+                {
+                    var key = ResourceVariant.Default;
+                    if (typed)
+                    {
+                        string locale = r.Text();
+                        float scale = BclCompat.ReadSingleLittleEndian(r.Take(4));
+                        string quality = r.Text();
+                        if (locale.Length != 0 || scale != 1 || quality.Length != 0)
+                            key = new ResourceVariant(locale.Length == 0 ? null : locale, scale, quality.Length == 0 ? null : quality);
+                    }
+                    string bundle = typed ? r.Text() : legacy[i].Bundle;
+                    var dependencies = typed ? r.Names() : legacy[i].Dependencies;
+                    string owner = r.Text(), blob = r.Hash();
+                    int n = r.Count(8);
+                    var props = n == 0 ? null : new Dictionary<string, string>(n, StringComparer.Ordinal);
+                    for (int k = 0; k < n; k++) props.Add(r.Text(), r.Text());
+                    var texture = r.Texture();
+                    var location = r.Flag() ? new AssetBlob(blob, r.Long(), r.Int(), r.Int(), r.Flag()) : null;
+                    sources[j] = new(key, bundle, owner, blob, props, dependencies, texture) { Location = location };
+                }
+                resources[i] = new(id, group, type, v, sources);
             }
-            r.End(); return new(version, package, startup, bundles, resources);
+            r.End();
+            return new(version, package, startup, bundles, resources);
         }
         finally { System.Buffers.ArrayPool<byte>.Shared.Return(bytes); }
     }

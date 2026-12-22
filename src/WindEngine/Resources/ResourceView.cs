@@ -2,11 +2,15 @@
 namespace WindEngine.Resources
 {
 
+    public sealed record ResourceOverride(ResourceId Target, ResourceId Source, ResourceVariant? Variant = null);
+
     /// <summary>One immutable package selection. References belong to this snapshot. Leases pin its storage.</summary>
     public sealed class ResourceView : IResourceLookup, IDisposable
     {
         internal ResourceManager Store { get; }
         internal ResourceView(ResourceManager store) => Store = store;
+
+        public ResourceMatch Match(ResourceId id) => Store.Match(id);
 
         public ResourceId Resolve(ResourceId id)
         {
@@ -25,6 +29,11 @@ namespace WindEngine.Resources
         {
             Store.CheckActive();
             return Store.GetExact<T>(id);
+        }
+        public ResourceRef<T> GetExact<T>(ResourceId id, ResourceVariant variant) where T : class
+        {
+            Store.CheckActive();
+            return Store.GetExact<T>(id, variant);
         }
         public bool TryGet<T>(ResourceId id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ResourceRef<T>? reference) where T : class
         {
@@ -48,6 +57,10 @@ namespace WindEngine.Resources
         private ResourceManager parent;
         private IDisposable viewLifetime;
         private Dictionary<ResourceId, ResourceId> redirects;
+        private Dictionary<ResourceId, List<ResourceOverride>> conditional;
+        internal ResourceEntry CurrentEntry(ResourceId id) => entries[id];
+        internal bool IsMounted(ResourceEntry entry) => packages.TryGetValue(entry.Package.Name, out var mounted)
+            && ReferenceEquals(mounted, entry.Package);
         private Func<ResourceId, ResourceId, bool> dependencyAllowed;
         private bool retired, closing;
 
@@ -83,7 +96,8 @@ namespace WindEngine.Resources
         /// </summary>
         public ResourceView CreateView(IEnumerable<IResourcePackage>? additions = null,
             IReadOnlyDictionary<ResourceId, ResourceId>? overrides = null, IDisposable? lifetime = null,
-            Func<ResourceId, ResourceId, bool>? allowDependency = null)
+            Func<ResourceId, ResourceId, bool>? allowDependency = null,
+            IEnumerable<ResourceOverride>? replacements = null)
         {
             CheckThread();
             EnsureMutable();
@@ -127,6 +141,24 @@ namespace WindEngine.Resources
                 }
             }
 
+            if (replacements != null)
+            {
+                child.conditional = [];
+                foreach (var rule in replacements)
+                {
+                    var target = child.Describe(rule.Target);
+                    var source = child.Describe(rule.Source);
+                    var key = rule.Variant?.Normalize();
+                    if (target.Type != source.Type || target.FormatVersion != source.FormatVersion ||
+                        key != null && !target.Variants.Any(v => v.Variant == key))
+                        throw new InvalidDataException($"Invalid resource replacement for {rule.Target}.");
+                    if (!child.conditional.TryGetValue(rule.Target, out var list)) child.conditional.Add(rule.Target, list = []);
+                    list.Add(rule with { Variant = key });
+                }
+                if (child.conditional.Values.SelectMany(l => l).Any(r => child.conditional.ContainsKey(r.Source) ||
+                    child.redirects.ContainsKey(r.Source))) throw new InvalidDataException("Chained resource replacement.");
+            }
+
             child.parent = this;
             child.dependencyAllowed = allowDependency;
             views.Add(child);
@@ -142,10 +174,6 @@ namespace WindEngine.Resources
                 id = Redirect(id);
             }
 
-            else if (address.Contains(':') && variantSets.TryGetValue(id.Package, out var index))
-            {
-                id = index.Match(id, Selection).PhysicalId;
-            }
             CheckDependency(owner, id);
             return id;
         }

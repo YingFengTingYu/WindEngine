@@ -22,7 +22,7 @@ namespace WindEngine.Build
             {
                 if (item.TryGetProperty("overridable", out var flag))
                 {
-                    decisions.Add(item.GetProperty("id").GetString(), flag.GetBoolean());
+                    decisions[item.GetProperty("id").GetString()] = flag.GetBoolean();
                 }
             }
             foreach (var item in manifest.GetProperty("resources").EnumerateArray())
@@ -43,9 +43,9 @@ namespace WindEngine.Build
 
             string package = manifest.GetProperty("package").GetString();
             List<PublicAsset> assets = [];
-            var pages = bundle.Records.Select(r => r.Properties?.GetValueOrDefault("atlas")).Where(p => p != null).ToHashSet();
+            var pages = bundle.Records.SelectMany(r => r.Variants).Select(r => r.Properties?.GetValueOrDefault("atlas")).Where(p => p != null).ToHashSet();
             foreach (var tiled in bundle.Records.Where(r => r.Type == "wind.tiled-image"))
-                pages.UnionWith(tiled.Dependencies);
+                pages.UnionWith(tiled.Variants.SelectMany(v => v.Dependencies));
             foreach (var r in bundle.Records)
             {
                 if (pages.Contains(r.Id) || !decisions.GetValueOrDefault(r.Id, groups.Contains(r.Group)))
@@ -53,18 +53,33 @@ namespace WindEngine.Build
                     continue;
                 }
 
-                int? Size(string logical, string dimension, string padded, int? fallback) =>
-                    int.TryParse(r.Properties?.GetValueOrDefault(logical) ?? r.Properties?.GetValueOrDefault(dimension) ??
-                        r.Properties?.GetValueOrDefault(padded), out int n) ? n : fallback;
-                var level = r.Texture?.Mips[0];
-                var layout = ImageLayout.Read(r.Id, r.Type == "wind.image" ? r.Properties : null);
-                var variants = ResourceVariant.Read(r.Properties).ToArray();
+                VariantLayout ReadLayout(WindEngine.Assets.Catalog.AssetVariant source)
+                {
+                    var props = source.Properties;
+                    int? Size(string logical, string dimension, string padded, int? fallback) =>
+                        int.TryParse(props?.GetValueOrDefault(logical) ?? props?.GetValueOrDefault(dimension) ??
+                            props?.GetValueOrDefault(padded), out int n) ? n : fallback;
+                    var level = source.Texture?.Mips[0];
+                    var layout = ImageLayout.Read(r.Id, r.Type == "wind.image" ? props : null);
+                    return new(source.Variant,
+                        Size("logicalWidth", "width", "contentWidth", level?.Width),
+                        Size("logicalHeight", "height", "contentHeight", level?.Height),
+                        layout.Cols == 1 ? null : layout.Cols, layout.Rows == 1 ? null : layout.Rows,
+                        layout.OffsetX == 0 ? null : layout.OffsetX, layout.OffsetY == 0 ? null : layout.OffsetY,
+                        layout.AnimInfo);
+                }
+
+                var variants = r.Variants.Select(v => v.Variant).ToArray();
+                var standard = ReadLayout(r.Variants.FirstOrDefault(v => v.Variant == ResourceVariant.Default) ?? r.Variants[0]);
+                var layouts = r.Type != "wind.image" ? [] : r.Variants.Select(ReadLayout)
+                    .Where(v => (v with { Variant = standard.Variant }) != standard).ToArray();
                 assets.Add(new PublicAsset(package + ":" + r.Id, r.Type, r.Version,
-                    Size("logicalWidth", "width", "contentWidth", level?.Width),
-                    Size("logicalHeight", "height", "contentHeight", level?.Height), r.Group,
-                    layout.Cols == 1 ? null : layout.Cols, layout.Rows == 1 ? null : layout.Rows,
-                    layout.OffsetX == 0 ? null : layout.OffsetX, layout.OffsetY == 0 ? null : layout.OffsetY)
-                    { AnimInfo = layout.AnimInfo, Variants = variants.Length == 0 ? null : variants });
+                    standard.Width, standard.Height, r.Group, standard.Cols, standard.Rows, standard.OffsetX, standard.OffsetY)
+                {
+                    AnimInfo = standard.AnimInfo,
+                    Variants = variants.Length == 1 && variants[0] == ResourceVariant.Default ? null : variants,
+                    Layouts = layouts.Length == 0 ? null : layouts
+                });
             }
             var result = new GameProfile(opts.GetProperty("gameId").GetString(), opts.GetProperty("resourceApiVersion").GetInt32(), assets.ToArray())
             {

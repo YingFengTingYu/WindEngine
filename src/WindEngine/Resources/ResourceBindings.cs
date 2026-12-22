@@ -156,12 +156,12 @@ namespace WindEngine.Resources
     public sealed class ResourceHandle<T> : IDisposable, ResourceBindings.ISlot where T : class
     {
         private readonly ResourceBindings? bindings;
-        private readonly bool exact;
+        private readonly ResourceVariant? exact;
         private ResourceManager store, nextStore;
         private ResourceLease<T> current, pending;
         public ResourceId Id { get; }
         public T Value => (current ?? throw new ObjectDisposedException(nameof(ResourceHandle<T>))).Value;
-        internal ResourceHandle(ResourceBindings? owner, ResourceId id, ResourceLease<T> lease, ResourceManager manager, bool exact = false)
+        internal ResourceHandle(ResourceBindings? owner, ResourceId id, ResourceLease<T> lease, ResourceManager manager, ResourceVariant? exact = null)
         {
             (bindings, Id, current) = (owner, id, lease);
             this.exact = exact;
@@ -171,7 +171,7 @@ namespace WindEngine.Resources
 
         void ResourceBindings.ISlot.Prepare(ResourceManager next)
         {
-            pending = (exact ? next.GetExact<T>(Id) : next.Get<T>(Id)).Load();
+            pending = (exact != null ? next.GetExact<T>(Id, exact) : next.Get<T>(Id)).Load();
             nextStore = next;
         }
         void ResourceBindings.ISlot.Swap()

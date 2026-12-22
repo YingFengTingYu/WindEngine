@@ -1,6 +1,6 @@
 ## 先把显示文字移出代码
 
-资源清单里给每种语言一条 `wind.localization`。源文件是 UTF-8 文本，方括号中是键名。
+资源清单用一条 `wind.localization` 声明 `Messages`，默认文件是英文，中文与日文文件放在 `variants` 里。源文件是 UTF-8 文本，方括号中是键名。
 
 ```text
 [TITLE]
@@ -11,7 +11,7 @@
 
 给 [Beacon 清单](resources) 的 `resources` 数组加入语言记录。例如 `{ "id": "Chinese", "type": "wind.localization", "source": "zh.txt", "group": "text" }`。再照样加入 `English` 和 `Japanese`，对应 `en.txt`、`ja.txt`。可以直接用 Gallery 自带的 [中文](../../../assets/zh.txt)、[英文](../../../assets/en.txt) 和 [日文](../../../assets/ja.txt) 三份表。
 
-构建并挂载资源后，用 `SetCulture("zh-CN", assets.Chinese.Id, assets.English.Id)` 设置表的优先顺序。其中 `assets` 是生成的访问类实例，例如 `new BeaconResources(Resources)`。通过 `Localization.Translate("HELP")` 取字符串。语言切换时刷新现有控件，例如订阅 `Localization.Changed`，场景卸载时取消订阅。
+构建并挂载资源后，用 `SetCulture("zh-CN", assets.Messages.Id)` 同时切换文字和图片。其中 `assets` 是生成的访问类实例，例如 `new BeaconResources(Resources)`。通过 `Localization.Translate("HELP")` 取字符串。语言切换时刷新现有控件，例如订阅 `Localization.Changed`，场景卸载时取消订阅。
 
 <!-- code -->
 
@@ -21,7 +21,7 @@
 
 ## 让图标跟随语言
 
-这个示例给 `Badge` 声明了两条 `variants` 规则。选择简体中文时，`zh-CN` 命中 `zh-Hans` 的心形图标。切到日语会换成蓝色图标，英语使用默认星形。界面只需保留 `assets.Badge.Bind()` 返回的句柄，每次切换后把句柄的 `Value` 赋给图片控件。完整配置见 [Gallery 清单](../../../assets/gallery.pack.json)。
+这个示例给 `Badge` 声明了两条 `variants` 规则。选择简体中文时，`zh-CN` 命中 `zh-Hans` 的心形图标。切到日语会换成蓝色图标，英语使用默认星形。界面只需保留 `assets.Badge.Bind()` 返回的句柄，每次切换后把句柄的 `Value` 赋给图片控件。图标下方显示实际命中的语言、倍率、回退原因、保留的原始数据量和纹理显存估算值。完整配置见 [Gallery 清单](../../../assets/gallery.pack.json)。
 
 ## 区分两个层次的回退
 
@@ -37,8 +37,8 @@
 ```csharp
 var available = new Dictionary<string, ResourceId[]>
 {
-    ["zh-Hans"] = [assets.Chinese.Id],
-    ["en"] = [assets.English.Id]
+    ["zh-Hans"] = [assets.Messages.Id],
+    ["en"] = [assets.Messages.Id]
 };
 
 void RefreshLabels()

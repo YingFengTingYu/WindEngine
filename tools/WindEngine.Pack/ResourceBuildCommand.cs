@@ -180,13 +180,13 @@ internal sealed class ResourceBuildCommand
                 var input = ResourceProfiles.ReadInput(item, sourceFile);
                 if (type == "wind.tiled-image" && version == 1)
                 {
-                    queue.Compile(input, null);
+                    queue.Compile(input, null, variant: VariantInput.Read(item));
                     if (generateCode) generated.Add((id, "global::WindEngine.Textures.TiledImage"));
                     continue;
                 }
                 IResourceCompiler compiler = registry.Get(type, version);
                 bool page = compiler is BundleImageCompiler && (atlasPages.Contains(id) || atlasPages.Contains(package + ":" + id));
-                queue.Compile(input, compiler, page);
+                queue.Compile(input, compiler, page, VariantInput.Read(item));
                 if (generateCode) generated.Add((id, compiler.CSharpType));
             }
 
@@ -227,7 +227,6 @@ internal sealed class ResourceBuildCommand
 
             if (reportPath != null && cache.IsInput(reportPath))
                 throw new ArgumentException("The report path cannot overwrite a build input.");
-            bundle.FinishVariants();
             string profile = ProfileBuilder.Create(root, bundle)?.ToJson();
             bool generateApi = codePath != null ||
                 diagnostic && (root.TryGetProperty("namespace", out _) || root.TryGetProperty("class", out _));

@@ -75,9 +75,11 @@ WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.Compiler
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Source(System.String value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Target(System.String value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Variant(WindEngine.Resources.ResourceVariant value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
 WindEngine.ResourcePacks.PackAsset :: WindEngine.Graphics.Imaging.ImageAnimationDefinition get_AnimInfo() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: WindEngine.ResourcePacks.PackAsset <Clone>$()
+WindEngine.ResourcePacks.PackAsset :: WindEngine.Resources.ResourceVariant get_Variant() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: property System.Collections.Generic.Dictionary`2<System.String,System.Text.Json.JsonElement> Properties [Nullable:01000200000002010000]
 WindEngine.ResourcePacks.PackAsset :: property System.Int32 Version
 WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Boolean> Mipmaps
@@ -96,6 +98,7 @@ WindEngine.ResourcePacks.PackAsset :: property System.String Source
 WindEngine.ResourcePacks.PackAsset :: property System.String Target [Nullable:0100020000]
 WindEngine.ResourcePacks.PackAsset :: property System.String Type
 WindEngine.ResourcePacks.PackAsset :: property WindEngine.Graphics.Imaging.ImageAnimationDefinition AnimInfo [Nullable:0100020000]
+WindEngine.ResourcePacks.PackAsset :: property WindEngine.Resources.ResourceVariant Variant [Nullable:0100020000]
 WindEngine.ResourcePacks.PackAsset :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackAsset left, WindEngine.ResourcePacks.PackAsset right) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackAsset left, WindEngine.ResourcePacks.PackAsset right) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
@@ -286,9 +289,11 @@ WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.Compile
 WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rows(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Source(System.String value)
 WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Target(System.String value) [NullableContext:0100020000]
+WindEngine.ResourcePacks.PackSprite :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Variant(WindEngine.Resources.ResourceVariant value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackSprite :: WindEngine.Graphics.Imaging.ImageAnimationDefinition get_AnimInfo() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackSprite :: WindEngine.ResourcePacks.PackAsset ToAsset(System.String group)
 WindEngine.ResourcePacks.PackSprite :: WindEngine.ResourcePacks.PackSprite <Clone>$()
+WindEngine.ResourcePacks.PackSprite :: WindEngine.Resources.ResourceVariant get_Variant() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> Cols
 WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> LogicalHeight
 WindEngine.ResourcePacks.PackSprite :: property System.Nullable`1<System.Int32> LogicalWidth
@@ -299,6 +304,7 @@ WindEngine.ResourcePacks.PackSprite :: property System.String Id
 WindEngine.ResourcePacks.PackSprite :: property System.String Source
 WindEngine.ResourcePacks.PackSprite :: property System.String Target [Nullable:0100020000]
 WindEngine.ResourcePacks.PackSprite :: property WindEngine.Graphics.Imaging.ImageAnimationDefinition AnimInfo [Nullable:0100020000]
+WindEngine.ResourcePacks.PackSprite :: property WindEngine.Resources.ResourceVariant Variant [Nullable:0100020000]
 WindEngine.ResourcePacks.PackSprite :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PackSprite left, WindEngine.ResourcePacks.PackSprite right) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackSprite :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PackSprite left, WindEngine.ResourcePacks.PackSprite right) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackSprite :: static WindEngine.ResourcePacks.PackSprite FromAsset(WindEngine.ResourcePacks.PackAsset asset)
@@ -329,6 +335,7 @@ WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.Compil
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Layouts(WindEngine.ResourcePacks.VariantLayout[] value [Nullable:01000200000002010000])
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetX(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetY(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rows(System.Nullable`1<System.Int32> value)
@@ -338,6 +345,8 @@ WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.Compil
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: WindEngine.Graphics.Imaging.ImageAnimationDefinition get_AnimInfo() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: WindEngine.ResourcePacks.PublicAsset <Clone>$()
+WindEngine.ResourcePacks.PublicAsset :: WindEngine.ResourcePacks.PublicAsset ForVariant(WindEngine.Resources.ResourceVariant variant [Nullable:0100020000])
+WindEngine.ResourcePacks.PublicAsset :: WindEngine.ResourcePacks.VariantLayout[] [Nullable:01000200000002010000] get_Layouts()
 WindEngine.ResourcePacks.PublicAsset :: WindEngine.Resources.ResourceVariant[] [Nullable:01000200000002010000] get_Variants()
 WindEngine.ResourcePacks.PublicAsset :: property System.Int32 Version
 WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Cols
@@ -350,6 +359,7 @@ WindEngine.ResourcePacks.PublicAsset :: property System.String Group [Nullable:0
 WindEngine.ResourcePacks.PublicAsset :: property System.String Id
 WindEngine.ResourcePacks.PublicAsset :: property System.String Type
 WindEngine.ResourcePacks.PublicAsset :: property WindEngine.Graphics.Imaging.ImageAnimationDefinition AnimInfo [Nullable:0100020000]
+WindEngine.ResourcePacks.PublicAsset :: property WindEngine.ResourcePacks.VariantLayout[] Layouts [Nullable:01000200000002010000]
 WindEngine.ResourcePacks.PublicAsset :: property WindEngine.Resources.ResourceVariant[] Variants [Nullable:01000200000002010000]
 WindEngine.ResourcePacks.PublicAsset :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PublicAsset left, WindEngine.ResourcePacks.PublicAsset right) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PublicAsset left, WindEngine.ResourcePacks.PublicAsset right) [NullableContext:0100020000]
@@ -368,3 +378,37 @@ WindEngine.ResourcePacks.ResourcePackManager :: WindEngine.Resources.ResourceVie
 WindEngine.ResourcePacks.ResourcePackManager :: property WindEngine.Resources.ResourceView Current [Nullable:0100020000]
 WindEngine.ResourcePacks.ResourcePackManager :: virtual newslot final System.Void Dispose()
 WindEngine.ResourcePacks.ResourcePackManager sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.ResourcePacks.VariantLayout :: System.Nullable`1<System.Int32> get_Cols()
+WindEngine.ResourcePacks.VariantLayout :: System.Nullable`1<System.Int32> get_Height()
+WindEngine.ResourcePacks.VariantLayout :: System.Nullable`1<System.Int32> get_OffsetX()
+WindEngine.ResourcePacks.VariantLayout :: System.Nullable`1<System.Int32> get_OffsetY()
+WindEngine.ResourcePacks.VariantLayout :: System.Nullable`1<System.Int32> get_Rows()
+WindEngine.ResourcePacks.VariantLayout :: System.Nullable`1<System.Int32> get_Width()
+WindEngine.ResourcePacks.VariantLayout :: System.Void .ctor(WindEngine.Resources.ResourceVariant Variant, System.Nullable`1<System.Int32> Width, System.Nullable`1<System.Int32> Height, System.Nullable`1<System.Int32> Cols, System.Nullable`1<System.Int32> Rows, System.Nullable`1<System.Int32> OffsetX, System.Nullable`1<System.Int32> OffsetY, WindEngine.Graphics.Imaging.ImageAnimationDefinition AnimInfo [Nullable:0100020000])
+WindEngine.ResourcePacks.VariantLayout :: System.Void Deconstruct(out WindEngine.Resources.ResourceVariant& Variant, out System.Nullable`1<System.Int32>& Width, out System.Nullable`1<System.Int32>& Height, out System.Nullable`1<System.Int32>& Cols, out System.Nullable`1<System.Int32>& Rows, out System.Nullable`1<System.Int32>& OffsetX, out System.Nullable`1<System.Int32>& OffsetY, out WindEngine.Graphics.Imaging.ImageAnimationDefinition& AnimInfo [Nullable:0100020000])
+WindEngine.ResourcePacks.VariantLayout :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AnimInfo(WindEngine.Graphics.Imaging.ImageAnimationDefinition value) [NullableContext:0100020000]
+WindEngine.ResourcePacks.VariantLayout :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Cols(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.VariantLayout :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.VariantLayout :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetX(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.VariantLayout :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetY(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.VariantLayout :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rows(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.VariantLayout :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Variant(WindEngine.Resources.ResourceVariant value)
+WindEngine.ResourcePacks.VariantLayout :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.VariantLayout :: WindEngine.Graphics.Imaging.ImageAnimationDefinition get_AnimInfo() [NullableContext:0100020000]
+WindEngine.ResourcePacks.VariantLayout :: WindEngine.ResourcePacks.VariantLayout <Clone>$()
+WindEngine.ResourcePacks.VariantLayout :: WindEngine.Resources.ResourceVariant get_Variant()
+WindEngine.ResourcePacks.VariantLayout :: property System.Nullable`1<System.Int32> Cols
+WindEngine.ResourcePacks.VariantLayout :: property System.Nullable`1<System.Int32> Height
+WindEngine.ResourcePacks.VariantLayout :: property System.Nullable`1<System.Int32> OffsetX
+WindEngine.ResourcePacks.VariantLayout :: property System.Nullable`1<System.Int32> OffsetY
+WindEngine.ResourcePacks.VariantLayout :: property System.Nullable`1<System.Int32> Rows
+WindEngine.ResourcePacks.VariantLayout :: property System.Nullable`1<System.Int32> Width
+WindEngine.ResourcePacks.VariantLayout :: property WindEngine.Graphics.Imaging.ImageAnimationDefinition AnimInfo [Nullable:0100020000]
+WindEngine.ResourcePacks.VariantLayout :: property WindEngine.Resources.ResourceVariant Variant
+WindEngine.ResourcePacks.VariantLayout :: static System.Boolean op_Equality(WindEngine.ResourcePacks.VariantLayout left, WindEngine.ResourcePacks.VariantLayout right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.VariantLayout :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.VariantLayout left, WindEngine.ResourcePacks.VariantLayout right) [NullableContext:0100020000]
+WindEngine.ResourcePacks.VariantLayout :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.ResourcePacks.VariantLayout :: virtual System.Int32 GetHashCode()
+WindEngine.ResourcePacks.VariantLayout :: virtual System.String ToString()
+WindEngine.ResourcePacks.VariantLayout :: virtual newslot final System.Boolean Equals(WindEngine.ResourcePacks.VariantLayout other) [NullableContext:0100020000]
+WindEngine.ResourcePacks.VariantLayout sealed class : System.IEquatable`1<WindEngine.ResourcePacks.VariantLayout>, System.Object [Nullable:0100000000] [NullableContext:0100010000]

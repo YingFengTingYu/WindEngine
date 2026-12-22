@@ -6,18 +6,26 @@ namespace WindEngine.Assets.Bundles;
 internal sealed class AssetBundleGraph
 {
     internal readonly Dictionary<string, AssetBundleInfo> Bundles;
-    internal readonly VariantIndex Variants;
     internal readonly Dictionary<string, AssetRecord> Records;
     internal readonly ILookup<string, AssetRecord> Members;
+    internal readonly HashSet<string> Pages;
     private readonly Dictionary<string, HashSet<ResourceId>> imports = new(StringComparer.Ordinal);
 
     internal AssetBundleGraph(AssetCatalog catalog)
     {
         Bundles = catalog.Bundles.ToDictionary(bundle => bundle.Name, StringComparer.Ordinal);
-        Variants = new VariantIndex(catalog.Resources);
         Records = catalog.Resources.ToDictionary(r => r.Id, StringComparer.Ordinal);
-        Members = catalog.Resources.ToLookup(r => r.Bundle, StringComparer.Ordinal);
-        foreach (var asset in catalog.Resources)
+        var sources = catalog.Resources.SelectMany(record => record.Variants);
+        var pages = new HashSet<string>(sources.Where(v => v.Properties?.ContainsKey("atlas") == true)
+            .Select(v => v.Properties["atlas"]), StringComparer.Ordinal);
+        Members = catalog.Resources.SelectMany(r => r.Variants.Select(v => (r, v.Bundle)))
+            .ToLookup(item => item.Bundle, item => item.r, StringComparer.Ordinal);
+        foreach (var record in catalog.Resources)
+            if (record.Type == "wind.tiled-image")
+                foreach (var source in record.Variants)
+                    foreach (string page in source.Dependencies) pages.Add(page);
+        Pages = pages;
+        foreach (var asset in sources)
             foreach (string address in asset.Dependencies)
             {
                 if (!address.Contains(':')) continue;
@@ -50,10 +58,9 @@ internal sealed class AssetBundleGraph
                 if (package != null)
                 {
                     var imported = graphOf(package);
-                    foreach (string name in new[] { id.Name }.Concat(imported.Variants.Targets(id.Name)))
+                    if (imported.Records.TryGetValue(id.Name, out var record))
                     {
-                        if (!imported.Records.TryGetValue(name, out var record)) continue;
-                        pending.Push((package, record.Bundle));
+                        foreach (var source in record.Variants) pending.Push((package, source.Bundle));
                         found = true;
                     }
                 }

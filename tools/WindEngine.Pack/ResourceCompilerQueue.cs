@@ -6,7 +6,7 @@ namespace WindEngine.Build;
 // A slow first texture cannot leave the rest of a large manifest buffered in RAM.
 internal sealed class ResourceCompilerQueue(int jobs, ResourceBuildCache cache, AssetBundleBuilder bundle, BuildMemory memory) : IDisposable
 {
-    private readonly Queue<(Task<CompiledResource> Work, long Bytes)> pending = new();
+    private readonly Queue<(Task<CompiledResource> Work, long Bytes, VariantInput Variant)> pending = new();
     private long reserved;
 
     internal void Atlas(JsonElement atlas, string directory)
@@ -17,10 +17,13 @@ internal sealed class ResourceCompilerQueue(int jobs, ResourceBuildCache cache, 
             long bytes = memory.Check(atlas.GetProperty("id").GetString(), memory.EstimateAtlas(atlas, directory));
             memory.Record(bytes, 1);
         }
-        foreach (var resource in cache.Atlas(atlas, directory)) bundle.Add(resource);
+        var variant = VariantInput.Read(atlas.GetProperty("images")[0]);
+        foreach (var resource in cache.Atlas(atlas, directory))
+            bundle.Add(resource, resource.Properties?.ContainsKey("atlas") == true
+                ? variant : new VariantInput(WindEngine.Resources.ResourceVariant.Default, variant.Bundle));
     }
 
-    internal void Compile(ResourceBuildInput input, IResourceCompiler compiler, bool page = false)
+    internal void Compile(ResourceBuildInput input, IResourceCompiler compiler, bool page = false, VariantInput variant = null)
     {
         long bytes = memory?.Check(input.Id, memory.Estimate(input, compiler, page)) ?? 0;
         // Plugins and effect tools have no concurrency contract. Tiles must keep
@@ -30,7 +33,8 @@ internal sealed class ResourceCompilerQueue(int jobs, ResourceBuildCache cache, 
         {
             Complete();
             memory?.Record(bytes, 1);
-            foreach (var result in cache.Compile(input, compiler, page)) bundle.Add(result);
+            foreach (var result in cache.Compile(input, compiler, page))
+                bundle.Add(result, variant);
             return;
         }
 
@@ -47,13 +51,13 @@ internal sealed class ResourceCompilerQueue(int jobs, ResourceBuildCache cache, 
         {
             try { return work.Single(); }
             catch (Exception error) { throw new InvalidDataException($"Failed to compile {input.Id}: {error.Message}", error); }
-        }), bytes));
+        }), bytes, variant));
     }
 
     private void PublishNext()
     {
         var next = pending.Dequeue();
-        bundle.Add(next.Work.GetAwaiter().GetResult());
+        bundle.Add(next.Work.GetAwaiter().GetResult(), next.Variant);
         reserved -= next.Bytes;
     }
 

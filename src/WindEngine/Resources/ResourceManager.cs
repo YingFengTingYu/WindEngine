@@ -104,11 +104,20 @@ namespace WindEngine.Resources
                     throw new InvalidDataException("Descriptor has a different package identity.");
                 }
 
-                additions.Add(descriptor.Id, new ResourceEntry(descriptor, package));
+                additions.Add(descriptor.Id, new ResourceEntry(descriptor.Select(Selection), package));
             }
 
-            var index = new VariantIndex(package.Descriptors);
-            if (index.Any) variantSets.Add(package.Name, index);
+            foreach (var descriptor in package.Descriptors)
+            {
+                if (descriptor.Variable) variable.Add(descriptor.Id);
+                foreach (var source in descriptor.Variants)
+                {
+                    if (source.Properties.TryGetValue("atlas", out var page))
+                        pages.Add(ResourceId.Resolve(package.Name, page));
+                    if (descriptor.Type == "wind.tiled-image")
+                        foreach (var tile in source.Dependencies) pages.Add(ResourceId.Resolve(package.Name, tile));
+                }
+            }
             this.packages.Add(package.Name, package);
             foreach (KeyValuePair<ResourceId, ResourceEntry> item in additions)
             {
@@ -132,7 +141,7 @@ namespace WindEngine.Resources
         public bool TryGet<T>(ResourceId id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ResourceRef<T>? reference) where T : class
         {
             CheckThread();
-            if (!this.entries.TryGetValue(Redirect(id), out ResourceEntry entry))
+            if (!this.entries.TryGetValue(Redirect(id), out ResourceEntry entry) || entry.Descriptor.Selected == null)
             {
                 reference = null;
                 return false;
@@ -157,7 +166,7 @@ namespace WindEngine.Resources
             foreach (string package in scope.Packages)
             {
                 ResourceId candidate = new(package, id);
-                if (this.entries.ContainsKey(Redirect(candidate)))
+                if (this.entries.TryGetValue(Redirect(candidate), out var match) && match.Descriptor.Selected != null)
                 {
                     return Get<T>(candidate);
                 }
@@ -188,8 +197,9 @@ namespace WindEngine.Resources
             {
                 snapshot[i] = ResourceResidency.Capture(entries[descriptors[i].Id]);
             }
-            if (previousVersions.Count == 0) return snapshot;
-            return snapshot.Concat(previousVersions.Where(e => e.Package == mounted).Select(ResourceResidency.Capture)).ToArray();
+            if (previousVersions.Count == 0 && exactEntries.Count == 0) return snapshot;
+            return snapshot.Concat(previousVersions.Concat(exactEntries.Values)
+                .Where(e => e.Package == mounted && e.Leases > 0).Select(ResourceResidency.Capture)).ToArray();
         }
 
         public ResourceLease<T> Load<T>(ResourceRef<T> reference) where T : class =>
@@ -251,6 +261,7 @@ namespace WindEngine.Resources
 
         internal void AcquireEntry(ResourceEntry entry, ResourceGroupPreload? caller = null)
         {
+            if (entry.Descriptor.Selected == null) throw new KeyNotFoundException($"No matching source for {entry.Descriptor.Id}.");
             if (entry.Loading)
             {
                 throw new InvalidDataException($"Cyclic resource dependency at {entry.Descriptor.Id}.");
@@ -383,7 +394,9 @@ namespace WindEngine.Resources
                 this.entries.Remove(entry.Descriptor.Id);
             }
 
-            variantSets.Remove(packageName);
+            variable.RemoveWhere(id => id.Package == packageName);
+            pages.RemoveWhere(id => id.Package == packageName);
+            foreach (var key in exactEntries.Keys.Where(k => k.Item1.Package == packageName).ToArray()) exactEntries.Remove(key);
             this.packages.Remove(packageName);
             if (!Borrows(package)) package.Dispose();
         }
@@ -391,7 +404,7 @@ namespace WindEngine.Resources
         private void ValidateType<T>(ResourceEntry entry)
             where T : class
         {
-            if (!entry.Mounted)
+            if (!entry.Mounted || !IsMounted(entry))
             {
                 throw new InvalidOperationException($"Package unmounted: {entry.Descriptor.Id}");
             }
@@ -505,6 +518,7 @@ namespace WindEngine.Resources
             CheckActive();
             ValidateType<T>(reference.Entry);
             var root = reference.Entry;
+            if (root.Descriptor.Selected == null) throw new KeyNotFoundException($"No matching source for {root.Descriptor.Id}.");
             var order = ResourceDependencyResolver.GetOrder(this, entries, root, wholeGroup);
             var background = SupportsBackgroundPreparation && BackgroundPreparation;
             var handle = new ResourceGroupPreload(this, root, order, scheduler, background);
@@ -515,7 +529,8 @@ namespace WindEngine.Resources
         private ResourceEntry? SharedLeaf(ResourceEntry entry, ResourceLoader loader) =>
             parent != null && entry.Preparation == null && loader.CanShareAcrossViews &&
             entry.Descriptor.Dependencies.Count == 0 && !entry.Descriptor.Properties.ContainsKey("atlas") &&
-            Borrows(entry.Package) ? parent.entries[entry.Descriptor.Id] : null;
+            Borrows(entry.Package) && parent.entries[entry.Descriptor.Id] is { } shared &&
+            entry.Descriptor.Selected?.Variant == shared.Descriptor.Selected?.Variant ? shared : null;
 
         internal bool Schedule(ResourceGroupPreload owner, ResourceEntry entry)
         {

@@ -89,10 +89,26 @@ namespace WindEngine.Build
             }
         }
 
+        internal static ImageLayout ReadLayout(JsonElement sprite)
+        {
+            string id = sprite.GetProperty("id").GetString();
+            var fields = new Dictionary<string, string>();
+            foreach (var field in sprite.EnumerateObject())
+            {
+                if (ImageLayout.IsField(field.Name)) fields.Add(field.Name, field.Value.ToString());
+                if (field.Name == "invScale" || field.Name == "layout" && field.Value.ValueKind == JsonValueKind.Object &&
+                    field.Value.TryGetProperty("invScale", out _))
+                    throw new InvalidDataException($"Use logicalWidth and logicalHeight for {id}.");
+            }
+            return ImageLayout.Read(id, fields);
+        }
+
         private static IReadOnlyList<CompiledResource> Compile<T>(JsonElement manifest, string directory, string encoding, int limit) where T : unmanaged, INumber<T>
         {
             string id = manifest.GetProperty("id").GetString();
             string group = manifest.GetProperty("group").GetString();
+            var layouts = manifest.GetProperty("images").EnumerateArray().ToDictionary(
+                item => item.GetProperty("id").GetString(), ReadLayout, StringComparer.Ordinal);
             var images = manifest.GetProperty("images").EnumerateArray().ToDictionary(
                 item => item.GetProperty("id").GetString(),
                 item => SourceImage.Read<T>(Path.GetFullPath(item.GetProperty("source").GetString(), directory)),
@@ -122,6 +138,7 @@ namespace WindEngine.Build
                     }
 
                     var properties = new AtlasRegion(pageId, left, top, image.Width, image.Height).ToProperties();
+                    layouts[entry.Id].Write(properties);
                     result.Add(new(entry.Id, group, "wind.image", 1, ReadOnlyMemory<byte>.Empty, properties, Dependencies: [pageId]));
                 }
 

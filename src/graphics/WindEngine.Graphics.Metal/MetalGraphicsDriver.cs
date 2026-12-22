@@ -869,20 +869,9 @@ namespace WindEngine.Graphics.Metal
                 destination.Y -= this.currentOffsetY;
             }
 
-            float sx = source.X;
-            float sy = source.Y;
-            if (sourceOffsetsUsed)
-            {
-                sx = source.X + image.TextureX / image.InvScale;
-                sy = source.Y + image.TextureY / image.InvScale;
-            }
-
             bool mirrorX = (effects & MetalBatchEffects.MirrorHorizontally) != 0;
             bool mirrorY = (effects & MetalBatchEffects.MirrorVertically) != 0;
-            float u1 = (sx + (mirrorX ? source.Width : 0)) / image.TextureWidth * image.InvScale;
-            float u2 = (sx + (mirrorX ? 0 : source.Width)) / image.TextureWidth * image.InvScale;
-            float v1 = (sy + (mirrorY ? source.Height : 0)) / image.TextureHeight * image.InvScale;
-            float v2 = (sy + (mirrorY ? 0 : source.Height)) / image.TextureHeight * image.InvScale;
+            var (u1, v1, u2, v2) = image.TextureCoordinates(source, sourceOffsetsUsed, mirrorX, mirrorY);
             VertexColor vertexColor = ToVertexColor(color, additive);
             EnsureVertexCapacity(4);
             AlignQuadBatchStart();
@@ -997,8 +986,7 @@ namespace WindEngine.Graphics.Metal
                 current = current.ParentImage;
             }
 
-            float invScale = image.InvScale > 0f ? image.InvScale : 1f;
-            return new TextureRegion(sourceX / (float)texture.Width, sourceY / (float)texture.Height, image.GetWidth() * invScale / texture.Width, image.GetHeight() * invScale / texture.Height, 1.0f / texture.Width, 1.0f / texture.Height, texture.IsRenderTarget ? 1f : 0f);
+            return new TextureRegion(sourceX / (float)texture.Width, sourceY / (float)texture.Height, image.PixelWidth / (float)texture.Width, image.PixelHeight / (float)texture.Height, 1.0f / texture.Width, 1.0f / texture.Height, texture.IsRenderTarget ? 1f : 0f);
         }
 
         private MetalRenderPipelineState CreatePipelineState(bool blend, DrawMode drawMode = DrawMode.Normal, nuint samples = 1)

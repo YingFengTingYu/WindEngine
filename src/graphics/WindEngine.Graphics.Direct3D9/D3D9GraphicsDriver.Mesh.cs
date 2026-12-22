@@ -222,9 +222,8 @@ public unsafe sealed partial class D3D9GraphicsDriver : IDynamicMeshDevice, ISki
             y += view.T;
             if (ReferenceEquals(view, source)) break;
         }
-        float scale = image.InvScale > 0 ? image.InvScale : 1f;
         return new(x / (float)backing.StorageWidth, y / (float)backing.StorageHeight,
-            image.GetWidth() * scale / backing.StorageWidth, image.GetHeight() * scale / backing.StorageHeight);
+            image.PixelWidth / (float)backing.StorageWidth, image.PixelHeight / (float)backing.StorageHeight);
     }
 
     private void CheckMeshThread()

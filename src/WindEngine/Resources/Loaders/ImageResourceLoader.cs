@@ -54,23 +54,7 @@ public sealed class ImageResourceLoader : IResourceLoader<Image>, IResourcePrepa
         var first = plan.UploadLevels[0];
         int width = ContentSize(descriptor, "contentWidth", first.Width);
         int height = ContentSize(descriptor, "contentHeight", first.Height);
-        bool resized = descriptor.Properties.ContainsKey("logicalWidth") || descriptor.Properties.ContainsKey("logicalHeight");
-        int logicalWidth = width, logicalHeight = height;
-        if (resized)
-        {
-            logicalWidth = ContentSize(descriptor, "logicalWidth", int.MaxValue);
-            logicalHeight = ContentSize(descriptor, "logicalHeight", int.MaxValue);
-            int longest = Math.Max(logicalWidth, logicalHeight), physical = Math.Max(width, height);
-            long Scaled(int size) => ((long)size * physical + longest - 1) / longest;
-            if (!descriptor.Properties.ContainsKey("logicalWidth") || !descriptor.Properties.ContainsKey("logicalHeight") ||
-                longest < physical || Scaled(logicalWidth) != width || Scaled(logicalHeight) != height)
-                throw new InvalidDataException($"Invalid logical size for {descriptor.Id}.");
-        }
-        AssetImage Sized(AssetImage image)
-        {
-            if (resized) image.SetAssetSize(logicalWidth, logicalHeight);
-            return image;
-        }
+        var layout = ImageLayout.Read(descriptor.Id.ToString(), descriptor.Properties);
         bool compressed = !TextureLayout.IsPixelLayout(plan.UploadEncoding);
         bool immutable = !compressed && (plan.UploadLevels.Length > 1 ||
             driver is IAssetTextureDriver gpu && gpu.NeedsAssetPixelSource(plan.UploadEncoding));
@@ -83,20 +67,21 @@ public sealed class ImageResourceLoader : IResourceLoader<Image>, IResourcePrepa
         }
 
         if (memory.DefaultResidency == TextureResidency.OnDemand)
-            return new(0, null, (_, _) => Sized(AssetImage.Deferred(driver, first.Width, first.Height,
+            return new(0, null, (_, _) => layout.Apply(AssetImage.Deferred(driver, first.Width, first.Height,
                 width, height, immutable ? Reload : null, compressed, Restore)));
 
         return new(bytes, Read, (_, payload) =>
         {
             memory.MakeRoom(plan.UploadLength);
             var image = TextureUploader.Upload(driver, plan.Prepared(payload.Bytes));
-            try { return Sized(new AssetImage(driver, image, width, height, immutable ? Reload : null, compressed, Restore, memory.DefaultResidency)); }
+            try { return layout.Apply(new AssetImage(driver, image, width, height, immutable ? Reload : null, compressed, Restore, memory.DefaultResidency)); }
             catch { image.Dispose(); throw; }
         });
     }
 
     private ResourcePreparation PlanEncoded(IResourcePackage package, ResourceDescriptor descriptor)
     {
+        var layout = ImageLayout.Read(descriptor.Id.ToString(), descriptor.Properties);
         ResourcePayload Read() => package.Acquire(descriptor, ResourcePayloadUsage.Transient);
         DeviceImage Restore()
         {
@@ -111,10 +96,10 @@ public sealed class ImageResourceLoader : IResourceLoader<Image>, IResourcePrepa
                 using var stream = payload.OpenRead();
                 if (ImageInfo.FromStream(stream) is not { Width: > 0, Height: > 0 } info)
                     throw new InvalidDataException($"Invalid image: {descriptor.Id}");
-                return AssetImage.Deferred(driver, info.Width, info.Height, info.Width, info.Height, null, false, Restore);
+                return layout.Apply(AssetImage.Deferred(driver, info.Width, info.Height, info.Width, info.Height, null, false, Restore));
             }
             var image = Decode(payload);
-            try { return new AssetImage(driver, image, image.PixelWidth, image.PixelHeight, null, false, Restore, policy); }
+            try { return layout.Apply(new AssetImage(driver, image, image.PixelWidth, image.PixelHeight, null, false, Restore, policy)); }
             catch { image.Dispose(); throw; }
         });
     }
@@ -130,16 +115,17 @@ public sealed class ImageResourceLoader : IResourceLoader<Image>, IResourcePrepa
 
     public Image Load(ResourceLoadContext context, ResourcePayload payload)
     {
+        var layout = ImageLayout.Read(context.Descriptor.Id.ToString(), context.Descriptor.Properties);
         if (AtlasRegion.TryRead(context.Descriptor, out var region))
         {
             var parent = context.Require<Image>(context.Resolve(region.Parent));
             if (region.X < 0 || region.Y < 0 || region.Width < 1 || region.Height < 1 ||
                 region.X > parent.PixelWidth - region.Width || region.Y > parent.PixelHeight - region.Height)
                 throw new InvalidDataException($"Atlas region is outside its parent: {context.Descriptor.Id}");
-            return driver.CreateImage(parent, region.X, region.Y, region.Width, region.Height);
+            return layout.Apply(driver.CreateImage(parent, region.X, region.Y, region.Width, region.Height));
         }
 
-        return Decode(payload);
+        return layout.Apply(Decode(payload));
     }
 
     private DeviceImage Decode(ResourcePayload payload)

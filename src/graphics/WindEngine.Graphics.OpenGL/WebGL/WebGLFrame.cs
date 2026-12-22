@@ -85,7 +85,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
     }
 
     internal readonly record struct WebGLTarget(int Id, int Width, int Height, int OffsetX, int OffsetY, WebGLTexture? Texture, RenderTargetTransform? Mapping);
-    internal readonly record struct WebGLSource(int TextureId, int Width, int Height, int OffsetX, int OffsetY, double SourceWidth, double SourceHeight, double InvScale, bool FlipY);
+    internal readonly record struct WebGLSource(int TextureId, int Width, int Height, int OffsetX, int OffsetY, double SourceWidth, double SourceHeight, double ScaleX, double ScaleY, bool FlipY);
     internal readonly record struct RectF(double X, double Y, double Width, double Height);
     internal readonly record struct VertexColor(byte Red, byte Green, byte Blue, byte Alpha);
 }

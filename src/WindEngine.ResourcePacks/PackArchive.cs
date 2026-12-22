@@ -221,6 +221,8 @@ namespace WindEngine.ResourcePacks
                         TextureLayout.ValidateStorage(r.Texture, location.Length);
                         if (page)
                         {
+                            if (ImageLayout.Read(r.Id, r.Properties) != new ImageLayout(null, null))
+                                throw new InvalidDataException($"Invalid atlas page layout: {r.Id}.");
                             continue;
                         }
 
@@ -231,11 +233,10 @@ namespace WindEngine.ResourcePacks
                         w = Size("contentWidth", first.Width);
                         h = Size("contentHeight", first.Height);
                     }
-                    if (item.Target != null && exposed[item.Target] is var target &&
-                        (target.Width.HasValue && target.Width != w || target.Height.HasValue && target.Height != h))
-                    {
-                        throw new InvalidDataException($"Wrong dimensions for {item.Target}: {w} x {h}.");
-                    }
+                    var layout = ImageLayout.Read(r.Id, r.Properties);
+                    var expected = item.ResolveLayout(exposed);
+                    if (layout != expected || layout.Cols > (layout.LogicalWidth ?? w) || layout.Rows > (layout.LogicalHeight ?? h))
+                        throw new InvalidDataException($"Unexpected image layout for {item.Id}.");
                 }
                 else if (r.Texture != null)
                 {

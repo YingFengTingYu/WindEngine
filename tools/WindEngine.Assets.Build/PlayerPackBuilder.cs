@@ -39,6 +39,7 @@ namespace WindEngine.Build
         {
             limits ??= new();
             manifest.Validate(profile);
+            var exposed = profile.Resources.ToDictionary(r => r.Id, StringComparer.Ordinal);
             output = Path.GetFullPath(output);
             if (!Path.GetExtension(output).Equals(manifest.Extension, StringComparison.OrdinalIgnoreCase))
             {
@@ -95,7 +96,13 @@ namespace WindEngine.Build
                         var atlas = JsonSerializer.SerializeToElement(new { id = "__windAtlas", group = "pages", images });
                         foreach (var record in AtlasCompiler.Compile(atlas, directory, manifest.TextureFormat))
                         {
-                            bundle.Add(sprites.TryGetValue(record.Id, out var sprite) ? record with { Group = sprite.Group } : record);
+                            if (sprites.TryGetValue(record.Id, out var sprite))
+                            {
+                                var properties = new Dictionary<string, string>(record.Properties);
+                                sprite.ResolveLayout(exposed).Write(properties);
+                                bundle.Add(record with { Group = sprite.Group, Properties = properties });
+                            }
+                            else bundle.Add(record);
                         }
                     }
                     foreach (var asset in manifest.Assets)
@@ -112,7 +119,9 @@ namespace WindEngine.Build
                             throw new InvalidDataException($"Source too large: {asset.Source}");
                         }
 
-                        var result = compiler.Compile(new(asset.Id, asset.Group, path, new Dictionary<string, string>()));
+                        var properties = new Dictionary<string, string>();
+                        if (asset.Type == "wind.image") asset.ResolveLayout(exposed).Write(properties);
+                        var result = compiler.Compile(new(asset.Id, asset.Group, path, properties));
                         if (result.Id != asset.Id || result.Group != asset.Group || result.Type != asset.Type || result.FormatVersion != asset.Version)
                         {
                             throw new InvalidDataException($"Compiler changed identity: {asset.Id}");

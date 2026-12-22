@@ -42,7 +42,8 @@ namespace WindEngine.Graphics.Rendering
                 if (image.IsDisposed) throw new ArgumentException("Cannot bind a disposed attachment.", nameof(image));
                 if (image is not DeviceImage { IsRenderTarget: true } target ||
                     !ReferenceEquals(target.GraphicsDriver.RenderDevice, device) ||
-                    target.InvScale != 1 || target.PixelWidth != Image.PixelWidth || target.PixelHeight != Image.PixelHeight)
+                    target.Width != target.PixelWidth || target.Height != target.PixelHeight ||
+                    target.PixelWidth != Image.PixelWidth || target.PixelHeight != Image.PixelHeight)
                     throw new ArgumentException("Expected full render targets of identical size from this device.");
                 if (target.HasLock) throw new InvalidOperationException("Cannot bind a locked target.");
                 if (TargetCount > 1 && target.ActualSampleCount != 1)

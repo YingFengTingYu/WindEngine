@@ -20,7 +20,7 @@
 
 ## 所有权和坐标
 
-- `Image` 是抽象基类。`Width` 和 `Height` 是逻辑尺寸。`SetInvScale` 指定每个逻辑单位对应的纹素数，要求缩放有限、为正且逻辑尺寸有效。采样视图使用相对直接父图的物理矩形 `Region`。`TextureX`、`TextureY` 是在整张图集上的绝对偏移。`PixelWidth`、`PixelHeight` 给出本区域实际像素数。用 `SharesStorageWith` 检查是否共用底层存储，用 `IsSameRegion` 比较整张图集中的区域。
+- `Image` 是抽象基类。`Width` 和 `Height` 是逻辑尺寸。`SetLogicalSize(width, height)` 指定两个正整数。横纵轴分别按像素尺寸与逻辑尺寸换算。采样视图使用相对直接父图的物理矩形 `Region`。`TextureX`、`TextureY` 是在整张图集上的绝对偏移。`PixelWidth`、`PixelHeight` 给出本区域实际像素数。用 `SharesStorageWith` 检查是否共用底层存储，用 `IsSameRegion` 比较整张图集中的区域。
 - `ImageView` 只借用父图，释放视图不会释放父图。父图释放或 CPU 像素存储重建后，旧视图立即失效。`driver.CreateImageCopy(view)` 返回由调用方释放的独立纹理。资源管理器的逻辑页发生写时复制时，现有子视图跟随新存储。
 - `MemoryImage` 持有自顶向下的预乘 ARGB。`Pixels` 只读。`EditPixels` 给回调临时的可写跨度，写入前使原上传失效，中途抛出异常也不会返回旧缓存。`SetPixels` 替换整幅图。`GetTexture` 返回借用的上传缓存，修改像素、`Recreate`、更换设备或释放 CPU 图像时失效。若应用需要自行复用同一个设备纹理，可持有独立的 [PixelBuffer](../src/WindEngine/Graphics/Imaging/PixelBuffer.cs)，用 `Row(y)` 更新后调用 `Upload(driver, texture)`。
 - `DeviceImage` 代表驱动创建的设备资源。`IImageTransfers` 按物理纹素和从上到下的行序读写。整数为打包 ABGR，字节数组为 RGBA。`Lock` 按逻辑区域裁剪，返回整页 ARGB 临时数组、物理锁区和字节行距。首层锁回读，最外层 `Unlock` 上传并结束借用。锁定期间不能采样、绑定或另行传输。多重采样目标只接受绘制，可回读解析颜色。

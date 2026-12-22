@@ -128,6 +128,7 @@ internal sealed class ResourceBuildCache(string directory, string defaultFormat,
         var images = atlas.GetProperty("images").EnumerateArray().Select(sprite => new
         {
             Id = sprite.GetProperty("id").GetString(),
+            Layout = AtlasCompiler.ReadLayout(sprite),
             File = Path.GetFullPath(sprite.GetProperty("source").GetString(), folder)
         }).ToArray();
         inputs.UnionWith(images.Select(i => i.File));
@@ -140,7 +141,7 @@ internal sealed class ResourceBuildCache(string directory, string defaultFormat,
             Size = atlas.TryGetProperty("maxSize", out var size) ? size.GetInt32() : 2048,
             Padding = atlas.TryGetProperty("padding", out var padding) ? padding.GetInt32() : 1,
             Mipmaps = atlas.TryGetProperty("mipmaps", out var mipmaps) && bool.Parse(mipmaps.ToString()),
-            Images = images.Select(i => new { i.Id, Extension = Path.GetExtension(i.File), Hash = Digest(i.File) })
+            Images = images.Select(i => new { i.Id, i.Layout, Extension = Path.GetExtension(i.File), Hash = Digest(i.File) })
         };
         return Cached(settings, atlas.GetProperty("group").GetString(), Build);
     }

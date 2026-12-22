@@ -31,12 +31,12 @@ namespace WindEngine.Animation.Spine
             page.pma = true;
             if (page.width <= 0)
             {
-                page.width = Math.Max(1, (int)MathF.Round(image.GetWidth() * image.InvScale));
+                page.width = image.PixelWidth;
             }
 
             if (page.height <= 0)
             {
-                page.height = Math.Max(1, (int)MathF.Round(image.GetHeight() * image.InvScale));
+                page.height = image.PixelHeight;
             }
         }
 

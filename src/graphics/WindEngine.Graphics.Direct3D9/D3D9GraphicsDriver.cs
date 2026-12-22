@@ -703,20 +703,9 @@ namespace WindEngine.Graphics.Direct3D9
                 destination.Y -= this.currentOffsetY;
             }
 
-            float sx = source.X;
-            float sy = source.Y;
-            if (sourceOffsetsUsed)
-            {
-                sx = source.X + image.TextureX / image.InvScale;
-                sy = source.Y + image.TextureY / image.InvScale;
-            }
-
             bool mirrorX = (effects & D3D9BatchEffects.MirrorHorizontally) != 0;
             bool mirrorY = (effects & D3D9BatchEffects.MirrorVertically) != 0;
-            float u1 = (sx + (mirrorX ? source.Width : 0)) / image.TextureWidth * image.InvScale;
-            float u2 = (sx + (mirrorX ? 0 : source.Width)) / image.TextureWidth * image.InvScale;
-            float v1 = (sy + (mirrorY ? source.Height : 0)) / image.TextureHeight * image.InvScale;
-            float v2 = (sy + (mirrorY ? 0 : source.Height)) / image.TextureHeight * image.InvScale;
+            var (u1, v1, u2, v2) = image.TextureCoordinates(source, sourceOffsetsUsed, mirrorX, mirrorY);
             VertexColor vertexColor = ToVertexColor(color, additive);
             EnsureVertexCapacity(4, 6);
             int baseVertex = this.vertexCount;

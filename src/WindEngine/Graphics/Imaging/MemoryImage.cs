@@ -63,7 +63,7 @@ public sealed class MemoryImage : Image
         var source = GetBuffer();
         if (uploaded is { IsDisposed: false } && ReferenceEquals(driver.RenderDevice, uploaded.GraphicsDriver.RenderDevice))
         {
-            if (uploaded.InvScale != InvScale) uploaded.SetInvScale(InvScale);
+            if (uploaded.Width != Width || uploaded.Height != Height) uploaded.SetLogicalSize(Width, Height);
             return uploaded;
         }
         InvalidateUpload();
@@ -71,15 +71,15 @@ public sealed class MemoryImage : Image
         try
         {
             source.Upload(driver, texture);
-            texture.SetInvScale(InvScale);
+            texture.SetLogicalSize(Width, Height);
             return uploaded = texture;
         }
         catch { texture.Dispose(); throw; }
     }
 
-    private protected override void PrepareScaleChange(float invScale)
+    private protected override void PrepareSizeChange(int width, int height)
     {
-        if (uploaded is { IsDisposed: false }) uploaded.SetInvScale(invScale);
+        if (uploaded is { IsDisposed: false }) uploaded.SetLogicalSize(width, height);
     }
 
     public override void Dispose()

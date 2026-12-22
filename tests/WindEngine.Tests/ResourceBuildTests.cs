@@ -1,3 +1,4 @@
+using WindEngine.ResourcePacks;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -111,6 +112,7 @@ internal static class ResourceBuildTests
                  "resources":[{"id":"Wide","group":"art","type":"wind.image","mipmaps":true,"source":"wide.tga"}]}
                 """);
             Check(Build().Resources.Single().Texture.Mips.Count == 14, "8192 mip chain");
+            CheckImageLayouts(folder.FullName);
             CheckPluginInputs(folder.FullName);
             CheckCacheLimit(folder.FullName);
             ImageFile("square.tga", 512, 512);
@@ -126,6 +128,62 @@ internal static class ResourceBuildTests
             Check(ResourceProfiles.Resolve(Encoding.UTF8.GetBytes(manifest), null, "windows").GetProperty("maxTextureSize").GetInt32() == 8192, "unknown platform fallback");
         }
         finally { folder.Delete(true); }
+    }
+
+    private static void CheckImageLayouts(string folder)
+    {
+        string At(string file) => Path.Combine(folder, file);
+        const string manifest = """
+            {"package":"demo","namespace":"Demo","class":"Layouts","maxTextureSize":8,
+             "userPacks":{"gameId":"layout.game","resourceApiVersion":1,"groups":["ui"],"additionalTypes":["wind.image"]},
+             "resources":[{"id":"Hero","group":"ui","type":"wind.image","source":"hero.tga",
+                 "logicalWidth":6,"logicalHeight":11,"cols":3,"offsetX":-2,"oversize":"resize"}],
+             "atlases":[{"id":"Sheet","group":"ui","maxSize":8,"images":[
+                 {"id":"Icon","source":"icon.tga","logicalWidth":10,"logicalHeight":4,"rows":2,"offsetY":3}]}]}
+            """;
+        int Build(string text)
+        {
+            File.WriteAllText(At("layout.json"), text);
+            return WindEngine.Build.Program.Main(["bundle", At("layout.json"), At("layout.catalog")]);
+        }
+        Check(Build(manifest.Replace("\"logicalHeight\":11,", "")) != 0, "missing height");
+        Check(Build(manifest.Replace("\"rows\":2", "\"rows\":0")) != 0, "invalid sprite grid");
+        Check(Build(manifest.Replace("\"cols\":3", "\"invScale\":2")) != 0, "obsolete layout");
+        Check(Build(manifest.Replace("\"offsetY\":3", "\"offsetY\":7")) == 0, "prime sprite layout cache");
+        Check(Build(manifest) == 0, "explicit image layout");
+        var profile = GameProfile.Parse(File.ReadAllText(At("layout.wprofile")));
+        Check(profile.Resources.Single(r => r.Id == "demo:Hero") is { Width: 6, Height: 11, Cols: 3, OffsetX: -2 },
+            "logical layout in public profile");
+        foreach (bool atlas in new[] { false, true })
+        {
+            using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
+            using var manager = new ResourceManager();
+            manager.Register(new ImageResourceLoader(render));
+            manager.MountAssetCatalog("demo", "layout.catalog", new LooseAssetStorage(folder));
+            using var hero = manager.Get<Image>(new("demo", "Hero")).Load();
+            using var icon = manager.Get<Image>(new("demo", "Icon")).Load();
+            Check(hero.Value is { Width: 6, Height: 11, PixelWidth: 8, PixelHeight: 5, NumCols: 3, Offset.X: -2 },
+                "explicit layout takes priority over automatic resizing");
+            Check(icon.Value is { Width: 10, Height: 4, PixelWidth: 3, PixelHeight: 2, NumRows: 2, Offset.Y: 3 },
+                "atlas region has its own layout");
+            var project = new PackManifest
+            {
+                Id = "skin", Name = "skin", GameId = profile.GameId, UseAtlas = atlas,
+                Assets = [new("Replacement", "wind.image", "alt.tga", "demo:Hero"),
+                    new("Private", "wind.image", "icon.tga", LogicalWidth: 8, LogicalHeight: 6, Rows: 3, OffsetX: 1)]
+            };
+            string path = At("skin" + project.Extension);
+            PlayerPackBuilder.Build(folder, project, profile, path);
+            using var packs = new ResourcePackManager(manager, profile, new() { AllowResourcePacks = true });
+            using var next = packs.Prepare([path]);
+            packs.Apply(next);
+            using var replacement = packs.Current.Get<Image>(new("demo", "Hero")).Load();
+            Check(replacement.Value is { Width: 6, Height: 11, PixelWidth: 4, PixelHeight: 4, NumCols: 3, Offset.X: -2 },
+                "different physical size inherits target layout");
+            project.Assets[0] = project.Assets[0] with { Cols = 2 };
+            try { project.Validate(profile); throw new Exception("Override changed frame grid."); }
+            catch (InvalidDataException) { }
+        }
     }
 
     private static void CheckWorkersAndBudgets(string folder)

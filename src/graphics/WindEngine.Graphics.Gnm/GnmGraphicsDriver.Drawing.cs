@@ -125,8 +125,8 @@ public sealed partial class GnmGraphicsDriver
             float du = 1, dv = 1, u0 = 0, v0 = 0;
             if (texture != null)
             {
-                du = texture.Width * texture.InvScale / texture.TextureWidth;
-                dv = texture.Height * texture.InvScale / texture.TextureHeight;
+                du = texture.PixelWidth / (float)texture.TextureWidth;
+                dv = texture.PixelHeight / (float)texture.TextureHeight;
                 u0 = (float)texture.TextureX / texture.TextureWidth;
                 v0 = (float)texture.TextureY / texture.TextureHeight;
             }

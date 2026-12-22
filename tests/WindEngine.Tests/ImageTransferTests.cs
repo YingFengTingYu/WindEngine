@@ -78,25 +78,35 @@ internal static class ImageTransferTests
         var upload = image.GetTexture(driver);
         using var view = new ImageView(upload, 2, 2, 4, 4);
         upload.Lock(Rect.Empty);
-        Expect<InvalidOperationException>(() => image.SetInvScale(2));
-        Check(image.Width == 8 && image.Height == 8 && image.InvScale == 1);
-        Check(upload.Width == 8 && upload.Height == 8 && upload.InvScale == 1);
+        Expect<InvalidOperationException>(() => image.SetLogicalSize(4, 6));
+        Check(image.Width == 8 && image.Height == 8 && image.PixelWidth == 8);
+        Check(upload.Width == 8 && upload.Height == 8 && upload.PixelWidth == 8);
         upload.Unlock();
         Check(ReferenceEquals(upload, image.GetTexture(driver)));
-        image.SetInvScale(2);
-        Check(image.Width == 4 && image.Height == 4 && image.InvScale == 2);
-        Check(upload.Width == 4 && upload.Height == 4 && upload.InvScale == 2);
+        image.SetLogicalSize(4, 6);
+        Check(image.Width == 4 && image.Height == 6 && image.PixelHeight == 8);
+        Check(upload.Width == 4 && upload.Height == 6 && upload.PixelHeight == 8);
         Check(ReferenceEquals(upload, image.GetTexture(driver)) && view.Width == 4 && view.TextureWidth == 8);
-        Expect<ArgumentOutOfRangeException>(() => image.SetInvScale(9));
-        Check(image.Width == upload.Width && image.InvScale == upload.InvScale);
-        upload.SetInvScale(1);
+        Expect<ArgumentOutOfRangeException>(() => image.SetLogicalSize(3, 0));
+        Check(image.Width == upload.Width && image.Height == upload.Height);
+        upload.SetLogicalSize(8, 8);
         Check(image.GetTexture(driver).Width == 4);
+        using var scaledView = new ImageView(upload, 2, 2, 4, 4);
+        Check(scaledView.Width == 2 && scaledView.Height == 3);
+        var edges = scaledView.TextureCoordinates(new Rect(0, 0, 2, 3), true, true, false);
+        Check(edges == (0.75f, 0.25f, 0.25f, 0.75f));
+        var locked = upload.Lock(new Rect(1, 2, 2, 3));
+        Check(locked.LockRect.Equals(new Rect(2, 2, 4, 5)));
+        upload.Unlock();
     }
 
     public static void Animation()
     {
         var animation = new AnimInfo { AnimType = AnimType.PingPong };
         animation.Compute(4);
+        using var sheet = new MemoryImage(120, 90) { AnimInfo = animation, NumCols = 2, NumRows = 2 };
+        sheet.SetLogicalSize(80, 40);
+        Check(sheet.GetAnimCel(3) == 3 && sheet.GetAnimCelRect(3).Equals(new Rect(40, 20, 40, 20)));
         Check(Enumerable.Range(0, 7).Select(animation.GetCel).SequenceEqual([0, 1, 2, 3, 2, 1, 0]));
         animation.Compute(2);
         Check(Enumerable.Range(0, 6).Select(animation.GetCel).SequenceEqual([0, 1, 0, 1, 0, 1]));
@@ -121,10 +131,10 @@ internal static class ImageTransferTests
         using var first = new HeadlessGraphicsDriver(new TestHost());
         using var second = new HeadlessGraphicsDriver(new TestHost());
         using var cpu = new MemoryImage(6, 4);
-        cpu.SetInvScale(2);
+        cpu.SetLogicalSize(3, 2);
         using var old = new ImageView(cpu, 2, 0, 4, 4);
         Check(old.Width == 2 && old.Height == 2 && old.PixelWidth == 4 && old.TextureWidth == 6);
-        Expect<ArgumentOutOfRangeException>(() => cpu.SetInvScale(float.NaN));
+        Expect<ArgumentOutOfRangeException>(() => cpu.SetLogicalSize(-1, 2));
         Expect<ArgumentOutOfRangeException>(() => new ImageView(old, int.MaxValue, 0, 2, 2));
         var before = cpu.GetTexture(first);
         Expect<ArithmeticException>(() => cpu.EditPixels(pixels =>
@@ -156,7 +166,7 @@ internal static class ImageTransferTests
         var renewed = cpu.GetTexture(second);
         Check(!renewed.IsDisposed && second.ReadArgb(renewed)[2] == 0);
         cpu.Recreate(3, 2);
-        Check(old.IsDisposed && renewed.IsDisposed && cpu.Pixels.Length == 6 && cpu.InvScale == 1);
+        Check(old.IsDisposed && renewed.IsDisposed && cpu.Pixels.Length == 6 && cpu.Width == cpu.PixelWidth && cpu.Height == cpu.PixelHeight);
         Expect<ObjectDisposedException>(() => old.GetRenderSource());
         cpu.SetPixels([1, 2, 3, 4, 5, 6]);
         using var upload = cpu.GetTexture(first);
@@ -186,7 +196,7 @@ internal static class ImageTransferTests
         Expect<ArgumentException>(() => render.CreateGraphics(foreign));
         Expect<ArgumentException>(() => render.CreateGraphics(render.WhiteImage));
         Expect<ArgumentException>(() => render.CreateGraphics(same));
-        Expect<InvalidOperationException>(() => a.SetInvScale(2));
+        Expect<InvalidOperationException>(() => a.SetLogicalSize(8, 4));
         Expect<ArgumentException>(() => driver.SetImageData(a, new int[1]));
         Expect<ArgumentOutOfRangeException>(() => driver.SetImageData(a, new Rect(7, 7, 1, 2), new int[2]));
         a.Lock(Rect.Empty);

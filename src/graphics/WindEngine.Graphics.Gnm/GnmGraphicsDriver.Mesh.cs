@@ -151,8 +151,8 @@ public sealed unsafe partial class GnmGraphicsDriver : IDynamicMeshDevice, ISkin
         bool prepared = tint.W <= -1f;
         if (prepared) tint.W = -1 - tint.W;
         vectors[4] = tint;
-        float sx = texture.Width * texture.InvScale / texture.TextureWidth;
-        float sy = texture.Height * texture.InvScale / texture.TextureHeight;
+        float sx = texture.PixelWidth / (float)texture.TextureWidth;
+        float sy = texture.PixelHeight / (float)texture.TextureHeight;
         vectors[5] = new((float)texture.TextureX / texture.TextureWidth, (float)texture.TextureY / texture.TextureHeight, sx, sy);
         bool atlas = sx != 1 || sy != 1;
         vectors[6] = new(alphaCutoff, prepared ? 1 : 0, atlas ? .5f / texture.TextureWidth : 0,

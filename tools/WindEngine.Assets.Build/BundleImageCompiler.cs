@@ -1,3 +1,4 @@
+using WindEngine.Assets.Catalog;
 using WindEngine.Graphics.Imaging;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -125,6 +126,7 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
 
     internal CompiledResource Compile(ResourceBuildInput input, bool atlasPage)
     {
+        var layout = ImageLayout.Read(input.Id, input.Properties);
         atlasPage |= input.Properties.GetValueOrDefault("atlasPage") == "true";
         int limit = LimitFor(input);
         string oversize = input.Properties.GetValueOrDefault("oversize") ?? "error";
@@ -151,11 +153,12 @@ internal sealed class BundleImageCompiler(string defaultFormat, int maxTextureSi
             {
                 if (atlasPage)
                     throw new InvalidDataException($"Cannot resize pre-authored atlas page {input.Id}. Supply a matching atlas and page.");
-                properties = new Dictionary<string, string>(input.Properties)
+                if (layout.LogicalWidth == null)
                 {
-                    ["logicalWidth"] = source.Width.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    ["logicalHeight"] = source.Height.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                };
+                    var resized = new Dictionary<string, string>(input.Properties);
+                    (layout with { LogicalWidth = source.Width, LogicalHeight = source.Height }).Write(resized);
+                    properties = resized;
+                }
                 source = TexturePixels.Resize(source, limit);
             }
             return EncodePixels(input.Id, input.Group, source.Width, source.Height, source.Data, encoding, properties, limit, atlasPage);

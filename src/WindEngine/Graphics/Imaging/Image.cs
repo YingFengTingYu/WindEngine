@@ -22,7 +22,6 @@ namespace WindEngine.Graphics.Imaging
         public int NumRows { get; set; } = 1;
         public int NumCols { get; set; } = 1;
         public AnimInfo? AnimInfo { get; set; }
-        public float InvScale { get; private set; } = 1;
         public Point Offset { get; set; }
 
         private Image parentImage;
@@ -48,7 +47,8 @@ namespace WindEngine.Graphics.Imaging
             T = t;
             PixelWidth = width;
             PixelHeight = height;
-            ApplyScale(parent.InvScale);
+            Width = Math.Max(1, (int)((long)width * parent.Width / parent.PixelWidth));
+            Height = Math.Max(1, (int)((long)height * parent.Height / parent.PixelHeight));
         }
 
         public virtual ImageDataLocation DataLocation => IsDisposed ? ImageDataLocation.None :
@@ -195,41 +195,34 @@ namespace WindEngine.Graphics.Imaging
             AnimInfo = null;
             PixelWidth = Width = width;
             PixelHeight = Height = height;
-            InvScale = 1;
             Offset = default;
         }
 
         /// <summary>Changes logical units only. Texture transfers always use physical pixels.</summary>
-        public void SetInvScale(float invScale)
+        public void SetLogicalSize(int width, int height)
         {
             BclCompat.ThrowIfDisposed(IsDisposed, this);
-            ApplyScale(invScale);
-        }
-
-        // Cooked assets can end on a fractional texel along the shorter axis.
-        // Keep the original logical extent even when its scale is inexact as a float.
-        internal void SetAssetSize(int width, int height)
-        {
-            InvScale = Math.Max(PixelWidth, PixelHeight) / (float)Math.Max(width, height);
+            BclCompat.ThrowIfNegativeOrZero(width);
+            BclCompat.ThrowIfNegativeOrZero(height);
+            if (parentImage == null) PrepareSizeChange(width, height);
             Width = width;
             Height = height;
         }
 
-        private void ApplyScale(float invScale)
-        {
-            if (!float.IsFinite(invScale) || invScale <= 0 || PixelWidth / (double)invScale > int.MaxValue ||
-                PixelHeight / (double)invScale > int.MaxValue)
-                throw new ArgumentOutOfRangeException(nameof(invScale));
-            if (invScale > Math.Min(PixelWidth, PixelHeight))
-                throw new ArgumentOutOfRangeException(nameof(invScale), "The logical size must be positive.");
-            // A view has its own logical dimensions. Only the owner can constrain or synchronize a cached upload.
-            if (parentImage == null) PrepareScaleChange(invScale);
-            Width = (int)(PixelWidth / (double)invScale);
-            Height = (int)(PixelHeight / (double)invScale);
-            InvScale = invScale;
-        }
+        private protected virtual void PrepareSizeChange(int width, int height) { }
 
-        private protected virtual void PrepareScaleChange(float invScale) { }
+        // Map each logical edge independently. Atlas origins are already physical pixels.
+        internal (float U1, float V1, float U2, float V2) TextureCoordinates(
+            Rect source, bool useOffsets, bool mirrorX, bool mirrorY)
+        {
+            double x = useOffsets ? TextureX : 0, y = useOffsets ? TextureY : 0;
+            double w = TextureWidth, h = TextureHeight;
+            float left = (float)((x + (double)source.X * PixelWidth / Width) / w);
+            float top = (float)((y + (double)source.Y * PixelHeight / Height) / h);
+            float right = (float)((x + ((double)source.X + source.Width) * PixelWidth / Width) / w);
+            float bottom = (float)((y + ((double)source.Y + source.Height) * PixelHeight / Height) / h);
+            return (mirrorX ? right : left, mirrorY ? bottom : top, mirrorX ? left : right, mirrorY ? top : bottom);
+        }
 
         public abstract void Dispose();
     }

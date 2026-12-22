@@ -545,7 +545,7 @@ namespace WindEngine.Graphics.Rendering
         protected static void MapTextureCoordinates(Image? texture, Span<TriVertex> vertices)
         {
             if (texture == null) return;
-            float width = texture.Width * texture.InvScale, height = texture.Height * texture.InvScale;
+            float width = texture.PixelWidth, height = texture.PixelHeight;
             int x = texture.TextureX, y = texture.TextureY;
             int textureWidth = texture.TextureWidth, textureHeight = texture.TextureHeight;
             foreach (ref var vertex in vertices)

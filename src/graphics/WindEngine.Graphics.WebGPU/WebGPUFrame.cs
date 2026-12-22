@@ -87,7 +87,7 @@ namespace WindEngine.Graphics.WebGPU
     }
 
     internal readonly record struct WebGPUTarget(int Id, int Width, int Height, int OffsetX, int OffsetY, WebGPUTexture? Texture, RenderTargetTransform? Mapping);
-    internal readonly record struct WebGPUSource(int TextureId, int Width, int Height, int OffsetX, int OffsetY, double SourceWidth, double SourceHeight, double InvScale, bool FlipY);
+    internal readonly record struct WebGPUSource(int TextureId, int Width, int Height, int OffsetX, int OffsetY, double SourceWidth, double SourceHeight, double ScaleX, double ScaleY, bool FlipY);
     internal readonly record struct RectF(double X, double Y, double Width, double Height);
     internal readonly record struct VertexColor(byte Red, byte Green, byte Blue, byte Alpha);
 }

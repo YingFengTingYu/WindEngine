@@ -1,3 +1,4 @@
+using WindEngine.Assets.Catalog;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -72,8 +73,8 @@ internal sealed class ResourceProfiles
                 foreach (var sprite in atlas["images"].AsArray())
                     foreach (var options in resolver.Overrides(sprite.AsObject()))
                     {
-                        CheckFields(options, "sprite override", "source");
-                        if (options["source"] != null) sprite["source"] = options["source"].DeepClone();
+                        CheckFields(options, "sprite override", "source", "logicalWidth", "logicalHeight", "cols", "rows", "offsetX", "offsetY");
+                        foreach (var (key, value) in options) sprite[key] = value.DeepClone();
                     }
             }
         // A shared file can legitimately budget groups from other manifests.
@@ -253,7 +254,8 @@ internal sealed class ResourceProfiles
         foreach (var layer in Overrides(item))
         {
             if (atlas) CheckFields(layer, "atlas override", "format", "maxSize", "padding", "mipmaps", "preset");
-            else CheckFields(layer, "resource override", "source", "properties", "format", "maxSize", "mipmaps", "oversize", "preset");
+            else CheckFields(layer, "resource override", "source", "properties", "format", "maxSize", "mipmaps", "oversize", "preset",
+                "logicalWidth", "logicalHeight", "cols", "rows", "offsetX", "offsetY");
             if (layer["source"] != null) item["source"] = layer["source"].DeepClone();
             applied?.Add(layer.GetPath());
             Merge(layer);
@@ -281,6 +283,13 @@ internal sealed class ResourceProfiles
             if (!texture) return;
             foreach (var (key, value) in layer)
             {
+                if (type == "wind.image" && ImageLayout.IsField(key))
+                {
+                    props[key] = Scalar(value);
+                    continue;
+                }
+                if (type == "wind.image" && (key == "invScale" || key == "layout" && value is JsonObject legacy && legacy.ContainsKey("invScale")))
+                    throw new InvalidDataException($"Use logicalWidth and logicalHeight for {item["id"]}.");
                 if (key is not ("format" or "maxSize" or "padding" or "mipmaps" or "oversize")) continue;
                 if (atlas && key != "oversize") options[key] = value.DeepClone();
                 else if (!atlas && key != "padding") props[key] = Scalar(value);

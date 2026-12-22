@@ -211,7 +211,7 @@ namespace WindEngine.Graphics.Xna
             var source = TextureOf(texture ?? Context.WhiteImage);
             var uv = texture == null ? new Xna.Vector4(0, 0, 1, 1) : new Xna.Vector4(
                 (float)texture.TextureX / source.Width, (float)texture.TextureY / source.Height,
-                texture.Width * texture.InvScale / source.Width, texture.Height * texture.InvScale / source.Height);
+                texture.PixelWidth / (float)source.Width, texture.PixelHeight / (float)source.Height);
             bool blend = alphaCutoff == MeshMaterial3D.Blended;
             var m = worldViewProjection;
             var matrix = new Xna.Matrix(m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24,

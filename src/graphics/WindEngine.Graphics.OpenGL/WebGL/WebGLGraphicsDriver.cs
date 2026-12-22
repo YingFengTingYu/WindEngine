@@ -658,7 +658,7 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             WebGLTexture texture = GetTexture(deviceImage!);
             bool hasFreshRenderTargetContent = texture.IsRenderTarget && texture.HasRenderTargetContent;
             EnsureTextureAllocated(texture);
-            source = new WebGLSource(texture.Id, texture.Width, texture.Height, sourceX, sourceY, image.GetWidth() * (image.InvScale > 0f ? image.InvScale : 1f), image.GetHeight() * (image.InvScale > 0f ? image.InvScale : 1f), image.InvScale > 0f ? image.InvScale : 1f, hasFreshRenderTargetContent);
+            source = new WebGLSource(texture.Id, texture.Width, texture.Height, sourceX, sourceY, image.PixelWidth, image.PixelHeight, (double)image.PixelWidth / image.Width, (double)image.PixelHeight / image.Height, hasFreshRenderTargetContent);
             return true;
         }
 
@@ -789,10 +789,10 @@ namespace WindEngine.Graphics.OpenGL.WebGL
                 return;
             }
 
-            double sourceLeft = (source.OffsetX + srcRect.X * source.InvScale) / source.Width;
-            double sourceTop = (source.OffsetY + srcRect.Y * source.InvScale) / source.Height;
-            double sourceRight = (source.OffsetX + (srcRect.X + srcRect.Width) * source.InvScale) / source.Width;
-            double sourceBottom = (source.OffsetY + (srcRect.Y + srcRect.Height) * source.InvScale) / source.Height;
+            double sourceLeft = (source.OffsetX + srcRect.X * source.ScaleX) / source.Width;
+            double sourceTop = (source.OffsetY + srcRect.Y * source.ScaleY) / source.Height;
+            double sourceRight = (source.OffsetX + (srcRect.X + srcRect.Width) * source.ScaleX) / source.Width;
+            double sourceBottom = (source.OffsetY + (srcRect.Y + srcRect.Height) * source.ScaleY) / source.Height;
             if (source.FlipY)
             {
                 sourceTop = 1.0 - sourceTop;

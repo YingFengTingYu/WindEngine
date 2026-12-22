@@ -37,21 +37,39 @@ WindEngine.ResourcePacks.ModContent :: property System.String Entry
 WindEngine.ResourcePacks.ModContent :: property System.String Id
 WindEngine.ResourcePacks.ModContent sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.ResourcePacks.PackAsset :: System.Int32 get_Version()
+WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_Cols()
+WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_LogicalHeight()
+WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_LogicalWidth()
+WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_OffsetX()
+WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_OffsetY()
+WindEngine.ResourcePacks.PackAsset :: System.Nullable`1<System.Int32> get_Rows()
 WindEngine.ResourcePacks.PackAsset :: System.String get_Group()
 WindEngine.ResourcePacks.PackAsset :: System.String get_Id()
 WindEngine.ResourcePacks.PackAsset :: System.String get_Source()
 WindEngine.ResourcePacks.PackAsset :: System.String get_Target() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.String get_Type()
-WindEngine.ResourcePacks.PackAsset :: System.Void .ctor(System.String Id, System.String Type, System.String Source, optional System.String Target = null [Nullable:0100020000], optional System.String Group = "main", optional System.Int32 Version = 1)
-WindEngine.ResourcePacks.PackAsset :: System.Void Deconstruct(out System.String& Id, out System.String& Type, out System.String& Source, out System.String& Target [Nullable:0100020000], out System.String& Group, out System.Int32& Version)
+WindEngine.ResourcePacks.PackAsset :: System.Void .ctor(System.String Id, System.String Type, System.String Source, optional System.String Target = null [Nullable:0100020000], optional System.String Group = "main", optional System.Int32 Version = 1, optional System.Nullable`1<System.Int32> LogicalWidth = null, optional System.Nullable`1<System.Int32> LogicalHeight = null, optional System.Nullable`1<System.Int32> Cols = null, optional System.Nullable`1<System.Int32> Rows = null, optional System.Nullable`1<System.Int32> OffsetX = null, optional System.Nullable`1<System.Int32> OffsetY = null)
+WindEngine.ResourcePacks.PackAsset :: System.Void Deconstruct(out System.String& Id, out System.String& Type, out System.String& Source, out System.String& Target [Nullable:0100020000], out System.String& Group, out System.Int32& Version, out System.Nullable`1<System.Int32>& LogicalWidth, out System.Nullable`1<System.Int32>& LogicalHeight, out System.Nullable`1<System.Int32>& Cols, out System.Nullable`1<System.Int32>& Rows, out System.Nullable`1<System.Int32>& OffsetX, out System.Nullable`1<System.Int32>& OffsetY)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Cols(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalHeight(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LogicalWidth(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetX(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetY(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rows(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Source(System.String value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Target(System.String value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
 WindEngine.ResourcePacks.PackAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
 WindEngine.ResourcePacks.PackAsset :: WindEngine.ResourcePacks.PackAsset <Clone>$()
 WindEngine.ResourcePacks.PackAsset :: property System.Int32 Version
+WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> Cols
+WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> LogicalHeight
+WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> LogicalWidth
+WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> OffsetX
+WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> OffsetY
+WindEngine.ResourcePacks.PackAsset :: property System.Nullable`1<System.Int32> Rows
 WindEngine.ResourcePacks.PackAsset :: property System.String Group
 WindEngine.ResourcePacks.PackAsset :: property System.String Id
 WindEngine.ResourcePacks.PackAsset :: property System.String Source
@@ -196,22 +214,34 @@ WindEngine.ResourcePacks.PackWatcher :: System.Void Request()
 WindEngine.ResourcePacks.PackWatcher :: virtual newslot final System.Void Dispose()
 WindEngine.ResourcePacks.PackWatcher sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.ResourcePacks.PublicAsset :: System.Int32 get_Version()
+WindEngine.ResourcePacks.PublicAsset :: System.Nullable`1<System.Int32> get_Cols()
 WindEngine.ResourcePacks.PublicAsset :: System.Nullable`1<System.Int32> get_Height()
+WindEngine.ResourcePacks.PublicAsset :: System.Nullable`1<System.Int32> get_OffsetX()
+WindEngine.ResourcePacks.PublicAsset :: System.Nullable`1<System.Int32> get_OffsetY()
+WindEngine.ResourcePacks.PublicAsset :: System.Nullable`1<System.Int32> get_Rows()
 WindEngine.ResourcePacks.PublicAsset :: System.Nullable`1<System.Int32> get_Width()
 WindEngine.ResourcePacks.PublicAsset :: System.String get_Group() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: System.String get_Id()
 WindEngine.ResourcePacks.PublicAsset :: System.String get_Type()
-WindEngine.ResourcePacks.PublicAsset :: System.Void .ctor(System.String Id, System.String Type, optional System.Int32 Version = 1, optional System.Nullable`1<System.Int32> Width = null, optional System.Nullable`1<System.Int32> Height = null, optional System.String Group = null [Nullable:0100020000])
-WindEngine.ResourcePacks.PublicAsset :: System.Void Deconstruct(out System.String& Id, out System.String& Type, out System.Int32& Version, out System.Nullable`1<System.Int32>& Width, out System.Nullable`1<System.Int32>& Height, out System.String& Group [Nullable:0100020000])
+WindEngine.ResourcePacks.PublicAsset :: System.Void .ctor(System.String Id, System.String Type, optional System.Int32 Version = 1, optional System.Nullable`1<System.Int32> Width = null, optional System.Nullable`1<System.Int32> Height = null, optional System.String Group = null [Nullable:0100020000], optional System.Nullable`1<System.Int32> Cols = null, optional System.Nullable`1<System.Int32> Rows = null, optional System.Nullable`1<System.Int32> OffsetX = null, optional System.Nullable`1<System.Int32> OffsetY = null)
+WindEngine.ResourcePacks.PublicAsset :: System.Void Deconstruct(out System.String& Id, out System.String& Type, out System.Int32& Version, out System.Nullable`1<System.Int32>& Width, out System.Nullable`1<System.Int32>& Height, out System.String& Group [Nullable:0100020000], out System.Nullable`1<System.Int32>& Cols, out System.Nullable`1<System.Int32>& Rows, out System.Nullable`1<System.Int32>& OffsetX, out System.Nullable`1<System.Int32>& OffsetY)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Cols(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Group(System.String value) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(System.String value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetX(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetY(System.Nullable`1<System.Int32> value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rows(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: WindEngine.ResourcePacks.PublicAsset <Clone>$()
 WindEngine.ResourcePacks.PublicAsset :: property System.Int32 Version
+WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Cols
 WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Height
+WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> OffsetX
+WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> OffsetY
+WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Rows
 WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Width
 WindEngine.ResourcePacks.PublicAsset :: property System.String Group [Nullable:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: property System.String Id

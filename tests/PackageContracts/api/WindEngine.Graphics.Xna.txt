@@ -6839,9 +6839,8 @@ WindEngine.Graphics.Imaging.Image :: System.Int32 get_TextureWidth()
 WindEngine.Graphics.Imaging.Image :: System.Int32 get_TextureX()
 WindEngine.Graphics.Imaging.Image :: System.Int32 get_TextureY()
 WindEngine.Graphics.Imaging.Image :: System.Int32 get_Width()
-WindEngine.Graphics.Imaging.Image :: System.Single get_InvScale()
 WindEngine.Graphics.Imaging.Image :: System.String get_FilePath()
-WindEngine.Graphics.Imaging.Image :: System.Void SetInvScale(System.Single invScale)
+WindEngine.Graphics.Imaging.Image :: System.Void SetLogicalSize(System.Int32 width, System.Int32 height)
 WindEngine.Graphics.Imaging.Image :: System.Void set_AnimInfo(WindEngine.Graphics.Imaging.AnimInfo value)
 WindEngine.Graphics.Imaging.Image :: System.Void set_FilePath(System.String value)
 WindEngine.Graphics.Imaging.Image :: System.Void set_Flags(System.Int32 value)
@@ -6875,7 +6874,6 @@ WindEngine.Graphics.Imaging.Image :: property System.Int32 TextureWidth
 WindEngine.Graphics.Imaging.Image :: property System.Int32 TextureX
 WindEngine.Graphics.Imaging.Image :: property System.Int32 TextureY
 WindEngine.Graphics.Imaging.Image :: property System.Int32 Width
-WindEngine.Graphics.Imaging.Image :: property System.Single InvScale
 WindEngine.Graphics.Imaging.Image :: property System.String FilePath
 WindEngine.Graphics.Imaging.Image :: property WindEngine.Graphics.Imaging.AnimInfo AnimInfo
 WindEngine.Graphics.Imaging.Image :: property WindEngine.Graphics.Imaging.Image ParentImage

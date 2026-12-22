@@ -687,20 +687,9 @@ namespace WindEngine.Graphics.Vulkan
                 destination.Y -= this.currentOffsetY;
             }
 
-            float sourceX = source.X;
-            float sourceY = source.Y;
-            if (sourceOffsetsUsed)
-            {
-                sourceX += image.TextureX / image.InvScale;
-                sourceY += image.TextureY / image.InvScale;
-            }
-
             bool mirrorX = (effects & VulkanBatchEffects.MirrorHorizontally) != 0;
             bool mirrorY = (effects & VulkanBatchEffects.MirrorVertically) != 0;
-            float u1 = (sourceX + (mirrorX ? source.Width : 0)) / image.TextureWidth * image.InvScale;
-            float u2 = (sourceX + (mirrorX ? 0 : source.Width)) / image.TextureWidth * image.InvScale;
-            float v1 = (sourceY + (mirrorY ? source.Height : 0)) / image.TextureHeight * image.InvScale;
-            float v2 = (sourceY + (mirrorY ? 0 : source.Height)) / image.TextureHeight * image.InvScale;
+            var (u1, v1, u2, v2) = image.TextureCoordinates(source, sourceOffsetsUsed, mirrorX, mirrorY);
             VertexColor vertexColor = ToVertexColor(color, additive);
             if (this.vertexCount > MaxQuadIndexVertices - 4)
             {
@@ -806,8 +795,7 @@ namespace WindEngine.Graphics.Vulkan
                 current = current.ParentImage;
             }
 
-            float invScale = image.InvScale > 0f ? image.InvScale : 1f;
-            return new TextureRegion(sourceX / (float)texture.Width, sourceY / (float)texture.Height, image.GetWidth() * invScale / texture.Width, image.GetHeight() * invScale / texture.Height, 1.0f / texture.Width, 1.0f / texture.Height, 0f);
+            return new TextureRegion(sourceX / (float)texture.Width, sourceY / (float)texture.Height, image.PixelWidth / (float)texture.Width, image.PixelHeight / (float)texture.Height, 1.0f / texture.Width, 1.0f / texture.Height, 0f);
         }
 
         private void AddTexturedVertex(float x, float y, float u, float v, VertexColor color, Transform2D? localTransform = null, Vector2 center = default)

@@ -1,3 +1,4 @@
+using WindEngine.Assets.Catalog;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WindEngine.Resources;
@@ -5,7 +6,10 @@ using WindEngine.Resources;
 namespace WindEngine.ResourcePacks
 {
     public sealed record PublicAsset(string Id, string Type, int Version = 1, int? Width = null, int? Height = null,
-        string? Group = null);
+        string? Group = null, int? Cols = null, int? Rows = null, int? OffsetX = null, int? OffsetY = null)
+    {
+        internal ImageLayout Layout => new(Width, Height, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0);
+    }
 
     /// <summary>Publish a copy for Studio. Games must construct their policy from trusted build data.</summary>
     public sealed record GameProfile(string GameId, int ResourceApiVersion, PublicAsset[] Resources)
@@ -31,6 +35,7 @@ namespace WindEngine.ResourcePacks
                 {
                     throw new InvalidDataException($"Invalid or duplicate public resource: {r?.Id}");
                 }
+                if (r.Type == "wind.image") r.Layout.Validate(r.Id);
             }
             return profile;
         }
@@ -38,7 +43,24 @@ namespace WindEngine.ResourcePacks
 
     public sealed record PackDependency(string Id, string MinimumVersion);
     public sealed record PackAsset(string Id, string Type, string Source, string? Target = null, string Group = "main",
-        int Version = 1);
+        int Version = 1, int? LogicalWidth = null, int? LogicalHeight = null,
+        int? Cols = null, int? Rows = null, int? OffsetX = null, int? OffsetY = null)
+    {
+        internal ImageLayout ResolveLayout(IReadOnlyDictionary<string, PublicAsset> exposed)
+        {
+            var layout = new ImageLayout(LogicalWidth, LogicalHeight, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0);
+            if (Target != null)
+            {
+                var original = exposed[Target].Layout;
+                layout = new(LogicalWidth ?? original.LogicalWidth, LogicalHeight ?? original.LogicalHeight,
+                    Cols ?? original.Cols, Rows ?? original.Rows, OffsetX ?? original.OffsetX, OffsetY ?? original.OffsetY);
+                if (layout != original)
+                    throw new InvalidDataException($"Image layout must match {Target}.");
+            }
+            layout.Validate(Id);
+            return layout;
+        }
+    }
 
     /// <summary>Paths are project-relative. In an archive they are labels only, never extraction destinations.</summary>
     public sealed record PackManifest
@@ -127,6 +149,10 @@ namespace WindEngine.ResourcePacks
                 {
                     throw new InvalidDataException($"Private asset type not allowed: {item.Type}");
                 }
+                if (item.Type == "wind.image") item.ResolveLayout(exposed);
+                else if (item.LogicalWidth != null || item.LogicalHeight != null || item.Cols != null ||
+                    item.Rows != null || item.OffsetX != null || item.OffsetY != null)
+                    throw new InvalidDataException($"Only images accept layout fields: {item.Id}.");
             }
             var packages = new HashSet<string>(StringComparer.Ordinal) { Id };
             foreach (var dependency in Dependencies)

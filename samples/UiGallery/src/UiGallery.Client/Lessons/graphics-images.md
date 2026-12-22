@@ -8,7 +8,7 @@
 
 ## 为什么高清图只显示一半
 
-`Image.Width` 和 `Height` 是逻辑大小，`PixelWidth` 和 `PixelHeight` 是实际像素。比如一张 200 × 256 的独立图片调用 `SetInvScale(2)` 后，逻辑大小是 100 × 128。此时取全图用 `new Rect(0, 0, image.Width, image.Height)`。上传和回读纹理仍用实际像素。若只想在一处缩放，直接传目标矩形即可，避免改变其他使用者看到的尺寸。
+`Image.Width` 和 `Height` 是逻辑大小，`PixelWidth` 和 `PixelHeight` 是实际像素。比如一张 200 × 256 的独立图片调用 `SetLogicalSize(100, 128)` 后，逻辑大小是 100 × 128。此时取全图用 `new Rect(0, 0, image.Width, image.Height)`。上传和回读纹理仍用实际像素。若只想在一处缩放，直接传目标矩形即可，避免改变其他使用者看到的尺寸。
 
 ## 镜像与旋转
 

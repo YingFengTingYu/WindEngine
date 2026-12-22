@@ -394,8 +394,8 @@ public sealed unsafe partial class GxmGraphicsDriver : GraphicsImageAccess, IGra
                     float u = v.U, t = v.V;
                     if (texture != null)
                     {
-                        u = (u * texture.Width * texture.InvScale + texture.TextureX) / texture.TextureWidth;
-                        t = (t * texture.Height * texture.InvScale + texture.TextureY) / texture.TextureHeight;
+                        u = (u * texture.PixelWidth + texture.TextureX) / texture.TextureWidth;
+                        t = (t * texture.PixelHeight + texture.TextureY) / texture.TextureHeight;
                     }
                     uint c = v.Color;
                     float a = (c == 0 ? color.Alpha : (byte)(c >> 24)) / 255f;

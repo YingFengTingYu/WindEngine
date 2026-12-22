@@ -151,8 +151,8 @@ public sealed unsafe partial class D3D8GraphicsDriver
             uint mask = D3DLegacyTexture.ColorMask(source.Format);
             var camera = Context.GetTargetCamera(CurrentTargets) ?? owner.camera;
             var mapping = Context.GetTargetTransform(CurrentTargets);
-            float width = texture == null ? 1 : texture.Width * texture.InvScale;
-            float height = texture == null ? 1 : texture.Height * texture.InvScale;
+            float width = texture == null ? 1 : texture.PixelWidth;
+            float height = texture == null ? 1 : texture.PixelHeight;
             int left = texture?.TextureX ?? 0, top = texture?.TextureY ?? 0;
             for (int i = 0; i < numTriangles; i++)
             {

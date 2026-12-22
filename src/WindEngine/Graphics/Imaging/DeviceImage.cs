@@ -62,9 +62,9 @@ namespace WindEngine.Graphics.Imaging
         public override bool IsDisposed => disposed;
         public DrawingContext GetGraphics(RenderContext context) => context.CreateGraphics(this);
 
-        private protected override void PrepareScaleChange(float invScale)
+        private protected override void PrepareSizeChange(int width, int height)
         {
-            if (HasLock || (IsRenderTarget && invScale != 1))
+            if (HasLock || (IsRenderTarget && (width != PixelWidth || height != PixelHeight)))
                 throw new InvalidOperationException("Locked images and render targets cannot be rescaled.");
         }
 
@@ -84,11 +84,10 @@ namespace WindEngine.Graphics.Imaging
 
         private Rect LogicalToNativeLockRect(Rect lockRect)
         {
-            double invScale = this.InvScale > 0f ? this.InvScale : 1.0;
-            int x1 = this.S + (int)Math.Floor(lockRect.X * invScale);
-            int y1 = this.T + (int)Math.Floor(lockRect.Y * invScale);
-            int x2 = this.S + (int)Math.Ceiling((lockRect.X + lockRect.Width) * invScale);
-            int y2 = this.T + (int)Math.Ceiling((lockRect.Y + lockRect.Height) * invScale);
+            int x1 = (int)((long)lockRect.X * PixelWidth / Width);
+            int y1 = (int)((long)lockRect.Y * PixelHeight / Height);
+            int x2 = (int)((((long)lockRect.X + lockRect.Width) * PixelWidth + Width - 1L) / Width);
+            int y2 = (int)((((long)lockRect.Y + lockRect.Height) * PixelHeight + Height - 1L) / Height);
             return new Rect(x1, y1, x2 - x1, y2 - y1);
         }
 

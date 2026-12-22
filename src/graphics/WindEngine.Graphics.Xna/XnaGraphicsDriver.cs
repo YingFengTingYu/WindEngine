@@ -132,8 +132,8 @@ namespace WindEngine.Graphics.Xna
                         if (mapping.HasValue) mapping.Value.Apply(ref x, ref y);
                         if (texture != null)
                         {
-                            v.U = (v.U * texture.Width * texture.InvScale + texture.TextureX) / texture.TextureWidth;
-                            v.V = (v.V * texture.Height * texture.InvScale + texture.TextureY) / texture.TextureHeight;
+                            v.U = (v.U * texture.PixelWidth + texture.TextureX) / texture.TextureWidth;
+                            v.V = (v.V * texture.PixelHeight + texture.TextureY) / texture.TextureHeight;
                         }
                         uint c = v.Color;
                         var vertexColor = c == 0 ? tint :

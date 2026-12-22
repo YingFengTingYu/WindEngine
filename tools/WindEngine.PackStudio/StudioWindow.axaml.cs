@@ -200,7 +200,7 @@ namespace WindEngine.PackStudio
             }
 
             AssetTitle.Text = row.Label;
-            string size = row.Target?.Width is int w ? $"   /   {w} × {row.Target.Height} px" : "";
+            string size = row.Target?.Width is int w ? $"   /   {w} × {row.Target.Height} 逻辑尺寸" : "";
             Details.Text = row.Type + size + "   /   " + row.Group;
             Reset.IsEnabled = row.Asset != null;
             Reset.Content = row.Target == null ? "移除" : "恢复默认";
@@ -312,15 +312,12 @@ namespace WindEngine.PackStudio
             if (row.Type == "wind.image")
             {
                 using var stream = File.OpenRead(file);
-                var info = StbImageSharp.ImageInfo.FromStream(stream) ?? throw new InvalidDataException("无法识别图片。");
-                if (row.Target?.Width is int w && w != info.Width || row.Target?.Height is int h && h != info.Height)
-                {
-                    throw new InvalidDataException($"要求 {row.Target.Width} × {row.Target.Height}，当前 {info.Width} × {info.Height}。");
-                }
+                _ = StbImageSharp.ImageInfo.FromStream(stream) ?? throw new InvalidDataException("无法识别图片。");
             }
             var previous = row.Asset;
             string id = previous?.Id ?? row.Label.Replace(':', '_');
-            var asset = new PackAsset(id, row.Type, CopyAsset(file), row.Target?.Id, row.Group, row.Target?.Version ?? previous?.Version ?? 1);
+            var asset = previous != null ? previous with { Source = CopyAsset(file) } :
+                new PackAsset(id, row.Type, CopyAsset(file), row.Target?.Id, row.Group, row.Target?.Version ?? 1);
             project.Assets = project.Assets.Where(a => a != previous).Append(asset).ToArray();
             Update(true, row.Label);
         }

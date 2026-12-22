@@ -65,6 +65,7 @@ internal sealed class BrowserMeshStore(GraphicsMemory memory, Func<nint, int, ni
         handle.Id = id;
         try { owned.Add(handle); }
         catch { handle.Release(); throw; }
+        handle.IndexCount = indices;
         handle.Allocation = memory.TrackMesh(vertices, indices, handle.JointCount != 0);
         return handle;
     }
@@ -92,6 +93,8 @@ internal sealed class BrowserMeshStore(GraphicsMemory memory, Func<nint, int, ni
         fixed (MeshVertex3D* data = vertices) update(handle.Id, (nint)data, vertices.Length);
     }
 
+    internal int IndexCount(IStaticMesh mesh) => RequireHandle(mesh).IndexCount;
+
     private Handle RequireHandle(IStaticMesh mesh)
     {
         if (mesh is not Handle handle || handle.Owner != this)
@@ -111,6 +114,7 @@ internal sealed class BrowserMeshStore(GraphicsMemory memory, Func<nint, int, ni
         public readonly BrowserMeshStore Owner = owner;
         public int DynamicVertexCount => dynamicVertexCount;
         public int JointCount => jointCount;
+        internal int IndexCount;
         public int Id;
         internal GraphicsMemory.BufferAllocation Allocation;
         public void Release()

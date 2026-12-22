@@ -7,6 +7,9 @@ namespace WindEngine.Graphics.Rendering
     public sealed class RenderContext : IDisposable
     {
         internal GraphicsPool GraphicsPool { get; }
+        public RenderTargetPool RenderTargets { get; }
+        public RenderTargetLease BorrowRenderTarget(int width, int height, bool enableMsaa = false) =>
+            RenderTargets.Borrow(width, height, enableMsaa);
         internal bool IsDisposed => disposed;
         public IGraphicsDriver GraphicsDriver { get; }
         public GraphicsMemory Memory => RenderDevice.Memory;
@@ -54,6 +57,7 @@ namespace WindEngine.Graphics.Rendering
             }
 
             GraphicsPool = new GraphicsPool(this);
+            RenderTargets = new RenderTargetPool(this);
             driver.RenderDevice.Context = this;
             try
             {
@@ -173,7 +177,8 @@ namespace WindEngine.Graphics.Rendering
             bool resetTarget = HasActiveFrameTarget;
             frame = null;
             if (resetTarget) RenderDevice.BindTargets(RenderTargetBinding.Screen);
-            Memory.EndFrame();
+            try { RenderTargets.EndFrame(); }
+            finally { Memory.EndFrame(); }
         }
 
         /// <summary>Creates a single-color scene target. When enabled, requests 4× MSAA with depth and falls back to 1×.</summary>
@@ -231,6 +236,7 @@ namespace WindEngine.Graphics.Rendering
             this.disposed = true;
             DisposalBatch cleanup = new();
             cleanup.Run(GraphicsPool.Clear);
+            cleanup.Run(RenderTargets.Clear);
             cleanup.Dispose(frameTarget);
             cleanup.Run(() => WhiteImage?.Dispose());
             Memory.Detach();

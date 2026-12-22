@@ -59,6 +59,7 @@ namespace WindEngine.Graphics.Imaging
         }
         public int LockCount { get; private set; }
         public bool HasLock => LockCount > 0;
+        internal int DrawingScopes { get; set; }
         public override bool IsDisposed => disposed;
         public DrawingContext GetGraphics(RenderContext context) => context.CreateGraphics(this);
 

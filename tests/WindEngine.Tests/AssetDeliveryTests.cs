@@ -260,6 +260,12 @@ internal static class AssetDeliveryTests
             using var game = await AssetDelivery.OpenAsync("game", "game.catalog", new LooseAssetStorage(root.FullName), importCache,
                 AssetNetworkPolicy.OnDemand, client, uri, importedPackages:[imported]);
             if (!File.Exists(Path.Combine(importCache, skinFile))) throw new Exception("Native startup omitted an imported asset.");
+            var importPlan = await game.PlanResourcesAsync(["Title", "Title"], new WindEngine.Resources.ResourceSelection());
+            if (importPlan.BundleCount != 2 || importPlan.CachedBytes != importPlan.TotalBytes)
+                throw new Exception("The plan must include the imported dependency exactly once.");
+            await importPlan.ExecuteAsync(options: new() { AllowNetwork = () => false });
+            if (importPlan.Progress.ReadyBundles != 2 || importPlan.Progress.NetworkBytes != 0)
+                throw new Exception("The cached import plan required network access.");
             using var held = new LooseAssetStorage(root.FullName).OpenRead(boot);
             int requestsBeforeUpdate = remote.Requests.Count;
             using var oldCatalog = old.OpenRead(name);

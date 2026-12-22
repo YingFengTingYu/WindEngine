@@ -2,6 +2,7 @@
 using WindEngine.Animation.Spine;
 #endif
 using WindEngine.Input;
+using WindEngine.Animation;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
@@ -170,9 +171,15 @@ internal sealed partial class GalleryDemos
         bool playing = true;
         double cursor = 0;
         int count = sheet.GetCelCount();
+        float scale = 1;
+        var pulse = Tween.Sequence()
+            .Append(Tween.To(1f, .82f, x => scale = x, .65, Ease.InOutSine))
+            .SetLoops(-1, LoopType.Yoyo);
+        releaseLesson = pulse.Dispose;
         area.Add(new LessonCanvas((g, bounds) =>
         {
             int size = Math.Min(152, Math.Min(bounds.Width, bounds.Height) - 20);
+            size = (int)Math.Round(size * scale);
             if (size < 1)
                 return;
             g.DrawImageCel(sheet, new Rect(bounds.X + (bounds.Width - size) / 2, bounds.Y + (bounds.Height - size) / 2,
@@ -186,7 +193,10 @@ internal sealed partial class GalleryDemos
         updateLesson = seconds =>
         {
             if (playing)
+            {
+                pulse.Update(seconds);
                 cursor = (cursor + seconds * speed.Value) % count;
+            }
             string next = $"第 {(int)cursor + 1} 帧 · {speed.Value:0} fps";
             if (counter.Text != next)
                 counter.Text = next;

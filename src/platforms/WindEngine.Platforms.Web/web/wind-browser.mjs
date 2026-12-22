@@ -209,6 +209,7 @@ export async function createBrowserHost({
             getSystemLanguage: () => surface.getPreferredLanguage(''),
             allocateMultisampleTexture: (useGpu, id, width, height) => (useGpu ? gpu : surface).allocateMultisampleTexture(id, width, height),
             retainBundle: packages.retain,
+            retainBundles: packages.retainBundles,
             attach(value, framesPerSecond = 60) {
                 if (session || disposed) throw new Error('Browser host already used.');
                 session = value;

@@ -193,6 +193,7 @@ public unsafe sealed partial class VulkanGraphicsDriver : IDynamicMeshDevice, IS
         vk.VkCmdBindDescriptorSets(commandBuffer, VkPipelineBindPoint.Graphics, layout, 0, matrices.IsEmpty ? 1u : 2u, sets, matrices.IsEmpty ? 1u : 2u, dynamicOffsets);
         vk.VkCmdPushConstants(commandBuffer, layout, MeshStages, 0, (uint)sizeof(MeshConstants), &constants);
         vk.VkCmdDrawIndexed(commandBuffer, geometry.IndexCount, (uint)Math.Max(1, instances.Length), 0, 0, 0);
+        RenderDevice.Recorder?.RecordDraw((long)geometry.IndexCount / 3 * Math.Max(1, instances.Length), source);
     }
 
     private void EnsureMeshPass(float? clearDepth)

@@ -1274,6 +1274,7 @@ namespace WindEngine.Graphics.Direct3D11
                 }
             }
             ApplyShaderResource(texture.ShaderView);
+            RenderDevice.Recorder?.RecordDraw(lines ? 0 : indexCount / 3, texture);
             if (lines)
             {
                 this.deviceContext.Draw((uint)this.vertexCount, (uint)startVertex);
@@ -1679,6 +1680,7 @@ namespace WindEngine.Graphics.Direct3D11
             D3D11Texture white = GetWhitePixelImage().Texture;
             ApplyShaderResource(white.ShaderView);
             this.deviceContext.DrawIndexed(6, (uint)startIndex, startVertex);
+            RenderDevice.Recorder?.RecordDraw(2, white);
             ApplyScissor(this.currentScissorEnabled, this.currentScissorRect);
         }
 

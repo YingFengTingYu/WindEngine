@@ -21,6 +21,8 @@ namespace WindEngine.Graphics.Drawing
             Borrowed = borrowed;
             TransformBase = borrowed ? Context.TransformStack.Count : 0;
             Handle = target;
+            for (int i = 0; i < target.TargetCount; i++)
+                if (target.GetTarget(i) is DeviceImage image) image.DrawingScopes++;
             Bind();
         }
 
@@ -63,6 +65,8 @@ namespace WindEngine.Graphics.Drawing
             }
             finally
             {
+                for (int i = 0; i < Handle.TargetCount; i++)
+                    if (Handle.GetTarget(i) is DeviceImage image) image.DrawingScopes--;
                 Handle = default;
             }
         }

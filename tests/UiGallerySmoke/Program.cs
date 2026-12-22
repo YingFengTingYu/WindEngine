@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using WindEngine;
 using WindEngine.App;
+using WindEngine.Diagnostics;
+using WindEngine.Input;
 using WindEngine.Resources;
 using WindEngine.Audio.Devices;
 using WindEngine.Samples.UiGallery;
@@ -163,6 +165,26 @@ void Run(int width, int height, IEnumerable<string> lessons)
     Require(app.Audio.MusicVolume == 1, "Mixer settings leaked");
     foreach (string package in new[] { "ui.gallery", "ui.gallery.media", "ui.gallery.models", "ui.gallery.spine" })
         Require(app.Resources.CaptureResidency(package).All(item => item.LeaseCount == 0), $"Leaked resource in {package}");
+
+    var level = app.Resources.DiagnosticsLevel;
+    void Press(KeyCode key)
+    {
+        app.Input.Dispatch(InputEvent.Keyboard(new InputKeyboardState([key])));
+        app.Input.Dispatch(InputEvent.Keyboard(new InputKeyboardState([key])));
+        app.Input.Dispatch(InputEvent.Keyboard(InputKeyboardState.Empty));
+        Frame();
+    }
+    Press(KeyCode.F8);
+    Require(app.Diagnostics.Page == DiagnosticsPage.Overview && app.Diagnostics.Count == 1, "Hold F8 to open only once");
+    Press(KeyCode.F9);
+    Require(app.Diagnostics.Page == DiagnosticsPage.Resources && app.Diagnostics.Baseline != null, "Record baseline");
+    Press(KeyCode.F9);
+    Require(app.Diagnostics.Baseline == null, "Clear baseline");
+    Press(KeyCode.F8);
+    Press(KeyCode.F8);
+    Require(app.Diagnostics.Page == DiagnosticsPage.Leases, "Cycle through delivery and leases");
+    Press(KeyCode.F8);
+    Require(!app.Diagnostics.Enabled && app.Resources.DiagnosticsLevel == level, "Restore diagnostics level on close");
 
     void Capture(string id)
     {

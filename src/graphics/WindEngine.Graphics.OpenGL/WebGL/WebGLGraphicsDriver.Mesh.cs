@@ -16,7 +16,7 @@ public sealed partial class WebGLGraphicsDriver : IDynamicMeshDevice, ISkinnedMe
         {
             int count = Math.Min(worlds.Length, MaxInstancesPerDraw);
             if (count == 1) DrawMesh(mesh, BclCompat.ReadAt(worlds,0) * viewProjection, texture, tint, alphaCutoff);
-            else DrawMeshCore(meshStore.GetId(mesh), worlds[..count], viewProjection, texture, tint, alphaCutoff, true);
+            else DrawMeshCore(mesh, meshStore.GetId(mesh), worlds[..count], viewProjection, texture, tint, alphaCutoff, true);
             worlds = worlds[count..];
         }
     }
@@ -61,16 +61,16 @@ public sealed partial class WebGLGraphicsDriver : IDynamicMeshDevice, ISkinnedMe
     public void DrawMesh(IStaticMesh mesh, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
-        DrawMeshCore(meshStore.GetId(mesh), default, worldViewProjection, texture, tint, alphaCutoff);
+        DrawMeshCore(mesh, meshStore.GetId(mesh), default, worldViewProjection, texture, tint, alphaCutoff);
     }
 
     public void DrawSkinnedMesh(IStaticMesh mesh, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection, Image? texture, Vector4 tint, float alphaCutoff = 0)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
-        DrawMeshCore(meshStore.GetSkinnedId(mesh, palette), palette, worldViewProjection, texture, tint, alphaCutoff);
+        DrawMeshCore(mesh, meshStore.GetSkinnedId(mesh, palette), palette, worldViewProjection, texture, tint, alphaCutoff);
     }
 
-    private unsafe void DrawMeshCore(int id, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff, bool instanced = false)
+    private unsafe void DrawMeshCore(IStaticMesh mesh, int id, ReadOnlySpan<Matrix4x4> palette, in Matrix4x4 worldViewProjection, Image texture, Vector4 tint, float alphaCutoff, bool instanced = false)
     {
         if (!MeshMaterial3D.IsValidThreshold(alphaCutoff)) throw new ArgumentOutOfRangeException(nameof(alphaCutoff));
         var target = ResolveTarget(renderDevice.CurrentTargets, true);
@@ -95,6 +95,7 @@ public sealed partial class WebGLGraphicsDriver : IDynamicMeshDevice, ISkinnedMe
         else if (palette.IsEmpty) host.DrawMesh(id, target.Id, target.Width, target.Height, imageId, (nint)(&constants));
         else fixed (Matrix4x4* p = &BclCompat.PinReadOnly(palette))
             host.DrawSkinnedMesh(id, target.Id, target.Width, target.Height, imageId, (nint)(&constants), (nint)p, palette.Length);
+        RenderDevice.Recorder?.RecordDraw((long)meshStore.IndexCount(mesh) / 3 * (instanced ? palette.Length : 1), imageId);
         MarkTargetWritten(target);
     }
 }

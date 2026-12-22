@@ -96,6 +96,7 @@ public sealed partial class WebGPUGraphicsDriver : IDynamicMeshDevice, ISkinnedM
                 host.DrawSkinnedMesh(id, target.Id, target.Width, target.Height, imageId, (nint)(&constants), (nint)joints, palette.Length);
         }
         else host.DrawMesh(id, target.Id, target.Width, target.Height, imageId, (nint)(&constants));
+        RenderDevice.Recorder?.RecordDraw((long)meshStore.IndexCount(mesh) / 3 * (instanced ? palette.Length : 1), imageId);
         MarkTargetWritten(target);
     }
 }

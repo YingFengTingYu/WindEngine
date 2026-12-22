@@ -62,8 +62,11 @@ public unsafe partial class OpenGLGraphicsDriver
                 bool lines = command.PrimitiveType == OpenGLPrimitiveType.Lines;
                 int chunk = (MaxVertices / 3) * (lines ? 2 : 3);
                 for (int start = 0; start < command.VertexCount; start += chunk)
+                {
                     gl.DrawArrays(lines ? PrimitiveType.Lines : PrimitiveType.Triangles,
                         command.FirstVertex + start, (uint)Math.Min(command.VertexCount - start, chunk));
+                    RenderDevice.Recorder?.RecordDraw(lines ? 0 : Math.Min(command.VertexCount - start, chunk) / 3, command.Texture);
+                }
             }
         }
     }

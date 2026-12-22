@@ -17,6 +17,7 @@ internal sealed class SoundMixer(IAudioDevice device, int capacity) : IPcmSource
     private bool active = true;
     private double volume = 1;
     public bool IsActive => Volatile.Read(ref occupied) != 0;
+    internal int Occupied => Volatile.Read(ref occupied);
 
     internal double Volume
     {

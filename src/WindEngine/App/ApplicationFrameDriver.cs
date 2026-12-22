@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using WindEngine.Diagnostics;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
 using WindEngine.UI.Core;
@@ -17,11 +19,15 @@ internal sealed class ApplicationFrameDriver
     private int framesSinceTrim;
 
     internal FrameScheduler Scheduler { get; }
+    internal Animation.TweenPlayer Tweens { get; } = new();
+    internal RuntimeDiagnostics Diagnostics { get; }
+    private bool recording;
 
     internal ApplicationFrameDriver(ApplicationServices services, FrameScheduleOptions schedule,
         Action<TimeSpan> update, Action<DrawingContext, double> draw)
     {
         this.services = services;
+        Diagnostics = new(services);
         this.update = update;
         this.draw = draw;
         Scheduler = new(schedule);
@@ -47,6 +53,23 @@ internal sealed class ApplicationFrameDriver
     }
 
     internal void Run(TimeSpan elapsed)
+    {
+        if (!Diagnostics.Enabled) { RunFrame(elapsed); return; }
+        recording = true;
+        Diagnostics.Begin(elapsed);
+        try
+        {
+            RunFrame(elapsed);
+            if (!stopRequested) Diagnostics.End();
+        }
+        finally
+        {
+            recording = false;
+            Diagnostics.StopRecording();
+        }
+    }
+
+    private void RunFrame(TimeSpan elapsed)
     {
         if (++framesSinceTrim == 120)
         {
@@ -76,10 +99,21 @@ internal sealed class ApplicationFrameDriver
             try
             {
                 render.BeginAppFrame();
+                long start = recording ? Stopwatch.GetTimestamp() : 0;
                 draw(graphics, Scheduler.Interpolation);
+                if (recording) { Diagnostics.DrawTime(start); start = Stopwatch.GetTimestamp(); }
                 if (!stopRequested) services.UI.Draw(graphics);
+                if (recording) Diagnostics.UiTime(start);
             }
             finally { render.GraphicsDriver.EndFrame(); }
+            if (!stopRequested && Diagnostics.Page != DiagnosticsPage.Hidden)
+            {
+                // A driver may submit deferred batches only at EndFrame. Isolate overlay commands.
+                Diagnostics.StopRecording();
+                render.GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
+                try { Diagnostics.DrawOverlay(graphics); }
+                finally { render.GraphicsDriver.EndFrame(); }
+            }
             if (!stopRequested) render.CompositeAppFrame();
         }
         finally
@@ -91,10 +125,15 @@ internal sealed class ApplicationFrameDriver
 
     private void UpdateStep(TimeSpan step)
     {
+        long start = recording ? Stopwatch.GetTimestamp() : 0;
+        Tweens.Update(step.TotalSeconds);
+        if (stopRequested) return;
         update(step);
         if (stopRequested) return;
+        if (recording) { Diagnostics.UpdateTime(start); start = Stopwatch.GetTimestamp(); }
         services.UI.Update();
         if (!stopRequested) NarrateFocus();
+        if (recording) Diagnostics.UiTime(start);
     }
 
     private void NarrateFocus()

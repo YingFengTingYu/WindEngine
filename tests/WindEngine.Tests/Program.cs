@@ -23,6 +23,18 @@ if (args is [.., "--hardware"])
 }
 
 int passed = 0;
+void RunRuntimeChecks()
+{
+    Run("Tween sampling, control, callbacks and player", PlaybackDiagnosticsTests.Playback);
+    Run("Temporary target reuse, lifetime and budgets", PlaybackDiagnosticsTests.Pool);
+    Run("Frame history, resource diffs, overlay and export", PlaybackDiagnosticsTests.Diagnostics);
+    Run("Download plan, pause, interrupted Range resume and retry", () => DownloadPlanTests.Run().GetAwaiter().GetResult());
+}
+if (args is ["--runtime"])
+{
+    RunRuntimeChecks();
+    return;
+}
 if (args is ["--variants"])
 {
     Run("Localized, quality and density resource variants", ResourceVariantTests.Run);
@@ -429,6 +441,7 @@ Run("Packed texture bytes stay little-endian across architectures", PackedTextur
 Run("Application metadata preserves templates and escapes titles", AppMetadataTests.Run);
 Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);
 Run("Localized, quality and density resource variants", ResourceVariantTests.Run);
+RunRuntimeChecks();
 Run("Catalog snapshots never share editable builder data", AssetDeliveryTests.Snapshot);
 Run("Recover corrupt cached catalogs without mixing versions", () => AssetDeliveryTests.CatalogRecovery().GetAwaiter().GetResult());
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());

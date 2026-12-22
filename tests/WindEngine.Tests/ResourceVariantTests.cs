@@ -136,6 +136,12 @@ internal static class ResourceVariantTests
         File.Move(At(large), At(large + ".offline"));
         using var delivery = AssetDelivery.OpenSelectedAsync(manager.Selection, "game", "game.catalog", files, null,
             AssetNetworkPolicy.Offline).GetAwaiter().GetResult();
+        var plan = delivery.PlanResourcesAsync(["Logo"], manager.Selection).GetAwaiter().GetResult();
+        var japanese = package.Catalog.Bundles.Single(b => b.Name == "jp");
+        Check(plan.BundleCount == 1 && plan.CachedBytes == japanese.Length && plan.DownloadBytes == 0,
+            "offline plan should exclude unavailable variants");
+        plan.ExecuteAsync().GetAwaiter().GetResult();
+        Check(plan.Progress.Bundle == "jp" && plan.Progress.ReadyBundles == 1, "selected variant plan");
         delivery.PrepareResourcesAsync(["Logo"], manager.Selection).GetAwaiter().GetResult();
         manager.SetDisplay(2);
         try { localization.SetCulture("zh-HK"); throw new Exception("Missing variant should fail."); }

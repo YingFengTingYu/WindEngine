@@ -186,6 +186,12 @@ namespace WindEngine.Resources
                 : throw new InvalidOperationException($"Package {package} has no asset catalog.");
         }
 
+        internal ResourceResidency[] CaptureAllResidency()
+        {
+            CheckThread();
+            return packages.Keys.SelectMany(CaptureResidency).ToArray();
+        }
+
         /// <summary>Snapshot of declared resources. Does not acquire leases or retain asset instances.</summary>
         public ResourceResidency[] CaptureResidency(string package)
         {

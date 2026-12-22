@@ -89,6 +89,7 @@ namespace WindEngine.Graphics.Rendering
         protected virtual int RenderEffectTextureSlotCount => RenderEffectPass.DefaultTextureSlotCount;
 
         public RenderTargetBinding CurrentTargets => currentContext;
+        internal Diagnostics.RuntimeDiagnostics? Recorder { get; set; }
 
         public void BindTargets(RenderTargetBinding targets)
         {
@@ -96,6 +97,7 @@ namespace WindEngine.Graphics.Rendering
             resolved.Validate(this);
             // Do not publish a new binding until the previous batch has been submitted.
             OnBindTargets(resolved);
+            if (Recorder != null && currentContext != resolved) Recorder.TargetChanged();
             currentContext = resolved;
         }
 

@@ -32,6 +32,8 @@ public abstract class Application : IDisposable
     public static Application? Current => AppLoop.Current?.Application;
     public AppLoop Loop { get; }
     public FrameScheduler Frames => driver.Scheduler;
+    public Animation.TweenPlayer Tweens => driver.Tweens;
+    public Diagnostics.RuntimeDiagnostics Diagnostics => driver.Diagnostics;
     public RenderContext Render => services.Render;
     /// <summary>Current drawable and logical bounds. A resize publishes a new immutable snapshot.</summary>
     public Viewport Viewport { get; private set; }
@@ -273,7 +275,9 @@ public abstract class Application : IDisposable
         ExitRequested = true;
         DisposalBatch cleanup = new();
         cleanup.Run(Loop.Stop);
+        if (driver != null) cleanup.Run(driver.Tweens.CancelAll);
         if (notify) cleanup.Run(OnDispose);
+        if (driver != null) cleanup.Run(driver.Diagnostics.Release);
         services?.Release(cleanup);
         cleanup.Run(Loop.Detach);
         state = State.Disposed;

@@ -1,5 +1,8 @@
 using WindEngine.Video.Managed;
 using WindEngine.App;
+using WindEngine.Diagnostics;
+using WindEngine.Input;
+using WindEngine.Resources;
 using WindEngine.Display;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Rendering;
@@ -21,6 +24,8 @@ namespace WindEngine.Samples.UiGallery
         private GalleryDemo activeDemo;
         private (string Id, bool Selected, bool Reset)? requestedDemo;
         private int frames;
+        private bool profilerHeld, baselineHeld;
+        private ResourceDiagnosticsLevel originalLevel;
 
         protected override ScreenScaleOptions ChooseScreenScale(int drawableWidth, int drawableHeight)
         {
@@ -31,6 +36,7 @@ namespace WindEngine.Samples.UiGallery
         protected override void OnInitialize()
         {
             RunWhenInactive = true;
+            Input.EventReceived += OnDiagnosticsKey;
             Resources.MountAssetCatalog("ui.gallery", "UiGallery.catalog");
             Resources.MountAssetCatalog("ui.gallery.media", "UiGallery.Media.catalog");
             Resources.MountAssetCatalog("ui.gallery.models", "UiGallery.Models.catalog");
@@ -84,8 +90,38 @@ namespace WindEngine.Samples.UiGallery
 
         protected override void OnSafeAreaChanged() => LayoutGallery();
 
+        private void OnDiagnosticsKey(InputEvent input)
+        {
+            if (input.Kind == InputEventKind.Reset) profilerHeld = baselineHeld = false;
+            if (input.Kind != InputEventKind.Keyboard || input.KeyboardState is not { } keys) return;
+            bool cycle = !keys.IsKeyUp(KeyCode.F8), mark = !keys.IsKeyUp(KeyCode.F9);
+            if (cycle && !profilerHeld && !input.HandledByUI)
+            {
+                if (!Diagnostics.Enabled)
+                {
+                    originalLevel = Resources.DiagnosticsLevel;
+                    Resources.DiagnosticsLevel = ResourceDiagnosticsLevel.Detailed;
+                    Diagnostics.Page = DiagnosticsPage.Overview;
+                }
+                else if (Diagnostics.Page == DiagnosticsPage.Leases)
+                {
+                    Diagnostics.Enabled = false;
+                    Diagnostics.Baseline = null;
+                    Resources.DiagnosticsLevel = originalLevel;
+                }
+                else Diagnostics.Page++;
+            }
+            if (mark && !baselineHeld && Diagnostics.Enabled && !input.HandledByUI)
+            {
+                Diagnostics.Baseline = Diagnostics.Baseline == null ? Diagnostics.CaptureSnapshot() : null;
+                Diagnostics.Page = DiagnosticsPage.Resources;
+            }
+            (profilerHeld, baselineHeld) = (cycle, mark);
+        }
+
         protected override void OnDispose()
         {
+            Input.EventReceived -= OnDiagnosticsKey;
             safeArea?.ClearChildren();
             demos?.Dispose();
         }

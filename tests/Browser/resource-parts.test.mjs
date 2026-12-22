@@ -106,6 +106,80 @@ test('catalog preload, shared dependencies, independent stream slices and verifi
     assert.equal(textures.size, 0);
 });
 
+test('a group deduplicates physical files and resumes an interrupted stream after release', async () => {
+    const bytes = Buffer.from('this bundle spans several chunks');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const name = 'level.catalog', path = 'wind-assets/' + name;
+    const list = new URL('https://test.invalid/catalogs.list');
+    const catalog = catalogBytes({version:1, package:'level', startup:[], resources:[],
+        bundles:['a','b'].map(key => ({name:key, hash, length:bytes.length, dependencies:[]}))});
+    const entries = new Map(), starts = [];
+    const cache = {open:async () => ({
+        match:async key => entries.get(key.href)?.clone(),
+        put:async (key, response) => entries.set(key.href, response),
+        delete:async key => entries.delete(key.href)
+    })};
+    const store = await openBrowserAssets(list, async (url, options) => {
+        if (url.href === list.href) return new Response(listBytesOf(name));
+        if (url.pathname.endsWith('.catalog')) return new Response(catalog);
+        starts.push(options.headers?.Range);
+        if (starts.length === 1) return new Response(bytes.subarray(0, 9));
+        return new Response(bytes.subarray(9), {status:206,
+            headers:{'Content-Range':'bytes 9-' + (bytes.length - 1) + '/' + bytes.length}});
+    }, cache);
+    const first = store.retainBundles(path, ['a','b','a']);
+    await assert.rejects(first.ready, /Incomplete/);
+    first.release();
+    const second = store.retainBundles(path, ['a','b']);
+    await second.ready;
+    assert.deepEqual(starts, [undefined,'bytes=9-']);
+    assert.deepEqual(second.progress, {totalBundles:1, readyBundles:1, totalBytes:bytes.length,
+        readyBytes:bytes.length, networkBytes:bytes.length - 9});
+    const result = new Uint8Array(bytes.length);
+    store.read('wind-assets/' + hash + '.bundle', 0, result);
+    assert.deepEqual(result, new Uint8Array(bytes));
+    second.release();
+    store.dispose();
+});
+
+test('Range fallback discards a refused, ignored, mismatched or damaged prefix', async t => {
+    const bytes = Buffer.from('original bytes');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const list = new URL('https://test.invalid/catalogs.list'), name = 'level.catalog';
+    const catalog = catalogBytes({version:1, package:'level', startup:[], resources:[],
+        bundles:[{name:'chapter', hash, length:bytes.length, dependencies:[]}]});
+    for (const mode of ['refused', 'ignored', 'mismatched', 'damaged']) await t.test(mode, async () => {
+        const starts = [], entries = new Map();
+        const part = list.origin + '/.wind-assets/' + hash + '.bundle.part';
+        entries.set(part, new Response(mode === 'damaged' ? 'BAD' : 'ori'));
+        const cache = {open:async () => ({
+            match:async key => entries.get(key.href)?.clone(),
+            put:async (key, response) => entries.set(key.href, response),
+            delete:async key => entries.delete(key.href)
+        })};
+        const store = await openBrowserAssets(list, async (url, options) => {
+            if (url.href === list.href) return new Response(listBytesOf(name));
+            if (url.pathname.endsWith('.catalog')) return new Response(catalog);
+            const range = options.headers?.Range;
+            starts.push(range);
+            if (!range || mode === 'ignored') return new Response(bytes);
+            if (mode === 'refused') return new Response(null, {status:416});
+            const offset = mode === 'mismatched' ? 4 : 3;
+            return new Response(bytes.subarray(offset), {status:206, headers:{
+                'Content-Range':'bytes ' + offset + '-' + (bytes.length - 1) + '/' + bytes.length
+            }});
+        }, cache);
+        const lease = store.retain('wind-assets/' + name, 'chapter');
+        try {
+            await lease.ready;
+            assert.deepEqual(starts, mode === 'ignored' ? ['bytes=3-'] : ['bytes=3-', undefined]);
+            assert.equal(entries.has(part), false);
+            assert.equal(lease.progress.readyBytes, bytes.length);
+            assert.equal(lease.progress.networkBytes, bytes.length + (mode === 'damaged' ? bytes.length - 3 : 0));
+        } finally { lease.release(); store.dispose(); }
+    });
+});
+
 test('a verified browser cache entry is reused and a truncated one is downloaded again', async t => {
     const bytes = Buffer.from('test bundle payload');
     const hash = createHash('sha256').update(bytes).digest('hex');

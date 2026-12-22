@@ -12,7 +12,7 @@ public enum AssetNetworkPolicy { Offline, OnDemand, CheckForUpdates }
 
 /// <summary>A catalog snapshot with a writable hash cache and an optional read-only installation.
 /// Prepare requested bundle dependencies before loading their resources on the render thread.</summary>
-public sealed class AssetDelivery : IAssetStorage, IDisposable
+public sealed partial class AssetDelivery : IAssetStorage, IDisposable
 {
     private FileStream? contentLease;
     private bool disposed;
@@ -28,7 +28,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
     private readonly AssetBundleGraph graph;
     private readonly ResourceSelection? initialSelection;
     private readonly IReadOnlyDictionary<string, AssetDelivery>? imports;
-    private readonly SemaphoreSlim[] gates = Enumerable.Range(0, 8).Select(_ => new SemaphoreSlim(1)).ToArray();
+    private static readonly SemaphoreSlim[] gates = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1)).ToArray();
     public bool WorkerSafe => install == null || install.WorkerSafe;
     public AssetCatalog Catalog { get; }
 
@@ -169,10 +169,13 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         PrepareBundlesAsync(requested, initialSelection, cancellation);
 
     public Task PrepareBundlesAsync(IEnumerable<string> requested, ResourceSelection? selection, CancellationToken cancellation = default)
+        => PreparePhysical(ResolveBundles(requested, selection), cancellation);
+
+    private IEnumerable<(AssetDelivery Package, AssetBundleInfo Bundle)> ResolveBundles(IEnumerable<string> requested, ResourceSelection? selection)
     {
         if (selection == null)
-            return PreparePhysical(AssetBundleGraph.Closure(this, requested, package => package.graph,
-                (package, name) => package.imports?.GetValueOrDefault(name)), cancellation);
+            return AssetBundleGraph.Closure(this, requested, package => package.graph,
+                (package, name) => package.imports?.GetValueOrDefault(name));
 
         var selected = new HashSet<string>(StringComparer.Ordinal);
         var direct = new HashSet<string>(StringComparer.Ordinal);
@@ -182,7 +185,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
             foreach (var record in graph.Members[bundle])
                 if (!graph.Pages.Contains(record.Id) && record.Select(selection) != null) selected.Add(record.Id);
         }
-        return PreparePhysical(Selected(selected, selection).Concat(direct.Select(b => (this, graph.Bundles[b]))), cancellation);
+        return Selected(selected, selection).Concat(direct.Select(b => (this, graph.Bundles[b])));
     }
 
     /// <summary>Prefetch the selected records and their dependencies, including imported catalogs and shared blobs.</summary>
@@ -315,7 +318,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         return false;
     }
 
-    private async ValueTask EnsureAsync(AssetBundleInfo bundle, bool installed, CancellationToken cancellation)
+    private async ValueTask EnsureAsync(AssetBundleInfo bundle, bool installed, CancellationToken cancellation, AssetDownloadPlan? plan = null, int index = 0)
     {
         var gate = gates[(StringComparer.Ordinal.GetHashCode(bundle.Hash) & int.MaxValue) % gates.Length];
         await gate.WaitAsync(cancellation).ConfigureAwait(false);
@@ -325,31 +328,8 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
             string path = cache == null ? null : Path.Combine(cache, file);
             if (SelectLocal(file, path, bundle, installed, cancellation)) return;
             Directory.CreateDirectory(cache);
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                using var response = await http.GetAsync(new Uri(remote, file), HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                using var source = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
-                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true))
-                {
-                    byte[] buffer = new byte[65536];
-                    int count;
-                    while ((count = await source.ReadAsync(buffer, cancellation).ConfigureAwait(false)) > 0)
-                    {
-                        if (count > bundle.Length - output.Position) throw new InvalidDataException("Bundle exceeds its catalog length.");
-                        hash.AppendData(buffer, 0, count);
-                        await output.WriteAsync(buffer.AsMemory(0, count), cancellation).ConfigureAwait(false);
-                    }
-                    if (output.Position != bundle.Length || AssetMetadata.FormatHash(hash.GetHashAndReset()) != bundle.Hash)
-                        throw new InvalidDataException("Downloaded bundle checksum failed.");
-                    output.Flush(true);
-                }
-                BclCompat.MoveFile(temp, path, true);
-                lock (useInstalled) useInstalled.Remove(file);
-            }
-            finally { File.Delete(temp); }
+            await DownloadAsync(bundle, path, plan, index, cancellation).ConfigureAwait(false);
+            lock (useInstalled) useInstalled.Remove(file);
         }
         finally { gate.Release(); }
     }
@@ -372,7 +352,11 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         internal ContentLease(string? directory, bool create)
         {
             if (directory == null || !create && !Directory.Exists(directory)) return;
-            if (create) Directory.CreateDirectory(directory);
+            if (create)
+            {
+                Directory.CreateDirectory(directory);
+                TrimPartialDownloads(directory);
+            }
             if (Directory.EnumerateFiles(directory, "wind-catalog-*.retired").Any()) Collect(directory);
             string path = Path.Combine(directory, ".content-lease");
             for (int attempt = 0; ; attempt++)

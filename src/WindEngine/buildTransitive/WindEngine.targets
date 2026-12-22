@@ -1,4 +1,7 @@
 <Project>
+    <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+        <DefineConstants>$(DefineConstants);WINDENGINE_RENDER_TARGET_POOL</DefineConstants>
+    </PropertyGroup>
     <ItemGroup>
         <None Include="$(MSBuildThisFileDirectory)../assets/*" Link="wind-assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="false" />
     </ItemGroup>

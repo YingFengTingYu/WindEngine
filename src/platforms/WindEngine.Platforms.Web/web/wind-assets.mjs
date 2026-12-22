@@ -151,7 +151,7 @@ export async function openBrowserAssets(listUrl, fetchFile = fetch, cacheStorage
             const hashes = new Set();
             for (const _ of readCatalogNames(chunks())) for (const b of readCatalog(chunks()).bundles) hashes.add(b.hash);
             for (const request of await cache.keys()) {
-                const match = /^\/\.wind-assets\/([a-f0-9]{64})\.bundle$/.exec(new URL(request.url).pathname);
+                const match = /^\/\.wind-assets\/([a-f0-9]{64})\.bundle(?:\.part)?$/.exec(new URL(request.url).pathname);
                 if (match && !hashes.has(match[1])) await cache.delete(request);
             }
         }).catch(() => {});
@@ -213,6 +213,66 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
         if (bytes.length !== file.length) throw new Error('Incomplete bundle ' + file.hash);
         return bytes;
     }
+    async function download(file, url, cacheKey, signal) {
+        const part = new URL(cacheKey.href + '.part');
+        const saved = await cache?.match(part).catch(() => null);
+        let prefix = saved ? new Uint8Array(await saved.arrayBuffer()) : null;
+        if (prefix?.length >= file.length) prefix = null;
+        for (let attempt = 0;; attempt++) {
+            signal.throwIfAborted();
+            const start = prefix?.length ?? 0;
+            const options = start ? {signal, headers:{Range:'bytes=' + start + '-'}} : {signal};
+            const response = await fetchFile(url, options);
+            if (start && (response.status === 416 || (response.status === 206 &&
+                response.headers.get('Content-Range') !== 'bytes ' + start + '-' + (file.length - 1) + '/' + file.length))) {
+                await response.body?.cancel();
+                prefix = null;
+                continue;
+            }
+            if (response.status === 200) prefix = null;
+            else if (!start || response.status !== 206) {
+                await response.body?.cancel();
+                if (attempt < 2 && (response.status === 408 || response.status === 429 || response.status >= 500)) {
+                    await new Promise(resolve => setTimeout(resolve, 200 * (1 << attempt)));
+                    continue;
+                }
+                throw new Error('Failed to fetch ' + url + ' (' + response.status + ')');
+            }
+            const reader = response.body.getReader();
+            const chunks = prefix ? [prefix] : [];
+            let length = prefix?.length ?? 0;
+            const state = file.transfer;
+            state.ready = length;
+            try {
+                for (;;) {
+                    const {value, done} = await reader.read();
+                    if (done) break;
+                    if (value.length > file.length - length) {
+                        await reader.cancel();
+                        throw new Error('Oversized bundle ' + file.hash);
+                    }
+                    chunks.push(value);
+                    length += value.length;
+                    state.ready = length;
+                    state.network += value.length;
+                    signal.throwIfAborted();
+                }
+                if (length !== file.length) throw new Error('Incomplete bundle ' + file.hash);
+            } catch (error) {
+                if (length > 0 && length < file.length && cache)
+                    await cache.put(part, new Response(new Blob(chunks))).catch(() => {});
+                throw error;
+            } finally { reader.releaseLock(); }
+            const bytes = new Uint8Array(file.length);
+            let offset = 0;
+            for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+            if (saved) await cache.delete(part).catch(() => {});
+            if (Array.from(digest, n => n.toString(16).padStart(2, '0')).join('') === file.hash) return bytes;
+            if (!prefix) throw new Error('Bundle checksum failed: ' + file.hash);
+            prefix = null;
+        }
+    }
     async function load(file, signal) {
         if (running === 4) await new Promise(resolve => waiting.push(resolve));
         else running++;
@@ -225,10 +285,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
                 try { return await readBundle(cached, file); }
                 catch { await cache.delete(cacheKey).catch(() => false); }
             }
-            const bytes = await readBundle(await fetchOk(fetchFile, url, {signal}), file);
-            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-            if (Array.from(digest, n => n.toString(16).padStart(2, '0')).join('') !== file.hash)
-                throw new Error('Bundle checksum failed: ' + file.hash);
+            const bytes = await download(file, url, cacheKey, signal);
             if (cache) await cache.put(cacheKey, new Response(bytes)).catch(() => {});
             return bytes;
         } finally {
@@ -236,23 +293,27 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
             else running--;
         }
     }
-    function retain(path, key) {
+    function retain(path, key) { return retainBundles(path, [key]); }
+    function retainBundles(path, keys) {
         if (disposed) throw new Error('Asset store closed');
         const visited = new Set(), physical = new Set();
-        const pending = [catalogs.get(path)?.get(key)];
+        const pending = Array.from(new Set(keys), key => catalogs.get(path)?.get(key));
         while (pending.length) {
             const bundle = pending.pop();
-            if (!bundle) throw new Error('Unresolved bundle dependency for ' + key + ' in ' + path);
+            if (!bundle) throw new Error('Unresolved bundle dependency for ' + keys + ' in ' + path);
             if (visited.has(bundle)) continue;
             visited.add(bundle);
             physical.add(files.get('wind-assets/' + bundle.hash + '.bundle'));
             for (const dep of bundle.dependencies) pending.push(bundle.siblings.get(dep));
             for (const id of bundle.imports) pending.push(...(addresses.get(id) ?? [undefined]));
         }
-        const ready = [];
+        const ready = [], transfers = [];
+        let totalBytes = 0;
         for (const file of physical) {
+            totalBytes += file.length;
             if (!file.users++) {
                 const controller = file.controller = new AbortController();
+                const transfer = file.transfer = {ready:0, network:0, complete:false};
                 file.ready = (async () => {
                     const payloads = file.resources.filter(r => !r.region);
                     if (file.resources.length && !payloads.length) return;
@@ -265,12 +326,21 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
                     const bytes = await load(file, controller.signal);
                     controller.signal.throwIfAborted();
                     file.bytes = bytes;
-                })();
+                })().then(() => { transfer.ready = file.length; transfer.complete = true; });
             }
+            transfers.push(file.transfer);
             ready.push(file.ready);
         }
         let active = true;
-        return { ready: Promise.all(ready), release() {
+        return { ready: Promise.all(ready), get progress() {
+            let readyBytes = 0, networkBytes = 0, readyBundles = 0;
+            for (const state of transfers) {
+                readyBytes += state.ready;
+                networkBytes += state.network;
+                if (state.complete) readyBundles++;
+            }
+            return {totalBytes, readyBytes, networkBytes, readyBundles, totalBundles:transfers.length};
+        }, release() {
             if (!active) return;
             active = false;
             for (const file of physical) if (--file.users === 0) {
@@ -337,7 +407,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
         for (const [path, key] of startup) pins.push(retain(path, key));
         await Promise.all(pins.map(pin => pin.ready));
     } catch (error) { dispose(); throw error; }
-    return {retain, dispose, length(path) { return files.get(path).length; },
+    return {retain, retainBundles, dispose, length(path) { return files.get(path).length; },
         read(path, offset, target) {
             const file = files.get(path);
             if (!file?.bytes) throw new Error('Asset has not been prepared: ' + path);

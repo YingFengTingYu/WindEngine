@@ -1587,6 +1587,8 @@ namespace WindEngine.Graphics.OpenGL
 
         private void ExecutePendingDraw(in PendingDrawCommand command, int baseVertex)
         {
+            RenderDevice.Recorder?.RecordDraw(command.PrimitiveType == OpenGLPrimitiveType.Lines ? 0 :
+                command.VertexCount / (command.PrimitiveType == OpenGLPrimitiveType.IndexedQuads ? 2 : 3), command.Texture);
             ApplyScissor(command.ScissorEnabled, command.ScissorRect);
             ApplyBlendMode(command.DrawMode);
             if (command.RenderEffectPass != null)

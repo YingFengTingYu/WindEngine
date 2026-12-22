@@ -262,6 +262,7 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
                 uint count = Math.Min(geometry.IndexCount - start, maxIndices);
                 if (HasHandle(geometry.Indices)) deviceContext.DrawIndexed(count, start, 0);
                 else deviceContext.Draw(count, start);
+                RenderDevice.Recorder?.RecordDraw(count / 3, source);
             }
         }
         else if (instances.IsEmpty) deviceContext.DrawIndexed(geometry.IndexCount, 0, 0);
@@ -270,6 +271,7 @@ public unsafe sealed partial class D3D11GraphicsDriver : IDynamicMeshDevice, ISk
             deviceContext.DrawIndexedInstanced(geometry.IndexCount, (uint)instances.Length);
             boundMesh = null;
         }
+        if (!Level9) RenderDevice.Recorder?.RecordDraw((long)geometry.IndexCount / 3 * Math.Max(1, instances.Length), source);
     }
 
     private void BindMesh(NativeMesh mesh)

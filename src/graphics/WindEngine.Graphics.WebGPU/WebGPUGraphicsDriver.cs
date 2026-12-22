@@ -889,6 +889,8 @@ namespace WindEngine.Graphics.WebGPU
             }
 
             EnsureCommandCapacity(1);
+            RenderDevice.Recorder?.RecordDraw(batchPrimitiveType == WebGPUPrimitiveType.Lines ? 0 :
+                (vertexCount - batchStartVertex) / 3, batchTextureId);
             ref readonly RenderEffectParameterSnapshot effectConstants = ref this.batchRenderEffectParameters;
             this.drawCommands[this.drawCommandCount++] = new WebGPUDrawCommand
             {

@@ -263,6 +263,7 @@ public unsafe partial class OpenGLGraphicsDriver : IDynamicMeshDevice, ISkinnedM
             else gl.DrawElementsInstanced(PrimitiveType.Triangles, (uint)geometry.Count, geometry.IndexType, (uint)instances.Length);
         }
 
+        RenderDevice.Recorder?.RecordDraw((long)geometry.Count / 3 * Math.Max(1, instances.Length), source);
         if (hardwareRepeat) SetMeshWrap((int)GLEnum.ClampToEdge);
         if (source.MinFilter != (int)GLEnum.Linear)
             gl.TexParameter(GLEnum.Texture2D, GLEnum.TextureMinFilter, source.MinFilter);

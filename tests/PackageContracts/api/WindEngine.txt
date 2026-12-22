@@ -109,6 +109,75 @@ WindEngine.AccessibilityVoiceCatalog :: static System.Boolean MatchesLanguage(Sy
 WindEngine.AccessibilityVoiceCatalog :: static System.Collections.Generic.IReadOnlyList`1<WindEngine.AccessibilityVoice> ForLanguage(System.Collections.Generic.IEnumerable`1<WindEngine.AccessibilityVoice> voices, System.String language, optional System.String preferredVoiceId = "")
 WindEngine.AccessibilityVoiceCatalog :: static System.String ResolveVoiceId(System.Collections.Generic.IEnumerable`1<WindEngine.AccessibilityVoice> voices, System.String language, System.String preferredVoiceId)
 WindEngine.AccessibilityVoiceCatalog abstract sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Animation.Ease :: static System.Func`2<System.Single,System.Single> CubicBezier(System.Single x1, System.Single y1, System.Single x2, System.Single y2) [NullableContext:0100010000]
+WindEngine.Animation.Ease :: static System.Single Evaluate(System.Double start, System.Double end, System.Double now, System.Single from, System.Single to, optional System.Func`2<System.Single,System.Single> curve = null) [NullableContext:0100020000]
+WindEngine.Animation.Ease :: static System.Single InBack(System.Single t)
+WindEngine.Animation.Ease :: static System.Single InCubic(System.Single t)
+WindEngine.Animation.Ease :: static System.Single InOutCubic(System.Single t)
+WindEngine.Animation.Ease :: static System.Single InOutQuad(System.Single t)
+WindEngine.Animation.Ease :: static System.Single InOutSine(System.Single t)
+WindEngine.Animation.Ease :: static System.Single InQuad(System.Single t)
+WindEngine.Animation.Ease :: static System.Single Linear(System.Single t)
+WindEngine.Animation.Ease :: static System.Single OutBack(System.Single t)
+WindEngine.Animation.Ease :: static System.Single OutBounce(System.Single t)
+WindEngine.Animation.Ease :: static System.Single OutCubic(System.Single t)
+WindEngine.Animation.Ease :: static System.Single OutQuad(System.Single t)
+WindEngine.Animation.Ease :: static System.Single SmoothStep(System.Single t)
+WindEngine.Animation.Ease abstract sealed class : System.Object
+WindEngine.Animation.LoopType :: System.Int32 value__
+WindEngine.Animation.LoopType :: static const WindEngine.Animation.LoopType Restart = 0
+WindEngine.Animation.LoopType :: static const WindEngine.Animation.LoopType Yoyo = 1
+WindEngine.Animation.LoopType sealed enum : System.Enum
+WindEngine.Animation.Tween :: System.Double get_Duration()
+WindEngine.Animation.Tween :: System.Void Sample(System.Double seconds)
+WindEngine.Animation.Tween :: property System.Double Duration
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(System.Numerics.Vector2 from, System.Numerics.Vector2 to, System.Action`1<System.Numerics.Vector2> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null [Nullable:0100020000])
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(System.Numerics.Vector3 from, System.Numerics.Vector3 to, System.Action`1<System.Numerics.Vector3> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null [Nullable:0100020000])
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(System.Numerics.Vector4 from, System.Numerics.Vector4 to, System.Action`1<System.Numerics.Vector4> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null [Nullable:0100020000])
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(System.Single from, System.Single to, System.Action`1<System.Single> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null [Nullable:0100020000])
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(WindEngine.Graphics.Drawing.Color from, WindEngine.Graphics.Drawing.Color to, System.Action`1<WindEngine.Graphics.Drawing.Color> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null [Nullable:0100020000])
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(WindEngine.Vector2 from, WindEngine.Vector2 to, System.Action`1<WindEngine.Vector2> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null [Nullable:0100020000])
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(WindEngine.Vector3 from, WindEngine.Vector3 to, System.Action`1<WindEngine.Vector3> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null [Nullable:0100020000])
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To<T [Nullable:0100020000]>(T from, T to, System.Action`1<T> set, System.Double duration, System.Func`4<T,T,System.Single,T> interpolate, optional System.Func`2<System.Single,System.Single> ease = null [Nullable:0100020000])
+WindEngine.Animation.Tween :: static WindEngine.Animation.TweenSequence Sequence()
+WindEngine.Animation.Tween sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Animation.TweenPlayer :: System.Void .ctor()
+WindEngine.Animation.TweenPlayer :: System.Void CancelAll()
+WindEngine.Animation.TweenPlayer :: System.Void Update(System.Double seconds)
+WindEngine.Animation.TweenPlayer :: WindEngine.Animation.TweenSequence Play(WindEngine.Animation.TweenSequence sequence)
+WindEngine.Animation.TweenPlayer sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Animation.TweenSequence :: System.Boolean get_IsCancelled()
+WindEngine.Animation.TweenSequence :: System.Boolean get_IsComplete()
+WindEngine.Animation.TweenSequence :: System.Boolean get_IsPaused()
+WindEngine.Animation.TweenSequence :: System.Boolean get_IsReversed()
+WindEngine.Animation.TweenSequence :: System.Double get_Duration()
+WindEngine.Animation.TweenSequence :: System.Double get_Position()
+WindEngine.Animation.TweenSequence :: System.Double get_Speed()
+WindEngine.Animation.TweenSequence :: System.Void .ctor()
+WindEngine.Animation.TweenSequence :: System.Void Cancel()
+WindEngine.Animation.TweenSequence :: System.Void Pause()
+WindEngine.Animation.TweenSequence :: System.Void Resume()
+WindEngine.Animation.TweenSequence :: System.Void Reverse()
+WindEngine.Animation.TweenSequence :: System.Void Seek(System.Double seconds)
+WindEngine.Animation.TweenSequence :: System.Void Update(System.Double deltaSeconds)
+WindEngine.Animation.TweenSequence :: System.Void set_Speed(System.Double value)
+WindEngine.Animation.TweenSequence :: WindEngine.Animation.TweenSequence Append(WindEngine.Animation.Tween track)
+WindEngine.Animation.TweenSequence :: WindEngine.Animation.TweenSequence AppendCallback(System.Action callback)
+WindEngine.Animation.TweenSequence :: WindEngine.Animation.TweenSequence AppendInterval(System.Double seconds)
+WindEngine.Animation.TweenSequence :: WindEngine.Animation.TweenSequence At(System.Double time, System.Action callback)
+WindEngine.Animation.TweenSequence :: WindEngine.Animation.TweenSequence Insert(System.Double start, WindEngine.Animation.Tween track)
+WindEngine.Animation.TweenSequence :: WindEngine.Animation.TweenSequence Join(WindEngine.Animation.Tween track)
+WindEngine.Animation.TweenSequence :: WindEngine.Animation.TweenSequence OnComplete(System.Action action)
+WindEngine.Animation.TweenSequence :: WindEngine.Animation.TweenSequence SetLoops(System.Int32 count, optional WindEngine.Animation.LoopType type = 0)
+WindEngine.Animation.TweenSequence :: property System.Boolean IsCancelled
+WindEngine.Animation.TweenSequence :: property System.Boolean IsComplete
+WindEngine.Animation.TweenSequence :: property System.Boolean IsPaused
+WindEngine.Animation.TweenSequence :: property System.Boolean IsReversed
+WindEngine.Animation.TweenSequence :: property System.Double Duration
+WindEngine.Animation.TweenSequence :: property System.Double Position
+WindEngine.Animation.TweenSequence :: property System.Double Speed
+WindEngine.Animation.TweenSequence :: virtual newslot final System.Void Dispose()
+WindEngine.Animation.TweenSequence sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.App.AppHostServices :: System.Action`1<WindEngine.Input.CursorRequest> get_SetCursor() [NullableContext:0100010000]
 WindEngine.App.AppHostServices :: System.Boolean get_ResourceFilesWorkerSafe()
 WindEngine.App.AppHostServices :: System.Boolean get_SupportsBackgroundPreparation()
@@ -230,6 +299,7 @@ WindEngine.App.Application :: System.Void SetActive(System.Boolean active)
 WindEngine.App.Application :: System.Void SetSafeAreaInsets(WindEngine.UI.Geometry.UiThickness insets)
 WindEngine.App.Application :: System.Void set_RunWhenInactive(System.Boolean value)
 WindEngine.App.Application :: WindEngine.AccessibilitySession get_Narration()
+WindEngine.App.Application :: WindEngine.Animation.TweenPlayer get_Tweens()
 WindEngine.App.Application :: WindEngine.App.AppLoop get_Loop()
 WindEngine.App.Application :: WindEngine.App.FrameScheduler get_Frames()
 WindEngine.App.Application :: WindEngine.App.Services.SystemInteraction get_Interaction()
@@ -238,6 +308,7 @@ WindEngine.App.Application :: WindEngine.App.Storage.GameStorage get_Storage() [
 WindEngine.App.Application :: WindEngine.App.Storage.IRegistry get_Registry()
 WindEngine.App.Application :: WindEngine.Audio.AudioService get_Audio() [NullableContext:0100020000]
 WindEngine.App.Application :: WindEngine.Audio.Devices.Microphone get_Microphone()
+WindEngine.App.Application :: WindEngine.Diagnostics.RuntimeDiagnostics get_Diagnostics()
 WindEngine.App.Application :: WindEngine.Display.Viewport get_Viewport()
 WindEngine.App.Application :: WindEngine.Fonts.FontCatalog get_Fonts()
 WindEngine.App.Application :: WindEngine.Graphics.Rendering.RenderContext get_Render()
@@ -254,6 +325,7 @@ WindEngine.App.Application :: property System.Boolean IsActive
 WindEngine.App.Application :: property System.Boolean IsDisposed
 WindEngine.App.Application :: property System.Boolean RunWhenInactive
 WindEngine.App.Application :: property WindEngine.AccessibilitySession Narration
+WindEngine.App.Application :: property WindEngine.Animation.TweenPlayer Tweens
 WindEngine.App.Application :: property WindEngine.App.AppLoop Loop
 WindEngine.App.Application :: property WindEngine.App.Application Current [Nullable:0100020000]
 WindEngine.App.Application :: property WindEngine.App.FrameScheduler Frames
@@ -263,6 +335,7 @@ WindEngine.App.Application :: property WindEngine.App.Storage.GameStorage Storag
 WindEngine.App.Application :: property WindEngine.App.Storage.IRegistry Registry
 WindEngine.App.Application :: property WindEngine.Audio.AudioService Audio [Nullable:0100020000]
 WindEngine.App.Application :: property WindEngine.Audio.Devices.Microphone Microphone
+WindEngine.App.Application :: property WindEngine.Diagnostics.RuntimeDiagnostics Diagnostics
 WindEngine.App.Application :: property WindEngine.Display.Viewport Viewport
 WindEngine.App.Application :: property WindEngine.Fonts.FontCatalog Fonts
 WindEngine.App.Application :: property WindEngine.Graphics.Rendering.RenderContext Render
@@ -699,23 +772,112 @@ WindEngine.Assets.Catalog.TiledImageLayout :: virtual System.Int32 GetHashCode()
 WindEngine.Assets.Catalog.TiledImageLayout :: virtual System.String ToString()
 WindEngine.Assets.Catalog.TiledImageLayout :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Catalog.TiledImageLayout other) [NullableContext:0100020000]
 WindEngine.Assets.Catalog.TiledImageLayout sealed class : System.IEquatable`1<WindEngine.Assets.Catalog.TiledImageLayout>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Assets.Delivery.AssetDelivery :: System.Nullable`1<System.Int64> get_AvailableDiskBytes()
 WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task PrepareAsync(System.Collections.Generic.IEnumerable`1<System.String> requested, optional System.Threading.CancellationToken cancellation = null)
 WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task PrepareBundlesAsync(System.Collections.Generic.IEnumerable`1<System.String> requested, WindEngine.Resources.ResourceSelection selection [Nullable:0100020000], optional System.Threading.CancellationToken cancellation = null)
 WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task PrepareResourcesAsync(System.Collections.Generic.IEnumerable`1<System.String> names, WindEngine.Resources.ResourceSelection selection, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDownloadPlan> PlanAsync(System.Collections.Generic.IEnumerable`1<System.String> requested, optional System.Threading.CancellationToken cancellation = null)
+WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDownloadPlan> PlanBundlesAsync(System.Collections.Generic.IEnumerable`1<System.String> requested, WindEngine.Resources.ResourceSelection selection [Nullable:0100020000], optional System.Threading.CancellationToken cancellation = null)
+WindEngine.Assets.Delivery.AssetDelivery :: System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDownloadPlan> PlanResourcesAsync(System.Collections.Generic.IEnumerable`1<System.String> names, WindEngine.Resources.ResourceSelection selection, optional System.Threading.CancellationToken cancellation = null)
 WindEngine.Assets.Delivery.AssetDelivery :: WindEngine.Assets.Catalog.AssetCatalog get_Catalog()
 WindEngine.Assets.Delivery.AssetDelivery :: property System.Boolean WorkerSafe
+WindEngine.Assets.Delivery.AssetDelivery :: property System.Nullable`1<System.Int64> AvailableDiskBytes
 WindEngine.Assets.Delivery.AssetDelivery :: property WindEngine.Assets.Catalog.AssetCatalog Catalog
+WindEngine.Assets.Delivery.AssetDelivery :: static System.Int64 TrimPartialDownloads(System.String directory, optional System.Int64 maxBytes = 536870912, optional System.Nullable`1<System.TimeSpan> maxAge = null)
 WindEngine.Assets.Delivery.AssetDelivery :: static System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> [Nullable:0100010000] OpenAsync(System.String package [Nullable:0100010000], System.String catalogName [Nullable:0100010000], WindEngine.Assets.Storage.IAssetStorage install, System.String cacheDirectory, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null [Nullable:01000200000002010000]) [NullableContext:0100020000]
 WindEngine.Assets.Delivery.AssetDelivery :: static System.Threading.Tasks.Task`1<WindEngine.Assets.Delivery.AssetDelivery> [Nullable:0100010000] OpenSelectedAsync(WindEngine.Resources.ResourceSelection selection, System.String package [Nullable:0100010000], System.String catalogName [Nullable:0100010000], WindEngine.Assets.Storage.IAssetStorage install, System.String cacheDirectory, WindEngine.Assets.Delivery.AssetNetworkPolicy policy, optional System.Net.Http.HttpClient client = null, optional System.Uri remoteDirectory = null, optional System.Threading.CancellationToken cancellation = null, optional System.Collections.Generic.IEnumerable`1<WindEngine.Assets.Delivery.AssetDelivery> importedPackages = null [Nullable:01000200000002010000]) [NullableContext:0100020000]
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.Boolean get_WorkerSafe()
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.IO.Stream OpenRead(System.String fileName)
 WindEngine.Assets.Delivery.AssetDelivery :: virtual newslot final System.Void Dispose()
 WindEngine.Assets.Delivery.AssetDelivery sealed class : System.IDisposable, System.Object, WindEngine.Assets.Storage.IAssetStorage [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.Func`1<System.Boolean> get_AllowNetwork()
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.Int32 get_MaxConcurrency()
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.Int32 get_MaxRetries()
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.TimeSpan get_RetryDelay()
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.Void .ctor()
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowNetwork(System.Func`1<System.Boolean> value)
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxConcurrency(System.Int32 value)
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MaxRetries(System.Int32 value)
+WindEngine.Assets.Delivery.AssetDownloadOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RetryDelay(System.TimeSpan value)
+WindEngine.Assets.Delivery.AssetDownloadOptions :: WindEngine.Assets.Delivery.AssetDownloadOptions <Clone>$() [NullableContext:0100010000]
+WindEngine.Assets.Delivery.AssetDownloadOptions :: property System.Func`1<System.Boolean> AllowNetwork
+WindEngine.Assets.Delivery.AssetDownloadOptions :: property System.Int32 MaxConcurrency
+WindEngine.Assets.Delivery.AssetDownloadOptions :: property System.Int32 MaxRetries
+WindEngine.Assets.Delivery.AssetDownloadOptions :: property System.TimeSpan RetryDelay
+WindEngine.Assets.Delivery.AssetDownloadOptions :: static System.Boolean op_Equality(WindEngine.Assets.Delivery.AssetDownloadOptions left, WindEngine.Assets.Delivery.AssetDownloadOptions right)
+WindEngine.Assets.Delivery.AssetDownloadOptions :: static System.Boolean op_Inequality(WindEngine.Assets.Delivery.AssetDownloadOptions left, WindEngine.Assets.Delivery.AssetDownloadOptions right)
+WindEngine.Assets.Delivery.AssetDownloadOptions :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Assets.Delivery.AssetDownloadOptions :: virtual System.Int32 GetHashCode()
+WindEngine.Assets.Delivery.AssetDownloadOptions :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.Assets.Delivery.AssetDownloadOptions :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Delivery.AssetDownloadOptions other)
+WindEngine.Assets.Delivery.AssetDownloadOptions sealed class : System.IEquatable`1<WindEngine.Assets.Delivery.AssetDownloadOptions>, System.Object [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Boolean get_IsPaused()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int32 get_BundleCount()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int64 get_CachedBytes()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int64 get_DownloadBytes()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int64 get_PartialBytes()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int64 get_RequiredDiskBytes()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Int64 get_TotalBytes()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Threading.Tasks.Task [Nullable:0100010000] ExecuteAsync(optional System.IProgress`1<WindEngine.Assets.Delivery.AssetDownloadProgress> progress = null, optional System.Threading.CancellationToken cancellation = null, optional WindEngine.Assets.Delivery.AssetDownloadOptions options = null) [NullableContext:0100020000]
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Void Pause()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: System.Void Resume()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: WindEngine.Assets.Delivery.AssetDownloadProgress get_Progress()
+WindEngine.Assets.Delivery.AssetDownloadPlan :: property System.Boolean IsPaused
+WindEngine.Assets.Delivery.AssetDownloadPlan :: property System.Int32 BundleCount
+WindEngine.Assets.Delivery.AssetDownloadPlan :: property System.Int64 CachedBytes
+WindEngine.Assets.Delivery.AssetDownloadPlan :: property System.Int64 DownloadBytes
+WindEngine.Assets.Delivery.AssetDownloadPlan :: property System.Int64 PartialBytes
+WindEngine.Assets.Delivery.AssetDownloadPlan :: property System.Int64 RequiredDiskBytes
+WindEngine.Assets.Delivery.AssetDownloadPlan :: property System.Int64 TotalBytes
+WindEngine.Assets.Delivery.AssetDownloadPlan :: property WindEngine.Assets.Delivery.AssetDownloadProgress Progress
+WindEngine.Assets.Delivery.AssetDownloadPlan sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Double get_BytesPerSecond()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Double get_Fraction()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Int32 get_ReadyBundles()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Int32 get_TotalBundles()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Int64 get_NetworkBytes()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Int64 get_ReadyBytes()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Int64 get_TotalBytes()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.String get_Bundle()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void .ctor(WindEngine.Assets.Delivery.AssetTransferStage Stage, System.String Bundle, System.Int32 ReadyBundles, System.Int32 TotalBundles, System.Int64 ReadyBytes, System.Int64 TotalBytes, System.Int64 NetworkBytes, System.Double BytesPerSecond)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void Deconstruct(out WindEngine.Assets.Delivery.AssetTransferStage& Stage, out System.String& Bundle, out System.Int32& ReadyBundles, out System.Int32& TotalBundles, out System.Int64& ReadyBytes, out System.Int64& TotalBytes, out System.Int64& NetworkBytes, out System.Double& BytesPerSecond)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Bundle(System.String value)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BytesPerSecond(System.Double value)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_NetworkBytes(System.Int64 value)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ReadyBundles(System.Int32 value)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ReadyBytes(System.Int64 value)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Stage(WindEngine.Assets.Delivery.AssetTransferStage value)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TotalBundles(System.Int32 value)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TotalBytes(System.Int64 value)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: WindEngine.Assets.Delivery.AssetTransferStage get_Stage()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property System.Double BytesPerSecond
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property System.Double Fraction
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property System.Int32 ReadyBundles
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property System.Int32 TotalBundles
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property System.Int64 NetworkBytes
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property System.Int64 ReadyBytes
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property System.Int64 TotalBytes
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property System.String Bundle
+WindEngine.Assets.Delivery.AssetDownloadProgress :: property WindEngine.Assets.Delivery.AssetTransferStage Stage
+WindEngine.Assets.Delivery.AssetDownloadProgress :: static System.Boolean op_Equality(WindEngine.Assets.Delivery.AssetDownloadProgress left, WindEngine.Assets.Delivery.AssetDownloadProgress right)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: static System.Boolean op_Inequality(WindEngine.Assets.Delivery.AssetDownloadProgress left, WindEngine.Assets.Delivery.AssetDownloadProgress right)
+WindEngine.Assets.Delivery.AssetDownloadProgress :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
+WindEngine.Assets.Delivery.AssetDownloadProgress :: virtual System.Int32 GetHashCode()
+WindEngine.Assets.Delivery.AssetDownloadProgress :: virtual System.String ToString() [NullableContext:0100000000]
+WindEngine.Assets.Delivery.AssetDownloadProgress :: virtual newslot final System.Boolean Equals(WindEngine.Assets.Delivery.AssetDownloadProgress other)
+WindEngine.Assets.Delivery.AssetDownloadProgress sealed struct : System.IEquatable`1<WindEngine.Assets.Delivery.AssetDownloadProgress>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Assets.Delivery.AssetNetworkPolicy :: System.Int32 value__
 WindEngine.Assets.Delivery.AssetNetworkPolicy :: static const WindEngine.Assets.Delivery.AssetNetworkPolicy CheckForUpdates = 2
 WindEngine.Assets.Delivery.AssetNetworkPolicy :: static const WindEngine.Assets.Delivery.AssetNetworkPolicy Offline = 0
 WindEngine.Assets.Delivery.AssetNetworkPolicy :: static const WindEngine.Assets.Delivery.AssetNetworkPolicy OnDemand = 1
 WindEngine.Assets.Delivery.AssetNetworkPolicy sealed enum : System.Enum
+WindEngine.Assets.Delivery.AssetTransferStage :: System.Int32 value__
+WindEngine.Assets.Delivery.AssetTransferStage :: static const WindEngine.Assets.Delivery.AssetTransferStage Checking = 0
+WindEngine.Assets.Delivery.AssetTransferStage :: static const WindEngine.Assets.Delivery.AssetTransferStage Downloading = 1
+WindEngine.Assets.Delivery.AssetTransferStage :: static const WindEngine.Assets.Delivery.AssetTransferStage Ready = 4
+WindEngine.Assets.Delivery.AssetTransferStage :: static const WindEngine.Assets.Delivery.AssetTransferStage Retrying = 2
+WindEngine.Assets.Delivery.AssetTransferStage :: static const WindEngine.Assets.Delivery.AssetTransferStage Verifying = 3
+WindEngine.Assets.Delivery.AssetTransferStage sealed enum : System.Enum
 WindEngine.Assets.Storage.ContentArchive :: System.Collections.Generic.IEnumerable`1<System.String> get_Names()
 WindEngine.Assets.Storage.ContentArchive :: System.Void .ctor(System.String path)
 WindEngine.Assets.Storage.ContentArchive :: property System.Boolean WorkerSafe
@@ -1022,6 +1184,164 @@ WindEngine.Audio.SoundResourceLoader :: virtual newslot final System.Int32 get_F
 WindEngine.Audio.SoundResourceLoader :: virtual newslot final System.String get_Type()
 WindEngine.Audio.SoundResourceLoader :: virtual newslot final WindEngine.Audio.Playback.SoundClip Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
 WindEngine.Audio.SoundResourceLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Audio.Playback.SoundClip> [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Diagnostics.DiagnosticsPage :: System.Int32 value__
+WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Delivery = 4
+WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Hidden = 0
+WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Leases = 5
+WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Memory = 2
+WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Overview = 1
+WindEngine.Diagnostics.DiagnosticsPage :: static const WindEngine.Diagnostics.DiagnosticsPage Resources = 3
+WindEngine.Diagnostics.DiagnosticsPage sealed enum : System.Enum
+WindEngine.Diagnostics.DiagnosticsSnapshot :: System.Void .ctor(WindEngine.Diagnostics.FrameSample Frame, WindEngine.Resources.ResourceResidency[] Resources, WindEngine.Resources.ResourceLeaseInfo[] Leases)
+WindEngine.Diagnostics.DiagnosticsSnapshot :: System.Void Deconstruct(out WindEngine.Diagnostics.FrameSample& Frame, out WindEngine.Resources.ResourceResidency[]& Resources, out WindEngine.Resources.ResourceLeaseInfo[]& Leases)
+WindEngine.Diagnostics.DiagnosticsSnapshot :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Frame(WindEngine.Diagnostics.FrameSample value)
+WindEngine.Diagnostics.DiagnosticsSnapshot :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Leases(WindEngine.Resources.ResourceLeaseInfo[] value)
+WindEngine.Diagnostics.DiagnosticsSnapshot :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Resources(WindEngine.Resources.ResourceResidency[] value)
+WindEngine.Diagnostics.DiagnosticsSnapshot :: WindEngine.Diagnostics.DiagnosticsSnapshot <Clone>$()
+WindEngine.Diagnostics.DiagnosticsSnapshot :: WindEngine.Diagnostics.FrameSample get_Frame()
+WindEngine.Diagnostics.DiagnosticsSnapshot :: WindEngine.Diagnostics.ResourceChange[] CompareTo(WindEngine.Diagnostics.DiagnosticsSnapshot baseline)
+WindEngine.Diagnostics.DiagnosticsSnapshot :: WindEngine.Resources.ResourceLeaseInfo[] get_Leases()
+WindEngine.Diagnostics.DiagnosticsSnapshot :: WindEngine.Resources.ResourceResidency[] get_Resources()
+WindEngine.Diagnostics.DiagnosticsSnapshot :: property WindEngine.Diagnostics.FrameSample Frame
+WindEngine.Diagnostics.DiagnosticsSnapshot :: property WindEngine.Resources.ResourceLeaseInfo[] Leases
+WindEngine.Diagnostics.DiagnosticsSnapshot :: property WindEngine.Resources.ResourceResidency[] Resources
+WindEngine.Diagnostics.DiagnosticsSnapshot :: static System.Boolean op_Equality(WindEngine.Diagnostics.DiagnosticsSnapshot left, WindEngine.Diagnostics.DiagnosticsSnapshot right) [NullableContext:0100020000]
+WindEngine.Diagnostics.DiagnosticsSnapshot :: static System.Boolean op_Inequality(WindEngine.Diagnostics.DiagnosticsSnapshot left, WindEngine.Diagnostics.DiagnosticsSnapshot right) [NullableContext:0100020000]
+WindEngine.Diagnostics.DiagnosticsSnapshot :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Diagnostics.DiagnosticsSnapshot :: virtual System.Int32 GetHashCode()
+WindEngine.Diagnostics.DiagnosticsSnapshot :: virtual System.String ToString()
+WindEngine.Diagnostics.DiagnosticsSnapshot :: virtual newslot final System.Boolean Equals(WindEngine.Diagnostics.DiagnosticsSnapshot other) [NullableContext:0100020000]
+WindEngine.Diagnostics.DiagnosticsSnapshot sealed class : System.IEquatable`1<WindEngine.Diagnostics.DiagnosticsSnapshot>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Diagnostics.FrameSample :: System.Double get_CpuMs()
+WindEngine.Diagnostics.FrameSample :: System.Double get_DrawMs()
+WindEngine.Diagnostics.FrameSample :: System.Double get_Fps()
+WindEngine.Diagnostics.FrameSample :: System.Double get_IntervalMs()
+WindEngine.Diagnostics.FrameSample :: System.Double get_UiMs()
+WindEngine.Diagnostics.FrameSample :: System.Double get_UpdateMs()
+WindEngine.Diagnostics.FrameSample :: System.Int32 get_Steps()
+WindEngine.Diagnostics.FrameSample :: System.Int32 get_TargetSwitches()
+WindEngine.Diagnostics.FrameSample :: System.Int32 get_Voices()
+WindEngine.Diagnostics.FrameSample :: System.Int64 get_AtlasBytes()
+WindEngine.Diagnostics.FrameSample :: System.Int64 get_BudgetBytes()
+WindEngine.Diagnostics.FrameSample :: System.Int64 get_BufferBytes()
+WindEngine.Diagnostics.FrameSample :: System.Int64 get_Frame()
+WindEngine.Diagnostics.FrameSample :: System.Int64 get_GraphicsBytes()
+WindEngine.Diagnostics.FrameSample :: System.Int64 get_HeapBytes()
+WindEngine.Diagnostics.FrameSample :: System.Int64 get_TargetBytes()
+WindEngine.Diagnostics.FrameSample :: System.Int64 get_TextureBytes()
+WindEngine.Diagnostics.FrameSample :: System.Nullable`1<System.Int32> get_DrawCalls()
+WindEngine.Diagnostics.FrameSample :: System.Nullable`1<System.Int32> get_TextureSwitches()
+WindEngine.Diagnostics.FrameSample :: System.Nullable`1<System.Int64> get_Triangles()
+WindEngine.Diagnostics.FrameSample :: System.Nullable`1<WindEngine.Assets.Delivery.AssetDownloadProgress> get_Delivery()
+WindEngine.Diagnostics.FrameSample :: System.Void .ctor(System.Int64 Frame, System.Double IntervalMs, System.Double CpuMs, System.Double UpdateMs, System.Double DrawMs, System.Double UiMs, System.Int32 Steps, System.Int32 TargetSwitches, System.Nullable`1<System.Int32> DrawCalls, System.Nullable`1<System.Int64> Triangles, System.Nullable`1<System.Int32> TextureSwitches, System.Int64 HeapBytes, System.Int64 TextureBytes, System.Int64 TargetBytes, System.Int64 BufferBytes, System.Int64 AtlasBytes, System.Int64 BudgetBytes, System.Int32 Voices, WindEngine.Graphics.Rendering.RenderTargetPoolStatistics Pool, WindEngine.Resources.Loading.ResourcePreparationStatus Preparation, System.Nullable`1<WindEngine.Assets.Delivery.AssetDownloadProgress> Delivery)
+WindEngine.Diagnostics.FrameSample :: System.Void Deconstruct(out System.Int64& Frame, out System.Double& IntervalMs, out System.Double& CpuMs, out System.Double& UpdateMs, out System.Double& DrawMs, out System.Double& UiMs, out System.Int32& Steps, out System.Int32& TargetSwitches, out System.Nullable`1<System.Int32>& DrawCalls, out System.Nullable`1<System.Int64>& Triangles, out System.Nullable`1<System.Int32>& TextureSwitches, out System.Int64& HeapBytes, out System.Int64& TextureBytes, out System.Int64& TargetBytes, out System.Int64& BufferBytes, out System.Int64& AtlasBytes, out System.Int64& BudgetBytes, out System.Int32& Voices, out WindEngine.Graphics.Rendering.RenderTargetPoolStatistics& Pool, out WindEngine.Resources.Loading.ResourcePreparationStatus& Preparation, out System.Nullable`1<WindEngine.Assets.Delivery.AssetDownloadProgress>& Delivery)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AtlasBytes(System.Int64 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BudgetBytes(System.Int64 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BufferBytes(System.Int64 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CpuMs(System.Double value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Delivery(System.Nullable`1<WindEngine.Assets.Delivery.AssetDownloadProgress> value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DrawCalls(System.Nullable`1<System.Int32> value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DrawMs(System.Double value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Frame(System.Int64 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_HeapBytes(System.Int64 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_IntervalMs(System.Double value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Pool(WindEngine.Graphics.Rendering.RenderTargetPoolStatistics value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Preparation(WindEngine.Resources.Loading.ResourcePreparationStatus value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Steps(System.Int32 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TargetBytes(System.Int64 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TargetSwitches(System.Int32 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TextureBytes(System.Int64 value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TextureSwitches(System.Nullable`1<System.Int32> value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Triangles(System.Nullable`1<System.Int64> value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_UiMs(System.Double value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_UpdateMs(System.Double value)
+WindEngine.Diagnostics.FrameSample :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Voices(System.Int32 value)
+WindEngine.Diagnostics.FrameSample :: WindEngine.Graphics.Rendering.RenderTargetPoolStatistics get_Pool()
+WindEngine.Diagnostics.FrameSample :: WindEngine.Resources.Loading.ResourcePreparationStatus get_Preparation()
+WindEngine.Diagnostics.FrameSample :: property System.Double CpuMs
+WindEngine.Diagnostics.FrameSample :: property System.Double DrawMs
+WindEngine.Diagnostics.FrameSample :: property System.Double Fps
+WindEngine.Diagnostics.FrameSample :: property System.Double IntervalMs
+WindEngine.Diagnostics.FrameSample :: property System.Double UiMs
+WindEngine.Diagnostics.FrameSample :: property System.Double UpdateMs
+WindEngine.Diagnostics.FrameSample :: property System.Int32 Steps
+WindEngine.Diagnostics.FrameSample :: property System.Int32 TargetSwitches
+WindEngine.Diagnostics.FrameSample :: property System.Int32 Voices
+WindEngine.Diagnostics.FrameSample :: property System.Int64 AtlasBytes
+WindEngine.Diagnostics.FrameSample :: property System.Int64 BudgetBytes
+WindEngine.Diagnostics.FrameSample :: property System.Int64 BufferBytes
+WindEngine.Diagnostics.FrameSample :: property System.Int64 Frame
+WindEngine.Diagnostics.FrameSample :: property System.Int64 GraphicsBytes
+WindEngine.Diagnostics.FrameSample :: property System.Int64 HeapBytes
+WindEngine.Diagnostics.FrameSample :: property System.Int64 TargetBytes
+WindEngine.Diagnostics.FrameSample :: property System.Int64 TextureBytes
+WindEngine.Diagnostics.FrameSample :: property System.Nullable`1<System.Int32> DrawCalls
+WindEngine.Diagnostics.FrameSample :: property System.Nullable`1<System.Int32> TextureSwitches
+WindEngine.Diagnostics.FrameSample :: property System.Nullable`1<System.Int64> Triangles
+WindEngine.Diagnostics.FrameSample :: property System.Nullable`1<WindEngine.Assets.Delivery.AssetDownloadProgress> Delivery
+WindEngine.Diagnostics.FrameSample :: property WindEngine.Graphics.Rendering.RenderTargetPoolStatistics Pool
+WindEngine.Diagnostics.FrameSample :: property WindEngine.Resources.Loading.ResourcePreparationStatus Preparation
+WindEngine.Diagnostics.FrameSample :: static System.Boolean op_Equality(WindEngine.Diagnostics.FrameSample left, WindEngine.Diagnostics.FrameSample right)
+WindEngine.Diagnostics.FrameSample :: static System.Boolean op_Inequality(WindEngine.Diagnostics.FrameSample left, WindEngine.Diagnostics.FrameSample right)
+WindEngine.Diagnostics.FrameSample :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Diagnostics.FrameSample :: virtual System.Int32 GetHashCode()
+WindEngine.Diagnostics.FrameSample :: virtual System.String ToString()
+WindEngine.Diagnostics.FrameSample :: virtual newslot final System.Boolean Equals(WindEngine.Diagnostics.FrameSample other)
+WindEngine.Diagnostics.FrameSample sealed struct : System.IEquatable`1<WindEngine.Diagnostics.FrameSample>, System.ValueType [IsReadOnly]
+WindEngine.Diagnostics.ResourceChange :: System.Int32 get_LeaseDelta()
+WindEngine.Diagnostics.ResourceChange :: System.Int32 get_LoadedDelta()
+WindEngine.Diagnostics.ResourceChange :: System.Int64 get_Reads()
+WindEngine.Diagnostics.ResourceChange :: System.Int64 get_Restorations()
+WindEngine.Diagnostics.ResourceChange :: System.Int64 get_TextureBytesDelta()
+WindEngine.Diagnostics.ResourceChange :: System.TimeSpan get_LoadTime()
+WindEngine.Diagnostics.ResourceChange :: System.Void .ctor(WindEngine.Resources.ResourceId Id, System.Int32 LoadedDelta, System.Int32 LeaseDelta, System.Int64 TextureBytesDelta, System.Int64 Reads, System.Int64 Restorations, System.TimeSpan LoadTime)
+WindEngine.Diagnostics.ResourceChange :: System.Void Deconstruct(out WindEngine.Resources.ResourceId& Id, out System.Int32& LoadedDelta, out System.Int32& LeaseDelta, out System.Int64& TextureBytesDelta, out System.Int64& Reads, out System.Int64& Restorations, out System.TimeSpan& LoadTime)
+WindEngine.Diagnostics.ResourceChange :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Id(WindEngine.Resources.ResourceId value)
+WindEngine.Diagnostics.ResourceChange :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LeaseDelta(System.Int32 value)
+WindEngine.Diagnostics.ResourceChange :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LoadTime(System.TimeSpan value)
+WindEngine.Diagnostics.ResourceChange :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_LoadedDelta(System.Int32 value)
+WindEngine.Diagnostics.ResourceChange :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Reads(System.Int64 value)
+WindEngine.Diagnostics.ResourceChange :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Restorations(System.Int64 value)
+WindEngine.Diagnostics.ResourceChange :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_TextureBytesDelta(System.Int64 value)
+WindEngine.Diagnostics.ResourceChange :: WindEngine.Diagnostics.ResourceChange <Clone>$()
+WindEngine.Diagnostics.ResourceChange :: WindEngine.Resources.ResourceId get_Id()
+WindEngine.Diagnostics.ResourceChange :: property System.Int32 LeaseDelta
+WindEngine.Diagnostics.ResourceChange :: property System.Int32 LoadedDelta
+WindEngine.Diagnostics.ResourceChange :: property System.Int64 Reads
+WindEngine.Diagnostics.ResourceChange :: property System.Int64 Restorations
+WindEngine.Diagnostics.ResourceChange :: property System.Int64 TextureBytesDelta
+WindEngine.Diagnostics.ResourceChange :: property System.TimeSpan LoadTime
+WindEngine.Diagnostics.ResourceChange :: property WindEngine.Resources.ResourceId Id
+WindEngine.Diagnostics.ResourceChange :: static System.Boolean op_Equality(WindEngine.Diagnostics.ResourceChange left, WindEngine.Diagnostics.ResourceChange right) [NullableContext:0100020000]
+WindEngine.Diagnostics.ResourceChange :: static System.Boolean op_Inequality(WindEngine.Diagnostics.ResourceChange left, WindEngine.Diagnostics.ResourceChange right) [NullableContext:0100020000]
+WindEngine.Diagnostics.ResourceChange :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.Diagnostics.ResourceChange :: virtual System.Int32 GetHashCode()
+WindEngine.Diagnostics.ResourceChange :: virtual System.String ToString()
+WindEngine.Diagnostics.ResourceChange :: virtual newslot final System.Boolean Equals(WindEngine.Diagnostics.ResourceChange other) [NullableContext:0100020000]
+WindEngine.Diagnostics.ResourceChange sealed class : System.IEquatable`1<WindEngine.Diagnostics.ResourceChange>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Boolean get_Enabled()
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Int32 get_Count()
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Void WriteCsv(System.IO.TextWriter output) [NullableContext:0100010000]
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Void add_FrameCompleted(System.Action`1<WindEngine.Diagnostics.FrameSample> value)
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Void remove_FrameCompleted(System.Action`1<WindEngine.Diagnostics.FrameSample> value)
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Void set_Baseline(WindEngine.Diagnostics.DiagnosticsSnapshot value)
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Void set_Download(WindEngine.Assets.Delivery.AssetDownloadPlan value)
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Void set_Enabled(System.Boolean value)
+WindEngine.Diagnostics.RuntimeDiagnostics :: System.Void set_Page(WindEngine.Diagnostics.DiagnosticsPage value)
+WindEngine.Diagnostics.RuntimeDiagnostics :: WindEngine.Assets.Delivery.AssetDownloadPlan get_Download()
+WindEngine.Diagnostics.RuntimeDiagnostics :: WindEngine.Diagnostics.DiagnosticsPage get_Page()
+WindEngine.Diagnostics.RuntimeDiagnostics :: WindEngine.Diagnostics.DiagnosticsSnapshot CaptureSnapshot() [NullableContext:0100010000]
+WindEngine.Diagnostics.RuntimeDiagnostics :: WindEngine.Diagnostics.DiagnosticsSnapshot get_Baseline()
+WindEngine.Diagnostics.RuntimeDiagnostics :: WindEngine.Diagnostics.FrameSample get_Latest()
+WindEngine.Diagnostics.RuntimeDiagnostics :: WindEngine.Diagnostics.FrameSample[] CaptureFrames() [NullableContext:0100010000]
+WindEngine.Diagnostics.RuntimeDiagnostics :: event System.Action`1<WindEngine.Diagnostics.FrameSample> FrameCompleted
+WindEngine.Diagnostics.RuntimeDiagnostics :: property System.Boolean Enabled
+WindEngine.Diagnostics.RuntimeDiagnostics :: property System.Int32 Count
+WindEngine.Diagnostics.RuntimeDiagnostics :: property WindEngine.Assets.Delivery.AssetDownloadPlan Download
+WindEngine.Diagnostics.RuntimeDiagnostics :: property WindEngine.Diagnostics.DiagnosticsPage Page
+WindEngine.Diagnostics.RuntimeDiagnostics :: property WindEngine.Diagnostics.DiagnosticsSnapshot Baseline
+WindEngine.Diagnostics.RuntimeDiagnostics :: property WindEngine.Diagnostics.FrameSample Latest
+WindEngine.Diagnostics.RuntimeDiagnostics sealed class : System.Object [Nullable:0100000000] [NullableContext:0100020000]
 WindEngine.Display.ScreenScaleMode :: System.Int32 value__
 WindEngine.Display.ScreenScaleMode :: static const WindEngine.Display.ScreenScaleMode Cover = 2
 WindEngine.Display.ScreenScaleMode :: static const WindEngine.Display.ScreenScaleMode Expand = 0
@@ -2671,6 +2991,8 @@ WindEngine.Graphics.Rendering.RenderContext :: WindEngine.Graphics.Rendering.Gra
 WindEngine.Graphics.Rendering.RenderContext :: WindEngine.Graphics.Rendering.GraphicsMemory get_Memory()
 WindEngine.Graphics.Rendering.RenderContext :: WindEngine.Graphics.Rendering.IGraphicsDriver get_GraphicsDriver()
 WindEngine.Graphics.Rendering.RenderContext :: WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
+WindEngine.Graphics.Rendering.RenderContext :: WindEngine.Graphics.Rendering.RenderTargetLease BorrowRenderTarget(System.Int32 width, System.Int32 height, optional System.Boolean enableMsaa = False)
+WindEngine.Graphics.Rendering.RenderContext :: WindEngine.Graphics.Rendering.RenderTargetPool get_RenderTargets()
 WindEngine.Graphics.Rendering.RenderContext :: property System.Boolean FrameMultisampling
 WindEngine.Graphics.Rendering.RenderContext :: property System.Boolean SupportsRenderEffects
 WindEngine.Graphics.Rendering.RenderContext :: property System.Int32 ScreenHeight
@@ -2684,6 +3006,7 @@ WindEngine.Graphics.Rendering.RenderContext :: property WindEngine.Graphics.Rend
 WindEngine.Graphics.Rendering.RenderContext :: property WindEngine.Graphics.Rendering.GraphicsMemory Memory
 WindEngine.Graphics.Rendering.RenderContext :: property WindEngine.Graphics.Rendering.IGraphicsDriver GraphicsDriver
 WindEngine.Graphics.Rendering.RenderContext :: property WindEngine.Graphics.Rendering.RenderDevice RenderDevice
+WindEngine.Graphics.Rendering.RenderContext :: property WindEngine.Graphics.Rendering.RenderTargetPool RenderTargets
 WindEngine.Graphics.Rendering.RenderContext :: virtual newslot final System.Void Dispose()
 WindEngine.Graphics.Rendering.RenderContext sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Graphics.Rendering.RenderDevice :: System.Void BindTargets(WindEngine.Graphics.Rendering.RenderTargetBinding targets)
@@ -2860,6 +3183,50 @@ WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual System.Boolean Equa
 WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual System.Int32 GetHashCode()
 WindEngine.Graphics.Rendering.RenderTargetBinding :: virtual newslot final System.Boolean Equals(WindEngine.Graphics.Rendering.RenderTargetBinding other)
 WindEngine.Graphics.Rendering.RenderTargetBinding sealed struct : System.IEquatable`1<WindEngine.Graphics.Rendering.RenderTargetBinding>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.Graphics.Rendering.RenderTargetLease :: WindEngine.Graphics.Imaging.DeviceImage get_Image()
+WindEngine.Graphics.Rendering.RenderTargetLease :: property WindEngine.Graphics.Imaging.DeviceImage Image
+WindEngine.Graphics.Rendering.RenderTargetLease :: virtual newslot final System.Void Dispose()
+WindEngine.Graphics.Rendering.RenderTargetLease sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Graphics.Rendering.RenderTargetPool :: System.Int32 get_IdleFrames()
+WindEngine.Graphics.Rendering.RenderTargetPool :: System.Int64 get_MaxIdleBytes()
+WindEngine.Graphics.Rendering.RenderTargetPool :: System.Void Trim()
+WindEngine.Graphics.Rendering.RenderTargetPool :: System.Void set_IdleFrames(System.Int32 value)
+WindEngine.Graphics.Rendering.RenderTargetPool :: System.Void set_MaxIdleBytes(System.Int64 value)
+WindEngine.Graphics.Rendering.RenderTargetPool :: WindEngine.Graphics.Rendering.RenderTargetPoolStatistics get_Statistics()
+WindEngine.Graphics.Rendering.RenderTargetPool :: property System.Int32 IdleFrames
+WindEngine.Graphics.Rendering.RenderTargetPool :: property System.Int64 MaxIdleBytes
+WindEngine.Graphics.Rendering.RenderTargetPool :: property WindEngine.Graphics.Rendering.RenderTargetPoolStatistics Statistics
+WindEngine.Graphics.Rendering.RenderTargetPool sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Int32 get_Idle()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Int32 get_InUse()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Int64 get_Evictions()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Int64 get_Hits()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Int64 get_IdleBytes()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Int64 get_InUseBytes()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Int64 get_Misses()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void .ctor(System.Int64 Hits, System.Int64 Misses, System.Int64 Evictions, System.Int32 InUse, System.Int32 Idle, System.Int64 InUseBytes, System.Int64 IdleBytes)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void Deconstruct(out System.Int64& Hits, out System.Int64& Misses, out System.Int64& Evictions, out System.Int32& InUse, out System.Int32& Idle, out System.Int64& InUseBytes, out System.Int64& IdleBytes)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Evictions(System.Int64 value)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Hits(System.Int64 value)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Idle(System.Int32 value)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_IdleBytes(System.Int64 value)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_InUse(System.Int32 value)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_InUseBytes(System.Int64 value)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Misses(System.Int64 value)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: property System.Int32 Idle
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: property System.Int32 InUse
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: property System.Int64 Evictions
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: property System.Int64 Hits
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: property System.Int64 IdleBytes
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: property System.Int64 InUseBytes
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: property System.Int64 Misses
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: static System.Boolean op_Equality(WindEngine.Graphics.Rendering.RenderTargetPoolStatistics left, WindEngine.Graphics.Rendering.RenderTargetPoolStatistics right)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: static System.Boolean op_Inequality(WindEngine.Graphics.Rendering.RenderTargetPoolStatistics left, WindEngine.Graphics.Rendering.RenderTargetPoolStatistics right)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: virtual System.Int32 GetHashCode()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: virtual System.String ToString()
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics :: virtual newslot final System.Boolean Equals(WindEngine.Graphics.Rendering.RenderTargetPoolStatistics other)
+WindEngine.Graphics.Rendering.RenderTargetPoolStatistics sealed struct : System.IEquatable`1<WindEngine.Graphics.Rendering.RenderTargetPoolStatistics>, System.ValueType [IsReadOnly]
 WindEngine.Graphics.Rendering.StaticMeshDevices :: static WindEngine.Graphics.Rendering.IStaticMeshDevice Get(WindEngine.Graphics.Rendering.IGraphicsDriver driver) [NullableContext:0100010000]
 WindEngine.Graphics.Rendering.StaticMeshDevices abstract sealed class : System.Object
 WindEngine.Graphics.Rendering.TargetCapabilities :: System.Boolean get_RenderToTexture()
@@ -4221,6 +4588,10 @@ WindEngine.Resources.Loaders.RenderEffectResourceLoader sealed class : System.Ob
 WindEngine.Resources.Loading.IResourcePreparer :: abstract virtual newslot WindEngine.Resources.Loading.ResourcePreparation Plan(WindEngine.Resources.IResourcePackage package, WindEngine.Resources.ResourceDescriptor descriptor)
 WindEngine.Resources.Loading.IResourcePreparer abstract interface [NullableContext:0100010000]
 WindEngine.Resources.Loading.ResourceGroupPreload :: System.Boolean Advance(System.TimeSpan budget)
+WindEngine.Resources.Loading.ResourceGroupPreload :: System.Int32 get_LoadedCount()
+WindEngine.Resources.Loading.ResourceGroupPreload :: System.Int32 get_TotalCount()
+WindEngine.Resources.Loading.ResourceGroupPreload :: property System.Int32 LoadedCount
+WindEngine.Resources.Loading.ResourceGroupPreload :: property System.Int32 TotalCount
 WindEngine.Resources.Loading.ResourceGroupPreload :: virtual newslot final System.Void Dispose()
 WindEngine.Resources.Loading.ResourceGroupPreload sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
 WindEngine.Resources.Loading.ResourcePreparation :: System.Func`1<WindEngine.Resources.ResourcePayload> [Nullable:01000200000002010000] get_Read()

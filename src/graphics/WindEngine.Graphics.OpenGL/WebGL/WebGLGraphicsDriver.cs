@@ -903,6 +903,8 @@ namespace WindEngine.Graphics.OpenGL.WebGL
             }
 
             EnsureCommandCapacity(1);
+            RenderDevice.Recorder?.RecordDraw(batchPrimitiveType == WebGLPrimitiveType.Lines ? 0 :
+                (vertexCount - batchStartVertex) / 3, batchTextureId);
             ref readonly RenderEffectParameterSnapshot effectConstants = ref this.batchRenderEffectParameters;
             this.drawCommands[this.drawCommandCount++] = new WebGLDrawCommand
             {

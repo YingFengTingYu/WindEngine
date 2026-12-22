@@ -16,6 +16,9 @@ public sealed class ResourceGroupPreload : IDisposable
     private HashSet<ResourceEntry> reserved;
     private int acquired, inspected, planned;
     internal string OriginStack { get; set; }
+    /// <summary>Local resources prepared on the owning thread, independent of network bytes.</summary>
+    public int LoadedCount => acquired;
+    public int TotalCount => order.Length;
 
     internal ResourceGroupPreload(ResourceManager manager, ResourceEntry root, ResourceEntry[] order,
         ResourcePreloadScheduler scheduler, bool background)

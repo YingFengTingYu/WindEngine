@@ -1037,6 +1037,8 @@ namespace WindEngine.Graphics.Vulkan
                     }
                 }
 
+                RenderDevice.Recorder?.RecordDraw(lines ? 0 :
+                    command.VertexCount / (command.PrimitiveType == VulkanPrimitiveType.IndexedQuads ? 2 : 3), texture);
                 if (command.PrimitiveType == VulkanPrimitiveType.IndexedQuads)
                 {
                     this.vk.VkCmdDrawIndexed(this.commandBuffer, checked((uint)(command.VertexCount / 4 * 6)), 1, checked((uint)(command.FirstVertex / 4 * 6)), 0, 0);

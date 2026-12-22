@@ -213,6 +213,7 @@ public sealed class GraphicsMemory
         if (frame % 120 == 0) RefreshDeviceMemory();
         bool force = trimRequested;
         trimRequested = false;
+        if (force) driver?.RenderDevice.Context?.RenderTargets.Trim();
         if (pages.Count != 0 && (force || Excess > 0 || idleFrames > 0 && frame - pages.First.Value.LastUse >= idleFrames))
             Reclaim(0, force, true);
     }
@@ -221,7 +222,11 @@ public sealed class GraphicsMemory
     public void Trim()
     {
         if (drawing) trimRequested = true;
-        else Reclaim(0, true, false);
+        else
+        {
+            driver?.RenderDevice.Context?.RenderTargets.Trim();
+            Reclaim(0, true, false);
+        }
     }
 
     internal void MakeRoom(long bytes)

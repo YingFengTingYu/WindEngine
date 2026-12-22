@@ -20,6 +20,7 @@ public sealed class AudioService : IDisposable
     private volatile bool active = true;
     internal IAudioDevice Device { get; }
     internal bool Active => active;
+    internal int OccupiedVoices => sounds.Occupied;
 
     public AudioService(IAudioDevice device, MusicDecoderRegistry? decoders = null, int voiceLimit = DefaultVoiceLimit)
     {

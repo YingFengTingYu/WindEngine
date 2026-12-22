@@ -21,7 +21,9 @@ internal static class ResourceDependencyResolver
         if (wholeGroup)
         {
             string group = root.Descriptor.Group;
-            foreach (var descriptor in root.Package.Group(group)) Visit(entries[manager.Redirect(descriptor.Id)]);
+            foreach (var descriptor in root.Package.Group(group))
+                foreach (var id in manager.GroupIds(descriptor)) Visit(entries[id]);
+            Visit(root);
         }
         else Visit(root);
         return order.ToArray();

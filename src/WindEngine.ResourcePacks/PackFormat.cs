@@ -13,6 +13,10 @@ namespace WindEngine.ResourcePacks
     {
         public ImageAnimationDefinition? AnimInfo { get; init; }
 
+        /// <summary>Trusted selection rules for this replacement target. Player packs can replace only exposed IDs.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ResourceVariant[]? Variants { get; init; }
+
         internal ImageLayout Layout => new(Width, Height, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0, AnimInfo);
     }
 

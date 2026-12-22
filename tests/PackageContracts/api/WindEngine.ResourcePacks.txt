@@ -333,10 +333,12 @@ WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.Compil
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_OffsetY(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rows(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
+WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Variants(WindEngine.Resources.ResourceVariant[] value [Nullable:01000200000002010000])
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Version(System.Int32 value)
 WindEngine.ResourcePacks.PublicAsset :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Width(System.Nullable`1<System.Int32> value)
 WindEngine.ResourcePacks.PublicAsset :: WindEngine.Graphics.Imaging.ImageAnimationDefinition get_AnimInfo() [NullableContext:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: WindEngine.ResourcePacks.PublicAsset <Clone>$()
+WindEngine.ResourcePacks.PublicAsset :: WindEngine.Resources.ResourceVariant[] [Nullable:01000200000002010000] get_Variants()
 WindEngine.ResourcePacks.PublicAsset :: property System.Int32 Version
 WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Cols
 WindEngine.ResourcePacks.PublicAsset :: property System.Nullable`1<System.Int32> Height
@@ -348,6 +350,7 @@ WindEngine.ResourcePacks.PublicAsset :: property System.String Group [Nullable:0
 WindEngine.ResourcePacks.PublicAsset :: property System.String Id
 WindEngine.ResourcePacks.PublicAsset :: property System.String Type
 WindEngine.ResourcePacks.PublicAsset :: property WindEngine.Graphics.Imaging.ImageAnimationDefinition AnimInfo [Nullable:0100020000]
+WindEngine.ResourcePacks.PublicAsset :: property WindEngine.Resources.ResourceVariant[] Variants [Nullable:01000200000002010000]
 WindEngine.ResourcePacks.PublicAsset :: static System.Boolean op_Equality(WindEngine.ResourcePacks.PublicAsset left, WindEngine.ResourcePacks.PublicAsset right) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: static System.Boolean op_Inequality(WindEngine.ResourcePacks.PublicAsset left, WindEngine.ResourcePacks.PublicAsset right) [NullableContext:0100020000]
 WindEngine.ResourcePacks.PublicAsset :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]

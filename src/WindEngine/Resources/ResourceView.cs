@@ -16,16 +16,20 @@ namespace WindEngine.Resources
             return resolved;
         }
 
-        public ResourceRef<T> Get<T>(ResourceId id) where T : class => Store.Get<T>(Resolve(id));
-        public ResourceRef<T> GetExact<T>(ResourceId id) where T : class
+        public ResourceRef<T> Get<T>(ResourceId id) where T : class
         {
             Store.CheckActive();
             return Store.Get<T>(id);
         }
+        public ResourceRef<T> GetExact<T>(ResourceId id) where T : class
+        {
+            Store.CheckActive();
+            return Store.GetExact<T>(id);
+        }
         public bool TryGet<T>(ResourceId id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ResourceRef<T>? reference) where T : class
         {
             Store.CheckActive();
-            return Store.TryGet(Store.Redirect(id), out reference);
+            return Store.TryGet(id, out reference);
         }
 
         public ResourceDiagnosticsLevel DiagnosticsLevel => Store.DiagnosticsLevel;
@@ -50,6 +54,7 @@ namespace WindEngine.Resources
         private ResourceManager(ResourceManager owner, IDisposable? lifetime) :
             this(null, false, owner.InstalledAssets, owner.SupportsBackgroundPreparation)
         {
+            Selection = owner.Selection;
             scheduler.SetLevel(owner.scheduler.Level);
             OwnerLoop = owner.OwnerLoop;
             BackgroundPreparation = owner.BackgroundPreparation;
@@ -128,9 +133,6 @@ namespace WindEngine.Resources
             return new(child);
         }
 
-        internal ResourceId Redirect(ResourceId id) =>
-            redirects != null && redirects.TryGetValue(id, out var mapped) ? mapped : id;
-
         internal ResourceId Dependency(ResourceDescriptor owner, string address)
         {
             var id = ResourceId.Resolve(owner.Id.Package, address);
@@ -140,6 +142,10 @@ namespace WindEngine.Resources
                 id = Redirect(id);
             }
 
+            else if (address.Contains(':') && variantSets.TryGetValue(id.Package, out var index))
+            {
+                id = index.Match(id, Selection).PhysicalId;
+            }
             CheckDependency(owner, id);
             return id;
         }
@@ -186,7 +192,7 @@ namespace WindEngine.Resources
 
         private void TryRetire()
         {
-            if (retired && !closing && preloads.Count == 0 && !entries.Values.Any(e => e.Leases > 0 || e.Loading))
+            if (retired && !closing && preloads.Count == 0 && !AllEntries.Any(e => e.Leases > 0 || e.Loading))
             {
                 Dispose();
             }

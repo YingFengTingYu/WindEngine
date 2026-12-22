@@ -23,6 +23,11 @@ if (args is [.., "--hardware"])
 }
 
 int passed = 0;
+if (args is ["--variants"])
+{
+    Run("Localized, quality and density resource variants", ResourceVariantTests.Run);
+    return;
+}
 if (args is ["--capabilities"])
 {
     Run("Graphics capability profiles and upload fallbacks", BrowserTextureTests.Capabilities);
@@ -423,6 +428,7 @@ RunAssetLifetime();
 Run("Packed texture bytes stay little-endian across architectures", PackedTextureEndianTests.Run);
 Run("Application metadata preserves templates and escapes titles", AppMetadataTests.Run);
 Run("App icons generate platform assets and composite optional layers", AppIconTests.Run);
+Run("Localized, quality and density resource variants", ResourceVariantTests.Run);
 Run("Catalog snapshots never share editable builder data", AssetDeliveryTests.Snapshot);
 Run("Recover corrupt cached catalogs without mixing versions", () => AssetDeliveryTests.CatalogRecovery().GetAwaiter().GetResult());
 Run("Native offline, on-demand and independent catalog update delivery", () => AssetDeliveryTests.Run().GetAwaiter().GetResult());

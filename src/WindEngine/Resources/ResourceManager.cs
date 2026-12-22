@@ -107,6 +107,8 @@ namespace WindEngine.Resources
                 additions.Add(descriptor.Id, new ResourceEntry(descriptor, package));
             }
 
+            var index = new VariantIndex(package.Descriptors);
+            if (index.Any) variantSets.Add(package.Name, index);
             this.packages.Add(package.Name, package);
             foreach (KeyValuePair<ResourceId, ResourceEntry> item in additions)
             {
@@ -118,26 +120,26 @@ namespace WindEngine.Resources
             where T : class
         {
             CheckThread();
-            if (!this.entries.TryGetValue(id, out ResourceEntry entry))
+            if (!this.entries.TryGetValue(Redirect(id), out ResourceEntry entry))
             {
                 throw new KeyNotFoundException($"Resource not declared: {id}");
             }
 
             ValidateType<T>(entry);
-            return new ResourceRef<T>(this, entry);
+            return new ResourceRef<T>(this, entry, id);
         }
 
         public bool TryGet<T>(ResourceId id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ResourceRef<T>? reference) where T : class
         {
             CheckThread();
-            if (!this.entries.TryGetValue(id, out ResourceEntry entry))
+            if (!this.entries.TryGetValue(Redirect(id), out ResourceEntry entry))
             {
                 reference = null;
                 return false;
             }
 
             ValidateType<T>(entry);
-            reference = new ResourceRef<T>(this, entry);
+            reference = new ResourceRef<T>(this, entry, id);
             return true;
         }
 
@@ -155,7 +157,7 @@ namespace WindEngine.Resources
             foreach (string package in scope.Packages)
             {
                 ResourceId candidate = new(package, id);
-                if (this.entries.ContainsKey(candidate))
+                if (this.entries.ContainsKey(Redirect(candidate)))
                 {
                     return Get<T>(candidate);
                 }
@@ -186,7 +188,8 @@ namespace WindEngine.Resources
             {
                 snapshot[i] = ResourceResidency.Capture(entries[descriptors[i].Id]);
             }
-            return snapshot;
+            if (previousVersions.Count == 0) return snapshot;
+            return snapshot.Concat(previousVersions.Where(e => e.Package == mounted).Select(ResourceResidency.Capture)).ToArray();
         }
 
         public ResourceLease<T> Load<T>(ResourceRef<T> reference) where T : class =>
@@ -204,7 +207,7 @@ namespace WindEngine.Resources
             ResourceEntry entry = reference.Entry;
             ValidateType<T>(entry);
             AcquireEntry(entry);
-            var lease = new ResourceLease<T>(reference);
+            var lease = new ResourceLease<T>(new ResourceRef<T>(this, entry));
             if (scheduler.Level == ResourceDiagnosticsLevel.Detailed)
                 TrackLease(entry, lease, owner.HasValue ? ResourceLeaseKind.Dependency : ResourceLeaseKind.Direct,
                     owner, stack ?? LeaseStack());
@@ -365,7 +368,7 @@ namespace WindEngine.Resources
                 return;
             }
 
-            ResourceEntry[] owned = this.entries.Values.Where(e => e.Descriptor.Id.Package == packageName).ToArray();
+            ResourceEntry[] owned = AllEntries.Where(e => e.Descriptor.Id.Package == packageName).ToArray();
             if (owned.Any(e => e.Leases > 0 || e.Loading) || preloads.Any(p => p.UsesPackage(package)) ||
                 views.Any(v => v.Borrows(package)))
             {
@@ -380,6 +383,7 @@ namespace WindEngine.Resources
                 this.entries.Remove(entry.Descriptor.Id);
             }
 
+            variantSets.Remove(packageName);
             this.packages.Remove(packageName);
             if (!Borrows(package)) package.Dispose();
         }
@@ -453,6 +457,7 @@ namespace WindEngine.Resources
                 entry.Loading = false;
             }
 
+            previousVersions.Remove(entry);
             TryRetire();
 
             if (failures != null)
@@ -538,7 +543,7 @@ namespace WindEngine.Resources
             }
 
             CheckThread();
-            if (views.Count != 0 || preloads.Count != 0 || this.entries.Values.Any(e => e.Leases > 0 || e.Loading))
+            if (views.Count != 0 || preloads.Count != 0 || AllEntries.Any(e => e.Leases > 0 || e.Loading))
             {
                 throw new InvalidOperationException("Release resource leases before disposing the manager.");
             }
@@ -571,7 +576,7 @@ namespace WindEngine.Resources
             DisposalBatch cleanup = new();
             foreach (var child in views.ToArray()) cleanup.Run(child.Shutdown);
             foreach (var handle in preloads.ToArray()) cleanup.Dispose(handle);
-            foreach (ResourceEntry entry in entries.Values.OrderByDescending(entry => entry.LoadOrder).ToArray())
+            foreach (ResourceEntry entry in AllEntries.OrderByDescending(entry => entry.LoadOrder).ToArray())
             {
                 if (entry.Asset != null)
                 {

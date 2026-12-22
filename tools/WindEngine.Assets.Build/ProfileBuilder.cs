@@ -1,6 +1,7 @@
 using WindEngine.Assets.Catalog;
 using System.Text.Json;
 using WindEngine.ResourcePacks;
+using WindEngine.Resources;
 
 namespace WindEngine.Build
 {
@@ -57,12 +58,13 @@ namespace WindEngine.Build
                         r.Properties?.GetValueOrDefault(padded), out int n) ? n : fallback;
                 var level = r.Texture?.Mips[0];
                 var layout = ImageLayout.Read(r.Id, r.Type == "wind.image" ? r.Properties : null);
+                var variants = ResourceVariant.Read(r.Properties).ToArray();
                 assets.Add(new PublicAsset(package + ":" + r.Id, r.Type, r.Version,
                     Size("logicalWidth", "width", "contentWidth", level?.Width),
                     Size("logicalHeight", "height", "contentHeight", level?.Height), r.Group,
                     layout.Cols == 1 ? null : layout.Cols, layout.Rows == 1 ? null : layout.Rows,
                     layout.OffsetX == 0 ? null : layout.OffsetX, layout.OffsetY == 0 ? null : layout.OffsetY)
-                    { AnimInfo = layout.AnimInfo });
+                    { AnimInfo = layout.AnimInfo, Variants = variants.Length == 0 ? null : variants });
             }
             var result = new GameProfile(opts.GetProperty("gameId").GetString(), opts.GetProperty("resourceApiVersion").GetInt32(), assets.ToArray())
             {

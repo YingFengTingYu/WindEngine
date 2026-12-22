@@ -74,7 +74,11 @@ internal sealed partial class GalleryDemos
     private void LocalizationPreview(UiPanelNode area)
     {
         var assets = new GalleryResources(app.Resources);
+        var original = app.Resources.Selection;
         var localization = Keep(new Localization(app.Resources));
+        var badge = Keep(assets.Badge.Bind());
+        var preview = area.Add(new UiImageNode { Layout = Place(18, 220, 64, 64) });
+        releaseLesson = () => app.Resources.Select(original);
         var headline = LessonLabel(area, "", 60, 42, titleFont);
         var help = LessonLabel(area, "", 106, 60);
         var missing = LessonLabel(area, "", 172, 45, smallFont);
@@ -83,6 +87,7 @@ internal sealed partial class GalleryDemos
         void Select(int index)
         {
             localization.SetCulture(cultures[index], resources[index], assets.English.Id);
+            preview.Image = badge.Value;
             headline.Text = localization.Translate("TITLE");
             help.Text = localization.Translate("HELP");
             missing.Text = $"缺少 MISSING 的翻译 → {localization.Translate("MISSING")}";
@@ -91,7 +96,7 @@ internal sealed partial class GalleryDemos
         var language = area.Add(new UiComboBoxNode
         {
             Font = bodyFont, Layout = UiLayoutSpec.Top(16, 12, 16, 42),
-            AccessibleName = "选择文字语言"
+            AccessibleName = "选择文字和图片语言"
         });
         language.SetItems(["简体中文", "English", "日本語"], 0);
         language.SelectionChanged += (_, index) => Select(index);

@@ -7,14 +7,20 @@ public sealed class ResourceRef<T>
     where T : class
 {
     internal ResourceManager Manager { get; }
-    internal ResourceEntry Entry { get; }
+    private readonly ResourceEntry anchor;
+    private readonly ResourceId? logical;
+    internal ResourceEntry Entry => logical is { } name && anchor.Mounted ? Manager.ResolveEntry(name) : anchor;
 
-    internal ResourceRef(ResourceManager manager, ResourceEntry entry)
+    internal ResourceRef(ResourceManager manager, ResourceEntry entry, ResourceId? logical = null)
     {
         Manager = manager;
-        Entry = entry;
+        anchor = entry;
+        this.logical = logical;
     }
 
+    public ResourceId LogicalId => logical ?? anchor.Descriptor.Id;
+    /// <summary>Keep a live lease that follows the resource selection.</summary>
+    public ResourceHandle<T> Bind() => new(null, LogicalId, Load(), Manager, exact: logical == null);
     public ResourceId Id => Entry.Descriptor.Id;
     public string Group => Entry.Descriptor.Group;
     public string Bundle => Entry.Descriptor.Bundle;

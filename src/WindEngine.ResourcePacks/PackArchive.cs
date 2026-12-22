@@ -166,6 +166,8 @@ namespace WindEngine.ResourcePacks
             }
             foreach (var r in records)
             {
+                if (r.Properties?.Keys.Any(key => key.StartsWith(ResourceVariant.Prefix, StringComparison.Ordinal)) == true)
+                    throw new InvalidDataException("Only the trusted game catalog can declare variant mappings.");
                 if (owners.TryGetValue(r.Id, out var owner) && r.Type == "wind.image" &&
                     r.Version == 1 && r.Group == owner.Group && r.Texture != null && r.Dependencies.Count == 0)
                     pages.Add(r.Id, r);

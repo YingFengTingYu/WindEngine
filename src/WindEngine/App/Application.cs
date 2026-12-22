@@ -175,6 +175,8 @@ public abstract class Application : IDisposable
     {
         var options = ChooseScreenScale(Math.Max(1, drawableWidth), Math.Max(1, drawableHeight));
         var next = Viewport.Create(drawableWidth, drawableHeight, logicalWidth, logicalHeight, options);
+        float scale = (float)Math.Max(next.Transform.ScaleX, next.Transform.ScaleY);
+        if (scale != Resources.Selection.Scale) Resources.SetDisplay(scale, Resources.Selection.Quality);
         Input.BeforeViewportChange(Viewport);
         Viewport = next;
         safeAreaInsets = insets;

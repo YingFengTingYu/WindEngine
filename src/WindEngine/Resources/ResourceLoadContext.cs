@@ -15,13 +15,18 @@ public sealed class ResourceLoadContext
 
     public ResourceId Resolve(string address) => Resources.Dependency(Descriptor, address);
 
-    public T Require<T>(string address) where T : class => Require<T>(Resolve(address));
+    public T Require<T>(string address) where T : class => Acquire<T>(Resolve(address));
 
     public T Require<T>(ResourceId id)
         where T : class
     {
+        return Acquire<T>(Resources.Redirect(id));
+    }
+
+    private T Acquire<T>(ResourceId id) where T : class
+    {
         Resources.CheckDependency(Descriptor, id);
-        ResourceLease<T> lease = Resources.Load(Resources.Get<T>(id), Descriptor.Id);
+        ResourceLease<T> lease = Resources.Load(Resources.GetExact<T>(id), Descriptor.Id);
         (Dependencies ??= new()).Add(lease);
         return lease.Value;
     }

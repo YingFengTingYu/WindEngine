@@ -105,6 +105,11 @@ namespace WindEngine.PackStudio
         };
 
         private static IBrush Color(string hex) => Brush.Parse(hex);
+        private static string VariantLabel(Row row) =>
+            row.Target?.Variants is { Length: > 0 } variants
+                ? string.Join(" · ", variants.Select(v => $"{v.Id} / {v.Locale ?? "通用"} / {v.Scale}×{(v.Quality == null ? "" : " / " + v.Quality)}"))
+                : "";
+
         private static Control RowControl(Row row)
         {
             bool active = row.Asset != null;
@@ -142,7 +147,7 @@ namespace WindEngine.PackStudio
             };
             var text = new StackPanel { Spacing = 3, Margin = new(11, 0, 6, 0) };
             text.Children.Add(new TextBlock { Text = row.Label, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = row.Type + "  ·  " + (row.Asset?.Group ?? row.Group), FontSize = 12, Foreground = Color("#73829A"), TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = row.Target?.Variants?.Length > 0 ? VariantLabel(row) : row.Type + "  ·  " + (row.Asset?.Group ?? row.Group), FontSize = 12, Foreground = Color("#73829A"), TextTrimming = TextTrimming.CharacterEllipsis });
             var layout = new Grid { ColumnDefinitions = new("Auto,*,Auto"), Margin = new(11, 11) };
             Grid.SetColumn(text, 1);
             Grid.SetColumn(badge, 2);
@@ -186,7 +191,7 @@ namespace WindEngine.PackStudio
 
             ListTitle.Text = filter == Changed ? "已替换" : filter == Private ? "私有资源" : "全部资源";
             var visible = rows.Where(r => (filter == All || (filter == Changed ? r.Asset != null && r.Target != null : r.Target == null)) &&
-                $"{r.Label} {r.Type} {r.Group} {r.Asset?.Group} {atlasIds.GetValueOrDefault(r.Asset?.Id ?? "")}".Contains(Search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase)).ToArray();
+                $"{r.Label} {VariantLabel(r)} {r.Type} {r.Group} {r.Asset?.Group} {atlasIds.GetValueOrDefault(r.Asset?.Id ?? "")}".Contains(Search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase)).ToArray();
             AssetList.ItemsSource = visible;
             Empty.IsVisible = visible.Length == 0;
             AssetList.SelectedItem = visible.FirstOrDefault(x => x.Label == selected) ?? visible.FirstOrDefault();
@@ -204,7 +209,7 @@ namespace WindEngine.PackStudio
                 return;
             }
 
-            AssetTitle.Text = row.Label;
+            AssetTitle.Text = row.Target?.Variants?.Length > 0 ? VariantLabel(row) : row.Label;
             string size = row.Target?.Width is int w ? $"   /   {w} × {row.Target.Height} 逻辑尺寸" : "";
             var atlas = row.Asset == null ? null : StudioAssets.Owner(project, row.Asset.Id);
             Details.Text = row.Type + size + "   /   " + (row.Asset?.Group ?? row.Group) +

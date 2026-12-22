@@ -227,6 +227,7 @@ internal sealed class ResourceBuildCommand
 
             if (reportPath != null && cache.IsInput(reportPath))
                 throw new ArgumentException("The report path cannot overwrite a build input.");
+            bundle.FinishVariants();
             string profile = ProfileBuilder.Create(root, bundle)?.ToJson();
             bool generateApi = codePath != null ||
                 diagnostic && (root.TryGetProperty("namespace", out _) || root.TryGetProperty("class", out _));

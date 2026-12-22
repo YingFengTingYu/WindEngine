@@ -25,6 +25,9 @@ internal sealed class AssetBundleBuilder : IDisposable
     private readonly SortedDictionary<string, AssetRecord> resources = new(StringComparer.Ordinal);
     private readonly List<(Regex Pattern, string Replacement)> rules = new();
     private readonly string[] startup;
+    private readonly Dictionary<string, string> variantBundles = new(StringComparer.Ordinal);
+    private readonly JsonElement manifest;
+    private VariantIndex variants;
     private readonly bool compress;
     private readonly string package;
     private readonly HashSet<string> imports;
@@ -32,7 +35,20 @@ internal sealed class AssetBundleBuilder : IDisposable
 
     public AssetBundleBuilder(JsonElement manifest)
     {
+        this.manifest = manifest;
         package = manifest.GetProperty("package").GetString();
+        if (manifest.TryGetProperty("variants", out var rows))
+        {
+            foreach (var row in rows.EnumerateArray())
+            {
+                if (!row.TryGetProperty("bundle", out var value)) continue;
+                string resource = row.GetProperty("resource").GetString();
+                string name = value.GetString();
+                if (string.IsNullOrWhiteSpace(name) || variantBundles.TryGetValue(resource, out var other) && other != name)
+                    throw new InvalidDataException($"Invalid variant bundle for {resource}.");
+                variantBundles[resource] = name;
+            }
+        }
         compress = !manifest.TryGetProperty("compress", out var compression) || compression.GetBoolean();
         imports = manifest.TryGetProperty("imports", out var external) ? external.EnumerateArray().Select(x => x.GetString()).ToHashSet(StringComparer.Ordinal) : [];
         startup = ["main"];
@@ -57,6 +73,18 @@ internal sealed class AssetBundleBuilder : IDisposable
         {
             Match match = rule.Pattern.Match(item.Group);
             if (match.Success) { owner = match.Result(rule.Replacement); break; }
+        }
+        if (variantBundles.TryGetValue(item.Id, out string assigned))
+        {
+            owner = assigned;
+            // AtlasCompiler emits sprites before their page. Keep its pixels in the same
+            // physical bundle as the selected sprite, including on compiler cache hits.
+            if (item.Properties?.TryGetValue("atlas", out var page) == true)
+            {
+                if (variantBundles.TryGetValue(page, out var previous) && previous != owner)
+                    throw new InvalidDataException($"Conflicting variant bundles on atlas page {page}.");
+                variantBundles[page] = owner;
+            }
         }
         if (resources.ContainsKey(item.Id)) throw new InvalidDataException($"Duplicate asset {item.Id}.");
         string hash = Convert.ToHexStringLower(SHA256.HashData(item.Data.Span));
@@ -87,8 +115,14 @@ internal sealed class AssetBundleBuilder : IDisposable
                 image.Mips.Select(m => new AssetMip(m.Width, m.Height, m.Offset, m.Length, m.RowPitch)).ToArray())));
     }
 
+    internal void FinishVariants()
+    {
+        variants ??= VariantCompiler.Attach(manifest, resources);
+    }
+
     public void Write(string path)
     {
+        FinishVariants();
         var directory = Path.GetDirectoryName(path);
         Directory.CreateDirectory(directory);
         var locations = new Dictionary<string, AssetBlob>(StringComparer.Ordinal);
@@ -120,9 +154,16 @@ internal sealed class AssetBundleBuilder : IDisposable
                     if (!imports.Contains(address)) throw new InvalidDataException($"Undeclared import {address}.");
                     continue;
                 }
-                if (!resources.TryGetValue(address[(split + 1)..], out var child)) throw new InvalidDataException($"Missing {address} in {asset.Id}.");
-                if (child.Bundle != asset.Bundle) deps.Add(child.Bundle);
-                Visit(child);
+                string logical = address[(split + 1)..];
+                bool found = false;
+                foreach (string target in variants.Targets(logical).Prepend(logical))
+                {
+                    if (!resources.TryGetValue(target, out var child)) continue;
+                    found = true;
+                    if (child.Bundle != asset.Bundle) deps.Add(child.Bundle);
+                    Visit(child);
+                }
+                if (!found) throw new InvalidDataException($"Missing {address} in {asset.Id}.");
             }
             visiting.Remove(asset.Id);
             done.Add(asset.Id);

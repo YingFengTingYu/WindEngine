@@ -2,7 +2,7 @@
 namespace WindEngine.Resources
 {
 
-    /// <summary>A typed lookup for generated resource accessors. Managers use exact IDs, views apply overrides.</summary>
+    /// <summary>A typed lookup for generated resource accessors. Logical names follow selections. Views also apply player overrides.</summary>
     public interface IResourceLookup
     {
         ResourceRef<T> Get<T>(ResourceId id) where T : class;
@@ -20,7 +20,7 @@ namespace WindEngine.Resources
     {
         internal interface ISlot
         {
-            void Prepare(ResourceView view);
+            void Prepare(ResourceManager store);
             void Swap();
             void ReleasePending();
             void Close();
@@ -50,7 +50,7 @@ namespace WindEngine.Resources
         public ResourceHandle<T> Bind<T>(ResourceId id) where T : class
         {
             Check();
-            var handle = new ResourceHandle<T>(this, id, Current.Get<T>(id).Load());
+            var handle = new ResourceHandle<T>(this, id, Current.Get<T>(id).Load(), Current.Store);
             slots.Add(handle);
             return handle;
         }
@@ -87,7 +87,7 @@ namespace WindEngine.Resources
                 {
                     foreach (var slot in slots)
                     {
-                        slot.Prepare(next);
+                        slot.Prepare(next.Store);
                     }
 
                     beforeCommit?.Invoke();
@@ -155,15 +155,33 @@ namespace WindEngine.Resources
     /// <summary>Value follows the active view. Acquire a separate lease to retain a version beyond a swap.</summary>
     public sealed class ResourceHandle<T> : IDisposable, ResourceBindings.ISlot where T : class
     {
-        private readonly ResourceBindings bindings;
+        private readonly ResourceBindings? bindings;
+        private readonly bool exact;
+        private ResourceManager store, nextStore;
         private ResourceLease<T> current, pending;
         public ResourceId Id { get; }
         public T Value => (current ?? throw new ObjectDisposedException(nameof(ResourceHandle<T>))).Value;
-        internal ResourceHandle(ResourceBindings owner, ResourceId id, ResourceLease<T> lease) =>
+        internal ResourceHandle(ResourceBindings? owner, ResourceId id, ResourceLease<T> lease, ResourceManager manager, bool exact = false)
+        {
             (bindings, Id, current) = (owner, id, lease);
+            this.exact = exact;
+            store = manager;
+            store.LiveSlots.Add(this);
+        }
 
-        void ResourceBindings.ISlot.Prepare(ResourceView view) => pending = view.Get<T>(Id).Load();
-        void ResourceBindings.ISlot.Swap() => (current, pending) = (pending, current);
+        void ResourceBindings.ISlot.Prepare(ResourceManager next)
+        {
+            pending = (exact ? next.GetExact<T>(Id) : next.Get<T>(Id)).Load();
+            nextStore = next;
+        }
+        void ResourceBindings.ISlot.Swap()
+        {
+            (current, pending) = (pending, current);
+            if (nextStore == store) return;
+            store.LiveSlots.Remove(this);
+            store = nextStore;
+            store.LiveSlots.Add(this);
+        }
         void ResourceBindings.ISlot.ReleasePending()
         {
             var old = pending;
@@ -174,6 +192,7 @@ namespace WindEngine.Resources
         void ResourceBindings.ISlot.Close() => Close();
         private void Close()
         {
+            store.LiveSlots.Remove(this);
             var old = current;
             current = null;
             old?.Dispose();
@@ -185,7 +204,7 @@ namespace WindEngine.Resources
                 return;
             }
 
-            bindings.Remove(this);
+            bindings?.Remove(this);
             Close();
         }
     }

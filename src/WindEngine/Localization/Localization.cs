@@ -132,37 +132,37 @@ namespace WindEngine
         {
             BclCompat.ThrowIfNullOrWhiteSpace(culture);
             NumberFormatInfo nextNumberFormat = numberFormat == null ? GetNumberFormat(culture) : NumberFormatInfo.ReadOnly(numberFormat);
+            var languages = candidates ?? LocalizationFallback.Default.GetCandidates([culture]);
+            var current = resources.Selection;
+            var selection = new ResourceSelection(languages, current.Scale, current.Quality);
             List<ResourceLease<LocalizationTable>> next = new();
+            bool committed = false;
             try
             {
-                foreach (ResourceId id in tableIds)
+                resources.Select(selection, () =>
                 {
-                    next.Add(this.resources.Get<LocalizationTable>(id).Load());
-                }
+                    foreach (ResourceId id in tableIds)
+                        next.Add(resources.Get<LocalizationTable>(id).Load());
+                }, () =>
+                {
+                    var old = tables;
+                    tables = next.ToArray();
+                    Culture = culture;
+                    this.numberFormat = nextNumberFormat;
+                    tableCultures = tableTags;
+                    EngineTextCandidates = languages;
+                    ClearEngineEditorMenus();
+                    Revision = unchecked(Revision + 1);
+                    committed = true;
+                    foreach (var lease in old) lease.Dispose();
+                });
             }
             catch
             {
-                foreach (ResourceLease<LocalizationTable> lease in next)
-                {
-                    lease.Dispose();
-                }
-
+                if (!committed)
+                    foreach (var lease in next) lease.Dispose();
                 throw;
             }
-
-            ResourceLease<LocalizationTable>[] old = this.tables;
-            this.tables = next.ToArray();
-            Culture = culture;
-            this.numberFormat = nextNumberFormat;
-            tableCultures = tableTags;
-            EngineTextCandidates = candidates ?? LocalizationFallback.Default.GetCandidates([culture]);
-            ClearEngineEditorMenus();
-            Revision = unchecked(Revision + 1);
-            foreach (ResourceLease<LocalizationTable> lease in old)
-            {
-                lease.Dispose();
-            }
-
             Changed?.Invoke();
         }
 

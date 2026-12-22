@@ -1,5 +1,6 @@
 #nullable enable annotations
 using WindEngine.Assets.Catalog;
+using WindEngine.Resources;
 using WindEngine.Assets.Storage;
 using WindEngine.Assets.Bundles;
 using System.Security.Cryptography;
@@ -25,13 +26,15 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
     // A fallback is specific to this catalog snapshot, never to a logical bundle name.
     private readonly HashSet<string> useInstalled = new(StringComparer.Ordinal);
     private readonly AssetBundleGraph graph;
+    private readonly ResourceSelection? initialSelection;
     private readonly IReadOnlyDictionary<string, AssetDelivery>? imports;
     private readonly SemaphoreSlim[] gates = Enumerable.Range(0, 8).Select(_ => new SemaphoreSlim(1)).ToArray();
     public bool WorkerSafe => install == null || install.WorkerSafe;
     public AssetCatalog Catalog { get; }
 
-    private AssetDelivery(string package, string name, byte[] data, IAssetStorage? install, string? cache, HttpClient? http, Uri? remote, IReadOnlyDictionary<string, AssetDelivery>? imports)
+    private AssetDelivery(string package, string name, byte[] data, IAssetStorage? install, string? cache, HttpClient? http, Uri? remote, IReadOnlyDictionary<string, AssetDelivery>? imports, ResourceSelection? selection)
     {
+        initialSelection = selection;
         this.name = name;
         catalogBytes = data;
         this.install = install;
@@ -44,7 +47,11 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         graph = new AssetBundleGraph(Catalog);
     }
 
-    public static async Task<AssetDelivery> OpenAsync(string package, string catalogName, IAssetStorage? install, string? cacheDirectory,
+    public static Task<AssetDelivery> OpenAsync(string package, string catalogName, IAssetStorage? install, string? cacheDirectory,
+        AssetNetworkPolicy policy, HttpClient? client = null, Uri? remoteDirectory = null, CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null) =>
+        OpenSelectedAsync(null, package, catalogName, install, cacheDirectory, policy, client, remoteDirectory, cancellation, importedPackages);
+
+    public static async Task<AssetDelivery> OpenSelectedAsync(ResourceSelection? selection, string package, string catalogName, IAssetStorage? install, string? cacheDirectory,
         AssetNetworkPolicy policy, HttpClient? client = null, Uri? remoteDirectory = null, CancellationToken cancellation = default, IEnumerable<AssetDelivery>? importedPackages = null)
     {
         LooseAssetStorage.ValidateName(catalogName);
@@ -75,7 +82,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
                 throw new InvalidOperationException("Open a thread-affine installation on its application synchronization context.");
             try
             {
-                return new AssetDelivery(package, catalogName, data, install, cacheDirectory, network ? client : null, remoteDirectory, imports);
+                return new AssetDelivery(package, catalogName, data, install, cacheDirectory, network ? client : null, remoteDirectory, imports, selection);
             }
             catch (Exception error) when (error is ArgumentException or FormatException or OverflowException)
             {
@@ -101,7 +108,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         {
             try
             {
-                await snapshot.PrepareAsync(snapshot.Catalog.Startup, cancellation);
+                await snapshot.PrepareBundlesAsync(snapshot.Catalog.Startup, selection, cancellation);
                 snapshot.contentLease = lease.Detach();
                 return snapshot;
             }
@@ -138,7 +145,7 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
             snapshot = Open(await CatalogCache.DownloadAsync(client!, new Uri(remoteDirectory!, catalogName), cancellation));
         }
 
-        await snapshot.PrepareAsync(snapshot.Catalog.Startup, cancellation).ConfigureAwait(false);
+        await snapshot.PrepareBundlesAsync(snapshot.Catalog.Startup, selection, cancellation).ConfigureAwait(false);
         if (publish)
             await CatalogCache.PublishAsync(path!, snapshot.catalogBytes, cancellation).ConfigureAwait(false);
         snapshot.contentLease = lease.Detach();
@@ -158,11 +165,63 @@ public sealed class AssetDelivery : IAssetStorage, IDisposable
         return install?.OpenRead(fileName) ?? throw new FileNotFoundException("Prepare the requested bundle first.", fileName);
     }
 
-    public Task PrepareAsync(IEnumerable<string> requested, CancellationToken cancellation = default)
+    public Task PrepareAsync(IEnumerable<string> requested, CancellationToken cancellation = default) =>
+        PrepareBundlesAsync(requested, initialSelection, cancellation);
+
+    public Task PrepareBundlesAsync(IEnumerable<string> requested, ResourceSelection? selection, CancellationToken cancellation = default)
+    {
+        if (selection == null)
+            return PreparePhysical(AssetBundleGraph.Closure(this, requested, package => package.graph,
+                (package, name) => package.imports?.GetValueOrDefault(name)), cancellation);
+
+        var selected = new HashSet<string>(StringComparer.Ordinal);
+        var direct = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string bundle in requested)
+        {
+            if (!graph.Members.Contains(bundle)) direct.Add(bundle);
+            foreach (var record in graph.Members[bundle])
+                foreach (string name in graph.Variants.LogicalFor(record.Id))
+                {
+                    // Optional language-only sprites have no descriptor outside their locales.
+                    var match = graph.Variants.Match(new ResourceId(Catalog.Package, name), selection);
+                    if (graph.Records.ContainsKey(match.PhysicalId.Name)) selected.Add(name);
+                }
+        }
+        return PreparePhysical(Selected(selected, selection).Concat(direct.Select(b => (this, graph.Bundles[b]))), cancellation);
+    }
+
+    /// <summary>Prefetch the selected records and their dependencies, including imported catalogs and shared blobs.</summary>
+    public Task PrepareResourcesAsync(IEnumerable<string> names, ResourceSelection selection, CancellationToken cancellation = default) =>
+        PreparePhysical(Selected(names, selection), cancellation);
+
+    private IEnumerable<(AssetDelivery Package, AssetBundleInfo Bundle)> Selected(IEnumerable<string> names, ResourceSelection selection)
+    {
+        BclCompat.ThrowIfNull(selection);
+        var visited = new HashSet<(AssetDelivery, string)>();
+        var pending = new Stack<(AssetDelivery, string)>(names.Select(n => (this, n)));
+        while (pending.TryPop(out var next))
+        {
+            var (package, name) = next;
+            var index = package.graph;
+            string target = index.Variants.Match(new ResourceId(package.Catalog.Package, name), selection).PhysicalId.Name;
+            if (!visited.Add((package, target))) continue;
+            if (!index.Records.TryGetValue(target, out var asset))
+                throw new InvalidDataException($"No matching resource for {package.Catalog.Package}:{name}.");
+            yield return (package, index.Bundles[asset.Bundle]);
+            if (asset.BlobBundle != asset.Bundle) yield return (package, index.Bundles[asset.BlobBundle]);
+            foreach (string address in asset.Dependencies)
+            {
+                var id = ResourceId.Resolve(package.Catalog.Package, address);
+                var source = id.Package == package.Catalog.Package ? package : package.imports?.GetValueOrDefault(id.Package);
+                if (source == null) throw new InvalidDataException($"Unresolved asset import {address}.");
+                pending.Push((source, id.Name));
+            }
+        }
+    }
+
+    private Task PreparePhysical(IEnumerable<(AssetDelivery Package, AssetBundleInfo Bundle)> closure, CancellationToken cancellation)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
-        var closure = AssetBundleGraph.Closure(this, requested, package => package.graph,
-            (package, name) => package.imports?.GetValueOrDefault(name));
         var physical = closure.DistinctBy(item => (item.Package, item.Bundle.Hash)).ToArray();
         var pending = new List<(AssetDelivery Package, AssetBundleInfo Bundle, bool Installed)>();
         foreach (var item in physical)

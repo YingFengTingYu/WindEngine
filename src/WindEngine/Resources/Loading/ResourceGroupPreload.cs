@@ -8,6 +8,7 @@ public sealed class ResourceGroupPreload : IDisposable
     private const int Lookahead = 8;
     private ResourceManager manager;
     private readonly ResourceEntry root;
+    private readonly long revision;
     private readonly ResourceEntry[] order;
     private readonly ResourcePreloadScheduler scheduler;
     private readonly bool background;
@@ -21,6 +22,7 @@ public sealed class ResourceGroupPreload : IDisposable
     {
         this.manager = manager;
         this.root = root;
+        revision = manager.SelectionRevision;
         this.order = order;
         this.scheduler = scheduler;
         this.background = background;
@@ -84,6 +86,7 @@ public sealed class ResourceGroupPreload : IDisposable
     private bool AdvanceCore(TimeSpan budget)
     {
         failure?.Throw();
+        if (revision != manager.SelectionRevision) throw new OperationCanceledException("Resource selection changed while preloading.");
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         Schedule();
         while (acquired < order.Length)

@@ -63,6 +63,7 @@ internal sealed class ResourceProfiles
         var local = JsonNode.Parse(bytes).AsObject();
         var root = Read(local, shared);
         if (strict && selected == null && platform != null) selected = platform;
+        VariantCompiler.Expand(root);
         var resolver = new ResourceProfiles(root, selected, platform, trace);
         foreach (var item in root["resources"].AsArray())
             resolver.Apply(item.AsObject(), false);

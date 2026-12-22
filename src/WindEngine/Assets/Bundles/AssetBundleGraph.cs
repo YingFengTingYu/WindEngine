@@ -6,13 +6,17 @@ namespace WindEngine.Assets.Bundles;
 internal sealed class AssetBundleGraph
 {
     internal readonly Dictionary<string, AssetBundleInfo> Bundles;
-    private readonly Dictionary<string, string> owners;
+    internal readonly VariantIndex Variants;
+    internal readonly Dictionary<string, AssetRecord> Records;
+    internal readonly ILookup<string, AssetRecord> Members;
     private readonly Dictionary<string, HashSet<ResourceId>> imports = new(StringComparer.Ordinal);
 
     internal AssetBundleGraph(AssetCatalog catalog)
     {
         Bundles = catalog.Bundles.ToDictionary(bundle => bundle.Name, StringComparer.Ordinal);
-        owners = catalog.Resources.ToDictionary(asset => asset.Id, asset => asset.Bundle, StringComparer.Ordinal);
+        Variants = new VariantIndex(catalog.Resources);
+        Records = catalog.Resources.ToDictionary(r => r.Id, StringComparer.Ordinal);
+        Members = catalog.Resources.ToLookup(r => r.Bundle, StringComparer.Ordinal);
         foreach (var asset in catalog.Resources)
             foreach (string address in asset.Dependencies)
             {
@@ -42,9 +46,18 @@ internal sealed class AssetBundleGraph
             foreach (var id in external)
             {
                 var package = resolve(item.Package, id.Package);
-                if (package == null || !graphOf(package).owners.TryGetValue(id.Name, out var owner))
-                    throw new InvalidDataException($"Unresolved asset import '{id}' required by '{item.Name}'.");
-                pending.Push((package, owner));
+                bool found = false;
+                if (package != null)
+                {
+                    var imported = graphOf(package);
+                    foreach (string name in imported.Variants.Targets(id.Name).Prepend(id.Name))
+                    {
+                        if (!imported.Records.TryGetValue(name, out var record)) continue;
+                        pending.Push((package, record.Bundle));
+                        found = true;
+                    }
+                }
+                if (!found) throw new InvalidDataException($"Unresolved asset import '{id}' required by '{item.Name}'.");
             }
         }
     }

@@ -55,7 +55,7 @@ public sealed partial class ResourceManager
         scheduler.SetLevel(level);
         registrations = null;
         foreach (var preload in preloads) preload.OriginStack = null;
-        foreach (var entry in entries.Values)
+        foreach (var entry in AllEntries)
         {
             entry.Statistics = level == ResourceDiagnosticsLevel.Off || entry.Asset == null && !entry.Loading
                 ? null : new ResourceLoadStatistics(level);

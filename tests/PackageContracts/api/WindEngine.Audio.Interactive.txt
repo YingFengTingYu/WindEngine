@@ -1,0 +1,164 @@
+# WindEngine.Audio.Interactive
+
+# WindEngine.Audio.Interactive.dll [lib/net10.0, lib/net8.0, lib/netstandard2.1]
+WindEngine.Audio.Interactive.AudioBank :: System.Int32 get_EventCount()
+WindEngine.Audio.Interactive.AudioBank :: System.Int32 get_NodeCount()
+WindEngine.Audio.Interactive.AudioBank :: property System.Int32 EventCount
+WindEngine.Audio.Interactive.AudioBank :: property System.Int32 NodeCount
+WindEngine.Audio.Interactive.AudioBank sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Interactive.AudioBankLoader :: System.Void .ctor()
+WindEngine.Audio.Interactive.AudioBankLoader :: property System.Int32 FormatVersion
+WindEngine.Audio.Interactive.AudioBankLoader :: property System.String Type
+WindEngine.Audio.Interactive.AudioBankLoader :: virtual newslot final System.Int32 get_FormatVersion()
+WindEngine.Audio.Interactive.AudioBankLoader :: virtual newslot final System.String get_Type()
+WindEngine.Audio.Interactive.AudioBankLoader :: virtual newslot final WindEngine.Audio.Interactive.AudioBank Load(WindEngine.Resources.ResourceLoadContext context, WindEngine.Resources.ResourcePayload payload)
+WindEngine.Audio.Interactive.AudioBankLoader sealed class : System.Object, WindEngine.Resources.IResourceLoader`1<WindEngine.Audio.Interactive.AudioBank> [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean ContainsEvent(System.String name)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean Play(System.String eventName)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean Play(System.String eventName, System.UInt64 gameObjectId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean Play(System.UInt32 eventId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean Play(System.UInt32 eventId, System.UInt64 gameObjectId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean PlayMusic(System.String name, optional System.Boolean loop = True)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean PlayMusicVoice(System.String eventName)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean PlayMusicWithEntryCallback(System.String eventName, System.UInt64 gameObjectId, System.Action callback)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean RegisterGameObject(System.UInt64 gameObjectId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean ResetParameter(System.String name, optional System.TimeSpan transition = null)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean SetGameParameter(System.UInt32 parameterId, System.Single value)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean SetGameParameter(System.UInt32 parameterId, System.Single value, System.UInt64 gameObjectId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean SetParameter(System.String name, System.Single value, optional System.TimeSpan transition = null)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean Trigger(System.String name, optional System.UInt64 gameObjectId = 0)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Boolean UnregisterGameObject(System.UInt64 gameObjectId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.IDisposable PushSnapshot(System.String name)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Int32 get_EventLimit()
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Single get_MusicVolume()
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Single get_SoundVolume()
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void SetBusVolume(System.String bus, System.Double decibels, optional System.TimeSpan transition = null)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void SetMusicPaused(System.Boolean paused)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void SetState(System.String group, System.String value)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void SetState(System.UInt32 groupId, System.UInt32 valueId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void SetSwitch(System.String group, System.String value, optional System.UInt64 gameObjectId = 0)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void SetSwitch(System.UInt32 groupId, System.UInt32 valueId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void SetSwitch(System.UInt32 groupId, System.UInt32 valueId, System.UInt64 gameObjectId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void StopAll()
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void StopMusic()
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void StopMusic(System.TimeSpan fade)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void StopObjectMusic(System.UInt64 gameObjectId)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void Update(System.TimeSpan elapsed)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void add_Notification(System.Action`1<WindEngine.Audio.Interactive.AudioNotification> value) [NullableContext:0100020000]
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void remove_Notification(System.Action`1<WindEngine.Audio.Interactive.AudioNotification> value) [NullableContext:0100020000]
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void set_EventLimit(System.Int32 value)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void set_MusicVolume(System.Single value)
+WindEngine.Audio.Interactive.AudioEventPlayer :: System.Void set_SoundVolume(System.Single value)
+WindEngine.Audio.Interactive.AudioEventPlayer :: WindEngine.Audio.Interactive.AudioEventPlayer/MusicOverride BeginMusicOverride()
+WindEngine.Audio.Interactive.AudioEventPlayer :: WindEngine.Audio.Interactive.AudioObject CreateObject(optional System.Nullable`1<System.UInt64> objectId = null)
+WindEngine.Audio.Interactive.AudioEventPlayer :: WindEngine.Audio.Interactive.AudioPlayback Post(System.UInt32 eventId, optional System.UInt64 gameObjectId = 0) [NullableContext:0100020000]
+WindEngine.Audio.Interactive.AudioEventPlayer :: WindEngine.Audio.Interactive.AudioPlayback [Nullable:0100020000] Post(System.String name, optional System.UInt64 gameObjectId = 0)
+WindEngine.Audio.Interactive.AudioEventPlayer :: WindEngine.Audio.Interactive.AudioStatistics get_Statistics()
+WindEngine.Audio.Interactive.AudioEventPlayer :: WindEngine.Audio.Playback.MusicTrack get_CurrentTrack() [NullableContext:0100020000]
+WindEngine.Audio.Interactive.AudioEventPlayer :: event System.Action`1<WindEngine.Audio.Interactive.AudioNotification> Notification [Nullable:0100020000]
+WindEngine.Audio.Interactive.AudioEventPlayer :: property System.Int32 EventLimit
+WindEngine.Audio.Interactive.AudioEventPlayer :: property System.Single MusicVolume
+WindEngine.Audio.Interactive.AudioEventPlayer :: property System.Single SoundVolume
+WindEngine.Audio.Interactive.AudioEventPlayer :: property WindEngine.Audio.Interactive.AudioStatistics Statistics
+WindEngine.Audio.Interactive.AudioEventPlayer :: property WindEngine.Audio.Playback.MusicTrack CurrentTrack [Nullable:0100020000]
+WindEngine.Audio.Interactive.AudioEventPlayer :: static System.UInt32 EventId(System.String name)
+WindEngine.Audio.Interactive.AudioEventPlayer :: static WindEngine.Audio.Interactive.AudioEventPlayer Load(WindEngine.Resources.ResourceManager resources, System.Func`2<System.String,System.IO.Stream> open, optional System.String manifestPath = "audio/events.json", optional System.Nullable`1<System.Int32> randomSeed = null, optional WindEngine.Audio.Devices.IAudioDevice musicDevice = null [Nullable:0100020000], optional System.String mediaDirectory = null [Nullable:0100020000])
+WindEngine.Audio.Interactive.AudioEventPlayer :: static const System.UInt64 BasicGameObjectId = 0
+WindEngine.Audio.Interactive.AudioEventPlayer :: virtual newslot final System.Void Dispose()
+WindEngine.Audio.Interactive.AudioEventPlayer sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Interactive.AudioEventPlayer/MusicOverride :: System.Boolean Play(System.String eventName)
+WindEngine.Audio.Interactive.AudioEventPlayer/MusicOverride :: virtual newslot final System.Void Dispose()
+WindEngine.Audio.Interactive.AudioEventPlayer/MusicOverride sealed class : System.IDisposable, System.Object [Nullable:0100000000]
+WindEngine.Audio.Interactive.AudioNotification :: System.Int64 get_Frame()
+WindEngine.Audio.Interactive.AudioNotification :: System.Int64 get_PlayingId()
+WindEngine.Audio.Interactive.AudioNotification :: System.UInt32 get_EventId()
+WindEngine.Audio.Interactive.AudioNotification :: System.UInt32 get_Marker()
+WindEngine.Audio.Interactive.AudioNotification :: System.UInt64 get_ObjectId()
+WindEngine.Audio.Interactive.AudioNotification :: System.Void .ctor(System.Int64 PlayingId, System.UInt32 EventId, System.UInt64 ObjectId, WindEngine.Audio.Interactive.AudioNotificationKind Kind, optional System.Int64 Frame = 0, optional System.UInt32 Marker = 0)
+WindEngine.Audio.Interactive.AudioNotification :: System.Void Deconstruct(out System.Int64& PlayingId, out System.UInt32& EventId, out System.UInt64& ObjectId, out WindEngine.Audio.Interactive.AudioNotificationKind& Kind, out System.Int64& Frame, out System.UInt32& Marker)
+WindEngine.Audio.Interactive.AudioNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EventId(System.UInt32 value)
+WindEngine.Audio.Interactive.AudioNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Frame(System.Int64 value)
+WindEngine.Audio.Interactive.AudioNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Kind(WindEngine.Audio.Interactive.AudioNotificationKind value)
+WindEngine.Audio.Interactive.AudioNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Marker(System.UInt32 value)
+WindEngine.Audio.Interactive.AudioNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ObjectId(System.UInt64 value)
+WindEngine.Audio.Interactive.AudioNotification :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PlayingId(System.Int64 value)
+WindEngine.Audio.Interactive.AudioNotification :: WindEngine.Audio.Interactive.AudioNotificationKind get_Kind()
+WindEngine.Audio.Interactive.AudioNotification :: property System.Int64 Frame
+WindEngine.Audio.Interactive.AudioNotification :: property System.Int64 PlayingId
+WindEngine.Audio.Interactive.AudioNotification :: property System.UInt32 EventId
+WindEngine.Audio.Interactive.AudioNotification :: property System.UInt32 Marker
+WindEngine.Audio.Interactive.AudioNotification :: property System.UInt64 ObjectId
+WindEngine.Audio.Interactive.AudioNotification :: property WindEngine.Audio.Interactive.AudioNotificationKind Kind
+WindEngine.Audio.Interactive.AudioNotification :: static System.Boolean op_Equality(WindEngine.Audio.Interactive.AudioNotification left, WindEngine.Audio.Interactive.AudioNotification right)
+WindEngine.Audio.Interactive.AudioNotification :: static System.Boolean op_Inequality(WindEngine.Audio.Interactive.AudioNotification left, WindEngine.Audio.Interactive.AudioNotification right)
+WindEngine.Audio.Interactive.AudioNotification :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Audio.Interactive.AudioNotification :: virtual System.Int32 GetHashCode()
+WindEngine.Audio.Interactive.AudioNotification :: virtual System.String ToString()
+WindEngine.Audio.Interactive.AudioNotification :: virtual newslot final System.Boolean Equals(WindEngine.Audio.Interactive.AudioNotification other)
+WindEngine.Audio.Interactive.AudioNotification sealed struct : System.IEquatable`1<WindEngine.Audio.Interactive.AudioNotification>, System.ValueType [IsReadOnly]
+WindEngine.Audio.Interactive.AudioNotificationKind :: System.Int32 value__
+WindEngine.Audio.Interactive.AudioNotificationKind :: static const WindEngine.Audio.Interactive.AudioNotificationKind Bar = 7
+WindEngine.Audio.Interactive.AudioNotificationKind :: static const WindEngine.Audio.Interactive.AudioNotificationKind Beat = 6
+WindEngine.Audio.Interactive.AudioNotificationKind :: static const WindEngine.Audio.Interactive.AudioNotificationKind Completed = 1
+WindEngine.Audio.Interactive.AudioNotificationKind :: static const WindEngine.Audio.Interactive.AudioNotificationKind Entry = 4
+WindEngine.Audio.Interactive.AudioNotificationKind :: static const WindEngine.Audio.Interactive.AudioNotificationKind Marker = 5
+WindEngine.Audio.Interactive.AudioNotificationKind :: static const WindEngine.Audio.Interactive.AudioNotificationKind Started = 0
+WindEngine.Audio.Interactive.AudioNotificationKind :: static const WindEngine.Audio.Interactive.AudioNotificationKind Stolen = 3
+WindEngine.Audio.Interactive.AudioNotificationKind :: static const WindEngine.Audio.Interactive.AudioNotificationKind Stopped = 2
+WindEngine.Audio.Interactive.AudioNotificationKind sealed enum : System.Enum
+WindEngine.Audio.Interactive.AudioObject :: System.Boolean ResetParameter(System.String name, optional System.TimeSpan transition = null)
+WindEngine.Audio.Interactive.AudioObject :: System.Boolean SetParameter(System.String name, System.Single value, optional System.TimeSpan transition = null)
+WindEngine.Audio.Interactive.AudioObject :: System.Boolean Trigger(System.String name)
+WindEngine.Audio.Interactive.AudioObject :: System.UInt64 get_Id()
+WindEngine.Audio.Interactive.AudioObject :: System.Void ClearSpatial()
+WindEngine.Audio.Interactive.AudioObject :: System.Void SetSpatial(in WindEngine.Audio.Playback.AudioListener& listener [IsReadOnly], in WindEngine.Audio.Playback.AudioEmitter& emitter [IsReadOnly], optional System.Nullable`1<System.Single> maxDistance = null)
+WindEngine.Audio.Interactive.AudioObject :: System.Void SetSwitch(System.String group, System.String value)
+WindEngine.Audio.Interactive.AudioObject :: WindEngine.Audio.Interactive.AudioPlayback [Nullable:0100020000] Post(System.String name)
+WindEngine.Audio.Interactive.AudioObject :: property System.UInt64 Id
+WindEngine.Audio.Interactive.AudioObject :: virtual newslot final System.Void Dispose()
+WindEngine.Audio.Interactive.AudioObject sealed class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Audio.Interactive.AudioPlayback :: System.Boolean get_IsActive()
+WindEngine.Audio.Interactive.AudioPlayback :: System.Boolean get_IsPaused()
+WindEngine.Audio.Interactive.AudioPlayback :: System.Int64 get_Id()
+WindEngine.Audio.Interactive.AudioPlayback :: System.Void Pause()
+WindEngine.Audio.Interactive.AudioPlayback :: System.Void Resume()
+WindEngine.Audio.Interactive.AudioPlayback :: System.Void SetVolume(System.Single value)
+WindEngine.Audio.Interactive.AudioPlayback :: System.Void Stop(optional System.TimeSpan fade = null)
+WindEngine.Audio.Interactive.AudioPlayback :: property System.Boolean IsActive
+WindEngine.Audio.Interactive.AudioPlayback :: property System.Boolean IsPaused
+WindEngine.Audio.Interactive.AudioPlayback :: property System.Int64 Id
+WindEngine.Audio.Interactive.AudioPlayback :: virtual newslot final System.Void Dispose()
+WindEngine.Audio.Interactive.AudioPlayback sealed class : System.IDisposable, System.Object
+WindEngine.Audio.Interactive.AudioStatistics :: System.Int32 get_ActiveEvents()
+WindEngine.Audio.Interactive.AudioStatistics :: System.Int32 get_MusicPrograms()
+WindEngine.Audio.Interactive.AudioStatistics :: System.Int32 get_Objects()
+WindEngine.Audio.Interactive.AudioStatistics :: System.Int32 get_ScheduledActions()
+WindEngine.Audio.Interactive.AudioStatistics :: System.Int32 get_SoundGraphs()
+WindEngine.Audio.Interactive.AudioStatistics :: System.Int64 get_Rejected()
+WindEngine.Audio.Interactive.AudioStatistics :: System.Int64 get_Stolen()
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void .ctor(System.Int32 Objects, System.Int32 ActiveEvents, System.Int32 ScheduledActions, System.Int32 SoundGraphs, System.Int32 MusicPrograms, System.Int64 Rejected, System.Int64 Stolen)
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void Deconstruct(out System.Int32& Objects, out System.Int32& ActiveEvents, out System.Int32& ScheduledActions, out System.Int32& SoundGraphs, out System.Int32& MusicPrograms, out System.Int64& Rejected, out System.Int64& Stolen)
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ActiveEvents(System.Int32 value)
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MusicPrograms(System.Int32 value)
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Objects(System.Int32 value)
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rejected(System.Int64 value)
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ScheduledActions(System.Int32 value)
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SoundGraphs(System.Int32 value)
+WindEngine.Audio.Interactive.AudioStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Stolen(System.Int64 value)
+WindEngine.Audio.Interactive.AudioStatistics :: property System.Int32 ActiveEvents
+WindEngine.Audio.Interactive.AudioStatistics :: property System.Int32 MusicPrograms
+WindEngine.Audio.Interactive.AudioStatistics :: property System.Int32 Objects
+WindEngine.Audio.Interactive.AudioStatistics :: property System.Int32 ScheduledActions
+WindEngine.Audio.Interactive.AudioStatistics :: property System.Int32 SoundGraphs
+WindEngine.Audio.Interactive.AudioStatistics :: property System.Int64 Rejected
+WindEngine.Audio.Interactive.AudioStatistics :: property System.Int64 Stolen
+WindEngine.Audio.Interactive.AudioStatistics :: static System.Boolean op_Equality(WindEngine.Audio.Interactive.AudioStatistics left, WindEngine.Audio.Interactive.AudioStatistics right)
+WindEngine.Audio.Interactive.AudioStatistics :: static System.Boolean op_Inequality(WindEngine.Audio.Interactive.AudioStatistics left, WindEngine.Audio.Interactive.AudioStatistics right)
+WindEngine.Audio.Interactive.AudioStatistics :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Audio.Interactive.AudioStatistics :: virtual System.Int32 GetHashCode()
+WindEngine.Audio.Interactive.AudioStatistics :: virtual System.String ToString()
+WindEngine.Audio.Interactive.AudioStatistics :: virtual newslot final System.Boolean Equals(WindEngine.Audio.Interactive.AudioStatistics other)
+WindEngine.Audio.Interactive.AudioStatistics sealed struct : System.IEquatable`1<WindEngine.Audio.Interactive.AudioStatistics>, System.ValueType [IsReadOnly]
+WindEngine.Audio.Interactive.InteractiveAudioExtensions :: static System.Threading.Tasks.Task`1<WindEngine.Audio.Interactive.AudioEventPlayer> LoadBankAsync(WindEngine.Audio.AudioService service, WindEngine.Resources.ResourceRef`1<WindEngine.Audio.Interactive.AudioBank> bank, optional WindEngine.Resources.Loading.ResourceLoadPriority priority = 0, optional System.Threading.CancellationToken cancellation = null, optional System.Nullable`1<System.Int32> randomSeed = null) [Extension]
+WindEngine.Audio.Interactive.InteractiveAudioExtensions :: static WindEngine.Audio.Interactive.AudioEventPlayer LoadBank(WindEngine.Audio.AudioService service, WindEngine.Resources.ResourceRef`1<WindEngine.Audio.Interactive.AudioBank> bank, optional System.Nullable`1<System.Int32> randomSeed = null) [Extension]
+WindEngine.Audio.Interactive.InteractiveAudioExtensions abstract sealed class : System.Object [Extension] [Nullable:0100000000] [NullableContext:0100010000]

@@ -1,6 +1,8 @@
 WindEngine
 WindEngine.Animation.Spine
 WindEngine.Animation.Spine.Build
+WindEngine.Audio.Interactive
+WindEngine.Audio.Interactive.Build
 WindEngine.Audio.Tracker
 WindEngine.Build
 WindEngine.Build.Abstractions

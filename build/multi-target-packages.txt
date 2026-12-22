@@ -2,6 +2,7 @@ WindEngine
 WindEngine.Graphics.OpenGL
 WindEngine.Graphics.Vulkan
 WindEngine.Animation.Spine
+WindEngine.Audio.Interactive
 WindEngine.Audio.Tracker
 WindEngine.Particles.Cocos
 WindEngine.Models

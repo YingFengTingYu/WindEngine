@@ -9,7 +9,8 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 - 基础绘制、矩阵贴图与文字、离屏目标、RenderEffect，以及各图形 API 后端；旧 FilterEffect 和内置 Spine 专用绘制已删除。
 - 独立 SHA-256 bundle、类型化资源目录、依赖租约、分页图集和大图、音乐、Localization、生成的实例资源访问类。
 - 引擎内置 Noto Sans CJK Regular TTC、Noto Color Emoji 和两份 Unifont 回退字体，地区字形共用 TTC。
-- `animation/` 中的 `WindEngine.Animation.Spine` 动画包提供 two-color tint，并使用包内的 RenderEffect。`audio/` 中的可选 [WindEngine.Audio.Tracker](src/audio/WindEngine.Audio.Tracker/README.md) 包支持 MO3、XM、IT、MOD、S3M 和 MTM 音乐。
+- `animation/` 中的 `WindEngine.Animation.Spine` 动画包提供 two-color tint，并使用包内的 RenderEffect。
+- `audio/` 中的 [WindEngine.Audio.Interactive](src/audio/WindEngine.Audio.Interactive/README.md) 提供事件音效、参数曲线、总线混音和同步音乐。[WindEngine.Audio.Tracker](src/audio/WindEngine.Audio.Tracker/README.md) 支持 MO3、XM、IT、MOD、S3M 和 MTM 音乐。两个包可以单独或一起使用。
 - `particles/` 中的可选模块 `WindEngine.Particles.Cocos`：Cocos 3.6 粒子模拟、plist 构建插件和混合模式示例，见[接入说明](docs/Cocos粒子.md)。
 - CoreCLR 打包器、动态构建插件和 MSBuild 增量构建。Windows、Linux、FreeBSD、OpenBSD、NetBSD 和 Haiku 桌面定向发布默认生成 `Game.content`，开发运行保留散包。`windpack stage <资源目录> <安装目录> startup` 仅复制启动内容和依赖，`full` 复制全量。原生端可用 `AssetDelivery.OpenAsync` 选择离线、按需下载或检查目录更新，预取完成后通过 `ResourceManager.MountAssetCatalog` 挂载该快照。有跨包引用时，先打开被引用的包，再通过 `importedPackages` 传入快照。启动和场景预取会同时准备所引用的资源及其依赖。[资源构建与发布开关](docs/资源构建.md)
 

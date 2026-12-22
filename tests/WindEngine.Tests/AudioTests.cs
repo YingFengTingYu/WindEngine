@@ -18,7 +18,7 @@ internal static class AudioTests
         throw new InvalidOperationException("Expected " + typeof(T).Name);
     }
 
-    private static byte[] Wave(int frames)
+    internal static byte[] Wave(int frames)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);

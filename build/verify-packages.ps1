@@ -131,6 +131,8 @@ $project = @"
     <PackageReference Include="WindEngine.Particles.Cocos.Build" Version="$Version"
                       PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
     <WindResource Include="assets/pack.json" LogicalName="demo.catalog" />
+    <PackageReference Include="WindEngine.Audio.Interactive" Version="$Version" />
+    <PackageReference Include="WindEngine.Audio.Interactive.Build" Version="$Version" PrivateAssets="all" />
     <PackageReference Include="WindEngine.Audio.Tracker" Version="$Version" />
     <PackageReference Include="WindEngine.Testing" Version="$Version" />
   </ItemGroup>
@@ -145,6 +147,7 @@ $project = @"
 </Project>
 "@
 Set-Content (Join-Path $consumer 'Consumer.csproj') $project -Encoding utf8NoBOM
+Set-Content (Join-Path $inputs 'bank.json') '{"events":{"UI.Click":{"play":{"sound":"Click"}}},"tracks":{"Menu":"Theme"}}' -Encoding utf8NoBOM
 Set-Content (Join-Path $inputs 'character.json') '{"skeleton":"Skeleton","atlas":"Atlas","images":{"page.png":"Page"}}' -Encoding utf8NoBOM
 Set-Content (Join-Path $inputs 'skeleton.json') '{"bones":[{"name":"root"}],"animations":{"idle":{}}}' -Encoding utf8NoBOM
 Set-Content (Join-Path $inputs 'turn.json') '{"skeleton":"Binary","format":"binary","atlas":"Atlas","images":{"page.png":"Page"}}' -Encoding utf8NoBOM
@@ -189,6 +192,7 @@ $manifest = @'
         {"id":"Binary","group":"GLOBAL","type":"wind.binary","source":"turn.skel"},
         {"id":"Atlas","group":"GLOBAL","type":"wind.binary","source":"character.atlas"},
         {"id":"Click","group":"GLOBAL","type":"wind.sound","source":"ms-adpcm-sine.wav"},
+        {"id":"SoundBank","group":"GLOBAL","type":"wind.audioBank","source":"bank.json"},
         {"id":"Theme","group":"GLOBAL","type":"wind.music","source":"basic.xm"},
         {"id":"Spark","group":"GLOBAL","type":"wind.cocos-particle","source":"spark.plist","properties":{"texture":"Page"}},
         {"id":"Page","group":"GLOBAL","type":"wind.image","source":"page.png"}
@@ -209,6 +213,7 @@ using WindEngine.Audio.Devices;
 using WindEngine.Audio.Decoding;
 using WindEngine.Audio.Playback;
 using WindEngine.Audio.Tracker;
+using WindEngine.Audio.Interactive;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Resources;
@@ -245,6 +250,7 @@ var decoders = MusicDecoderRegistry.CreateDefault();
 TrackerMusicDecoder.RegisterAll(decoders);
 using var audio = new AudioService(device, decoders);
 resources.Register(new SoundResourceLoader(audio));
+resources.Register(new AudioBankLoader());
 resources.Register(new MusicResourceLoader(audio));
 resources.Register(new BinaryResourceLoader());
 resources.Register(new ImageResourceLoader(render));
@@ -254,6 +260,12 @@ CocosParticleModule.Register(resources);
 using var shader = new SpineResources(resources).TwoColor.Load();
 resources.MountAssetCatalog("demo", "demo.catalog");
 Demo.@namespace.@event generated = new(resources);
+using (var events = audio.LoadBank(generated.SoundBank))
+{
+    if (events.Post("UI.Click") == null) throw new InvalidOperationException("Missing compiled interactive sound.");
+    if (!events.PlayMusic("Menu") || events.CurrentTrack?.TrackerPosition == null)
+        throw new InvalidOperationException("Missing interactive tracker track.");
+}
 using (ResourceLease<ParticleAsset> spark = generated.Spark.Load())
 using (ResourceLease<Image> page = generated.Page.Load())
 {
@@ -366,4 +378,4 @@ foreach ($library in $assets.libraries.PSObject.Properties) {
         throw "Unexpected source dependency: $($library.Name)"
     }
 }
-Write-Output 'PASS: NuGet-only consumer, application metadata and icon, application lifecycle, dynamic Spine and Cocos plugins, JSON and binary animations, particle texture and emission, generated sound and tracker API, catalog and bundle loader.'
+Write-Output 'PASS: NuGet-only consumer, application metadata and icon, application lifecycle, dynamic Spine and Cocos plugins, JSON and binary animations, particle texture and emission, interactive audio bank, generated sound and tracker API, catalog and bundle loader.'

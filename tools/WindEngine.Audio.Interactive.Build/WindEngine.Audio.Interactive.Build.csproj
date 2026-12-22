@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <Description>Build plugin for compiling interactive sound banks and validating event graphs.</Description>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <PublishAot>false</PublishAot>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackAudioBankCompiler</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/WindEngine.Build.Abstractions/WindEngine.Build.Abstractions.csproj" />
+        <ProjectReference Include="../../src/audio/WindEngine.Audio.Interactive/WindEngine.Audio.Interactive.csproj" />
+        <None Update="buildTransitive/*.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+    <Target Name="PackAudioBankCompiler">
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="$(TargetPath);$(TargetDir)WindEngine.Audio.Interactive.dll" PackagePath="tools/net10.0/" />
+        </ItemGroup>
+    </Target>
+</Project>

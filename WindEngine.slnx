@@ -55,6 +55,7 @@
         <Project Path="src/video/WindEngine.Video.Managed/WindEngine.Video.Managed.csproj" />
     </Folder>
     <Folder Name="/Audio/">
+        <Project Path="src/audio/WindEngine.Audio.Interactive/WindEngine.Audio.Interactive.csproj" />
         <Project Path="src/audio/WindEngine.Audio.Tracker/WindEngine.Audio.Tracker.csproj" />
     </Folder>
     <Folder Name="/Particles/">
@@ -68,6 +69,7 @@
     </Folder>
     <Folder Name="/Tools/">
         <Project Path="tools/WindEngine.Build/WindEngine.Build.csproj" />
+        <Project Path="tools/WindEngine.Audio.Interactive.Build/WindEngine.Audio.Interactive.Build.csproj" />
         <Project Path="tools/WindEngine.Particles.Cocos.Build/WindEngine.Particles.Cocos.Build.csproj" />
         <Project Path="tools/WindEngine.Mod.Build/WindEngine.Mod.Build.csproj" />
         <Project Path="tools/WindEngine.Models.Build/WindEngine.Models.Build.csproj" />

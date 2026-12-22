@@ -30,6 +30,25 @@ void RunRuntimeChecks()
     Run("Frame history, resource diffs, overlay and export", PlaybackDiagnosticsTests.Diagnostics);
     Run("Download plan, pause, interrupted Range resume and retry", () => DownloadPlanTests.Run().GetAwaiter().GetResult());
 }
+void RunInteractiveChecks()
+{
+    Run("Interactive bank compilation, dependencies and validation", AudioBankTests.Validation);
+    Run("Interactive async load, cancellation and owner shutdown", AudioBankTests.AsyncLoad);
+    Run("Interactive sample clock and deferred music notifications", AudioBankTests.MusicClock);
+    Run("Interactive bank independent tracker playheads", AudioBankTests.Tracker);
+    Run("Interactive events, spatial mixing, snapshots and resource lifetime", AudioBankTests.Playback);
+    Run("Voice priority and instance reclamation", AudioBankTests.Voices);
+    Run("Audio object parameter isolation and automation", AudioParameterScopeChecks.Run);
+    Run("Music envelopes, trims and filtering", MusicAutomationChecks.Run);
+    Run("Music entry points, transitions, cancellation and pause", MusicEntryChecks.Run);
+    Run("Synchronized stingers and lookahead", MusicStingerChecks.Run);
+    Run("Object and global music triggers", MusicTriggerScopeChecks.Run);
+}
+if (args is ["--interactive"])
+{
+    RunInteractiveChecks();
+    return;
+}
 if (args is ["--runtime"])
 {
     RunRuntimeChecks();
@@ -519,6 +538,7 @@ Run("Embedded fonts and application lifetime", ApplicationLifetime);
 RunAudioChecks();
 void RunAudioChecks()
 {
+    RunInteractiveChecks();
     Run("One device submission per audio update", AudioSubmission);
     Run("Shared sound slots, stale handles and normalized gain", AudioTests.Effects);
     Run("Layered seek, pause ownership, gain and fade boundaries", AudioTests.Transport);

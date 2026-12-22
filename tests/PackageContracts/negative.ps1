@@ -49,6 +49,20 @@ foreach ($change in '[lib/net10.0]', '.ctor(System.String key)', 'Open(optional 
 dotnet run --project $tool -c Release --no-build -- verify "$probe/FIRST" "$probe/baseline"
 if ($LASTEXITCODE) { throw 'Unchanged API probe was rejected.' }
 
+# A package can have an unchanged public API and still accidentally include game assets.
+$audioId = 'WindEngine.Audio.Interactive.Build'
+$audioDir = New-Item -ItemType Directory -Path "$probe/audio"
+$zip = [IO.Compression.ZipFile]::Open("$audioDir/$audioId.1.0.0.nupkg", [IO.Compression.ZipArchiveMode]::Create)
+try {
+    $writer = [IO.StreamWriter]::new($zip.CreateEntry("$audioId.nuspec").Open())
+    try { $writer.Write("<package><metadata><id>$audioId</id></metadata></package>") } finally { $writer.Dispose() }
+    $null = $zip.CreateEntry('tools/net10.0/media/test.wav')
+} finally { $zip.Dispose() }
+$diagnostics = dotnet run --project $tool -c Release --no-build -- verify "$audioDir" "$probe/baseline" --subset 2>&1 | Out-String
+if (!$LASTEXITCODE -or !$diagnostics.Contains("Unexpected audio package file in ${audioId}: tools/net10.0/media/test.wav")) {
+    throw "Expected the audio package to reject a media file. $diagnostics"
+}
+
 # Different TFMs and unrelated packages can resolve independent versions.
 $assets = Join-Path $probe 'project.assets.json'
 $verify = "$repo/build/verify-resolved-packages.ps1"

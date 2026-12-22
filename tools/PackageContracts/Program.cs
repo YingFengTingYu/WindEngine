@@ -30,6 +30,8 @@ foreach (string file in Directory.EnumerateFiles(feed, "WindEngine.*.nupkg").Ord
     string id = metadata.Elements().Single(e => e.Name.LocalName == "id").Value;
     if (!Regex.IsMatch(id, @"^WindEngine(?:\.[A-Za-z0-9_-]+)*$") || !packages.Add(id))
         throw new InvalidDataException($"Invalid or repeated package {id}.");
+    if (id is "WindEngine.Audio.Interactive" or "WindEngine.Audio.Interactive.Build")
+        AudioPackageContract.Verify(id, metadata, zip);
     string filename = id + ".txt";
     string path = Path.Combine(baseline, filename);
     var lines = new List<string> { "# " + id };

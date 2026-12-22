@@ -208,12 +208,11 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
     const catalogs = new Map(), addresses = new Map(), files = new Map(), pins = [];
     let disposed = false, running = 0;
     const waiting = [];
-    async function readBundle(response, file) {
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (bytes.length !== file.length) throw new Error('Incomplete bundle ' + file.hash);
-        return bytes;
+    async function matchesBundle(bytes, file) {
+        return bytes.length === file.length &&
+            hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))) === file.hash;
     }
-    async function download(file, url, cacheKey, signal) {
+    async function download(file, url, cacheKey, signal, repair) {
         const part = new URL(cacheKey.href + '.part');
         const saved = await cache?.match(part).catch(() => null);
         let prefix = saved ? new Uint8Array(await saved.arrayBuffer()) : null;
@@ -222,6 +221,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
             signal.throwIfAborted();
             const start = prefix?.length ?? 0;
             const options = start ? {signal, headers:{Range:'bytes=' + start + '-'}} : {signal};
+            if (repair) options.cache = 'reload';
             const response = await fetchFile(url, options);
             if (start && (response.status === 416 || (response.status === 206 &&
                 response.headers.get('Content-Range') !== 'bytes ' + start + '-' + (file.length - 1) + '/' + file.length))) {
@@ -266,9 +266,8 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
             const bytes = new Uint8Array(file.length);
             let offset = 0;
             for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
             if (saved) await cache.delete(part).catch(() => {});
-            if (Array.from(digest, n => n.toString(16).padStart(2, '0')).join('') === file.hash) return bytes;
+            if (await matchesBundle(bytes, file)) return bytes;
             if (!prefix) throw new Error('Bundle checksum failed: ' + file.hash);
             prefix = null;
         }
@@ -282,10 +281,11 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
             const cacheKey = new URL('/.wind-assets/' + file.hash + '.bundle', listUrl);
             const cached = await cache?.match(cacheKey).catch(() => null);
             if (cached) {
-                try { return await readBundle(cached, file); }
-                catch { await cache.delete(cacheKey).catch(() => false); }
+                const data = await cached.arrayBuffer().catch(() => null);
+                if (data && await matchesBundle(new Uint8Array(data), file)) return new Uint8Array(data);
+                await cache.delete(cacheKey).catch(() => false);
             }
-            const bytes = await download(file, url, cacheKey, signal);
+            const bytes = await download(file, url, cacheKey, signal, !!cached);
             if (cache) await cache.put(cacheKey, new Response(bytes)).catch(() => {});
             return bytes;
         } finally {

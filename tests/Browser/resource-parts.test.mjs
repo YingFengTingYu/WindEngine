@@ -180,14 +180,14 @@ test('Range fallback discards a refused, ignored, mismatched or damaged prefix',
     });
 });
 
-test('a verified browser cache entry is reused and a truncated one is downloaded again', async t => {
+test('browser cache rechecks content, repairs damaged bundles and refuses corrupt offline bytes', async () => {
     const bytes = Buffer.from('test bundle payload');
     const hash = createHash('sha256').update(bytes).digest('hex');
-    const digest = t.mock.method(crypto.subtle, 'digest');
     const catalog = {version:1, package:'sample', startup:['boot'], resources:[],
         bundles:[{name:'boot', hash, length:bytes.length, dependencies:[]}]};
     const list = new URL('https://test.invalid/catalogs.list');
     const entries = new Map();
+    const key = new URL('/.wind-assets/' + hash + '.bundle', list).href;
     let downloads = 0, offline = false, broken = false;
     const cache = {open:async () => ({
         match:async key => entries.get(key.href)?.clone(),
@@ -195,29 +195,44 @@ test('a verified browser cache entry is reused and a truncated one is downloaded
         delete:async key => entries.delete(key.href)
     })};
     async function open() {
-        const store = await openBrowserAssets(list, async url => {
+        const store = await openBrowserAssets(list, async (url, options) => {
             if (offline) throw new Error('offline');
             if (url.href === list.href) return new Response(listBytesOf('sample.catalog'));
             if (url.pathname.endsWith('.catalog')) return broken ? new Response('{') : new Response(catalogBytes(catalog));
+            if (downloads === 1 || downloads === 2) assert.equal(options.cache, 'reload');
             downloads++;
             return new Response(bytes);
         }, cache);
+        const result = Buffer.alloc(bytes.length);
+        store.read('wind-assets/' + hash + '.bundle', 0, result);
+        assert.deepEqual(result, bytes);
         store.dispose();
     }
     await open();
     await open();
     assert.equal(downloads, 1);
-    assert.equal(digest.mock.callCount(), 1);
     broken = true;
     await open();
     broken = false;
     offline = true;
     await open();
     offline = false;
-    entries.set(new URL('/.wind-assets/' + hash + '.bundle', list).href, new Response(bytes.subarray(1)));
+    entries.set(key, new Response(bytes.subarray(1)));
     await open();
     assert.equal(downloads, 2);
-    assert.equal(digest.mock.callCount(), 2);
+    const damaged = Buffer.from(bytes);
+    damaged[0] ^= 1;
+    entries.set(key, new Response(damaged));
+    await open();
+    assert.equal(downloads, 3);
+    offline = true;
+    await open();
+    entries.set(key, new Response(damaged));
+    await assert.rejects(open(), /offline/);
+    assert.equal(entries.has(key), false);
+    offline = false;
+    await open();
+    assert.equal(downloads, 4);
 });
 
 test('a restored device-specific texture covers its source bundle without a network read', async () => {

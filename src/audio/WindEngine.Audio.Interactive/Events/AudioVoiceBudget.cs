@@ -9,6 +9,31 @@ public sealed class AudioVoiceBudget
     internal static AudioVoiceBudget For(AudioService service) => pools.GetValue(service, static _ => new());
     internal readonly List<PlayingEvent> Active = [];
     private readonly HashSet<AudioEventPlayer> owners = [];
+    private readonly List<IReadOnlyDictionary<uint, int>> policies = [];
+    private readonly Dictionary<uint, int> limits = [];
+    internal IReadOnlyDictionary<uint, int> BusLimits => limits;
+
+    // Each attached player contributes its bank's limits until it releases the bank.
+    // The most restrictive declaration wins for buses shared by several banks.
+    internal void Attach(IReadOnlyDictionary<uint, int> policy)
+    {
+        if (policy.Count == 0) return;
+        policies.Add(policy);
+        MergeLimits(policy);
+    }
+
+    internal void Detach(IReadOnlyDictionary<uint, int> policy)
+    {
+        if (policy.Count == 0 || !policies.Remove(policy)) return;
+        limits.Clear();
+        foreach (var remaining in policies) MergeLimits(remaining);
+    }
+
+    private void MergeLimits(IReadOnlyDictionary<uint, int> policy)
+    {
+        foreach (var (bus, cap) in policy)
+            limits[bus] = Math.Min(limits.GetValueOrDefault(bus, int.MaxValue), cap);
+    }
     internal AudioVoiceBudget() { }
     private int limit = 64;
     public int Limit
@@ -56,7 +81,16 @@ public sealed partial class AudioEventPlayer
     private readonly Dictionary<uint, VoiceCost> eventCosts = [];
     private readonly Dictionary<uint, int> nodeCosts = [];
     private int objectVoiceLimit = int.MaxValue;
-    public AudioVoiceBudget VoiceBudget => voicePool ??= service != null ? AudioVoiceBudget.For(service) : new();
+    public AudioVoiceBudget VoiceBudget
+    {
+        get
+        {
+            if (voicePool != null) return voicePool;
+            voicePool = service != null ? AudioVoiceBudget.For(service) : new();
+            voicePool.Attach(catalog.BusLimits);
+            return voicePool;
+        }
+    }
     public int ObjectVoiceLimit
     {
         get => objectVoiceLimit;
@@ -107,12 +141,12 @@ public sealed partial class AudioEventPlayer
         var cost = item.Cost;
         if (cost.Total > pool.Limit || cost.Total > ObjectVoiceLimit) return false;
         if (replace == null && cost.Total + pool.Reserved <= pool.Limit &&
-            ObjectVoiceLimit == int.MaxValue && catalog.BusLimits.Count == 0)
+            ObjectVoiceLimit == int.MaxValue && pool.BusLimits.Count == 0)
         {
             pool.Add(item);
             return true;
         }
-        if (pool.Reserved + cost.Total > pool.Limit || catalog.BusLimits.Count > 0)
+        if (pool.Reserved + cost.Total > pool.Limit || pool.BusLimits.Count > 0)
             pool.Collect();
         List<PlayingEvent>? victims = null;
         if (replace != null && !replace.Finished) victims = [replace];
@@ -142,7 +176,7 @@ public sealed partial class AudioEventPlayer
 
         if (!Fit(ObjectVoiceLimit, cost.Total, scope: item.Scope)) return false;
         foreach (var (bus, count) in cost.Buses)
-            if (catalog.BusLimits.TryGetValue(bus, out int cap) && !Fit(cap, count, bus)) return false;
+            if (pool.BusLimits.TryGetValue(bus, out int cap) && !Fit(cap, count, bus)) return false;
         if (!Fit(pool.Limit, cost.Total)) return false;
         if (victims != null)
             foreach (var v in victims)

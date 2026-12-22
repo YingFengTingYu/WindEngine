@@ -209,6 +209,13 @@ internal static class AudioBankTests
         resources.Register(new SoundResourceLoader(audio));
         resources.Mount(new TestCatalog("game", [
             new("Tone", "audio", "wind.sound", 1, AudioTests.Wave(128)),
+            new("Bad", "audio", "wind.sound", 1, new byte[40]),
+            Compile("""
+            {"loading":{"Bad":"onDemand"},"events":{
+              "Other":{"bus":"FX.Other","play":{"sound":"Tone"}},
+              "Delayed":{"actions":[{"kind":"play","delayMs":10,"play":{"sound":"Bad"}}]}
+            }}
+            """) with { Id = "Extra" },
             Compile("""
             {"busLimits":{"FX":2},"events":{
               "Pair":{"bus":"FX.Player","priority":10,"play":{"type":"layer","items":[{"sound":"Tone"},{"sound":"Tone"}]}},
@@ -243,6 +250,26 @@ internal static class AudioBankTests
         a.StopAll();
         b.StopAll();
         Check(a.VoiceBudget.Reserved == 0, "Stopped audio retained capacity.");
+        using var other = audio.LoadBank(resources.Get<AudioBank>(new("game","Extra")));
+        a.Dispose();
+        b.ObjectVoiceLimit = 2;
+        var both = b.Post("Pair");
+        Check(both is { IsActive: true } && other.Post("Other") == null, "Another bank bypassed a shared bus limit.");
+        b.Dispose();
+        var x = other.Post("Other");
+        var y = other.Post("Other");
+        var z = other.Post("Other");
+        Check(x.IsActive && y.IsActive && z.IsActive, "An unloaded bank retained its bus limit.");
+        other.StopAll();
+        List<AudioNotification> log = [];
+        other.Notification += log.Add;
+        var delayed = other.Post("Delayed");
+        try { other.Update(TimeSpan.FromMilliseconds(20)); throw new Exception("Invalid delayed media accepted."); }
+        catch (InvalidDataException) { }
+        other.Update(TimeSpan.Zero);
+        Check(!delayed.IsActive && other.VoiceBudget.Reserved == 0 &&
+            log.Any(n => n.PlayingId == delayed.Id && n.Kind == AudioNotificationKind.PreparationFailed),
+            "Delayed load failure lost the notification or leaked a reservation.");
     }
 
     internal static void Tracker()

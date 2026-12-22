@@ -71,6 +71,7 @@ public sealed partial class AudioEventPlayer
             bank.Resources.CheckThread();
             player = new AudioEventPlayer(bank.Resources, null, bank.Catalog, seed) { service = service, bankLease = lease };
             player.ConnectBank(seed);
+            _ = player.VoiceBudget;
             service.AttachPlayer(player, player.TickAttached);
             return player;
         }

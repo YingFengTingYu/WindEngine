@@ -217,7 +217,13 @@ public sealed partial class AudioEventPlayer : IDisposable
             AdvancePlaybackFades();
             AdvanceParameters();
             AdvanceVolumeActions();
-            Execute(post.Action, post.MusicVoice, post.Scope, post.EntryCallback);
+            try { Execute(post.Action, post.MusicVoice, post.Scope, post.EntryCallback); }
+            catch (Exception error) when (post.Action.Playback != null)
+            {
+                var failed = post.Action.Playback;
+                failed.Notify(AudioNotificationKind.PreparationFailed);
+                throw DisposalBatch.Preserve(error, () => Stop(failed, 0));
+            }
         }
         clock = end;
         AdvanceTrack();
@@ -263,6 +269,7 @@ public sealed partial class AudioEventPlayer : IDisposable
         createMusic = null;
         createSoundGraph = null;
         service?.DetachPlayer(this, TickAttached);
+        voicePool?.Detach(catalog.BusLimits);
         if (lifetime != null) cleanup.Run(lifetime.Cancel);
         cleanup.Dispose(lifetime);
         if (package != null) cleanup.Run(() => resources.Unmount(package.Name));
@@ -793,6 +800,7 @@ public sealed partial class AudioEventPlayer : IDisposable
         public bool Play(string eventName)
         {
             var player = owner ?? throw new ObjectDisposedException(nameof(MusicOverride));
+            if (player.draining) return false;
             player.ReleaseFinished();
             return player.PostEvent(player.ResolveEvent(eventName), musicVoice: true, Scope);
         }

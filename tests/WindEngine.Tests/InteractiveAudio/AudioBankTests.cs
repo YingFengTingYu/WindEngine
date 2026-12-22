@@ -175,6 +175,45 @@ internal static class AudioBankTests
         Check(device.Sources.Count == 0, "Leaked audio stream.");
     }
 
+    internal static void Budgets()
+    {
+        using var audio = new AudioService(new TestAudioDevice());
+        using var resources = new ResourceManager();
+        resources.Register(new AudioBankLoader());
+        resources.Register(new SoundResourceLoader(audio));
+        resources.Mount(new TestCatalog("game", [
+            new("Tone", "audio", "wind.sound", 1, AudioTests.Wave(128)),
+            Compile("""
+            {"busLimits":{"FX":2},"events":{
+              "Pair":{"bus":"FX.Player","priority":10,"play":{"type":"layer","items":[{"sound":"Tone"},{"sound":"Tone"}]}},
+              "One":{"bus":"FX.Enemy","play":{"sound":"Tone"}},
+              "UI":{"bus":"UI","priority":20,"play":{"sound":"Tone"}}
+            }}
+            """)
+        ]).Open());
+        var bank = resources.Get<AudioBank>(new("game","Bank"));
+        using var a = audio.LoadBank(bank);
+        using var b = audio.LoadBank(bank);
+        a.VoiceBudget.Limit = 3;
+        var one = a.Post("One");
+        var two = b.Post("One");
+        var pair = a.Post("Pair");
+        Check(!one.IsActive && !two.IsActive && pair.IsActive && b.VoiceBudget.Reserved == 2,
+            "Parent bus did not arbitrate layered child buses across players.");
+        Check(b.Post("One") == null && pair.IsActive, "Lower priority replaced a layered event.");
+        b.ObjectVoiceLimit = 1;
+        using var obj = b.CreateObject();
+        Check(obj.Post("Pair") == null && pair.IsActive, "Impossible admission stole an existing event.");
+        var ui = obj.Post("UI");
+        Check(b.VoiceBudget.Reserved == 3, "Shared graph budget differs across players.");
+        using var ui2 = a.Post("UI");
+        Check(!pair.IsActive && ui.IsActive && ui2.IsActive && a.VoiceBudget.Reserved == 2,
+            "Global priority arbitration failed.");
+        a.StopAll();
+        b.StopAll();
+        Check(a.VoiceBudget.Reserved == 0, "Stopped audio retained capacity.");
+    }
+
     internal static void Tracker()
     {
         var device = new TestAudioDevice();

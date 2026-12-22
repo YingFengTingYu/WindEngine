@@ -102,6 +102,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
         public Dictionary<string, Cue> Events { get; init; } = [];
         public Dictionary<string, float> Parameters { get; init; } = [];
         public Dictionary<string, double> Buses { get; init; } = [];
+        public Dictionary<string, int> BusLimits { get; init; } = [];
         public Dictionary<string, Dictionary<string, double>> Snapshots { get; init; } = [];
         public Dictionary<string, string> Tracks { get; init; } = [];
         public Dictionary<string, string> Loading { get; init; } = [];
@@ -200,6 +201,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
             result.Tracks = sheet.Tracks;
             result.Loading = sheet.Loading;
             foreach (var (name, volume) in sheet.Buses) result.BusVolumesDb.Add(Bus(name), volume);
+            foreach (var (name, count) in sheet.BusLimits) result.BusLimits.Add(Bus(name), count);
             foreach (var (name, value) in sheet.Parameters) result.GameParameters.Add(Id(name), value);
             foreach (var (name, levels) in sheet.Snapshots)
                 result.Snapshots.Add(name, levels.ToDictionary(p => Bus(p.Key), p => p.Value));
@@ -215,7 +217,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
                 {
                     Priority = cue.Priority, MaxInstances = cue.MaxInstances, MaxPerObject = cue.MaxPerObject,
                     Overflow = cue.Overflow, CooldownMs = cue.CooldownMs, Music = cue.Music,
-                    DuckBus = Bus(cue.DuckBus), DuckDb = cue.DuckDb
+                    DuckBus = Bus(cue.DuckBus), DuckDb = cue.DuckDb, Bus = Bus(cue.Bus)
                 });
                 List<AudioEventAction> actions = [];
                 uint bus = Bus(cue.Bus);

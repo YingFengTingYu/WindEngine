@@ -16,8 +16,6 @@ public sealed partial class AudioEventPlayer
         if (gameObjectId == BasicGameObjectId || registeredObjects.ContainsKey(gameObjectId)) return false;
         var scope = CreateScope();
         registeredObjects.Add(gameObjectId, scope);
-        ApplyVolumeActions();
-        PauseGameObjects();
         return true;
     }
 
@@ -51,23 +49,34 @@ public sealed partial class AudioEventPlayer
     private AudioObjectPlayback CreateScope()
     {
         var scope = new AudioObjectPlayback();
-        try
+        scope.EventVolumes = basicObject.EventVolumes with
         {
-            scope.Music = createMusic?.Invoke();
-            if (scope.Music is { } music) music.Volume = appliedMusic;
-            scope.Graph = createSoundGraph?.Invoke();
-            if (scope.Graph is { } graph)
-            {
-                graph.SetMixLevels(appliedSound, appliedMusic);
-                graph.SetParameters(CurrentParameters(scope));
-            }
-            foreach (var binding in catalog.ParameterSwitches)
-                scope.Switches[binding.Group] = binding.SwitchAt((float)ParameterValue(binding.Parameter));
-            return scope;
+            VoiceOffsets = null, MuteGains = null, LowPassOffsets = null, PitchOffsets = null
+        };
+        foreach (var binding in catalog.ParameterSwitches)
+            scope.Switches[binding.Group] = binding.SwitchAt((float)ParameterValue(binding.Parameter));
+        return scope;
+    }
+
+    private void EnsureOutputs(AudioObjectPlayback scope, bool effects, bool score)
+    {
+        if (!scope.Active) return;
+        bool paused = scope != musicOverride?.Scope && (gameMusicPaused || musicOverride != null);
+        if (score && scope.Music == null && createMusic != null)
+        {
+            scope.Music = createMusic();
+            scope.Music.Volume = appliedMusic;
+            scope.Music.EventVolumes = scope.EventVolumes;
+            if (paused) scope.Music.SetPaused(true);
         }
-        catch (Exception error)
+        if (effects && scope.Graph == null && createSoundGraph != null)
         {
-            throw DisposalBatch.Preserve(error, () => ReleaseObject(scope));
+            scope.Graph = createSoundGraph();
+            scope.Graph.SetMixLevels(appliedSound, appliedMusic);
+            scope.Graph.SetParameters(CurrentParameters(scope));
+            scope.Graph.SetSpatial(scope.Spatial);
+            scope.Graph.EventVolumes = scope.EventVolumes;
+            if (paused) scope.Graph.SetMusicPaused(true);
         }
     }
 
@@ -111,7 +120,8 @@ internal sealed class AudioObjectPlayback
 {
     internal AudioObject? Handle;
     internal bool NeedsObservation;
-    internal float Gain = 1;
+    internal Playback.SpatialMix Spatial = new(1, 0, 1);
+    internal float Gain => Spatial.Gain;
     internal bool Active { get; set; } = true;
     internal MusicPlayback? Music { get; set; }
     internal SoundGraphPlayback? Graph { get; set; }

@@ -39,7 +39,7 @@ public sealed partial class AudioEventPlayer
     internal void SetSpatial(ulong id, SpatialMix mix)
     {
         var target = GetObject(id);
-        target.Gain = mix.Gain;
+        target.Spatial = mix;
         target.Graph?.SetSpatial(mix);
     }
 
@@ -96,11 +96,11 @@ public sealed partial class AudioEventPlayer
         }
         bool perObject = policy.MaxPerObject > 0 && local >= policy.MaxPerObject;
         bool perEvent = policy.MaxInstances > 0 && total >= policy.MaxInstances;
+        PlayingEvent? victim = null;
         if (perObject || perEvent || events.Count >= limit)
         {
             var mode = perObject || perEvent ? policy.Overflow : "lowestPriority";
             if (mode is "reject" or "shared") return Reject();
-            PlayingEvent? victim = null;
             foreach (var candidate in events)
             {
                 if ((perEvent || perObject) && candidate.EventId != eventId || perObject && candidate.Scope != scope) continue;
@@ -110,11 +110,10 @@ public sealed partial class AudioEventPlayer
                     victim = candidate;
             }
             if (victim == null) return Reject();
-            Stop(victim, 0, true);
-            stolen++;
         }
 
-        var instance = new PlayingEvent(++nextId, eventId, gameObjectId, scope, policy);
+        var instance = new PlayingEvent(++nextId, eventId, gameObjectId, scope, policy, this, CostOf(eventId));
+        if (!Reserve(instance, victim)) return Reject();
         if (Notification != null) instance.Publish = notifications.Enqueue;
         events.Add(instance);
         try
@@ -179,13 +178,14 @@ public sealed partial class AudioEventPlayer
     private void Finish(PlayingEvent instance, AudioNotificationKind reason)
     {
         instance.Finished = true;
+        voicePool?.Remove(instance);
         events.Remove(instance);
         instance.Notify(reason);
         instance.Publish = null;
         if (instance.Policy.DuckBus != 0) ApplyVolumeActions();
     }
 
-    private void CollectEvents()
+    internal void CollectEvents()
     {
         if (events.Count == 0) return;
         foreach (var item in events)

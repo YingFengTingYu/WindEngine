@@ -37,6 +37,7 @@ void RunInteractiveChecks()
     Run("Interactive sample clock and deferred music notifications", AudioBankTests.MusicClock);
     Run("Interactive bank independent tracker playheads", AudioBankTests.Tracker);
     Run("Deferred media, PCM eviction, bank draining and buffered streaming", AudioBankTests.Deferred);
+    Run("Cross-bank layered voices, object and parent bus budgets", AudioBankTests.Budgets);
     Run("Interactive events, spatial mixing, snapshots and resource lifetime", AudioBankTests.Playback);
     Run("Voice priority and instance reclamation", AudioBankTests.Voices);
     Run("Audio object parameter isolation and automation", AudioParameterScopeChecks.Run);

@@ -271,6 +271,22 @@ public sealed partial class AudioEventPlayer : IDisposable
         PlayingEvent? playback = null)
     {
         if (!catalog.Events.TryGetValue(id, out var actions)) return false;
+        if (scope.Music == null && createMusic != null || scope.Graph == null && createSoundGraph != null)
+        {
+            bool effects = false, score = false;
+            foreach (var action in actions)
+            {
+                if (action.Kind == "event") { effects = score = true; break; }
+                if (action.Kind != "play") continue;
+                if (IsSoundGraph(action.Target)) effects = true;
+                else
+                {
+                    score = true;
+                    if (catalog.Nodes[action.Target].Kind is "layer" or "switch" or "sequence" or "random") effects = true;
+                }
+            }
+            EnsureOutputs(scope, effects, score);
+        }
         using var musicBatch = scope.Music?.BeginStartBatch();
         using var soundBatch = scope.Graph?.BeginStartBatch();
         bool handled = false;
@@ -433,6 +449,7 @@ public sealed partial class AudioEventPlayer : IDisposable
         AudioEventAction playAction, Action? entryCallback)
     {
         AudioNode node = catalog.Nodes[id];
+        if (!scope.Active) return false;
         if (IsSoundGraph(id) &&
             scope.Graph is { } graph)
             return graph.Start(id, route.ToArray(), decibels, cents, scope.Switches, states, playAction, musicVoice);

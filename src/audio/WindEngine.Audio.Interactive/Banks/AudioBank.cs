@@ -18,6 +18,7 @@ internal sealed record AudioEventPolicy
     public uint DuckBus { get; set; }
     public double DuckDb { get; set; }
     public bool Music { get; set; }
+    public uint Bus { get; set; }
 }
 
 /// <summary>Immutable event definitions and dependencies owned by the resource manager.</summary>

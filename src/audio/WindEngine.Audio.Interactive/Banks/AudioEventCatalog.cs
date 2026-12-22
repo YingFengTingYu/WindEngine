@@ -15,6 +15,7 @@ internal sealed class AudioEventCatalog
     public Dictionary<uint, float> GameParameters { get; set; } = new();
     public ParameterSwitchBinding[] ParameterSwitches { get; set; } = [];
     public Dictionary<uint, AudioEventPolicy> Policies { get; set; } = [];
+    public Dictionary<uint, int> BusLimits { get; set; } = [];
     public Dictionary<string, Dictionary<uint, double>> Snapshots { get; set; } = [];
     public Dictionary<string, string> Tracks { get; set; } = [];
     public Dictionary<string, string> Loading { get; set; } = [];
@@ -27,6 +28,8 @@ internal sealed class AudioEventCatalog
     {
         if (Version != 1) throw new InvalidDataException($"Unsupported audio catalog version {Version}.");
         var mediaIds = Media.Values.ToHashSet(StringComparer.Ordinal);
+        if (BusLimits.Any(pair => pair.Key == 0 || pair.Value <= 0))
+            throw new InvalidDataException("Bus voice limits must be positive.");
         var trackIds = Tracks.Values.ToHashSet(StringComparer.Ordinal);
         foreach (var (address, mode) in Loading)
             if (string.IsNullOrWhiteSpace(address) || !(mediaIds.Contains(address) || trackIds.Contains(address)) ||

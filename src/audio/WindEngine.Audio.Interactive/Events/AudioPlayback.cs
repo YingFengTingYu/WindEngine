@@ -11,8 +11,11 @@ public readonly record struct AudioNotification(long PlayingId, uint EventId, ul
 public readonly record struct AudioStatistics(int Objects, int ActiveEvents, int ScheduledActions,
     int SoundGraphs, int MusicPrograms, long Rejected, long Stolen);
 
-internal sealed class PlayingEvent(long id, uint eventId, ulong objectId, AudioObjectPlayback scope, AudioEventPolicy policy)
+internal sealed class PlayingEvent(long id, uint eventId, ulong objectId, AudioObjectPlayback scope, AudioEventPolicy policy,
+    AudioEventPlayer owner, VoiceCost cost)
 {
+    internal readonly AudioEventPlayer Owner = owner;
+    internal readonly VoiceCost Cost = cost;
     internal readonly long Id = id;
     internal readonly uint EventId = eventId;
     internal readonly ulong ObjectId = objectId;

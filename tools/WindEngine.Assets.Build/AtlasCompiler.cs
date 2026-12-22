@@ -96,6 +96,12 @@ namespace WindEngine.Build
             foreach (var field in sprite.EnumerateObject())
             {
                 if (ImageLayout.IsField(field.Name)) fields.Add(field.Name, field.Value.ToString());
+                if (field.Name == "animInfo")
+                {
+                    if (field.Value.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException($"Expected an animInfo object for {id}.");
+                    fields.Add(field.Name, field.Value.GetRawText());
+                }
                 if (field.Name == "invScale" || field.Name == "layout" && field.Value.ValueKind == JsonValueKind.Object &&
                     field.Value.TryGetProperty("invScale", out _))
                     throw new InvalidDataException($"Use logicalWidth and logicalHeight for {id}.");

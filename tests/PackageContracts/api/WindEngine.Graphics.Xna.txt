@@ -6886,6 +6886,34 @@ WindEngine.Graphics.Imaging.Image :: virtual newslot System.Boolean get_IsDispos
 WindEngine.Graphics.Imaging.Image :: virtual newslot System.Boolean get_IsResident()
 WindEngine.Graphics.Imaging.Image :: virtual newslot WindEngine.Graphics.Imaging.ImageDataLocation get_DataLocation()
 WindEngine.Graphics.Imaging.Image abstract class : System.IDisposable, System.Object
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Int32 get_BeginFrameTime()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Int32 get_EndFrameTime()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Int32 get_FrameDelay()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Int32[] get_FrameMap()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Int32[] get_PerFrameDelay()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.String get_Type()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Void .ctor(optional System.String Type = "loop", optional System.Int32 FrameDelay = 1, optional System.Int32[] FrameMap = null, optional System.Int32[] PerFrameDelay = null, optional System.Int32 BeginFrameTime = 0, optional System.Int32 EndFrameTime = 0)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Void Deconstruct(out System.String& Type, out System.Int32& FrameDelay, out System.Int32[]& FrameMap, out System.Int32[]& PerFrameDelay, out System.Int32& BeginFrameTime, out System.Int32& EndFrameTime)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_BeginFrameTime(System.Int32 value)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EndFrameTime(System.Int32 value)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FrameDelay(System.Int32 value)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FrameMap(System.Int32[] value)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PerFrameDelay(System.Int32[] value)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Type(System.String value)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: WindEngine.Graphics.Imaging.ImageAnimationDefinition <Clone>$()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: property System.Int32 BeginFrameTime
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: property System.Int32 EndFrameTime
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: property System.Int32 FrameDelay
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: property System.Int32[] FrameMap
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: property System.Int32[] PerFrameDelay
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: property System.String Type
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: static System.Boolean op_Equality(WindEngine.Graphics.Imaging.ImageAnimationDefinition left, WindEngine.Graphics.Imaging.ImageAnimationDefinition right)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: static System.Boolean op_Inequality(WindEngine.Graphics.Imaging.ImageAnimationDefinition left, WindEngine.Graphics.Imaging.ImageAnimationDefinition right)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: virtual System.Int32 GetHashCode()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: virtual System.String ToString()
+WindEngine.Graphics.Imaging.ImageAnimationDefinition :: virtual newslot final System.Boolean Equals(WindEngine.Graphics.Imaging.ImageAnimationDefinition other)
+WindEngine.Graphics.Imaging.ImageAnimationDefinition sealed class : System.IEquatable`1<WindEngine.Graphics.Imaging.ImageAnimationDefinition>, System.Object
 WindEngine.Graphics.Imaging.ImageDataLocation :: System.Int32 value__
 WindEngine.Graphics.Imaging.ImageDataLocation :: static const WindEngine.Graphics.Imaging.ImageDataLocation Cpu = 1
 WindEngine.Graphics.Imaging.ImageDataLocation :: static const WindEngine.Graphics.Imaging.ImageDataLocation CpuAndGpu = 3

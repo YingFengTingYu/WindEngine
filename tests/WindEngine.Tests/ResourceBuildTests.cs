@@ -134,26 +134,45 @@ internal static class ResourceBuildTests
     {
         string At(string file) => Path.Combine(folder, file);
         const string manifest = """
-            {"package":"demo","namespace":"Demo","class":"Layouts","maxTextureSize":8,
+            {"package":"demo","namespace":"Demo","class":"Layouts","maxTextureSize":8,"profiles":{"alt":{}},
              "userPacks":{"gameId":"layout.game","resourceApiVersion":1,"groups":["ui"],"additionalTypes":["wind.image"]},
              "resources":[{"id":"Hero","group":"ui","type":"wind.image","source":"hero.tga",
-                 "logicalWidth":6,"logicalHeight":11,"cols":3,"offsetX":-2,"oversize":"resize"}],
+                 "logicalWidth":6,"logicalHeight":11,"cols":3,"offsetX":-2,"oversize":"resize",
+                 "animInfo":{"type":"pingPong","frameDelay":5},"overrides":{"alt":{"animInfo":{"type":"none"}}}}],
              "atlases":[{"id":"Sheet","group":"ui","maxSize":8,"images":[
-                 {"id":"Icon","source":"icon.tga","logicalWidth":10,"logicalHeight":4,"rows":2,"offsetY":3}]}]}
+                 {"id":"Icon","source":"icon.tga","logicalWidth":10,"logicalHeight":4,"rows":2,"offsetY":3,
+                  "animInfo":{"type":"once","frameMap":[1,0,1],"frameDelay":3,"perFrameDelay":[0,7],
+                              "beginFrameTime":4,"endFrameTime":9},
+                  "overrides":{"alt":{"animInfo":{"frameDelay":6}}}}]}]}
             """;
-        int Build(string text)
+        int Build(string text, params string[] args)
         {
             File.WriteAllText(At("layout.json"), text);
-            return WindEngine.Build.Program.Main(["bundle", At("layout.json"), At("layout.catalog")]);
+            return WindEngine.Build.Program.Main(["bundle", At("layout.json"), At("layout.catalog"), .. args]);
         }
         Check(Build(manifest.Replace("\"logicalHeight\":11,", "")) != 0, "missing height");
         Check(Build(manifest.Replace("\"rows\":2", "\"rows\":0")) != 0, "invalid sprite grid");
         Check(Build(manifest.Replace("\"cols\":3", "\"invScale\":2")) != 0, "obsolete layout");
         Check(Build(manifest.Replace("\"offsetY\":3", "\"offsetY\":7")) == 0, "prime sprite layout cache");
+        Check(Build(manifest.Replace("pingPong", "unknown")) != 0, "invalid animation type");
+        Check(Build(manifest.Replace("frameDelay", "frameDealy")) != 0, "unknown animation field");
+        Check(Build(manifest.Replace("[1,0,1]", "[1,0,2]")) != 0, "sprite frame outside grid");
+        Check(Build(manifest.Replace("[0,7]", "[0,-1]")) != 0, "negative frame duration");
+        Check(Build(manifest.Replace("[0,7]", "[1,2,3,4]")) != 0, "more timings than frames");
+        Check(Build(manifest.Replace("\"frameDelay\":5", "\"frameDelay\":2147483647")) != 0, "duration overflow");
+        Check(Build(manifest.Replace("wind.image", "wind.binary")) != 0, "animation on non-image");
+        Check(Build(manifest.Replace("\"endFrameTime\":9", "\"endFrameTime\":7")) == 0, "prime animation cache");
+        Check(Build(manifest, "--profile", "alt") == 0, "image and sprite profile overrides");
+        var alternate = GameProfile.Parse(File.ReadAllText(At("layout.wprofile")));
+        Check(alternate.Resources.Single(r => r.Id == "demo:Hero").AnimInfo is { Type: "none" } &&
+            alternate.Resources.Single(r => r.Id == "demo:Icon").AnimInfo is { Type: "loop", FrameDelay: 6, FrameMap: null },
+            "profile animation replaces the whole object");
         Check(Build(manifest) == 0, "explicit image layout");
         var profile = GameProfile.Parse(File.ReadAllText(At("layout.wprofile")));
         Check(profile.Resources.Single(r => r.Id == "demo:Hero") is { Width: 6, Height: 11, Cols: 3, OffsetX: -2 },
             "logical layout in public profile");
+        Check(profile.Resources.Single(r => r.Id == "demo:Icon").AnimInfo is { EndFrameTime: 9, FrameMap: [1, 0, 1] },
+            "animation-only change invalidates the sprite cache and reaches the profile");
         foreach (bool atlas in new[] { false, true })
         {
             using var render = new RenderContext(new HeadlessGraphicsDriver(new TestHost()));
@@ -166,21 +185,51 @@ internal static class ResourceBuildTests
                 "explicit layout takes priority over automatic resizing");
             Check(icon.Value is { Width: 10, Height: 4, PixelWidth: 3, PixelHeight: 2, NumRows: 2, Offset.Y: 3 },
                 "atlas region has its own layout");
+            Check(hero.Value.AnimInfo is { NumCels: 4, TotalAnimTime: 20 } && hero.Value.GetAnimCel(15) == 1 &&
+                hero.Value.GetAnimCel(20) == 0 && hero.Value.GetAnimCelRect(10) == hero.Value.GetCelRect(2),
+                "automatic ping-pong uses logical cells after resize");
+            Check(icon.Value.AnimInfo is { TotalAnimTime: 20 } && icon.Value.GetAnimCel(3) == 1 &&
+                icon.Value.GetAnimCel(4) == 0 && icon.Value.GetAnimCel(10) == 0 && icon.Value.GetAnimCel(11) == 1 &&
+                icon.Value.GetAnimCel(25) == 1, "mapped sprite timings and hold last frame");
             var project = new PackManifest
             {
                 Id = "skin", Name = "skin", GameId = profile.GameId, UseAtlas = atlas,
                 Assets = [new("Replacement", "wind.image", "alt.tga", "demo:Hero"),
-                    new("Private", "wind.image", "icon.tga", LogicalWidth: 8, LogicalHeight: 6, Rows: 3, OffsetX: 1)]
+                    new("Override", "wind.image", "alt.tga", "demo:Icon")
+                        { AnimInfo = new() { FrameMap = [0, 1, 0], PerFrameDelay = [2, 3] } },
+                    new("Private", "wind.image", "icon.tga", LogicalWidth: 8, LogicalHeight: 6, Rows: 3, OffsetX: 1)
+                        { AnimInfo = new() { Type = "once", FrameDelay = 2 } }]
             };
             string path = At("skin" + project.Extension);
+            project = PackManifest.Parse(project.ToJson());
             PlayerPackBuilder.Build(folder, project, profile, path);
+            try { PlayerPackBuilder.Verify(path, alternate); throw new Exception("Accepted stale inherited animation."); }
+            catch (InvalidDataException) { }
             using var packs = new ResourcePackManager(manager, profile, new() { AllowResourcePacks = true });
             using var next = packs.Prepare([path]);
             packs.Apply(next);
             using var replacement = packs.Current.Get<Image>(new("demo", "Hero")).Load();
             Check(replacement.Value is { Width: 6, Height: 11, PixelWidth: 4, PixelHeight: 4, NumCols: 3, Offset.X: -2 },
                 "different physical size inherits target layout");
-            project.Assets[0] = project.Assets[0] with { Cols = 2 };
+            Check(replacement.Value.GetAnimCel(15) == 1 && replacement.Value.AnimInfo != hero.Value.AnimInfo,
+                "replacement inherits an independent animation");
+            using var changed = packs.Current.Get<Image>(new("demo", "Icon")).Load();
+            Check(changed.Value.AnimInfo is { TotalAnimTime: 6 } && changed.Value.GetAnimCel(2) == 1 &&
+                changed.Value.GetAnimCel(5) == 0 && changed.Value.GetAnimCel(8) == 1, "replacement overrides the whole animation");
+            using var added = packs.Current.GetExact<Image>(new("skin", "Private")).Load();
+            Check(added.Value.GetAnimCel(7) == 2, "private image animation uses its own grid");
+            project.Assets[0] = project.Assets[0] with { AnimInfo = new() { Type = "none" } };
+            string disabled = At("disabled" + project.Extension);
+            PlayerPackBuilder.Build(folder, project, profile, disabled);
+            using var noAnimation = new ResourcePackManager(manager, profile, new() { AllowResourcePacks = true });
+            using var selection = noAnimation.Prepare([disabled]);
+            noAnimation.Apply(selection);
+            using var still = noAnimation.Current.Get<Image>(new("demo", "Hero")).Load();
+            Check(still.Value.AnimInfo == null && still.Value.GetAnimCel(15) == 0, "replacement disables animation");
+            project.Assets[0] = project.Assets[0] with { AnimInfo = new() { FrameMap = [3] } };
+            try { project.Validate(profile); throw new Exception("Invalid frame on inherited grid."); }
+            catch (InvalidDataException) { }
+            project.Assets[0] = project.Assets[0] with { AnimInfo = null, Cols = 2 };
             try { project.Validate(profile); throw new Exception("Override changed frame grid."); }
             catch (InvalidDataException) { }
         }

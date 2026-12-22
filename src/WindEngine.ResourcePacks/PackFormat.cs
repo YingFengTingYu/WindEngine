@@ -2,13 +2,16 @@ using WindEngine.Assets.Catalog;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WindEngine.Resources;
+using WindEngine.Graphics.Imaging;
 
 namespace WindEngine.ResourcePacks
 {
     public sealed record PublicAsset(string Id, string Type, int Version = 1, int? Width = null, int? Height = null,
         string? Group = null, int? Cols = null, int? Rows = null, int? OffsetX = null, int? OffsetY = null)
     {
-        internal ImageLayout Layout => new(Width, Height, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0);
+        public ImageAnimationDefinition? AnimInfo { get; init; }
+
+        internal ImageLayout Layout => new(Width, Height, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0, AnimInfo);
     }
 
     /// <summary>Publish a copy for Studio. Games must construct their policy from trusted build data.</summary>
@@ -36,6 +39,7 @@ namespace WindEngine.ResourcePacks
                     throw new InvalidDataException($"Invalid or duplicate public resource: {r?.Id}");
                 }
                 if (r.Type == "wind.image") r.Layout.Validate(r.Id);
+                else if (r.AnimInfo != null) throw new InvalidDataException($"Only images accept animInfo: {r.Id}.");
             }
             return profile;
         }
@@ -46,16 +50,19 @@ namespace WindEngine.ResourcePacks
         int Version = 1, int? LogicalWidth = null, int? LogicalHeight = null,
         int? Cols = null, int? Rows = null, int? OffsetX = null, int? OffsetY = null)
     {
+        public ImageAnimationDefinition? AnimInfo { get; init; }
+
         internal ImageLayout ResolveLayout(IReadOnlyDictionary<string, PublicAsset> exposed)
         {
-            var layout = new ImageLayout(LogicalWidth, LogicalHeight, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0);
+            var layout = new ImageLayout(LogicalWidth, LogicalHeight, Cols ?? 1, Rows ?? 1, OffsetX ?? 0, OffsetY ?? 0, AnimInfo);
             if (Target != null)
             {
                 var original = exposed[Target].Layout;
                 layout = new(LogicalWidth ?? original.LogicalWidth, LogicalHeight ?? original.LogicalHeight,
-                    Cols ?? original.Cols, Rows ?? original.Rows, OffsetX ?? original.OffsetX, OffsetY ?? original.OffsetY);
+                    Cols ?? original.Cols, Rows ?? original.Rows, OffsetX ?? original.OffsetX, OffsetY ?? original.OffsetY, original.AnimInfo);
                 if (layout != original)
                     throw new InvalidDataException($"Image layout must match {Target}.");
+                if (AnimInfo != null) layout = layout with { AnimInfo = AnimInfo };
             }
             layout.Validate(Id);
             return layout;
@@ -151,7 +158,7 @@ namespace WindEngine.ResourcePacks
                 }
                 if (item.Type == "wind.image") item.ResolveLayout(exposed);
                 else if (item.LogicalWidth != null || item.LogicalHeight != null || item.Cols != null ||
-                    item.Rows != null || item.OffsetX != null || item.OffsetY != null)
+                    item.Rows != null || item.OffsetX != null || item.OffsetY != null || item.AnimInfo != null)
                     throw new InvalidDataException($"Only images accept layout fields: {item.Id}.");
             }
             var packages = new HashSet<string>(StringComparer.Ordinal) { Id };

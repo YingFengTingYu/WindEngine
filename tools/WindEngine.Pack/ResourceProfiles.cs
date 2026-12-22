@@ -73,8 +73,8 @@ internal sealed class ResourceProfiles
                 foreach (var sprite in atlas["images"].AsArray())
                     foreach (var options in resolver.Overrides(sprite.AsObject()))
                     {
-                        CheckFields(options, "sprite override", "source", "logicalWidth", "logicalHeight", "cols", "rows", "offsetX", "offsetY");
-                        foreach (var (key, value) in options) sprite[key] = value.DeepClone();
+                        CheckFields(options, "sprite override", "source", "logicalWidth", "logicalHeight", "cols", "rows", "offsetX", "offsetY", "animInfo");
+                        foreach (var (key, value) in options) sprite[key] = value?.DeepClone();
                     }
             }
         // A shared file can legitimately budget groups from other manifests.
@@ -255,7 +255,7 @@ internal sealed class ResourceProfiles
         {
             if (atlas) CheckFields(layer, "atlas override", "format", "maxSize", "padding", "mipmaps", "preset");
             else CheckFields(layer, "resource override", "source", "properties", "format", "maxSize", "mipmaps", "oversize", "preset",
-                "logicalWidth", "logicalHeight", "cols", "rows", "offsetX", "offsetY");
+                "logicalWidth", "logicalHeight", "cols", "rows", "offsetX", "offsetY", "animInfo");
             if (layer["source"] != null) item["source"] = layer["source"].DeepClone();
             applied?.Add(layer.GetPath());
             Merge(layer);
@@ -279,7 +279,16 @@ internal sealed class ResourceProfiles
             }
             if (!atlas && layer["properties"] != null)
                 foreach (var (key, value) in layer["properties"].AsObject())
+                {
+                    if (key == "animInfo") throw new InvalidDataException($"Use a top-level animInfo object for {item["id"]}.");
                     props[key] = Scalar(value);
+                }
+            if (layer.TryGetPropertyValue("animInfo", out var animation))
+            {
+                if (type != "wind.image" || animation is not JsonObject)
+                    throw new InvalidDataException($"Expected an animInfo object on an image: {item["id"]}.");
+                props["animInfo"] = animation.ToJsonString();
+            }
             if (!texture) return;
             foreach (var (key, value) in layer)
             {

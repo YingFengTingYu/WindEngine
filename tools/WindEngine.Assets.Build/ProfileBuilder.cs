@@ -61,7 +61,8 @@ namespace WindEngine.Build
                     Size("logicalWidth", "width", "contentWidth", level?.Width),
                     Size("logicalHeight", "height", "contentHeight", level?.Height), r.Group,
                     layout.Cols == 1 ? null : layout.Cols, layout.Rows == 1 ? null : layout.Rows,
-                    layout.OffsetX == 0 ? null : layout.OffsetX, layout.OffsetY == 0 ? null : layout.OffsetY));
+                    layout.OffsetX == 0 ? null : layout.OffsetX, layout.OffsetY == 0 ? null : layout.OffsetY)
+                    { AnimInfo = layout.AnimInfo });
             }
             var result = new GameProfile(opts.GetProperty("gameId").GetString(), opts.GetProperty("resourceApiVersion").GetInt32(), assets.ToArray())
             {

@@ -47,7 +47,7 @@ namespace WindEngine.PackStudio
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Icon = Icon
             };
-            var content = new StackPanel { Margin = new(24), Spacing = 8 };
+            var content = new StackPanel { Margin = new(24, 16, 24, 8), Spacing = 8 };
             foreach (var row in rows)
             {
                 content.Children.Add(new TextBlock { Text = row.Label, Margin = new(0, 4, 0, 0), FontSize = 13, TextWrapping = TextWrapping.Wrap });
@@ -59,7 +59,7 @@ namespace WindEngine.PackStudio
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Spacing = 10,
-                Margin = new(0, 15, 0, 0)
+                Margin = new(24, 8, 24, 16)
             };
             var cancel = new Button { Content = "取消", IsCancel = true };
             var ok = new Button { Content = confirm, Classes = { "primary" } };
@@ -67,8 +67,11 @@ namespace WindEngine.PackStudio
             ok.Click += (_, _) => window.Close(true);
             footer.Children.Add(cancel);
             footer.Children.Add(ok);
-            content.Children.Add(footer);
-            window.Content = new ScrollViewer { Content = content };
+            var layout = new Grid { RowDefinitions = new("*,Auto") };
+            layout.Children.Add(new ScrollViewer { Content = content });
+            Grid.SetRow(footer, 1);
+            layout.Children.Add(footer);
+            window.Content = layout;
             return await window.ShowDialog<bool>(this);
         }
 
@@ -222,6 +225,7 @@ namespace WindEngine.PackStudio
                 throw new InvalidDataException("请输入名称、ID 和有效版本号。");
             }
 
+            if (next.AllAssets.Any() || next.IsMod) next.Validate(profile);
             project = next;
             Update(true);
         }

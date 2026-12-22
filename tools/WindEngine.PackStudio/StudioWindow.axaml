@@ -35,6 +35,9 @@
           <Button x:Name="Settings" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="11">
             <PathIcon Data="M0,3 H5 V0 H9 V3 H24 V6 H9 V9 H5 V6 H0 Z M0,11 H15 V8 H19 V11 H24 V14 H19 V17 H15 V14 H0 Z M0,19 H8 V16 H12 V19 H24 V22 H12 V24 H8 V22 H0 Z"/>
             <TextBlock Text="工程设置"/></StackPanel></Button>
+          <Button x:Name="ManageAtlases" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="11">
+            <PathIcon Data="M0,0 H10 V14 H0 Z M13,0 H24 V7 H13 Z M0,17 H10 V24 H0 Z M13,10 H24 V24 H13 Z"/>
+            <TextBlock Text="图集管理"/></StackPanel></Button>
           <Button x:Name="Scripts" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="11">
             <PathIcon Data="M8,4 L0,12 L8,20 L10,18 L4,12 L10,6 Z M16,4 L24,12 L16,20 L14,18 L20,12 L14,6 Z"/>
             <TextBlock Text="模组文件与依赖"/></StackPanel></Button>
@@ -113,6 +116,7 @@
                   <Button x:Name="Replace" Classes="primary" HorizontalAlignment="Stretch" Content="选择替换文件"/>
                   <Button x:Name="Reset" Grid.Column="1" Margin="9,0,0,0" Content="恢复默认"/>
                 </Grid>
+                <Button x:Name="AssetSettings" HorizontalAlignment="Stretch" Content="资源属性"/>
               </StackPanel>
             </ScrollViewer>
           </Grid>

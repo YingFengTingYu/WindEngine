@@ -21,4 +21,17 @@ internal static class StudioAssets
         return project with { Atlases = project.Atlases.Where(a => a != owner || images.Length > 0)
             .Select(a => a == owner ? a with { Images = images } : a).ToArray() };
     }
+
+    internal static PackManifest SetAtlas(PackManifest project, PackAtlas original, PackAtlas updated)
+    {
+        var selected = updated.Images.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        var resources = project.Resources.Where(r => !selected.Contains(r.Id)).ToList();
+        if (original != null)
+            resources.AddRange(original.Images.Where(i => !selected.Contains(i.Id)).Select(i => i.ToAsset(original.Group)));
+        var atlases = project.Atlases.ToList();
+        int index = original == null ? atlases.Count : atlases.IndexOf(original);
+        if (original != null) atlases.RemoveAt(index);
+        if (updated.Images.Length != 0) atlases.Insert(index, updated);
+        return project with { Resources = resources.ToArray(), Atlases = atlases.ToArray() };
+    }
 }

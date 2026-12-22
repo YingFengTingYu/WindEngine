@@ -38,6 +38,8 @@ namespace WindEngine.PackStudio
             Connect(OpenProject, Open);
             Connect(SaveProject, Save);
             Connect(Settings, EditProject);
+            Connect(ManageAtlases, EditAtlases);
+            Connect(AssetSettings, EditAsset);
             Connect(Scripts, EditCode);
             Connect(Sample, async () =>
             {
@@ -140,7 +142,7 @@ namespace WindEngine.PackStudio
             };
             var text = new StackPanel { Spacing = 3, Margin = new(11, 0, 6, 0) };
             text.Children.Add(new TextBlock { Text = row.Label, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = row.Type + "  ·  " + row.Group, FontSize = 12, Foreground = Color("#73829A"), TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = row.Type + "  ·  " + (row.Asset?.Group ?? row.Group), FontSize = 12, Foreground = Color("#73829A"), TextTrimming = TextTrimming.CharacterEllipsis });
             var layout = new Grid { ColumnDefinitions = new("Auto,*,Auto"), Margin = new(11, 11) };
             Grid.SetColumn(text, 1);
             Grid.SetColumn(badge, 2);
@@ -169,6 +171,8 @@ namespace WindEngine.PackStudio
 
             selected ??= (AssetList.SelectedItem as Row)?.Label;
             var assets = project.AllAssets.ToArray();
+            var atlasIds = project.Atlases.SelectMany(a => a.Images.Select(i => (i.Id, Atlas: a.Id)))
+                .ToDictionary(i => i.Id, i => i.Atlas);
             var overrides = assets.Where(a => a.Target != null).ToDictionary(a => a.Target);
             var rows = profile.Resources.Select(t => new Row(t.Id, t.Type, t.Group ?? "main", t, overrides.GetValueOrDefault(t.Id)))
                 .Concat(assets.Where(a => a.Target == null).Select(a => new Row(a.Id, a.Type, a.Group, null, a)));
@@ -182,7 +186,7 @@ namespace WindEngine.PackStudio
 
             ListTitle.Text = filter == Changed ? "已替换" : filter == Private ? "私有资源" : "全部资源";
             var visible = rows.Where(r => (filter == All || (filter == Changed ? r.Asset != null && r.Target != null : r.Target == null)) &&
-                $"{r.Label} {r.Type} {r.Group}".Contains(Search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase)).ToArray();
+                $"{r.Label} {r.Type} {r.Group} {r.Asset?.Group} {atlasIds.GetValueOrDefault(r.Asset?.Id ?? "")}".Contains(Search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase)).ToArray();
             AssetList.ItemsSource = visible;
             Empty.IsVisible = visible.Length == 0;
             AssetList.SelectedItem = visible.FirstOrDefault(x => x.Label == selected) ?? visible.FirstOrDefault();
@@ -205,11 +209,17 @@ namespace WindEngine.PackStudio
             var atlas = row.Asset == null ? null : StudioAssets.Owner(project, row.Asset.Id);
             Details.Text = row.Type + size + "   /   " + (row.Asset?.Group ?? row.Group) +
                 (atlas == null ? "" : "   /   图集 " + atlas.Id);
+            AssetSettings.IsVisible = row.Asset != null;
             Reset.IsEnabled = row.Asset != null;
             Reset.Content = row.Target == null ? "移除" : "恢复默认";
             Replace.Content = row.Asset == null ? "选择替换文件" : "更换文件";
             SourceLabel.Text = row.Asset?.Source ?? "当前使用游戏原始资源";
             PreviewHint.Text = row.Asset == null ? "拖入文件替换此资源" : Path.GetFileName(row.Asset.Source);
+            if (row.Asset != null && Path.GetExtension(row.Asset.Source).Equals(".ktx2", StringComparison.OrdinalIgnoreCase))
+            {
+                PreviewHint.Text = "KTX2 纹理无法预览";
+                return;
+            }
             if (row.Asset == null || row.Type != "wind.image")
             {
                 return;

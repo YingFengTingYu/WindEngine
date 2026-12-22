@@ -38,7 +38,8 @@ public sealed class AssetDownloadPlan
 {
     private readonly DeliveryItem[] items;
     private readonly object sync = new();
-    private readonly Stopwatch elapsed = new();
+    private TimeSpan elapsed;
+    private long? started;
     private readonly long[] positions;
     private long ready, received;
     private int count;
@@ -82,7 +83,8 @@ public sealed class AssetDownloadPlan
         lock (sync)
         {
             paused ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
-            elapsed.Stop();
+            if (started is long start) elapsed += BclCompat.GetElapsedTime(start);
+            started = null;
         }
     }
 
@@ -92,7 +94,7 @@ public sealed class AssetDownloadPlan
         {
             paused?.TrySetResult(true);
             paused = null;
-            if (running) elapsed.Start();
+            if (running) started ??= Stopwatch.GetTimestamp();
         }
     }
 
@@ -110,8 +112,9 @@ public sealed class AssetDownloadPlan
             positions[index] = offset;
             received += transferred;
             if (stage == AssetTransferStage.Ready) count++;
+            var active = started is long start ? elapsed + BclCompat.GetElapsedTime(start) : elapsed;
             progress = new(stage, items[index].Bundle.Name, count, items.Length, ready, TotalBytes,
-                received, received / Math.Max(.001, elapsed.Elapsed.TotalSeconds));
+                received, received / Math.Max(.001, active.TotalSeconds));
             observer?.Report(progress);
         }
     }
@@ -129,8 +132,8 @@ public sealed class AssetDownloadPlan
             running = true;
             Options = options;
             observer = progress;
-            elapsed.Reset();
-            if (paused == null) elapsed.Start();
+            elapsed = TimeSpan.Zero;
+            started = paused == null ? Stopwatch.GetTimestamp() : null;
             Reset();
         }
         try
@@ -157,7 +160,7 @@ public sealed class AssetDownloadPlan
             {
                 running = false;
                 observer = null;
-                elapsed.Stop();
+                started = null;
             }
         }
     }
@@ -178,9 +181,14 @@ public sealed partial class AssetDelivery
     {
         get
         {
+#if ILBACKPORT_WP7
+            // The phone uses isolated storage. A drive's free space does not describe the app quota.
+            return null;
+#else
             if (cache == null) return null;
             try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(cache))!).AvailableFreeSpace; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException) { return null; }
+#endif
         }
     }
 

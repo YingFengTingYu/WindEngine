@@ -168,7 +168,11 @@ public sealed class RuntimeDiagnostics
             case DiagnosticsPage.Memory:
                 var memory = services.Render.Memory;
                 return [
+#if ILBACKPORT_WP7
+                    $"Managed heap {MiB(s.HeapBytes):F1} MiB",
+#else
                     $"Managed heap {MiB(s.HeapBytes):F1} MiB    GC {GC.CollectionCount(0)} / {GC.CollectionCount(1)} / {GC.CollectionCount(2)}",
+#endif
                     $"Graphics {MiB(s.GraphicsBytes):F1} / {MiB(s.BudgetBytes):F1} MiB    {memory.Pressure}",
                     $"Textures {MiB(s.TextureBytes):F1}    RT {MiB(s.TargetBytes):F1}    Buffers {MiB(s.BufferBytes):F1} MiB",
                     $"Atlas {MiB(s.AtlasBytes):F2} MiB    Evicted {memory.EvictionCount}    Restored {memory.RestorationCount}",

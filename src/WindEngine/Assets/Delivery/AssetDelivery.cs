@@ -321,7 +321,14 @@ public sealed partial class AssetDelivery : IAssetStorage, IDisposable
     private async ValueTask EnsureAsync(AssetBundleInfo bundle, bool installed, CancellationToken cancellation, AssetDownloadPlan? plan = null, int index = 0)
     {
         var gate = gates[(StringComparer.Ordinal.GetHashCode(bundle.Hash) & int.MaxValue) % gates.Length];
+#if ILBACKPORT
+        // Serialize acquisition with TrimPartialDownloads' nonblocking check.
+        Task wait;
+        lock (gate) wait = gate.WaitAsync(cancellation);
+        await wait.ConfigureAwait(false);
+#else
         await gate.WaitAsync(cancellation).ConfigureAwait(false);
+#endif
         try
         {
             string file = bundle.Hash + ".bundle";

@@ -28,6 +28,11 @@ public sealed partial class AssetDelivery
                     {
                         if (options.AllowNetwork?.Invoke() == false)
                             throw new InvalidOperationException("Network access prohibited for this download plan.");
+#if ILBACKPORT
+                        // Legacy HttpClient supports only full GET. Never append an unverified range.
+                        using var response = await http!.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+                        if (response.StatusCode == HttpStatusCode.OK)
+#else
                         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
                         request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
                         if (start > 0) request.Headers.Range = new RangeHeaderValue(start, null);
@@ -43,6 +48,7 @@ public sealed partial class AssetDelivery
                             }
                         }
                         else if (response.StatusCode == HttpStatusCode.OK)
+#endif
                         {
                             output.SetLength(0);
                             start = 0;
@@ -100,7 +106,13 @@ public sealed partial class AssetDelivery
                 var info = new FileInfo(part);
                 plan?.Report(index, AssetTransferStage.Retrying, info.Exists ? Math.Min(info.Length, bundle.Length) : 0);
                 double delay = options.RetryDelay.TotalMilliseconds * (1 << Math.Min(retries++, 10));
+#if ILBACKPORT
+                var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using var timer = new Timer(_ => ready.TrySetResult(true), null, (int)Math.Min(delay, 30000), Timeout.Infinite);
+                await ready.Task.WaitAsync(token).ConfigureAwait(false);
+#else
                 await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(delay, 30000)), token).ConfigureAwait(false);
+#endif
             }
         }
     }
@@ -112,12 +124,20 @@ public sealed partial class AssetDelivery
         if (!Directory.Exists(directory)) return 0;
         long kept = 0, removed = 0;
         var now = DateTime.UtcNow;
-        var age = maxAge ?? TimeSpan.FromDays(7);
+        var age = maxAge ?? TimeSpan.FromDays(7d);
         foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*.bundle.part").OrderByDescending(f => f.LastWriteTimeUtc))
         {
             if (file.Name.Length != 64 + ".bundle.part".Length || !file.Name.Take(64).All(Uri.IsHexDigit)) continue;
             var gate = gates[(StringComparer.Ordinal.GetHashCode(file.Name.Substring(0, 64)) & int.MaxValue) % gates.Length];
+#if ILBACKPORT
+            lock (gate)
+            {
+                if (gate.CurrentCount == 0) continue;
+                gate.WaitAsync().GetAwaiter().GetResult();
+            }
+#else
             if (!gate.Wait(0)) continue;
+#endif
             try
             {
                 if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0) continue;

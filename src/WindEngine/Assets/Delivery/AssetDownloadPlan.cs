@@ -4,6 +4,11 @@ using WindEngine.Resources;
 
 namespace WindEngine.Assets.Delivery;
 
+#if ILBACKPORT
+// The legacy runtime has no System.IProgress<T>.
+public interface IProgress<in T> { void Report(T value); }
+#endif
+
 public enum AssetTransferStage { Checking, Downloading, Retrying, Verifying, Ready }
 
 /// <summary>ReadyBytes includes locally verified data and partial downloads. NetworkBytes counts actual traffic including retries.</summary>
@@ -94,15 +99,7 @@ public sealed class AssetDownloadPlan
     internal Task WaitAsync(CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        lock (sync) return paused == null ? Task.CompletedTask : WaitForResume(paused.Task, cancellation);
-    }
-
-    private static async Task WaitForResume(Task resume, CancellationToken cancellation)
-    {
-        var signal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var registration = cancellation.Register(() => signal.TrySetResult(false));
-        await Task.WhenAny(resume, signal.Task).ConfigureAwait(false);
-        cancellation.ThrowIfCancellationRequested();
+        lock (sync) return paused == null ? Task.CompletedTask : paused.Task.WaitAsync(cancellation);
     }
 
     internal void Report(int index, AssetTransferStage stage, long offset, int transferred = 0)
@@ -220,7 +217,11 @@ public sealed partial class AssetDelivery
             item.Local = package.SelectLocal(file, path, item.Bundle, item.Installed, token);
             if (item.Local) return;
             var part = new FileInfo(path + ".part");
+#if ILBACKPORT
+            if (part.Exists && part.Length == item.Bundle.Length) item.Partial = part.Length;
+#else
             if (part.Exists && part.Length <= item.Bundle.Length) item.Partial = part.Length;
+#endif
         }
     }
 

@@ -1,4 +1,5 @@
 #if WINDOWS
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.App.Storage;
@@ -9,6 +10,12 @@ using WindEngine.Graphics.Rendering;
 
 internal static class D3D8Readback
 {
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "swapChain")]
+    private static extern ref nint Chain(D3D8GraphicsDriver driver);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ResetDevice")]
+    private static extern void Reset(D3D8GraphicsDriver driver);
+
     public static void CheckProcess()
     {
         bool x86 = RuntimeInformation.ProcessArchitecture == Architecture.X86;
@@ -54,6 +61,11 @@ internal static class D3D8Readback
     public static void Run(RenderContext context, GraphicsHost host, bool legacy, bool packed, bool noTargets)
     {
         var driver = (D3D8GraphicsDriver)context.GraphicsDriver;
+        host.BackBufferWidth += 8;
+        driver.OnClientSizeChanged();
+        driver.Present();
+        if (driver.BackBufferWidth != host.BackBufferWidth) throw new Exception("Screen resize failed.");
+        Console.WriteLine(Chain(driver) != 0 ? "D3D8 additional swap chain active." : "D3D8 resize fallback.");
         var caps = context.Capabilities;
         if (!caps.Pipeline.FixedFunction || caps.Pipeline.ProgrammableShaders || caps.Pipeline.RenderEffects ||
             caps.Mesh.StaticMesh || caps.Compute || caps.Targets.Msaa4x != FeatureSupport.Unsupported ||
@@ -109,9 +121,21 @@ internal static class D3D8Readback
             throw new Exception("D3D8 clipping or blending: " + string.Join(",", actual.Select(p => p.ToString("X8"))));
         driver.SetImageData(target, new Rect(3, 1, 1, 1), new[] { green });
         actual[8] = green;
-        host.BackBufferWidth += 16;
-        driver.OnClientSizeChanged();
         int[] restored = new int[15];
+        foreach (int change in new[] { 16, -8, 8 })
+        {
+            nint beforeChain = Chain(driver);
+            host.BackBufferWidth += change;
+            driver.OnClientSizeChanged();
+            if (beforeChain != 0 && (Chain(driver) == 0 || Chain(driver) == beforeChain))
+                throw new Exception("The presentation chain was not replaced.");
+            driver.GetImageData(target, restored);
+            if (driver.BackBufferWidth != host.BackBufferWidth || !restored.SequenceEqual(actual))
+                throw new Exception("Offscreen content changed during resize.");
+            driver.Present();
+        }
+        Reset(driver);
+        if (Chain(driver) != 0) throw new Exception("Reset kept a stale presentation chain.");
         driver.GetImageData(target, restored);
         if (driver.BackBufferWidth != host.BackBufferWidth || !restored.SequenceEqual(actual))
             throw new Exception("Reset lost render-target content or changed untouched pixels.");

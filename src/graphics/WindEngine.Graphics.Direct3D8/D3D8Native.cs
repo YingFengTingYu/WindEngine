@@ -113,6 +113,22 @@ internal static unsafe class D3D8Native
     internal static int Present(nint device)
         => ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)Slot(device, 15))(device, 0, 0, 0, 0);
 
+    internal static int CreateSwapChain(nint device, Presentation presentation, out nint chain, out nint surface)
+    {
+        nint result = 0, backBuffer = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, Presentation*, nint*, int>)Slot(device, 13))
+            (device, &presentation, &result);
+        if (hr >= 0)
+            hr = ((delegate* unmanaged[Stdcall]<nint, int, int, nint*, int>)Slot(result, 4))
+                (result, 0, 0, &backBuffer);
+        chain = result;
+        surface = backBuffer;
+        return hr;
+    }
+
+    internal static int PresentSwapChain(nint chain)
+        => ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)Slot(chain, 3))(chain, 0, 0, 0, 0);
+
     internal static int CreateTexture(nint device, int width, int height, int levels, int format, bool target, out nint texture)
     {
         nint result = 0;
@@ -136,9 +152,12 @@ internal static unsafe class D3D8Native
         return surface;
     }
 
+    internal static void SetSurface(nint device, nint surface) =>
+        Check(((delegate* unmanaged[Stdcall]<nint, nint, nint, int>)Slot(device, 31))(device, surface, 0), "SetRenderTarget");
+
     internal static void Target(nint device, nint surface, int width, int height)
     {
-        Check(((delegate* unmanaged[Stdcall]<nint, nint, nint, int>)Slot(device, 31))(device, surface, 0), "SetRenderTarget");
+        SetSurface(device, surface);
         int* viewport = stackalloc int[6] { 0, 0, width, height, 0, 0x3f800000 };
         Check(((delegate* unmanaged[Stdcall]<nint, int*, int>)Slot(device, 40))(device, viewport), "SetViewport");
     }

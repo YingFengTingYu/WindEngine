@@ -25,9 +25,10 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
     private readonly HashSet<int> formats = new();
     private readonly HashSet<SurfaceImage> images = new();
     private nint library, api, device, screen, buffer;
+    private nint swapChain, swapSurface;
     private Caps caps;
     private TextureCapabilities limits;
-    private bool disposed, scene, lost, needsReset, supportsTargets;
+    private bool disposed, scene, lost, needsResize, supportsTargets;
     private int displayFormat, targetFormat, batchLimit;
     private SurfaceImage target;
     private uint version;
@@ -156,13 +157,14 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
         foreach (var image in images)
             if (image.IsRenderTarget) image.RestoreTarget();
         BindTarget(target);
-        needsReset = lost = false;
+        needsResize = lost = false;
     }
 
     private void BindTarget(SurfaceImage next)
     {
         Texture(device, 0);
-        Target(device, next?.Level ?? screen, next?.PixelWidth ?? BackBufferWidth, next?.PixelHeight ?? BackBufferHeight);
+        Target(device, next?.Level ?? (swapSurface != 0 ? swapSurface : screen),
+            next?.PixelWidth ?? BackBufferWidth, next?.PixelHeight ?? BackBufferHeight);
         target = next;
     }
 
@@ -171,8 +173,49 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
         if (disposed) return;
         if (!host.IsRenderThread) { host.InvokeOnRenderThread(OnClientSizeChanged); return; }
         if (host.BackBufferWidth < 1 || host.BackBufferHeight < 1) return;
-        needsReset = host.BackBufferWidth != BackBufferWidth || host.BackBufferHeight != BackBufferHeight;
-        if (needsReset && !scene && !lost) ResetDevice();
+        needsResize = host.BackBufferWidth != BackBufferWidth || host.BackBufferHeight != BackBufferHeight;
+        if (needsResize && !scene && !lost) Resize();
+    }
+
+    private void Resize()
+    {
+        if (host.BackBufferWidth < 1 || host.BackBufferHeight < 1) return;
+        EndScene();
+        // Keep the implicit back buffer for Reset. Changing only the presentation chain
+        // leaves every offscreen surface, including the current drawing target, intact.
+        int previousFormat = displayFormat;
+        var parameters = Parameters();
+        if (parameters.Format != previousFormat) { ResetDevice(); return; }
+        int hr = CreateSwapChain(device, parameters, out var chain, out var surface);
+        try
+        {
+            if (hr is DeviceLost or DeviceNotReset) { lost = true; return; }
+            if (hr >= 0)
+            {
+                if (target == null) Target(device, surface, parameters.Width, parameters.Height);
+                ReleasePresentation();
+                swapChain = chain;
+                swapSurface = surface;
+                chain = surface = 0;
+                BackBufferWidth = parameters.Width;
+                BackBufferHeight = parameters.Height;
+                needsResize = false;
+                return;
+            }
+        }
+        finally
+        {
+            Release(ref surface);
+            Release(ref chain);
+        }
+        // A legacy adapter may reject a second chain. Retain the original reset path.
+        ResetDevice();
+    }
+
+    private void ReleasePresentation()
+    {
+        Release(ref swapSurface);
+        Release(ref swapChain);
     }
 
     private void ResetDevice()
@@ -183,12 +226,13 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
         if (!lost && screen != 0)
         {
             Texture(device, 0);
-            Target(device, screen, BackBufferWidth, BackBufferHeight);
+            SetSurface(device, screen);
             foreach (var image in images)
                 if (image.IsRenderTarget) image.SaveTarget();
         }
         if (buffer != 0) Stream(device, 0, 0);
         Release(ref buffer);
+        ReleasePresentation();
         Release(ref screen);
         foreach (var image in images)
             if (image.IsRenderTarget) image.ReleaseHandles();
@@ -205,9 +249,9 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
             int status = CooperativeLevel(device);
             if (status == DeviceLost) return;
             if (status != DeviceNotReset) Check(status, "TestCooperativeLevel");
-            needsReset = true;
+            ResetDevice();
         }
-        if (needsReset) ResetDevice();
+        else if (needsResize) Resize();
     }
 
     public void Present()
@@ -216,7 +260,7 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
         if (!host.IsRenderThread) { host.InvokeOnRenderThread(Present); return; }
         EndScene();
         if (lost) return;
-        int hr = D3D8Native.Present(device);
+        int hr = swapChain != 0 ? PresentSwapChain(swapChain) : D3D8Native.Present(device);
         if (hr is DeviceLost or DeviceNotReset) { lost = true; return; }
         Check(hr, "Present");
     }
@@ -230,6 +274,7 @@ public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGr
         if (scene) { try { End(device); } catch (InvalidOperationException) { } }
         foreach (var image in new List<SurfaceImage>(images)) image.Dispose();
         Release(ref buffer);
+        ReleasePresentation();
         Release(ref screen);
         Release(ref device);
         Release(ref api);

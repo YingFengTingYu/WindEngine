@@ -99,7 +99,7 @@ public sealed class AudioService : IDisposable
         return RegisterMusic(playback);
     }
 
-    private MusicTrack RegisterMusic(MusicPlayback playback)
+    internal MusicTrack RegisterMusic(MusicPlayback playback)
     {
         var track = new MusicTrack(this, playback);
         try

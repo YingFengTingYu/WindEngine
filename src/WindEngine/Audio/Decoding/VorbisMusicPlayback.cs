@@ -15,9 +15,11 @@ internal sealed class VorbisMusicPlayback : StreamingMusicPlayback
 {
     private readonly VorbisReader reader;
 
-    public VorbisMusicPlayback(ReadOnlyMemory<byte> data, Func<double> volume, int outputRate) : base(volume, outputRate)
+    public VorbisMusicPlayback(ReadOnlyMemory<byte> data, Func<double> volume, int outputRate)
+        : this(new ReadOnlyMemoryStream(data), volume, outputRate) { }
+
+    internal VorbisMusicPlayback(Stream stream, Func<double> volume, int outputRate) : base(volume, outputRate)
     {
-        var stream = new ReadOnlyMemoryStream(data);
         try
         {
             reader = new VorbisReader(stream, true) { ClipSamples = false };

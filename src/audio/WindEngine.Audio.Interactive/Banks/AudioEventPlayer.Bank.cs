@@ -1,5 +1,7 @@
 using WindEngine.Audio.Playback;
+using WindEngine.App;
 using WindEngine.Resources;
+using WindEngine.Resources.Loading;
 
 namespace WindEngine.Audio.Interactive;
 
@@ -8,6 +10,51 @@ public sealed partial class AudioEventPlayer
     private AudioService? service;
     private ResourceLease<AudioBank>? bankLease;
     private MusicTrack? track;
+    private BufferedMusic? stream;
+    private IDisposable? trackLease;
+    private CancellationTokenSource? lifetime;
+    private bool draining;
+    private long pastUnderruns;
+    public long StreamUnderruns => pastUnderruns + (stream?.Underruns ?? 0);
+
+    public Task PrepareMediaAsync(string media, ResourceLoadPriority priority = ResourceLoadPriority.Normal,
+        CancellationToken cancellation = default)
+    {
+        BclCompat.ThrowIfDisposed(disposed, this);
+        var bank = bankLease?.Value ?? throw new InvalidOperationException("Preloading requires a resource bank.");
+        bank.Resources.CheckThread();
+        var loop = bank.Resources.OwnerLoop ?? AppLoop.Current;
+        lifetime ??= new();
+        if (loop == null) return Prepare();
+        using var scope = loop.Enter();
+        return Prepare().WaitAsync(loop.Lifetime);
+
+        async Task Prepare()
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, cancellation);
+            linked.Token.ThrowIfCancellationRequested();
+            await bank.PrepareAsync(media, service!.Device.MixFormat, priority, linked.Token);
+        }
+    }
+
+    /// <summary>Reject new posts and release the bank once current events and tracks finish.
+    /// Stop any looping handles or tracks explicitly to allow draining to complete.</summary>
+    public void ReleaseWhenIdle()
+    {
+        BclCompat.ThrowIfDisposed(disposed, this);
+        if (bankLease == null) throw new InvalidOperationException("Draining requires a resource bank.");
+        draining = true;
+        TryDrain();
+    }
+
+    private void TryDrain()
+    {
+        if (!draining || disposed || events.Count > 0 || scheduled.Count > 0 || parked.Count > 0 ||
+            pausedResumes.Count > 0 || sounds.Count > 0 || track?.Playback.IsPlaying == true) return;
+        foreach (var scope in AllObjects())
+            if (scope.Graph?.RunCount > 0 || scope.Music?.ProgramCount > 0) return;
+        Dispose();
+    }
     private bool looping, trackPausedByPlayer;
     private TimeSpan fadeStart, fadeEnd;
     private double trackGain = 1, fadeStartGain;
@@ -83,24 +130,45 @@ public sealed partial class AudioEventPlayer
     public bool PlayMusic(string name, bool loop = true)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
-        if (bankLease == null || !bankLease.Value.Tracks.TryGetValue(name, out var source)) return false;
+        if (draining || bankLease == null) return false;
+        var bank = bankLease.Value;
         if (fadeEnd == default && string.Equals(trackName, name, StringComparison.OrdinalIgnoreCase) && looping == loop &&
             track is not null && (track.IsPlaying || track.IsPaused)) return true;
-        var next = source.CreateResourcePlayback();
+        IDisposable? lease = null;
+        MusicTrack? next = null;
+        BufferedMusic? buffered = null;
         try
         {
+            if (bank.Streams.TryGetValue(name, out var file))
+            {
+                var input = file.Load();
+                lease = input;
+                buffered = new BufferedMusic(input.Value, service!);
+                next = service!.RegisterMusic(buffered);
+            }
+            else if (bank.DeferredTracks.TryGetValue(name, out var deferred))
+            {
+                var input = deferred.Load();
+                lease = input;
+                next = input.Value.CreateResourcePlayback();
+            }
+            else if (bank.Tracks.TryGetValue(name, out var source)) next = source.CreateResourcePlayback();
+            else return false;
             StopMusic();
             next.SetVolumeLimit(TrackLevel());
             next.Play(loop);
             next.SetVolumeLimit(1);
+            buffered?.Fill();
             trackPausedByPlayer = gameMusicPaused || musicOverride != null;
             if (trackPausedByPlayer) next.Pause();
         }
         catch (Exception error)
         {
-            throw DisposalBatch.Preserve(error, next.Dispose);
+            throw DisposalBatch.Preserve(error, () => { try { next?.Dispose(); } finally { lease?.Dispose(); } });
         }
         track = next;
+        trackLease = lease;
+        stream = buffered;
         trackName = name;
         looping = loop;
         return true;
@@ -127,6 +195,8 @@ public sealed partial class AudioEventPlayer
 
     private void AdvanceTrack()
     {
+        if (trackLease != null && track?.Playback.IsPlaying == false) { StopMusic(); return; }
+        stream?.Fill();
         if (fadeEnd == default) return;
         if (clock >= fadeEnd) { StopMusic(); return; }
         trackGain = fadeStartGain * (fadeEnd - clock).Ticks / (fadeEnd - fadeStart).Ticks;
@@ -136,11 +206,16 @@ public sealed partial class AudioEventPlayer
     public void StopMusic()
     {
         var previous = track;
+        var lease = trackLease;
+        trackLease = null;
+        pastUnderruns = StreamUnderruns;
+        stream = null;
         track = null;
         trackName = null;
         trackPausedByPlayer = false;
         trackGain = 1;
         fadeEnd = default;
-        previous?.Dispose();
+        try { previous?.Dispose(); }
+        finally { lease?.Dispose(); }
     }
 }

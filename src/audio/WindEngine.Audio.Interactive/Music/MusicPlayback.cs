@@ -833,7 +833,8 @@ internal sealed partial class MusicProgramPlayback
                 {
                     if (!nextBuffers.TryGetValue(clip.Media, out var pcm))
                     {
-                        if (previousBuffers is null || !previousBuffers.TryGetValue(clip.Media, out pcm))
+                        if ((previousBuffers is null || !previousBuffers.TryGetValue(clip.Media, out pcm)) &&
+                            (pcm = catalog.Bank?.ReadDeferred(clip.Media, device.MixFormat)) == null)
                         {
                             if (!catalog.Encoded.TryGetValue(clip.Media, out var encoded))
                             {

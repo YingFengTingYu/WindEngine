@@ -330,6 +330,7 @@ internal sealed class SoundGraphPlayback : IPcmSource, IDisposable
 
     private Pcm16SoundBuffer ReadPcm(string media)
     {
+        if (catalog.Bank?.ReadDeferred(media) is { } deferred) return deferred;
         if (catalog.Clips.TryGetValue(media, out var clip)) return clip.Buffer;
         if (catalog.Encoded.TryGetValue(media, out var encoded))
             return PreparedAudioDecoder.Decode(encoded) ?? throw new InvalidDataException($"Invalid audio clip {media}.");

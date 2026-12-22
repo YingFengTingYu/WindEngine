@@ -17,9 +17,12 @@ internal sealed class Mp3MusicPlayback : StreamingMusicPlayback
     private readonly MpegFile reader;
     private readonly int frameBytes;
 
-    public Mp3MusicPlayback(ReadOnlyMemory<byte> data, Func<double> volume, int outputRate) : base(volume, outputRate)
+    public Mp3MusicPlayback(ReadOnlyMemory<byte> data, Func<double> volume, int outputRate)
+        : this(new ReadOnlyMemoryStream(data), volume, outputRate) { }
+
+    internal Mp3MusicPlayback(Stream input, Func<double> volume, int outputRate) : base(volume, outputRate)
     {
-        stream = new ReadOnlyMemoryStream(data);
+        stream = input;
         try
         {
             reader = new MpegFile(stream);

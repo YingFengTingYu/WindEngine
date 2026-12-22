@@ -72,7 +72,7 @@ public sealed partial class AudioEventPlayer
     public AudioPlayback? Post(uint eventId, ulong gameObjectId = BasicGameObjectId)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
-        if (!catalog.Events.ContainsKey(eventId)) return null;
+        if (draining || !catalog.Events.ContainsKey(eventId)) return null;
         var scope = GetObject(gameObjectId);
         ReleaseFinished();
         CollectEvents();

@@ -6,7 +6,26 @@ namespace WindEngine.Audio.Interactive.Build;
 
 public sealed class AudioBuildPlugin : IResourceBuildPlugin
 {
-    public void Register(IResourceCompilerRegistry registry) => registry.Register(new AudioBankCompiler());
+    public void Register(IResourceCompilerRegistry registry)
+    {
+        registry.Register(new AudioBankCompiler());
+        registry.Register(new AudioStreamCompiler());
+    }
+}
+
+internal sealed class AudioStreamCompiler : IResourceCompiler, IResourceBuildInputs
+{
+    public string Type => "wind.audioStream";
+    public int FormatVersion => 1;
+    public string CSharpType => "global::WindEngine.Audio.Interactive.AudioStream";
+    public IEnumerable<string> GetAdditionalInputs(ResourceBuildInput input) => [];
+    public CompiledResource Compile(ResourceBuildInput input)
+    {
+        string ext = Path.GetExtension(input.SourceFile).ToLowerInvariant();
+        if (ext is not (".ogg" or ".mp3")) throw new InvalidDataException("Audio streams require Ogg Vorbis or MP3.");
+        return new(input.Id, input.Group, Type, 1, File.ReadAllBytes(input.SourceFile),
+            new Dictionary<string, string> { ["extension"] = ext });
+    }
 }
 
 /// <summary>Converts a named cue sheet or an already prepared version 1 event graph into a bank.</summary>
@@ -43,7 +62,13 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
             string[] dependencies = catalog.Media.Values.Concat(catalog.Tracks.Values)
                 .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
             if (dependencies.Any(string.IsNullOrWhiteSpace)) throw new InvalidDataException("Empty audio resource ID.");
-            return new(input.Id, input.Group, Type, FormatVersion, source, Dependencies: dependencies);
+            var deferred = dependencies.Where(catalog.Deferred).ToArray();
+            if (deferred.Any(id => id.IndexOf('\n') >= 0)) throw new InvalidDataException("Invalid deferred resource ID.");
+            // Keep the full graph for bundle validation, variant rebinding and mod boundaries.
+            // Only the preload traversal skips these edges.
+            return new(input.Id, input.Group, Type, FormatVersion, source,
+                deferred.Length == 0 ? null : new Dictionary<string, string>
+                { ["wind.deferredDependencies"] = string.Join("\n", deferred) }, dependencies);
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException or ArgumentException
             or NullReferenceException or OverflowException or FormatException)
@@ -79,6 +104,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
         public Dictionary<string, double> Buses { get; init; } = [];
         public Dictionary<string, Dictionary<string, double>> Snapshots { get; init; } = [];
         public Dictionary<string, string> Tracks { get; init; } = [];
+        public Dictionary<string, string> Loading { get; init; } = [];
     }
 
     private sealed class Cue
@@ -172,6 +198,7 @@ public sealed class AudioBankCompiler : IResourceCompiler, IResourceBuildInputs
         {
             result.Version = sheet.Version;
             result.Tracks = sheet.Tracks;
+            result.Loading = sheet.Loading;
             foreach (var (name, volume) in sheet.Buses) result.BusVolumesDb.Add(Bus(name), volume);
             foreach (var (name, value) in sheet.Parameters) result.GameParameters.Add(Id(name), value);
             foreach (var (name, levels) in sheet.Snapshots)

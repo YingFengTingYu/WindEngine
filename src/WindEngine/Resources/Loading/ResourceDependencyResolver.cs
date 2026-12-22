@@ -12,8 +12,11 @@ internal static class ResourceDependencyResolver
             var id = entry.Descriptor.Id;
             if (visited.Contains(id)) return;
             if (!active.Add(id)) throw new InvalidDataException($"Cyclic preload dependency at {id}.");
+            var deferred = entry.Descriptor.Properties.TryGetValue("wind.deferredDependencies", out string ids)
+                ? new HashSet<string>(ids.Split('\n'), StringComparer.Ordinal) : null;
             foreach (string address in entry.Descriptor.Dependencies)
-                Visit(entries[manager.Dependency(entry.Descriptor, address)]);
+                if (deferred?.Contains(address) != true)
+                    Visit(entries[manager.Dependency(entry.Descriptor, address)]);
             active.Remove(id);
             visited.Add(id);
             order.Add(entry);

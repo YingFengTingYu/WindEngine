@@ -50,9 +50,11 @@ internal abstract class StreamingMusicPlayback(Func<double> volume, int outputRa
             throw new InvalidDataException("Could not restart music.");
     }
 
-    public override void MixInto(float[] destination, int frameCount)
+    public override void MixInto(float[] destination, int frameCount) => ReadFrames(destination, frameCount);
+
+    internal int ReadFrames(float[] destination, int frameCount)
     {
-        if (!IsActive || disposed) return;
+        if (!IsActive || disposed) return 0;
         if ((uint)frameCount > (uint)(destination.Length / StereoChannels))
             throw new ArgumentOutOfRangeException(nameof(frameCount));
 
@@ -62,7 +64,7 @@ internal abstract class StreamingMusicPlayback(Func<double> volume, int outputRa
             if (!hasCurrent && (!Loop || !Seek(0)))
             {
                 Stop();
-                return;
+                return frame;
             }
 
             if (gain > 0)
@@ -88,11 +90,12 @@ internal abstract class StreamingMusicPlayback(Func<double> volume, int outputRa
                 if (!Loop || !Seek(0))
                 {
                     Stop();
-                    return;
+                    return frame + 1;
                 }
                 phase = remaining;
             }
         }
+        return frameCount;
     }
 
     private bool Seek(long frame)

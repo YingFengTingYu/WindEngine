@@ -107,6 +107,7 @@ public sealed partial class AudioEventPlayer : IDisposable
     public bool Play(uint eventId, ulong gameObjectId)
     {
         BclCompat.ThrowIfDisposed(disposed, this);
+        if (draining) return false;
         if (catalog.Policies.ContainsKey(eventId)) return Post(eventId, gameObjectId) != null;
         ReleaseFinished();
         return PostEvent(eventId, musicVoice: false, GetObject(gameObjectId));
@@ -222,6 +223,7 @@ public sealed partial class AudioEventPlayer : IDisposable
         while (musicEntries.TryDequeue(out var entry)) entry.Deliver();
         CollectEvents();
         while (notifications.TryDequeue(out var notification)) Notification?.Invoke(notification);
+        TryDrain();
     }
 
     public void StopAll()
@@ -256,6 +258,8 @@ public sealed partial class AudioEventPlayer : IDisposable
         createMusic = null;
         createSoundGraph = null;
         service?.DetachPlayer(this, TickAttached);
+        if (lifetime != null) cleanup.Run(lifetime.Cancel);
+        cleanup.Dispose(lifetime);
         if (package != null) cleanup.Run(() => resources.Unmount(package.Name));
         cleanup.Dispose(bankLease);
         bankLease = null;

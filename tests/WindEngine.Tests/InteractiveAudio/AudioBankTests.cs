@@ -88,10 +88,11 @@ internal static class AudioBankTests
         var device = new TestAudioDevice();
         using var app = new TestApp(driver, device);
         app.Initialize();
-        app.Resources.Register(new AudioBankLoader());
+        var cache = new AudioBankLoader();
+        app.Resources.Register(cache);
         app.Resources.Mount(new TestCatalog("game", [
             new("Tone", "audio", "wind.sound", 1, AudioTests.Wave(128)),
-            Compile("""{"events":{"Hi":{"play":{"sound":"Tone"}}}}""")
+            Compile("""{"events":{"Hi":{"play":{"sound":"Tone"}}},"loading":{"Tone":"onDemand"}}""")
         ]).Open());
         var reference = app.Resources.Get<AudioBank>(new("game", "Bank"));
         var task = app.Audio.LoadBankAsync(reference);
@@ -99,11 +100,79 @@ internal static class AudioBankTests
         while (!task.IsCompleted && timeout.Elapsed < TimeSpan.FromSeconds(5)) { app.Loop.Pump(); Thread.Yield(); }
         Check(task.IsCompleted, "No progress on the owner loop.");
         var player = task.GetAwaiter().GetResult();
+        var tone = app.Resources.Get<SoundClip>(new("game","Tone"));
+        Check(tone.CaptureResidency().LastLoadOrder == 0, "Async bank eagerly read deferred sound.");
+        var prepared = player.PrepareMediaAsync("Tone");
+        timeout.Restart();
+        while (!prepared.IsCompleted && timeout.Elapsed < TimeSpan.FromSeconds(5)) { app.Loop.Pump(); Thread.Yield(); }
+        Check(prepared.IsCompleted, "No media preload progress.");
+        prepared.GetAwaiter().GetResult();
+        Check(cache.CachedPcmBytes > 0, "Missing prepared sound.");
         Check(app.Audio.LoadBankAsync(reference, cancellation: new CancellationToken(true)).IsCanceled, "Load cancellation ignored.");
         var sound = player.Post("Hi");
-        Check(sound.IsActive, "Async bank not connected.");
+        Check(sound.IsActive && cache.CacheHits == 1, "Async bank not connected.");
         app.Dispose();
         Check(!sound.IsActive && device.Sources.Count == 0, "Application shutdown leaked a bank or audio device source.");
+    }
+
+    internal static void Deferred()
+    {
+        var device = new TestAudioDevice();
+        using var audio = new AudioService(device);
+        using var resources = new ResourceManager();
+        var cache = new AudioBankLoader { PcmCacheBudgetBytes = 1024 };
+        resources.Register(cache);
+        resources.Register(new AudioStreamLoader());
+        resources.Register(new SoundResourceLoader(audio));
+        var bank = Compile("""
+        {"events":{"One":{"play":{"sound":"Tone"}}},"tracks":{"Song":"Long"},
+         "loading":{"Tone":"onDemand","Long":"streaming"}}
+        """);
+        Check(bank.Dependencies.Count == 2 && bank.Properties.ContainsKey("wind.deferredDependencies"),
+            "Deferred media lost its dependency metadata.");
+        var ogg = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio", "ogg-endian.ogg"));
+        resources.Mount(new TestCatalog("game", [
+            new("Tone", "audio", "wind.sound", 1, AudioTests.Wave(128)),
+            new("Long", "audio", "wind.audioStream", 1, ogg, new Dictionary<string, string> { ["extension"] = ".ogg" }),
+            bank, bank with { Id = "Second" }
+        ], compress: false).Open());
+        using var a = audio.LoadBank(resources.Get<AudioBank>(new("game", "Bank")));
+        using var b = audio.LoadBank(resources.Get<AudioBank>(new("game", "Second")));
+        var tone = resources.Get<SoundClip>(new("game", "Tone"));
+        var file = resources.Get<AudioStream>(new("game", "Long"));
+        Check(cache.CachedPcmBytes == 0 && tone.CaptureResidency().LeaseCount == 0 &&
+            file.CaptureResidency().LeaseCount == 0, "Eager media acquisition.");
+        var one = a.Post("One");
+        var two = b.Post("One");
+        Check(cache.CacheHits == 1 && cache.CachedPcmBytes > 0, "PCM not shared across banks.");
+        cache.PcmCacheBudgetBytes = 0;
+        a.ReleaseWhenIdle();
+        Check(a.Post("One") == null && one.IsActive, "Draining interrupted an active voice.");
+        float[] Render(int frames)
+        {
+            var pcm = new float[2 * frames];
+            foreach (var source in device.Sources) if (source.IsActive) source.MixInto(pcm, frames);
+            return pcm;
+        }
+        Check(cache.CachedPcmBytes == 0 && Render(200)[0] == 1, "Eviction interrupted playback.");
+        audio.Update(TimeSpan.Zero);
+        Check(!one.IsActive && !two.IsActive && resources.Get<AudioBank>(new("game","Bank")).CaptureResidency().LeaseCount == 0,
+            "Drained bank still resident.");
+        Check(b.PlayMusic("Song") && file.CaptureResidency().LeaseCount == 1, "Stream not leased.");
+        Check(Render(4096).Any(x => x != 0), "Silent stream.");
+        var pos = b.CurrentTrack.Position;
+        b.SetMusicPaused(true);
+        Check(Render(2048).All(x => x == 0) && b.CurrentTrack.Position == pos, "Pause moved streamed cursor.");
+        b.SetMusicPaused(false);
+        Render(18000);
+        Check(b.StreamUnderruns == 1, "Missing underrun.");
+        audio.Update();
+        Check(Render(4096).Any(x => x != 0), "Stream did not recover after starvation.");
+        b.StopMusic();
+        Check(file.CaptureResidency().LeaseCount == 0, "Stream lease retained.");
+        b.Dispose();
+        resources.Unmount("game");
+        Check(device.Sources.Count == 0, "Leaked audio stream.");
     }
 
     internal static void Tracker()

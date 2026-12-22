@@ -17,12 +17,21 @@ internal sealed class AudioEventCatalog
     public Dictionary<uint, AudioEventPolicy> Policies { get; set; } = [];
     public Dictionary<string, Dictionary<uint, double>> Snapshots { get; set; } = [];
     public Dictionary<string, string> Tracks { get; set; } = [];
+    public Dictionary<string, string> Loading { get; set; } = [];
+    internal AudioBank? Bank { get; set; }
+    internal bool Deferred(string address) => Loading.GetValueOrDefault(address, "resident") != "resident";
     internal Dictionary<string, Playback.SoundClip> Clips { get; } = [];
     internal Dictionary<string, ReadOnlyMemory<byte>> Encoded { get; } = [];
 
     public void Validate()
     {
         if (Version != 1) throw new InvalidDataException($"Unsupported audio catalog version {Version}.");
+        var mediaIds = Media.Values.ToHashSet(StringComparer.Ordinal);
+        var trackIds = Tracks.Values.ToHashSet(StringComparer.Ordinal);
+        foreach (var (address, mode) in Loading)
+            if (string.IsNullOrWhiteSpace(address) || !(mediaIds.Contains(address) || trackIds.Contains(address)) ||
+                mode is not ("resident" or "onDemand" or "streaming") || mode == "streaming" && mediaIds.Contains(address))
+                throw new InvalidDataException($"Invalid loading policy '{mode}' for '{address}'.");
         foreach (var (id, policy) in Policies)
         {
             if (!Events.ContainsKey(id) || policy.MaxInstances < 0 || policy.MaxPerObject < 0 ||

@@ -123,7 +123,7 @@ namespace WindEngine.Platforms.Android
             {
                 if (graphicsBackend == null)
                 {
-                    graphicsBackend = CreateGraphicsBackendWithBootstrap();
+                    graphicsBackend = drivers.Create(options.Backend, Registry, this, window);
                 }
                 else
                 {
@@ -560,19 +560,6 @@ namespace WindEngine.Platforms.Android
             DetachSurfaceResources();
             graphicsBackend?.Dispose();
             graphicsBackend = null;
-        }
-
-        private IAndroidGraphicsBackend CreateGraphicsBackendWithBootstrap()
-        {
-            try
-            {
-                return drivers.Create(options.Backend, Registry, this, window);
-            }
-            catch (AndroidEglException error) when (error.RequiresContextRebuild)
-            {
-                AndroidLog.Error("WindEngine", $"Android graphics startup failed; rebuilding the context once: {error.Message}");
-                return drivers.Create(options.Backend, Registry, this, window);
-            }
         }
 
         private bool RequestGraphicsContextRecovery(Exception exception)

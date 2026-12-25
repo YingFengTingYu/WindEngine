@@ -36,7 +36,18 @@ namespace WindEngine.Platforms.Android
                 throw new ArgumentOutOfRangeException(nameof(backend), backend, "Unsupported Android graphics backend.");
             }
 
-            AndroidNativeEglContext eglContext = AndroidNativeEglContext.Create(nativeWindow);
+            // Rebuild only the EGL context. Retrying the entire selection could launch Vulkan twice.
+            AndroidNativeEglContext eglContext;
+            try
+            {
+                eglContext = AndroidNativeEglContext.Create(nativeWindow);
+            }
+            catch (AndroidEglException error) when (error.RequiresContextRebuild)
+            {
+                AndroidLog.Error("WindEngine", $"Rebuilding the EGL context once after startup failure: {error.Message}");
+                eglContext = AndroidNativeEglContext.Create(nativeWindow);
+            }
+
             try
             {
                 OpenGLESGraphicsDriver graphicsDriver = new(host, eglContext.Gl);

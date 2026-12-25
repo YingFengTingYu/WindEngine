@@ -36,6 +36,7 @@ public sealed partial class FreeBSDHost
             Audio = audio,
             MusicDecoders = options.MusicDecoders,
             Loop = ownerLoop,
+            Presentation = PresentationHost.Desktop(FramePacing, graphics.Configure),
             Storage = storage,
             Notifications = notifications?.Notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && OssMicrophone.IsAvailable()
@@ -75,7 +76,7 @@ public sealed partial class FreeBSDHost
             wasActive = active;
             wasPresenting = presenting;
             long interval = active ? foregroundTicks : inactiveTicks;
-            if (presenting && now >= nextFrame)
+            if (presenting && (now >= nextFrame || app.Presentation.Pending))
             {
                 if (resized)
                 {
@@ -87,11 +88,21 @@ public sealed partial class FreeBSDHost
                 bool draw = active || app.RunWhenInactive;
                 if (draw) draw = app.TickAfterPump(BclCompat.GetElapsedTime(lastFrame, now));
                 if (app.IsDisposed) break;
-                graphics.Present(draw);
+                if (draw || firstFrame || resized)
+                {
+                    long start = Stopwatch.GetTimestamp();
+                    graphics.Present(draw);
+                    app.Presentation.Submitted(start);
+                }
                 firstFrame = false;
                 lastFrame = now;
                 long finished = Stopwatch.GetTimestamp(), deadline = nextFrame + interval;
-                nextFrame = interval == 0 ? finished : finished >= deadline + interval ? finished + interval : deadline;
+                if (app.Presentation.Enabled)
+                {
+                    interval = IntervalTicks(app.Presentation.NextInterval(TimeSpan.Zero));
+                    nextFrame = now + interval;
+                }
+                else nextFrame = interval == 0 ? finished : finished >= deadline + interval ? finished + interval : deadline;
             }
             // Wayland does not expose a reliable screen-global window position.
             accessibility?.Update(width, height, new Rect(0, 0, window.Width, window.Height),

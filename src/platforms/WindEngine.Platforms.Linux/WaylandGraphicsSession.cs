@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Graphics.Vulkan;
@@ -9,6 +10,7 @@ namespace WindEngine.Platforms.Linux;
 internal abstract class WaylandGraphicsSession : IDisposable
 {
     internal abstract IGraphicsDriver Driver { get; }
+    internal virtual Func<PresentMode, PresentationSupport> Configure => null;
     internal abstract void Resize(int width, int height);
     internal abstract void Present(bool drewFrame);
     public abstract void Dispose();
@@ -20,6 +22,7 @@ internal abstract class WaylandGraphicsSession : IDisposable
     private sealed class GlSession : WaylandGraphicsSession
     {
         private readonly WaylandEglWindow egl;
+        internal override Func<PresentMode, PresentationSupport> Configure => egl.Configure;
         private OpenGLApi api;
         private OpenGLGraphicsDriver driver;
 

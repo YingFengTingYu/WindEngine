@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Graphics.Vulkan;
@@ -9,6 +10,7 @@ namespace WindEngine.Platforms.FreeBSD;
 internal abstract class X11GraphicsSession : IDisposable
 {
     internal abstract IGraphicsDriver Driver { get; }
+    internal virtual Func<PresentMode, PresentationSupport> Configure => null;
     internal abstract (int Width, int Height) Size(int width, int height);
     internal abstract void SizeChanged();
     internal abstract void Present();
@@ -23,6 +25,7 @@ internal abstract class X11GraphicsSession : IDisposable
     private sealed class GlSession : X11GraphicsSession
     {
         private readonly EglWindow egl;
+        internal override Func<PresentMode, PresentationSupport> Configure => egl.Configure;
         private OpenGLApi api;
         private OpenGLGraphicsDriver driver;
 

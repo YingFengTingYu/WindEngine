@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using WindEngine.App;
 
 namespace WindEngine.Platforms.NetBSD;
 
@@ -9,6 +10,23 @@ internal sealed unsafe partial class EglWindow : IDisposable
     private readonly nint display;
     private nint context, surface;
     private bool initialized;
+    private readonly bool defaultSync;
+    private int minInterval, maxInterval;
+    private bool knownRange;
+
+    internal PresentationSupport Configure(PresentMode mode)
+    {
+        bool sync = mode == PresentMode.PlatformDefault ? defaultSync : mode != PresentMode.Immediate;
+        int interval = sync ? 1 : 0;
+        if (knownRange) interval = Math.Clamp(interval, minInterval, maxInterval);
+        if (eglSwapInterval(display, interval) == 0)
+            return new(PresentMode.PlatformDefault, PresentModes.None, PresentationControl.Rejected,
+                Reason: "eglSwapInterval failed.");
+        var available = (minInterval == 0 ? PresentModes.Immediate : PresentModes.None) |
+            (maxInterval >= 1 ? PresentModes.Synced : PresentModes.None);
+        return PresentationSupport.Selected(interval == 0 ? PresentMode.Immediate : PresentMode.Synced,
+            knownRange ? available : PresentModes.None, knownRange ? PresentationControl.Applied : PresentationControl.Requested);
+    }
 
     public EglWindow(nint nativeDisplay, nuint window, nuint visual, bool desktop, bool allowEs2, bool vsync)
     {
@@ -35,6 +53,7 @@ internal sealed unsafe partial class EglWindow : IDisposable
                         throw new NotSupportedException($"EGL cannot create a GLES window on {target}.");
                 }
             }
+            defaultSync = vsync;
             if (eglSwapInterval(display, vsync ? 1 : 0) == 0) throw Error("eglSwapInterval");
         }
         catch { Dispose(); throw; }
@@ -68,7 +87,11 @@ internal sealed unsafe partial class EglWindow : IDisposable
             if (surface == 0) continue;
             context = eglCreateContext(display, config, 0, rendering);
             if (context != 0 && eglMakeCurrent(display, surface, surface, context) != 0)
+            {
+                knownRange = eglGetConfigAttrib(display, config, 0x303B, out minInterval) != 0 &&
+                    eglGetConfigAttrib(display, config, 0x303C, out maxInterval) != 0 && minInterval <= maxInterval;
                 return true;
+            }
             if (context != 0) { eglDestroyContext(display, context); context = 0; }
             eglDestroySurface(display, surface);
             surface = 0;

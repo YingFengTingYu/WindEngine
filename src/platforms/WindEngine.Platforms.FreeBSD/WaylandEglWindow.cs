@@ -30,6 +30,7 @@ internal sealed partial class WaylandEglWindow : IDisposable
     // EGL may still report the old buffer until the first swap at the new size.
     public (int Width, int Height) Size => (width, height);
     public void Swap() => egl.Swap();
+    internal App.PresentationSupport Configure(App.PresentMode mode) => egl.Configure(mode);
 
     public bool Resize(int nextWidth, int nextHeight)
     {

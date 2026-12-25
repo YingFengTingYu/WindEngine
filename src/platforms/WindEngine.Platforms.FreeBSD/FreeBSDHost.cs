@@ -166,6 +166,7 @@ public sealed unsafe partial class FreeBSDHost(FreeBSDWindowOptions? options = n
             Audio = audio,
             MusicDecoders = options.MusicDecoders,
             Loop = ownerLoop,
+            Presentation = PresentationHost.Desktop(FramePacing, graphics.Configure),
             Storage = storage,
             Notifications = notifications?.Notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && OssMicrophone.IsAvailable()
@@ -210,7 +211,7 @@ public sealed unsafe partial class FreeBSDHost(FreeBSDWindowOptions? options = n
             wasPresenting = presenting;
             long interval = active ? foregroundTicks : inactiveTicks;
 
-            if (presenting && now >= nextFrame)
+            if (presenting && (now >= nextFrame || app.Presentation.Pending))
             {
                 (int w, int h) = graphics.Size(nativeWidth, nativeHeight);
                 if (w != width || h != height)
@@ -219,14 +220,24 @@ public sealed unsafe partial class FreeBSDHost(FreeBSDWindowOptions? options = n
                     graphics.SizeChanged();
                     app.Resize(w, h, options.Width, options.Height);
                 }
-                if (app.TickAfterPump(BclCompat.GetElapsedTime(lastFrame, now))) graphics.Present();
+                if (app.TickAfterPump(BclCompat.GetElapsedTime(lastFrame, now)))
+                {
+                    long start = Stopwatch.GetTimestamp();
+                    graphics.Present();
+                    app.Presentation.Submitted(start);
+                }
                 if (app.IsDisposed) break;
                 lastFrame = now;
                 long finished = Stopwatch.GetTimestamp();
                 long deadline = nextFrame + interval;
                 // Follow absolute deadlines to avoid drift from variable CPU work.
                 // Re-anchor after a missed slot instead of issuing a burst of catch-up frames.
-                nextFrame = interval == 0 ? finished : finished >= deadline + interval ? finished + interval : deadline;
+                if (app.Presentation.Enabled)
+                {
+                    interval = IntervalTicks(app.Presentation.NextInterval(TimeSpan.Zero));
+                    nextFrame = now + interval;
+                }
+                else nextFrame = interval == 0 ? finished : finished >= deadline + interval ? finished + interval : deadline;
             }
 
             if (accessibility != null)

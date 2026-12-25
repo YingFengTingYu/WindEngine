@@ -101,6 +101,14 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
             Audio = audio,
             MusicDecoders = options.MusicDecoders,
             Loop = loop,
+            Presentation = PresentationHost.Desktop(pacing, mode =>
+            {
+                bool available = native.HasRetrace != null && native.SwapSynced != null && native.HasRetrace() != 0;
+                VerticalSync = available && (mode == PresentMode.PlatformDefault ? pacing.VerticalSync : mode != PresentMode.Immediate);
+                return new(VerticalSync ? PresentMode.Synced : PresentMode.PlatformDefault,
+                    available ? PresentModes.Synced : PresentModes.None, PresentationControl.Requested,
+                    Reason: VerticalSync ? "Bounded BScreen retrace wait, swap synchronization unverified." : "BGLView swap.");
+            }),
             Storage = storage,
             OpenMicrophoneAsync = HaikuMicrophone.IsAvailable(native) ? () => HaikuMicrophone.OpenAsync(native) : null,
             Interaction = desktop.Interaction,
@@ -167,7 +175,7 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
                 wasPresenting = presenting;
                 // Frame limits remain independent of the requested vertical-retrace wait.
                 interval = (long)(pacing.GetInterval(active).TotalSeconds * Stopwatch.Frequency);
-                if (presenting && now >= nextFrame)
+                if (presenting && (now >= nextFrame || app.Presentation.Pending))
                 {
                     if (width != BackBufferWidth || height != BackBufferHeight)
                     {
@@ -177,12 +185,19 @@ public sealed unsafe class HaikuHost : IGraphicsDriverHost
                     }
                     if (app.TickAfterPump(BclCompat.GetElapsedTime(lastFrame, now)) && !app.IsDisposed)
                     {
+                        long start = Stopwatch.GetTimestamp();
                         driver.Present();
                         if (VerticalSync) native.SwapSynced();
                         else native.Swap();
+                        app.Presentation.Submitted(start);
                     }
                     lastFrame = now;
-                    nextFrame = Math.Max(now, nextFrame) + interval;
+                    if (app.Presentation.Enabled)
+                    {
+                        interval = (long)(app.Presentation.NextInterval(TimeSpan.Zero).TotalSeconds * Stopwatch.Frequency);
+                        nextFrame = now + interval;
+                    }
+                    else nextFrame = Math.Max(now, nextFrame) + interval;
                 }
             }
             finally { context.Release(); }

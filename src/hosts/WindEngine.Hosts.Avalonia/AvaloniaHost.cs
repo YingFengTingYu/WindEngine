@@ -48,6 +48,7 @@ internal sealed class AvaloniaHost : IGraphicsDriverHost, IDisposable
             Game = AppHostServices.Create(factory, new(driver, Input, view.Preferences, setCursor)
             {
                 Loop = loop,
+                Presentation = PresentationHost.System("Avalonia owns the framebuffer and presentation."),
                 TextInput = Text,
                 Storage = new GameStorage(new KeyValueUserData(view.Preferences), null, null),
                 Interaction = platform.Interaction,
@@ -103,7 +104,12 @@ internal sealed class AvaloniaHost : IGraphicsDriverHost, IDisposable
             long now = Stopwatch.GetTimestamp();
             var elapsed = lastTimestamp == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(lastTimestamp, now);
             lastTimestamp = now;
-            if (Game.Tick(elapsed)) driver.Present();
+            if (Game.Tick(elapsed))
+            {
+                long start = Stopwatch.GetTimestamp();
+                driver.Present();
+                Game.Presentation.Submitted(start);
+            }
         }
         finally { inCallback = false; }
     }

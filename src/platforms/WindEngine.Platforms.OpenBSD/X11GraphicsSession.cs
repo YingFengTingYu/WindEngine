@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using WindEngine.App;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.OpenGL.Bindings;
 using WindEngine.Graphics.Rendering;
@@ -11,6 +12,21 @@ internal sealed unsafe class X11GraphicsSession : IDisposable
     private readonly nint display;
     private readonly nuint window;
     private nint context;
+    private SwapInterval swapInterval;
+    private bool defaultSync, adaptive;
+
+    internal PresentationSupport Configure(PresentMode mode)
+    {
+        if (swapInterval == null) return new(PresentMode.PlatformDefault, PresentModes.None,
+            PresentationControl.Unknown, Reason: "GLX_EXT_swap_control unavailable.");
+        var modes = PresentModes.Synced | PresentModes.Immediate;
+        if (adaptive) modes |= PresentModes.Adaptive;
+        if (mode == PresentMode.PlatformDefault) mode = defaultSync ? PresentMode.Synced : PresentMode.Immediate;
+        var selected = PresentationSupport.Choose(mode, modes);
+        swapInterval(display, window, selected == PresentMode.Adaptive ? -1 : selected == PresentMode.Immediate ? 0 : 1);
+        // GLX_EXT_swap_control has no success result.
+        return PresentationSupport.Selected(selected, modes, PresentationControl.Requested);
+    }
     private OpenGLApi api;
     private OpenGLGraphicsDriver driver;
 
@@ -84,9 +100,15 @@ internal sealed unsafe class X11GraphicsSession : IDisposable
                 throw new PlatformNotSupportedException("Could not make a Xenocara GLX context current.");
             api = OpenGLApi.GetApi(glXGetProcAddressARB);
             driver = new OpenGLGraphicsDriver(host, api);
+            defaultSync = host.VerticalSync;
             nint swap = glXGetProcAddressARB("glXSwapIntervalEXT");
-            if (swap != 0 && (Marshal.PtrToStringAnsi(glXQueryExtensionsString(display, screen)) ?? "").Split(' ').Contains("GLX_EXT_swap_control"))
-                Marshal.GetDelegateForFunctionPointer<SwapInterval>(swap)(display, window, host.VerticalSync ? 1 : 0);
+            var extensions = (Marshal.PtrToStringAnsi(glXQueryExtensionsString(display, screen)) ?? "").Split(' ');
+            if (swap != 0 && extensions.Contains("GLX_EXT_swap_control"))
+            {
+                swapInterval = Marshal.GetDelegateForFunctionPointer<SwapInterval>(swap);
+                adaptive = extensions.Contains("GLX_EXT_swap_control_tear");
+                Configure(PresentMode.PlatformDefault);
+            }
         }
         catch (Exception error) { throw DisposalBatch.Preserve(error, Dispose); }
         finally { X11.XFree(visual); }

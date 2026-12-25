@@ -8,7 +8,7 @@
         <WasmMainJSPath Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">main.mjs</WasmMainJSPath>
     </PropertyGroup>
     <ItemGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">
-        <WasmExtraFilesToDeploy Include="../WindEngine.Testing/test-surface.mjs;../../src/platforms/WindEngine.Platforms.Web/web/wind-surface.mjs;../../src/platforms/WindEngine.Platforms.Web/web/wind-webgl-mesh.mjs" />
+        <WasmExtraFilesToDeploy Include="../WindEngine.Testing/test-surface.mjs;../../src/platforms/WindEngine.Platforms.Web/web/wind-surface.mjs;../../src/platforms/WindEngine.Platforms.Web/web/wind-graphics.mjs;../../src/platforms/WindEngine.Platforms.Web/web/wind-webgl-mesh.mjs" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/WindEngine/WindEngine.csproj" />

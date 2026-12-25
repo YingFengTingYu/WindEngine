@@ -4,6 +4,7 @@ namespace WindEngine.App
     {
         private TimeSpan accumulated;
         private bool advancing;
+        internal int FixedRate => Fixed ? options.UpdatesPerSecond : 0;
         internal bool Fixed => options.IsFixedTimeStep;
         internal long TotalUpdates { get; private set; }
         internal TimeSpan UntilUpdate => accumulated >= Step ? TimeSpan.Zero : Step - accumulated;

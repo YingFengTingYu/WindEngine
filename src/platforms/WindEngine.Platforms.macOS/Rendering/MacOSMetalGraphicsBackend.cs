@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Platforms.macOS.Input;
 using WindEngine.Graphics.Metal;
 using WindEngine.Graphics.Rendering;
@@ -9,7 +10,7 @@ namespace WindEngine.Platforms.macOS
     using MetalKit;
     using WindEngine;
 
-    internal sealed class MacOSMetalGraphicsBackend : IMacOSGraphicsBackend
+    internal sealed class MacOSMetalGraphicsBackend : IMacOSGraphicsBackend, IMacPresentation
     {
         private readonly MacOSGameView view;
         private readonly MTKView metalView;
@@ -42,6 +43,16 @@ namespace WindEngine.Platforms.macOS
             {
                 throw DisposalBatch.Preserve(error, () => DisposalBatch.DisposeAll(renderer, graphicsDriver, metalView, view));
             }
+        }
+
+        public void SetRate(int framesPerSecond) => metalView.PreferredFramesPerSecond = framesPerSecond;
+
+        public PresentationSupport Configure(PresentMode mode)
+        {
+            if (metalView.Layer is not CoreAnimation.CAMetalLayer layer)
+                return PresentationSupport.System("The Metal layer is unavailable.");
+            layer.DisplaySyncEnabled = mode != PresentMode.Immediate;
+            return PresentationSupport.Interval(layer.DisplaySyncEnabled);
         }
 
         public string Name => "Metal";

@@ -86,6 +86,15 @@ namespace WindEngine.Platforms.macOS
                     Audio = audio,
                     MusicDecoders = musicDecoders,
                     Loop = loop,
+                    Presentation = new PresentationHost
+                    {
+                        InitialRate = RenderRate.Cap(this.options.MaxFramesPerSecond),
+                        CallbackDriven = true,
+                        Configure = mode => graphicsBackend is IMacPresentation presentation
+                            ? presentation.Configure(mode) : PresentationSupport.System("External macOS renderer."),
+                        SetRate = _ => ConfigureCallbackRate(),
+                        BeginDraw = graphicsBackend.BeginFrame
+                    },
                     OpenMicrophoneAsync = AppleMicrophone.OpenAsync,
                     SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(),
                     Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput),
@@ -299,9 +308,19 @@ namespace WindEngine.Platforms.macOS
             clientBoundsChanged = true;
         }
 
+        private void ConfigureCallbackRate()
+        {
+            if (graphicsBackend is not IMacPresentation presentation) return;
+            int maximum = OperatingSystem.IsMacOSVersionAtLeast(12)
+                ? (int)(GetWindowScreen()?.MaximumFramesPerSecond ?? 0) : 0;
+            presentation.SetRate(runtime.Presentation.PreferredCallbackRate(maximum > 0 ? maximum : 120));
+        }
+
         private void RefreshFullScreenFrame()
         {
-            if (disposed || !customFullScreen) return;
+            if (disposed) return;
+            runtime.Presentation.DisplayChanged();
+            if (!customFullScreen) return;
             if (GetWindowScreen() is { } screen && !window.Frame.Equals(screen.Frame))
                 window.SetFrame(screen.Frame, true);
             clientBoundsChanged = true;
@@ -505,7 +524,7 @@ namespace WindEngine.Platforms.macOS
             double totalSeconds = stopwatch.Elapsed.TotalSeconds;
             double elapsed = Math.Max(0, totalSeconds - lastFrameSeconds);
             lastFrameSeconds = totalSeconds;
-            graphicsBackend.BeginFrame();
+            bool drew = false;
             try
             {
                 if (clientBoundsChanged)
@@ -513,7 +532,7 @@ namespace WindEngine.Platforms.macOS
                     ResizeRuntime();
                 }
 
-                runtime.Tick(TimeSpan.FromSeconds(elapsed));
+                drew = runtime.Tick(TimeSpan.FromSeconds(elapsed));
                 if (!runtime.IsDisposed) accessibility?.Update(BackBufferWidth, BackBufferHeight, runtime.IsActive);
                 if (runtime.ExitRequested)
                 {
@@ -522,7 +541,12 @@ namespace WindEngine.Platforms.macOS
             }
             finally
             {
-                if (!runtime.IsDisposed) graphicsBackend.Present();
+                if (drew && !runtime.IsDisposed)
+                {
+                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    graphicsBackend.Present();
+                    runtime.Presentation.Submitted(start);
+                }
             }
         }
 

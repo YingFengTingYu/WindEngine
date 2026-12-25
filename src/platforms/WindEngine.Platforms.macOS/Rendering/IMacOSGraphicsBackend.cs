@@ -4,6 +4,12 @@ namespace WindEngine.Platforms.macOS
     using CoreGraphics;
     using WindEngine;
 
+    internal interface IMacPresentation
+    {
+        App.PresentationSupport Configure(App.PresentMode mode);
+        void SetRate(int framesPerSecond);
+    }
+
     public interface IMacOSGraphicsBackend : IDisposable
     {
         string Name { get; }

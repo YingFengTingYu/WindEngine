@@ -132,6 +132,10 @@ namespace WindEngine.Platforms.visionOS
                 Audio = audio,
                 MusicDecoders = musicDecoders,
                 Loop = loop,
+                Presentation = PresentationHost.System("visionOS controls compositor timing.", options.MaxFramesPerSecond,
+                    // Let MTKView select a supported cadence. A lower non-divisor hint can undershoot the cap.
+                    _ => view.PreferredFramesPerSecond = Math.Max(120, FrameRate),
+                    beginDraw: () => graphics!.BeginDrawableFrame((nint)view.Handle)),
                 Storage = storage,
                 Notifications = Notifications.Create(),
                 OpenMicrophoneAsync = LegacyMicrophone.OpenAsync,
@@ -172,15 +176,16 @@ namespace WindEngine.Platforms.visionOS
             Notifications.Drain(payload => Application.Notifications.ReceiveActivation(payload));
             double delta = lastTime == 0 ? 1.0 / options.MaxFramesPerSecond : Math.Clamp(size.Timestamp - lastTime, 0, 0.25);
             lastTime = size.Timestamp;
-            graphics!.BeginDrawableFrame((nint)view!.Handle);
-            Application!.Tick(TimeSpan.FromSeconds(delta));
-            if (!Application.IsDisposed)
+            bool drew = Application.Tick(TimeSpan.FromSeconds(delta));
+            if (drew && !Application.IsDisposed)
             {
-                graphics.Present();
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                graphics!.Present();
+                Application.Presentation.Submitted(start);
                 if (Diagnostics && (++presented == 1 || presented % 120 == 0))
                     Console.WriteLine($"[Host] present={presented} active={Application.IsActive} size={size.Width}x{size.Height} {audio?.Statistics}");
-                accessibility?.Update(size.Width, size.Height, Application.IsActive);
             }
+            if (!Application.IsDisposed) accessibility?.Update(size.Width, size.Height, Application.IsActive);
             return !Application.IsDisposed && !Application.ExitRequested;
         }
 

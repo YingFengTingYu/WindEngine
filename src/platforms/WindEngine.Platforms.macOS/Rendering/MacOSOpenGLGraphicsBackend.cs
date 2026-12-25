@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Platforms.macOS.Input;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
@@ -12,7 +13,7 @@ namespace WindEngine.Platforms.macOS
     using GL = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
 
 #pragma warning disable CA1422
-    internal sealed class MacOSOpenGLGraphicsBackend : IMacOSGraphicsBackend
+    internal sealed class MacOSOpenGLGraphicsBackend : IMacOSGraphicsBackend, IMacPresentation
     {
         private readonly MacOSHost app;
         private readonly MacOSGameView view;
@@ -20,7 +21,7 @@ namespace WindEngine.Platforms.macOS
         private readonly NSOpenGLContext context;
         private readonly GL gl;
         private readonly OpenGLGraphicsDriver graphicsDriver;
-        private readonly NSTimer frameTimer;
+        private NSTimer frameTimer;
         private bool started;
         private bool paused;
         private bool disposed;
@@ -67,6 +68,27 @@ namespace WindEngine.Platforms.macOS
                     cleanup.ThrowIfFailed();
                 });
             }
+        }
+
+        public void SetRate(int framesPerSecond)
+        {
+            NSTimer replacement = NSTimer.CreateRepeatingTimer(TimeSpan.FromSeconds(1d / framesPerSecond), OnFrameTimer);
+            replacement.Tolerance = 0.001;
+            frameTimer.Invalidate();
+            frameTimer.Dispose();
+            frameTimer = replacement;
+            if (started)
+            {
+                NSRunLoop.Main.AddTimer(frameTimer, NSRunLoopMode.Common);
+                UpdateFrameTimerState();
+            }
+        }
+
+        public PresentationSupport Configure(PresentMode mode)
+        {
+            context.MakeCurrentContext();
+            context.SwapInterval = mode is not (PresentMode.PlatformDefault or PresentMode.Immediate);
+            return PresentationSupport.Interval(context.SwapInterval);
         }
 
         public string Name => "OpenGL";

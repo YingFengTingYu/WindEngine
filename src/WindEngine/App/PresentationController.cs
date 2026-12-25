@@ -80,6 +80,15 @@ public sealed class PresentationController
         ResetTiming(suspended);
     }
 
+    // A callback also drives fixed updates. Avoid asking the OS to round a non-divisor
+    // (e.g. 60 on 144 Hz) down to the next lower sustainable rate.
+    internal int PreferredCallbackRate(int maximum)
+    {
+        if (Requested.Rate.Kind != RenderRateKind.Capped) return maximum;
+        int target = Math.Max(app.Frames.FixedRate, (int)Math.Ceiling(Requested.Rate.FramesPerSecond));
+        return maximum % target == 0 ? target : maximum;
+    }
+
     internal void DisplayChanged()
     {
         dirty = true;

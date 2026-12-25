@@ -264,6 +264,7 @@ internal static class ApplicationTests
         var p = game.Presentation;
         p.Request(new(RenderRate.Cap(30), PresentMode.Immediate));
         long revision = p.Request(new(RenderRate.Cap(5), PresentMode.Mailbox));
+        Check(p.PreferredCallbackRate(120) == 60 && p.PreferredCallbackRate(144) == 144);
         Check(applied.Count == 0 && p.Status.State == PresentationState.Pending);
         Check(game.Tick(TimeSpan.Zero));
         Check(applied.SequenceEqual([PresentMode.Mailbox]) && p.Status.ProcessedRevision == revision);

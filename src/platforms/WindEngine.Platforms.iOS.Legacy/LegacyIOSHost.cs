@@ -137,6 +137,7 @@ namespace WindEngine.Platforms.iOS.Legacy
                     Audio = audio,
                     MusicDecoders = musicDecoders,
                     Loop = loop,
+                    Presentation = PresentationHost.System("The legacy iOS display link controls delivery."),
                     OpenMicrophoneAsync = LegacyMicrophone.OpenAsync,
                     SystemLanguageProvider = static () => ObjC.Text(NSArray.FirstObject(NSLocale.PreferredLanguages())) ?? "en",
                     Speech = new(static () => LegacyAccessibilitySpeech.IsSupported, static _ => LegacyAccessibilitySpeech.GetVoicesAsync(), LegacyAccessibilitySpeech.CreateOutput),
@@ -197,10 +198,15 @@ namespace WindEngine.Platforms.iOS.Legacy
             this.previousTime = timestamp;
             if (ManagedHost.TakeNotification() is { } payload)
                 Application.Notifications.ReceiveActivation(payload);
-            Application.TickAfterPump(TimeSpan.FromSeconds(elapsed));
+            bool drew = Application.TickAfterPump(TimeSpan.FromSeconds(elapsed));
             if (Application.IsDisposed) { Dispose(); return; }
             accessibility?.Update(width, height, Application.IsActive);
-            this.backend.Present();
+            if (drew)
+            {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                this.backend.Present();
+                Application.Presentation.Submitted(start);
+            }
             if (Application.ExitRequested)
             {
                 Dispose();

@@ -38,7 +38,7 @@ namespace WindEngine.Platforms.MacCatalyst
         private readonly Application runtime;
         private AppleAccessibility? accessibility;
         private readonly AppLoop loop = new();
-        private readonly int preferredPresentationFramesPerSecond;
+        private int displayMaximum;
         private NSObject? audioInterruptionObserver;
         private int configuredPresentationFramesPerSecond;
         private bool disposed;
@@ -89,6 +89,9 @@ namespace WindEngine.Platforms.MacCatalyst
                     Audio = audio,
                     MusicDecoders = musicDecoders,
                     Loop = loop,
+                    Presentation = PresentationHost.System("CADisplayLink controls frame delivery and synchronization.",
+                        this.options.MaxFramesPerSecond, _ => ConfigureDisplayLinkFrameRate(),
+                        beginDraw: graphicsBackend.BeginFrame),
                     OpenMicrophoneAsync = AppleMicrophone.OpenAsync,
                     SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(),
                     Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput),
@@ -99,7 +102,6 @@ namespace WindEngine.Platforms.MacCatalyst
                     OpenResourceFile = path => File.OpenRead(Path.Combine(resourceDirectory, path))
                 });
                 runtime.Resize(DrawableWidth, DrawableHeight, this.options.Width, this.options.Height);
-                preferredPresentationFramesPerSecond = GetPreferredPresentationFramesPerSecond();
                 // Keep one Godot-style display link in charge of both renderers so their timing and
                 // lifecycle behavior cannot diverge.
                 displayLink = CADisplayLink.Create(OnDisplayLink);
@@ -396,7 +398,7 @@ namespace WindEngine.Platforms.MacCatalyst
 
         private void UpdateAndDraw(double elapsedSeconds)
         {
-            graphicsBackend.BeginFrame();
+            bool drew = false;
             try
             {
                 if (clientBoundsChanged)
@@ -412,7 +414,7 @@ namespace WindEngine.Platforms.MacCatalyst
                     safeAreaChanged = false;
                 }
 
-                runtime.Tick(TimeSpan.FromSeconds(elapsedSeconds));
+                drew = runtime.Tick(TimeSpan.FromSeconds(elapsedSeconds));
                 if (!runtime.IsDisposed) accessibility?.Update(BackBufferWidth, BackBufferHeight, runtime.IsActive);
                 if (runtime.ExitRequested)
                 {
@@ -421,7 +423,12 @@ namespace WindEngine.Platforms.MacCatalyst
             }
             finally
             {
-                if (!runtime.IsDisposed) graphicsBackend.Present();
+                if (drew && !runtime.IsDisposed)
+                {
+                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    graphicsBackend.Present();
+                    runtime.Presentation.Submitted(start);
+                }
             }
         }
 
@@ -637,8 +644,13 @@ namespace WindEngine.Platforms.MacCatalyst
                 return;
             }
 
+            if (displayMaximum != GetDisplayMaximum())
+            {
+                runtime.Presentation.DisplayChanged();
+                if (!runtime.Presentation.Enabled) ConfigureDisplayLinkFrameRate();
+            }
             pendingFrameElapsedSeconds = clock.Sample(displayLink.Timestamp,
-                displayLink.TargetTimestamp, preferredPresentationFramesPerSecond);
+                displayLink.TargetTimestamp, configuredPresentationFramesPerSecond);
             displayLinkFramePending = true;
             try
             {
@@ -650,22 +662,24 @@ namespace WindEngine.Platforms.MacCatalyst
             }
         }
 
-        private int GetPreferredPresentationFramesPerSecond()
+        private int GetDisplayMaximum()
         {
 #pragma warning disable CA1422
             nint displayMaximumFramesPerSecond = window.Screen?.MaximumFramesPerSecond ?? UIScreen.MainScreen.MaximumFramesPerSecond;
 #pragma warning restore CA1422
-            int displayRate = Math.Max(1, (int)displayMaximumFramesPerSecond);
-            return options.MaxFramesPerSecond == 0 ? displayRate : Math.Min(displayRate, options.MaxFramesPerSecond);
+            return Math.Max(1, (int)displayMaximumFramesPerSecond);
         }
 
         private void ConfigureDisplayLinkFrameRate()
         {
-            configuredPresentationFramesPerSecond = NSProcessInfo.ProcessInfo.LowPowerModeEnabled ? Math.Min(LowPowerPresentationFramesPerSecond, preferredPresentationFramesPerSecond) : preferredPresentationFramesPerSecond;
+            displayMaximum = GetDisplayMaximum();
+            int maximum = NSProcessInfo.ProcessInfo.LowPowerModeEnabled
+                ? Math.Min(LowPowerPresentationFramesPerSecond, displayMaximum) : displayMaximum;
+            configuredPresentationFramesPerSecond = runtime.Presentation.Enabled
+                ? runtime.Presentation.PreferredCallbackRate(maximum)
+                : options.MaxFramesPerSecond == 0 ? maximum : Math.Min(maximum, options.MaxFramesPerSecond);
             if (OperatingSystem.IsMacCatalystVersionAtLeast(15))
             {
-                // The simulation runs at 100 Hz without render interpolation. Request one stable
-                // cadence instead of allowing ProMotion to move between 60 Hz and 100 Hz.
                 displayLink.PreferredFrameRateRange = CAFrameRateRange.Create(configuredPresentationFramesPerSecond, configuredPresentationFramesPerSecond, configuredPresentationFramesPerSecond);
                 return;
             }

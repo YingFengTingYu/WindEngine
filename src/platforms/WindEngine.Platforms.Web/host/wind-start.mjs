@@ -5,10 +5,10 @@ import { connectGravity } from './wind-gravity.mjs';
 export async function startBrowserGame({ canvas, backend, configure } = {}) {
     canvas ??= document.querySelector('canvas');
     if (!canvas) throw new Error('WindEngine requires a canvas.');
-    backend ??= new URL(location.href).searchParams.get('backend') === 'webgpu' ? 'webgpu' : 'webgl';
     const runtime = await bindings.default.boot(new URL('../runtime/wasm', import.meta.url).href);
     const memory = () => runtime.localHeapViewU8?.() || runtime.Module.HEAPU8;
     const game = bindings.BrowserApplication;
+    backend ??= new URL(location.href).searchParams.get('backend') ?? game.getGraphicsBackend();
     const host = await createBrowserHost({
         canvas, backend, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory,
         updateSurfaceMetrics: game.updateSurfaceMetrics,
@@ -33,9 +33,9 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
         game.getDeviceMemoryMiB = host.getDeviceMemoryMiB;
         game.allocateMultisampleTexture = host.allocateMultisampleTexture;
         cleanup = configure?.({ bindings, host, memory });
-        const session = game.create(backend, host.size.width, host.size.height);
+        const session = game.create(host.backend, host.size.width, host.size.height);
         host.attach(session);
-        if (game.isGravityEnabled()) disconnectGravity = connectGravity(canvas, session);
+        if (game.isGravityEnabled()) disconnectGravity = connectGravity(host.canvas, session);
         window.addEventListener('pagehide', dispose, { once: true });
         return dispose;
     } catch (error) {

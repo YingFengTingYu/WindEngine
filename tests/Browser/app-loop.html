@@ -30,6 +30,7 @@
                 });
                 BrowserApplication.getBridge = () => host.bridge;
                 BrowserApplication.getSystemLanguage = host.getSystemLanguage;
+                BrowserApplication.getDeviceMemoryMiB = host.getDeviceMemoryMiB;
                 BrowserApplication.allocateMultisampleTexture = host.allocateMultisampleTexture;
                 const clears = [];
                 const clearKey = backend === 'webgpu' ? 'clearWebGPU' : 'clearWebGL';

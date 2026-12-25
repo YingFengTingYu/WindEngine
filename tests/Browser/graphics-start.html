@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+    <body>
+        <div><canvas id="game" tabindex="0"></canvas></div>
+        <script type="module">
+            import { startBrowserGame } from '/samples/Hello/platforms/Hello.Web/bin/Release/site/wind/wind-start.mjs';
+            const scenario = new URL(location.href).searchParams.get('scenario');
+            const state = window.windTestState = { done: false, error: null, destroyed: 0 };
+            const original = document.querySelector('#game');
+            const destroy = GPUDevice.prototype.destroy;
+            GPUDevice.prototype.destroy = function () {
+                state.destroyed++;
+                destroy.call(this);
+            };
+            if (scenario === 'auto-device') {
+                GPUAdapter.prototype.requestDevice = async () => { throw new DOMException('Device unavailable', 'OperationError'); };
+            }
+            if (scenario === 'auto-canvas') {
+                const configure = GPUCanvasContext.prototype.configure;
+                GPUCanvasContext.prototype.configure = function (config) {
+                    configure.call(this, config);
+                    if (this.canvas === original) throw new DOMException('Canvas unavailable', 'OperationError');
+                };
+            }
+            let dispose;
+            try {
+                dispose = await startBrowserGame({
+                    configure({ host }) {
+                        state.backend = host.backend;
+                        state.replaced = host.canvas !== original;
+                        if (host.canvas !== document.querySelector('#game') || host.canvas.tabIndex !== 0)
+                            throw Error('The host did not attach to the live canvas.');
+                        if (state.replaced !== (scenario === 'auto-canvas')) throw Error('Unexpected canvas replacement.');
+                        if (state.destroyed !== Number(state.replaced)) throw Error('Leaked WebGPU device on fallback.');
+                        if (host.backend !== (scenario === 'auto' ? 'webgpu' : 'webgl')) throw Error('Unexpected backend.');
+                    },
+                });
+                await new Promise(resolve => setTimeout(resolve, 350));
+                dispose();
+                if (state.destroyed !== (scenario === 'auto-device' ? 0 : 1)) throw Error('Unexpected device disposal count.');
+                if (document.querySelector('[data-wind-accessibility]')) throw Error('Accessibility tree leaked.');
+                state.done = true;
+            } catch (error) {
+                state.error = error.stack || String(error);
+            }
+        </script>
+    </body>
+</html>

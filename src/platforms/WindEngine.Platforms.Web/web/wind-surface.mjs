@@ -1,3 +1,4 @@
+import { GraphicsUnavailable } from './wind-graphics.mjs';
 import { webGLMeshes } from './wind-webgl-mesh.mjs';
 
 export function createBrowserSurface(getWasmHeapU8) {
@@ -3027,7 +3028,7 @@ export function createBrowserSurface(getWasmHeapU8) {
                 effectUniformBytes = null;
                 gl = canvas.getContext('webgl2', contextOptions) || canvas.getContext('webgl', contextOptions);
                 if (!gl) {
-                    throw new Error('WebGL is not available in this browser.');
+                    throw new GraphicsUnavailable('WebGL is not available in this browser.');
                 }
 
                 extensionCache.clear();
@@ -3090,7 +3091,7 @@ export function createBrowserSurface(getWasmHeapU8) {
         allocateMultisampleTexture,
         uploadTextureFromWasm,
         getMaxTextureSize: () => gl.getParameter(gl.MAX_TEXTURE_SIZE),
-        getApiVersion: () => gl.drawBuffers ? 200 : 100,
+        getApiVersion: () => !gl ? 0 : gl.drawBuffers ? 200 : 100,
         getMaxColorTargets: () => gl.drawBuffers ? Math.min(gl.getParameter(gl.MAX_COLOR_ATTACHMENTS), gl.getParameter(gl.MAX_DRAW_BUFFERS)) :
             drawBuffersExtension ? Math.min(gl.getParameter(drawBuffersExtension.MAX_COLOR_ATTACHMENTS_WEBGL), gl.getParameter(drawBuffersExtension.MAX_DRAW_BUFFERS_WEBGL)) : 1,
         supportsAssetTexture,

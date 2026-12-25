@@ -19,10 +19,10 @@ namespace WindEngine.Platforms.Web
 
         internal BrowserGraphicsBackend Create(BrowserHost host, IBrowserBridge bridge, GraphicsBackend backend)
         {
-            // JS already bound the canvas. A direct Auto request uses the bridge's WebGL default.
+            // The asynchronous JS host has already bound the canvas to exactly one API.
             if (backend == GraphicsBackend.Auto)
             {
-                backend = GraphicsBackend.WebGL;
+                backend = bridge.GetWebGLApiVersion() == 0 ? GraphicsBackend.WebGPU : GraphicsBackend.WebGL;
             }
 
             return factories.TryGetValue(backend, out var factory) ? factory(host, bridge)

@@ -10,10 +10,12 @@ const browserPath =
         : process.platform === 'darwin'
           ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
           : '/usr/bin/google-chrome');
-const backends = process.argv.slice(2).length ? process.argv.slice(2) : ['webgl', 'webgpu'];
+const backends = process.argv.slice(2).length ? process.argv.slice(2) : ['webgl', 'webgpu', 'auto', 'auto-device', 'auto-canvas'];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const server = http.createServer((request, response) => {
-    const filename = path.resolve(root, '.' + decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+    let pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    if (process.env.WIND_BROWSER_CONFIGURATION === 'Debug') pathname = pathname.replace('/bin/Release/site/', '/bin/Debug/site/');
+    const filename = path.resolve(root, '.' + pathname);
     if (!filename.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(filename)) {
         response.writeHead(404).end();
         return;
@@ -93,8 +95,10 @@ try {
     await cdp.send('Page.enable');
     for (const backend of backends) {
         cdp.errors.length = 0;
+        const auto = backend.startsWith('auto');
+        const page = auto ? 'graphics-start.html?scenario' : 'app-loop.html?backend';
         await cdp.send('Page.navigate', {
-            url: `http://127.0.0.1:18765/tests/Browser/app-loop.html?backend=${backend}`,
+            url: `http://127.0.0.1:18765/tests/Browser/${page}=${backend}`,
         });
         let state;
         for (let attempt = 0; attempt < 120; attempt++) {
@@ -111,7 +115,7 @@ try {
         console.log(
             'PASS ' +
                 backend +
-                ': WASM await/GPU upload without RAF; coalesced wake, render and teardown. ' +
+                (auto ? ' startup and teardown. ' : ' WASM await/GPU upload without RAF, coalesced wake, render and teardown. ') +
                 JSON.stringify(state),
         );
     }

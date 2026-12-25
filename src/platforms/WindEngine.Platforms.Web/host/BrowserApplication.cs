@@ -28,6 +28,13 @@ public static partial class BrowserApplication
     [Import] public static partial int GetDeviceMemoryMiB();
     [Import] public static partial bool AllocateMultisampleTexture(bool gpu, int id, int width, int height);
     [Export] public static string GetSettingsKey() => settingsKey;
+    [Export] public static string GetGraphicsBackend() => options.GraphicsBackend switch
+    {
+        GraphicsBackend.Auto => "auto",
+        GraphicsBackend.WebGL => "webgl",
+        GraphicsBackend.WebGPU => "webgpu",
+        _ => throw new NotSupportedException($"Unsupported browser graphics backend {options.GraphicsBackend}.")
+    };
     [Export] public static bool IsGravityEnabled() => options.EnableGravity;
     // Bootsharp does not export default interface members on the browser session.
     [Export] public static bool HitTestFocusedTextInput(IBrowserSession session, double x, double y) => session.HitTestFocusedTextInput(x, y);
@@ -40,6 +47,12 @@ public static partial class BrowserApplication
             Width = width,
             Height = height,
             SystemLanguageProvider = options.SystemLanguageProvider ?? GetSystemLanguage,
-            GraphicsBackend = backend == "webgpu" ? GraphicsBackend.WebGPU : GraphicsBackend.WebGL
+            GraphicsBackend = backend switch
+            {
+                "auto" => GraphicsBackend.Auto,
+                "webgl" => GraphicsBackend.WebGL,
+                "webgpu" => GraphicsBackend.WebGPU,
+                _ => throw new NotSupportedException($"Unsupported browser graphics backend {backend}.")
+            }
         }, BrowserGraphicsDrivers.CreateDefault(AllocateMultisampleTexture, GetDeviceMemoryMiB));
 }

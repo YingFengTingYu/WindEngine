@@ -1,3 +1,4 @@
+import { GraphicsUnavailable } from './wind-graphics.mjs';
 import { webGPUMeshes } from './wind-webgpu-mesh.mjs';
 import { createWebGPUCompute } from './wind-webgpu-compute.mjs';
 
@@ -923,22 +924,42 @@ export function createWebGPU(getWasmHeapU8) {
         device.queue.submit([encoder.finish()]);
     }
 
+    async function requestDeviceResource(promise, operation) {
+        try {
+            return await promise;
+        } catch (cause) {
+            if (cause?.name === 'AbortError' || !(cause instanceof DOMException || cause?.constructor === Error)) throw cause;
+            throw new GraphicsUnavailable(operation + ' failed.', { cause });
+        }
+    }
+
+    function configure(target, configuration) {
+        try {
+            target.configure(configuration);
+        } catch (cause) {
+            if (!(cause instanceof DOMException) || cause.name === 'AbortError') throw cause;
+            throw new GraphicsUnavailable('WebGPU canvas configuration failed.', { cause });
+        }
+    }
+
     async function initialize(element) {
         if (!navigator.gpu) {
-            throw new Error('WebGPU is not exposed by this browser.');
+            throw new GraphicsUnavailable('WebGPU is not exposed by this browser.');
         }
         canvas = element;
-        adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+        adapter = await requestDeviceResource(navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), 'requestAdapter');
         if (!adapter) {
-            throw new Error('No compatible WebGPU adapter was found.');
+            throw new GraphicsUnavailable('No compatible WebGPU adapter was found.');
         }
         const optionalFeatures = [
             'texture-compression-bc',
             'texture-compression-etc2',
             'texture-compression-astc',
         ].filter((feature) => adapter.features.has(feature));
-        device = await adapter.requestDevice({ requiredFeatures: optionalFeatures });
+        device = await requestDeviceResource(adapter.requestDevice({ requiredFeatures: optionalFeatures }), 'requestDevice');
+        const acquired = device;
         device.lost.then((info) => {
+            if (device !== acquired) return;
             deviceLost = true;
             console.error(`[WindEngine/WebGPU] Device lost: ${info.reason}: ${info.message}`);
         });
@@ -989,16 +1010,20 @@ export function createWebGPU(getWasmHeapU8) {
         };
         const probeContext = document.createElement('canvas').getContext('webgpu');
         if (!probeContext) {
-            throw new Error('The browser did not provide a WebGPU canvas context.');
+            throw new GraphicsUnavailable('The browser did not provide a WebGPU canvas context.');
         }
-        probeContext.configure(contextConfiguration);
-        probeContext.unconfigure();
+        try {
+            configure(probeContext, contextConfiguration);
+        } finally {
+            probeContext.unconfigure();
+        }
+        if (deviceLost) throw new GraphicsUnavailable('WebGPU device lost during initialization.');
 
         context = canvas.getContext('webgpu');
         if (!context) {
-            throw new Error('The canvas did not provide a WebGPU context.');
+            throw new GraphicsUnavailable('The canvas did not provide a WebGPU context.');
         }
-        context.configure(contextConfiguration);
+        configure(context, contextConfiguration);
         initialized = true;
         deviceLost = false;
         clear(0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height, 0.12, 0.18, 0.13, 1);
@@ -1022,7 +1047,11 @@ export function createWebGPU(getWasmHeapU8) {
         uniformBuffer?.destroy();
         clearVertexBuffer?.destroy();
         whiteTexture?.destroy();
-        context?.unconfigure();
+        try {
+            context?.unconfigure();
+        } finally {
+            device?.destroy();
+        }
         initialized = false;
         deviceLost = false;
         canvas = null;
@@ -1043,6 +1072,7 @@ export function createWebGPU(getWasmHeapU8) {
     }
 
     return {
+        get hasCanvasContext() { return context !== null; },
         getMaxTextureSize: () => device?.limits.maxTextureDimension2D ?? 4096,
         getMaxColorTargets: () => device ? Math.min(device.limits.maxColorAttachments, Math.floor(device.limits.maxColorAttachmentBytesPerSample / 4)) : 1,
         isSupported: () => !!navigator.gpu,

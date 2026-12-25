@@ -2,6 +2,7 @@ import { createNotifications } from './wind-notifications.mjs';
 import { createMicrophone } from './wind-microphone.mjs';
 import { createSpeechController } from './wind-speech.mjs';
 import { createBrowserSurface } from './wind-surface.mjs';
+import { browserBackend, initializeBrowserGraphics } from './wind-graphics.mjs';
 import { createWebGPU } from './wind-webgpu.mjs';
 import { createGamepadPoller } from './wind-gamepad.mjs';
 import { openGameStorage } from './wind-storage.mjs';
@@ -20,7 +21,7 @@ export async function createBrowserHost({
     canvas,
     stage = canvas.parentElement,
     memory,
-    backend = 'webgl',
+    backend = 'auto',
     settingsKey,
     fileSystem,
     hitTestFocusedTextInput = (session, x, y) => session.hitTestFocusedTextInput?.(x, y) ?? false,
@@ -31,16 +32,17 @@ export async function createBrowserHost({
     },
 }) {
     if (!settingsKey) throw new Error('A game-specific settingsKey is required.');
+    backend = browserBackend(backend);
     const storage = await openGameStorage(settingsKey, fileSystem);
     let packages;
     const surface = createBrowserSurface(memory);
     const microphone = createMicrophone(memory);
-    const gpu = backend === 'webgpu' ? createWebGPU(memory) : null;
+    let gpu;
     const gamepads = createGamepadPoller(navigator, () => !document.hidden && document.hasFocus());
     const speech = createSpeechController({ synthesis: globalThis.speechSynthesis, Utterance: globalThis.SpeechSynthesisUtterance });
     let session = null;
     let disposed = false;
-    const accessibility = createBrowserAccessibility(canvas, (...args) => session?.performAccessibilityAction(...args));
+    let accessibility;
     const notifications = createNotifications(settingsKey, payload => session?.activateNotification(payload));
     const interaction = createBrowserInteraction((...args) => {
         if (!disposed) session?.completeInteraction(...args);
@@ -71,13 +73,12 @@ export async function createBrowserHost({
     }
     const callbacks = { invokeMethod, async invokeMethodAsync(...args) { return invokeMethod(...args); } };
     try {
-        if (gpu) await gpu.initialize(canvas);
-        const size = surface.initialize(
-            canvas,
-            stage,
-            callbacks,
-            gpu !== null,
-        );
+        const graphics = await initializeBrowserGraphics(canvas, backend,
+            backend === 'auto' ? storage.read('settings/graphics.backend') : null,
+            () => createWebGPU(memory), (element, external) => surface.initialize(element, stage, callbacks, external));
+        ({ canvas, gpu, backend } = graphics);
+        const size = graphics.size;
+        accessibility = createBrowserAccessibility(canvas, (...args) => session?.performAccessibilityAction(...args));
         const supports = (encoding, levels) => {
             const {w,h} = levels[0];
             if (gpu) return gpu.supportsAssetTexture(encoding, w, h);
@@ -203,6 +204,8 @@ export async function createBrowserHost({
         window.addEventListener('blur', activeChanged, { signal: controller.signal });
         window.addEventListener('gamepaddisconnected', event => gamepads.disconnect(event.gamepad), { signal: controller.signal });
         return {
+            canvas,
+            backend,
             bridge,
             size,
             getDeviceMemoryMiB,
@@ -250,7 +253,7 @@ export async function createBrowserHost({
         notifications.dispose();
         interaction.dispose();
         speech.dispose();
-        accessibility.dispose();
+        accessibility?.dispose();
         packages?.dispose();
         storage.close();
         surface.dispose();

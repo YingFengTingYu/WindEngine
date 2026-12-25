@@ -20,7 +20,7 @@ internal sealed class LifecycleSmoke : Application
         this.dynamicPacing = dynamicPacing;
         RunWhenInactive = true;
         if (dynamicPacing)
-            Presentation.Request(new(RenderRate.Cap(30), PresentMode.Synced, BackgroundPolicy.Limit(10)));
+            Presentation.Request(new(RenderRate.Cap(120), PresentMode.Synced, BackgroundPolicy.Limit(10)));
     }
 
     internal static void Run(bool dynamicPacing = false)
@@ -78,6 +78,8 @@ internal sealed class LifecycleSmoke : Application
                     throw new InvalidOperationException("Paused callback ran outside the inactive application.");
                 if (dynamicPacing)
                 {
+                    if (Presentation.Status.RefreshBoostRequested)
+                        throw new InvalidOperationException("The suspended window kept its display boost.");
                     Presentation.Request(Presentation.Requested with { Rate = RenderRate.Cap(45) });
                     if (Presentation.Status.State != PresentationState.Suspended)
                         throw new InvalidOperationException("Inactive request was processed without a frame.");

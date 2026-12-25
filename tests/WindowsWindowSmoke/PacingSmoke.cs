@@ -14,6 +14,7 @@ internal sealed class PacingSmoke(AppHostServices services, int seconds, Windows
         (RenderRate.Uncapped, PresentMode.Immediate),
         (RenderRate.Cap(59.94), PresentMode.Mailbox),
         (RenderRate.Cap(30), PresentMode.Adaptive),
+        (RenderRate.Cap(120), PresentMode.Synced),
         (RenderRate.FollowDisplay, PresentMode.Synced)
     ];
     private readonly Stopwatch clock = new();
@@ -57,12 +58,19 @@ internal sealed class PacingSmoke(AppHostServices services, int seconds, Windows
         var status = Presentation.Status;
         if (status.ProcessedRevision != revision || status.State == PresentationState.Failed)
             throw new Exception($"Request {revision}: {status}");
+        if (status.RefreshBoostRequested && (!IsActive || status.DynamicRefreshCeiling == null ||
+            (Cases[index].Rate.Kind == RenderRateKind.Capped && Cases[index].Rate.FramesPerSecond * .999 <= status.RefreshRate)))
+            throw new Exception($"Unexpected display boost for {Cases[index]}: {status}");
+        if (status.RefreshBoostRequested && Cases[index].Rate == RenderRate.Cap(120) &&
+            status.DynamicRefreshCeiling >= 120 && status.RateLimit < 119.88)
+            throw new Exception($"DRR capped at virtual rate: {status}");
         double elapsed = clock.Elapsed.TotalSeconds;
         if (elapsed < seconds) return;
         var now = Presentation.Statistics;
         long updates = now.Updates - previous.Updates, draws = now.Draws - previous.Draws;
         Console.WriteLine($"{host.GraphicsBackendName} #{revision} {Cases[index]} => {status.Native.Mode} " +
             $"{status.Native.Control}, tearing={status.Native.Tearing}, {status.State}, Hz={status.RefreshRate}, " +
+            $"active={IsActive}, peak={status.DynamicRefreshCeiling}, boost={status.RefreshBoostRequested}, limit={status.RateLimit}, " +
             $"updates/s={updates / elapsed:F2}, draws/s={draws / elapsed:F2}, submits={now.Submissions - previous.Submissions}, " +
             $"missed={now.MissedRenderSlots - previous.MissedRenderSlots}, {status.Reason}");
         if (index == 0) independent = updates > draws * 2 && draws <= elapsed * 5 + 2;

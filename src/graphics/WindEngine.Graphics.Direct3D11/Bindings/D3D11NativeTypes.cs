@@ -44,7 +44,8 @@ namespace WindEngine.Graphics.Direct3D11.Bindings
     internal enum SwapEffect
     {
         Discard = 0,
-        FlipSequential = 3
+        FlipSequential = 3,
+        FlipDiscard = 4
     }
 
     internal enum D3DDriverType

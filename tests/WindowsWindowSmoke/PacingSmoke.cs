@@ -23,7 +23,7 @@ internal sealed class PacingSmoke(AppHostServices services, int seconds, Windows
     private long revision;
     private bool independent;
 
-    internal static void Run(GraphicsBackend backend, int seconds)
+    internal static void Run(GraphicsBackend backend, int seconds, bool flip)
     {
         if (seconds < 1) throw new ArgumentOutOfRangeException(nameof(seconds));
         var data = Directory.CreateTempSubdirectory("WindEngine-pacing-");
@@ -31,17 +31,27 @@ internal sealed class PacingSmoke(AppHostServices services, int seconds, Windows
         {
             using var window = new WindowsHost(new WindowOptions("WindEngine presentation", data.FullName)
             {
-                Width = 480, Height = 270, Backend = backend, EnableAudio = false
+                Width = 480, Height = 270, Backend = backend, EnableAudio = false, PreferDirect3D11FlipModel = flip
             });
             PacingSmoke smoke = null;
             window.Run(s => smoke = new(s, seconds, window));
+            if (flip && !smoke.usedFlip) throw new Exception("D3D11 flip model unavailable or reverted to discard.");
             if (smoke.index != Cases.Length || !smoke.independent) throw new Exception("Incomplete pacing sweep.");
             Console.WriteLine($"PASS {backend} presentation requests and independent updates. Display times not measured.");
         }
         finally { data.Delete(true); }
     }
 
-    protected override void OnInitialize() => Next();
+    private bool usedFlip;
+    protected override void OnInitialize()
+    {
+        if (Render.GraphicsDriver is WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver driver)
+        {
+            usedFlip = driver.UsesFlipModel;
+            Console.WriteLine($"D3D11 flip model: {usedFlip}");
+        }
+        Next();
+    }
 
     private void Next()
     {

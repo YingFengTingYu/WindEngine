@@ -5,7 +5,8 @@ using WindEngine.Platforms.Windows;
 
 if (args is ["--pacing", var pacingBackend, ..])
 {
-    PacingSmoke.Run(Enum.Parse<GraphicsBackend>(pacingBackend, true), args.Length > 2 ? int.Parse(args[2]) : 2);
+    PacingSmoke.Run(Enum.Parse<GraphicsBackend>(pacingBackend, true), args.Length > 2 && args[2] != "--flip" ? int.Parse(args[2]) : 2,
+        args.Contains("--flip"));
     return;
 }
 
@@ -57,6 +58,7 @@ var options = new WindowOptions("Window smoke", Path.Combine(Path.GetTempPath(),
     Width = 320,
     Height = 240,
     Backend = backend,
+    PreferDirect3D11FlipModel = args.Contains("--flip"),
     EnableAudio = false,
     StartupDisplayName = startup.DeviceName,
     StartFullScreen = true,

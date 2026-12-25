@@ -10,7 +10,8 @@ namespace WindEngine.Platforms.Windows
         private readonly D3D11GraphicsDriver graphicsDriver;
         public D3D11WindowsGraphicsBackend(WindowsHost app)
         {
-            this.graphicsDriver = new D3D11GraphicsDriver(app);
+            this.graphicsDriver = new D3D11GraphicsDriver(app, 0, useWarp: false, requestedLevel: null,
+                preferFlipModel: app.Options.PreferDirect3D11FlipModel);
         }
 
         public string Name => "Direct3D11";

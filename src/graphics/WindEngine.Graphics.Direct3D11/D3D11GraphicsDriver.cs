@@ -40,7 +40,6 @@ namespace WindEngine.Graphics.Direct3D11
         private const int DynamicVertexCapacity = MaxVertices * 8;
         private const int DynamicIndexCapacity = MaxIndices * 8;
         private readonly IGraphicsDriverHost host;
-        private readonly bool flipSwapChain;
         private readonly D3D11Vertex[] vertices = new D3D11Vertex[MaxVertices];
         private readonly ushort[] indices = new ushort[MaxIndices];
         private readonly List<D3D11Texture> ownedTextures = new();
@@ -124,13 +123,15 @@ namespace WindEngine.Graphics.Direct3D11
             : this(host, coreWindow, useWarp, null) { }
 
         internal D3D11GraphicsDriver(IGraphicsDriverHost host, nint coreWindow, bool useWarp, string requestedLevel)
+            : this(host, coreWindow, useWarp, requestedLevel, false) { }
+
+        internal D3D11GraphicsDriver(IGraphicsDriverHost host, nint coreWindow, bool useWarp, string requestedLevel, bool preferFlipModel)
         {
             this.host = host ?? throw new ArgumentNullException(nameof(host));
-            this.flipSwapChain = coreWindow != 0;
             RenderDevice = new D3D11RenderDevice(this);
             try
             {
-                CreateDeviceResources(coreWindow, useWarp, requestedLevel);
+                CreateDeviceResources(coreWindow, useWarp, requestedLevel, preferFlipModel);
                 if (this.selectedFeatureLevel >= D3DFeatureLevel.Level110)
                     this.computeDevice = new D3D11ComputeDevice(this);
             }
@@ -145,6 +146,9 @@ namespace WindEngine.Graphics.Direct3D11
         private GraphicsBudgetEstimate adapterCapacity;
         GraphicsMemoryInfo IGraphicsMemorySource.QueryMemory() => D3D11CoreWindow.QueryMemory(device.Handle, out adapterCapacity);
         GraphicsBudgetEstimate IGraphicsBudgetSource.EstimateBudget(long trackedBytes) => adapterCapacity;
+
+        /// <summary>Whether the created swap chain actually uses a flip model.</summary>
+        public bool UsesFlipModel { get; private set; }
 
         /// <summary>Borrowed ID3D11Device pointer for native diagnostics. Valid only during this driver's lifetime.</summary>
         public nint DeviceHandle => (nint)device.Handle;
@@ -203,7 +207,7 @@ namespace WindEngine.Graphics.Direct3D11
             Flush();
             Check(this.swapChain.Present((syncOverride ?? this.host.VerticalSync) ? 1u : 0u, 0));
             // DXGI unbinds back buffer 0 after presenting a flip-model swap chain.
-            if (this.flipSwapChain && this.appliedRenderTarget == (nuint)this.backBufferView.Handle)
+            if (UsesFlipModel && this.appliedRenderTarget == (nuint)this.backBufferView.Handle)
             {
                 this.appliedRenderTargetValid = false;
             }
@@ -767,7 +771,7 @@ namespace WindEngine.Graphics.Direct3D11
             }
         }
 
-        private void CreateDeviceResources(nint coreWindow, bool useWarp, string requestedLevel)
+        private void CreateDeviceResources(nint coreWindow, bool useWarp, string requestedLevel, bool preferFlipModel)
         {
             var levels = Direct3DLevels.Requested(D3DFeatureLevel.Level91, D3DFeatureLevel.Level121, requestedLevel);
             var type = useWarp ? D3DDriverType.Warp : D3DDriverType.Hardware;
@@ -787,7 +791,8 @@ namespace WindEngine.Graphics.Direct3D11
                 BufferCount = 2,
                 OutputWindow = this.host.WindowHandle,
                 Windowed = true,
-                SwapEffect = SwapEffect.Discard
+                SwapEffect = preferFlipModel && coreWindow == 0 && host.WindowHandle != 0 &&
+                    OperatingSystem.IsWindowsVersionAtLeast(10, 0, 10240) ? SwapEffect.FlipDiscard : SwapEffect.Discard
             };
             IDXGISwapChain* nativeSwapChain = null;
             ID3D11Device* nativeDevice = null;
@@ -807,14 +812,21 @@ namespace WindEngine.Graphics.Direct3D11
                             D3D11Api.SdkVersion, &description, &nativeSwapChain, &nativeDevice, &createdFeatureLevel, &nativeContext);
                     // Runtimes before 11.3 and 11.1 reject an unknown level with E_INVALIDARG
                     // instead of skipping it. Retry without crossing the requested minimum.
-                    if (result != unchecked((int)0x80070057) || levels[start] <= D3DFeatureLevel.Level110 || count == 1) break;
+                    bool retryLevel = result == unchecked((int)0x80070057) && levels[start] > D3DFeatureLevel.Level110 && count > 1;
+                    if (result >= 0 || (!retryLevel && description.SwapEffect != SwapEffect.FlipDiscard)) break;
                     ComInterop.Release(nativeSwapChain);
                     ComInterop.Release(nativeContext);
                     ComInterop.Release(nativeDevice);
                     nativeSwapChain = null;
                     nativeContext = null;
                     nativeDevice = null;
-                    start++;
+                    if (retryLevel) start++;
+                    else
+                    {
+                        // Retry the original desktop path with the full level list.
+                        description.SwapEffect = SwapEffect.Discard;
+                        start = 0;
+                    }
                 }
             }
 
@@ -827,6 +839,7 @@ namespace WindEngine.Graphics.Direct3D11
                 this.swapChain.Handle = D3D11CoreWindow.CreateSwapChain(nativeDevice, coreWindow, BackBufferWidth, BackBufferHeight);
             }
 
+            UsesFlipModel = coreWindow != 0 || description.SwapEffect == SwapEffect.FlipDiscard;
             this.selectedFeatureLevel = createdFeatureLevel;
             GraphicsFeature features = Level9 ? GraphicsFeature.None : GraphicsFeature.GeometryShader;
             if (selectedFeatureLevel >= D3DFeatureLevel.Level110)

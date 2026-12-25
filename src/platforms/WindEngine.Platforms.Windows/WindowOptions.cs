@@ -15,6 +15,10 @@ namespace WindEngine.Platforms.Windows
         /// DXGI v-blank virtualization, e.g. when another application owns the swap chains.</summary>
         public bool AllowDynamicRefreshRate { get; init; } = true;
 
+        /// <summary>Opt into flip discard for a dedicated D3D11 window on Windows 10 or later.
+        /// Leave disabled for HWNDs shared with GDI. Falls back to discard on creation failure.</summary>
+        public bool PreferDirect3D11FlipModel { get; init; }
+
         public IReadOnlyList<string> NotificationLaunchArguments { get; init; } = [];
         public bool EnableGravity { get; init; }
         public string? StartupDisplayName { get; init; }

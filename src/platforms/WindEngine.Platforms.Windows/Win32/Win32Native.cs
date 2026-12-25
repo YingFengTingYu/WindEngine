@@ -79,6 +79,7 @@ namespace WindEngine.Platforms.Windows
         public const uint SHGFP_TYPE_CURRENT = 0;
         public const int TME_LEAVE = 0x00000002;
         public const int WHEEL_DELTA = 120;
+        public const int WM_SHOWWINDOW = 0x0018;
         public const int WM_ACTIVATEAPP = 0x001C;
         public const uint WM_APP = 0x8000;
         public const int WM_CHAR = 0x0102;
@@ -459,6 +460,10 @@ namespace WindEngine.Platforms.Windows
         public static extern int GetSystemMetrics(int nIndex);
         [DllImport("user32.dll")]
         public static extern uint GetDpiForWindow(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")]
+        public static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")]
         public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
         [DllImport("user32.dll")]

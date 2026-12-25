@@ -17,6 +17,8 @@ internal sealed class Win32DynamicRefresh : IDynamicRefresh
         available = compositor.Prepare(allow);
     }
 
+    public bool IsForeground => Win32Native.IsWindowVisible(window) && Win32Native.GetForegroundWindow() == window;
+
     public double Read(out double ceiling)
     {
         var rate = Win32RefreshRate.Current(window);

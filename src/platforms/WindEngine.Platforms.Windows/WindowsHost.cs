@@ -875,6 +875,7 @@ namespace WindEngine.Platforms.Windows
             this.windowShown = true;
             Win32Native.ShowWindow(WindowHandle, Win32Native.SW_SHOW);
             Win32Native.UpdateWindow(WindowHandle);
+            runtime.Presentation.VisibilityChanged();
         }
 
         private void HandleDpiChanged(IntPtr suggestedRectPointer)
@@ -1003,6 +1004,9 @@ namespace WindEngine.Platforms.Windows
                     RequestExit();
                     Win32Native.PostQuitMessage(0);
                     return true;
+                case Win32Native.WM_SHOWWINDOW:
+                    runtime?.Presentation.VisibilityChanged();
+                    return false;
                 case Win32Native.WM_ACTIVATEAPP:
                     IsActive = wParam != IntPtr.Zero;
                     if (!IsActive)
@@ -1029,6 +1033,7 @@ namespace WindEngine.Platforms.Windows
                     return false;
                 case Win32Native.WM_SETFOCUS:
                     IsActive = true;
+                    runtime?.Presentation.VisibilityChanged();
                     this.inputSource.OnWindowFocusGained();
                     TextInputHandler.OnWindowFocusGained();
                     return false;

@@ -355,6 +355,7 @@ internal static class ApplicationTests
 
     private sealed class DynamicOutput : IDynamicRefresh
     {
+        public bool IsForeground { get; set; }
         internal double Peak = 120;
         internal bool Available = true;
         internal readonly List<bool> Hints = [];
@@ -388,6 +389,10 @@ internal static class ApplicationTests
             game.Tick(TimeSpan.Zero);
         }
         Request(RenderRate.Cap(120));
+        Check(!p.Status.RefreshBoostRequested && output.Hints.Count == 0);
+        output.IsForeground = true;
+        p.VisibilityChanged();
+        game.Tick(TimeSpan.Zero);
         Check(p.Status is { DynamicRefreshCeiling: 120, RefreshBoostRequested: true, RateLimit: 120,
             State: PresentationState.Applied } && p.Status.RefreshRate == 60000d / 1001);
         Request(RenderRate.FollowDisplay);
@@ -405,6 +410,14 @@ internal static class ApplicationTests
         Check(p.Status.RateLimit == p.Status.RefreshRate && !p.Status.RefreshBoostRequested);
         Request(RenderRate.Cap(90));
         Check(p.Status.RateLimit == 90 && p.Status.RefreshBoostRequested);
+        output.IsForeground = false;
+        p.VisibilityChanged();
+        game.Tick(TimeSpan.Zero);
+        Check(!p.Status.RefreshBoostRequested && game.IsActive);
+        output.IsForeground = true;
+        p.VisibilityChanged();
+        game.Tick(TimeSpan.Zero);
+        Check(p.Status.RefreshBoostRequested);
         output.Peak = 0;
         p.DisplayChanged();
         game.Tick(TimeSpan.Zero);

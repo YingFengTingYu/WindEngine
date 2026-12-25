@@ -94,6 +94,7 @@ internal interface IPresentationBackend
 
 internal interface IDynamicRefresh
 {
+    bool IsForeground { get; }
     double Read(out double ceiling);
     bool SetBoost(bool enable);
 }

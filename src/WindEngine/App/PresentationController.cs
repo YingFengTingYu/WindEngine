@@ -101,6 +101,12 @@ public sealed class PresentationController
         nativeDirty = dirty = true;
     }
 
+    internal void VisibilityChanged()
+    {
+        // The first frame can be drawn before the host shows or activates the window.
+        if (Status.DynamicRefreshCeiling.HasValue) dirty = true;
+    }
+
     internal void DisplayChanged()
     {
         nativeDirty = dirty = true;
@@ -117,8 +123,8 @@ public sealed class PresentationController
         double nominal = hz is >= 1 and <= 1000 ? hz : 0;
         if (nominal == 0 || !(peak > nominal && peak <= 1000)) peak = 0;
         // A 60 fps cap on 59.94 Hz should not keep the compositor at its high rate.
-        bool wantBoost = app.IsActive && peak > 0 && (policy.Rate.Kind != RenderRateKind.Capped ||
-            nominal < policy.Rate.FramesPerSecond * .999);
+        bool wantBoost = app.IsActive && peak > 0 && host.DynamicRefresh!.IsForeground &&
+            (policy.Rate.Kind != RenderRateKind.Capped || nominal < policy.Rate.FramesPerSecond * .999);
         bool boosted = Status.RefreshBoostRequested;
         if (wantBoost != boosted && host.DynamicRefresh!.SetBoost(wantBoost)) boosted = wantBoost;
         double refresh = wantBoost && boosted ? peak : nominal;

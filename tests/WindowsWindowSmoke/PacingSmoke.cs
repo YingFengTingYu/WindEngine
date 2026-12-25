@@ -80,6 +80,7 @@ internal sealed class PacingSmoke(AppHostServices services, int seconds, Windows
         long updates = now.Updates - previous.Updates, draws = now.Draws - previous.Draws;
         Console.WriteLine($"{host.GraphicsBackendName} #{revision} {Cases[index]} => {status.Native.Mode} " +
             $"{status.Native.Control}, tearing={status.Native.Tearing}, {status.State}, Hz={status.RefreshRate}, " +
+            $"visible={Win32Native.IsWindowVisible(host.WindowHandle)}, foreground={Win32Native.GetForegroundWindow() == host.WindowHandle}, " +
             $"active={IsActive}, peak={status.DynamicRefreshCeiling}, boost={status.RefreshBoostRequested}, limit={status.RateLimit}, " +
             $"updates/s={updates / elapsed:F2}, draws/s={draws / elapsed:F2}, submits={now.Submissions - previous.Submissions}, " +
             $"missed={now.MissedRenderSlots - previous.MissedRenderSlots}, {status.Reason}");

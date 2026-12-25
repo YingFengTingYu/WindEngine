@@ -212,7 +212,8 @@ var host = new LinuxHost(new LinuxWindowOptions
     VerticalSync = pacingSmoke,
     StartFullScreen = fullScreenSmoke, StartupDisplayName = startupOutput,
     AllowGles2Fallback = !args.Contains("--gles3-required"),
-    Backend = vulkan ? GraphicsBackend.Vulkan : desktopGl ? GraphicsBackend.OpenGL : GraphicsBackend.Auto
+    Backend = vulkan ? GraphicsBackend.Vulkan : desktopGl ? GraphicsBackend.OpenGL
+        : gles2Smoke || args.Contains("--gles3-required") ? GraphicsBackend.OpenGLES : GraphicsBackend.Auto
 });
 host.Run(services =>
 {

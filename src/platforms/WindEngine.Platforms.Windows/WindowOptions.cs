@@ -11,6 +11,10 @@ namespace WindEngine.Platforms.Windows
         public bool EnableAudio { get; init; } = true;
         public FramePacingOptions? FramePacing { get; init; }
 
+        /// <summary>Allow DRR hints on Windows 11. Set false on the first window to retain process-wide
+        /// DXGI v-blank virtualization, e.g. when another application owns the swap chains.</summary>
+        public bool AllowDynamicRefreshRate { get; init; } = true;
+
         public IReadOnlyList<string> NotificationLaunchArguments { get; init; } = [];
         public bool EnableGravity { get; init; }
         public string? StartupDisplayName { get; init; }

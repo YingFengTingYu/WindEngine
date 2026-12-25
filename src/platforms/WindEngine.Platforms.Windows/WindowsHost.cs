@@ -75,6 +75,7 @@ namespace WindEngine.Platforms.Windows
         private bool changingWindowBounds;
         private bool resizingOrMoving;
         private bool windowMinimized;
+        private readonly Win32DynamicRefresh dynamicRefresh;
         private bool touchWindowRegistered;
         private bool sizingFrameTimerActive;
         private IntPtr pacingMonitor;
@@ -122,6 +123,8 @@ namespace WindEngine.Platforms.Windows
             {
                 CreateWindow();
                 TextInputHandler.InitializeWindowContext();
+                // DXGI requires process initialization before the first swap chain.
+                dynamicRefresh = new(WindowHandle, Options.AllowDynamicRefreshRate, Win32Compositor.Shared);
                 this.graphicsBackend = (drivers ?? WindowsGraphicsDrivers.CreateDefault()).Create(this);
                 if (Options.StartFullScreen)
                     SetFullScreen(true, Options.StartupDisplayName);
@@ -179,7 +182,7 @@ namespace WindEngine.Platforms.Windows
                     Loop = this.loop,
                     Presentation = PresentationHost.Desktop(FramePacing,
                         graphicsBackend is OpenGLWindowsGraphicsBackend gl ? gl.Configure : null,
-                        () => Win32RefreshRate.Current(WindowHandle).Nominal),
+                        dynamicRefresh: dynamicRefresh),
                     OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new Win32Microphone()),
                     SystemLanguageProvider = Win32Native.GetSystemLanguage,
                     Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()),
@@ -208,6 +211,7 @@ namespace WindEngine.Platforms.Windows
                 }
                 finally
                 {
+                    runtime.Presentation.ResetTiming(suspended: true);
                     Win32Native.TimeEndPeriod(TimerResolutionMilliseconds);
                 }
             }
@@ -1448,6 +1452,7 @@ namespace WindEngine.Platforms.Windows
             DisposalBatch cleanup = new();
             cleanup.Dispose(this.accessibility);
             cleanup.Run(() => this.runtime?.Dispose());
+            cleanup.Run(() => dynamicRefresh?.SetBoost(false));
             cleanup.Dispose(this.loop);
             cleanup.Dispose(this.loopWake);
             cleanup.Run(() => this.audio?.Dispose());

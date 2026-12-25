@@ -6,7 +6,67 @@ internal static class RefreshSmoke
     internal static void Run()
     {
         CheckModes();
+        CheckEntryPoints();
         Console.WriteLine("PASS Windows refresh modes and fallbacks.");
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int DisableVirtualization();
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int BoostClock(int enable);
+
+    private static void CheckEntryPoints()
+    {
+        List<string> lookups = [];
+        List<int> requests = [];
+        int disabled = 0, disableResult = 0, boostResult = 0;
+        DisableVirtualization disable = () => { disabled++; return disableResult; };
+        BoostClock boost = enable => { requests.Add(enable); return boostResult; };
+        nint Lookup(string library, string name)
+        {
+            lookups.Add(name);
+            return (library, name) switch
+            {
+                ("dxgi.dll", "DXGIDisableVBlankVirtualization") => Marshal.GetFunctionPointerForDelegate(disable),
+                ("dcomp.dll", "DCompositionBoostCompositorClock") => Marshal.GetFunctionPointerForDelegate(boost),
+                _ => throw new InvalidOperationException(name)
+            };
+        }
+
+        foreach (int build in new[] { 7601, 19045, 21999, 22000, 22501 })
+        {
+            var old = new Win32Compositor(required => build >= required, Lookup);
+            Check(!old.Prepare(true) && !old.SetBoost(true) && lookups.Count == 0);
+        }
+        var optOut = new Win32Compositor(_ => true, Lookup);
+        Check(!optOut.Prepare(false) && !optOut.Prepare(true) && lookups.Count == 0);
+        foreach (var missing in new[] { "dxgi.dll", "dcomp.dll" })
+        {
+            var partial = new Win32Compositor(_ => true, (lib, symbol) => lib == missing ? 0 : Lookup(lib, symbol));
+            Check(!partial.Prepare(true) && disabled == 0);
+        }
+        disableResult = -1;
+        var rejected = new Win32Compositor(_ => true, Lookup);
+        Check(!rejected.Prepare(true) && !rejected.SetBoost(true) && disabled == 1);
+        Check(!rejected.Prepare(true) && disabled == 1);
+        disableResult = 0;
+        lookups.Clear();
+        var process = new Win32Compositor(required => required <= 22502, Lookup);
+        var first = new Win32DynamicRefresh(0, true, process);
+        var second = new Win32DynamicRefresh(0, true, process);
+        var excluded = new Win32DynamicRefresh(0, false, process);
+        Check(lookups.Count == 2 && disabled == 2 && !excluded.SetBoost(true));
+        boostResult = -1;
+        Check(!first.SetBoost(true));
+        boostResult = 0;
+        Check(first.SetBoost(true) && first.SetBoost(true) && second.SetBoost(true));
+        Check(first.SetBoost(false) && first.SetBoost(false) && requests.SequenceEqual([1, 1]));
+        boostResult = -1;
+        Check(!second.SetBoost(false));
+        boostResult = 0;
+        Check(second.SetBoost(false) && requests.SequenceEqual([1, 1, 0, 0]));
+        GC.KeepAlive(disable);
+        GC.KeepAlive(boost);
     }
 
     private static void CheckModes()

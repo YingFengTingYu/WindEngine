@@ -11,8 +11,8 @@
         <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);WindEnginePackResourceFiles</TargetsForTfmSpecificContentInPackage>
         <WindEnginePackDll Condition="'$(WindEnginePackDll)' == ''">$(MSBuildThisFileDirectory)../tools/windpack/WindEngine.Pack.dll</WindEnginePackDll>
         <WindEngineDotNet Condition="'$(WindEngineDotNet)' == ''">dotnet</WindEngineDotNet>
-        <WindEngineResourceCacheDirectory Condition="'$(WindEngineResourceCacheDirectory)' == '' and '$(BaseIntermediateOutputPath)' != ''">$(BaseIntermediateOutputPath)wind/cache</WindEngineResourceCacheDirectory>
-        <WindEngineResourceCacheDirectory Condition="'$(WindEngineResourceCacheDirectory)' == ''">$(IntermediateOutputPath)wind/cache</WindEngineResourceCacheDirectory>
+        <WindEngineResourceCacheDirectory Condition="'$(WindEngineResourceCacheDirectory)' == '' and '$(BaseIntermediateOutputPath)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)wind/cache'))</WindEngineResourceCacheDirectory>
+        <WindEngineResourceCacheDirectory Condition="'$(WindEngineResourceCacheDirectory)' == ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)wind/cache'))</WindEngineResourceCacheDirectory>
         <_WindCacheArgs>--cache &quot;$(WindEngineResourceCacheDirectory)&quot;</_WindCacheArgs>
         <_WindCacheArgs Condition="'$(WindEngineResourceCacheLimitMiB)' != ''">$(_WindCacheArgs) --cache-limit-mib $(WindEngineResourceCacheLimitMiB)</_WindCacheArgs>
         <_WindCacheArgs Condition="'$(WindEngineResourceCache)' == 'false'">--no-cache</_WindCacheArgs>

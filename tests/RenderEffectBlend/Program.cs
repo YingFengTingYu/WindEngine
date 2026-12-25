@@ -29,7 +29,7 @@ sdl.Run(services => new ProbeApp(services, checks));
 using var host = new WindEngine.Platforms.visionOS.VisionOSHost(
     services => args.Contains("--editor") ? new VisionEditorProbe(services) :
         args.Contains("--services") ? new VisionServicesProbe(services) : new ProbeApp(services, checks),
-    new(EnableAudio: args.Contains("--services")) { EnableDiagnostics = args.Contains("--diagnostics") });
+    new() { EnableAudio = args.Contains("--services"), EnableDiagnostics = args.Contains("--diagnostics") });
 Environment.ExitCode = host.Run();
 #elif !MACOS && !IOS && !METAL
 string requestedApi = args.FirstOrDefault() ?? (OperatingSystem.IsLinux() ? "OpenGL" : "Direct3D9");

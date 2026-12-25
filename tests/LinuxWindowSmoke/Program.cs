@@ -336,6 +336,7 @@ sealed class FollowDisplaySmoke(AppHostServices services) : Application(services
 {
     private readonly System.Diagnostics.Stopwatch clock = new();
     private int draws;
+    private double? lastRate;
 
     protected override void OnInitialize()
     {
@@ -354,7 +355,14 @@ sealed class FollowDisplaySmoke(AppHostServices services) : Application(services
             status.State == PresentationState.Failed || limit != (status.RefreshRate ?? 60) ||
             status.RefreshRate == null && status.State != PresentationState.Constrained)
             throw new InvalidOperationException(status.ToString());
-        if (!clock.IsRunning) { clock.Start(); return; }
+        if (!clock.IsRunning || lastRate != status.RefreshRate)
+        {
+            lastRate = status.RefreshRate;
+            Console.WriteLine(FormattableString.Invariant($"refresh:{lastRate:F2}"));
+            draws = 0;
+            clock.Restart();
+            return;
+        }
         ++draws;
         double seconds = clock.Elapsed.TotalSeconds;
         if (seconds < 2) return;

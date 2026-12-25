@@ -43,6 +43,22 @@ GameView.Start(services => new MyGame(services with
 
 这两个存储类型位于 `WindEngine.App.Storage`。例如，可以通过 Avalonia 的 `StorageProvider.OpenFolderPickerAsync` 选择目录，用 `TryGetLocalPath()` 得到本地路径。用户取消或平台只返回虚拟目录时保留内存存储。
 
+## Linux 桌面入口
+
+`WindEngineView` 依赖 Avalonia 提供 OpenGL 上下文。部分 X11 环境中 GLX 初始化失败或驱动被 Avalonia 排除。使用 `Avalonia.Desktop` 时，可在启动桌面生命周期之前保留 GLX 优先级，再尝试 EGL。已有 `X11PlatformOptions` 的应用可直接调整其中的 `RenderingMode`。
+
+```csharp
+var builder = AppBuilder.Configure<App>().UsePlatformDetect();
+if (OperatingSystem.IsLinux())
+    builder.With(new X11PlatformOptions
+    {
+        RenderingMode = [X11RenderingMode.Glx, X11RenderingMode.Egl, X11RenderingMode.Software]
+    });
+return builder.StartWithClassicDesktopLifetime(args);
+```
+
+EGL 需要系统的 EGL / GLES 运行库。如果最终只剩软件界面渲染，Avalonia 可以显示普通控件，但无法给游戏视图提供所需的 GL 上下文。引擎控件不会改写应用全局的渲染选项。
+
 ## 平台能力
 
 平台服务只通过 Avalonia 的公共接口接入。控件不创建原生窗口或额外的图形上下文。

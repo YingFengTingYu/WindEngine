@@ -27,6 +27,11 @@ internal static class Program
     public static int Main(string[] args)
     {
         var builder = AppBuilder.Configure<ProbeApp>().UsePlatformDetect();
+        if (OperatingSystem.IsLinux())
+            builder.With(new X11PlatformOptions
+            {
+                RenderingMode = [X11RenderingMode.Glx, X11RenderingMode.Egl, X11RenderingMode.Software]
+            });
         if (args.Contains("--wgl"))
             builder.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Wgl] });
         return builder.StartWithClassicDesktopLifetime(args);

@@ -196,6 +196,19 @@ public sealed class PresentationController
         submissionTicks += BclCompat.GetElapsedTime(start, System.Diagnostics.Stopwatch.GetTimestamp()).Ticks;
     }
 
+    // Console loops must still poll applets, input and system events. Never add a full delay
+    // after a blocking flip, and preserve the idle wait of unmodified applications.
+    internal void WaitForPoll(WaitHandle wake, long sample, bool drawn)
+    {
+        int milliseconds = drawn ? 0 : 16;
+        if (Enabled)
+        {
+            var work = BclCompat.GetElapsedTime(sample, System.Diagnostics.Stopwatch.GetTimestamp());
+            milliseconds = Math.Min(16, (int)Math.Ceiling((NextInterval(default) - work).TotalMilliseconds));
+        }
+        if (milliseconds > 0 && !app.ExitRequested && wake.WaitOne(milliseconds)) app.Loop.Pump();
+    }
+
     // Relative to the timestamp sampled before the work, including any blocking Present.
     internal TimeSpan NextInterval(TimeSpan legacy)
     {

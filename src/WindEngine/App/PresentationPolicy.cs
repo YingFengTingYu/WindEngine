@@ -95,6 +95,13 @@ internal sealed class PresentationHost
     internal Action? BeginDraw { get; init; }
     internal PresentationSupport Default { get; init; }
 
+    internal static PresentationHost FixedSync(string reason) => new()
+    {
+        InitialRate = RenderRate.FollowDisplay,
+        Default = new(PresentMode.Synced, PresentModes.Synced, PresentationControl.Fixed,
+            TearingPolicy.Disallowed, reason)
+    };
+
     internal static PresentationHost Desktop(FramePacingOptions pacing,
         Func<PresentMode, PresentationSupport>? configure = null, Func<double>? refresh = null) => new()
     {

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using WindEngine.App;
 using static Libnx.Nx;
 
 namespace WindEngine.Platforms.Switch.Homebrew;
@@ -7,6 +8,19 @@ internal static unsafe partial class SwitchNative
 {
     // Mesa EGL and the engine's Deko3D renderer are separate from libnx.
     private static nint display, surface, context;
+    private static bool canDisableSync;
+
+    internal static PresentationSupport ConfigureSwapInterval(PresentMode mode)
+    {
+        int interval = mode == PresentMode.Immediate && canDisableSync ? 0 : 1;
+        if (eglSwapInterval(display, interval) == 0)
+            return new(PresentMode.PlatformDefault, PresentModes.None, PresentationControl.Rejected,
+                Reason: "Switch EGL rejected the interval.");
+        return new(interval == 1 ? PresentMode.Synced : PresentMode.Immediate,
+            canDisableSync ? PresentModes.Synced | PresentModes.Immediate : PresentModes.Synced,
+            PresentationControl.Requested, interval == 1 ? TearingPolicy.Disallowed : TearingPolicy.Unknown,
+            "The window system can override the requested EGL interval.");
+    }
 
     internal static int InitializeOpenGL(int width, int height)
     {
@@ -40,6 +54,8 @@ internal static unsafe partial class SwitchNative
         nint config;
         int count;
         if (eglChooseConfig(display, attributes, &config, 1, &count) == 0 || count != 1) return false;
+        int minimum;
+        canDisableSync = eglGetConfigAttrib(display, config, 0x303B /* EGL_MIN_SWAP_INTERVAL */, &minimum) != 0 && minimum == 0;
         surface = eglCreateWindowSurface(display, config, window, null);
         if (surface == 0) return false;
         int* version = stackalloc int[] { Profile, Core, Major, 4, Minor, 3, None };
@@ -71,6 +87,7 @@ internal static unsafe partial class SwitchNative
     [DllImport("__Internal")] private static extern nint eglCreateWindowSurface(nint d, nint config, Libnx.NWindow* window, int* attributes);
     [DllImport("__Internal")] private static extern nint eglCreateContext(nint d, nint config, nint shared, int* attributes);
     [DllImport("__Internal")] private static extern int eglMakeCurrent(nint d, nint draw, nint read, nint ctx);
+    [DllImport("__Internal")] private static extern int eglGetConfigAttrib(nint d, nint config, int attribute, int* value);
     [DllImport("__Internal")] private static extern int eglSwapInterval(nint d, int interval);
     [DllImport("__Internal")] private static extern int eglSwapBuffers(nint d, nint s);
     [DllImport("__Internal")] private static extern int eglDestroyContext(nint d, nint ctx);

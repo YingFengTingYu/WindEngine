@@ -104,6 +104,12 @@ namespace WindEngine.Platforms.Switch.Homebrew
                     Audio = this.audio,
                     MusicDecoders = musicDecoders,
                     Loop = this.loop,
+                    Presentation = new PresentationHost
+                    {
+                        InitialRate = RenderRate.FollowDisplay,
+                        Configure = this.backend.ConfigurePresentation,
+                        Default = PresentationSupport.System("Switch swapchain timing is managed by the renderer.")
+                    },
                     OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new SwitchMicrophone()),
                     SystemLanguageProvider = SwitchNative.GetSystemLanguage,
                     Storage = storage,
@@ -156,6 +162,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
                 }
                 Application.SetActive(focused);
                 this.audio?.SetActive(focused);
+                long sample = Stopwatch.GetTimestamp();
                 double current = timer.Elapsed.TotalSeconds;
                 if (Options.EnableGravity) this.input.UpdateGravity(SwitchNative.ReadGravity(focused), current);
                 bool drawn = Application.Tick(TimeSpan.FromSeconds(Math.Max(0, current - previous)));
@@ -173,16 +180,12 @@ namespace WindEngine.Platforms.Switch.Homebrew
                         this.cursor.Draw(Application.Viewport.Transform.PixelsToLogical(pixel.X, pixel.Y));
                     }
 
+                    long submitted = Stopwatch.GetTimestamp();
                     this.backend.Present();
+                    Application.Presentation.Submitted(submitted);
                 }
-                else
-                {
-                    Application.Registry.Flush();
-                    if (this.loopWake.WaitOne(16))
-                    {
-                        this.loop.Pump();
-                    }
-                }
+                else if (!focused) Application.Registry.Flush();
+                Application.Presentation.WaitForPoll(this.loopWake, sample, drawn);
 
                 if (focused && !Application.ExitRequested && applets.TryDequeue(out Action applet))
                 {

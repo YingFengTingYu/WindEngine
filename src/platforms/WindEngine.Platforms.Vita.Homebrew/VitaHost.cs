@@ -129,6 +129,7 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
                 Audio = audio,
                 MusicDecoders = musicDecoders,
                 Loop = loop,
+                Presentation = PresentationHost.FixedSync("GXM uses the SDK next-frame display queue."),
                 Storage = storage,
                 Notifications = Options.EnableNotifications ? VitaSystem.OpenNotifications(out ownsNotificationModule) : null,
                 ResourceFilesWorkerSafe = true,
@@ -269,13 +270,12 @@ public sealed unsafe class VitaHost : IGraphicsDriverHost, IDisposable
                     cursor.Draw(Application.Viewport.Transform.PixelsToLogical(point.X, point.Y));
                 }
                 Options.BeforePresent?.Invoke(Graphics);
+                long submitted = Stopwatch.GetTimestamp();
                 backend.Present();
+                Application.Presentation.Submitted(submitted);
             }
-            else
-            {
-                Application.Registry.Flush();
-                if (wake.WaitOne(16)) loop.Pump();
-            }
+            else if (!active) Application.Registry.Flush();
+            Application.Presentation.WaitForPoll(wake, now, drawn);
             audio?.CheckHealth();
             if (active && messages.Pending && !Application.ExitRequested)
             {

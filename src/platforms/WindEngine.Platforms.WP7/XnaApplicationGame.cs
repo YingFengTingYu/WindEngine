@@ -32,6 +32,7 @@ namespace WindEngine.Platforms.WP7
             interaction = new PhoneInteraction();
             var services = new AppHostServices(driver, Input, new UserDataRegistry(saves), _ => { })
             {
+                Presentation = PresentationHost.System("XNA owns the game loop and device presentation.", 30),
                 TextInput = keyboard,
                 Audio = audio,
                 OpenResourceFile = PhoneAssetStorage.OpenTitle,

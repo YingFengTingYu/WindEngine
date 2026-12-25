@@ -98,6 +98,7 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
                 Audio = audio,
                 MusicDecoders = musicDecoders,
                 Loop = loop,
+                Presentation = PresentationHost.FixedSync("GNM submits a VSYNC flip to VideoOut."),
                 Storage = storage,
                 OpenResourceFile = OpenAsset,
                 ResourceFilesWorkerSafe = true,
@@ -196,9 +197,11 @@ public sealed class PS4Host : IGraphicsDriverHost, IDisposable
                 if (point.X >= 0 && point.Y >= 0)
                     cursor.Draw(Application.Viewport.Transform.PixelsToLogical(point.X, point.Y));
                 Options.BeforePresent?.Invoke(Graphics);
+                long submitted = Stopwatch.GetTimestamp();
                 Graphics.Present();
+                Application.Presentation.Submitted(submitted);
             }
-            else if (wake.WaitOne(16)) loop.Pump();
+            Application.Presentation.WaitForPoll(wake, now, drawn);
             audio?.CheckHealth();
         }
     }

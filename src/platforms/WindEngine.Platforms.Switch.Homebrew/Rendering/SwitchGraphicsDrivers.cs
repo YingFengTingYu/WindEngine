@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.App.Storage;
 using WindEngine.Graphics.Deko3d;
 using WindEngine.Graphics.OpenGL;
@@ -10,6 +11,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
     {
         private readonly Action present;
         private readonly Action shutdown;
+        internal Func<PresentMode, PresentationSupport>? ConfigurePresentation { get; init; }
         public IGraphicsDriver Driver { get; }
 
         public SwitchGraphicsBackend(IGraphicsDriver driver, Action present, Action? shutdown = null)
@@ -75,7 +77,7 @@ namespace WindEngine.Platforms.Switch.Homebrew
                 {
                     api.Dispose();
                     SwitchNative.ShutdownOpenGL();
-                });
+                }) { ConfigurePresentation = SwitchNative.ConfigureSwapInterval };
             }
             catch
             {

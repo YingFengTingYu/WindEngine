@@ -85,6 +85,11 @@ internal sealed class ProbeApp : Application
         var first = left.Current!;
         var other = right.Current!;
         if (first.Loop == other.Loop) throw new Exception("Shared game loop.");
+        long revision = first.Presentation.Request(new(RenderRate.Cap(30), PresentMode.Immediate));
+        await Until(() => first.Presentation.Status.ProcessedRevision == revision, "Presentation request stalled.");
+        if (first.Presentation.Status is not { State: PresentationState.Constrained, RateLimit: 30,
+            Native.Control: PresentationControl.SystemManaged } || other.Presentation.Status.Revision != 0)
+            throw new Exception("An embedded view claimed native synchronization or shared its pacing policy.");
         string? language = Application.Current?.PlatformSettings?.PreferredApplicationLanguage;
         if (first.GetSystemLanguage() != (string.IsNullOrWhiteSpace(language) ? "und" : language.Trim().Replace('_', '-')))
             throw new Exception("UI language.");

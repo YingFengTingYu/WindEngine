@@ -45,6 +45,8 @@ namespace WindEngine.Graphics.Rendering
         private Output output = new(ViewportTransform.Identity, default, null, default);
         private Frame? frame;
         private DeviceImage frameTarget;
+        // Embedded compositors can attach a fresh texture to the same FBO between game draws.
+        internal bool RetainAppFrame { get; set; }
         private bool HasActiveFrameTarget => frame.HasValue && frameTarget != null;
         internal Rect LogicalClipBounds => output.Clip;
         private bool disposed;
@@ -123,7 +125,7 @@ namespace WindEngine.Graphics.Rendering
                 frame = new((outputWidth, outputHeight), window.Native, area, null);
             }
 
-            if (!window.Bars.HasValue && width == outputWidth && height == outputHeight)
+            if (!RetainAppFrame && !window.Bars.HasValue && width == outputWidth && height == outputHeight)
             {
                 DrawDirectly();
                 return;
@@ -159,15 +161,28 @@ namespace WindEngine.Graphics.Rendering
         internal void CompositeAppFrame()
         {
             if (!HasActiveFrameTarget) return;
+            CompositeFrame(frame.Value.Area, frame.Value.Bars);
+        }
+
+        internal bool ReplayAppFrame()
+        {
+            if (!RetainAppFrame || frameTarget == null || frame.HasValue) return false;
+            var area = output.Bars.HasValue ? output.Area : new FRect(0, 0, ScreenWidth, ScreenHeight);
+            try { CompositeFrame(area, output.Bars); }
+            finally { RenderDevice.BindTargets(RenderTargetBinding.Screen); }
+            return true;
+        }
+
+        private void CompositeFrame(FRect area, Color? bars)
+        {
             RenderDevice.BindTargets(RenderTargetBinding.Output);
             GraphicsDriver.BeginFrame(0, RenderSortMode.Deferred, RenderRasterizerMode.Default, null);
             try
             {
                 // The frame is premultiplied. Transparent output preserves its alpha when there are no bars.
-                RenderDevice.Clear(frame.Value.Bars ?? Color.Transparent);
-                FRect output = frame.Value.Area;
-                RenderDevice.BltStretched(frameTarget, output, new Rect(0, 0, frameTarget.Width, frameTarget.Height),
-                    output, Color.White, (int)DrawMode.Normal, fastStretch: false, mirror: false);
+                RenderDevice.Clear(bars ?? Color.Transparent);
+                RenderDevice.BltStretched(frameTarget, area, new Rect(0, 0, frameTarget.Width, frameTarget.Height),
+                    area, Color.White, (int)DrawMode.Normal, fastStretch: false, mirror: false);
             }
             finally { GraphicsDriver.EndFrame(); }
         }

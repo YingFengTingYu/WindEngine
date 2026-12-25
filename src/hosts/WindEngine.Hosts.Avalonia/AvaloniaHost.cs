@@ -48,7 +48,8 @@ internal sealed class AvaloniaHost : IGraphicsDriverHost, IDisposable
             Game = AppHostServices.Create(factory, new(driver, Input, view.Preferences, setCursor)
             {
                 Loop = loop,
-                Presentation = PresentationHost.System("Avalonia owns the framebuffer and presentation."),
+                Presentation = PresentationHost.System("Avalonia owns the framebuffer and presentation.",
+                    beginDraw: BeginDraw),
                 TextInput = Text,
                 Storage = new GameStorage(new KeyValueUserData(view.Preferences), null, null),
                 Interaction = platform.Interaction,
@@ -63,6 +64,9 @@ internal sealed class AvaloniaHost : IGraphicsDriverHost, IDisposable
         }
         finally { inCallback = false; }
     }
+
+    private void BeginDraw() =>
+        Game.Render.RetainAppFrame = Game.Presentation.Enabled && Game.Presentation.Status.RateLimit.HasValue;
 
     public void Frame(uint framebuffer, int width, int height, int logicalWidth, int logicalHeight,
         UiThickness safeArea, bool visible, bool paused)
@@ -104,7 +108,11 @@ internal sealed class AvaloniaHost : IGraphicsDriverHost, IDisposable
             long now = Stopwatch.GetTimestamp();
             var elapsed = lastTimestamp == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(lastTimestamp, now);
             lastTimestamp = now;
-            if (Game.Tick(elapsed))
+            // Avalonia can rotate the external color attachment without changing its FBO name.
+            // Replay the last scene without updating, polling input or calling the game draw again.
+            bool drawn = Game.Tick(elapsed);
+            if (Game.IsDisposed || Game.ExitRequested) return;
+            if (drawn || Game.Render.ReplayAppFrame() || Game.RedrawAfterPump())
             {
                 long start = Stopwatch.GetTimestamp();
                 driver.Present();

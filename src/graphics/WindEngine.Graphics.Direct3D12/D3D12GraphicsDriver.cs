@@ -909,7 +909,12 @@ namespace WindEngine.Graphics.Direct3D12
 
             Guid deviceGuid = ID3D12Device.Guid;
             void* nativeDevice = null;
-            Check(this.d3d12.CreateDevice((IUnknown*)null, minimum, &deviceGuid, &nativeDevice));
+            int resultCode = this.d3d12.CreateDevice((IUnknown*)null, minimum, &deviceGuid, &nativeDevice);
+            // E_NOINTERFACE here means no default device supports the requested level.
+            // Marshal.ThrowExceptionForHR would turn it into a managed InvalidCastException.
+            if (resultCode == unchecked((int)0x80004002))
+                throw new NotSupportedException("The default adapter does not support the requested D3D12 feature level.");
+            Check(resultCode);
             return D3D12Compat.Attach((ID3D12Device*)nativeDevice);
         }
 

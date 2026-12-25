@@ -16,7 +16,7 @@ internal sealed partial class WaylandEglWindow : IDisposable
         width = window.PixelWidth;
         height = window.PixelHeight;
         nativeWindow = wl_egl_window_create(window.Surface, width, height);
-        if (nativeWindow == 0) throw new InvalidOperationException("Could not create a Wayland EGL window.");
+        if (nativeWindow == 0) throw new GraphicsDeviceException("Could not create a Wayland EGL window.");
         try { egl = new EglWindow(window.Display, (nuint)nativeWindow, null, desktop, allowEs2, vsync); }
         catch
         {

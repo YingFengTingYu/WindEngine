@@ -17,19 +17,26 @@ namespace WindEngine.Platforms.tvOS
         public TVOSMetalGraphicsBackend(TVOSHost app)
         {
             IMTLDevice device = MTLDevice.SystemDefault ?? throw new NotSupportedException("This tvOS device does not expose a Metal device.");
-            view = new MTKView(CGRect.Empty, device)
+            try
             {
-                AutoResizeDrawable = true,
-                ColorPixelFormat = MTLPixelFormat.BGRA8Unorm,
-                ClearColor = new MTLClearColor(0.04, 0.06, 0.08, 1.0),
-                FramebufferOnly = true,
-                // TVOSHost owns the CADisplayLink and calls Draw() explicitly.
-                Paused = true,
-                UserInteractionEnabled = true
-            };
-            graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.TvOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR);
-            renderer = new TVOSMetalFrameRenderer(app);
-            view.Delegate = renderer;
+                view = new MTKView(CGRect.Empty, device)
+                {
+                    AutoResizeDrawable = true,
+                    ColorPixelFormat = MTLPixelFormat.BGRA8Unorm,
+                    ClearColor = new MTLClearColor(0.04, 0.06, 0.08, 1.0),
+                    FramebufferOnly = true,
+                    // TVOSHost owns the CADisplayLink and calls Draw() explicitly.
+                    Paused = true,
+                    UserInteractionEnabled = true
+                };
+                graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.TvOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR);
+                renderer = new TVOSMetalFrameRenderer(app);
+                view.Delegate = renderer;
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, () => DisposalBatch.DisposeAll(renderer, graphicsDriver, view));
+            }
         }
 
         public string Name => "Metal";

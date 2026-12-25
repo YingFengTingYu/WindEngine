@@ -339,7 +339,7 @@ namespace WindEngine.Graphics.Direct3D9.Bindings
         }
     }
 
-    internal sealed class D3D9Exception : Exception
+    internal sealed class D3D9Exception : GraphicsDeviceException
     {
         public D3D9Exception(int hresult, string operation) : base($"{operation} failed with HRESULT 0x{hresult:X8}.")
         {

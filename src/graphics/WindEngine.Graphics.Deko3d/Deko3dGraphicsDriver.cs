@@ -71,7 +71,7 @@ namespace WindEngine.Graphics.Deko3d
             if (Deko3dNative.Initialize(host.BackBufferWidth, host.BackBufferHeight) == 0)
             {
                 Deko3dNative.Shutdown();
-                throw new InvalidOperationException("deko3d initialization failed; see native.log.");
+                throw new GraphicsDeviceException("deko3d initialization failed; see native.log.");
             }
 
             try

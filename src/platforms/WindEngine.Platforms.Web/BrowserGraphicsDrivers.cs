@@ -7,8 +7,28 @@ namespace WindEngine.Platforms.Web
     public sealed class BrowserGraphicsDrivers
     {
         private readonly Dictionary<GraphicsBackend, Func<BrowserHost, IBrowserBridge, BrowserGraphicsBackend>> factories = new();
-        public void Register(GraphicsBackend backend, Func<BrowserHost, IBrowserBridge, BrowserGraphicsBackend> factory) => this.factories.Add(backend, factory);
-        internal BrowserGraphicsBackend Create(BrowserHost host, IBrowserBridge bridge, GraphicsBackend backend) => this.factories.TryGetValue(backend, out Func<BrowserHost, IBrowserBridge, BrowserGraphicsBackend> factory) ? factory(host, bridge) : throw new NotSupportedException($"Browser backend {backend} is not registered.");
+        public void Register(GraphicsBackend backend, Func<BrowserHost, IBrowserBridge, BrowserGraphicsBackend> factory)
+        {
+            if (backend is not (GraphicsBackend.WebGL or GraphicsBackend.WebGPU))
+            {
+                throw new ArgumentException("Register a browser graphics backend.", nameof(backend));
+            }
+
+            factories.Add(backend, factory ?? throw new ArgumentNullException(nameof(factory)));
+        }
+
+        internal BrowserGraphicsBackend Create(BrowserHost host, IBrowserBridge bridge, GraphicsBackend backend)
+        {
+            // JS already bound the canvas. A direct Auto request uses the bridge's WebGL default.
+            if (backend == GraphicsBackend.Auto)
+            {
+                backend = GraphicsBackend.WebGL;
+            }
+
+            return factories.TryGetValue(backend, out var factory) ? factory(host, bridge)
+                : throw new NotSupportedException($"Browser backend {backend} is not registered.");
+        }
+
         public static BrowserGraphicsDrivers CreateDefault() => CreateDefault(null);
 
         public static BrowserGraphicsDrivers CreateDefault(Func<bool, int, int, int, bool> allocateMultisampleTexture)

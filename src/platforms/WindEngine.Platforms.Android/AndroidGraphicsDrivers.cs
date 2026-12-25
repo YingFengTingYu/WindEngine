@@ -8,7 +8,7 @@ namespace WindEngine.Platforms.Android
         private readonly Dictionary<GraphicsBackend, Func<IGraphicsDriverHost, nint, IAndroidGraphicsBackend>> factories = new();
         public AndroidGraphicsDrivers Register(GraphicsBackend backend, Func<IGraphicsDriverHost, nint, IAndroidGraphicsBackend> factory)
         {
-            if (backend == GraphicsBackend.Auto)
+            if (backend == GraphicsBackend.Auto || !Enum.IsDefined(backend))
             {
                 throw new ArgumentException("Register a concrete backend.", nameof(backend));
             }
@@ -26,37 +26,12 @@ namespace WindEngine.Platforms.Android
 
         internal IAndroidGraphicsBackend Create(GraphicsBackend requested, IRegistry registry, IGraphicsDriverHost host, nint window)
         {
-            if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), out GraphicsBackend saved))
-            {
-                requested = saved;
-            }
-
-            if (requested != GraphicsBackend.Auto)
-            {
-                if (!order.Contains(requested))
-                {
-                    throw new NotSupportedException($"Backend {requested} is not registered.");
-                }
-
-                return factories[requested](host, window);
-            }
-
-            List<Exception> failures = new();
-            foreach (GraphicsBackend backend in order)
-            {
-                try
-                {
-                    return factories[backend](host, window);
-                }
-                catch (Exception error)
-                {
-                    failures.Add(error);
-                }
-            }
-
-            throw new AggregateException("No registered Android backend could initialize.", failures);
+            return GraphicsBackendSelection.Create(requested, registry, order,
+                backend => factories[backend](host, window));
         }
 
-        public static AndroidGraphicsDrivers CreateDefault() => new AndroidGraphicsDrivers().Register(GraphicsBackend.Vulkan, (host, window) => AndroidGraphicsBackend.Create(GraphicsBackend.Vulkan, host, window)).Register(GraphicsBackend.OpenGLES, (host, window) => AndroidGraphicsBackend.Create(GraphicsBackend.OpenGLES, host, window));
+        public static AndroidGraphicsDrivers CreateDefault() => new AndroidGraphicsDrivers()
+            .Register(GraphicsBackend.Vulkan, (host, window) => AndroidGraphicsBackend.Create(GraphicsBackend.Vulkan, host, window))
+            .Register(GraphicsBackend.OpenGLES, (host, window) => AndroidGraphicsBackend.Create(GraphicsBackend.OpenGLES, host, window));
     }
 }

@@ -44,7 +44,7 @@ if (args is ["--managed"] or ["--abi", _])
         name => name == GraphicsBackend.OpenGL ? "GL" : throw new InvalidOperationException(), out var selected);
     Check(fakeGl == "GL" && selected == GraphicsBackend.OpenGL, "Desktop GL preferred");
     var fallback = FreeBSDGraphicsSelection.Create(GraphicsBackend.Auto, "Vulkan",
-        name => name == GraphicsBackend.OpenGLES ? "GLES" : throw new InvalidOperationException(), out selected);
+        name => name == GraphicsBackend.OpenGLES ? "GLES" : throw new NotSupportedException(), out selected);
     Check(fallback == "GLES" && selected == GraphicsBackend.OpenGLES, "Driver failure falls through");
 
     if (args is ["--abi", var manifest])

@@ -11,7 +11,7 @@ namespace WindEngine.Platforms.Uwp
         private readonly List<GraphicsBackend> order = new();
         public UwpGraphicsDrivers Register(GraphicsBackend backend, Func<IGraphicsDriverHost, nint, UwpGraphics> factory)
         {
-            if (backend == GraphicsBackend.Auto)
+            if (backend == GraphicsBackend.Auto || !Enum.IsDefined(backend))
             {
                 throw new ArgumentException("Register a concrete backend.", nameof(backend));
             }
@@ -25,32 +25,12 @@ namespace WindEngine.Platforms.Uwp
         internal UwpGraphics Create(GraphicsBackend requested, IRegistry registry, IGraphicsDriverHost host, CoreWindow window)
         {
             using IObjectReference reference = MarshalInspectable<CoreWindow>.CreateMarshaler(window);
-            if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), out GraphicsBackend saved))
-            {
-                requested = saved;
-            }
-
-            if (requested != GraphicsBackend.Auto)
-            {
-                return factories.TryGetValue(requested, out Func<IGraphicsDriverHost, nint, UwpGraphics> factory) ? factory(host, reference.ThisPtr) : throw new NotSupportedException($"Backend {requested} was not registered.");
-            }
-
-            List<Exception> failures = new();
-            foreach (GraphicsBackend backend in order)
-            {
-                try
-                {
-                    return factories[backend](host, reference.ThisPtr);
-                }
-                catch (Exception error)
-                {
-                    failures.Add(error);
-                }
-            }
-
-            throw new AggregateException("No registered UWP backend could initialize.", failures);
+            return GraphicsBackendSelection.Create(requested, registry, order,
+                backend => factories[backend](host, reference.ThisPtr));
         }
 
-        public static UwpGraphicsDrivers CreateDefault() => new UwpGraphicsDrivers().Register(GraphicsBackend.Direct3D11, (host, window) => UwpGraphics.CreateD3D11(host, window, false)).Register(GraphicsBackend.Direct3D12, UwpGraphics.CreateD3D12);
+        public static UwpGraphicsDrivers CreateDefault() => new UwpGraphicsDrivers()
+            .Register(GraphicsBackend.Direct3D11, (host, window) => UwpGraphics.CreateD3D11(host, window, false))
+            .Register(GraphicsBackend.Direct3D12, UwpGraphics.CreateD3D12);
     }
 }

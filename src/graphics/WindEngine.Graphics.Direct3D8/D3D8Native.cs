@@ -43,7 +43,7 @@ internal static unsafe class D3D8Native
 
     internal static void Check(int hr, string operation)
     {
-        if (hr < 0) throw new InvalidOperationException($"Direct3D 8 {operation} failed (0x{hr:X8}).");
+        if (hr < 0) throw new GraphicsDeviceException($"Direct3D 8 {operation} failed (0x{hr:X8}).");
     }
 
     private static void* Slot(nint instance, int index) => (*(void***)instance)[index];

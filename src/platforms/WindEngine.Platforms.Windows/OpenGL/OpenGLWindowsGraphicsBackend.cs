@@ -16,8 +16,8 @@ namespace WindEngine.Platforms.Windows
             this.context = WglContext.Create(app.WindowHandle, fixedFunction);
             try
             {
-                this.graphicsDriver = new OpenGLGraphicsDriver(app, this.context.Gl);
                 this.context.SetVerticalSync(app.VerticalSync);
+                this.graphicsDriver = new OpenGLGraphicsDriver(app, this.context.Gl);
             }
             catch
             {

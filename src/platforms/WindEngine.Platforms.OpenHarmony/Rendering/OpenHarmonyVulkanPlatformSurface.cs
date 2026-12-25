@@ -37,7 +37,7 @@ namespace WindEngine.Platforms.OpenHarmony
             int result = ((delegate* unmanaged<nint, OhosSurfaceCreateInfo*, void*, ulong*, int>)address)(instance, &createInfo, null, &surface);
             if (result != 0)
             {
-                throw new InvalidOperationException($"vkCreateSurfaceOHOS failed with Vulkan result {result}.");
+                throw new GraphicsDeviceException($"vkCreateSurfaceOHOS failed with Vulkan result {result}.");
             }
 
             return surface;

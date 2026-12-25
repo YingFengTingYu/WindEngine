@@ -26,7 +26,7 @@ internal abstract class X11GraphicsSession : IDisposable
     private static X11GraphicsSession DesktopGl(NetBSDHost host, nint display, nuint window, nuint visual)
     {
         try { return new GlxSession(host, display, window, visual); }
-        catch (Exception error) when (error is NotSupportedException or DllNotFoundException or EntryPointNotFoundException)
+        catch (Exception error) when (GraphicsBackendSelection.IsUnavailable(error))
         { return new GlSession(host, true, display, window, visual, false); }
     }
 
@@ -140,7 +140,7 @@ internal abstract class X11GraphicsSession : IDisposable
             var create = Marshal.GetDelegateForFunctionPointer<CreateSurfaceProc>(address);
             int status = create(instance, &info, 0, &result);
             if (status != 0 || result == 0)
-                throw new InvalidOperationException($"vkCreateXlibSurfaceKHR failed (VkResult {status}).");
+                throw new GraphicsDeviceException($"vkCreateXlibSurfaceKHR failed (VkResult {status}).");
             return result;
         }
 

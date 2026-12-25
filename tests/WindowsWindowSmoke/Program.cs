@@ -3,6 +3,12 @@ using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
 
+if (args is ["--selection"])
+{
+    GraphicsSelectionSmoke.Run();
+    return;
+}
+
 if (args is ["--runtime", var runtimeBackend])
 {
     RuntimeSmoke.Run(Enum.Parse<GraphicsBackend>(runtimeBackend, ignoreCase: true));

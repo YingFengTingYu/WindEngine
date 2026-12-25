@@ -233,7 +233,7 @@ namespace WindEngine.Platforms.Windows.Legacy
             {
                 if (candidate == GraphicsBackend.Direct3D8 && IntPtr.Size != 4) continue;
                 try { return CreateDriver(candidate); }
-                catch (Exception error)
+                catch (Exception error) when (GraphicsBackendSelection.IsUnavailable(error))
                 {
                     failures += candidate + ": " + error.Message + Environment.NewLine;
                     lastError = error;

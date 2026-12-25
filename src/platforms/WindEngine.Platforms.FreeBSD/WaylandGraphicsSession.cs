@@ -102,7 +102,7 @@ internal abstract class WaylandGraphicsSession : IDisposable
             ulong nativeHandle = 0;
             int result = create(instance, &info, 0, &nativeHandle);
             if (result != 0 || nativeHandle == 0)
-                throw new InvalidOperationException($"vkCreateWaylandSurfaceKHR failed (VkResult {result}).");
+                throw new GraphicsDeviceException($"vkCreateWaylandSurfaceKHR failed (VkResult {result}).");
             return nativeHandle;
         }
 

@@ -1318,7 +1318,7 @@ namespace WindEngine.Graphics.Vulkan
             this.queue = createdQueue;
             if (this.queue == 0)
             {
-                throw new InvalidOperationException("vkGetDeviceQueue returned a null graphics queue.");
+                throw new GraphicsDeviceException("vkGetDeviceQueue returned a null graphics queue.");
             }
         }
 

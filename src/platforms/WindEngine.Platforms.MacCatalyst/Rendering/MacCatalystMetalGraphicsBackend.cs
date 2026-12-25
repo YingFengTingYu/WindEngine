@@ -18,19 +18,26 @@ namespace WindEngine.Platforms.MacCatalyst
         public MacCatalystMetalGraphicsBackend(MacCatalystHost app, MacCatalystInputSource inputSource, MacCatalystNativeTextInputHandler textInputHandler)
         {
             IMTLDevice device = MTLDevice.SystemDefault ?? throw new NotSupportedException("This Mac Catalyst device does not expose a Metal device.");
-            view = new MacCatalystMetalView(CGRect.Empty, device, inputSource, textInputHandler)
+            try
             {
-                AutoResizeDrawable = true,
-                ColorPixelFormat = MTLPixelFormat.BGRA8Unorm,
-                ClearColor = new MTLClearColor(0.04, 0.06, 0.08, 1.0),
-                FramebufferOnly = true,
-                // MacCatalystHost owns the CADisplayLink and calls Draw() explicitly.
-                Paused = true,
-                MultipleTouchEnabled = true
-            };
-            graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.MacCatalyst);
-            renderer = new MacCatalystMetalFrameRenderer(app);
-            view.Delegate = renderer;
+                view = new MacCatalystMetalView(CGRect.Empty, device, inputSource, textInputHandler)
+                {
+                    AutoResizeDrawable = true,
+                    ColorPixelFormat = MTLPixelFormat.BGRA8Unorm,
+                    ClearColor = new MTLClearColor(0.04, 0.06, 0.08, 1.0),
+                    FramebufferOnly = true,
+                    // MacCatalystHost owns the CADisplayLink and calls Draw() explicitly.
+                    Paused = true,
+                    MultipleTouchEnabled = true
+                };
+                graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.MacCatalyst);
+                renderer = new MacCatalystMetalFrameRenderer(app);
+                view.Delegate = renderer;
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, () => DisposalBatch.DisposeAll(renderer, graphicsDriver, view));
+            }
         }
 
         public string Name => "Metal";

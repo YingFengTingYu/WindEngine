@@ -103,7 +103,7 @@ internal abstract class X11GraphicsSession : IDisposable
             var create = Marshal.GetDelegateForFunctionPointer<CreateVulkanSurface>(address);
             int status = create(instance, &info, 0, &result);
             if (status != 0 || result == 0)
-                throw new InvalidOperationException($"vkCreateXlibSurfaceKHR failed (VkResult {status}).");
+                throw new GraphicsDeviceException($"vkCreateXlibSurfaceKHR failed (VkResult {status}).");
             return result;
         }
 

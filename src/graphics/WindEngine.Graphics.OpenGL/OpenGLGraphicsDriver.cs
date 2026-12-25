@@ -1142,7 +1142,7 @@ namespace WindEngine.Graphics.OpenGL
             {
                 string info = this.gl.GetProgramInfoLog(createdProgram);
                 this.gl.DeleteProgram(createdProgram);
-                throw new InvalidOperationException(name + " link failed: " + info);
+                throw new GraphicsDeviceException(name + " link failed: " + info);
             }
 
             this.gl.DeleteShader(vertexShader);
@@ -1159,7 +1159,7 @@ namespace WindEngine.Graphics.OpenGL
             {
                 string info = this.gl.GetShaderInfoLog(shader);
                 this.gl.DeleteShader(shader);
-                throw new InvalidOperationException($"{shaderType} compilation failed: {info}");
+                throw new GraphicsDeviceException($"{shaderType} compilation failed: {info}");
             }
 
             return shader;

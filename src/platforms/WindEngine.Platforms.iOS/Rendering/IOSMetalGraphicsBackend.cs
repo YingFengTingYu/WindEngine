@@ -18,19 +18,26 @@ namespace WindEngine.Platforms.iOS
         public IOSMetalGraphicsBackend(IOSHost app, IOSInputSource inputSource, IOSNativeTextInputHandler textInputHandler)
         {
             IMTLDevice device = MTLDevice.SystemDefault ?? throw new NotSupportedException("This iOS device does not expose a Metal device.");
-            view = new IOSMetalView(CGRect.Empty, device, inputSource, textInputHandler)
+            try
             {
-                AutoResizeDrawable = true,
-                ColorPixelFormat = MTLPixelFormat.BGRA8Unorm,
-                ClearColor = new MTLClearColor(0.04, 0.06, 0.08, 1.0),
-                FramebufferOnly = true,
-                // IOSHost owns the CADisplayLink and calls Draw() explicitly.
-                Paused = true,
-                MultipleTouchEnabled = true
-            };
-            graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.IOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR);
-            renderer = new IOSMetalFrameRenderer(app);
-            view.Delegate = renderer;
+                view = new IOSMetalView(CGRect.Empty, device, inputSource, textInputHandler)
+                {
+                    AutoResizeDrawable = true,
+                    ColorPixelFormat = MTLPixelFormat.BGRA8Unorm,
+                    ClearColor = new MTLClearColor(0.04, 0.06, 0.08, 1.0),
+                    FramebufferOnly = true,
+                    // IOSHost owns the CADisplayLink and calls Draw() explicitly.
+                    Paused = true,
+                    MultipleTouchEnabled = true
+                };
+                graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle, MetalPlatform.IOS, ObjCRuntime.Runtime.Arch == ObjCRuntime.Arch.SIMULATOR);
+                renderer = new IOSMetalFrameRenderer(app);
+                view.Delegate = renderer;
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, () => DisposalBatch.DisposeAll(renderer, graphicsDriver, view));
+            }
         }
 
         public string Name => "Metal";

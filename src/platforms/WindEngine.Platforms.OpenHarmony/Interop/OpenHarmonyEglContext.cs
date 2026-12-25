@@ -313,7 +313,7 @@ namespace WindEngine.Platforms.OpenHarmony
 
         private static InvalidOperationException CreateEglException(string operation)
         {
-            return new InvalidOperationException($"OpenHarmony {operation} failed with EGL error 0x{eglGetError():X4}.");
+            return new GraphicsDeviceException($"OpenHarmony {operation} failed with EGL error 0x{eglGetError():X4}.");
         }
 
         private void ThrowIfDisposed()

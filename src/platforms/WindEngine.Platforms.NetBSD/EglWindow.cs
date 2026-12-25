@@ -100,7 +100,7 @@ internal sealed unsafe partial class EglWindow : IDisposable
         }
     }
 
-    private static Exception Error(string step) => new InvalidOperationException($"{step} failed (EGL 0x{eglGetError():X4}).");
+    private static Exception Error(string step) => new GraphicsDeviceException($"{step} failed (EGL 0x{eglGetError():X4}).");
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern nint eglGetDisplay(nint display);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglInitialize(nint display, out int major, out int minor);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)] private static extern uint eglBindAPI(uint api);

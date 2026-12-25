@@ -1,14 +1,16 @@
+using WindEngine.App.Storage;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Platforms.OpenHarmony
 {
     public sealed class OpenHarmonyGraphicsDrivers
     {
+        private static readonly GraphicsBackend[] DefaultOrder = [GraphicsBackend.OpenGLES, GraphicsBackend.OpenGL, GraphicsBackend.Vulkan];
         private readonly Dictionary<GraphicsBackend, Func<IGraphicsDriverHost, nint, IOpenHarmonyGraphicsBackend>> factories = new();
         public OpenHarmonyGraphicsDrivers Register(GraphicsBackend backend, Func<IGraphicsDriverHost, nint, IOpenHarmonyGraphicsBackend> factory)
         {
-            if (backend == GraphicsBackend.Auto)
+            if (!DefaultOrder.Contains(backend))
             {
-                throw new ArgumentException("Register a concrete backend.", nameof(backend));
+                throw new ArgumentException("Register a supported OpenHarmony backend.", nameof(backend));
             }
 
             this.factories.Add(backend, factory ?? throw new ArgumentNullException(nameof(factory)));
@@ -16,51 +18,18 @@ namespace WindEngine.Platforms.OpenHarmony
         }
 
         public IOpenHarmonyGraphicsBackend Create(IGraphicsDriverHost host, nint window, GraphicsBackend requested)
+            => Create(host, window, requested, null);
+
+        internal IOpenHarmonyGraphicsBackend Create(IGraphicsDriverHost host, nint window, GraphicsBackend requested, IRegistry? registry)
         {
-            if (requested != GraphicsBackend.Auto)
-            {
-                return this.factories.TryGetValue(requested, out Func<IGraphicsDriverHost, nint, IOpenHarmonyGraphicsBackend> factory) ? factory(host, window) : throw new NotSupportedException($"DrawingContext backend {requested} is not registered.");
-            }
-
-            List<Exception> errors = new();
-            foreach (GraphicsBackend backend in new[]
-            {
-                GraphicsBackend.OpenGLES,
-                GraphicsBackend.OpenGL,
-                GraphicsBackend.Vulkan,
-            }
-
-            )
-            {
-                if (!this.factories.TryGetValue(backend, out Func<IGraphicsDriverHost, nint, IOpenHarmonyGraphicsBackend> create))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    return create(host, window);
-                }
-                catch (Exception error)
-                {
-                    errors.Add(error);
-                }
-            }
-
-            throw new AggregateException("No OpenHarmony graphics backend could start.", errors);
+            return GraphicsBackendSelection.Create(requested, registry, DefaultOrder.Where(factories.ContainsKey).ToArray(),
+                backend => factories[backend](host, window));
         }
 
         public static OpenHarmonyGraphicsDrivers CreateDefault()
         {
             OpenHarmonyGraphicsDrivers drivers = new();
-            foreach (GraphicsBackend backend in new[]
-            {
-                GraphicsBackend.OpenGLES,
-                GraphicsBackend.OpenGL,
-                GraphicsBackend.Vulkan,
-            }
-
-            )
+            foreach (GraphicsBackend backend in DefaultOrder)
             {
                 drivers.Register(backend, (host, window) => OpenHarmonyGraphicsBackend.Create(backend, host, window));
             }

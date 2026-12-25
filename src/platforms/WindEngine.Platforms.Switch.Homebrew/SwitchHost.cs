@@ -87,11 +87,8 @@ namespace WindEngine.Platforms.Switch.Homebrew
                     ContentHttpClient = this.contentHttpClient
                 };
                 registry ??= new UserDataRegistry(user);
-                GraphicsBackend requested = options.GraphicsBackend;
-                if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), true, out GraphicsBackend saved))
-                    requested = saved;
                 this.loop.SetWakeCallback(() => this.loopWake.Set());
-                this.backend = (drivers ?? SwitchGraphicsDrivers.CreateDefault()).Create(this, requested);
+                this.backend = (drivers ?? SwitchGraphicsDrivers.CreateDefault()).Create(this, options.GraphicsBackend, registry);
                 if (options.EnableAudio)
                 {
                     this.audio = SwitchAudioEngine.TryCreate();

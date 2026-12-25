@@ -564,27 +564,15 @@ namespace WindEngine.Platforms.Android
 
         private IAndroidGraphicsBackend CreateGraphicsBackendWithBootstrap()
         {
-            for (int attempt = 0; attempt < 2; attempt++)
+            try
             {
-                IAndroidGraphicsBackend backend = null;
-                try
-                {
-                    backend = drivers.Create(options.Backend, Registry, this, window);
-                    return backend;
-                }
-                catch (InvalidOperationException ex) when (attempt == 0)
-                {
-                    backend?.Dispose();
-                    AndroidLog.Error("WindEngine", $"Android graphics startup failed; rebuilding the context once: {ex.Message}");
-                }
-                catch
-                {
-                    backend?.Dispose();
-                    throw;
-                }
+                return drivers.Create(options.Backend, Registry, this, window);
             }
-
-            throw new InvalidOperationException("Android graphics startup retry ended unexpectedly.");
+            catch (AndroidEglException error) when (error.RequiresContextRebuild)
+            {
+                AndroidLog.Error("WindEngine", $"Android graphics startup failed; rebuilding the context once: {error.Message}");
+                return drivers.Create(options.Backend, Registry, this, window);
+            }
         }
 
         private bool RequestGraphicsContextRecovery(Exception exception)

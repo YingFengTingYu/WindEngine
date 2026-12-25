@@ -395,7 +395,7 @@ namespace WindEngine.Hosts.SDL2
             window = SdlNative.CreateWindow(Options.Title, SdlNative.WindowPositionCentered, SdlNative.WindowPositionCentered, InitialWidth, InitialHeight, flags);
             if (window == null)
             {
-                throw new InvalidOperationException("SDL window creation failed: " + GetSdlError());
+                throw new GraphicsDeviceException("SDL window creation failed: " + GetSdlError());
             }
 
             WindEngine.App.DesktopAppIcon.Apply(SetIcon);

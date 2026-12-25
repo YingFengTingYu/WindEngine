@@ -25,6 +25,7 @@ if (args is [.., "--hardware"])
 int passed = 0;
 void RunRuntimeChecks()
 {
+    Run("Graphics backend selection and failure boundaries", GraphicsBackendSelectionTests.Run);
     Run("User file lookup, deletion and enumeration", GameStorageTests.FileOperations);
     Run("Save validation, backup, repair and failed writes", GameStorageTests.SaveRecovery);
     Run("Lease group sharing, async ownership and cancellation", ResourcePreparationTests.LeaseGroups);

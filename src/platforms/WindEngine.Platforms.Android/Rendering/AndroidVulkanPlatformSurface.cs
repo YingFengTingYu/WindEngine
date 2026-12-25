@@ -35,7 +35,7 @@ namespace WindEngine.Platforms.Android
             int result = ((delegate* unmanaged<nint, AndroidSurfaceCreateInfo*, void*, ulong*, int>)address)(instance, &createInfo, null, &surface);
             if (result != 0)
             {
-                throw new InvalidOperationException($"vkCreateAndroidSurfaceKHR failed with Vulkan result {result}.");
+                throw new GraphicsDeviceException($"vkCreateAndroidSurfaceKHR failed with Vulkan result {result}.");
             }
 
             return surface;

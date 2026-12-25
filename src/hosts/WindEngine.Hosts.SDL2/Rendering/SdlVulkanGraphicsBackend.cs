@@ -21,7 +21,7 @@ namespace WindEngine.Hosts.SDL2
                 loaderHandle = SdlVulkanSupport.Load(out string libraryName);
                 if (SdlNative.VulkanLoadLibrary(libraryName) != 0)
                 {
-                    throw new InvalidOperationException($"SDL could not load the Vulkan library '{libraryName}': {app.GetSdlError()}");
+                    throw new GraphicsDeviceException($"SDL could not load the Vulkan library '{libraryName}': {app.GetSdlError()}");
                 }
 
                 sdlLoaderLoaded = true;

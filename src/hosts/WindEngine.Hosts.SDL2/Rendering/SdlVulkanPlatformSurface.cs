@@ -25,7 +25,7 @@ namespace WindEngine.Hosts.SDL2
             SdlBool result = SdlNative.VulkanCreateSurface(window, instance, out ulong surface);
             if (result == SdlBool.False || surface == 0)
             {
-                throw new InvalidOperationException("SDL Vulkan surface creation failed: " + SdlNative.GetErrorMessage());
+                throw new GraphicsDeviceException("SDL Vulkan surface creation failed: " + SdlNative.GetErrorMessage());
             }
 
             return surface;
@@ -36,19 +36,19 @@ namespace WindEngine.Hosts.SDL2
             uint count = 0;
             if (SdlNative.VulkanGetInstanceExtensions(window, ref count, (byte**)null) == SdlBool.False || count == 0)
             {
-                throw new InvalidOperationException("SDL could not query Vulkan instance extensions: " + SdlNative.GetErrorMessage());
+                throw new GraphicsDeviceException("SDL could not query Vulkan instance extensions: " + SdlNative.GetErrorMessage());
             }
 
             byte** names = stackalloc byte*[checked((int)count)];
             if (SdlNative.VulkanGetInstanceExtensions(window, ref count, names) == SdlBool.False)
             {
-                throw new InvalidOperationException("SDL could not enumerate Vulkan instance extensions: " + SdlNative.GetErrorMessage());
+                throw new GraphicsDeviceException("SDL could not enumerate Vulkan instance extensions: " + SdlNative.GetErrorMessage());
             }
 
             string[] extensions = new string[count];
             for (int i = 0; i < extensions.Length; i++)
             {
-                extensions[i] = Marshal.PtrToStringUTF8((nint)names[i]) ?? throw new InvalidOperationException("SDL returned an invalid Vulkan instance extension name.");
+                extensions[i] = Marshal.PtrToStringUTF8((nint)names[i]) ?? throw new GraphicsDeviceException("SDL returned an invalid Vulkan instance extension name.");
             }
 
             return extensions;

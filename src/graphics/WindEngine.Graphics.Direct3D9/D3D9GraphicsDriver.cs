@@ -143,11 +143,19 @@ namespace WindEngine.Graphics.Direct3D9
             if (limits.MaxPrimitivesPerBatch < 1) throw new ArgumentOutOfRangeException(nameof(limits));
             this.host = host ?? throw new ArgumentNullException(nameof(host));
             RenderDevice = new D3D9RenderDevice(this);
-            CreateDevice();
-            supportsTargets = D3D9Compat.SupportsFilteredTexture(direct3D.Handle, Format.A8R8G8B8, (uint)Usage.RenderTarget);
-            foreach (var format in new[] { Format.A8B8G8R8, Format.A8R8G8B8, Format.A4R4G4B4, Format.R5G6B5, Format.A1R5G5B5,
-                         Format.Dxt1, Format.Dxt3, Format.Dxt5, Format.Ati1, Format.Ati2 })
-                if (D3D9Compat.SupportsFilteredTexture(direct3D.Handle, format)) sampledFormats.Add(format);
+            try
+            {
+                CreateDevice();
+                supportsTargets = D3D9Compat.SupportsFilteredTexture(direct3D.Handle, Format.A8R8G8B8, (uint)Usage.RenderTarget);
+                foreach (var format in new[] { Format.A8B8G8R8, Format.A8R8G8B8, Format.A4R4G4B4, Format.R5G6B5, Format.A1R5G5B5,
+                             Format.Dxt1, Format.Dxt3, Format.Dxt5, Format.Ati1, Format.Ati2 })
+                    if (D3D9Compat.SupportsFilteredTexture(direct3D.Handle, format)) sampledFormats.Add(format);
+            }
+            catch (Exception error)
+            {
+                // A partially initialized device cannot reliably accept state changes.
+                throw DisposalBatch.Preserve(error, () => Dispose(resetBindings: false));
+            }
         }
 
         public RenderDevice RenderDevice { get; }
@@ -1932,7 +1940,9 @@ namespace WindEngine.Graphics.Direct3D9
             return (byte)((value << 4) | value);
         }
 
-        public void Dispose()
+        public void Dispose() => Dispose(resetBindings: true);
+
+        private void Dispose(bool resetBindings)
         {
             if (this.disposed)
             {
@@ -1945,7 +1955,7 @@ namespace WindEngine.Graphics.Direct3D9
             DisposeMeshResources();
             DisposeShaderResources();
             EndSceneIfNeeded();
-            if (this.device != null && !deviceLost)
+            if (resetBindings && this.device != null && !deviceLost)
             {
                 this.device.SetStreamSource(0, null, 0, 0);
                 this.device.SetIndices(null);

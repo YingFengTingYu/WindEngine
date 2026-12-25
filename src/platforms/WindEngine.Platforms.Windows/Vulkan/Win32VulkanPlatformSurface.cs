@@ -38,7 +38,7 @@ namespace WindEngine.Platforms.Windows
             int result = ((delegate* unmanaged<nint, Win32SurfaceCreateInfo*, void*, ulong*, int>)address)(instance, &createInfo, null, &surface);
             if (result != 0)
             {
-                throw new InvalidOperationException($"vkCreateWin32SurfaceKHR failed with Vulkan result {result}.");
+                throw new GraphicsDeviceException($"vkCreateWin32SurfaceKHR failed with Vulkan result {result}.");
             }
 
             return surface;

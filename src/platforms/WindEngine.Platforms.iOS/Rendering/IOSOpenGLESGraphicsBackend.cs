@@ -28,7 +28,7 @@ namespace WindEngine.Platforms.iOS
             if (!EAGLContext.SetCurrentContext(context))
             {
                 context.Dispose();
-                throw new InvalidOperationException("OpenGL ES failed to make its EAGL context current.");
+                throw new GraphicsDeviceException("OpenGL ES failed to make its EAGL context current.");
             }
 
             try
@@ -47,11 +47,19 @@ namespace WindEngine.Platforms.iOS
                 renderer = new IOSOpenGLESFrameRenderer(app);
                 view.Delegate = renderer;
             }
-            catch
+            catch (Exception error)
             {
-                EAGLContext.SetCurrentContext(null!);
-                context.Dispose();
-                throw;
+                throw DisposalBatch.Preserve(error, () =>
+                {
+                    DisposalBatch cleanup = new();
+                    cleanup.Dispose(renderer);
+                    cleanup.Dispose(graphicsDriver);
+                    cleanup.Dispose(gl);
+                    cleanup.Dispose(view);
+                    cleanup.Run(() => EAGLContext.SetCurrentContext(null!));
+                    cleanup.Dispose(context);
+                    cleanup.ThrowIfFailed();
+                });
             }
         }
 
@@ -150,7 +158,7 @@ namespace WindEngine.Platforms.iOS
             nint address = Dlfcn.dlsym(Dlfcn.RTLD.Default, name);
             if (address == 0)
             {
-                throw new MissingMethodException($"OpenGL ES entry point '{name}' is unavailable.");
+                throw new EntryPointNotFoundException($"OpenGL ES entry point '{name}' is unavailable.");
             }
 
             return address;

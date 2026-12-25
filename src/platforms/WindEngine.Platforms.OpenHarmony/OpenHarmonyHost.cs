@@ -57,15 +57,9 @@ namespace WindEngine.Platforms.OpenHarmony
             synchronousFullScreen = options.FullScreen;
             var storage = GameStorage.FromRoots(options.StorageDirectory, options.CacheRoot ?? options.StorageDirectory, options.StorageDirectory);
             registry ??= new UserDataRegistry(storage.UserData);
-            GraphicsBackend requested = options.GraphicsBackend;
-            if (requested == GraphicsBackend.Auto && Enum.TryParse(registry.GetString("graphics.backend"), true, out GraphicsBackend saved))
-            {
-                requested = saved;
-            }
-
             try
             {
-                this.backend = (drivers ?? OpenHarmonyGraphicsDrivers.CreateDefault()).Create(this, window, requested);
+                this.backend = (drivers ?? OpenHarmonyGraphicsDrivers.CreateDefault()).Create(this, window, options.GraphicsBackend, registry);
                 if (options.EnableAudio)
                 {
                     this.audio = new();

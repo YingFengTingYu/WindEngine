@@ -167,7 +167,7 @@ namespace WindEngine.Graphics.Metal
                 batchLibrary = CreateBatchLibrary(device, compileOptions, options.MaxShaderApiVersion, out uint apiVersion);
                 ShaderApiVersion = apiVersion;
                 features = MetalFeatures.Query(device, apiVersion, options);
-                this.commandQueue = device.CreateCommandQueue(features.UseMetal4) ?? throw new InvalidOperationException("Metal failed to create a command queue.");
+                this.commandQueue = device.CreateCommandQueue(features.UseMetal4) ?? throw new GraphicsDeviceException("Metal failed to create a command queue.");
                 for (int i = 0; i < this.vertexUploadBuffers.Length; i++)
                 {
                     this.vertexUploadBuffers[i] = [];
@@ -1009,7 +1009,7 @@ namespace WindEngine.Graphics.Metal
             MetalRenderPipelineState? pipeline = this.device.CreateRenderPipelineState(descriptor, out error);
             if (pipeline == null)
             {
-                throw new InvalidOperationException("Metal pipeline creation failed: " + error?.LocalizedDescription);
+                throw new GraphicsDeviceException("Metal pipeline creation failed: " + error?.LocalizedDescription);
             }
 
             return pipeline;
@@ -1121,7 +1121,7 @@ namespace WindEngine.Graphics.Metal
                 TAddressMode = addressMode,
                 NormalizedCoordinates = true
             };
-            return this.device.CreateSamplerState(descriptor) ?? throw new InvalidOperationException("Metal failed to create a sampler.");
+            return this.device.CreateSamplerState(descriptor) ?? throw new GraphicsDeviceException("Metal failed to create a sampler.");
         }
 
         private void AddTexturedVertex(float x, float y, float u, float v, VertexColor color, Transform2D? localTransform = null, Vector2 center = default)
@@ -1644,7 +1644,7 @@ namespace WindEngine.Graphics.Metal
             }
 
             int byteCount = checked(quadIndices.Length * sizeof(ushort));
-            MetalBuffer buffer = this.device.CreateBuffer((nuint)byteCount, MTLResourceOptions.StorageModeShared) ?? throw new InvalidOperationException("Metal failed to create the static quad index buffer.");
+            MetalBuffer buffer = this.device.CreateBuffer((nuint)byteCount, MTLResourceOptions.StorageModeShared) ?? throw new GraphicsDeviceException("Metal failed to create the static quad index buffer.");
             fixed (ushort* source = quadIndices)
             {
                 System.Buffer.MemoryCopy(source, (void*)buffer.Contents, byteCount, byteCount);

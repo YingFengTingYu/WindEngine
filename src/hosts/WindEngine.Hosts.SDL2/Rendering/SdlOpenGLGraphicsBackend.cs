@@ -29,7 +29,7 @@ namespace WindEngine.Hosts.SDL2
 
                 if (SdlNative.GlMakeCurrent(app.Window, context) != 0)
                 {
-                    throw new InvalidOperationException("OpenGL make-current failed: " + app.GetSdlError());
+                    throw new GraphicsDeviceException("OpenGL make-current failed: " + app.GetSdlError());
                 }
 
                 _ = SdlNative.GlSetSwapInterval(app.VerticalSync ? 1 : 0);
@@ -94,7 +94,7 @@ namespace WindEngine.Hosts.SDL2
         {
             app.CreateGraphicsWindow(SdlWindowFlags.OpenGL);
             context = SdlNative.GlCreateContext(app.Window);
-            if (context == null) throw new InvalidOperationException("OpenGL context creation failed: " + app.GetSdlError());
+            if (context == null) throw new GraphicsDeviceException("OpenGL context creation failed: " + app.GetSdlError());
         }
 
         private void CreatePreferredContext(ReadOnlySpan<(int Major, int Minor)> versions)
@@ -118,7 +118,7 @@ namespace WindEngine.Hosts.SDL2
                     CreateWindowContext();
                     return;
                 }
-                catch (InvalidOperationException) when (i + 1 < versions.Length)
+                catch (GraphicsDeviceException) when (i + 1 < versions.Length)
                 {
                     app.DestroyGraphicsWindow();
                 }
@@ -142,7 +142,7 @@ namespace WindEngine.Hosts.SDL2
         {
             if (SdlNative.GlSetAttribute(attribute, value) != 0)
             {
-                throw new InvalidOperationException($"SDL could not configure OpenGL attribute {attribute}: {app.GetSdlError()}");
+                throw new GraphicsDeviceException($"SDL could not configure OpenGL attribute {attribute}: {app.GetSdlError()}");
             }
         }
 
@@ -155,7 +155,7 @@ namespace WindEngine.Hosts.SDL2
 
             if (SdlNative.GlMakeCurrent(app.Window, context) != 0)
             {
-                throw new InvalidOperationException("OpenGL make-current failed: " + app.GetSdlError());
+                throw new GraphicsDeviceException("OpenGL make-current failed: " + app.GetSdlError());
             }
         }
 

@@ -291,7 +291,7 @@ namespace WindEngine.Graphics.OpenGL.Bindings
             nint address = getProcAddress(name);
             if (address == 0 || address == 1 || address == 2 || address == 3 || address == -1)
             {
-                throw new MissingMethodException($"OpenGL entry point '{name}' is unavailable.");
+                throw new EntryPointNotFoundException($"OpenGL entry point '{name}' is unavailable.");
             }
 
             return address;

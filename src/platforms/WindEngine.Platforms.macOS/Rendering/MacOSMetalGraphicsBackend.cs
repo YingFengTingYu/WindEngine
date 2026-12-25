@@ -20,21 +20,28 @@ namespace WindEngine.Platforms.macOS
         {
             IMTLDevice device = MTLDevice.SystemDefault ?? throw new NotSupportedException("This Mac does not expose a Metal device.");
             CGRect frame = new(0, 0, 1280, 720);
-            view = new MacOSGameView(frame, inputSource, app.TextInputHandler);
-            metalView = new MTKView(view.Bounds, device)
+            try
             {
-                AutoresizingMask = NSViewResizingMask.WidthSizable | NSViewResizingMask.HeightSizable,
-                AutoResizeDrawable = true,
-                ColorPixelFormat = MTLPixelFormat.BGRA8Unorm,
-                ClearColor = new MTLClearColor(0.04, 0.06, 0.08, 1.0),
-                Paused = true,
-                PreferredFramesPerSecond = app.PresentationFramesPerSecond
-            };
-            view.DrawableSizeProvider = () => metalView.DrawableSize;
-            view.AddSubview(metalView);
-            graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle);
-            renderer = new MetalFrameRenderer(app);
-            metalView.Delegate = renderer;
+                view = new MacOSGameView(frame, inputSource, app.TextInputHandler);
+                metalView = new MTKView(view.Bounds, device)
+                {
+                    AutoresizingMask = NSViewResizingMask.WidthSizable | NSViewResizingMask.HeightSizable,
+                    AutoResizeDrawable = true,
+                    ColorPixelFormat = MTLPixelFormat.BGRA8Unorm,
+                    ClearColor = new MTLClearColor(0.04, 0.06, 0.08, 1.0),
+                    Paused = true,
+                    PreferredFramesPerSecond = app.PresentationFramesPerSecond
+                };
+                view.DrawableSizeProvider = () => metalView.DrawableSize;
+                view.AddSubview(metalView);
+                graphicsDriver = new MetalGraphicsDriver(app, (nint)device.Handle);
+                renderer = new MetalFrameRenderer(app);
+                metalView.Delegate = renderer;
+            }
+            catch (Exception error)
+            {
+                throw DisposalBatch.Preserve(error, () => DisposalBatch.DisposeAll(renderer, graphicsDriver, metalView, view));
+            }
         }
 
         public string Name => "Metal";

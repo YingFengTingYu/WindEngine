@@ -34,11 +34,9 @@ namespace WindEngine.Platforms.Android
         private nint context;
         private nint glesLibrary;
         private bool disposed;
-        private AndroidNativeEglContext(nint display, nint config, nint context)
+        private AndroidNativeEglContext(nint display)
         {
             this.display = display;
-            this.config = config;
-            this.context = context;
         }
 
         public GL Gl { get; private set; }
@@ -77,32 +75,34 @@ namespace WindEngine.Platforms.Android
                     return EglNative.CreateContext(display, selectedConfig, 0, pointer);
             }
 
-            nint config = ChooseWindowConfig(24, EglOpenGles3Bit);
-            if (config == 0) config = ChooseWindowConfig(16, EglOpenGles3Bit);
-            nint context = config == 0 ? 0 : CreateContext(config, [EglContextClientVersion, 3, EglContextMinorVersion, 1, EglNone]);
-            if (context == 0 && config != 0)
-                context = CreateContext(config, [EglContextClientVersion, 3, EglNone]);
-            if (context == 0)
-            {
-                config = ChooseWindowConfig(24, EglOpenGles2Bit);
-                if (config == 0) config = ChooseWindowConfig(16, EglOpenGles2Bit);
-                if (config != 0) context = CreateContext(config, [EglContextClientVersion, 2, EglNone]);
-            }
-            bool legacy = context == 0;
-            if (legacy)
-            {
-                config = ChooseWindowConfig(0, EglOpenGles1Bit);
-                if (config != 0) context = CreateContext(config, [EglContextClientVersion, 1, EglNone]);
-            }
-
-            if (context == 0)
-            {
-                throw CreateException("eglCreateContext");
-            }
-
-            AndroidNativeEglContext eglContext = new(display, config, context);
+            AndroidNativeEglContext eglContext = new(display);
             try
             {
+                nint config = ChooseWindowConfig(24, EglOpenGles3Bit);
+                if (config == 0) config = ChooseWindowConfig(16, EglOpenGles3Bit);
+                nint context = config == 0 ? 0 : CreateContext(config, [EglContextClientVersion, 3, EglContextMinorVersion, 1, EglNone]);
+                if (context == 0 && config != 0)
+                    context = CreateContext(config, [EglContextClientVersion, 3, EglNone]);
+                if (context == 0)
+                {
+                    config = ChooseWindowConfig(24, EglOpenGles2Bit);
+                    if (config == 0) config = ChooseWindowConfig(16, EglOpenGles2Bit);
+                    if (config != 0) context = CreateContext(config, [EglContextClientVersion, 2, EglNone]);
+                }
+                bool legacy = context == 0;
+                if (legacy)
+                {
+                    config = ChooseWindowConfig(0, EglOpenGles1Bit);
+                    if (config != 0) context = CreateContext(config, [EglContextClientVersion, 1, EglNone]);
+                }
+
+                if (context == 0)
+                {
+                    throw CreateException("eglCreateContext");
+                }
+
+                eglContext.config = config;
+                eglContext.context = context;
                 eglContext.AttachWindowSurface(nativeWindow);
                 // Older EGL implementations may expose only extension functions via eglGetProcAddress.
                 System.Runtime.InteropServices.NativeLibrary.TryLoad(legacy ? "libGLESv1_CM.so" : "libGLESv2.so", out eglContext.glesLibrary);
@@ -110,10 +110,9 @@ namespace WindEngine.Platforms.Android
                 AndroidLog.Info("WindEngine", $"EGL initialized {major}.{minor}.");
                 return eglContext;
             }
-            catch
+            catch (Exception error)
             {
-                eglContext.Dispose();
-                throw;
+                throw DisposalBatch.Preserve(error, eglContext.Dispose);
             }
         }
 
@@ -131,7 +130,7 @@ namespace WindEngine.Platforms.Android
             int geometryResult = AndroidWindow.ANativeWindow_setBuffersGeometry((ANativeWindow*)nativeWindow, 0, 0, nativeVisualId);
             if (geometryResult < 0)
             {
-                throw new InvalidOperationException($"ANativeWindow_setBuffersGeometry failed with status {geometryResult} for visual {nativeVisualId}.");
+                throw new GraphicsDeviceException($"ANativeWindow_setBuffersGeometry failed with status {geometryResult} for visual {nativeVisualId}.");
             }
 
             int[] surfaceAttributes = [EglNone];
@@ -207,6 +206,7 @@ namespace WindEngine.Platforms.Android
                 return;
             }
 
+            Gl?.Dispose();
             if (display != 0)
             {
                 DestroySurface();
@@ -275,7 +275,7 @@ namespace WindEngine.Platforms.Android
         }
     }
 
-    internal sealed class AndroidEglException : InvalidOperationException
+    internal sealed class AndroidEglException : GraphicsDeviceException
     {
         public AndroidEglException(string operation, int errorCode) : base($"{operation} failed with EGL error 0x{errorCode:X4}.")
         {

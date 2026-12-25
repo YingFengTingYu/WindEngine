@@ -248,7 +248,7 @@ namespace WindEngine.Graphics.Vulkan
         {
             if (result != VkResult.Success)
             {
-                throw new InvalidOperationException($"{operation} failed with Vulkan result {result} ({(int)result}).");
+                throw new GraphicsDeviceException($"{operation} failed with Vulkan result {result} ({(int)result}).");
             }
         }
     }

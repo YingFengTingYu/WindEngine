@@ -31,30 +31,41 @@ namespace WindEngine.Platforms.macOS
             {
                 WantsBestResolutionOpenGLSurface = true
             };
-            pixelFormat = CreatePixelFormat();
-            context = new NSOpenGLContext(pixelFormat, null)
-            {
-                View = view,
-                SwapInterval = false
-            };
-            context.MakeCurrentContext();
-            gl = GL.GetApi(GetOpenGLProcAddress);
             try
             {
+                pixelFormat = CreatePixelFormat();
+                context = new NSOpenGLContext(pixelFormat, null)
+                {
+                    View = view,
+                    SwapInterval = false
+                };
+                context.MakeCurrentContext();
+                gl = GL.GetApi(GetOpenGLProcAddress);
                 graphicsDriver = new OpenGLGraphicsDriver(app, gl);
                 view.DrawableSizeChanged += OnViewDrawableSizeChanged;
                 frameTimer = NSTimer.CreateRepeatingTimer(app.PresentationFrameInterval, OnFrameTimer);
                 frameTimer.Tolerance = 0.001;
             }
-            catch
+            catch (Exception error)
             {
-                gl.Dispose();
-                NSOpenGLContext.ClearCurrentContext();
-                context.ClearDrawable();
-                context.Dispose();
-                pixelFormat.Dispose();
-                view.Dispose();
-                throw;
+                throw DisposalBatch.Preserve(error, () =>
+                {
+                    DisposalBatch cleanup = new();
+                    view.DrawableSizeChanged -= OnViewDrawableSizeChanged;
+                    cleanup.Run(() => frameTimer?.Invalidate());
+                    cleanup.Dispose(frameTimer);
+                    cleanup.Dispose(graphicsDriver);
+                    cleanup.Dispose(gl);
+                    if (context != null)
+                    {
+                        cleanup.Run(NSOpenGLContext.ClearCurrentContext);
+                        cleanup.Run(context.ClearDrawable);
+                    }
+                    cleanup.Dispose(context);
+                    cleanup.Dispose(pixelFormat);
+                    cleanup.Dispose(view);
+                    cleanup.ThrowIfFailed();
+                });
             }
         }
 
@@ -158,7 +169,7 @@ namespace WindEngine.Platforms.macOS
             nint address = Dlfcn.dlsym(Dlfcn.RTLD.Default, name);
             if (address == 0)
             {
-                throw new MissingMethodException($"OpenGL entry point '{name}' is unavailable.");
+                throw new EntryPointNotFoundException($"OpenGL entry point '{name}' is unavailable.");
             }
 
             return address;

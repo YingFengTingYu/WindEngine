@@ -4,7 +4,7 @@ This package is a native Haiku Application Kit host. It uses a `BApplication` an
 
 ## Requirements and launch
 
-- A Haiku desktop with a system OpenGL Kit that exposes desktop OpenGL **3.3 or newer**; the launcher returns an error when the advertised context is older. Vertical sync is opt-in via `FramePacingOptions.VerticalSync`: the host waits up to 25 ms for Haiku screen retrace just before presenting on screens reporting a retrace semaphore, and otherwise uses normal presentation. The Haiku driver controls the actual retrace behavior.
+- A Haiku desktop with a system OpenGL Kit that exposes desktop OpenGL **1.1 or newer**. The launcher checks the advertised context version. Vertical sync is opt-in via `FramePacingOptions.VerticalSync`: the host waits up to 25 ms for Haiku screen retrace just before presenting on screens reporting a retrace semaphore, and otherwise uses normal presentation. The Haiku driver controls the actual retrace behavior.
 - A compatible Haiku-port **.NET 10 CoreCLR** runtime on the target machine, with working `hostfxr` embedding. A Linux/FreeBSD .NET runtime is not a substitute. This is a community runtime prerequisite, not a claim of official Microsoft Haiku support or Native AOT support.
 - To build the launcher, use the Haiku SDK and C++17 compiler on Haiku or a Haiku cross-toolchain. For a cross-toolchain, set `CXX`, `CPPFLAGS`, and `LDFLAGS` for its sysroot. The only deployment artifact from this build is an **executable**. Its native dependencies are Haiku's existing C/C++ runtime, Application/Media/OpenGL kits and system Tracker and Device libraries, and the separately installed .NET runtime.
 

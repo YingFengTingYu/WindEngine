@@ -13,12 +13,13 @@ locations. Setting `StorageDirectory` keeps settings in its `userdata` directory
 This project does not reference `WindEngine.Hosts.SDL2`, link its host
 sources, or bundle native libraries. X11 remains the default; XWayland also
 works through `DISPLAY`. On X11, EGL uses the system X11 and EGL libraries.
-GLES requests version 3 first and can fall back to 2; desktop OpenGL needs a
-3.3+ core context. Vulkan uses the system Vulkan loader and a driver supporting
+GLES requests 3.0, then optionally 2.0 and 1.0. Desktop OpenGL requests
+4.3, 3.3 and 3.2 core before a default compatibility context.
+Vulkan uses the system Vulkan loader and a driver supporting
 `VK_KHR_xlib_surface` without EGL.
 
-The Auto renderer tries a supported saved preference first, then GLES,
-desktop OpenGL and Vulkan. Explicit backend choices are strict. The host
+The Auto renderer tries a supported saved preference first, then Vulkan,
+desktop OpenGL and GLES, skipping duplicates. Explicit backend choices are strict. The host
 does not switch to SDL or silently switch between X11 and Wayland.
 
 ## Cross-publish from Windows x64

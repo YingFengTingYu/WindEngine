@@ -2,7 +2,7 @@
 
 This reconstructed platform targets classic Mono / .NET Standard 2.1 and
 uses the installed Xenocara X11 and desktop OpenGL GLX libraries. No SDL
-or native binary is distributed. Render with a desktop OpenGL 3.3 driver.
+or native binary is distributed. GLX selects the default desktop OpenGL context. OpenGL 3.3 is recommended.
 
 The host supplies native windows, resizing, fullscreen, pacing, icon/cursor
 support, optional XInput2 touch, XKB keyboard and XIM text composition, and

@@ -109,7 +109,7 @@ dotnet publish Game.Web/Game.Web.csproj -c Release
 
 构建时还会看到 `bin/Release/net10.0/browser-wasm/publish/`。Bootsharp 从这里组装运行模块。类型声明和诊断脚本留在构建目录，浏览器实际加载的 .NET 启动脚本保存在站点的 `runtime/dotnet/`。
 
-用静态 HTTP 服务预览，正式部署使用 HTTPS。服务器为 `.wasm` 返回 `application/wasm`，为 `.mjs` 和 `.js` 返回 JavaScript MIME。默认使用 WebGL，支持 WebGPU 的浏览器可通过 `?backend=webgpu` 切换。保留相对路径即可部署到子目录。
+用静态 HTTP 服务预览，正式部署使用 HTTPS。服务器为 `.wasm` 返回 `application/wasm`，为 `.mjs` 和 `.js` 返回 JavaScript MIME。默认 [Auto](../wiki/图形后端选择.md#web) 先试 WebGPU，再试 WebGL 2 和 WebGL 1。用 `?backend=webgl` 或 `?backend=webgpu` 可严格指定 API。保留相对路径即可部署到子目录。
 
 引擎仓库自带的示例可以从仓库根目录运行。预览脚本服务于生成的站点，地址为 `http://127.0.0.1:8765/`。
 

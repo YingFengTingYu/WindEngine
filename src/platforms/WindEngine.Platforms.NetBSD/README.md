@@ -6,7 +6,8 @@ sets and a compatible classic Mono such as the NetBSD 11 amd64 pkgsrc port.
 The optional Xlib Vulkan path needs both a loader and an ICD; it is not a
 guarantee that either is present. No native Wayland backend is included.
 
-- Native desktop GL (GLX first, X11 EGL fallback) and OpenGL ES via X11 EGL.
+- Auto tries a valid saved choice, then Vulkan, desktop GL and OpenGL ES,
+  skipping duplicates. Desktop GL tries GLX before X11 EGL. OpenGL ES uses X11 EGL.
 - Window lifecycle, EWMH fullscreen, RandR output names/geometry/modes and
   best-effort startup display selection, frame pacing, pointer/keyboard,
   optional XI2 direct touch, XIM composition/caret and UTF-8 X11 clipboard.

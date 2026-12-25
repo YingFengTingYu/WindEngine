@@ -27,11 +27,12 @@ new FreeBSDHost(new FreeBSDWindowOptions
 ```
 
 - **Display:** X11 is the default (including XWayland); select
-  `FreeBSDWindowSystem.Wayland` for native Wayland. Auto graphics tries desktop
-  OpenGL, OpenGL ES, then Vulkan, after any previously saved backend. The selected
+  `FreeBSDWindowSystem.Wayland` for native Wayland. Auto graphics tries Vulkan,
+  desktop OpenGL and OpenGL ES after any valid saved choice, skipping duplicates. The selected
   window server and graphics driver must expose their usual client libraries;
   a bare FreeBSD base installation does not supply a desktop or Mesa. Desktop GL
-  requires 3.3; GLES selects 3.x with optional 2.0 fallback. No GLX-only fallback or
+  tries 4.3, 3.3 and 3.2 core before a default compatibility context.
+  GLES tries 3.0, then optionally 2.0 and 1.0. No GLX-only fallback or
   direct DRM/KMS access.
 - **Window and input:** resize/fullscreen, display geometry and pacing, clipboard
   text, keyboard/pointer, XIM or Wayland text-input-v3, and touch use the display

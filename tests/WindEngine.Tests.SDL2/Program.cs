@@ -6,6 +6,22 @@ using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Hosts.SDL2;
 
+if (args is ["--pacing"])
+{
+    var storage = Directory.CreateTempSubdirectory("WindEngine-sdl2-");
+    try
+    {
+        using var host = new SdlHost(new SdlWindowOptions("SDL2 pacing", storage.FullName)
+        {
+            Width = 480, Height = 270, EnableAudio = false,
+            Backend = WindEngine.Graphics.Rendering.GraphicsBackend.OpenGL
+        });
+        SdlPacingSmoke.Run(host.Run);
+    }
+    finally { storage.Delete(true); }
+    return;
+}
+
 unsafe
 {
     // Sizes and offsets from the SDL 2.32.10 headers.

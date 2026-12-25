@@ -5,6 +5,21 @@ using WindEngine.Hosts.SDL3.Audio;
 using WindEngine.Hosts.SDL3.Input;
 using WindEngine.Input;
 
+if (args is ["--pacing"])
+{
+    var storage = Directory.CreateTempSubdirectory("WindEngine-sdl3-");
+    try
+    {
+        using var host = new SdlHost(new SdlWindowOptions("SDL3 pacing", storage.FullName)
+        {
+            Width = 480, Height = 270, EnableAudio = false
+        });
+        SdlPacingSmoke.Run(host.Run);
+    }
+    finally { storage.Delete(true); }
+    return;
+}
+
 static void Check(bool valid, string message)
 {
     if (!valid)

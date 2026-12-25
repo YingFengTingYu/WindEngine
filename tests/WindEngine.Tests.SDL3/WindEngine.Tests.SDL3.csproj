@@ -5,6 +5,7 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../SdlPacingSmoke.cs" Link="SdlPacingSmoke.cs" />
         <ProjectReference Include="../../src/hosts/WindEngine.Hosts.SDL3/WindEngine.Hosts.SDL3.csproj" />
     </ItemGroup>
 </Project>

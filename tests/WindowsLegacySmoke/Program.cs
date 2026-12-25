@@ -482,6 +482,7 @@ internal static class Program
             Check(services.Interaction != null, "Missing native interactions");
             device = services.Audio;
             RunWhenInactive = true;
+            Presentation.Request(new PresentationPolicy(RenderRate.Cap(15), PresentMode.Synced, BackgroundPolicy.Limit(15)));
         }
 
         protected override void OnInitialize()
@@ -550,6 +551,11 @@ internal static class Program
             Check(window.Context == Render && Render.GraphicsDriver is D3D9GraphicsDriver, "Application context");
             graphics.Clear(new Color(6, 12, 18));
             Drawn++;
+            if (Drawn == 3)
+                Presentation.Request(new PresentationPolicy(RenderRate.Cap(20), PresentMode.Immediate, BackgroundPolicy.Limit(20)));
+            if (Drawn == 4)
+                Check(Presentation.Status.ProcessedRevision == 2 && Presentation.Status.Native.Mode == PresentMode.Immediate,
+                    "Legacy D3D9 interval change");
         }
 
         protected override void OnDispose() => Disposed++;
@@ -563,6 +569,7 @@ internal static class Program
         int reads = 0;
         host.BeforePresent += () => reads++;
         host.Run(services => app = new TestApp(services, host), storage);
+        Check(app.Updates > app.Drawn * 2, "Updates must continue between draws");
         Check(app.Disposed == 1 && host.Context == null && app.Drawn == reads && reads == host.PresentedFrames, "Application shutdown");
         Check(new UserDataRegistry(storage.UserData).GetString("name") == "菜单", "Settings reload");
         Console.WriteLine("PASS Application, UTF-16 text, viewport resize, registry JSON and disposal");

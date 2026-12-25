@@ -204,6 +204,8 @@ namespace WindEngine.Platforms.Windows.Legacy
                     if (enableAudio) audio = new WaveOutAudio();
                     var services = new AppHostServices(driver, input, new UserDataRegistry(storage.UserData), SetCursor)
                     {
+                        Presentation = PresentationHost.Desktop(new FramePacingOptions(0, 15, VerticalSync),
+                            wgl != null ? wgl.Configure : null),
                         TextInput = textInput,
                         Audio = audio,
                         Storage = storage,
@@ -362,7 +364,9 @@ namespace WindEngine.Platforms.Windows.Legacy
                 if (driver is OpenGLGraphicsDriver gl) gl.Present();
                 BeforePresent?.Invoke();
                 if (IsDisposed || app?.IsDisposed == true) return;
+                long start = Stopwatch.GetTimestamp();
                 presentDriver();
+                app?.Presentation.Submitted(start);
                 PresentedFrames++;
             }
             catch (Exception error) when (driver is D3D9GraphicsDriver d9 && d9.HandleDeviceLoss(error)) { }

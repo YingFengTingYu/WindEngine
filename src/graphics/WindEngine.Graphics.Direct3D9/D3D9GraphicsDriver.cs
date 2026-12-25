@@ -14,6 +14,7 @@ using Format = WindEngine.Graphics.Direct3D9.Bindings.Format;
 
 namespace WindEngine.Graphics.Direct3D9
 {
+    using WindEngine.App;
     internal enum D3D9PrimitiveType
     {
         Triangles,
@@ -28,7 +29,7 @@ namespace WindEngine.Graphics.Direct3D9
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IAssetTextureMipLimit, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D9GraphicsDriver : GraphicsImageAccess, IPresentationBackend, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IAssetTextureMipLimit, IMultisampleRenderTargetDriver
     {
         private bool supportsTargets;
         private bool SeparateAlpha => (textureCaps.PrimitiveMiscCaps & 0x20000) != 0;
@@ -196,6 +197,16 @@ namespace WindEngine.Graphics.Direct3D9
         }
 
 
+        private bool? syncOverride;
+        PresentationSupport IPresentationBackend.ApplyPresentation(PresentMode mode)
+        {
+            syncOverride = mode == PresentMode.PlatformDefault ? null : mode != PresentMode.Immediate;
+            bool sync = syncOverride ?? host.VerticalSync;
+            if (presentParameters.PresentationInterval != (sync ? PresentInterval.One : PresentInterval.Immediate))
+                OnClientSizeChanged();
+            return PresentationSupport.Interval(sync);
+        }
+
         public void Present()
         {
             if (this.disposed || this.presentationSwapChain == null || deviceLost)
@@ -240,7 +251,8 @@ namespace WindEngine.Graphics.Direct3D9
             EndSceneIfNeeded();
             int backBufferWidth = Math.Max(1, this.host.BackBufferWidth);
             int backBufferHeight = Math.Max(1, this.host.BackBufferHeight);
-            if (this.presentParameters.BackBufferWidth == backBufferWidth && this.presentParameters.BackBufferHeight == backBufferHeight)
+            if (this.presentParameters.BackBufferWidth == backBufferWidth && this.presentParameters.BackBufferHeight == backBufferHeight &&
+                this.presentParameters.PresentationInterval == ((syncOverride ?? host.VerticalSync) ? PresentInterval.One : PresentInterval.Immediate))
             {
                 BindCurrentRenderTarget();
                 return;
@@ -969,7 +981,7 @@ namespace WindEngine.Graphics.Direct3D9
                 DeviceWindowHandle = this.host.WindowHandle,
                 Windowed = true,
                 SwapEffect = SwapEffect.Discard,
-                PresentationInterval = this.host.VerticalSync ? PresentInterval.One : PresentInterval.Immediate
+                PresentationInterval = (syncOverride ?? this.host.VerticalSync) ? PresentInterval.One : PresentInterval.Immediate
             };
         }
 

@@ -1,5 +1,6 @@
 namespace WindEngine.Platforms.Windows
 {
+    using WindEngine.App;
     using WindEngine.Graphics.OpenGL.Bindings;
     using GL = WindEngine.Graphics.OpenGL.Bindings.OpenGLApi;
     using System;
@@ -33,14 +34,54 @@ namespace WindEngine.Platforms.Windows
 
         public GL Gl { get; }
 
+        private bool defaultSync;
+        private PresentationSupport current;
+        private PresentMode requested;
+
         public void SetVerticalSync(bool enabled)
+        {
+            defaultSync = enabled;
+            current = SetInterval(PresentMode.PlatformDefault);
+        }
+
+        internal PresentationSupport Configure(PresentMode mode)
+        {
+            if (requested == mode && current.Control != PresentationControl.Rejected) return current;
+            requested = mode;
+            return current = SetInterval(mode);
+        }
+
+        private PresentationSupport SetInterval(PresentMode mode)
         {
             MakeCurrent();
             nint pointer = WglNative.GetProcAddress("wglSwapIntervalEXT");
-            if (!IsInvalidProcAddress(pointer))
+            nint extensions = WglNative.GetProcAddress("wglGetExtensionsStringARB");
+            string names = IsInvalidProcAddress(extensions) ? "" :
+                " " + Marshal.PtrToStringAnsi(((delegate* unmanaged[Stdcall]<nint, nint>)extensions)(deviceContext)) + " ";
+            if (IsInvalidProcAddress(pointer) || (names.Length != 0 && !names.Contains(" WGL_EXT_swap_control ")))
+                return new(PresentMode.PlatformDefault, PresentModes.None, PresentationControl.Unknown,
+                    Reason: "WGL swap control unavailable.");
+
+            var modes = PresentModes.Synced | PresentModes.Immediate;
+            bool adaptive = names.Contains(" WGL_EXT_swap_control_tear ");
+            if (adaptive) modes |= PresentModes.Adaptive;
+            int interval = mode == PresentMode.Immediate || (mode == PresentMode.PlatformDefault && !defaultSync)
+                ? 0 : mode == PresentMode.Adaptive && adaptive ? -1 : 1;
+            var set = (delegate* unmanaged[Stdcall]<int, int>)pointer;
+            if (set(interval) == 0)
             {
-                _ = ((delegate* unmanaged[Stdcall]<int, int>)pointer)(enabled ? 1 : 0);
+                if (interval != -1 || set(1) == 0)
+                    return new(PresentMode.PlatformDefault, modes, PresentationControl.Rejected,
+                        Reason: "wglSwapIntervalEXT failed.");
+                interval = 1;
+                modes &= ~PresentModes.Adaptive;
             }
+            nint read = WglNative.GetProcAddress("wglGetSwapIntervalEXT");
+            bool known = !IsInvalidProcAddress(read);
+            if (known) interval = ((delegate* unmanaged[Stdcall]<int>)read)();
+            return PresentationSupport.Selected(interval == 0 ? PresentMode.Immediate :
+                interval < 0 ? PresentMode.Adaptive : PresentMode.Synced, modes,
+                known ? PresentationControl.Applied : PresentationControl.Requested);
         }
 
         public static WglContext Create(IntPtr windowHandle, bool fixedFunction = false)

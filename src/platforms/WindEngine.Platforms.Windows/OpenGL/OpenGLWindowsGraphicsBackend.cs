@@ -26,6 +26,8 @@ namespace WindEngine.Platforms.Windows
             }
         }
 
+        internal App.PresentationSupport Configure(App.PresentMode mode) => context.Configure(mode);
+
         public string Name => "OpenGL";
         public IGraphicsDriver GraphicsDriver => this.graphicsDriver;
         public bool RequiresCompositedFullscreen => true;

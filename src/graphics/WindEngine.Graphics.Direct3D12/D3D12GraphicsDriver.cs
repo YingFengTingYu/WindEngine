@@ -17,6 +17,7 @@ using DxgiFormat = WindEngine.Graphics.Direct3D12.Bindings.Format;
 
 namespace WindEngine.Graphics.Direct3D12
 {
+    using WindEngine.App;
     internal enum D3D12PrimitiveType
     {
         Triangles,
@@ -31,7 +32,7 @@ namespace WindEngine.Graphics.Direct3D12
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D12GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D12GraphicsDriver : GraphicsImageAccess, IPresentationBackend, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public int MaxAssetTextureWidth => 16384;
         public int MaxAssetTextureHeight => MaxAssetTextureWidth;
@@ -198,6 +199,30 @@ namespace WindEngine.Graphics.Direct3D12
         public int ViewportHeight => GetCurrentTargetHeight();
         public bool SupportsRenderEffects => ShaderModel >= 0x51;
 
+        private uint swapChainFlags;
+        private uint presentFlags;
+
+        private bool SupportsTearing()
+        {
+            if (factory.QueryInterface(out ComPtr<IDXGIFactory5> factory5) < 0) return false;
+            try
+            {
+                Bool32 supported = false;
+                return factory5.CheckFeatureSupport(Feature.PresentAllowTearing, ref supported, (uint)sizeof(Bool32)) >= 0 && supported;
+            }
+            finally { DisposeIfSet(factory5); }
+        }
+
+        private bool? syncOverride;
+        PresentationSupport IPresentationBackend.ApplyPresentation(PresentMode mode)
+        {
+            syncOverride = mode == PresentMode.PlatformDefault ? null : mode != PresentMode.Immediate;
+            bool sync = syncOverride ?? host.VerticalSync;
+            // Legacy false still means Present(0, 0). Only an explicit request opts into tearing.
+            presentFlags = mode == PresentMode.Immediate && swapChainFlags != 0 ? DxgiApi.PresentAllowTearing : 0;
+            return PresentationSupport.Interval(sync, presentFlags != 0);
+        }
+
         public void Present()
         {
             if (this.disposed || !HasHandle(this.swapChain))
@@ -210,7 +235,7 @@ namespace WindEngine.Graphics.Direct3D12
             TransitionBackBuffer(this.frameIndex, ResourceStates.Present);
             int submittedFrameIndex = this.frameIndex;
             _ = SubmitCommandList();
-            Check(this.swapChain.Present(this.host.VerticalSync ? 1u : 0u, 0));
+            Check(this.swapChain.Present((syncOverride ?? this.host.VerticalSync) ? 1u : 0u, presentFlags));
             // Present uses the same direct queue, so this fence must be signaled afterward
             // to cover both rendering and the swap chain's use of this frame's resources.
             ulong submittedFenceValue = Signal();
@@ -255,7 +280,7 @@ namespace WindEngine.Graphics.Direct3D12
             ExecuteAndWait();
             WaitForGpu();
             ReleaseBackBuffers();
-            Check(this.swapChain.ResizeBuffers(FrameCount, (uint)width, (uint)height, DxgiFormat.FormatB8G8R8A8Unorm, 0));
+            Check(this.swapChain.ResizeBuffers(FrameCount, (uint)width, (uint)height, DxgiFormat.FormatB8G8R8A8Unorm, swapChainFlags));
             this.frameIndex = (int)this.swapChain.GetCurrentBackBufferIndex();
             CreateBackBufferViews();
             this.renderTargetBound = false;
@@ -933,6 +958,7 @@ namespace WindEngine.Graphics.Direct3D12
 
         private void CreateSwapChain(nint coreWindow)
         {
+            swapChainFlags = SupportsTearing() ? (uint)SwapChainFlag.AllowTearing : 0;
             SwapChainDesc1 description = new()
             {
                 Width = (uint)Math.Max(1, this.host.BackBufferWidth),
@@ -945,19 +971,21 @@ namespace WindEngine.Graphics.Direct3D12
                 Scaling = Scaling.Stretch,
                 SwapEffect = coreWindow != 0 ? SwapEffect.FlipSequential : SwapEffect.FlipDiscard,
                 AlphaMode = coreWindow != 0 ? AlphaMode.Unspecified : AlphaMode.Ignore,
-                Flags = 0
+                Flags = swapChainFlags
             };
             Check(this.factory.QueryInterface(out ComPtr<IDXGIFactory2> factory2));
             try
             {
                 ComPtr<IDXGISwapChain1> swapChain1 = default;
-                if (coreWindow != 0)
+                while (true)
                 {
-                    Check(factory2.CreateSwapChainForCoreWindow(this.commandQueue, coreWindow, &description, ref swapChain1));
-                }
-                else
-                {
-                    Check(factory2.CreateSwapChainForHwnd<ID3D12CommandQueue, IDXGIOutput, IDXGISwapChain1>(this.commandQueue, this.host.WindowHandle, &description, null, default, ref swapChain1));
+                    int result = coreWindow != 0
+                        ? factory2.CreateSwapChainForCoreWindow(commandQueue, coreWindow, &description, ref swapChain1)
+                        : factory2.CreateSwapChainForHwnd<ID3D12CommandQueue, IDXGIOutput, IDXGISwapChain1>(commandQueue, host.WindowHandle, &description, null, default, ref swapChain1);
+                    if (result >= 0) break;
+                    if (swapChainFlags == 0) Check(result);
+                    // A factory feature does not imply acceptance by this particular window.
+                    description.Flags = swapChainFlags = 0;
                 }
 
                 try

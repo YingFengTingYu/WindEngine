@@ -77,6 +77,7 @@ namespace WindEngine.Platforms.Windows
         private bool windowMinimized;
         private bool touchWindowRegistered;
         private bool sizingFrameTimerActive;
+        private IntPtr pacingMonitor;
         private bool windowShown;
         private bool windowClassRegistered;
         private int windowedStyle;
@@ -176,6 +177,9 @@ namespace WindEngine.Platforms.Windows
                     Audio = this.audio,
                     MusicDecoders = this.musicDecoders,
                     Loop = this.loop,
+                    Presentation = PresentationHost.Desktop(FramePacing,
+                        graphicsBackend is OpenGLWindowsGraphicsBackend gl ? gl.Configure : null,
+                        () => Win32RefreshRate.Current(WindowHandle)),
                     OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new Win32Microphone()),
                     SystemLanguageProvider = Win32Native.GetSystemLanguage,
                     Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()),
@@ -421,7 +425,9 @@ namespace WindEngine.Platforms.Windows
 
         public void Present()
         {
+            long start = Stopwatch.GetTimestamp();
             this.graphicsBackend?.Present();
+            runtime?.Presentation.Submitted(start);
         }
 
         public void SetCursor(CursorRequest request)
@@ -1048,9 +1054,16 @@ namespace WindEngine.Platforms.Windows
                     HandleDpiChanged(lParam);
                     return true;
                 case Win32Native.WM_DISPLAYCHANGE:
+                    runtime?.Presentation.DisplayChanged();
                     this.pendingFullscreenLayoutRefresh = this.fullScreen;
                     return false;
                 case Win32Native.WM_MOVE:
+                    var monitor = Win32Native.MonitorFromWindow(WindowHandle, Win32Native.MONITOR_DEFAULTTONEAREST);
+                    if (monitor != pacingMonitor)
+                    {
+                        pacingMonitor = monitor;
+                        runtime?.Presentation.DisplayChanged();
+                    }
                     if (this.fullScreen && !this.changingWindowBounds)
                         this.pendingFullscreenLayoutRefresh = true;
                     return false;
@@ -1306,7 +1319,7 @@ namespace WindEngine.Platforms.Windows
                 return;
             }
 
-            UIntPtr timerId = Win32Native.SetTimer(WindowHandle, new UIntPtr(SizingFrameTimerId), (uint)Math.Max(1, 1000 / (FramePacing.MaxFramesPerSecond > 0 ? FramePacing.MaxFramesPerSecond : 60)), IntPtr.Zero);
+            UIntPtr timerId = Win32Native.SetTimer(WindowHandle, new UIntPtr(SizingFrameTimerId), (uint)(runtime?.Presentation.Enabled == true ? 1 : Math.Max(1, 1000 / (FramePacing.MaxFramesPerSecond > 0 ? FramePacing.MaxFramesPerSecond : 60))), IntPtr.Zero);
             this.sizingFrameTimerActive = timerId != UIntPtr.Zero;
         }
 
@@ -1406,7 +1419,7 @@ namespace WindEngine.Platforms.Windows
             bool drawn = runtime.TickAfterPump(elapsed);
             if (runtime.IsDisposed) return;
             this.accessibility?.Update(ClientWidth, ClientHeight, this.windowShown, IsActive);
-            if (drawn || !runtime.ExitRequested) Present();
+            if (drawn || (!runtime.Presentation.Enabled && !runtime.ExitRequested)) Present();
         }
 
         private void ApplyPendingClientSizeReset()

@@ -3,6 +3,12 @@ using System.Runtime.InteropServices;
 using WindEngine;
 using WindEngine.Platforms.Windows;
 
+if (args is ["--pacing", var pacingBackend, ..])
+{
+    PacingSmoke.Run(Enum.Parse<GraphicsBackend>(pacingBackend, true), args.Length > 2 ? int.Parse(args[2]) : 2);
+    return;
+}
+
 if (args is ["--selection"])
 {
     GraphicsSelectionSmoke.Run();

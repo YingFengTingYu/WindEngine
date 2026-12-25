@@ -45,6 +45,14 @@ public readonly record struct PresentationSupport(PresentMode Mode, PresentModes
     internal static PresentationSupport System(string reason) =>
         new(PresentMode.PlatformDefault, PresentModes.None, PresentationControl.SystemManaged, Reason: reason);
 
+    internal static PresentationSupport Interval(bool synced, bool explicitTearing = false)
+    {
+        const PresentModes modes = PresentModes.Synced | PresentModes.Immediate;
+        if (synced || explicitTearing) return Selected(synced ? PresentMode.Synced : PresentMode.Immediate, modes);
+        return new(PresentMode.Immediate, modes, PresentationControl.Requested, TearingPolicy.Unknown,
+            "Interval zero. Explicit tearing is not enabled.");
+    }
+
     internal static PresentationSupport Selected(PresentMode mode, PresentModes modes,
         PresentationControl control = PresentationControl.Applied) => new(mode, modes, control, mode switch
         {

@@ -16,6 +16,7 @@ using DxgiFormat = WindEngine.Graphics.Direct3D11.Bindings.Format;
 
 namespace WindEngine.Graphics.Direct3D11
 {
+    using WindEngine.App;
     internal enum D3D11PrimitiveType
     {
         Triangles,
@@ -30,7 +31,7 @@ namespace WindEngine.Graphics.Direct3D11
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D11GraphicsDriver : GraphicsImageAccess, IPresentationBackend, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext? Context => RenderDevice.Context;
 
@@ -184,6 +185,14 @@ namespace WindEngine.Graphics.Direct3D11
         GraphicsDeviceCapabilities IGraphicsDeviceFeatureSource.DeviceCapabilities => deviceCapabilities;
         public bool SupportsBc7Textures => this.supportsBc7Textures;
 
+        private bool? syncOverride;
+        PresentationSupport IPresentationBackend.ApplyPresentation(PresentMode mode)
+        {
+            syncOverride = mode == PresentMode.PlatformDefault ? null : mode != PresentMode.Immediate;
+            bool sync = syncOverride ?? host.VerticalSync;
+            return PresentationSupport.Interval(sync);
+        }
+
         public void Present()
         {
             if (this.disposed || !HasHandle(this.swapChain))
@@ -192,7 +201,7 @@ namespace WindEngine.Graphics.Direct3D11
             }
 
             Flush();
-            Check(this.swapChain.Present(this.host.VerticalSync ? 1u : 0u, 0));
+            Check(this.swapChain.Present((syncOverride ?? this.host.VerticalSync) ? 1u : 0u, 0));
             // DXGI unbinds back buffer 0 after presenting a flip-model swap chain.
             if (this.flipSwapChain && this.appliedRenderTarget == (nuint)this.backBufferView.Handle)
             {

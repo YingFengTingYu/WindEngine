@@ -17,6 +17,7 @@ using DxgiFormat = WindEngine.Graphics.Direct3D10.Bindings.Format;
 
 namespace WindEngine.Graphics.Direct3D10
 {
+    using WindEngine.App;
     internal enum D3D10PrimitiveType
     {
         Triangles,
@@ -31,7 +32,7 @@ namespace WindEngine.Graphics.Direct3D10
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class D3D10GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class D3D10GraphicsDriver : GraphicsImageAccess, IPresentationBackend, IGraphicsDriver, IGraphicsDeviceFeatureSource, IGraphicsMemorySource, IGraphicsBudgetSource, IGraphicsProfileSource, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext? Context => RenderDevice.Context;
 
@@ -176,6 +177,14 @@ namespace WindEngine.Graphics.Direct3D10
         private DxgiFormat ColorTargetFormat { get; set; }
         public bool SupportsBc7Textures => this.supportsBc7Textures;
 
+        private bool? syncOverride;
+        PresentationSupport IPresentationBackend.ApplyPresentation(PresentMode mode)
+        {
+            syncOverride = mode == PresentMode.PlatformDefault ? null : mode != PresentMode.Immediate;
+            bool sync = syncOverride ?? host.VerticalSync;
+            return PresentationSupport.Interval(sync);
+        }
+
         public void Present()
         {
             if (this.disposed || !HasHandle(this.swapChain))
@@ -184,7 +193,7 @@ namespace WindEngine.Graphics.Direct3D10
             }
 
             Flush();
-            Check(this.swapChain.Present(this.host.VerticalSync ? 1u : 0u, 0));
+            Check(this.swapChain.Present((syncOverride ?? this.host.VerticalSync) ? 1u : 0u, 0));
         }
 
         internal void InvokeOnD3D10Thread(Action action)

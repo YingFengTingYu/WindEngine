@@ -140,6 +140,7 @@ namespace WindEngine.Platforms.Uwp
                     Audio = audio,
                     MusicDecoders = musicDecoders,
                     Loop = loop,
+                    Presentation = PresentationHost.Desktop(new(0)),
                     OpenMicrophoneAsync = UwpMicrophone.OpenAsync,
                     SystemLanguageProvider = static () => global::Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault(),
                     Storage = storage,
@@ -315,12 +316,27 @@ namespace WindEngine.Platforms.Uwp
 
                 long now = Stopwatch.GetTimestamp();
                 double elapsed = Stopwatch.GetElapsedTime(lastFrame, now).TotalSeconds;
+                if (runtime.Presentation.Enabled && !runtime.Presentation.Pending)
+                {
+                    double remaining = runtime.Presentation.NextInterval(TimeSpan.Zero).TotalSeconds - elapsed;
+                    if (remaining > 0)
+                    {
+                        // Keep servicing CoreDispatcher and suspend notifications even at a 1 Hz cap.
+                        Thread.Sleep(Math.Min(4, (int)(remaining * 1000)));
+                        continue;
+                    }
+                }
                 lastFrame = now;
                 runtime.SetActive(IsActive);
                 bool drawn = runtime.TickAfterPump(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
                 if (runtime.IsDisposed) break;
                 accessibility?.Update(BackBufferWidth, BackBufferHeight, visible && !suspended, IsActive);
-                if (drawn || !runtime.ExitRequested) renderer.Present();
+                if (drawn || (!runtime.Presentation.Enabled && !runtime.ExitRequested))
+                {
+                    long start = Stopwatch.GetTimestamp();
+                    renderer.Present();
+                    runtime.Presentation.Submitted(start);
+                }
             }
 
             Registry.Flush();
@@ -402,6 +418,7 @@ namespace WindEngine.Platforms.Uwp
             }
 
             runtime?.SetActive(IsActive);
+            runtime?.Presentation.ResetTiming(!visible || suspended || (!IsActive && !runtime.RunWhenInactive));
             audio?.SetActive(visible && !suspended);
         }
     }

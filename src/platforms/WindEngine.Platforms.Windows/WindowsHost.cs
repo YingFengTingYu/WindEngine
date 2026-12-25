@@ -179,7 +179,7 @@ namespace WindEngine.Platforms.Windows
                     Loop = this.loop,
                     Presentation = PresentationHost.Desktop(FramePacing,
                         graphicsBackend is OpenGLWindowsGraphicsBackend gl ? gl.Configure : null,
-                        () => Win32RefreshRate.Current(WindowHandle)),
+                        () => Win32RefreshRate.Current(WindowHandle).Nominal),
                     OpenMicrophoneAsync = static () => Task.FromResult<IMicrophoneCapture>(new Win32Microphone()),
                     SystemLanguageProvider = Win32Native.GetSystemLanguage,
                     Speech = new(static () => WindowsAccessibilityOutput.IsSupported, static preferred => Task.Run(() => WindowsAccessibilityOutput.GetInstalledVoices(preferred)), static () => new WindowsAccessibilityOutput()),

@@ -9,6 +9,12 @@ if (args is ["--pacing", var pacingBackend, ..])
     return;
 }
 
+if (args is ["--refresh"])
+{
+    RefreshSmoke.Run();
+    return;
+}
+
 if (args is ["--selection"])
 {
     GraphicsSelectionSmoke.Run();

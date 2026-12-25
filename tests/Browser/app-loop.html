@@ -100,6 +100,23 @@
                         throw Error(`The ${mode} frame did not present the red shader sample. RGB: ${red}, ${green}, ${blue}.`);
                     await sleep(25);
                 }
+                // Exercise the WASM entry point and the opt-in handoff, not only the JS scheduler.
+                let rafCount = 0;
+                window.requestAnimationFrame = callback => { rafCount++; return raf.call(window, callback); };
+                session.updateKeyboardInput(113, true); // F2 switches the sample to a 30 FPS limit
+                session.updateKeyboardInput(113, false);
+                session.frame(1 / 60);
+                if (!BrowserApplication.usesPresentationPolicy(session)) throw Error('Policy was not exported.');
+                session.frame(0);
+                clears.length = 0;
+                for (let tick = 0; tick < 12; tick++) session.frame(0.008334); // round up to whole microseconds
+                const draws = clears.filter(([id]) => id === 0).length;
+                if (draws !== 3) throw Error('Expected three draws across twelve 120 Hz ticks, got ' + draws);
+                const rafDeadline = performance.now() + 3000;
+                while (rafCount < 2 && performance.now() < rafDeadline) await sleep(20);
+                if (rafCount < 2) throw Error('Runtime failed to hand off to RAF.');
+                window.requestAnimationFrame = raf;
+                state.displayTimingChecked = true;
                 const beforeDispose = state.pumps;
                 host.bridge.requestLoopPump();
                 host.dispose();

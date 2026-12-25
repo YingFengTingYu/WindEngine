@@ -125,7 +125,9 @@ namespace WindEngine.Platforms.Web
             accessibility.Update(BackBufferWidth, BackBufferHeight, Application.IsActive);
             if (drawn)
             {
-                Application.Presentation.Submit(this.backend.Present);
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                this.backend.Present();
+                Application.Presentation.Submitted(start);
             }
 
             return !Application.ExitRequested;

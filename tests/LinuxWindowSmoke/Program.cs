@@ -35,6 +35,12 @@ if (args is ["--speech-smoke", var port])
     return;
 }
 
+if (args is ["--graphics-auto", var windowSystem, var expected])
+{
+    GraphicsAutoSmoke.Run(Enum.Parse<LinuxWindowSystem>(windowSystem), Enum.Parse<GraphicsBackend>(expected));
+    return;
+}
+
 if (args is ["--profile-smoke"])
 {
     LinuxProfileSmoke.Run();

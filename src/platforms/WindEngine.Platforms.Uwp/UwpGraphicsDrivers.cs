@@ -30,7 +30,7 @@ namespace WindEngine.Platforms.Uwp
         }
 
         public static UwpGraphicsDrivers CreateDefault() => new UwpGraphicsDrivers()
-            .Register(GraphicsBackend.Direct3D11, (host, window) => UwpGraphics.CreateD3D11(host, window, false))
-            .Register(GraphicsBackend.Direct3D12, UwpGraphics.CreateD3D12);
+            .Register(GraphicsBackend.Direct3D12, UwpGraphics.CreateD3D12)
+            .Register(GraphicsBackend.Direct3D11, (host, window) => UwpGraphics.CreateD3D11(host, window, false));
     }
 }

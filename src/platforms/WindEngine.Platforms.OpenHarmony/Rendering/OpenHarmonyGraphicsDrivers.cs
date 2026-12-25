@@ -4,7 +4,7 @@ namespace WindEngine.Platforms.OpenHarmony
 {
     public sealed class OpenHarmonyGraphicsDrivers
     {
-        private static readonly GraphicsBackend[] DefaultOrder = [GraphicsBackend.OpenGLES, GraphicsBackend.OpenGL, GraphicsBackend.Vulkan];
+        private static readonly GraphicsBackend[] DefaultOrder = [GraphicsBackend.Vulkan, GraphicsBackend.OpenGL, GraphicsBackend.OpenGLES];
         private readonly Dictionary<GraphicsBackend, Func<IGraphicsDriverHost, nint, IOpenHarmonyGraphicsBackend>> factories = new();
         public OpenHarmonyGraphicsDrivers Register(GraphicsBackend backend, Func<IGraphicsDriverHost, nint, IOpenHarmonyGraphicsBackend> factory)
         {

@@ -40,12 +40,16 @@ if (args is ["--managed"] or ["--abi", _])
     Check(state.IsConnected && state.DeviceId == 55 &&
         state.LeftStick.X == 1 && state.Buttons.HasFlag(InputGamePadButtons.A | InputGamePadButtons.DPadLeft), "Mapped button and digital hat");
 
-    var fakeGl = FreeBSDGraphicsSelection.Create(GraphicsBackend.Auto, null,
-        name => name == GraphicsBackend.OpenGL ? "GL" : throw new InvalidOperationException(), out var selected);
-    Check(fakeGl == "GL" && selected == GraphicsBackend.OpenGL, "Desktop GL preferred");
-    var fallback = FreeBSDGraphicsSelection.Create(GraphicsBackend.Auto, "Vulkan",
-        name => name == GraphicsBackend.OpenGLES ? "GLES" : throw new NotSupportedException(), out selected);
-    Check(fallback == "GLES" && selected == GraphicsBackend.OpenGLES, "Driver failure falls through");
+    var attempts = new List<GraphicsBackend>();
+    var fallback = FreeBSDGraphicsSelection.Create(GraphicsBackend.Auto, null, name =>
+    {
+        attempts.Add(name);
+        return name == GraphicsBackend.OpenGLES ? "GLES" : throw new NotSupportedException();
+    }, out var selected);
+    Check(fallback == "GLES" && selected == GraphicsBackend.OpenGLES &&
+        attempts.SequenceEqual([GraphicsBackend.Vulkan, GraphicsBackend.OpenGL, GraphicsBackend.OpenGLES]), "Auto order");
+    Check(FreeBSDGraphicsSelection.Create(GraphicsBackend.Auto, "OpenGL", name => name, out _) == GraphicsBackend.OpenGL,
+        "Saved GL preferred");
 
     if (args is ["--abi", var manifest])
     {

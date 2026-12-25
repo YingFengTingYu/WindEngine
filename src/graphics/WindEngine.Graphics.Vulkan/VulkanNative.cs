@@ -121,8 +121,9 @@ namespace WindEngine.Graphics.Vulkan
 
         public void LoadInstance(nint instance)
         {
-            this.vkGetDeviceProcAddr = BindPfnVkGetInstanceProcAddr(RequireInstanceProcAddress(instance, "vkGetDeviceProcAddr"));
+            // Resolve destruction first so a missing subsequent entry can unwind the instance.
             this.VkDestroyInstance = BindPfnVkDestroyInstance(RequireInstanceProcAddress(instance, "vkDestroyInstance"));
+            this.vkGetDeviceProcAddr = BindPfnVkGetInstanceProcAddr(RequireInstanceProcAddress(instance, "vkGetDeviceProcAddr"));
             this.VkEnumeratePhysicalDevices = BindPfnVkEnumeratePhysicalDevices(RequireInstanceProcAddress(instance, "vkEnumeratePhysicalDevices"));
             this.VkGetPhysicalDeviceQueueFamilyProperties = BindPfnVkGetPhysicalDeviceQueueFamilyProperties(RequireInstanceProcAddress(instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
             this.VkGetPhysicalDeviceMemoryProperties = BindPfnVkGetPhysicalDeviceMemoryProperties(RequireInstanceProcAddress(instance, "vkGetPhysicalDeviceMemoryProperties"));

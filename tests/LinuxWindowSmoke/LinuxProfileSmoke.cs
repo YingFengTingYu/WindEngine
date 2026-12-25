@@ -33,14 +33,15 @@ internal static class LinuxProfileSmoke
                 Require(xdg.CreateProfile().Registry.GetString("graphics.backend") == "Vulkan", "reopen XDG settings");
             }
             finally { Environment.SetEnvironmentVariable(variable, previous); }
+            VulkanStartupSmoke.Run(host);
             List<GraphicsBackend> tries = [];
-            var driver = LinuxGraphicsSelection.Create(GraphicsBackend.Auto, "Vulkan", candidate =>
+            var driver = LinuxGraphicsSelection.Create(GraphicsBackend.Auto, "OpenGL", candidate =>
             {
                 tries.Add(candidate);
                 if (candidate != GraphicsBackend.OpenGLES) throw new DllNotFoundException();
                 return candidate;
             }, out var active);
-            Require(driver == active && tries.SequenceEqual([GraphicsBackend.Vulkan, GraphicsBackend.OpenGLES]), "saved backend then fallback");
+            Require(driver == active && tries.SequenceEqual([GraphicsBackend.OpenGL, GraphicsBackend.Vulkan, GraphicsBackend.OpenGLES]), "saved backend then fallback");
             tries.Clear();
             try
             {
@@ -64,7 +65,7 @@ internal static class LinuxProfileSmoke
             }
             catch (PlatformNotSupportedException error)
             {
-                Require(tries.SequenceEqual([GraphicsBackend.OpenGLES, GraphicsBackend.OpenGL, GraphicsBackend.Vulkan])
+                Require(tries.SequenceEqual([GraphicsBackend.Vulkan, GraphicsBackend.OpenGL, GraphicsBackend.OpenGLES])
                     && error.InnerException is AggregateException { InnerExceptions.Count: 3 }, "default order and diagnostics");
             }
             Console.WriteLine("Linux profile, XDG settings and graphics fallback: PASS");

@@ -298,6 +298,18 @@ internal static class Program
             Check(host.Icon != null && SendMessage(host.WindowHandle, 0x7f, (IntPtr)1, IntPtr.Zero) != IntPtr.Zero,
                 "Executable icon was not assigned to the window");
             var driver = host.Context.GraphicsDriver;
+            if (backend == GraphicsBackend.Auto)
+            {
+                backend = driver switch
+                {
+                    D3D10GraphicsDriver => GraphicsBackend.Direct3D10,
+                    D3D9GraphicsDriver => GraphicsBackend.Direct3D9,
+                    D3D8GraphicsDriver when IntPtr.Size == 4 => GraphicsBackend.Direct3D8,
+                    OpenGLGraphicsDriver => GraphicsBackend.OpenGL,
+                    _ => throw new InvalidOperationException("Unexpected Windows.Legacy Auto backend")
+                };
+                Console.WriteLine("Windows.Legacy Auto selected {0}", backend);
+            }
             bool expected = backend switch
             {
                 GraphicsBackend.Direct3D8 => driver is D3D8GraphicsDriver,
@@ -562,6 +574,11 @@ internal static class Program
         {
             Console.WriteLine("CLR {0}, {1} bit", Environment.Version, IntPtr.Size * 8);
             Check(Environment.Version.Major == 2 && (args.Length == 0 || int.Parse(args[0]) == IntPtr.Size * 8), "Runtime");
+            if (Array.IndexOf(args, "--auto") >= 0)
+            {
+                TestWindow(GraphicsBackend.Auto);
+                return 0;
+            }
             if (Array.IndexOf(args, "--d3d10-levels") >= 0)
             {
                 string catalog = args.Length > 2 ? args[2] : null;

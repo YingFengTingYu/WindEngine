@@ -11,6 +11,17 @@ using WindEngine.Platforms.NetBSD.Notifications;
 
 if (args is ["--managed"] or ["--abi", _])
 {
+    var attempts = new List<GraphicsBackend>();
+    var fallback = NetBSDGraphicsSelection.Create(GraphicsBackend.Auto, null, name =>
+    {
+        attempts.Add(name);
+        return name == GraphicsBackend.OpenGLES ? "GLES" : throw new NotSupportedException();
+    }, out var selected);
+    Check(fallback == "GLES" && selected == GraphicsBackend.OpenGLES &&
+        attempts.SequenceEqual([GraphicsBackend.Vulkan, GraphicsBackend.OpenGL, GraphicsBackend.OpenGLES]), "Auto order");
+    Check(NetBSDGraphicsSelection.Create(GraphicsBackend.Auto, "OpenGL", name => name, out _) == GraphicsBackend.OpenGL,
+        "Saved GL preferred");
+
     var hostStub = new NetBSDHost();
     var surface = new NoVulkanSurface();
     try

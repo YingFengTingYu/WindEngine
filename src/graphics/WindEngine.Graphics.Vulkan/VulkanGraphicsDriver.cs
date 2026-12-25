@@ -189,10 +189,9 @@ namespace WindEngine.Graphics.Vulkan
                 SubmitAndWait();
                 LogSelectedDevice();
             }
-            catch
+            catch (Exception error)
             {
-                Dispose();
-                throw;
+                throw DisposalBatch.Preserve(error, Dispose);
             }
         }
 
@@ -1301,6 +1300,17 @@ namespace WindEngine.Graphics.Vulkan
                     };
                     nint createdDevice = 0;
                     VulkanNative.Check(this.vk.VkCreateDevice(this.physicalDevice, &createInfo, null, &createdDevice), "vkCreateDevice");
+                    // Dispose assumes a complete device dispatch table, including vkDeviceWaitIdle.
+                    try
+                    {
+                        this.vk.LoadDevice(createdDevice);
+                    }
+                    catch
+                    {
+                        if (this.vk.VkDestroyDevice != null)
+                            this.vk.VkDestroyDevice(createdDevice, null);
+                        throw;
+                    }
                     this.device = createdDevice;
                 }
             }
@@ -1312,7 +1322,6 @@ namespace WindEngine.Graphics.Vulkan
                 }
             }
 
-            this.vk.LoadDevice(this.device);
             nint createdQueue = 0;
             this.vk.VkGetDeviceQueue(this.device, this.queueFamilyIndex, 0, &createdQueue);
             this.queue = createdQueue;
@@ -3701,7 +3710,8 @@ namespace WindEngine.Graphics.Vulkan
 
             if (this.instance != 0)
             {
-                this.vk.VkDestroyInstance(this.instance, null);
+                if (this.vk.VkDestroyInstance != null)
+                    this.vk.VkDestroyInstance(this.instance, null);
                 this.instance = 0;
             }
         }

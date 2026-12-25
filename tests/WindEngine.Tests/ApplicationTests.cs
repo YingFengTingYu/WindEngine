@@ -221,7 +221,7 @@ internal static class ApplicationTests
             Throws<ArgumentOutOfRangeException>(() => RenderRate.Cap(invalid));
         Throws<ArgumentOutOfRangeException>(() => BackgroundPolicy.Limit(0));
         foreach (var (hz, limit) in new (double, double)[] {
-            (60, 60), (120, 60), (144, 60), (60, 25), (60, 59.94), (165, 30), (60000d / 1001, 24) })
+            (60, 60), (120, 60), (120, 90), (144, 60), (60, 25), (60, 59.94), (165, 30), (60000d / 1001, 24) })
         {
             var clock = new RenderCadence();
             clock.SetRate(limit);
@@ -300,6 +300,7 @@ internal static class ApplicationTests
         game.SetActive(true);
         Check(game.Tick(TimeSpan.Zero) && p.Status.ProcessedRevision == p.Status.Revision);
 
+        CheckAndroidVotes();
         DynamicRefresh();
         int starts = 0;
         double outputHz = 144, ceiling = 144;
@@ -351,6 +352,17 @@ internal static class ApplicationTests
         retry.Tick(TimeSpan.Zero);
         Check(attempts == 2 && retry.Presentation.Status is { State: PresentationState.Applied, RateLimit: 141,
             Native.Tearing: TearingPolicy.Allowed });
+    }
+
+    private static void CheckAndroidVotes()
+    {
+        static float Vote(float target, params float[] modes) =>
+            WindEngine.Platforms.Android.AndroidFrameRate.Vote(target, modes);
+        Check(Vote(0, 120) == 0 && Vote(90) == 90);
+        Check(Vote(60, 120) == 60 && Vote(90, 120) == 120 && Vote(90, 120, 90) == 90);
+        Check(Vote(90, 60, 144, 120) == 120 && Vote(72, 144) == 72);
+        Check(Vote(60, 119.88f) == 59.94f && Vote(120, 119.88f) == 119.88f);
+        Check(Vote(90, float.NaN, 0, 60) == 60 && Vote(144, 60, 120) == 120);
     }
 
     private sealed class DynamicOutput : IDynamicRefresh

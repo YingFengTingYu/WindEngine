@@ -69,6 +69,7 @@ namespace WindEngine.Platforms.Android
         private bool exitRequested;
         private long lastFrameTimeNanos;
         private long nextDisplayCheck;
+        private float frameRateVote;
         private float displayRate;
         private double lastFrameSeconds;
         private RenderDisplayOrientation interfaceOrientation = RenderDisplayOrientation.LandscapeLeft;
@@ -268,6 +269,7 @@ namespace WindEngine.Platforms.Android
             }
 
             IsActive = false;
+            if (frameRateVote != 0) SetFrameRateHint(RenderRate.FollowDisplay);
             inputSource.ResetInput();
             if (runtime is { IsDisposed: false }) runtime.SetActive(false);
             audio?.SuspendForBackground();
@@ -283,6 +285,7 @@ namespace WindEngine.Platforms.Android
             IsActive = true;
             ResetFrameTiming();
             runtime?.SetActive(true);
+            if (runtime?.Presentation.Enabled == true) runtime.Presentation.DisplayChanged();
             audio?.ResumeFromBackground();
         }
 
@@ -550,6 +553,7 @@ namespace WindEngine.Platforms.Android
 
         private void DetachSurfaceResources()
         {
+            frameRateVote = 0;
             graphicsBackend?.DestroySurface();
             if (window != 0)
             {
@@ -620,12 +624,27 @@ namespace WindEngine.Platforms.Android
         {
             if (!OperatingSystem.IsAndroidVersionAtLeast(30) || cursorView is not SurfaceView view) return;
             // Zero clears the vote. Choreographer remains the only source of frame timestamps.
-            float target = rate.Kind == RenderRateKind.Capped
+            float target = IsActive && rate.Kind == RenderRateKind.Capped
                 ? (float)Math.Max(runtime.Frames.FixedRate, rate.FramesPerSecond) : 0;
             try
             {
-                if (view.Holder?.Surface is { IsValid: true } surface)
-                    surface.SetFrameRate(target, (int)SurfaceFrameRateCompatibility.Default);
+                if (view.Holder?.Surface is not { IsValid: true } surface) return;
+                if (target > 0 && view.Display is { } display && display.GetMode() is { } current &&
+                    display.GetSupportedModes() is { Length: > 0 } modes)
+                {
+                    // Never switch resolution. Display.RefreshRate may already be divided for this app.
+                    Span<float> rates = modes.Length <= 32 ? stackalloc float[modes.Length] : new float[modes.Length];
+                    int count = 0;
+                    foreach (var mode in modes)
+                        if (mode.PhysicalWidth == current.PhysicalWidth && mode.PhysicalHeight == current.PhysicalHeight)
+                            rates[count++] = mode.RefreshRate;
+                    target = AndroidFrameRate.Vote(target, rates[..count]);
+                }
+                if (target == frameRateVote) return;
+                surface.SetFrameRate(target, (int)SurfaceFrameRateCompatibility.Default);
+                frameRateVote = target;
+                // The system may asynchronously change the rate reported to this app.
+                nextDisplayCheck = Math.Min(nextDisplayCheck, stopwatch.ElapsedMilliseconds + 100);
             }
             catch (Java.Lang.IllegalStateException) { /* Surface destruction raced this optional hint. */ }
         }

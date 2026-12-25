@@ -62,11 +62,16 @@ namespace WindEngine.Hosts.SDL2
             };
             bool accepted = SdlNative.GlSetSwapInterval(interval) == 0;
             if (!accepted && interval == -1) accepted = SdlNative.GlSetSwapInterval(1) == 0;
+            if (!accepted)
+            {
+                // GLX without swap control also reads back zero. It proves neither Immediate nor tearing.
+                string reason = "SDL_GL_SetSwapInterval: " + app.GetSdlError();
+                return new(PresentMode.PlatformDefault, PresentModes.None,
+                    app.IsX11 ? PresentationControl.Unknown : PresentationControl.Rejected, Reason: reason);
+            }
             var actual = SdlNative.GlGetSwapInterval();
             var modes = PresentModes.Synced | PresentModes.Immediate;
             if (actual == -1) modes |= PresentModes.Adaptive;
-            if (!accepted) return new(PresentMode.PlatformDefault, PresentModes.None, PresentationControl.Rejected,
-                Reason: "SDL_GL_SetSwapInterval: " + app.GetSdlError());
             return PresentationSupport.Selected(actual == 0 ? PresentMode.Immediate :
                 actual < 0 ? PresentMode.Adaptive : PresentMode.Synced, modes);
         }

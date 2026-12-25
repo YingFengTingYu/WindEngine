@@ -114,22 +114,21 @@ namespace WindEngine.Hosts.SDL2
         internal SdlTextInputHandler TextInputHandler { get; }
         public nint WindowHandle => (nint)window;
 
+        private SdlSysWmInfo WindowInfo()
+        {
+            if (window == null) return default;
+            SdlSysWmInfo info = default;
+            SdlNative.GetVersion(out info.Version);
+            return SdlNative.GetWindowWmInfo(window, ref info) == SdlBool.False ? default : info;
+        }
+
+        internal bool IsX11 => WindowInfo().Subsystem == SdlSysWmType.X11;
+
         public unsafe nint NativeVideoWindowHandle
         {
             get
             {
-                if (window == null)
-                {
-                    return 0;
-                }
-
-                SdlSysWmInfo info = default;
-                SdlNative.GetVersion(out info.Version);
-                if (SdlNative.GetWindowWmInfo(window, ref info) == SdlBool.False)
-                {
-                    return 0;
-                }
-
+                var info = WindowInfo();
                 return info.Subsystem switch
                 {
                     SdlSysWmType.Windows => info.Info.WindowsHandle,
@@ -198,7 +197,9 @@ namespace WindEngine.Hosts.SDL2
                     Audio = audio,
                     MusicDecoders = musicDecoders,
                     Loop = loop,
-                    Presentation = PresentationHost.Desktop(FramePacing, graphicsBackend is SdlOpenGLGraphicsBackend gl ? gl.Configure : null, CurrentRefresh),
+                    Presentation = PresentationHost.Desktop(FramePacing,
+                        graphicsBackend is SdlOpenGLGraphicsBackend gl ? gl.Configure : null, CurrentRefresh,
+                        guardDisplayRate: IsX11),
                     OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()),
                     SystemLanguageProvider = GetSystemLanguage,
                     Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),

@@ -41,16 +41,29 @@ internal sealed class DesktopFrameLoop(TimeProvider clock)
                 pollEvents();
                 app.Loop.Pump();
                 if (closing() || app.ExitRequested) break;
+                long ticks = app.Presentation.TickCount;
                 updateAndDraw();
-                TimeSpan legacy = pacing.GetInterval(foreground());
-                if (app.Presentation.Enabled && foreground())
-                    deadline = previous + (long)(app.Presentation.NextInterval(legacy).TotalSeconds * clock.TimestampFrequency);
-                else Schedule(app.Presentation.NextInterval(legacy));
+                if (closing() || app.ExitRequested || app.IsDisposed) break;
+                if (app.Presentation.Enabled)
+                {
+                    // Minimized, paused or device-lost hosts may skip Tick entirely. A pending
+                    // request must not turn that wait into an unrestricted polling loop.
+                    TimeSpan interval = ticks == app.Presentation.TickCount
+                        ? pacing.GetInterval(false) : app.Presentation.NextInterval(default);
+                    deadline = previous + (long)(interval.TotalSeconds * clock.TimestampFrequency);
+                }
+                else Schedule(pacing.GetInterval(foreground()));
                 while (!closing() && !app.ExitRequested)
                 {
                     double milliseconds = Remaining.TotalMilliseconds;
                     if (milliseconds <= 0) break;
                     if (milliseconds < 1) Thread.Sleep(0);
+                    else if (app.Presentation.Enabled && milliseconds > 16)
+                    {
+                        if (!wake.WaitOne(16)) pollEvents();
+                        app.Loop.Pump();
+                        if ((ticks != app.Presentation.TickCount && app.Presentation.Pending) || app.IsActive != foreground()) break;
+                    }
                     else if (wake.WaitOne(Math.Max(1, (int)milliseconds - 1)))
                     {
                         app.Loop.Pump();

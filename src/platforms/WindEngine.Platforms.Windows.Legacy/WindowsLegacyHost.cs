@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using WindEngine.App;
@@ -205,7 +206,7 @@ namespace WindEngine.Platforms.Windows.Legacy
                     var services = new AppHostServices(driver, input, new UserDataRegistry(storage.UserData), SetCursor)
                     {
                         Presentation = PresentationHost.Desktop(new FramePacingOptions(0, 15, VerticalSync),
-                            wgl != null ? wgl.Configure : null),
+                            wgl != null ? wgl.Configure : null, ReadRefreshRate),
                         TextInput = textInput,
                         Audio = audio,
                         Storage = storage,
@@ -414,8 +415,25 @@ namespace WindEngine.Platforms.Windows.Legacy
             base.OnHandleDestroyed(e);
         }
 
+        private string pacingOutput;
+        private double ReadRefreshRate()
+        {
+            pacingOutput = Screen.FromControl(this).DeviceName;
+            IntPtr dc = CreateDC("DISPLAY", pacingOutput, null, IntPtr.Zero);
+            if (dc == IntPtr.Zero) return 0;
+            try { return GetDeviceCaps(dc, 116 /* VREFRESH */) is int hz and > 1 ? hz : 0; }
+            finally { DeleteDC(dc); }
+        }
+
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateDC(string driver, string device, string output, IntPtr init);
+        [DllImport("gdi32.dll")] private static extern int GetDeviceCaps(IntPtr dc, int index);
+        [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
+
         protected override void WndProc(ref Message message)
         {
+            if (message.Msg == 0x7e || (message.Msg == 3 && app != null && Screen.FromControl(this).DeviceName != pacingOutput))
+                app?.Presentation.DisplayChanged(); // WM_DISPLAYCHANGE, WM_MOVE
             if (message.Msg == 0x1f) input.Touchscreen.Cancel(); // WM_CANCELMODE
             if (input.Touchscreen.Handle(this, ref message, active)) return;
             if (message.Msg is 0x10d or 0x10e or 0x10f or 0x281 or 0x286)

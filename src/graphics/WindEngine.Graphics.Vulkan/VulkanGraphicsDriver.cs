@@ -1653,10 +1653,10 @@ namespace WindEngine.Graphics.Vulkan
 
         PresentationSupport IPresentationBackend.ApplyPresentation(PresentMode mode)
         {
-            requestedMode = mode;
             if (surface == 0 || BackBufferWidth <= 0 || BackBufferHeight <= 0 || imageAcquired)
                 return new(PresentMode.PlatformDefault, availableModes, PresentationControl.Rejected,
                     Reason: "Vulkan surface unavailable or in use.");
+            requestedMode = mode;
             if (swapchainDirty || swapchain == 0 || ResolveMode() != swapchainPresentMode)
                 CreateSwapchain();
             return PresentationSupport.Selected(swapchainPresentMode switch

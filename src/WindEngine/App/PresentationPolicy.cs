@@ -73,7 +73,11 @@ public readonly record struct PresentationSupport(PresentMode Mode, PresentModes
 /// <summary>Last negotiated state. RateLimit is a scheduling limit, never a measured display rate.</summary>
 public sealed record PresentationStatus(long Revision, long ProcessedRevision, PresentationState State,
     PresentationSupport Native, PacingSource Source, double? RateLimit, double? RefreshRate, string? Reason,
-    long SurfaceGeneration);
+    long SurfaceGeneration)
+{
+    /// <summary>A known upper bound for host callbacks, not a measured refresh or draw rate.</summary>
+    public double? CallbackCeiling { get; init; }
+}
 
 /// <summary>Counts through the current game loop. Draws do not imply successful on-screen presentation.</summary>
 public readonly record struct PresentationStatistics(long Ticks, long Updates, long Draws, long MissedRenderSlots,
@@ -91,6 +95,7 @@ internal sealed class PresentationHost
     internal bool CallbackDriven { get; init; }
     internal Func<PresentMode, PresentationSupport>? Configure { get; init; }
     internal Func<double>? RefreshRate { get; init; }
+    internal Func<double>? CallbackCeiling { get; init; }
     internal Action<RenderRate>? SetRate { get; init; }
     internal Action? BeginDraw { get; init; }
     internal PresentationSupport Default { get; init; }
@@ -112,10 +117,10 @@ internal sealed class PresentationHost
     };
 
     internal static PresentationHost System(string name, int rate = 0, Action<RenderRate>? setRate = null,
-        Func<double>? refresh = null, Action? beginDraw = null) => new()
+        Func<double>? refresh = null, Action? beginDraw = null, Func<double>? ceiling = null) => new()
     {
         InitialRate = rate == 0 ? RenderRate.FollowDisplay : RenderRate.Cap(Math.Min(rate, 1000)),
         CallbackDriven = true, Default = PresentationSupport.System(name),
-        SetRate = setRate, RefreshRate = refresh, BeginDraw = beginDraw
+        SetRate = setRate, RefreshRate = refresh, BeginDraw = beginDraw, CallbackCeiling = ceiling
     };
 }

@@ -27,9 +27,9 @@ if (args is ["--keyboard"])
     return;
 }
 
-if (args is ["--lifecycle"])
+if (args is ["--lifecycle"] or ["--lifecycle-pacing"])
 {
-    LifecycleSmoke.Run();
+    LifecycleSmoke.Run(args[0] == "--lifecycle-pacing");
     return;
 }
 

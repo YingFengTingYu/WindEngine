@@ -1035,7 +1035,9 @@ namespace WindEngine.Platforms.Windows
                     TextInputHandler.OnWindowFocusLost();
                     return false;
                 case Win32Native.WM_SIZE:
-                    this.windowMinimized = (int)wParam == Win32Native.SIZE_MINIMIZED;
+                    bool minimized = (int)wParam == Win32Native.SIZE_MINIMIZED;
+                    if (minimized != windowMinimized) runtime?.Presentation.ResetTiming(minimized);
+                    this.windowMinimized = minimized;
                     if (!this.windowMinimized && !this.changingWindowBounds && (!this.resizingOrMoving || this.graphicsBackend?.RefreshDuringInteractiveResize == true))
                     {
                         ApplyClientSizeChange();
@@ -1391,6 +1393,7 @@ namespace WindEngine.Platforms.Windows
             if (d9 != null && !d9.TryRecoverDevice())
             {
                 frames.Sample();
+                runtime.Presentation.ResetTiming(suspended: true);
                 return;
             }
             try { DrawReadyFrame(); }
@@ -1402,7 +1405,7 @@ namespace WindEngine.Platforms.Windows
             RefreshFullscreenLayout();
             ApplyPendingClientSizeReset();
             TimeSpan elapsed = frames.Sample();
-            this.runtime.SetActive(IsActive);
+            this.runtime.SetActive(IsActive && !windowMinimized);
             this.inputSource.SetReady(true);
             if (this.windowMinimized)
             {

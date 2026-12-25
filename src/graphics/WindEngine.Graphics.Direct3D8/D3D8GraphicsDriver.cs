@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using WindEngine.App;
 using WindEngine.Graphics.Imaging;
 using WindEngine.Graphics.Rendering;
 using WindEngine.Textures;
@@ -17,9 +18,12 @@ public sealed class D3D8CompatibilityOptions
 }
 
 /// <summary>Windowed Direct3D 8 / 8.1 HAL renderer using pretransformed vertices and one texture stage.</summary>
-public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IGraphicsDeviceFeatureSource,
+public sealed unsafe partial class D3D8GraphicsDriver : GraphicsImageAccess, IPresentationBackend, IGraphicsDriver, IGraphicsDeviceFeatureSource,
     IGraphicsProfileSource, IGraphicsBudgetSource, IAssetTextureDriver, IAssetTextureMipLimit
 {
+    PresentationSupport IPresentationBackend.ApplyPresentation(PresentMode mode) =>
+        PresentationSupport.System("Windowed D3D8 uses the default presentation interval.");
+
     private readonly IGraphicsDriverHost host;
     private readonly D3D8CompatibilityOptions options;
     private readonly HashSet<int> formats = new();

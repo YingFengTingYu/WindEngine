@@ -200,6 +200,8 @@ public abstract class Application : IDisposable
         float scale = (float)Math.Max(next.Transform.ScaleX, next.Transform.ScaleY);
         if (scale != Resources.Selection.Scale) Resources.SetDisplay(scale, Resources.Selection.Quality);
         Input.BeforeViewportChange(Viewport);
+        if (state == State.Running && (Viewport.PixelWidth != next.PixelWidth || Viewport.PixelHeight != next.PixelHeight))
+            Presentation.DrawableChanged();
         Viewport = next;
         safeAreaInsets = insets;
         Render.SetOutput(next.Transform, next.ContentPixels, next.BarColor, next.EnclosingLogicalBounds);

@@ -8,18 +8,22 @@ using WindEngine.Platforms.Windows;
 internal sealed class LifecycleSmoke : Application
 {
     private readonly WindowsHost host;
+    private readonly bool dynamicPacing;
     private int frames;
     private int pausedFrame;
     private int closes;
     private bool resumed;
 
-    private LifecycleSmoke(AppHostServices services, WindowsHost host) : base(services)
+    private LifecycleSmoke(AppHostServices services, WindowsHost host, bool dynamicPacing) : base(services)
     {
         this.host = host;
+        this.dynamicPacing = dynamicPacing;
         RunWhenInactive = true;
+        if (dynamicPacing)
+            Presentation.Request(new(RenderRate.Cap(30), PresentMode.Synced, BackgroundPolicy.Limit(10)));
     }
 
-    internal static void Run()
+    internal static void Run(bool dynamicPacing = false)
     {
         string data = Directory.CreateTempSubdirectory("WindEngine-lifecycle-").FullName;
         try
@@ -33,11 +37,11 @@ internal sealed class LifecycleSmoke : Application
                 EnableAudio = false
             }))
             {
-                host.Run(services => game = new LifecycleSmoke(services, host));
+                host.Run(services => game = new LifecycleSmoke(services, host, dynamicPacing));
             }
             if (game is not { resumed: true, closes: 1, IsDisposed: true } || !game.Loop.IsDisposed)
                 throw new InvalidOperationException("Window did not resume and shut down exactly once.");
-            Console.WriteLine($"PASS Win32 activation, paused pump, resize, resume and shutdown ({game.frames} frames).");
+            Console.WriteLine($"PASS Win32 activation, paused pump, resize, resume and shutdown ({game.frames} frames, dynamic={dynamicPacing}).");
         }
         finally { Directory.Delete(data, true); }
     }
@@ -52,7 +56,13 @@ internal sealed class LifecycleSmoke : Application
             RunWhenInactive = false;
             Activate(false);
         }
-        if (resumed && Render.ScreenWidth == 360) RequestExit();
+        if (resumed && Render.ScreenWidth == 360)
+        {
+            if (dynamicPacing && (Presentation.Status.RateLimit != 45 ||
+                Presentation.Status.ProcessedRevision != Presentation.Status.Revision))
+                throw new InvalidOperationException("A request from the paused loop did not apply on resume.");
+            RequestExit();
+        }
         if (frames > 120) throw new TimeoutException("Activation sequence did not finish.");
     }
 
@@ -66,6 +76,12 @@ internal sealed class LifecycleSmoke : Application
             {
                 if (IsActive || Current != this || frames != pausedFrame)
                     throw new InvalidOperationException("Paused callback ran outside the inactive application.");
+                if (dynamicPacing)
+                {
+                    Presentation.Request(Presentation.Requested with { Rate = RenderRate.Cap(45) });
+                    if (Presentation.Status.State != PresentationState.Suspended)
+                        throw new InvalidOperationException("Inactive request was processed without a frame.");
+                }
                 host.SetPreferredWindowSize(360, 270);
                 Activate(true);
             });

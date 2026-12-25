@@ -20,8 +20,9 @@ public sealed class PresentationController
     public PresentationStatistics Statistics => new(ticks, app.Frames.TotalUpdates, draws, cadence.Missed,
         submissions, TimeSpan.FromTicks(submissionTicks));
 
+    internal long TickCount => ticks;
     internal bool Enabled { get; private set; }
-    internal bool Pending => dirty && Enabled;
+    internal bool Pending => dirty && Enabled && (app.IsActive || RunWhenInactive);
     internal bool RunWhenInactive => Requested.Background != BackgroundPolicy.Pause;
 
     internal PresentationController(Application app, AppHostServices services)
@@ -51,7 +52,11 @@ public sealed class PresentationController
         Enabled = dirty = true;
         Requested = policy;
         if (RunWhenInactive) inactiveRate = policy.Background.FramesPerSecond;
-        Status = Status with { Revision = Status.Revision + 1, State = PresentationState.Pending };
+        Status = Status with
+        {
+            Revision = Status.Revision + 1,
+            State = !app.IsActive && !RunWhenInactive ? PresentationState.Suspended : PresentationState.Pending
+        };
         return Status.Revision;
     }
 
@@ -89,9 +94,15 @@ public sealed class PresentationController
         return maximum % target == 0 ? target : maximum;
     }
 
+    internal void DrawableChanged()
+    {
+        ++generation;
+        nativeDirty = dirty = true;
+    }
+
     internal void DisplayChanged()
     {
-        dirty = true;
+        nativeDirty = dirty = true;
         rateDirty = Enabled;
     }
 
@@ -109,6 +120,7 @@ public sealed class PresentationController
             nativeDirty = false;
         }
         if (rateDirty) host.SetRate?.Invoke(policy.Rate);
+        double ceiling = host.CallbackCeiling?.Invoke() ?? 0;
         rateDirty = dirty = false;
 
         bool limited = false;
@@ -140,6 +152,12 @@ public sealed class PresentationController
             }
             if (!app.IsActive && RunWhenInactive)
                 limit = limit > 0 ? Math.Min(limit, inactiveRate) : inactiveRate;
+            if (ceiling > 0 && limit > ceiling)
+            {
+                limit = ceiling;
+                limited = true;
+                reason = "The host callback ceiling is below the requested rate.";
+            }
             if (limit > 0)
             {
                 if (refresh > 0 && (host.CallbackDriven || native.Mode == PresentMode.Synced))
@@ -159,7 +177,10 @@ public sealed class PresentationController
         cadence.SetRate(Enabled ? limit : 0);
         Status = new(revision, revision, native.Control == PresentationControl.Rejected ? PresentationState.Failed :
             limited ? PresentationState.Constrained : PresentationState.Applied,
-            native, source, limit > 0 ? limit : null, refresh > 0 ? refresh : null, reason, generation);
+            native, source, limit > 0 ? limit : null, refresh > 0 ? refresh : null, reason, generation)
+        {
+            CallbackCeiling = ceiling > 0 ? ceiling : null
+        };
     }
 
     internal bool Begin(TimeSpan elapsed)
@@ -182,13 +203,6 @@ public sealed class PresentationController
     }
 
     internal void Drew() => ++draws;
-
-    internal void Submit(Action present)
-    {
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        present();
-        Submitted(start);
-    }
 
     internal void Submitted(long start)
     {

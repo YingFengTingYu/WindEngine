@@ -291,6 +291,65 @@ internal static class ApplicationTests
         Check(p.Status.State == PresentationState.Suspended);
         game.Tick(TimeSpan.Zero);
         Check(applied.Count == 3 && p.Status.SurfaceGeneration == 1);
+        game.Resize(640, 360, 320, 180);
+        game.Tick(TimeSpan.Zero);
+        Check(applied.Count == 4 && p.Status.SurfaceGeneration == 2);
+        game.SetActive(false);
+        p.Request(new(RenderRate.Cap(30)));
+        Check(!p.Pending && p.Status.State == PresentationState.Suspended);
+        game.SetActive(true);
+        Check(game.Tick(TimeSpan.Zero) && p.Status.ProcessedRevision == p.Status.Revision);
+
+        int starts = 0;
+        double outputHz = 144, ceiling = 144;
+        List<RenderRate> hints = [];
+        using var callback = new VariableProbe(new(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { })
+        {
+            Presentation = PresentationHost.System("Controlled", setRate: hints.Add, refresh: () => outputHz,
+                beginDraw: () => starts++, ceiling: () => ceiling)
+        });
+        callback.Initialize();
+        var system = callback.Presentation;
+        system.Request(new(RenderRate.Cap(60), PresentMode.Immediate));
+        Check(callback.Tick(TimeSpan.Zero) && starts == 1 && hints.Count == 1);
+        Check(system.Status is { State: PresentationState.Constrained, Native.Control: PresentationControl.SystemManaged,
+            RateLimit: 60, RefreshRate: 144 });
+        Check(!callback.Tick(TimeSpan.FromMilliseconds(10)) && starts == 1);
+        Check(callback.Tick(TimeSpan.FromMilliseconds(7)) && starts == 2 && callback.Last == TimeSpan.FromMilliseconds(17));
+        Check(system.Statistics is { Draws: 2, Updates: 2, Submissions: 0 });
+        outputHz = 60000d / 1001;
+        system.DisplayChanged();
+        callback.Tick(TimeSpan.Zero);
+        Check(hints.Count == 2 && system.Status.RateLimit == outputHz);
+        outputHz = 60;
+        system.DisplayChanged();
+        system.Request(new(RenderRate.Cap(59.94)));
+        callback.Tick(TimeSpan.Zero);
+        Check(system.Status.RateLimit == 59.94);
+        ceiling = 30;
+        system.DisplayChanged();
+        callback.Tick(TimeSpan.Zero);
+        Check(system.Status is { RefreshRate: 60, CallbackCeiling: 30, RateLimit: 30, State: PresentationState.Constrained });
+        system.Request(new(RenderRate.Uncapped));
+        callback.Tick(TimeSpan.Zero);
+        Check(system.Status is { Source: PacingSource.SystemCallback, State: PresentationState.Constrained, RateLimit: null });
+
+        int attempts = 0;
+        using var retry = new Probe(new(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { })
+        {
+            Presentation = PresentationHost.Desktop(new(), mode => attempts++ == 0
+                ? new(PresentMode.PlatformDefault, PresentModes.None, PresentationControl.Rejected)
+                : PresentationSupport.Selected(mode, PresentModes.Immediate))
+        }, []);
+        retry.Initialize();
+        var request = new PresentationPolicy(RenderRate.Cap(141), PresentMode.Immediate);
+        retry.Presentation.Request(request);
+        retry.Tick(TimeSpan.Zero);
+        Check(retry.Presentation.Status.State == PresentationState.Failed);
+        retry.Presentation.Request(request);
+        retry.Tick(TimeSpan.Zero);
+        Check(attempts == 2 && retry.Presentation.Status is { State: PresentationState.Applied, RateLimit: 141,
+            Native.Tearing: TearingPolicy.Allowed });
     }
 
     internal static void Isolation()
@@ -354,6 +413,14 @@ internal static class ApplicationTests
     private sealed class Node(List<string> events) : UiNode
     {
         protected override void DrawSelf(DrawingContext g) => events.Add("ui");
+    }
+
+    private sealed class VariableProbe(AppHostServices host) : Application(host,
+        new FrameScheduleOptions { IsFixedTimeStep = false })
+    {
+        public TimeSpan Last { get; private set; }
+        protected override void OnUpdate(TimeSpan elapsed) => Last = elapsed;
+        protected override void OnDraw(DrawingContext graphics, double interpolation) { }
     }
 
     private sealed class Probe(AppHostServices host, List<string> events) : Application(host)

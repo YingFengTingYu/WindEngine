@@ -97,7 +97,7 @@ namespace WindEngine.Platforms.tvOS
                     Loop = loop,
                     Presentation = PresentationHost.System("CADisplayLink controls frame delivery and synchronization.",
                         this.options.MaxFramesPerSecond, _ => ConfigureDisplayLinkFrameRate(),
-                        beginDraw: graphicsBackend.BeginFrame),
+                        beginDraw: graphicsBackend.BeginFrame, ceiling: () => CallbackCeiling),
                     OpenMicrophoneAsync = OperatingSystem.IsTvOSVersionAtLeast(17) ? AppleMicrophone.OpenAsync : null,
                     SystemLanguageProvider = static () => NSLocale.PreferredLanguages.FirstOrDefault(),
                     Speech = new(static () => AppleAccessibilitySpeech.IsSupported, static _ => AppleAccessibilitySpeech.GetVoicesAsync(), AppleAccessibilitySpeech.CreateOutput),
@@ -518,6 +518,7 @@ namespace WindEngine.Platforms.tvOS
                 return;
             }
 
+            runtime.Presentation.DisplayChanged();
             int previousFramesPerSecond = configuredPresentationFramesPerSecond;
             ConfigureDisplayLinkFrameRate();
             if (configuredPresentationFramesPerSecond == previousFramesPerSecond)
@@ -669,11 +670,13 @@ namespace WindEngine.Platforms.tvOS
             return Math.Max(1, (int)displayMaximumFramesPerSecond);
         }
 
+        private int CallbackCeiling => NSProcessInfo.ProcessInfo.LowPowerModeEnabled
+            ? Math.Min(LowPowerPresentationFramesPerSecond, displayMaximum) : displayMaximum;
+
         private void ConfigureDisplayLinkFrameRate()
         {
             displayMaximum = GetDisplayMaximum();
-            int maximum = NSProcessInfo.ProcessInfo.LowPowerModeEnabled
-                ? Math.Min(LowPowerPresentationFramesPerSecond, displayMaximum) : displayMaximum;
+            int maximum = CallbackCeiling;
             configuredPresentationFramesPerSecond = runtime.Presentation.Enabled
                 ? runtime.Presentation.PreferredCallbackRate(maximum)
                 : options.MaxFramesPerSecond == 0 ? maximum : Math.Min(maximum, options.MaxFramesPerSecond);

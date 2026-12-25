@@ -52,14 +52,14 @@ internal sealed class ApplicationFrameDriver
         Scheduler.Reset();
     }
 
-    internal void Run(TimeSpan elapsed)
+    internal void Run(TimeSpan elapsed, bool render, TimeSpan drawElapsed)
     {
-        if (!Diagnostics.Enabled) { RunFrame(elapsed); return; }
+        if (!render || !Diagnostics.Enabled) { RunFrame(elapsed, render); return; }
         recording = true;
-        Diagnostics.Begin(elapsed);
+        Diagnostics.Begin(drawElapsed);
         try
         {
-            RunFrame(elapsed);
+            RunFrame(elapsed, render);
             if (!stopRequested) Diagnostics.End();
         }
         finally
@@ -69,7 +69,7 @@ internal sealed class ApplicationFrameDriver
         }
     }
 
-    private void RunFrame(TimeSpan elapsed)
+    private void RunFrame(TimeSpan elapsed, bool render)
     {
         if (++framesSinceTrim == 120)
         {
@@ -85,7 +85,7 @@ internal sealed class ApplicationFrameDriver
         services.Audio?.Update(elapsed);
         if (stopRequested) return;
 
-        Draw();
+        if (render) Draw();
     }
 
     internal void Draw()

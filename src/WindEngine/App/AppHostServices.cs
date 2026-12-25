@@ -24,6 +24,7 @@ namespace WindEngine.App
         public IAudioDevice? Audio { get; init; }
         public MusicDecoderRegistry? MusicDecoders { get; init; }
         public AppLoop? Loop { get; init; }
+    internal PresentationHost? Presentation { get; init; }
 
         /// <summary>Runs a game factory on a fresh loop. Reclaims services even when the derived constructor throws.</summary>
         public static Application Create(Func<AppHostServices, Application> factory, AppHostServices host)

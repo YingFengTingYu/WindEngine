@@ -4,6 +4,9 @@ namespace WindEngine.App
     {
         private TimeSpan accumulated;
         private bool advancing;
+        internal bool Fixed => options.IsFixedTimeStep;
+        internal long TotalUpdates { get; private set; }
+        internal TimeSpan UntilUpdate => accumulated >= Step ? TimeSpan.Zero : Step - accumulated;
         private readonly FrameScheduleOptions options;
         public TimeSpan DroppedTime { get; private set; }
         public TimeSpan Step { get; }
@@ -63,6 +66,7 @@ namespace WindEngine.App
 
             if (!options.IsFixedTimeStep)
             {
+                ++TotalUpdates;
                 update(elapsed);
                 return;
             }
@@ -72,6 +76,7 @@ namespace WindEngine.App
             while (this.accumulated >= Step && count++ < MaxUpdatesPerFrame)
             {
                 this.accumulated -= Step;
+                ++TotalUpdates;
                 update(Step);
             }
 

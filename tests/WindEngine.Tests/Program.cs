@@ -632,6 +632,7 @@ void RunApplicationChecks()
     Run("Application drops failed frames and releases services", ApplicationTests.Failures);
     Run("Host factory reclaims partially constructed services", ApplicationTests.Construction);
     Run("Pacing clocks, variable steps and simulated host", ApplicationTests.Clocks);
+    Run("Presentation policies, display cadence and independent updates", ApplicationTests.Presentation);
     Run("Resource continuations stay on their own application", ApplicationTests.Isolation);
     Run("AppLoop restores application context across async and native callbacks", AppLoopTests.Continuations);
     Run("AppLoop bounds work and coalesces wake signals", AppLoopTests.Pumping);

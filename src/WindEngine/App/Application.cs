@@ -26,12 +26,13 @@ public abstract class Application : IDisposable
     private UiThickness safeAreaInsets;
     private State state;
     private bool disposeRequested;
-    private bool runWhenInactive;
+    private readonly Action? beginDraw;
 
     /// <summary>Only available within a synchronous callback on the owning loop.</summary>
     public static Application? Current => AppLoop.Current?.Application;
     public AppLoop Loop { get; }
     public FrameScheduler Frames => driver.Scheduler;
+    public PresentationController Presentation { get; }
     public Animation.TweenPlayer Tweens => driver.Tweens;
     public Diagnostics.RuntimeDiagnostics Diagnostics => driver.Diagnostics;
     public RenderContext Render => services.Render;
@@ -58,8 +59,8 @@ public abstract class Application : IDisposable
     public bool IsDisposed => state == State.Disposed;
     public bool RunWhenInactive
     {
-        get => runWhenInactive;
-        set { VerifyAlive(); runWhenInactive = value; }
+        get => Presentation.RunWhenInactive;
+        set { VerifyAlive(); Presentation.SetRunWhenInactive(value); }
     }
     public bool ExitRequested { get; private set; }
 
@@ -78,6 +79,8 @@ public abstract class Application : IDisposable
             services = new(host, Loop);
             Viewport = UI.Services.Viewport;
             driver = new(services, frameSchedule, OnUpdate, OnDraw);
+            Presentation = new(this, host);
+            beginDraw = host.Presentation?.BeginDraw;
         }
         catch (Exception error)
         {
@@ -143,16 +146,26 @@ public abstract class Application : IDisposable
         BclCompat.ThrowIfLessThan(elapsed, TimeSpan.Zero);
         if (Loop.InCallback || Loop.IsPumping) return false;
 
+        bool endFrame = true;
         try
         {
             if (pump && !ExitRequested) Loop.Pump();
             if (ExitRequested || (!IsActive && !RunWhenInactive)) return false;
 
-            Execute(static (app, delta) => app.driver.Run(delta), elapsed);
-            return !IsDisposed;
+            bool render = Presentation.Begin(elapsed);
+            endFrame = render;
+            TimeSpan drawElapsed = Presentation.AcceptElapsed(elapsed, render);
+            if (render || Frames.Fixed)
+            {
+                if (render) beginDraw?.Invoke();
+                Execute(static (app, frame) => app.driver.Run(frame.elapsed, frame.render, frame.drawElapsed),
+                    (elapsed: Frames.Fixed ? elapsed : drawElapsed, render, drawElapsed));
+                if (render && !IsDisposed) Presentation.Drew();
+            }
+            return render && !IsDisposed;
         }
-        // Host loops may pump several times between ticks. Only a frame boundary restores credit.
-        finally { if (!IsDisposed) Resources.EndPreloadFrame(Render.Memory.Pressure); }
+        // Task pumps and update-only ticks do not restore a rendered frame's preload credit.
+        finally { if (endFrame && !IsDisposed) Resources.EndPreloadFrame(Render.Memory.Pressure); }
     }
 
     public void SetActive(bool active)
@@ -162,6 +175,7 @@ public abstract class Application : IDisposable
         Execute(static (app, value) =>
         {
             app.IsActive = value;
+            app.Presentation.ResetTiming(!value && !app.RunWhenInactive);
             app.driver.SetActive(value);
             app.OnActiveChanged(value);
         }, active);
@@ -277,6 +291,7 @@ public abstract class Application : IDisposable
         if (state >= State.Disposing) return;
         using var scope = Loop.Enter();
         state = State.Disposing;
+        Presentation?.ResetTiming(suspended: true);
         services?.Input?.Stop();
         ExitRequested = true;
         DisposalBatch cleanup = new();

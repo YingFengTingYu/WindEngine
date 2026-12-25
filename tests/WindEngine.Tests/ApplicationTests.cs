@@ -215,6 +215,78 @@ internal static class ApplicationTests
         Check(presents == 2 && !frames.IsRunning && !app.Tick(TimeSpan.Zero));
     }
 
+    internal static void Presentation()
+    {
+        foreach (double invalid in new[] { -1, 0, .5, double.NaN, double.PositiveInfinity, 1001 })
+            Throws<ArgumentOutOfRangeException>(() => RenderRate.Cap(invalid));
+        Throws<ArgumentOutOfRangeException>(() => BackgroundPolicy.Limit(0));
+        foreach (var (hz, limit) in new (double, double)[] {
+            (60, 60), (120, 60), (144, 60), (60, 25), (60, 59.94), (165, 30), (60000d / 1001, 24) })
+        {
+            var clock = new RenderCadence();
+            clock.SetRate(limit);
+            Check(clock.Advance(TimeSpan.Zero));
+            long previous = 0;
+            int frames = 0, last = 0, twos = 0;
+            for (int i = 1; i <= (int)(hz * 600); i++)
+            {
+                long now = (long)Math.Round(i * TimeSpan.TicksPerSecond / hz);
+                if (clock.Advance(TimeSpan.FromTicks(now - previous)))
+                {
+                    ++frames;
+                    if (i - last == 2) ++twos;
+                    last = i;
+                }
+                previous = now;
+            }
+            Check(Math.Abs(frames - previous * limit / TimeSpan.TicksPerSecond) <= 1);
+            if (hz == 144) Check(frames == 36000 && twos == 21600);
+            Check(clock.Advance(TimeSpan.FromSeconds(1)) && clock.Missed > 0);
+            Check(!clock.Advance(TimeSpan.Zero));
+        }
+
+        List<PresentMode> applied = [];
+        var services = new AppHostServices(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { })
+        {
+            Presentation = PresentationHost.Desktop(new(), mode =>
+            {
+                applied.Add(mode);
+                return PresentationSupport.Selected(PresentMode.Synced, PresentModes.Synced);
+            }, () => 144)
+        };
+        using var game = new Probe(services, []);
+        game.Initialize();
+        var p = game.Presentation;
+        p.Request(new(RenderRate.Cap(30), PresentMode.Immediate));
+        long revision = p.Request(new(RenderRate.Cap(5), PresentMode.Mailbox));
+        Check(applied.Count == 0 && p.Status.State == PresentationState.Pending);
+        Check(game.Tick(TimeSpan.Zero));
+        Check(applied.SequenceEqual([PresentMode.Mailbox]) && p.Status.ProcessedRevision == revision);
+        Check(p.Status.State == PresentationState.Constrained && p.Status.Native.Mode == PresentMode.Synced);
+        for (int i = 0; i < 1000; ++i) game.Tick(TimeSpan.FromMilliseconds(1));
+        Check(p.Statistics.Draws == 6 && Math.Abs(p.Statistics.Updates - 60) <= 1 && game.Frames.DroppedTime == TimeSpan.Zero);
+        game.Callback = name =>
+        {
+            if (name.StartsWith("draw")) p.Request(new(RenderRate.Uncapped, PresentMode.Synced, BackgroundPolicy.Limit(7)));
+        };
+        game.Tick(TimeSpan.FromMilliseconds(200));
+        Check(p.Status.State == PresentationState.Pending && applied.Count == 1);
+        game.Callback = null;
+        game.Tick(TimeSpan.Zero);
+        Check(applied.Count == 2 && game.RunWhenInactive);
+        game.SetActive(false);
+        game.Tick(TimeSpan.Zero);
+        Check(p.Status.RateLimit == 7 && !game.Tick(TimeSpan.FromMilliseconds(10)));
+        game.RunWhenInactive = false;
+        Check(!game.Tick(TimeSpan.FromSeconds(2)));
+        game.SetActive(true);
+        Check(game.Tick(TimeSpan.Zero) && p.Status.Source == PacingSource.Uncapped);
+        p.SurfaceChanged(true);
+        Check(p.Status.State == PresentationState.Suspended);
+        game.Tick(TimeSpan.Zero);
+        Check(applied.Count == 3 && p.Status.SurfaceGeneration == 1);
+    }
+
     internal static void Isolation()
     {
         using var a = new Probe(new(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { }), []);

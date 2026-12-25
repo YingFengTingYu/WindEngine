@@ -42,13 +42,20 @@ internal sealed class DesktopFrameLoop(TimeProvider clock)
                 app.Loop.Pump();
                 if (closing() || app.ExitRequested) break;
                 updateAndDraw();
-                Schedule(pacing.GetInterval(foreground()));
+                TimeSpan legacy = pacing.GetInterval(foreground());
+                if (app.Presentation.Enabled && foreground())
+                    deadline = previous + (long)(app.Presentation.NextInterval(legacy).TotalSeconds * clock.TimestampFrequency);
+                else Schedule(app.Presentation.NextInterval(legacy));
                 while (!closing() && !app.ExitRequested)
                 {
                     double milliseconds = Remaining.TotalMilliseconds;
                     if (milliseconds <= 0) break;
                     if (milliseconds < 1) Thread.Sleep(0);
-                    else if (wake.WaitOne(Math.Max(1, (int)milliseconds - 1))) app.Loop.Pump();
+                    else if (wake.WaitOne(Math.Max(1, (int)milliseconds - 1)))
+                    {
+                        app.Loop.Pump();
+                        if (app.Presentation.Pending) break;
+                    }
                 }
             }
         }

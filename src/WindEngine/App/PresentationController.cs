@@ -1,0 +1,235 @@
+namespace WindEngine.App;
+
+/// <summary>Window-local presentation policy. Access from the owning AppLoop. Requests take effect at a frame boundary.</summary>
+public sealed class PresentationController
+{
+    private readonly Application app;
+    private readonly PresentationHost host;
+    private readonly Func<PresentMode, PresentationSupport>? configure;
+    private readonly RenderCadence cadence = new();
+    private int inactiveRate;
+    private bool dirty = true, nativeDirty = true, rateDirty;
+    private PresentMode appliedMode;
+    private long ticks, draws, submissions, submissionTicks;
+    private TimeSpan skippedElapsed;
+    private double refresh;
+    private long generation;
+
+    public PresentationPolicy Requested { get; private set; }
+    public PresentationStatus Status { get; private set; }
+    public PresentationStatistics Statistics => new(ticks, app.Frames.TotalUpdates, draws, cadence.Missed,
+        submissions, TimeSpan.FromTicks(submissionTicks));
+
+    internal bool Enabled { get; private set; }
+    internal bool Pending => dirty && Enabled;
+    internal bool RunWhenInactive => Requested.Background != BackgroundPolicy.Pause;
+
+    internal PresentationController(Application app, AppHostServices services)
+    {
+        this.app = app;
+        host = services.Presentation ?? new PresentationHost();
+        configure = host.Configure;
+        if (configure == null && services.Graphics is IPresentationBackend backend)
+            configure = backend.ApplyPresentation;
+        inactiveRate = host.InactiveRate;
+        Requested = new(host.InitialRate);
+        Status = new(0, 0, PresentationState.Applied, host.Default, PacingSource.HostDefault,
+            host.InitialRate.Kind == RenderRateKind.Capped ? host.InitialRate.FramesPerSecond : null, null, null, 0);
+    }
+
+    /// <summary>Queue a complete request. The last request before a boundary wins. Use Loop.InvokeAsync from other threads.</summary>
+    public long Request(PresentationPolicy policy)
+    {
+        app.Loop.VerifyAccess();
+        BclCompat.ThrowIfDisposed(app.IsDisposed || app.Loop.IsDisposed, app);
+        BclCompat.ThrowIfNull(policy);
+        if ((uint)policy.Mode > (uint)PresentMode.Mailbox) throw new ArgumentOutOfRangeException(nameof(policy));
+        if (Enabled && policy == Requested && Status.State != PresentationState.Failed) return Status.Revision;
+
+        nativeDirty |= Status.State == PresentationState.Failed;
+        rateDirty |= !Enabled || policy.Rate != Requested.Rate;
+        Enabled = dirty = true;
+        Requested = policy;
+        if (RunWhenInactive) inactiveRate = policy.Background.FramesPerSecond;
+        Status = Status with { Revision = Status.Revision + 1, State = PresentationState.Pending };
+        return Status.Revision;
+    }
+
+    internal void SetRunWhenInactive(bool run)
+    {
+        if (run == RunWhenInactive) return;
+        var policy = Requested with { Background = run ? BackgroundPolicy.Limit(inactiveRate) : BackgroundPolicy.Pause };
+        if (Enabled) Request(policy);
+        else Requested = policy;
+    }
+
+    internal void ResetTiming(bool suspended = false)
+    {
+        dirty = true;
+        cadence.Reset();
+        skippedElapsed = default;
+        if (suspended && Status.State != PresentationState.Suspended)
+            Status = Status with { State = PresentationState.Suspended };
+    }
+
+    internal void SurfaceChanged(bool suspended = false)
+    {
+        ++generation;
+        nativeDirty = true;
+        rateDirty = Enabled;
+        ResetTiming(suspended);
+    }
+
+    internal void DisplayChanged()
+    {
+        dirty = true;
+        rateDirty = Enabled;
+    }
+
+    private void Apply()
+    {
+        var policy = Requested;
+        long revision = Status.Revision;
+        var native = Status.Native;
+        double hz = host.RefreshRate?.Invoke() ?? 0;
+        refresh = hz is >= 1 and <= 1000 ? hz : 0;
+        if (nativeDirty || appliedMode != policy.Mode)
+        {
+            native = configure?.Invoke(policy.Mode) ?? host.Default;
+            appliedMode = policy.Mode;
+            nativeDirty = false;
+        }
+        if (rateDirty) host.SetRate?.Invoke(policy.Rate);
+        rateDirty = dirty = false;
+
+        bool limited = false;
+        string? reason = native.Reason;
+        var source = PacingSource.HostDefault;
+        double limit = policy.Rate.Kind == RenderRateKind.Capped ? policy.Rate.FramesPerSecond : 0;
+        if (Enabled)
+        {
+            limited = policy.Mode != PresentMode.PlatformDefault &&
+                (native.Mode != policy.Mode || native.Control is PresentationControl.Requested or PresentationControl.Unknown);
+            if (limited) reason ??= "Requested present mode unavailable or unverified.";
+            source = host.CallbackDriven ? PacingSource.SystemCallback : PacingSource.Uncapped;
+            if (policy.Rate.Kind == RenderRateKind.FollowDisplay && !host.CallbackDriven)
+            {
+                if (native.Mode == PresentMode.Synced && native.Control is PresentationControl.Applied or PresentationControl.Fixed)
+                    source = PacingSource.Display;
+                else if (refresh > 0) limit = refresh;
+                else
+                {
+                    limit = host.InitialRate.Kind == RenderRateKind.Capped ? host.InitialRate.FramesPerSecond : 60;
+                    limited = true;
+                    reason ??= "Unknown display frequency. Using a software limit.";
+                }
+            }
+            if (policy.Rate.Kind == RenderRateKind.Uncapped && host.CallbackDriven)
+            {
+                limited = true;
+                reason ??= "The host controls frame opportunities.";
+            }
+            if (!app.IsActive && RunWhenInactive)
+                limit = limit > 0 ? Math.Min(limit, inactiveRate) : inactiveRate;
+            if (limit > 0)
+            {
+                if (refresh > 0 && (host.CallbackDriven || native.Mode == PresentMode.Synced))
+                {
+                    double divided = refresh / Math.Max(1, Math.Round(refresh / limit));
+                    if (divided <= limit && divided >= limit * .999) limit = divided;
+                    if (limit > refresh)
+                    {
+                        limit = refresh;
+                        limited = true;
+                        reason ??= "Display frequency is below the requested rate.";
+                    }
+                }
+                source = PacingSource.Software;
+            }
+        }
+        cadence.SetRate(Enabled ? limit : 0);
+        Status = new(revision, revision, native.Control == PresentationControl.Rejected ? PresentationState.Failed :
+            limited ? PresentationState.Constrained : PresentationState.Applied,
+            native, source, limit > 0 ? limit : null, refresh > 0 ? refresh : null, reason, generation);
+    }
+
+    internal bool Begin(TimeSpan elapsed)
+    {
+        if (dirty) Apply();
+        ++ticks;
+        return !Enabled || cadence.Advance(elapsed);
+    }
+
+    internal TimeSpan AcceptElapsed(TimeSpan elapsed, bool render)
+    {
+        if (!render)
+        {
+            skippedElapsed += elapsed;
+            return default;
+        }
+        TimeSpan result = elapsed + skippedElapsed;
+        skippedElapsed = default;
+        return result;
+    }
+
+    internal void Drew() => ++draws;
+
+    internal void Submit(Action present)
+    {
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        present();
+        Submitted(start);
+    }
+
+    internal void Submitted(long start)
+    {
+        ++submissions;
+        submissionTicks += BclCompat.GetElapsedTime(start, System.Diagnostics.Stopwatch.GetTimestamp()).Ticks;
+    }
+
+    // Relative to the timestamp sampled before the work, including any blocking Present.
+    internal TimeSpan NextInterval(TimeSpan legacy)
+    {
+        if (!Enabled) return legacy;
+        if (!app.IsActive && !RunWhenInactive) return TimeSpan.FromSeconds(1d / inactiveRate);
+        if (dirty) return TimeSpan.Zero;
+        TimeSpan wait = cadence.Remaining;
+        if (app.Frames.Fixed && wait > app.Frames.UntilUpdate) wait = app.Frames.UntilUpdate;
+        return wait;
+    }
+}
+
+/// <summary>Elapsed-time phase accumulator. A late callback consumes all overdue slots but draws at most once.</summary>
+internal sealed class RenderCadence
+{
+    private double period, remaining;
+    private bool first = true;
+    internal long Missed { get; private set; }
+    internal TimeSpan Remaining => TimeSpan.FromTicks(Math.Max(0, (long)Math.Ceiling(remaining)));
+    internal void Reset() { first = true; remaining = 0; }
+    internal void SetRate(double fps)
+    {
+        double next = fps > 0 ? TimeSpan.TicksPerSecond / fps : 0;
+        if (period == next) return;
+        period = next;
+        Reset();
+    }
+
+    internal bool Advance(TimeSpan elapsed)
+    {
+        if (period == 0) return true;
+        if (first)
+        {
+            first = false;
+            remaining = period;
+            return true;
+        }
+        remaining -= elapsed.Ticks;
+        // A callback interval can be rounded down to 100 ns. Keep its fractional error in the phase.
+        if (remaining > 1) return false;
+        long missed = (long)Math.Floor((1 - remaining) / period);
+        Missed += missed;
+        remaining += (missed + 1) * period;
+        return true;
+    }
+}

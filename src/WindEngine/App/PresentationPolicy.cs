@@ -105,10 +105,10 @@ internal sealed class PresentationHost
     };
 
     internal static PresentationHost System(string name, int rate = 0, Action<RenderRate>? setRate = null,
-        Func<double>? refresh = null) => new()
+        Func<double>? refresh = null, Action? beginDraw = null) => new()
     {
-        InitialRate = rate == 0 ? RenderRate.FollowDisplay : RenderRate.Cap(rate),
+        InitialRate = rate == 0 ? RenderRate.FollowDisplay : RenderRate.Cap(Math.Min(rate, 1000)),
         CallbackDriven = true, Default = PresentationSupport.System(name),
-        SetRate = setRate, RefreshRate = refresh
+        SetRate = setRate, RefreshRate = refresh, BeginDraw = beginDraw
     };
 }

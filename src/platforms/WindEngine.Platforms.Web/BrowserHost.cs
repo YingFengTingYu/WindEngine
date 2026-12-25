@@ -81,6 +81,7 @@ namespace WindEngine.Platforms.Web
                     Audio = this.audio,
                     MusicDecoders = musicDecoders,
                     Loop = this.loop,
+                    Presentation = PresentationHost.System("Browser compositor owns presentation.", 60, beginDraw: this.backend.Begin),
                     Notifications = bridge.SupportsNotifications()
                         ? new SystemNotifications(NotificationDelivery.WhileRunning, async () => await bridge.RequestNotifications() != 0,
                             items => Task.FromResult(bridge.ReplaceNotifications(NotificationJson.Serialize(items))))
@@ -119,13 +120,12 @@ namespace WindEngine.Platforms.Web
                 throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
             }
 
-            this.backend.Begin();
             bool drawn = Application.Tick(TimeSpan.FromSeconds(elapsedSeconds));
             if (Application.IsDisposed) return false;
             accessibility.Update(BackBufferWidth, BackBufferHeight, Application.IsActive);
             if (drawn)
             {
-                this.backend.Present();
+                Application.Presentation.Submit(this.backend.Present);
             }
 
             return !Application.ExitRequested;

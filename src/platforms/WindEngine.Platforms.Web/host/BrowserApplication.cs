@@ -35,6 +35,8 @@ public static partial class BrowserApplication
         GraphicsBackend.WebGPU => "webgpu",
         _ => throw new NotSupportedException($"Unsupported browser graphics backend {options.GraphicsBackend}.")
     };
+    [Export] public static bool UsesPresentationPolicy(IBrowserSession session) =>
+        session is BrowserHost host && host.Application.Presentation.Status.Revision > 0;
     [Export] public static bool IsGravityEnabled() => options.EnableGravity;
     // Bootsharp does not export default interface members on the browser session.
     [Export] public static bool HitTestFocusedTextInput(IBrowserSession session, double x, double y) => session.HitTestFocusedTextInput(x, y);

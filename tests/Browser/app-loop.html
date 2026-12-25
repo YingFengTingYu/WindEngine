@@ -50,7 +50,7 @@
                         return Reflect.get(target, name);
                     },
                 });
-                host.attach(proxy);
+                host.attach(proxy, 60, () => BrowserApplication.usesPresentationPolicy(session));
                 const deadline = performance.now() + 15000;
                 while (!state.probe && performance.now() < deadline) await sleep(20);
                 if (!state.probe) throw Error('Continuation stalled while animation frames were paused.');

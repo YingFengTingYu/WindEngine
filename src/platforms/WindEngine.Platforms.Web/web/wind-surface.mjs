@@ -41,7 +41,11 @@ export function createBrowserSurface(getWasmHeapU8) {
     let useTextureUniformLocation = null;
     let currentBlendMode = null;
     let runtimeLoopHost = null;
-    let runtimeLoopTimer = 0;
+    let runtimeLoopTimer = null;
+    let runtimeAnimationFrame = null;
+    let runtimeGeneration = 0;
+    let runtimeUseDisplayTiming = null;
+    let runtimeDisplayDriven = false;
     let runtimeLoopRunning = false;
     let runtimeLoopFrameMs = 10;
     let runtimeLoopLastTime = 0;
@@ -2959,47 +2963,50 @@ export function createBrowserSurface(getWasmHeapU8) {
     }
 
     function stopRuntimeLoop() {
+        ++runtimeGeneration;
         runtimeLoopRunning = false;
         runtimeLoopHost = null;
         runtimeLoopLastTime = 0;
         runtimeLoopInFlight = false;
-        if (runtimeLoopTimer) {
-            window.clearTimeout(runtimeLoopTimer);
-            runtimeLoopTimer = 0;
-        }
+        runtimeDisplayDriven = false;
+        runtimeUseDisplayTiming = null;
+        if (runtimeLoopTimer !== null) window.clearTimeout(runtimeLoopTimer);
+        if (runtimeAnimationFrame !== null) window.cancelAnimationFrame(runtimeAnimationFrame);
+        runtimeLoopTimer = runtimeAnimationFrame = null;
     }
 
     function scheduleRuntimeLoop(delayMs) {
-        if (!runtimeLoopRunning) {
-            return;
+        if (!runtimeLoopRunning || runtimeLoopInFlight) return;
+        const generation = runtimeGeneration;
+        if (!runtimeDisplayDriven && runtimeUseDisplayTiming?.() && typeof window.requestAnimationFrame === 'function') {
+            runtimeDisplayDriven = true;
+            runtimeLoopLastTime = 0;
         }
-
-        if (runtimeLoopTimer) {
-            window.clearTimeout(runtimeLoopTimer);
-        }
-
-        runtimeLoopTimer = window.setTimeout(runRuntimeLoop, Math.max(0, delayMs));
+        // Only the renderer switches to RAF. The coalesced AppLoop task in wind-browser stays independent.
+        if (runtimeDisplayDriven)
+            runtimeAnimationFrame = window.requestAnimationFrame(time => runRuntimeLoop(generation, time));
+        else
+            runtimeLoopTimer = window.setTimeout(() => runRuntimeLoop(generation, performance.now()), Math.max(0, delayMs));
     }
 
-    async function runRuntimeLoop() {
-        runtimeLoopTimer = 0;
-        if (!runtimeLoopRunning || !runtimeLoopHost || runtimeLoopInFlight) return;
-        const now = performance.now();
-        const elapsed = Math.min(250, Math.max(0, now - runtimeLoopLastTime));
+    async function runRuntimeLoop(generation, now) {
+        if (generation !== runtimeGeneration || !runtimeLoopRunning || runtimeLoopInFlight) return;
+        runtimeLoopTimer = runtimeAnimationFrame = null;
+        const elapsed = runtimeLoopLastTime ? Math.min(250, Math.max(0, now - runtimeLoopLastTime)) : 0;
         runtimeLoopLastTime = now;
         runtimeLoopInFlight = true;
         try {
-            if (!(await runtimeLoopHost.invokeMethodAsync('Frame', elapsed / 1000))) {
-                stopRuntimeLoop();
-                return;
-            }
+            const running = await runtimeLoopHost.invokeMethodAsync('Frame', elapsed / 1000);
+            if (generation !== runtimeGeneration) return;
+            if (!running) { stopRuntimeLoop(); return; }
         } catch (error) {
+            if (generation !== runtimeGeneration) return;
             stopRuntimeLoop();
             throw error;
         } finally {
-            runtimeLoopInFlight = false;
+            if (generation === runtimeGeneration) runtimeLoopInFlight = false;
         }
-        if (runtimeLoopRunning) scheduleRuntimeLoop(Math.max(0, runtimeLoopFrameMs - (performance.now() - now)));
+        scheduleRuntimeLoop(runtimeLoopFrameMs - (performance.now() - now));
     }
 
     function setCursor(cursor) {
@@ -3104,9 +3111,11 @@ export function createBrowserSurface(getWasmHeapU8) {
         createRenderEffectProgram,
         deleteRenderEffectProgram,
         flushWebGL,
-        startRuntimeLoop: (dotNetHost, targetFramesPerSecond) => {
+        resetRuntimeClock: () => { runtimeLoopLastTime = 0; },
+        startRuntimeLoop: (dotNetHost, targetFramesPerSecond, useDisplayTiming = null) => {
             stopRuntimeLoop();
             runtimeLoopHost = dotNetHost || inputHost;
+            runtimeUseDisplayTiming = useDisplayTiming;
             runtimeLoopFrameMs = 1000 / Math.max(1, targetFramesPerSecond || 100);
             runtimeLoopLastTime = performance.now();
             runtimeLoopRunning = true;

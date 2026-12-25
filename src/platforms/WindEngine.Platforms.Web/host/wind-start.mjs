@@ -34,7 +34,7 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
         game.allocateMultisampleTexture = host.allocateMultisampleTexture;
         cleanup = configure?.({ bindings, host, memory });
         const session = game.create(host.backend, host.size.width, host.size.height);
-        host.attach(session);
+        host.attach(session, 60, () => game.usesPresentationPolicy(session));
         if (game.isGravityEnabled()) disconnectGravity = connectGravity(host.canvas, session);
         window.addEventListener('pagehide', dispose, { once: true });
         return dispose;

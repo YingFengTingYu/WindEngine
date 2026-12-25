@@ -193,6 +193,7 @@ export async function createBrowserHost({
             writeSetting: storage.write,
         };
         const activeChanged = () => {
+            surface.resetRuntimeClock();
             session?.setActive(!document.hidden && document.hasFocus());
             if (document.hidden || !document.hasFocus()) gamepads.reset();
         };
@@ -213,7 +214,7 @@ export async function createBrowserHost({
             allocateMultisampleTexture: (useGpu, id, width, height) => (useGpu ? gpu : surface).allocateMultisampleTexture(id, width, height),
             retainBundle: packages.retain,
             retainBundles: packages.retainBundles,
-            attach(value, framesPerSecond = 60) {
+            attach(value, framesPerSecond = 60, useDisplayTiming = null) {
                 if (session || disposed) throw new Error('Browser host already used.');
                 session = value;
                 notifications.attach();
@@ -221,7 +222,7 @@ export async function createBrowserHost({
                 session.updateSurfaceSize(canvas.width, canvas.height);
                 surface.refreshLayout(true);
                 activeChanged();
-                surface.startRuntimeLoop(callbacks, framesPerSecond);
+                surface.startRuntimeLoop(callbacks, framesPerSecond, useDisplayTiming);
                 surface.focusCanvas();
             },
             dispose() {

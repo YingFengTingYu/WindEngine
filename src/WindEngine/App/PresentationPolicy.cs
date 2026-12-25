@@ -77,6 +77,10 @@ public sealed record PresentationStatus(long Revision, long ProcessedRevision, P
 {
     /// <summary>A known upper bound for host callbacks, not a measured refresh or draw rate.</summary>
     public double? CallbackCeiling { get; init; }
+    /// <summary>Configured high rate of a dynamic display path. RefreshRate remains its nominal rate.</summary>
+    public double? DynamicRefreshCeiling { get; init; }
+    /// <summary>The system accepted a high-refresh hint. It still controls the instantaneous display rate.</summary>
+    public bool RefreshBoostRequested { get; init; }
 }
 
 /// <summary>Counts through the current game loop. Draws do not imply successful on-screen presentation.</summary>
@@ -88,6 +92,12 @@ internal interface IPresentationBackend
     PresentationSupport ApplyPresentation(PresentMode mode);
 }
 
+internal interface IDynamicRefresh
+{
+    double Read(out double ceiling);
+    bool SetBoost(bool enable);
+}
+
 internal sealed class PresentationHost
 {
     internal RenderRate InitialRate { get; init; } = RenderRate.Uncapped;
@@ -95,6 +105,7 @@ internal sealed class PresentationHost
     internal bool CallbackDriven { get; init; }
     internal Func<PresentMode, PresentationSupport>? Configure { get; init; }
     internal Func<double>? RefreshRate { get; init; }
+    internal IDynamicRefresh? DynamicRefresh { get; init; }
     internal Func<double>? CallbackCeiling { get; init; }
     internal Action<RenderRate>? SetRate { get; init; }
     internal Action? BeginDraw { get; init; }
@@ -108,12 +119,14 @@ internal sealed class PresentationHost
     };
 
     internal static PresentationHost Desktop(FramePacingOptions pacing,
-        Func<PresentMode, PresentationSupport>? configure = null, Func<double>? refresh = null) => new()
+        Func<PresentMode, PresentationSupport>? configure = null, Func<double>? refresh = null,
+        IDynamicRefresh? dynamicRefresh = null) => new()
     {
         InitialRate = pacing.MaxFramesPerSecond == 0 ? RenderRate.Uncapped : RenderRate.Cap(pacing.MaxFramesPerSecond),
         InactiveRate = pacing.InactiveFramesPerSecond,
         Configure = configure,
-        RefreshRate = refresh
+        RefreshRate = refresh,
+        DynamicRefresh = dynamicRefresh
     };
 
     internal static PresentationHost System(string name, int rate = 0, Action<RenderRate>? setRate = null,

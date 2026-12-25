@@ -12,7 +12,6 @@ public sealed class PresentationController
     private PresentMode appliedMode;
     private long ticks, draws, submissions, submissionTicks;
     private TimeSpan skippedElapsed;
-    private double refresh;
     private long generation;
 
     public PresentationPolicy Requested { get; private set; }
@@ -73,6 +72,8 @@ public sealed class PresentationController
         dirty = true;
         cadence.Reset();
         skippedElapsed = default;
+        if ((suspended || !app.IsActive) && Status.RefreshBoostRequested && host.DynamicRefresh!.SetBoost(false))
+            Status = Status with { RefreshBoostRequested = false };
         if (suspended && Status.State != PresentationState.Suspended)
             Status = Status with { State = PresentationState.Suspended };
     }
@@ -111,8 +112,16 @@ public sealed class PresentationController
         var policy = Requested;
         long revision = Status.Revision;
         var native = Status.Native;
-        double hz = host.RefreshRate?.Invoke() ?? 0;
-        refresh = hz is >= 1 and <= 1000 ? hz : 0;
+        double peak = 0;
+        double hz = host.DynamicRefresh?.Read(out peak) ?? host.RefreshRate?.Invoke() ?? 0;
+        double nominal = hz is >= 1 and <= 1000 ? hz : 0;
+        if (nominal == 0 || !(peak > nominal && peak <= 1000)) peak = 0;
+        // A 60 fps cap on 59.94 Hz should not keep the compositor at its high rate.
+        bool wantBoost = app.IsActive && peak > 0 && (policy.Rate.Kind != RenderRateKind.Capped ||
+            nominal < policy.Rate.FramesPerSecond * .999);
+        bool boosted = Status.RefreshBoostRequested;
+        if (wantBoost != boosted && host.DynamicRefresh!.SetBoost(wantBoost)) boosted = wantBoost;
+        double refresh = wantBoost && boosted ? peak : nominal;
         if (nativeDirty || appliedMode != policy.Mode)
         {
             native = configure?.Invoke(policy.Mode) ?? host.Default;
@@ -123,13 +132,14 @@ public sealed class PresentationController
         double ceiling = host.CallbackCeiling?.Invoke() ?? 0;
         rateDirty = dirty = false;
 
-        bool limited = false;
-        string? reason = native.Reason;
+        bool limited = boosted != wantBoost;
+        string? reason = limited ? (wantBoost ? "Dynamic refresh boost unavailable. Using nominal refresh."
+            : "Could not release the dynamic refresh boost.") : native.Reason;
         var source = PacingSource.HostDefault;
         double limit = policy.Rate.Kind == RenderRateKind.Capped ? policy.Rate.FramesPerSecond : 0;
         if (Enabled)
         {
-            limited = policy.Mode != PresentMode.PlatformDefault &&
+            limited |= policy.Mode != PresentMode.PlatformDefault &&
                 (native.Mode != policy.Mode || native.Control is PresentationControl.Requested or PresentationControl.Unknown);
             if (limited) reason ??= "Requested present mode unavailable or unverified.";
             source = host.CallbackDriven ? PacingSource.SystemCallback : PacingSource.Uncapped;
@@ -177,9 +187,11 @@ public sealed class PresentationController
         cadence.SetRate(Enabled ? limit : 0);
         Status = new(revision, revision, native.Control == PresentationControl.Rejected ? PresentationState.Failed :
             limited ? PresentationState.Constrained : PresentationState.Applied,
-            native, source, limit > 0 ? limit : null, refresh > 0 ? refresh : null, reason, generation)
+            native, source, limit > 0 ? limit : null, nominal > 0 ? nominal : null, reason, generation)
         {
-            CallbackCeiling = ceiling > 0 ? ceiling : null
+            CallbackCeiling = ceiling > 0 ? ceiling : null,
+            DynamicRefreshCeiling = peak > 0 ? peak : null,
+            RefreshBoostRequested = boosted
         };
     }
 

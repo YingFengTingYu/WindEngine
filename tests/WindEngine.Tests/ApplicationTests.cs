@@ -300,6 +300,7 @@ internal static class ApplicationTests
         game.SetActive(true);
         Check(game.Tick(TimeSpan.Zero) && p.Status.ProcessedRevision == p.Status.Revision);
 
+        DynamicRefresh();
         int starts = 0;
         double outputHz = 144, ceiling = 144;
         List<RenderRate> hints = [];
@@ -350,6 +351,80 @@ internal static class ApplicationTests
         retry.Tick(TimeSpan.Zero);
         Check(attempts == 2 && retry.Presentation.Status is { State: PresentationState.Applied, RateLimit: 141,
             Native.Tearing: TearingPolicy.Allowed });
+    }
+
+    private sealed class DynamicOutput : IDynamicRefresh
+    {
+        internal double Peak = 120;
+        internal bool Available = true;
+        internal readonly List<bool> Hints = [];
+        public double Read(out double ceiling)
+        {
+            ceiling = Peak;
+            return 60000d / 1001;
+        }
+        public bool SetBoost(bool enable)
+        {
+            Hints.Add(enable);
+            return Available;
+        }
+    }
+
+    private static void DynamicRefresh()
+    {
+        var output = new DynamicOutput();
+        using var game = new Probe(new(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { })
+        {
+            Presentation = PresentationHost.Desktop(new(), mode => PresentationSupport.Selected(mode,
+                PresentModes.Synced | PresentModes.Immediate), dynamicRefresh: output)
+        }, []);
+        game.Initialize();
+        var p = game.Presentation;
+        game.Tick(TimeSpan.Zero);
+        Check(output.Hints.Count == 0);
+        void Request(RenderRate rate, PresentMode mode = PresentMode.Synced)
+        {
+            p.Request(new(rate, mode, BackgroundPolicy.Limit(15)));
+            game.Tick(TimeSpan.Zero);
+        }
+        Request(RenderRate.Cap(120));
+        Check(p.Status is { DynamicRefreshCeiling: 120, RefreshBoostRequested: true, RateLimit: 120,
+            State: PresentationState.Applied } && p.Status.RefreshRate == 60000d / 1001);
+        Request(RenderRate.FollowDisplay);
+        Check(p.Status is { Source: PacingSource.Display, RateLimit: null, RefreshBoostRequested: true });
+        Request(RenderRate.FollowDisplay, PresentMode.Immediate);
+        Check(p.Status.RateLimit == 120 && output.Hints.SequenceEqual([true]));
+        game.SetActive(false);
+        Check(!p.Status.RefreshBoostRequested && output.Hints.SequenceEqual([true, false]));
+        game.Tick(TimeSpan.Zero);
+        Check(p.Status.RateLimit == 15);
+        game.SetActive(true);
+        game.Tick(TimeSpan.Zero);
+        Check(p.Status.RefreshBoostRequested);
+        Request(RenderRate.Cap(60));
+        Check(p.Status.RateLimit == p.Status.RefreshRate && !p.Status.RefreshBoostRequested);
+        Request(RenderRate.Cap(90));
+        Check(p.Status.RateLimit == 90 && p.Status.RefreshBoostRequested);
+        output.Peak = 0;
+        p.DisplayChanged();
+        game.Tick(TimeSpan.Zero);
+        Check(p.Status is { State: PresentationState.Constrained, DynamicRefreshCeiling: null, RefreshBoostRequested: false });
+        output.Peak = 120;
+        output.Available = false;
+        p.DisplayChanged();
+        game.Tick(TimeSpan.Zero);
+        Check(p.Status.State == PresentationState.Constrained && p.Status.RateLimit == p.Status.RefreshRate);
+        Request(RenderRate.FollowDisplay);
+        Check(p.Status is { State: PresentationState.Constrained, RefreshBoostRequested: false, DynamicRefreshCeiling: 120 });
+        output.Available = true;
+        Request(RenderRate.Uncapped);
+        Check(p.Status.RefreshBoostRequested && p.Status.RateLimit == null);
+        p.ResetTiming(true);
+        Check(!p.Status.RefreshBoostRequested && p.Status.State == PresentationState.Suspended);
+        game.Tick(TimeSpan.Zero);
+        Check(p.Status.RefreshBoostRequested);
+        game.Dispose();
+        Check(!p.Status.RefreshBoostRequested && !output.Hints.Last());
     }
 
     internal static void Isolation()

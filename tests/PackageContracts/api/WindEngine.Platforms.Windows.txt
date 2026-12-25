@@ -12,8 +12,10 @@ WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: property WindEngine.Grap
 WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: virtual newslot System.Boolean get_RefreshDuringInteractiveResize()
 WindEngine.Platforms.Windows.IWindowsGraphicsBackend :: virtual newslot System.Boolean get_RequiresCompositedFullscreen()
 WindEngine.Platforms.Windows.IWindowsGraphicsBackend abstract interface : System.IDisposable [NullableContext:0100010000]
+WindEngine.Platforms.Windows.WindowOptions :: System.Boolean get_AllowDynamicRefreshRate()
 WindEngine.Platforms.Windows.WindowOptions :: System.Boolean get_EnableAudio()
 WindEngine.Platforms.Windows.WindowOptions :: System.Boolean get_EnableGravity()
+WindEngine.Platforms.Windows.WindowOptions :: System.Boolean get_PreferDirect3D11FlipModel()
 WindEngine.Platforms.Windows.WindowOptions :: System.Boolean get_StartFullScreen()
 WindEngine.Platforms.Windows.WindowOptions :: System.Collections.Generic.IReadOnlyList`1<System.String> get_NotificationLaunchArguments()
 WindEngine.Platforms.Windows.WindowOptions :: System.Int32 get_Height()
@@ -23,6 +25,7 @@ WindEngine.Platforms.Windows.WindowOptions :: System.String get_StorageDirectory
 WindEngine.Platforms.Windows.WindowOptions :: System.String get_Title()
 WindEngine.Platforms.Windows.WindowOptions :: System.Void .ctor(System.String Title, System.String StorageDirectory)
 WindEngine.Platforms.Windows.WindowOptions :: System.Void Deconstruct(out System.String& Title, out System.String& StorageDirectory)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_AllowDynamicRefreshRate(System.Boolean value)
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Appearance(WindEngine.Platforms.Windows.WindowsWindowAppearance value)
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Backend(WindEngine.Graphics.Rendering.GraphicsBackend value)
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_EnableAudio(System.Boolean value)
@@ -30,6 +33,7 @@ WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_FramePacing(WindEngine.App.FramePacingOptions value) [NullableContext:0100020000]
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Height(System.Int32 value)
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_NotificationLaunchArguments(System.Collections.Generic.IReadOnlyList`1<System.String> value)
+WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_PreferDirect3D11FlipModel(System.Boolean value)
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartFullScreen(System.Boolean value)
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StartupDisplayName(System.String value) [NullableContext:0100020000]
 WindEngine.Platforms.Windows.WindowOptions :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_StorageDirectory(System.String value)
@@ -39,8 +43,10 @@ WindEngine.Platforms.Windows.WindowOptions :: WindEngine.App.FramePacingOptions 
 WindEngine.Platforms.Windows.WindowOptions :: WindEngine.Graphics.Rendering.GraphicsBackend get_Backend()
 WindEngine.Platforms.Windows.WindowOptions :: WindEngine.Platforms.Windows.WindowOptions <Clone>$()
 WindEngine.Platforms.Windows.WindowOptions :: WindEngine.Platforms.Windows.WindowsWindowAppearance get_Appearance()
+WindEngine.Platforms.Windows.WindowOptions :: property System.Boolean AllowDynamicRefreshRate
 WindEngine.Platforms.Windows.WindowOptions :: property System.Boolean EnableAudio
 WindEngine.Platforms.Windows.WindowOptions :: property System.Boolean EnableGravity
+WindEngine.Platforms.Windows.WindowOptions :: property System.Boolean PreferDirect3D11FlipModel
 WindEngine.Platforms.Windows.WindowOptions :: property System.Boolean StartFullScreen
 WindEngine.Platforms.Windows.WindowOptions :: property System.Collections.Generic.IReadOnlyList`1<System.String> NotificationLaunchArguments
 WindEngine.Platforms.Windows.WindowOptions :: property System.Int32 Height

@@ -302,6 +302,7 @@ WindEngine.App.Application :: WindEngine.AccessibilitySession get_Narration()
 WindEngine.App.Application :: WindEngine.Animation.TweenPlayer get_Tweens()
 WindEngine.App.Application :: WindEngine.App.AppLoop get_Loop()
 WindEngine.App.Application :: WindEngine.App.FrameScheduler get_Frames()
+WindEngine.App.Application :: WindEngine.App.PresentationController get_Presentation()
 WindEngine.App.Application :: WindEngine.App.Services.SystemInteraction get_Interaction()
 WindEngine.App.Application :: WindEngine.App.Services.SystemNotifications get_Notifications()
 WindEngine.App.Application :: WindEngine.App.Storage.GameStorage get_Storage() [NullableContext:0100020000]
@@ -329,6 +330,7 @@ WindEngine.App.Application :: property WindEngine.Animation.TweenPlayer Tweens
 WindEngine.App.Application :: property WindEngine.App.AppLoop Loop
 WindEngine.App.Application :: property WindEngine.App.Application Current [Nullable:0100020000]
 WindEngine.App.Application :: property WindEngine.App.FrameScheduler Frames
+WindEngine.App.Application :: property WindEngine.App.PresentationController Presentation
 WindEngine.App.Application :: property WindEngine.App.Services.SystemInteraction Interaction
 WindEngine.App.Application :: property WindEngine.App.Services.SystemNotifications Notifications
 WindEngine.App.Application :: property WindEngine.App.Storage.GameStorage Storage [Nullable:0100020000]
@@ -360,6 +362,18 @@ WindEngine.App.Application :: protected virtual newslot WindEngine.Display.Scree
 WindEngine.App.Application :: static WindEngine.App.Application get_Current() [NullableContext:0100020000]
 WindEngine.App.Application :: virtual newslot final System.Void Dispose()
 WindEngine.App.Application abstract class : System.IDisposable, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.App.BackgroundPolicy :: System.Int32 get_FramesPerSecond()
+WindEngine.App.BackgroundPolicy :: property System.Int32 FramesPerSecond
+WindEngine.App.BackgroundPolicy :: property WindEngine.App.BackgroundPolicy Pause
+WindEngine.App.BackgroundPolicy :: static System.Boolean op_Equality(WindEngine.App.BackgroundPolicy left, WindEngine.App.BackgroundPolicy right)
+WindEngine.App.BackgroundPolicy :: static System.Boolean op_Inequality(WindEngine.App.BackgroundPolicy left, WindEngine.App.BackgroundPolicy right)
+WindEngine.App.BackgroundPolicy :: static WindEngine.App.BackgroundPolicy Limit(System.Int32 fps)
+WindEngine.App.BackgroundPolicy :: static WindEngine.App.BackgroundPolicy get_Pause()
+WindEngine.App.BackgroundPolicy :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.App.BackgroundPolicy :: virtual System.Int32 GetHashCode()
+WindEngine.App.BackgroundPolicy :: virtual System.String ToString()
+WindEngine.App.BackgroundPolicy :: virtual newslot final System.Boolean Equals(WindEngine.App.BackgroundPolicy other)
+WindEngine.App.BackgroundPolicy sealed struct : System.IEquatable`1<WindEngine.App.BackgroundPolicy>, System.ValueType [IsReadOnly]
 WindEngine.App.FrameCounter :: System.Boolean Update(System.Single deltaTime)
 WindEngine.App.FrameCounter :: System.Int64 get_TotalFrames()
 WindEngine.App.FrameCounter :: System.Single get_AverageFramesPerSecond()
@@ -430,6 +444,187 @@ WindEngine.App.FrameScheduler :: property System.Int32 MaxUpdatesPerFrame
 WindEngine.App.FrameScheduler :: property System.TimeSpan DroppedTime
 WindEngine.App.FrameScheduler :: property System.TimeSpan Step
 WindEngine.App.FrameScheduler sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.App.PacingSource :: System.Int32 value__
+WindEngine.App.PacingSource :: static const WindEngine.App.PacingSource Display = 3
+WindEngine.App.PacingSource :: static const WindEngine.App.PacingSource HostDefault = 0
+WindEngine.App.PacingSource :: static const WindEngine.App.PacingSource Software = 2
+WindEngine.App.PacingSource :: static const WindEngine.App.PacingSource SystemCallback = 4
+WindEngine.App.PacingSource :: static const WindEngine.App.PacingSource Uncapped = 1
+WindEngine.App.PacingSource sealed enum : System.Enum
+WindEngine.App.PresentMode :: System.Int32 value__
+WindEngine.App.PresentMode :: static const WindEngine.App.PresentMode Adaptive = 3
+WindEngine.App.PresentMode :: static const WindEngine.App.PresentMode Immediate = 2
+WindEngine.App.PresentMode :: static const WindEngine.App.PresentMode Mailbox = 4
+WindEngine.App.PresentMode :: static const WindEngine.App.PresentMode PlatformDefault = 0
+WindEngine.App.PresentMode :: static const WindEngine.App.PresentMode Synced = 1
+WindEngine.App.PresentMode sealed enum : System.Enum
+WindEngine.App.PresentModes :: System.Int32 value__
+WindEngine.App.PresentModes :: static const WindEngine.App.PresentModes Adaptive = 4
+WindEngine.App.PresentModes :: static const WindEngine.App.PresentModes Immediate = 2
+WindEngine.App.PresentModes :: static const WindEngine.App.PresentModes Mailbox = 8
+WindEngine.App.PresentModes :: static const WindEngine.App.PresentModes None = 0
+WindEngine.App.PresentModes :: static const WindEngine.App.PresentModes Synced = 1
+WindEngine.App.PresentModes sealed enum : System.Enum [Flags]
+WindEngine.App.PresentationControl :: System.Int32 value__
+WindEngine.App.PresentationControl :: static const WindEngine.App.PresentationControl Applied = 4
+WindEngine.App.PresentationControl :: static const WindEngine.App.PresentationControl Fixed = 2
+WindEngine.App.PresentationControl :: static const WindEngine.App.PresentationControl Rejected = 5
+WindEngine.App.PresentationControl :: static const WindEngine.App.PresentationControl Requested = 3
+WindEngine.App.PresentationControl :: static const WindEngine.App.PresentationControl SystemManaged = 1
+WindEngine.App.PresentationControl :: static const WindEngine.App.PresentationControl Unknown = 0
+WindEngine.App.PresentationControl sealed enum : System.Enum
+WindEngine.App.PresentationController :: System.Int64 Request(WindEngine.App.PresentationPolicy policy)
+WindEngine.App.PresentationController :: WindEngine.App.PresentationPolicy get_Requested()
+WindEngine.App.PresentationController :: WindEngine.App.PresentationStatistics get_Statistics()
+WindEngine.App.PresentationController :: WindEngine.App.PresentationStatus get_Status()
+WindEngine.App.PresentationController :: property WindEngine.App.PresentationPolicy Requested
+WindEngine.App.PresentationController :: property WindEngine.App.PresentationStatistics Statistics
+WindEngine.App.PresentationController :: property WindEngine.App.PresentationStatus Status
+WindEngine.App.PresentationController sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.App.PresentationPolicy :: System.Void .ctor(optional WindEngine.App.RenderRate Rate = null, optional WindEngine.App.PresentMode Mode = 0, optional WindEngine.App.BackgroundPolicy Background = null)
+WindEngine.App.PresentationPolicy :: System.Void Deconstruct(out WindEngine.App.RenderRate& Rate, out WindEngine.App.PresentMode& Mode, out WindEngine.App.BackgroundPolicy& Background)
+WindEngine.App.PresentationPolicy :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Background(WindEngine.App.BackgroundPolicy value)
+WindEngine.App.PresentationPolicy :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mode(WindEngine.App.PresentMode value)
+WindEngine.App.PresentationPolicy :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Rate(WindEngine.App.RenderRate value)
+WindEngine.App.PresentationPolicy :: WindEngine.App.BackgroundPolicy get_Background()
+WindEngine.App.PresentationPolicy :: WindEngine.App.PresentMode get_Mode()
+WindEngine.App.PresentationPolicy :: WindEngine.App.PresentationPolicy <Clone>$()
+WindEngine.App.PresentationPolicy :: WindEngine.App.RenderRate get_Rate()
+WindEngine.App.PresentationPolicy :: property WindEngine.App.BackgroundPolicy Background
+WindEngine.App.PresentationPolicy :: property WindEngine.App.PresentMode Mode
+WindEngine.App.PresentationPolicy :: property WindEngine.App.RenderRate Rate
+WindEngine.App.PresentationPolicy :: static System.Boolean op_Equality(WindEngine.App.PresentationPolicy left, WindEngine.App.PresentationPolicy right) [NullableContext:0100020000]
+WindEngine.App.PresentationPolicy :: static System.Boolean op_Inequality(WindEngine.App.PresentationPolicy left, WindEngine.App.PresentationPolicy right) [NullableContext:0100020000]
+WindEngine.App.PresentationPolicy :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100020000]
+WindEngine.App.PresentationPolicy :: virtual System.Int32 GetHashCode()
+WindEngine.App.PresentationPolicy :: virtual System.String ToString()
+WindEngine.App.PresentationPolicy :: virtual newslot final System.Boolean Equals(WindEngine.App.PresentationPolicy other) [NullableContext:0100020000]
+WindEngine.App.PresentationPolicy sealed class : System.IEquatable`1<WindEngine.App.PresentationPolicy>, System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.App.PresentationState :: System.Int32 value__
+WindEngine.App.PresentationState :: static const WindEngine.App.PresentationState Applied = 1
+WindEngine.App.PresentationState :: static const WindEngine.App.PresentationState Constrained = 2
+WindEngine.App.PresentationState :: static const WindEngine.App.PresentationState Failed = 4
+WindEngine.App.PresentationState :: static const WindEngine.App.PresentationState Pending = 0
+WindEngine.App.PresentationState :: static const WindEngine.App.PresentationState Suspended = 3
+WindEngine.App.PresentationState sealed enum : System.Enum
+WindEngine.App.PresentationStatistics :: System.Int64 get_Draws()
+WindEngine.App.PresentationStatistics :: System.Int64 get_MissedRenderSlots()
+WindEngine.App.PresentationStatistics :: System.Int64 get_Submissions()
+WindEngine.App.PresentationStatistics :: System.Int64 get_Ticks()
+WindEngine.App.PresentationStatistics :: System.Int64 get_Updates()
+WindEngine.App.PresentationStatistics :: System.TimeSpan get_SubmissionTime()
+WindEngine.App.PresentationStatistics :: System.Void .ctor(System.Int64 Ticks, System.Int64 Updates, System.Int64 Draws, System.Int64 MissedRenderSlots, System.Int64 Submissions, System.TimeSpan SubmissionTime)
+WindEngine.App.PresentationStatistics :: System.Void Deconstruct(out System.Int64& Ticks, out System.Int64& Updates, out System.Int64& Draws, out System.Int64& MissedRenderSlots, out System.Int64& Submissions, out System.TimeSpan& SubmissionTime)
+WindEngine.App.PresentationStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Draws(System.Int64 value)
+WindEngine.App.PresentationStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_MissedRenderSlots(System.Int64 value)
+WindEngine.App.PresentationStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SubmissionTime(System.TimeSpan value)
+WindEngine.App.PresentationStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Submissions(System.Int64 value)
+WindEngine.App.PresentationStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Ticks(System.Int64 value)
+WindEngine.App.PresentationStatistics :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Updates(System.Int64 value)
+WindEngine.App.PresentationStatistics :: property System.Int64 Draws
+WindEngine.App.PresentationStatistics :: property System.Int64 MissedRenderSlots
+WindEngine.App.PresentationStatistics :: property System.Int64 Submissions
+WindEngine.App.PresentationStatistics :: property System.Int64 Ticks
+WindEngine.App.PresentationStatistics :: property System.Int64 Updates
+WindEngine.App.PresentationStatistics :: property System.TimeSpan SubmissionTime
+WindEngine.App.PresentationStatistics :: static System.Boolean op_Equality(WindEngine.App.PresentationStatistics left, WindEngine.App.PresentationStatistics right)
+WindEngine.App.PresentationStatistics :: static System.Boolean op_Inequality(WindEngine.App.PresentationStatistics left, WindEngine.App.PresentationStatistics right)
+WindEngine.App.PresentationStatistics :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.App.PresentationStatistics :: virtual System.Int32 GetHashCode()
+WindEngine.App.PresentationStatistics :: virtual System.String ToString()
+WindEngine.App.PresentationStatistics :: virtual newslot final System.Boolean Equals(WindEngine.App.PresentationStatistics other)
+WindEngine.App.PresentationStatistics sealed struct : System.IEquatable`1<WindEngine.App.PresentationStatistics>, System.ValueType [IsReadOnly]
+WindEngine.App.PresentationStatus :: System.Boolean get_RefreshBoostRequested()
+WindEngine.App.PresentationStatus :: System.Int64 get_ProcessedRevision()
+WindEngine.App.PresentationStatus :: System.Int64 get_Revision()
+WindEngine.App.PresentationStatus :: System.Int64 get_SurfaceGeneration()
+WindEngine.App.PresentationStatus :: System.Nullable`1<System.Double> get_CallbackCeiling()
+WindEngine.App.PresentationStatus :: System.Nullable`1<System.Double> get_DynamicRefreshCeiling()
+WindEngine.App.PresentationStatus :: System.Nullable`1<System.Double> get_RateLimit()
+WindEngine.App.PresentationStatus :: System.Nullable`1<System.Double> get_RefreshRate()
+WindEngine.App.PresentationStatus :: System.String get_Reason()
+WindEngine.App.PresentationStatus :: System.Void .ctor(System.Int64 Revision, System.Int64 ProcessedRevision, WindEngine.App.PresentationState State, WindEngine.App.PresentationSupport Native, WindEngine.App.PacingSource Source, System.Nullable`1<System.Double> RateLimit, System.Nullable`1<System.Double> RefreshRate, System.String Reason, System.Int64 SurfaceGeneration)
+WindEngine.App.PresentationStatus :: System.Void Deconstruct(out System.Int64& Revision, out System.Int64& ProcessedRevision, out WindEngine.App.PresentationState& State, out WindEngine.App.PresentationSupport& Native, out WindEngine.App.PacingSource& Source, out System.Nullable`1<System.Double>& RateLimit, out System.Nullable`1<System.Double>& RefreshRate, out System.String& Reason, out System.Int64& SurfaceGeneration)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_CallbackCeiling(System.Nullable`1<System.Double> value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_DynamicRefreshCeiling(System.Nullable`1<System.Double> value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Native(WindEngine.App.PresentationSupport value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_ProcessedRevision(System.Int64 value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RateLimit(System.Nullable`1<System.Double> value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Reason(System.String value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RefreshBoostRequested(System.Boolean value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_RefreshRate(System.Nullable`1<System.Double> value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Revision(System.Int64 value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Source(WindEngine.App.PacingSource value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_State(WindEngine.App.PresentationState value)
+WindEngine.App.PresentationStatus :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SurfaceGeneration(System.Int64 value)
+WindEngine.App.PresentationStatus :: WindEngine.App.PacingSource get_Source()
+WindEngine.App.PresentationStatus :: WindEngine.App.PresentationState get_State()
+WindEngine.App.PresentationStatus :: WindEngine.App.PresentationStatus <Clone>$() [NullableContext:0100010000]
+WindEngine.App.PresentationStatus :: WindEngine.App.PresentationSupport get_Native()
+WindEngine.App.PresentationStatus :: property System.Boolean RefreshBoostRequested
+WindEngine.App.PresentationStatus :: property System.Int64 ProcessedRevision
+WindEngine.App.PresentationStatus :: property System.Int64 Revision
+WindEngine.App.PresentationStatus :: property System.Int64 SurfaceGeneration
+WindEngine.App.PresentationStatus :: property System.Nullable`1<System.Double> CallbackCeiling
+WindEngine.App.PresentationStatus :: property System.Nullable`1<System.Double> DynamicRefreshCeiling
+WindEngine.App.PresentationStatus :: property System.Nullable`1<System.Double> RateLimit
+WindEngine.App.PresentationStatus :: property System.Nullable`1<System.Double> RefreshRate
+WindEngine.App.PresentationStatus :: property System.String Reason
+WindEngine.App.PresentationStatus :: property WindEngine.App.PacingSource Source
+WindEngine.App.PresentationStatus :: property WindEngine.App.PresentationState State
+WindEngine.App.PresentationStatus :: property WindEngine.App.PresentationSupport Native
+WindEngine.App.PresentationStatus :: static System.Boolean op_Equality(WindEngine.App.PresentationStatus left, WindEngine.App.PresentationStatus right)
+WindEngine.App.PresentationStatus :: static System.Boolean op_Inequality(WindEngine.App.PresentationStatus left, WindEngine.App.PresentationStatus right)
+WindEngine.App.PresentationStatus :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.App.PresentationStatus :: virtual System.Int32 GetHashCode()
+WindEngine.App.PresentationStatus :: virtual System.String ToString() [NullableContext:0100010000]
+WindEngine.App.PresentationStatus :: virtual newslot final System.Boolean Equals(WindEngine.App.PresentationStatus other)
+WindEngine.App.PresentationStatus sealed class : System.IEquatable`1<WindEngine.App.PresentationStatus>, System.Object [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.App.PresentationSupport :: System.String get_Reason()
+WindEngine.App.PresentationSupport :: System.Void .ctor(WindEngine.App.PresentMode Mode, WindEngine.App.PresentModes SupportedModes, WindEngine.App.PresentationControl Control, optional WindEngine.App.TearingPolicy Tearing = 0, optional System.String Reason = null)
+WindEngine.App.PresentationSupport :: System.Void Deconstruct(out WindEngine.App.PresentMode& Mode, out WindEngine.App.PresentModes& SupportedModes, out WindEngine.App.PresentationControl& Control, out WindEngine.App.TearingPolicy& Tearing, out System.String& Reason)
+WindEngine.App.PresentationSupport :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Control(WindEngine.App.PresentationControl value)
+WindEngine.App.PresentationSupport :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mode(WindEngine.App.PresentMode value)
+WindEngine.App.PresentationSupport :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Reason(System.String value)
+WindEngine.App.PresentationSupport :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_SupportedModes(WindEngine.App.PresentModes value)
+WindEngine.App.PresentationSupport :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Tearing(WindEngine.App.TearingPolicy value)
+WindEngine.App.PresentationSupport :: WindEngine.App.PresentMode get_Mode()
+WindEngine.App.PresentationSupport :: WindEngine.App.PresentModes get_SupportedModes()
+WindEngine.App.PresentationSupport :: WindEngine.App.PresentationControl get_Control()
+WindEngine.App.PresentationSupport :: WindEngine.App.TearingPolicy get_Tearing()
+WindEngine.App.PresentationSupport :: property System.String Reason
+WindEngine.App.PresentationSupport :: property WindEngine.App.PresentMode Mode
+WindEngine.App.PresentationSupport :: property WindEngine.App.PresentModes SupportedModes
+WindEngine.App.PresentationSupport :: property WindEngine.App.PresentationControl Control
+WindEngine.App.PresentationSupport :: property WindEngine.App.TearingPolicy Tearing
+WindEngine.App.PresentationSupport :: static System.Boolean op_Equality(WindEngine.App.PresentationSupport left, WindEngine.App.PresentationSupport right)
+WindEngine.App.PresentationSupport :: static System.Boolean op_Inequality(WindEngine.App.PresentationSupport left, WindEngine.App.PresentationSupport right)
+WindEngine.App.PresentationSupport :: virtual System.Boolean Equals(System.Object obj) [NullableContext:0100000000]
+WindEngine.App.PresentationSupport :: virtual System.Int32 GetHashCode()
+WindEngine.App.PresentationSupport :: virtual System.String ToString() [NullableContext:0100000000]
+WindEngine.App.PresentationSupport :: virtual newslot final System.Boolean Equals(WindEngine.App.PresentationSupport other)
+WindEngine.App.PresentationSupport sealed struct : System.IEquatable`1<WindEngine.App.PresentationSupport>, System.ValueType [IsReadOnly] [Nullable:0100000000] [NullableContext:0100020000]
+WindEngine.App.RenderRate :: System.Double get_FramesPerSecond()
+WindEngine.App.RenderRate :: WindEngine.App.RenderRateKind get_Kind()
+WindEngine.App.RenderRate :: property System.Double FramesPerSecond
+WindEngine.App.RenderRate :: property WindEngine.App.RenderRate FollowDisplay
+WindEngine.App.RenderRate :: property WindEngine.App.RenderRate Uncapped
+WindEngine.App.RenderRate :: property WindEngine.App.RenderRateKind Kind
+WindEngine.App.RenderRate :: static System.Boolean op_Equality(WindEngine.App.RenderRate left, WindEngine.App.RenderRate right)
+WindEngine.App.RenderRate :: static System.Boolean op_Inequality(WindEngine.App.RenderRate left, WindEngine.App.RenderRate right)
+WindEngine.App.RenderRate :: static WindEngine.App.RenderRate Cap(System.Double fps)
+WindEngine.App.RenderRate :: static WindEngine.App.RenderRate get_FollowDisplay()
+WindEngine.App.RenderRate :: static WindEngine.App.RenderRate get_Uncapped()
+WindEngine.App.RenderRate :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.App.RenderRate :: virtual System.Int32 GetHashCode()
+WindEngine.App.RenderRate :: virtual System.String ToString()
+WindEngine.App.RenderRate :: virtual newslot final System.Boolean Equals(WindEngine.App.RenderRate other)
+WindEngine.App.RenderRate sealed struct : System.IEquatable`1<WindEngine.App.RenderRate>, System.ValueType [IsReadOnly]
+WindEngine.App.RenderRateKind :: System.Int32 value__
+WindEngine.App.RenderRateKind :: static const WindEngine.App.RenderRateKind Capped = 1
+WindEngine.App.RenderRateKind :: static const WindEngine.App.RenderRateKind FollowDisplay = 0
+WindEngine.App.RenderRateKind :: static const WindEngine.App.RenderRateKind Uncapped = 2
+WindEngine.App.RenderRateKind sealed enum : System.Enum
 WindEngine.App.Services.FileDialogStorage :: static System.Threading.Tasks.Task SaveAsync(System.String path, System.IO.Stream source, optional System.Boolean overwrite = True) [NullableContext:0100010000]
 WindEngine.App.Services.FileDialogStorage abstract sealed class : System.Object
 WindEngine.App.Services.LocalNotification :: System.DateTimeOffset get_Due()
@@ -587,6 +782,12 @@ WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Void Set
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Void SetInt(System.String key, System.Int32 value)
 WindEngine.App.Storage.UserDataRegistry :: virtual newslot final System.Void SetString(System.String key, System.String value)
 WindEngine.App.Storage.UserDataRegistry sealed class : System.Object, WindEngine.App.Storage.IRegistry [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.App.TearingPolicy :: System.Int32 value__
+WindEngine.App.TearingPolicy :: static const WindEngine.App.TearingPolicy Allowed = 2
+WindEngine.App.TearingPolicy :: static const WindEngine.App.TearingPolicy Disallowed = 1
+WindEngine.App.TearingPolicy :: static const WindEngine.App.TearingPolicy LateOnly = 3
+WindEngine.App.TearingPolicy :: static const WindEngine.App.TearingPolicy Unknown = 0
+WindEngine.App.TearingPolicy sealed enum : System.Enum
 WindEngine.Assets.AssetPackage :: System.Boolean get_WorkerSafe()
 WindEngine.Assets.AssetPackage :: System.String GetBundle(System.String resource)
 WindEngine.Assets.AssetPackage :: System.String GetBundle(System.String resource, WindEngine.Resources.ResourceSelection selection)

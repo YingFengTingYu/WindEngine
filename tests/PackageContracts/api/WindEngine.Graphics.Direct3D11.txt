@@ -2,6 +2,7 @@
 
 # WindEngine.Graphics.Direct3D11.dll [lib/net10.0]
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: System.Boolean get_SupportsBc7Textures()
+WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: System.Boolean get_UsesFlipModel()
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: System.IntPtr get_DeviceHandle()
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: System.String get_SelectedFeatureLevel() [NullableContext:0100010000]
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: System.Void .ctor(WindEngine.Graphics.Rendering.IGraphicsDriverHost host) [NullableContext:0100010000]
@@ -19,6 +20,7 @@ WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: property System.Boolean Is
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: property System.Boolean IsFullScreen
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: property System.Boolean SupportsBc7Textures
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: property System.Boolean SupportsRenderEffects
+WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: property System.Boolean UsesFlipModel
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: property System.Int32 BackBufferHeight
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: property System.Int32 BackBufferWidth
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: property System.Int32 DisplayHeight
@@ -81,7 +83,7 @@ WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: virtual newslot final Wind
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.IStaticMesh [Nullable:0100010000] CreateSkinnedMesh(System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshVertex3D> vertices, System.ReadOnlySpan`1<System.UInt32> indices, System.ReadOnlySpan`1<WindEngine.Graphics.Rendering.MeshSkinWeights> weights, System.Int32 jointCount)
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderContext get_Context() [NullableContext:0100020000]
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver :: virtual newslot final WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice() [NullableContext:0100010000]
-WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver sealed class : System.IDisposable, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IDynamicMeshDevice, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDeviceFeatureSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsMemorySource, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Graphics.Rendering.ISkinnedMeshDevice, WindEngine.Graphics.Rendering.IStaticMeshDevice, WindEngine.Textures.IAssetTextureDriver
+WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver sealed class : System.IDisposable, WindEngine.App.IPresentationBackend, WindEngine.Graphics.Rendering.GraphicsImageAccess, WindEngine.Graphics.Rendering.IDynamicMeshDevice, WindEngine.Graphics.Rendering.IFrameSubmission, WindEngine.Graphics.Rendering.IGraphicsBudgetSource, WindEngine.Graphics.Rendering.IGraphicsDeviceFeatureSource, WindEngine.Graphics.Rendering.IGraphicsDriver, WindEngine.Graphics.Rendering.IGraphicsMemorySource, WindEngine.Graphics.Rendering.IGraphicsProfileSource, WindEngine.Graphics.Rendering.IImageTransfers, WindEngine.Graphics.Rendering.IMultisampleRenderTargetDriver, WindEngine.Graphics.Rendering.ISkinnedMeshDevice, WindEngine.Graphics.Rendering.IStaticMeshDevice, WindEngine.Textures.IAssetTextureDriver
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver/GpuTimer :: System.Boolean TryRead(out System.Nullable`1<System.Double>& milliseconds)
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver/GpuTimer :: System.Void Begin()
 WindEngine.Graphics.Direct3D11.D3D11GraphicsDriver/GpuTimer :: System.Void End()

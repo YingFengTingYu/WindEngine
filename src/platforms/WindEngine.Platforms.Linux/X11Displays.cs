@@ -23,10 +23,7 @@ internal static unsafe class X11Displays
             X11.XDisplayHeight(display, screen), null), true, Array.Empty<LinuxDisplayMode>());
         try
         {
-            if (XRRQueryVersion(display, out int major, out int minor) == 0 || major < 1 || major == 1 && minor < 2)
-                return [Fallback()];
-            bool modern = major > 1 || minor > 2;
-            ScreenResources* resources = modern ? XRRGetScreenResourcesCurrent(display, root) : XRRGetScreenResources(display, root);
+            ScreenResources* resources = GetResources(display, root, out bool modern);
             if (resources == null) return [Fallback()];
             try
             {
@@ -77,6 +74,54 @@ internal static unsafe class X11Displays
         catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { return [Fallback()]; }
     }
 
+    private static ScreenResources* GetResources(nint display, nuint root, out bool modern)
+    {
+        modern = false;
+        if (XRRQueryVersion(display, out int major, out int minor) == 0 || major < 1 || major == 1 && minor < 2)
+            return null;
+        modern = major > 1 || minor > 2;
+        return modern ? XRRGetScreenResourcesCurrent(display, root) : XRRGetScreenResources(display, root);
+    }
+
+    // Use the rotated CRTC bounds without constructing the public lists of output modes.
+    internal static double CurrentRefresh(nint display, nuint root, X11Monitors.Selection selection)
+    {
+        try
+        {
+            ScreenResources* resources = GetResources(display, root, out bool modern);
+            if (resources == null) return 0;
+            try
+            {
+                if (resources->CrtcCount is < 1 or > 1024 || resources->Crtcs == null ||
+                    resources->ModeCount is < 1 or > 16384 || resources->Modes == null) return 0;
+                nuint primary = modern ? XRRGetOutputPrimary(display, root) : 0;
+                nuint mode = 0;
+                for (int i = 0; i < resources->CrtcCount; ++i)
+                {
+                    CrtcInfo* crtc = XRRGetCrtcInfo(display, resources, resources->Crtcs[i]);
+                    if (crtc == null) continue;
+                    try
+                    {
+                        if (crtc->Mode == 0) continue;
+                        bool preferred = primary != 0 && crtc->Outputs != null && crtc->OutputCount is > 0 and <= 1024 &&
+                            new ReadOnlySpan<nuint>(crtc->Outputs, crtc->OutputCount).Contains(primary);
+                        if (selection.Consider(crtc->X, crtc->Y, (int)crtc->Width, (int)crtc->Height, preferred))
+                            mode = crtc->Mode;
+                    }
+                    finally { XRRFreeCrtcInfo(crtc); }
+                }
+                for (int i = 0; i < resources->ModeCount; ++i)
+                {
+                    ModeInfo m = resources->Modes[i];
+                    if (m.Id == mode) return Refresh(m.DotClock, m.HorizontalTotal, m.VerticalTotal, m.Flags) ?? 0;
+                }
+                return 0;
+            }
+            finally { XRRFreeScreenResources(resources); }
+        }
+        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { return 0; }
+    }
+
     internal static double? Refresh(nuint clock, uint horizontal, uint vertical, nuint flags)
     {
         if (clock == 0 || horizontal == 0 || vertical == 0) return null;
@@ -102,8 +147,8 @@ internal static unsafe class X11Displays
     internal struct ScreenResources
     {
         private nuint Timestamp, ConfigTimestamp;
-        private int CrtcCount;
-        private nint Crtcs;
+        internal int CrtcCount;
+        internal nuint* Crtcs;
         internal int OutputCount;
         internal nuint* Outputs;
         internal int ModeCount;
@@ -135,8 +180,8 @@ internal static unsafe class X11Displays
         internal uint Width, Height;
         internal nuint Mode;
         private ushort Rotation;
-        private int OutputCount;
-        private nint Outputs;
+        internal int OutputCount;
+        internal nuint* Outputs;
         private ushort Rotations;
         private int PossibleCount;
         private nint Possible;

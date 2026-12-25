@@ -195,7 +195,8 @@ if (args is ["--wayland-window-smoke"] or ["--wayland-no-shell"] or ["--wayland-
 
 bool appearanceSmoke = args is ["--appearance-smoke"];
 bool pacingSmoke = args is ["--pacing-smoke"];
-bool desktopGl = args is ["--desktop-gl"];
+bool followDisplay = args.Contains("--follow-display");
+bool desktopGl = args.Contains("--desktop-gl");
 bool vulkan = args.Contains("--vulkan");
 bool gles2Smoke = args.Contains("--gles2-smoke");
 bool monitorSmoke = args is ["--monitor-smoke"];
@@ -207,7 +208,7 @@ var host = new LinuxHost(new LinuxWindowOptions
     ApplicationId = "windengine-linux-smoke",
     Width = 320,
     Height = 200,
-    EnableAudio = !appearanceSmoke && args is not ["--text-smoke"],
+    EnableAudio = !appearanceSmoke && !followDisplay && args is not ["--text-smoke"],
     FramePacing = pacingSmoke ? new FramePacingOptions(24, 7, false) : null,
     VerticalSync = pacingSmoke,
     StartFullScreen = fullScreenSmoke, StartupDisplayName = startupOutput,
@@ -243,6 +244,7 @@ host.Run(services =>
             throw new InvalidOperationException("RandR outputs and mode metadata differ from the test setup.");
         Console.WriteLine("PASS client: two RandR outputs and current mode refresh");
     }
+    if (followDisplay) return new FollowDisplaySmoke(services);
     if (monitorSmoke) return new MonitorSmoke(services);
     if (fullScreenSmoke) return new FullScreenSmoke(services, host);
     if (pacingSmoke)
@@ -328,6 +330,39 @@ sealed class AppearanceSmoke(AppHostServices services, Action<CursorRequest> app
         };
     }
     protected override void OnDraw(DrawingContext graphics, double interpolation) => graphics.Clear(new Color(26, 72, 94));
+}
+
+sealed class FollowDisplaySmoke(AppHostServices services) : Application(services)
+{
+    private readonly System.Diagnostics.Stopwatch clock = new();
+    private int draws;
+
+    protected override void OnInitialize()
+    {
+        var selection = new X11Monitors.Selection(-80, 100, 200, 300);
+        if (!selection.Consider(-1920, 0, 1920, 1080, true) || !selection.Consider(0, 0, 1080, 1920, false) ||
+            selection.Consider(-1920, 0, 1920, 1080, true) || selection.Best?.X != 0)
+            throw new InvalidOperationException("Largest window overlap should win over primary.");
+        Presentation.Request(new(RenderRate.FollowDisplay, PresentMode.Synced, BackgroundPolicy.Limit(1000)));
+    }
+
+    protected override void OnDraw(DrawingContext graphics, double interpolation)
+    {
+        graphics.Clear(Color.Black);
+        var status = Presentation.Status;
+        if (status.Source != PacingSource.Software || status.RateLimit is not double limit ||
+            status.State == PresentationState.Failed || limit != (status.RefreshRate ?? 60) ||
+            status.RefreshRate == null && status.State != PresentationState.Constrained)
+            throw new InvalidOperationException(status.ToString());
+        if (!clock.IsRunning) { clock.Start(); return; }
+        ++draws;
+        double seconds = clock.Elapsed.TotalSeconds;
+        if (seconds < 2) return;
+        if (draws > limit * seconds + 2)
+            throw new InvalidOperationException($"Runaway FollowDisplay: {draws / seconds:F2} fps, limit {limit}");
+        Console.WriteLine($"PASS X11 FollowDisplay: {draws / seconds:F2} fps, {status}");
+        RequestExit();
+    }
 }
 
 sealed class PacingSmoke(AppHostServices services) : Application(services)

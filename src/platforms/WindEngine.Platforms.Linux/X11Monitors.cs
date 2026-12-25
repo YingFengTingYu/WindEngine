@@ -33,26 +33,13 @@ internal sealed unsafe class X11Monitors(nint display, nuint root, nuint window,
         if (native == null) return null;
         try
         {
-            MonitorBounds? best = null;
-            long bestOverlap = -1;
-            double bestDistance = double.MaxValue;
+            var selection = new Selection(x, y, width, height);
             for (int i = 0; i < count; i++)
             {
                 MonitorInfo item = native[i];
-                if (item.Width < 1 || item.Height < 1) continue;
-                var candidate = new MonitorBounds(item.X, item.Y, item.Width, item.Height, item.Primary != 0);
-                long overlap = candidate.Overlap(x, y, width, height);
-                double distance = candidate.DistanceSquared(x + width * 0.5, y + height * 0.5);
-                if (overlap > bestOverlap ||
-                    overlap == bestOverlap && (distance < bestDistance ||
-                        distance == bestDistance && candidate.Primary && best?.Primary != true))
-                {
-                    best = candidate;
-                    bestOverlap = overlap;
-                    bestDistance = distance;
-                }
+                selection.Consider(item.X, item.Y, item.Width, item.Height, item.Primary != 0);
             }
-            return best;
+            return selection.Best;
         }
         finally { Native.XRRFreeMonitors(native); }
     }
@@ -75,7 +62,35 @@ internal sealed unsafe class X11Monitors(nint display, nuint root, nuint window,
         return supportsMonitors.Value;
     }
 
-    private readonly record struct MonitorBounds(int X, int Y, int Width, int Height, bool Primary)
+    internal double RefreshRate(int width, int height)
+    {
+        if (X11.XTranslateCoordinates(display, window, root, 0, 0, out int x, out int y, out _) == 0) return 0;
+        return X11Displays.CurrentRefresh(display, root, new Selection(x, y, width, height));
+    }
+
+    internal struct Selection(int x, int y, int width, int height)
+    {
+        private long bestOverlap;
+        private double bestDistance;
+        internal MonitorBounds? Best { get; private set; }
+
+        internal bool Consider(int left, int top, int w, int h, bool primary)
+        {
+            if (w < 1 || h < 1) return false;
+            var candidate = new MonitorBounds(left, top, w, h, primary);
+            long overlap = candidate.Overlap(x, y, width, height);
+            double distance = candidate.DistanceSquared(x + width * 0.5, y + height * 0.5);
+            if (Best != null && (overlap < bestOverlap || overlap == bestOverlap &&
+                (distance > bestDistance || distance == bestDistance && (!primary || Best.Value.Primary))))
+                return false;
+            Best = candidate;
+            bestOverlap = overlap;
+            bestDistance = distance;
+            return true;
+        }
+    }
+
+    internal readonly record struct MonitorBounds(int X, int Y, int Width, int Height, bool Primary)
     {
         internal long Overlap(int x, int y, int width, int height)
         {

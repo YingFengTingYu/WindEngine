@@ -151,7 +151,8 @@ public sealed class PresentationController
             source = host.CallbackDriven ? PacingSource.SystemCallback : PacingSource.Uncapped;
             if (policy.Rate.Kind == RenderRateKind.FollowDisplay && !host.CallbackDriven)
             {
-                if (native.Mode == PresentMode.Synced && native.Control is PresentationControl.Applied or PresentationControl.Fixed)
+                if (!host.GuardDisplayRate && native.Mode == PresentMode.Synced &&
+                    native.Control is PresentationControl.Applied or PresentationControl.Fixed)
                     source = PacingSource.Display;
                 else if (refresh > 0) limit = refresh;
                 else

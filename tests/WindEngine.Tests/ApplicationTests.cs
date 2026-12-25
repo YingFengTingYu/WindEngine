@@ -301,6 +301,7 @@ internal static class ApplicationTests
         Check(game.Tick(TimeSpan.Zero) && p.Status.ProcessedRevision == p.Status.Revision);
 
         CheckAndroidVotes();
+        CheckDisplayGuard();
         DynamicRefresh();
         int starts = 0;
         double outputHz = 144, ceiling = 144;
@@ -352,6 +353,35 @@ internal static class ApplicationTests
         retry.Tick(TimeSpan.Zero);
         Check(attempts == 2 && retry.Presentation.Status is { State: PresentationState.Applied, RateLimit: 141,
             Native.Tearing: TearingPolicy.Allowed });
+    }
+
+    private static void CheckDisplayGuard()
+    {
+        double hz = 60000d / 1001;
+        using var game = new Probe(new(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { })
+        {
+            Presentation = PresentationHost.Desktop(new(), _ => PresentationSupport.Selected(PresentMode.Synced,
+                PresentModes.Synced), () => hz, guardDisplayRate: true)
+        }, []);
+        game.Initialize();
+        var controller = game.Presentation;
+        controller.Request(new(RenderRate.FollowDisplay, PresentMode.Synced));
+        Check(game.Tick(TimeSpan.Zero));
+        Check(controller.Status is { Source: PacingSource.Software, Native.Control: PresentationControl.Applied }
+            && controller.Status.RateLimit == hz);
+        Check(!game.Tick(TimeSpan.FromMilliseconds(1)));
+        // A blocking present already consumed the period. Do not add another full interval.
+        Check(game.Tick(TimeSpan.FromMilliseconds(16)));
+        hz = 144;
+        controller.DisplayChanged();
+        Check(game.Tick(TimeSpan.Zero) && controller.Status.RateLimit == 144);
+        Check(game.Tick(TimeSpan.FromSeconds(1d / hz)));
+        hz = 0;
+        controller.DisplayChanged();
+        game.Tick(TimeSpan.Zero);
+        Check(controller.Status is { State: PresentationState.Constrained, RateLimit: 60, RefreshRate: null });
+        controller.Request(new(RenderRate.Uncapped, PresentMode.Synced));
+        Check(game.Tick(TimeSpan.Zero) && controller.Status is { Source: PacingSource.Uncapped, RateLimit: null });
     }
 
     private static void CheckAndroidVotes()

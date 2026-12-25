@@ -166,6 +166,8 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions? options = null)
                 X11.XVisualIDFromVisual(X11.XDefaultVisual(display, screen)), options.AllowGles2Fallback);
         }, out var selected);
         ActiveGraphicsBackend = selected;
+        double displayHz = 0;
+        long nextRefreshQuery = 0;
         using var notifications = LinuxNotifications.Create(options.Title, ((DirectoryUserData)storage.UserData).DirectoryPath);
         using var audio = options.EnableAudio ? PulsePlayback.TryCreate(options.Title) : null;
         using var app = AppHostServices.Create(createApp, new AppHostServices(graphics.Driver, input,
@@ -175,7 +177,7 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions? options = null)
             Audio = audio,
             MusicDecoders = options.MusicDecoders,
             Loop = ownerLoop,
-            Presentation = PresentationHost.Desktop(FramePacing, graphics.Configure),
+            Presentation = PresentationHost.Desktop(FramePacing, graphics.Configure, () => displayHz, guardDisplayRate: true),
             Storage = storage,
             Notifications = notifications,
             OpenMicrophoneAsync = options.EnableMicrophone && PulseMicrophone.IsAvailable()
@@ -213,6 +215,17 @@ public sealed unsafe partial class LinuxHost(LinuxWindowOptions? options = null)
             ownerLoop.Pump();
             if (app.ExitRequested) break;
             long now = Stopwatch.GetTimestamp();
+            // A move to another output or a mode change need not resize the client.
+            if (presenting && app.Presentation.Enabled && (!wasPresenting || now >= nextRefreshQuery))
+            {
+                nextRefreshQuery = now + Stopwatch.Frequency / 2;
+                double hz = monitors.RefreshRate(nativeWidth, nativeHeight);
+                if (hz != displayHz)
+                {
+                    displayHz = hz;
+                    app.Presentation.DisplayChanged();
+                }
+            }
             if (active != wasActive || presenting != wasPresenting)
                 nextFrame = lastFrame = now; // do not catch up from an inactive or unmapped interval
             wasActive = active;

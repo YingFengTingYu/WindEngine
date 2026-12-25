@@ -104,6 +104,8 @@ internal sealed class PresentationHost
     internal RenderRate InitialRate { get; init; } = RenderRate.Uncapped;
     internal int InactiveRate { get; init; } = 15;
     internal bool CallbackDriven { get; init; }
+    // Some window systems accept a sync request but never throttle the producer.
+    internal bool GuardDisplayRate { get; init; }
     internal Func<PresentMode, PresentationSupport>? Configure { get; init; }
     internal Func<double>? RefreshRate { get; init; }
     internal IDynamicRefresh? DynamicRefresh { get; init; }
@@ -121,12 +123,13 @@ internal sealed class PresentationHost
 
     internal static PresentationHost Desktop(FramePacingOptions pacing,
         Func<PresentMode, PresentationSupport>? configure = null, Func<double>? refresh = null,
-        IDynamicRefresh? dynamicRefresh = null) => new()
+        IDynamicRefresh? dynamicRefresh = null, bool guardDisplayRate = false) => new()
     {
         InitialRate = pacing.MaxFramesPerSecond == 0 ? RenderRate.Uncapped : RenderRate.Cap(pacing.MaxFramesPerSecond),
         InactiveRate = pacing.InactiveFramesPerSecond,
         Configure = configure,
         RefreshRate = refresh,
+        GuardDisplayRate = guardDisplayRate,
         DynamicRefresh = dynamicRefresh
     };
 

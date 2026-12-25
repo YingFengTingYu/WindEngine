@@ -245,6 +245,11 @@ internal static class ApplicationTests
             Check(!clock.Advance(TimeSpan.Zero));
         }
 
+        Check(PresentationSupport.Choose(PresentMode.Immediate, PresentModes.Synced) == PresentMode.Synced);
+        Check(PresentationSupport.Choose(PresentMode.Immediate, PresentModes.Mailbox) == PresentMode.Mailbox);
+        Check(PresentationSupport.Choose(PresentMode.Adaptive, PresentModes.Immediate) == PresentMode.Synced);
+        Check(PresentationSupport.Choose(PresentMode.Mailbox, PresentModes.Immediate) == PresentMode.Synced);
+        Check(PresentationSupport.Choose(PresentMode.Adaptive, PresentModes.Adaptive) == PresentMode.Adaptive);
         List<PresentMode> applied = [];
         var services = new AppHostServices(new HeadlessGraphicsDriver(new TestHost()), new EmptyInput(), new TestRegistry(), _ => { })
         {

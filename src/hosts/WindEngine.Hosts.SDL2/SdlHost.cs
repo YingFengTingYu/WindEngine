@@ -198,6 +198,7 @@ namespace WindEngine.Hosts.SDL2
                     Audio = audio,
                     MusicDecoders = musicDecoders,
                     Loop = loop,
+                    Presentation = PresentationHost.Desktop(FramePacing, graphicsBackend is SdlOpenGLGraphicsBackend gl ? gl.Configure : null, CurrentRefresh),
                     OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()),
                     SystemLanguageProvider = GetSystemLanguage,
                     Speech = new(static () => SpeechDispatcherAccessibility.IsSupported, static _ => SpeechDispatcherAccessibility.GetVoicesAsync(), SpeechDispatcherAccessibility.CreateOutput),
@@ -557,6 +558,7 @@ namespace WindEngine.Hosts.SDL2
                 case SdlWindowEventId.DisplayChanged:
                 case SdlWindowEventId.Maximized:
                 case SdlWindowEventId.Restored:
+                    runtime?.Presentation.DisplayChanged();
                     windowMinimized = false;
                     RefreshDrawableSize();
                     break;
@@ -620,9 +622,11 @@ namespace WindEngine.Hosts.SDL2
             bool drawn = runtime.TickAfterPump(elapsed);
             if (runtime.IsDisposed) return;
             UpdateAccessibility();
-            if (!windowMinimized && (drawn || !runtime.ExitRequested))
+            if (!windowMinimized && (drawn || (!runtime.Presentation.Enabled && !runtime.ExitRequested)))
             {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
                 graphicsBackend.Present();
+                runtime.Presentation.Submitted(start);
             }
         }
 
@@ -712,6 +716,12 @@ namespace WindEngine.Hosts.SDL2
             {
                 scaleY = 1.0;
             }
+        }
+
+        private double CurrentRefresh()
+        {
+            int display = SdlNative.GetWindowDisplayIndex(window);
+            return display >= 0 && SdlNative.GetCurrentDisplayMode(display, out var mode) == 0 ? mode.RefreshRate : 0;
         }
 
         private (int Width, int Height) GetDisplaySize()

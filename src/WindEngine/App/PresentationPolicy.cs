@@ -45,6 +45,14 @@ public readonly record struct PresentationSupport(PresentMode Mode, PresentModes
     internal static PresentationSupport System(string reason) =>
         new(PresentMode.PlatformDefault, PresentModes.None, PresentationControl.SystemManaged, Reason: reason);
 
+    internal static PresentMode Choose(PresentMode request, PresentModes available) => request switch
+    {
+        PresentMode.Immediate when (available & PresentModes.Immediate) != 0 => PresentMode.Immediate,
+        PresentMode.Immediate or PresentMode.Mailbox when (available & PresentModes.Mailbox) != 0 => PresentMode.Mailbox,
+        PresentMode.Adaptive when (available & PresentModes.Adaptive) != 0 => PresentMode.Adaptive,
+        _ => PresentMode.Synced
+    };
+
     internal static PresentationSupport Interval(bool synced, bool explicitTearing = false)
     {
         const PresentModes modes = PresentModes.Synced | PresentModes.Immediate;

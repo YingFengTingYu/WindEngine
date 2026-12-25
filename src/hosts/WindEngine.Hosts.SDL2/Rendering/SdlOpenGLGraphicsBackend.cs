@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.OpenGL;
 using WindEngine.Graphics.Rendering;
 namespace WindEngine.Hosts.SDL2
@@ -32,7 +33,7 @@ namespace WindEngine.Hosts.SDL2
                     throw new GraphicsDeviceException("OpenGL make-current failed: " + app.GetSdlError());
                 }
 
-                _ = SdlNative.GlSetSwapInterval(app.VerticalSync ? 1 : 0);
+                Configure(PresentMode.PlatformDefault);
                 GetDrawableSize(out int width, out int height);
                 app.SetDrawableSize(width, height);
                 gl = GL.GetApi(app.GetOpenGLProcAddress);
@@ -48,6 +49,27 @@ namespace WindEngine.Hosts.SDL2
         public string Name => embedded ? "OpenGLES" : "OpenGL";
         public IGraphicsDriver GraphicsDriver => graphicsDriver;
 
+
+        internal PresentationSupport Configure(PresentMode mode)
+        {
+            MakeCurrent();
+            int interval = mode switch
+            {
+                PresentMode.PlatformDefault => app.VerticalSync ? 1 : 0,
+                PresentMode.Immediate => 0,
+                PresentMode.Adaptive => -1,
+                _ => 1
+            };
+            bool accepted = SdlNative.GlSetSwapInterval(interval) == 0;
+            if (!accepted && interval == -1) accepted = SdlNative.GlSetSwapInterval(1) == 0;
+            var actual = SdlNative.GlGetSwapInterval();
+            var modes = PresentModes.Synced | PresentModes.Immediate;
+            if (actual == -1) modes |= PresentModes.Adaptive;
+            if (!accepted) return new(PresentMode.PlatformDefault, PresentModes.None, PresentationControl.Rejected,
+                Reason: "SDL_GL_SetSwapInterval: " + app.GetSdlError());
+            return PresentationSupport.Selected(actual == 0 ? PresentMode.Immediate :
+                actual < 0 ? PresentMode.Adaptive : PresentMode.Synced, modes);
+        }
 
         public void GetDrawableSize(out int width, out int height)
         {

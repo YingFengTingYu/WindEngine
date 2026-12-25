@@ -1,3 +1,4 @@
+using WindEngine.App;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Graphics.Geometry;
 using WindEngine.Graphics.Imaging;
@@ -30,7 +31,7 @@ namespace WindEngine.Graphics.Vulkan
         MirrorHorizontally = 2
     }
 
-    public unsafe sealed partial class VulkanGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
+    public unsafe sealed partial class VulkanGraphicsDriver : GraphicsImageAccess, IPresentationBackend, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver
     {
         public RenderContext? Context => RenderDevice.Context;
 
@@ -1647,30 +1648,56 @@ namespace WindEngine.Graphics.Vulkan
             return new VkExtent2D(Math.Clamp(width, capabilities.MinImageExtent.Width, capabilities.MaxImageExtent.Width), Math.Clamp(height, capabilities.MinImageExtent.Height, capabilities.MaxImageExtent.Height));
         }
 
+        private PresentMode requestedMode;
+        private PresentModes availableModes;
+
+        PresentationSupport IPresentationBackend.ApplyPresentation(PresentMode mode)
+        {
+            requestedMode = mode;
+            if (surface == 0 || BackBufferWidth <= 0 || BackBufferHeight <= 0 || imageAcquired)
+                return new(PresentMode.PlatformDefault, availableModes, PresentationControl.Rejected,
+                    Reason: "Vulkan surface unavailable or in use.");
+            if (swapchainDirty || swapchain == 0 || ResolveMode() != swapchainPresentMode)
+                CreateSwapchain();
+            return PresentationSupport.Selected(swapchainPresentMode switch
+            {
+                VkPresentModeKhr.Mailbox => PresentMode.Mailbox,
+                VkPresentModeKhr.Immediate => PresentMode.Immediate,
+                VkPresentModeKhr.FifoRelaxed => PresentMode.Adaptive,
+                _ => PresentMode.Synced
+            }, availableModes);
+        }
+
+        private VkPresentModeKhr ResolveMode()
+        {
+            var mode = requestedMode == PresentMode.PlatformDefault
+                ? host.VerticalSync ? PresentMode.Synced : PresentMode.Immediate : requestedMode;
+            return PresentationSupport.Choose(mode, availableModes) switch
+            {
+                PresentMode.Immediate => VkPresentModeKhr.Immediate,
+                PresentMode.Mailbox => VkPresentModeKhr.Mailbox,
+                PresentMode.Adaptive => VkPresentModeKhr.FifoRelaxed,
+                _ => VkPresentModeKhr.Fifo
+            };
+        }
+
         private VkPresentModeKhr ChoosePresentMode()
         {
-            if (!this.host.VerticalSync)
-            {
-                uint count = 0;
-                VulkanNative.Check(this.vk.VkGetPhysicalDeviceSurfacePresentModesKHR(this.physicalDevice, this.surface, &count, null), "vkGetPhysicalDeviceSurfacePresentModesKHR(count)");
-                VkPresentModeKhr[] modes = new VkPresentModeKhr[count];
-                fixed (VkPresentModeKhr* pointer = modes)
+            uint count = 0;
+            VulkanNative.Check(vk.VkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &count, null), "vkGetPhysicalDeviceSurfacePresentModesKHR(count)");
+            var modes = new VkPresentModeKhr[count];
+            fixed (VkPresentModeKhr* pointer = modes)
+                VulkanNative.Check(vk.VkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &count, pointer), "vkGetPhysicalDeviceSurfacePresentModesKHR");
+            availableModes = PresentModes.Synced;
+            for (int i = 0; i < count; i++)
+                availableModes |= modes[i] switch
                 {
-                    VulkanNative.Check(this.vk.VkGetPhysicalDeviceSurfacePresentModesKHR(this.physicalDevice, this.surface, &count, pointer), "vkGetPhysicalDeviceSurfacePresentModesKHR");
-                }
-
-                if (modes.Contains(VkPresentModeKhr.Immediate))
-                {
-                    return VkPresentModeKhr.Immediate;
-                }
-
-                if (modes.Contains(VkPresentModeKhr.Mailbox))
-                {
-                    return VkPresentModeKhr.Mailbox;
-                }
-            }
-
-            return VkPresentModeKhr.Fifo;
+                    VkPresentModeKhr.Immediate => PresentModes.Immediate,
+                    VkPresentModeKhr.FifoRelaxed => PresentModes.Adaptive,
+                    VkPresentModeKhr.Mailbox => PresentModes.Mailbox,
+                    _ => PresentModes.None
+                };
+            return ResolveMode();
         }
 
         private static VkCompositeAlphaFlagsKhr ChooseCompositeAlpha(VkCompositeAlphaFlagsKhr supported)

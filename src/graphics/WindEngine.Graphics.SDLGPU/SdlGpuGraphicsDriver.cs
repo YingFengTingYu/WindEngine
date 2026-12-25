@@ -1,3 +1,4 @@
+using WindEngine.App;
 using SDL;
 using static SDL.SDL3;
 using WindEngine.Graphics.Drawing;
@@ -8,7 +9,7 @@ using WindEngine.Textures;
 namespace WindEngine.Graphics.SDLGPU
 {
     /// <summary>The host owns the SDL_Window and calls Present on its window thread.</summary>
-    public sealed unsafe partial class SdlGpuGraphicsDriver : GraphicsImageAccess, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver, IGraphicsBudgetSource
+    public sealed unsafe partial class SdlGpuGraphicsDriver : GraphicsImageAccess, IPresentationBackend, IGraphicsDriver, IAssetTextureDriver, IMultisampleRenderTargetDriver, IGraphicsBudgetSource
     {
         private readonly IGraphicsDriverHost host;
         private readonly SDL_Window* window;
@@ -87,20 +88,9 @@ namespace WindEngine.Graphics.SDLGPU
                     throw Error("claim window");
                 }
 
-                if (!host.VerticalSync)
-                {
-                    SDL_GPUPresentMode mode = SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_IMMEDIATE;
-                    if (!SDL_WindowSupportsGPUPresentMode(Device, window, mode))
-                    {
-                        mode = SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_MAILBOX;
-                    }
+                if (Configure(PresentMode.PlatformDefault).Control == PresentationControl.Rejected)
+                    throw Error("set present mode");
 
-                    if (SDL_WindowSupportsGPUPresentMode(Device, window, mode) &&
-                                            !SDL_SetGPUSwapchainParameters(Device, window, SDL_GPUSwapchainComposition.SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode))
-                    {
-                        throw Error("set present mode");
-                    }
-                }
                 SetPreferredBackBufferSize(BackBufferWidth, BackBufferHeight);
                 sampler = CreateSampler(false);
                 meshSampler = CreateSampler(true);
@@ -273,6 +263,37 @@ namespace WindEngine.Graphics.SDLGPU
             }
 
             return result;
+        }
+
+        private PresentMode activeMode = PresentMode.Synced;
+        PresentationSupport IPresentationBackend.ApplyPresentation(PresentMode mode) => Configure(mode);
+
+        private PresentationSupport Configure(PresentMode mode)
+        {
+            CheckThread();
+            if (mode == PresentMode.PlatformDefault)
+                mode = host.VerticalSync ? PresentMode.Synced : PresentMode.Immediate;
+            PresentModes available = PresentModes.Synced;
+            if (SDL_WindowSupportsGPUPresentMode(Device, window, SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_IMMEDIATE))
+                available |= PresentModes.Immediate;
+            if (SDL_WindowSupportsGPUPresentMode(Device, window, SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_MAILBOX))
+                available |= PresentModes.Mailbox;
+            var selected = PresentationSupport.Choose(mode, available);
+            if (selected != activeMode)
+            {
+                if (commands != null) Submit();
+                var native = selected switch
+                {
+                    PresentMode.Immediate => SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_IMMEDIATE,
+                    PresentMode.Mailbox => SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_MAILBOX,
+                    _ => SDL_GPUPresentMode.SDL_GPU_PRESENTMODE_VSYNC
+                };
+                if (!SDL_SetGPUSwapchainParameters(Device, window, SDL_GPUSwapchainComposition.SDL_GPU_SWAPCHAINCOMPOSITION_SDR, native))
+                    return PresentationSupport.Selected(activeMode, available, PresentationControl.Rejected) with
+                    { Reason = "SDL_SetGPUSwapchainParameters failed." };
+                activeMode = selected;
+            }
+            return PresentationSupport.Selected(activeMode, available);
         }
 
         public void Present()

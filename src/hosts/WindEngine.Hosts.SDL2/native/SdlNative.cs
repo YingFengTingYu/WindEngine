@@ -358,6 +358,10 @@ namespace WindEngine.Hosts.SDL2
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         internal static partial int GlSetSwapInterval(int interval);
 
+        [LibraryImport(LibraryName, EntryPoint = "SDL_GL_GetSwapInterval")]
+        [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+        internal static partial int GlGetSwapInterval();
+
         [LibraryImport(LibraryName, EntryPoint = "SDL_GL_GetDrawableSize")]
         [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
         internal static partial void GlGetDrawableSize(SdlWindow* window, out int width, out int height);

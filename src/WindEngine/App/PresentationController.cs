@@ -29,7 +29,7 @@ public sealed class PresentationController
         this.app = app;
         host = services.Presentation ?? new PresentationHost();
         configure = host.Configure;
-        if (configure == null && services.Graphics is IPresentationBackend backend)
+        if (!host.CallbackDriven && configure == null && services.Graphics is IPresentationBackend backend)
             configure = backend.ApplyPresentation;
         inactiveRate = host.InactiveRate;
         Requested = new(host.InitialRate);

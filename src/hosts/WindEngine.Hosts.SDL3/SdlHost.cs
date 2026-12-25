@@ -245,6 +245,7 @@ namespace WindEngine.Hosts.SDL3
                     Audio = audio,
                     MusicDecoders = musicDecoders,
                     Loop = loop,
+                    Presentation = PresentationHost.Desktop(FramePacing, null, CurrentRefresh),
                     OpenMicrophoneAsync = () => Task.FromResult<IMicrophoneCapture>(new SdlMicrophone()),
                     SystemLanguageProvider = GetSystemLanguage,
                     Speech = CreateSpeech(),
@@ -505,6 +506,7 @@ namespace WindEngine.Hosts.SDL3
                     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
                     case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+                        runtime?.Presentation.DisplayChanged();
                         RefreshDrawableSize();
                         break;
                     case SDL_EVENT_WINDOW_MINIMIZED:
@@ -630,9 +632,11 @@ namespace WindEngine.Hosts.SDL3
             }
 
             UpdateAccessibility();
-            if (!windowMinimized && (drawn || !runtime.ExitRequested))
+            if (!windowMinimized && (drawn || (!runtime.Presentation.Enabled && !runtime.ExitRequested)))
             {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
                 graphicsDriver.Present();
+                runtime.Presentation.Submitted(start);
             }
             else
             {
@@ -731,6 +735,14 @@ namespace WindEngine.Hosts.SDL3
             {
                 scaleY = 1.0;
             }
+        }
+
+        private double CurrentRefresh()
+        {
+            var mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+            if (mode == null) return 0;
+            return mode->refresh_rate_denominator > 0 && mode->refresh_rate_numerator > 0
+                ? (double)mode->refresh_rate_numerator / mode->refresh_rate_denominator : mode->refresh_rate;
         }
 
         private (int Width, int Height) GetDisplaySize()

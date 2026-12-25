@@ -30,17 +30,12 @@ internal sealed partial class MusicProgramPlayback
                 {
                     if (!seen.Add(binding.Trigger) || binding.Sync != 0 || binding.Segment == 0) continue;
                     var node = catalog.Nodes[binding.Segment];
-                    long entry = Frames(node.EntryMs);
                     foreach (uint track in node.Children)
                     foreach (var clip in catalog.Nodes[track].Clips)
                     {
                         if (heads.Count == ScorePages.MaxHeads) return;
-                        long first = Math.Max(entry, Frames(clip.PlayAtMs + clip.BeginTrimMs));
-                        long last = Frames(clip.PlayAtMs + clip.SourceDurationMs + clip.EndTrimMs);
-                        if (first >= entry + ScorePages.Size || first >= last) continue;
-                        long period = Math.Max(1, Frames(clip.SourceDurationMs));
-                        long source = (first - Frames(clip.PlayAtMs)) % period;
-                        heads.Add((clip.Media, source < 0 ? source + period : source, period, last - first));
+                        if (clip.EntryWindow(node.EntryMs, sampleRate) is { } window)
+                            heads.Add((clip.Media, window.Source, window.Period, window.Count));
                     }
                 }
             }

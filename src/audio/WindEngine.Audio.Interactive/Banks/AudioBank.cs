@@ -74,6 +74,13 @@ public sealed class AudioBank
             }
             else catalog.Clips.Add(pair.Key, context.Require<SoundClip>(pair.Value));
         }
+        foreach (var segment in catalog.Nodes.Values)
+        {
+            if (segment.Kind != "musicSegment") continue;
+            foreach (uint track in segment.Children)
+            foreach (var clip in catalog.Nodes[track].Clips)
+                if (sources.TryGetValue(clip.Media, out var source)) source.Entries.Add((segment.EntryMs, clip));
+        }
         foreach (var pair in catalog.Tracks)
         {
             if (catalog.Loading.GetValueOrDefault(pair.Value) == "streaming")
@@ -125,8 +132,9 @@ public sealed class AudioBank
         {
             var source = sources[media];
             var entry = binary.Entry;
-            var page = Cache.Find(this, entry, format.SampleRate);
-            if (page == null)
+            var indices = source.PreparationPages(format.SampleRate);
+            var pages = Array.ConvertAll(indices, i => Cache.Find(this, entry, format.SampleRate, i));
+            if (Array.Exists(pages, static page => page == null))
             {
                 Func<Stream>? open = source.Open;
                 if (open == null)
@@ -137,16 +145,23 @@ public sealed class AudioBank
                     var bytes = Snapshot(entry, lease.Value.Bytes);
                     open = () => new ReadOnlyMemoryStream(bytes);
                 }
-                page = await Task.Run(() =>
+                await Task.Run(() =>
                 {
                     using var decoder = new ScoreDecoder(open(), format);
-                    token.ThrowIfCancellationRequested();
-                    return decoder.Read(0, new float[ScoreDecoder.PageFrames * 2]);
+                    var scratch = new float[ScoreDecoder.PageFrames * 2];
+                    for (int i = 0; i < indices.Length; i++)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        pages[i] ??= decoder.Read(indices[i] * ScoreDecoder.PageFrames, scratch);
+                    }
                 }, token);
                 token.ThrowIfCancellationRequested();
-                page = Cache.Add(this, entry, format.SampleRate, page);
+                for (int i = 0; i < indices.Length; i++)
+                    pages[i] = Cache.Add(this, entry, format.SampleRate, pages[i]!, indices[i]);
             }
-            source.Primed = new(page);
+            var primed = new (long, WeakReference<Pcm16SoundBuffer>)[indices.Length];
+            for (int i = 0; i < indices.Length; i++) primed[i] = (indices[i], new(pages[i]!));
+            source.Primed = primed;
         }
     }
 

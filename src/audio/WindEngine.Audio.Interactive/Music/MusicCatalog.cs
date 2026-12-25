@@ -37,6 +37,18 @@ internal sealed class MusicClip
     public MusicAutomationPoint[][] Automation { get; set; } = [];
     public MusicLowPassPoint[][] LowPassAutomation { get; set; } = [];
 
+    internal (long Source, long Period, long Count)? EntryWindow(double entryMs, int rate)
+    {
+        long Frames(double ms) => checked((long)Math.Round(ms * rate / 1000));
+        long entry = Frames(entryMs);
+        long first = Math.Max(entry, Frames(PlayAtMs + BeginTrimMs));
+        long last = Frames(PlayAtMs + SourceDurationMs + EndTrimMs);
+        if (first >= entry + ScorePages.Size || first >= last) return null;
+        long period = Math.Max(1, Frames(SourceDurationMs));
+        long source = (first - Frames(PlayAtMs)) % period;
+        return (source < 0 ? source + period : source, period, last - first);
+    }
+
     public bool ValidateAndNormalize(int subtracks)
     {
         if (Subtrack < 0 || Subtrack >= subtracks || !double.IsFinite(PlayAtMs) || !double.IsFinite(BeginTrimMs)

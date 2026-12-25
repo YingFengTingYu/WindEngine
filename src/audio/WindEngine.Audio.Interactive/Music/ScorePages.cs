@@ -9,7 +9,35 @@ internal sealed class ScoreSource(Func<Stream>? open, ResourceRef<BinaryResource
 {
     internal readonly Func<Stream>? Open = open;
     internal readonly ResourceRef<BinaryResource>? Owner = owner;
-    internal volatile WeakReference<Pcm16SoundBuffer>? Primed;
+    internal readonly List<(double EntryMs, MusicClip Clip)> Entries = [];
+    internal volatile (long Index, WeakReference<Pcm16SoundBuffer> Buffer)[] Primed = [];
+
+    // A late switch can join after the pickup has already begun. Prime the
+    // actual entry and its first page crossing, without scanning whole stems.
+    internal long[] PreparationPages(int rate)
+    {
+        const int maxPages = 5; // File head plus up to two distinct entry windows.
+        const int size = ScorePages.Size;
+        var indices = new SortedSet<long> { 0 };
+        foreach (var (entryMs, clip) in Entries)
+        {
+            if (indices.Count >= maxPages) break;
+            if (clip.EntryWindow(entryMs, rate) is not { } window) continue;
+            long first = window.Source / size;
+            indices.Add(first);
+            long toNext = size - window.Source % size;
+            if (indices.Count < maxPages && toNext < size && toNext < window.Count && window.Source + toNext < window.Period)
+                indices.Add(first + 1);
+        }
+        return indices.ToArray();
+    }
+
+    internal Pcm16SoundBuffer? Prepared(long page, int rate)
+    {
+        foreach (var (index, buffer) in Primed)
+            if (index == page && buffer.TryGetTarget(out var pcm) && pcm.Format.SampleRate == rate) return pcm;
+        return null;
+    }
 }
 
 // One producer per output. The device lock serializes changes to the desired
@@ -112,9 +140,7 @@ internal sealed class ScorePages(AudioEventCatalog catalog, AudioFormat format, 
                 if (!current.TryGetValue(key, out page))
                 {
                     page = new(input, key.Index * Size);
-                    if (key.Index == 0 && input.Source?.Primed is { } cached &&
-                        cached.TryGetTarget(out var pcm) && pcm.Format.SampleRate == format.SampleRate)
-                        page.Pcm = pcm;
+                    page.Pcm = input.Source?.Prepared(key.Index, format.SampleRate);
                 }
                 page.Due = due;
                 wanted.Add(key, page);

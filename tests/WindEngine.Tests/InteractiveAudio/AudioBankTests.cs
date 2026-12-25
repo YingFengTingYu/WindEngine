@@ -449,6 +449,60 @@ internal static class AudioBankTests
         Check(player.Statistics.MusicPrograms == 0, "Stopped music program still registered.");
     }
 
+    internal static void PreparedSwitchAtExit()
+    {
+        var bank = Compile("""
+        {"loading":{"Lead":"onDemand","Next":"onDemand"},
+         "events":{"Play":{"play":{"type":"musicSwitch","group":"Scene","state":true,
+          "default":"A","sync":"exit","cases":{
+            "A":{"type":"musicSegment","durationMs":100,"tracks":[{"media":"Lead"}]},
+            "B":{"type":"musicSegment","durationMs":100,"tracks":[{"media":"Lead"}]},
+            "C":{"type":"musicSegment","durationMs":1000,"entryMs":500,
+                 "tracks":[{"media":"Next"},{"media":"Next","startMs":500}]}
+          }}}}}
+        """);
+        var next = AudioTests.Wave(44100);
+        for (int i = 22050; i < 44100; i++)
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(next.AsSpan(44 + 2 * i), (short)(i - 22050));
+        var files = new TestCatalog("score", [
+            new("Lead", "audio", "wind.binary", 1, AudioTests.Wave(4410)),
+            new("Next", "audio", "wind.binary", 1, next), bank
+        ], compress: false);
+        using var resources = new ResourceManager();
+        resources.Register(new WindEngine.Resources.Loaders.BinaryResourceLoader());
+        resources.Register(new AudioBankLoader());
+        var storage = new WindEngine.Assets.Storage.LooseAssetStorage(files.OpenRead) { WorkerSafe = false };
+        resources.Mount(new WindEngine.Assets.AssetPackage("score", "score.catalog", storage));
+        var device = new TestAudioDevice();
+        using var audio = new AudioService(device);
+        using var player = audio.LoadBank(resources.Get<AudioBank>(new("score", "Bank")));
+        using var loop = new WindEngine.App.AppLoop();
+        using var ambient = loop.Enter();
+        var preparation = Task.WhenAll(player.PrepareMediaAsync("Lead"), player.PrepareMediaAsync("Next"));
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (!preparation.IsCompleted && timeout.Elapsed < TimeSpan.FromSeconds(5)) { loop.Pump(); Thread.Yield(); }
+        Check(preparation.IsCompleted, "Music preparation stalled.");
+        preparation.GetAwaiter().GetResult();
+        using var playback = player.Post("Play");
+        float[] Mix(int count)
+        {
+            var output = new float[count * 2];
+            foreach (var source in device.Sources) if (source.IsActive) source.MixInto(output, count);
+            return output;
+        }
+        // Retarget the pending switch one sample before exit, with no owner
+        // update available. The two incoming layers start on different pages.
+        Check(Mix(1)[0] == .5f, "Missing prepared lead.");
+        player.SetState("Scene", "B");
+        Mix(4408);
+        player.SetState("Scene", "C");
+        var pcm = Mix(4097);
+        Check(pcm[0] == .5f && player.StreamUnderruns == 0, "Late switch starved at the entry cue.");
+        for (int i = 0; i < 4096; i++)
+            Check(pcm[2 * (i + 1)] * 32768 == 16384 + i, "A prepared layer lost alignment across an entry page.");
+        Check(player.CaptureDiagnostics().CachedPcmBytes <= 4 * ScoreDecoder.PageFrames * 4, "Excessive score preparation.");
+    }
+
     internal static void WorkerScore()
     {
         var bank = Compile("""

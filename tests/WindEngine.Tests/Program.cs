@@ -41,6 +41,7 @@ void RunInteractiveChecks()
     Run("Interactive async load, cancellation and owner shutdown", AudioBankTests.AsyncLoad);
     Run("Interactive sample clock and deferred music notifications", AudioBankTests.MusicClock);
     Run("Bounded score streaming, PCM continuity and cancellation", MusicStreamingChecks.Run);
+    Run("Retarget a prepared score one sample before exit", AudioBankTests.PreparedSwitchAtExit);
     Run("Deferred worker score lifetime and non-blocking disposal", AudioBankTests.WorkerScore);
     Run("Named scores, layer automation, duck ramps and solo buses", AudioBankTests.NamedMusic);
     Run("Interactive bank independent tracker playheads", AudioBankTests.Tracker);

@@ -7,7 +7,7 @@ namespace WindEngine.Audio.Interactive;
 // immutable buffers alive independently of the LRU, even after an eviction.
 internal sealed class AudioPcmCache
 {
-    private readonly record struct Key(ResourceEntry Entry, int Rate);
+    private readonly record struct Key(ResourceEntry Entry, int Rate, long Page);
     private sealed record Item(Key Key, Pcm16SoundBuffer Buffer)
     {
         internal readonly HashSet<AudioBank> Users = [];
@@ -29,9 +29,9 @@ internal sealed class AudioPcmCache
         }
     }
 
-    internal Pcm16SoundBuffer? Find(AudioBank user, ResourceEntry entry, int rate)
+    internal Pcm16SoundBuffer? Find(AudioBank user, ResourceEntry entry, int rate, long page = 0)
     {
-        if (!entries.TryGetValue(new(entry, rate), out var node)) return null;
+        if (!entries.TryGetValue(new(entry, rate, page), out var node)) return null;
         node.Value.Users.Add(user);
         order.Remove(node);
         order.AddFirst(node);
@@ -39,9 +39,9 @@ internal sealed class AudioPcmCache
         return node.Value.Buffer;
     }
 
-    internal Pcm16SoundBuffer Add(AudioBank user, ResourceEntry entry, int rate, Pcm16SoundBuffer buffer)
+    internal Pcm16SoundBuffer Add(AudioBank user, ResourceEntry entry, int rate, Pcm16SoundBuffer buffer, long page = 0)
     {
-        var item = new Item(new(entry, rate), buffer);
+        var item = new Item(new(entry, rate, page), buffer);
         if (item.Size > budget) return buffer;
         if (entries.TryGetValue(item.Key, out var present))
         {

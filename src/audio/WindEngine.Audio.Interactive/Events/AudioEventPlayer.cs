@@ -226,6 +226,8 @@ public sealed partial class AudioEventPlayer : IDisposable
             }
         }
         clock = end;
+        if (catalog.Bank?.HasOwnerScores == true)
+            foreach (var scope in AllObjects()) scope.Music?.PumpOwner();
         AdvanceTrack();
         AdvancePlaybackPauses();
         AdvancePlaybackFades();

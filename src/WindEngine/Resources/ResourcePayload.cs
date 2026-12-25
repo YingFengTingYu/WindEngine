@@ -39,6 +39,11 @@ public sealed class ResourcePayload : IDisposable
 
     internal Memory<byte> WritableStorage => storage;
 
+    // A retained, dedicated array can outlive its lease. Borrowed buffers and
+    // native storage must be detached before handing bytes to a background reader.
+    internal ReadOnlyMemory<byte> Snapshot() =>
+        release == null && returnBuffer == null ? Bytes : Bytes.ToArray();
+
     /// <summary>Opens an independent cursor. Transient loaders must finish reading before returning.</summary>
     public Stream OpenRead()
     {

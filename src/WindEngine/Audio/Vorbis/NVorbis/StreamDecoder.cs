@@ -674,8 +674,9 @@ namespace NVorbis
             _currentPosition = samplePosition;
         }
 
-        private int GetPacketGranules(IPacket curPacket)
+        private int GetPacketGranules(IPacket curPacket, out int overlap)
         {
+            overlap = 0;
             // if it's a resync, there's not any audio data to return
             if (curPacket.IsResync)
             {
@@ -697,7 +698,7 @@ namespace NVorbis
                 return 0;
             }
 
-            return _modes[modeIdx].GetPacketSampleCount(curPacket);
+            return _modes[modeIdx].GetPacketSampleCount(curPacket, out overlap);
         }
 
         #endregion

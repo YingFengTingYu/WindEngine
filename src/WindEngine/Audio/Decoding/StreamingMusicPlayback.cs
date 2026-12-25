@@ -43,6 +43,18 @@ internal abstract class StreamingMusicPlayback(Func<double> volume, int outputRa
         return Seek(seconds >= GetDurationSeconds() ? totalFrames : (long)(Math.Max(0, seconds) * sampleRate));
     }
 
+    // Interactive clips are addressed in mix frames. Keep the fractional source
+    // position on a jump, including a jump into a resampled loop.
+    internal bool SeekOutputFrame(long frame)
+    {
+        long source = checked(frame / OutputSampleRate * sampleRate);
+        long remainder = frame % OutputSampleRate * sampleRate;
+        source += remainder / OutputSampleRate;
+        if (source >= totalFrames || !Seek(source)) return false;
+        phase = remainder % OutputSampleRate;
+        return true;
+    }
+
     protected override void SeekForPlay(int order)
     {
         BclCompat.ThrowIfDisposed(disposed, this);

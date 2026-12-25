@@ -231,6 +231,7 @@ internal static class MusicTriggerScopeChecks
 
         internal float[] Read(int frames)
         {
+            foreach (var music in musicSources.OfType<MusicPlayback>()) MusicStreamingChecks.Wait(music);
             var pcm = new float[frames * 2];
             foreach (var source in musicSources)
                 if (source.IsActive) source.MixInto(pcm, frames);

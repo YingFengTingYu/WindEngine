@@ -15,7 +15,8 @@ public sealed partial class AudioEventPlayer
     private CancellationTokenSource? lifetime;
     private bool draining;
     private long pastUnderruns;
-    public long StreamUnderruns => pastUnderruns + (stream?.Underruns ?? 0);
+    public long StreamUnderruns => pastUnderruns + (stream?.Underruns ?? 0) + AllObjects().Sum(o => o.Music?.Underruns ?? 0);
+    internal bool ScoresBuffered => AllObjects().All(o => o.Music?.Buffered != false);
 
     public Task PrepareMediaAsync(string media, ResourceLoadPriority priority = ResourceLoadPriority.Normal,
         CancellationToken cancellation = default)
@@ -243,7 +244,7 @@ public sealed partial class AudioEventPlayer
         var previous = track;
         var lease = trackLease;
         trackLease = null;
-        pastUnderruns = StreamUnderruns;
+        pastUnderruns += stream?.Underruns ?? 0;
         stream = null;
         track = null;
         trackName = null;

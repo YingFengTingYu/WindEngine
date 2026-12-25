@@ -18,12 +18,14 @@ internal sealed class VorbisMusicPlayback : StreamingMusicPlayback
     public VorbisMusicPlayback(ReadOnlyMemory<byte> data, Func<double> volume, int outputRate)
         : this(new ReadOnlyMemoryStream(data), volume, outputRate) { }
 
-    internal VorbisMusicPlayback(Stream stream, Func<double> volume, int outputRate) : base(volume, outputRate)
+    internal VorbisMusicPlayback(Stream stream, Func<double> volume, int outputRate, bool score = false) : base(volume, outputRate)
     {
         try
         {
-            reader = new VorbisReader(stream, true) { ClipSamples = false };
-            Initialize(reader.Channels, reader.SampleRate, reader.TotalSamples);
+            // Match OggPcmDecoder's clipping for PCM16 scores. Their authored
+            // timeline does not require TotalSamples, which walks every Ogg page.
+            reader = new VorbisReader(stream, true) { ClipSamples = score };
+            Initialize(reader.Channels, reader.SampleRate, score ? long.MaxValue : reader.TotalSamples);
         }
         catch
         {
@@ -45,6 +47,11 @@ internal sealed class VorbisMusicPlayback : StreamingMusicPlayback
             {
                 reader.SamplePosition = anchor;
                 return anchor;
+            }
+            catch (ArgumentOutOfRangeException) when (anchor > 0 && anchor >= reader.TotalSamples)
+            {
+                reader.SamplePosition = reader.TotalSamples;
+                return reader.TotalSamples;
             }
             catch (InvalidDataException) when (anchor > 0)
             {

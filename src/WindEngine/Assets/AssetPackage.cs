@@ -16,6 +16,8 @@ public sealed class AssetPackage : IResourcePackage
     private readonly Dictionary<string, Dictionary<string, AssetBlob>> indexes = new(StringComparer.Ordinal);
     private readonly Dictionary<string,long> lengths = new(StringComparer.Ordinal);
     private readonly AssetDecodeBuffers buffers = new();
+    private readonly object streamGate = new();
+    private int openingStreams;
     private readonly ILookup<string, ResourceDescriptor> groups;
     IEnumerable<ResourceDescriptor> IResourcePackage.Group(string name) => groups[name];
     public bool WorkerSafe => storage.WorkerSafe;
@@ -77,6 +79,35 @@ public sealed class AssetPackage : IResourcePackage
         return Read(blob, usage == ResourcePayloadUsage.Transient);
     }
 
+    // Describe on the owner thread (older catalogs may need the bundle index).
+    // The storage cursor pins its own version after OpenRead. Unmount must only
+    // drain outstanding opens, never the lifetime of a playing stream.
+    internal Func<Stream> PrepareStream(ResourceDescriptor descriptor)
+    {
+        if (!WorkerSafe) throw new InvalidOperationException("Storage requires the application thread.");
+        var blob = Describe(descriptor, out _);
+        return () =>
+        {
+            lock (streamGate)
+            {
+                BclCompat.ThrowIfDisposed(disposed, this);
+                openingStreams++;
+            }
+            try
+            {
+                if (!blob.Zstd) return new AssetReadStream(OpenBlob(blob), blob.Offset, blob.Length);
+                // Non-borrowed storage is a dedicated managed array.
+                using var payload = Read(blob, borrow: false);
+                return new IO.ReadOnlyMemoryStream(payload.Bytes);
+            }
+            finally
+            {
+                lock (streamGate)
+                    if (--openingStreams == 0) Monitor.PulseAll(streamGate);
+            }
+        };
+    }
+
     internal ResourcePayload Read(AssetBlob blob, bool borrow, int capacity = 0, bool resident = false)
     {
         ResourcePayload payload = null;
@@ -131,8 +162,12 @@ public sealed class AssetPackage : IResourcePackage
 
     public void Dispose()
     {
+        lock (streamGate)
+        {
+            disposed = true;
+            while (openingStreams != 0) Monitor.Wait(streamGate);
+        }
         buffers.Dispose();
         indexes.Clear();
-        disposed = true;
     }
 }

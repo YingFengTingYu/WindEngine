@@ -40,6 +40,8 @@ void RunInteractiveChecks()
     Run("Interactive bank compilation, dependencies and validation", AudioBankTests.Validation);
     Run("Interactive async load, cancellation and owner shutdown", AudioBankTests.AsyncLoad);
     Run("Interactive sample clock and deferred music notifications", AudioBankTests.MusicClock);
+    Run("Bounded score streaming, PCM continuity and cancellation", MusicStreamingChecks.Run);
+    Run("Deferred worker score lifetime and non-blocking disposal", AudioBankTests.WorkerScore);
     Run("Named scores, layer automation, duck ramps and solo buses", AudioBankTests.NamedMusic);
     Run("Interactive bank independent tracker playheads", AudioBankTests.Tracker);
     Run("Deferred media, PCM eviction, bank draining and buffered streaming", AudioBankTests.Deferred);

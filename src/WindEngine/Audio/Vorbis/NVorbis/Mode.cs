@@ -171,9 +171,10 @@ namespace NVorbis
             return false;
         }
 
-        public int GetPacketSampleCount(IPacket packet)
+        public int GetPacketSampleCount(IPacket packet, out int overlap)
         {
             GetPacketInfo(packet, out _, out var packetStartIndex, out var packetValidLength, out _);
+            overlap = Math.Max(0, packetValidLength - _blockSize / 2);
             return packetValidLength - packetStartIndex;
         }
     }

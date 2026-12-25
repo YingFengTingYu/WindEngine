@@ -9,11 +9,13 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
 {
     private readonly AudioEventCatalog catalog;
     private readonly IAudioDevice device;
-    private readonly Func<string, Stream> open;
-    private readonly string directory;
+    private readonly ScorePages pages;
     private readonly MusicProgramPlayback.PlaybackHistory history;
     private readonly ConcurrentQueue<EntryNotification>? entryNotifications;
     private List<MusicProgramPlayback> programs = [];
+    private List<MusicProgramPlayback>? outgoing;
+    private bool priming;
+    private long underruns;
     private List<MusicProgramPlayback>? startingPrograms;
     private int startBatchDepth;
     private int entryGeneration;
@@ -29,14 +31,18 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
             throw new NotSupportedException("Interactive music requires a stereo WindEngine mix.");
         this.catalog = catalog;
         this.device = device;
-        this.open = open;
-        this.directory = directory;
+        pages = new(catalog, device.MixFormat, open, directory);
         this.entryNotifications = entryNotifications;
         history = new(seed);
         device.RegisterSource(this, AudioBus.Music);
     }
 
-    public bool IsActive => active && !paused;
+    public bool IsActive => active && !paused && (!priming || outgoing != null || pages.Primed);
+    internal int BufferBytes => pages.AllocatedBytes;
+    internal long Underruns => Interlocked.Read(ref underruns);
+    internal bool Buffered => pages.Ready;
+    internal Exception? DecodeError => pages.Failure;
+    internal void PumpOwner() => pages.PumpOwner();
     public AudioVolumeSnapshot EventVolumes { set => eventVolumes = value; }
     private List<MusicProgramPlayback> EventPrograms => startingPrograms ?? programs;
     private volatile int programCount;
@@ -80,14 +86,8 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
     public bool Start(uint root, uint[] route, double decibels, IReadOnlyDictionary<uint, uint> switches,
         IReadOnlyDictionary<uint, uint> states, AudioEventAction? action = null, Action? entryCallback = null)
     {
-        IReadOnlyDictionary<string, Pcm16SoundBuffer>? previousBuffers = null;
-        device.WithAudioLock(AudioBus.Music, () =>
-        {
-            var previous = EventPrograms.FindLast(voice => voice.Root == root) ?? EventPrograms.LastOrDefault();
-            previousBuffers = previous?.Buffers;
-        });
-        var next = new MusicProgramPlayback(catalog, device, open, directory, history);
-        if (!next.PrepareStart(root, route, decibels, switches, states, previousBuffers)) return false;
+        var next = new MusicProgramPlayback(catalog, device.MixFormat.SampleRate, pages, history);
+        if (!next.PrepareStart(root, route, decibels, switches, states)) return false;
 
         device.WithAudioLock(AudioBus.Music, () =>
         {
@@ -100,10 +100,7 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
             }
             else
             {
-                InvalidateEntries();
-                programs.Clear();
-                programs.Add(next);
-                UpdateActivity();
+                Replace([next]);
             }
         });
         if (startBatchDepth == 0) device.DiscardBufferedAudio(AudioBus.Music);
@@ -113,10 +110,13 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
     public void Refresh(IReadOnlyDictionary<uint, uint> switches, IReadOnlyDictionary<uint, uint> states,
         ReadOnlySpan<uint> groups, bool state)
     {
-        MusicProgramPlayback[] voices = [];
-        device.WithAudioLock(AudioBus.Music, () => voices = EventPrograms.ToArray());
-        foreach (var voice in voices) voice.Refresh(switches, states, groups, state);
-        device.WithAudioLock(AudioBus.Music, UpdateActivity);
+        var changed = groups.ToArray();
+        device.WithAudioLock(AudioBus.Music, () =>
+        {
+            // Publish the new cue and its page requests together.
+            foreach (var voice in EventPrograms) voice.Refresh(switches, states, changed, state);
+            UpdateActivity();
+        });
     }
 
     public bool Trigger(uint trigger)
@@ -125,6 +125,7 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
         device.WithAudioLock(AudioBus.Music, () =>
         {
             foreach (var voice in EventPrograms) accepted |= voice.TryStartStinger(trigger);
+            if (accepted) Schedule();
         });
         return accepted;
     }
@@ -139,9 +140,11 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
             stopped = programs.Count > 0 || startingPrograms is { Count: > 0 };
             InvalidateEntries();
             programs.Clear();
+            outgoing = null;
             startingPrograms?.Clear();
             programCount = 0;
             active = false;
+            Schedule();
         });
         if (stopped) device.DiscardBufferedAudio(AudioBus.Music);
         return stopped;
@@ -155,6 +158,7 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
             foreach (var voice in EventPrograms)
                 if (action.Only == null || action.Only == voice.Playback) affected |= voice.ApplyPlaybackStop(action, paused);
             startingPrograms?.RemoveAll(static voice => !voice.HasContext);
+            if (affected) outgoing = null;
             UpdateActivity();
         });
         if (affected && startingPrograms is null) device.DiscardBufferedAudio(AudioBus.Music);
@@ -190,11 +194,69 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
 
     public void MixInto(float[] destination, int frameCount)
     {
-        if (paused) return;
+        if (!IsActive) return;
+        if (pages.Failure != null)
+        {
+            foreach (var voice in programs) voice.Playback?.Notify(AudioNotificationKind.PreparationFailed);
+            programs.Clear();
+            outgoing = null;
+            UpdateActivity();
+            return;
+        }
         float gain = volume;
         var volumes = eventVolumes;
-        foreach (var voice in programs) voice.MixInto(destination, frameCount, gain * (voice.Playback?.Volume ?? 1), volumes);
+        if (priming && pages.Primed)
+        {
+            priming = false;
+            outgoing = null;
+        }
+        var voices = outgoing ?? programs;
+        int offset = 0;
+        while (offset < frameCount)
+        {
+            // All roots in an event commit the same slice. No partial layers,
+            // notification delivery or skipped score time on a cold page.
+            int frames = Math.Min(ScorePages.Size / 2, frameCount - offset);
+            foreach (var voice in voices) frames = voice.Available(frames);
+            if (frames == 0)
+            {
+                Interlocked.Increment(ref underruns);
+                break;
+            }
+            foreach (var voice in voices)
+                voice.MixInto(destination, offset, frames, gain * (voice.Playback?.Volume ?? 1), volumes);
+            offset += frames;
+            if (offset < frameCount) Schedule();
+        }
         UpdateActivity();
+    }
+
+    private void Replace(List<MusicProgramPlayback> ready)
+    {
+        InvalidateEntries();
+        if (!priming && active) outgoing = programs;
+        programs = ready;
+        priming = true;
+        UpdateActivity();
+    }
+
+    private void Schedule()
+    {
+        // Dense arrangements trade lookahead for layer count. Shrink all
+        // roots together so a quiet layer can never lose its place.
+        int window = device.MixFormat.SampleRate * 2;
+        while (true)
+        {
+            foreach (var voice in programs) voice.Schedule(window);
+            if (outgoing != null)
+                foreach (var voice in outgoing) voice.Schedule(window);
+            if (!pages.OverBudget || window <= 1) break;
+            pages.ResetRequests();
+            window /= 2;
+        }
+        if (!pages.OverBudget)
+            foreach (var voice in programs) voice.WarmStingers();
+        pages.Commit();
     }
 
     private void UpdateActivity()
@@ -203,6 +265,8 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
             if (!programs[i].HasContext) programs.RemoveAt(i);
         programCount = programs.Count;
         active = programs.Exists(static voice => voice.IsActive);
+        if (!active) outgoing = null;
+        Schedule();
     }
 
     private void EndStartBatch()
@@ -210,10 +274,8 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
         if (--startBatchDepth != 0 || startingPrograms is not { } ready) return;
         device.WithAudioLock(AudioBus.Music, () =>
         {
-            InvalidateEntries();
-            programs = ready;
             startingPrograms = null;
-            UpdateActivity();
+            Replace(ready);
         });
         device.DiscardBufferedAudio(AudioBus.Music);
     }
@@ -250,9 +312,7 @@ internal sealed class MusicPlayback : IPcmSource, IDisposable
 internal sealed partial class MusicProgramPlayback
 {
     private readonly AudioEventCatalog catalog;
-    private readonly IAudioDevice device;
-    private readonly Func<string, Stream> open;
-    private readonly string directory;
+    private readonly ScorePages pages;
     private readonly int sampleRate;
     private readonly PlaybackHistory history;
     private readonly Dictionary<(uint Branch, uint Segment), long> lastExitTimes = [];
@@ -271,15 +331,12 @@ internal sealed partial class MusicProgramPlayback
     private AudioPlaybackRamp? eventPauseRamp;
     private AudioPlaybackRamp? eventStartRamp;
 
-    internal MusicProgramPlayback(AudioEventCatalog catalog, IAudioDevice device, Func<string, Stream> open,
-        string directory, PlaybackHistory history)
+    internal MusicProgramPlayback(AudioEventCatalog catalog, int sampleRate, ScorePages pages, PlaybackHistory history)
     {
         this.catalog = catalog;
-        this.device = device;
-        this.open = open;
-        this.directory = directory;
+        this.sampleRate = sampleRate;
+        this.pages = pages;
         this.history = history;
-        sampleRate = device.MixFormat.SampleRate;
     }
 
     private bool EventPaused => eventPauseDepth > 0 && eventPauseGain == 0;
@@ -296,15 +353,13 @@ internal sealed partial class MusicProgramPlayback
         }
     }
     internal PlayingEvent? Playback { get; private set; }
-    internal uint? Root => program?.Root;
-    internal IReadOnlyDictionary<string, Pcm16SoundBuffer>? Buffers => (requestedSwitch?.Program ?? program)?.Buffers;
 
     internal bool PrepareStart(uint root, uint[] route, double decibels, IReadOnlyDictionary<uint, uint> switches,
-        IReadOnlyDictionary<uint, uint> states, IReadOnlyDictionary<string, Pcm16SoundBuffer>? previousBuffers)
+        IReadOnlyDictionary<uint, uint> states)
     {
         var selected = Select(root, switches, states);
         if (selected is null) return false;
-        program = Prepare(root, route, selected, decibels, previousBuffers);
+        program = Prepare(root, route, selected, decibels);
         return true;
     }
 
@@ -321,45 +376,24 @@ internal sealed partial class MusicProgramPlayback
     internal void Refresh(IReadOnlyDictionary<uint, uint> switches, IReadOnlyDictionary<uint, uint> states,
         ReadOnlySpan<uint> groups, bool state)
     {
-        while (true)
+        var requested = requestedSwitch?.Program;
+        if (program is not { } old || (!ReadsGroups(old, groups, state) &&
+            (requested is null || !ReadsGroups(requested, groups, state)))) return;
+        var selected = Select(old.Root, switches, states);
+        if (selected is null || (requested ?? old).Lineage.SequenceEqual(selected)) return;
+        if (old.Lineage.SequenceEqual(selected))
         {
-            Program? old = null;
-            Program? requested = null;
-            device.WithAudioLock(AudioBus.Music, () =>
-            {
-                old = program;
-                requested = requestedSwitch?.Program;
-            });
-            if (old is null || (!ReadsGroups(old, groups, state) && (requested is null || !ReadsGroups(requested, groups, state))))
-                return;
+            RestoreNaturalTransition();
+            return;
+        }
 
-            var selected = Select(old.Root, switches, states);
-            if (selected is null || (requested ?? old).Lineage.SequenceEqual(selected)) return;
-            bool returning = old.Lineage.SequenceEqual(selected);
-            var plan = returning ? old : Prepare(old.Root, old.Route, selected, old.BaseDb, (requested ?? old).Buffers);
-            bool retry = false;
-            device.WithAudioLock(AudioBus.Music, () =>
-            {
-                if (!ReferenceEquals(program, old))
-                {
-                    // The mixer can commit an earlier switch while this branch's PCM is loaded.
-                    retry = program is not null && ReferenceEquals(program.Route, old.Route);
-                    return;
-                }
-                if (returning)
-                {
-                    RestoreNaturalTransition();
-                    return;
-                }
-                var next = NextCue(plan);
-                if (current is null) BeginFromSilence(plan, next);
-                else
-                {
-                    requestedSwitch = new SwitchRequest(plan, next);
-                    if (!TryQueueSwitch() && !playingBridge && !ReferenceEquals(pending, natural)) RestoreNaturalTransition(false);
-                }
-            });
-            if (!retry) return;
+        var plan = Prepare(old.Root, old.Route, selected, old.BaseDb);
+        var next = NextCue(plan);
+        if (current is null) BeginFromSilence(plan, next);
+        else
+        {
+            requestedSwitch = new SwitchRequest(plan, next);
+            if (!TryQueueSwitch() && !playingBridge && !ReferenceEquals(pending, natural)) RestoreNaturalTransition(false);
         }
     }
 
@@ -476,7 +510,65 @@ internal sealed partial class MusicProgramPlayback
         }
     }
 
-    internal void MixInto(float[] destination, int frameCount, float level, AudioVolumeSnapshot volumes)
+    internal void Schedule(int window)
+    {
+        if (!active) return;
+        long horizon = Math.Min(clock + window, current?.LookAhead(clock, sampleRate) ?? clock + sampleRate);
+        current?.Schedule(clock, clock, horizon, pending?.PostExit == true);
+        ScheduleChange(pending);
+        ScheduleChange(pending?.Following);
+        foreach (var tail in tails) tail.Schedule(clock, clock, horizon);
+        foreach (var stinger in stingers)
+            if (HasStingerSource(stinger)) stinger.Phrase.Schedule(clock, clock, horizon);
+
+        void ScheduleChange(Change? change)
+        {
+            if (change?.Cue is not { } cue) return;
+            long start = change.PreEntry ? cue.AbsoluteAt(0) : cue.Anchor;
+            cue.Schedule(clock, Math.Max(clock, start), horizon, change.Following?.PostExit == true);
+        }
+    }
+
+    internal int Available(int frames)
+    {
+        if (!IsActive || frames == 0) return frames;
+        if (pending is { } change && clock >= change.At)
+        {
+            if (change.Cue?.Available(clock, 1) == 0)
+            {
+                // A cold immediate switch must not cut the playing bed. Move
+                // to the next valid sync and recompute Same Time from that point.
+                if (requestedSwitch is not { } request || playingBridge || current is not { } source ||
+                    program is not { } owner || clock >= source.EndAt) return 0;
+                var rule = FindRule(owner, source, request.Program, request.Cue);
+                long earliest = Math.Min(clock + frames, source.EndAt);
+                var sync = FindSync(owner, source, rule.Sync, rule.Cue, earliest);
+                if (sync == null) return 0;
+                QueueChange(request.Program, request.Cue, rule, sync.Value);
+            }
+            else ApplyChange(change);
+        }
+        if (pending is { } next)
+        {
+            frames = (int)Math.Min(frames, next.At - clock);
+            if (next.PreEntry && next.Cue != null) frames = next.Cue.AvailablePreEntry(clock, frames);
+            if (next.Following is { PreEntry: true, Cue: { } end }) frames = end.AvailablePreEntry(clock, frames);
+        }
+        if (current != null) frames = current.Available(clock, frames);
+        foreach (var tail in tails) frames = tail.Available(clock, frames);
+        foreach (var stinger in stingers)
+        {
+            if (!HasStingerSource(stinger) || frames == 0) continue;
+            int ready = stinger.Phrase.Available(clock, frames);
+            // An immediate trigger may race its first read. Start the entire
+            // phrase together on the next slice, keeping the score audible.
+            stinger.Waiting = ready == 0 && stinger.Immediate && clock == stinger.Phrase.Anchor;
+            if (!stinger.Waiting) frames = ready;
+        }
+        return frames;
+    }
+
+    internal void MixInto(float[] destination, int offset, int frameCount, float level, AudioVolumeSnapshot volumes)
     {
         if (!IsActive) return;
         for (int frame = 0; frame < frameCount && active; frame++, clock++)
@@ -494,9 +586,6 @@ internal sealed partial class MusicProgramPlayback
             float gain = level * eventPauseGain;
             if (eventStartRamp is { } fade && fade.IsComplete(clock)) eventStartRamp = null;
             float startGain = StartGainAt(clock);
-            if (pending is { } change && clock >= change.At)
-                ApplyChange(change);
-
             if (current is { } cue && clock >= cue.EndAt)
             {
                 if (pending is null)
@@ -514,7 +603,7 @@ internal sealed partial class MusicProgramPlayback
                 }
             }
 
-            int sample = frame * 2;
+            int sample = (offset + frame) * 2;
             if (Playback?.Publish != null) current?.Report(Playback, clock);
             current?.Mix(destination, sample, clock, sampleRate, gain, startGain, volumes);
             if (pending is { PreEntry: true, Cue: { } next })
@@ -574,7 +663,7 @@ internal sealed partial class MusicProgramPlayback
     {
         if (current is not { } old) return;
         long at = sync.At;
-        var bridge = nextProgram.Transitions.GetValueOrDefault(rule.Segment);
+        var bridge = rule.Segment != 0 ? DescribeSegment(rule.Segment) : null;
         // A transition segment replaces Same Time with Entry Cue.
         var entryMode = bridge is not null && rule.Entry == MusicEntryMode.SameTime ? MusicEntryMode.EntryCue : rule.Entry;
         long destinationEntry = destination is null ? 0
@@ -598,6 +687,11 @@ internal sealed partial class MusicProgramPlayback
         }
 
         incoming?.Start(at, destinationEntry, fadeIn);
+        if (!ReferenceEquals(program, nextProgram))
+        {
+            incoming?.JoinPreEntry(clock);
+            following?.Cue?.JoinPreEntry(clock);
+        }
         old.FadeOut = FadeOut(at, rule.FadeOutMs, rule.FadeOutOffsetMs, rule.FadeOutCurve);
         pending = new Change(at, nextProgram, incoming, preEntry, rule.PlayPostExit, old.FadeOut, following);
     }
@@ -812,90 +906,33 @@ internal sealed partial class MusicProgramPlayback
         }
     }
 
-    private Program Prepare(uint root, uint[] route, uint[] path, double decibels,
-        IReadOnlyDictionary<string, Pcm16SoundBuffer>? previousBuffers)
+    private Program Prepare(uint root, uint[] route, uint[] path, double decibels)
     {
-        AudioNode target = catalog.Nodes[path[^1]];
-        IEnumerable<uint> main = target.Playlist?.Segments() ?? (target.Kind == "musicSegment" ? [path[^1]] : []);
-        IEnumerable<uint> bridges = path.SelectMany(id => catalog.Nodes[id].Rules).Select(rule => rule.Segment).Where(id => id != 0);
-        Dictionary<uint, Segment> segments = [];
-        Dictionary<uint, Segment> transitions = [];
-        Dictionary<uint, Segment> stingerSegments = [];
-        Dictionary<string, Pcm16SoundBuffer> nextBuffers = new(StringComparer.Ordinal);
-        Dictionary<uint, Track> tracks = [];
-        foreach (uint id in main.Distinct()) segments.Add(id, DecodeSegment(id));
-        foreach (uint id in bridges.Distinct()) transitions.Add(id, DecodeSegment(id));
-        foreach (uint id in path.Concat(segments.Keys).Concat(transitions.Keys).SelectMany(id => catalog.Nodes[id].Stingers)
-            .Select(stinger => stinger.Segment).Where(id => id != 0).Distinct())
-        {
-            stingerSegments.Add(id, segments.GetValueOrDefault(id) ?? transitions.GetValueOrDefault(id) ?? DecodeSegment(id));
-        }
         double gain = decibels + path.Where(id => catalog.Nodes[id].Kind != "musicSegment").Sum(id => catalog.Nodes[id].VolumeDb);
-        return new Program(root, route, path, decibels, gain, target.Playlist, segments, transitions, stingerSegments, nextBuffers);
+        return new Program(root, route, path, decibels, gain, catalog.Nodes[path[^1]].Playlist);
+    }
 
-        Segment DecodeSegment(uint id)
-        {
-            AudioNode segment = catalog.Nodes[id];
-            if (segment.Kind != "musicSegment")
-                throw new InvalidDataException($"Music playlist references non-segment {id}.");
-            long entry = Frames(segment.EntryMs);
-            long exit = Frames(segment.ExitMs);
-            return new Segment(id, entry, Math.Max(entry + 1, exit), Math.Max(entry + 1, Frames(segment.DurationMs)),
-                segment.VolumeDb, segment.Children.Select(DecodeTrack).ToArray(),
-                segment.Markers.Select(marker => new Marker(marker.Id, Frames(marker.PositionMs), marker.Name))
-                    .OrderBy(marker => marker.Frame).ToArray());
-        }
-
-        Track DecodeTrack(uint id)
-        {
-            if (tracks.TryGetValue(id, out var track)) return track;
-            AudioNode model = catalog.Nodes[id];
-            var subtracks = new Clip[model.Subtracks][];
-            for (int i = 0; i < subtracks.Length; i++)
-            {
-                subtracks[i] = model.Clips.Where(clip => clip.Subtrack == i).Select(clip =>
-                {
-                    if (!nextBuffers.TryGetValue(clip.Media, out var pcm))
-                    {
-                        if ((previousBuffers is null || !previousBuffers.TryGetValue(clip.Media, out pcm)) &&
-                            (pcm = catalog.Bank?.ReadDeferred(clip.Media, device.MixFormat)) == null)
-                        {
-                            if (!catalog.Encoded.TryGetValue(clip.Media, out var encoded))
-                            {
-                                using var stream = open(directory + catalog.Media[clip.Media]);
-                                using var bytes = new MemoryStream();
-                                stream.CopyTo(bytes);
-                                encoded = bytes.GetBuffer().AsMemory(0, (int)bytes.Length);
-                            }
-                            pcm = PreparedAudioDecoder.Decode(encoded, device.MixFormat)
-                                ?? throw new InvalidDataException($"Unable to decode prepared music clip '{clip.Media}'.");
-                        }
-                        nextBuffers.Add(clip.Media, pcm);
-                    }
-
-                    long origin = Frames(clip.PlayAtMs);
-                    return new Clip(origin, Frames(clip.PlayAtMs + clip.BeginTrimMs),
-                        Frames(clip.PlayAtMs + clip.SourceDurationMs + clip.EndTrimMs),
-                        Math.Max(1, Frames(clip.SourceDurationMs)), pcm, clip.Automation, clip.LowPassAutomation);
-                }).ToArray();
-            }
-            track = new Track(id, model.Mode, model.VolumeDb, subtracks);
-            tracks.Add(id, track);
-            return track;
-        }
+    private Segment DescribeSegment(uint id)
+    {
+        AudioNode node = catalog.Nodes[id];
+        if (node.Kind != "musicSegment") throw new InvalidDataException($"Music playlist references non-segment {id}.");
+        long entry = Frames(node.EntryMs);
+        return new Segment(id, entry, Math.Max(entry + 1, Frames(node.ExitMs)), Math.Max(entry + 1, Frames(node.DurationMs)),
+            node.Markers.Select(marker => new Marker(marker.Id, Frames(marker.PositionMs), marker.Name))
+                .OrderBy(marker => marker.Frame).ToArray());
     }
 
     private Cue? NextCue(Program requested)
     {
         requested.Iterator ??= EnumerateProgram(requested).GetEnumerator();
-        return requested.Iterator.MoveNext() ? PrepareCue(requested.Segments[requested.Iterator.Current], requested) : null;
+        return requested.Iterator.MoveNext() ? PrepareCue(DescribeSegment(requested.Iterator.Current), requested) : null;
     }
 
     private IEnumerable<uint> EnumerateProgram(Program plan)
     {
         if (plan.Playlist is null)
         {
-            if (plan.Segments.Count != 0) yield return plan.Lineage[^1];
+            if (catalog.Nodes[plan.Lineage[^1]].Kind == "musicSegment") yield return plan.Lineage[^1];
         }
         else
         {
@@ -973,22 +1010,31 @@ internal sealed partial class MusicProgramPlayback
     {
         List<MixedClip> tracks = [];
         uint[] cueRoute = [segment.Id, .. ProgramRoute(owner)];
-        foreach (Track track in segment.Tracks)
+        var model = catalog.Nodes[segment.Id];
+        foreach (uint id in model.Children)
         {
-            if (track.Spans.Length == 0) continue;
+            var track = catalog.Nodes[id];
+            if (track.Subtracks == 0) continue;
             int subtrack = 0;
-            if (track.Mode == 1) subtrack = history.PlaylistRandom.Next(track.Spans.Length);
+            if (track.Mode == 1) subtrack = history.PlaylistRandom.Next(track.Subtracks);
             if (track.Mode == 2)
             {
-                subtrack = history.SequenceTracks.GetValueOrDefault(track.Id);
-                history.SequenceTracks[track.Id] = (subtrack + 1) % track.Spans.Length;
+                subtrack = history.SequenceTracks.GetValueOrDefault(id);
+                history.SequenceTracks[id] = (subtrack + 1) % track.Subtracks;
             }
-            double decibels = owner.Decibels + segment.Decibels + track.Decibels;
-            uint[] route = [track.Id, .. cueRoute];
-            foreach (Clip clip in track.Spans[subtrack]) tracks.Add(new MixedClip(clip, decibels, route, Playback));
+            double decibels = owner.Decibels + model.VolumeDb + track.VolumeDb;
+            uint[] route = [id, .. cueRoute];
+            foreach (var clip in track.Clips)
+            {
+                if (clip.Subtrack != subtrack) continue;
+                var span = new Clip(Frames(clip.PlayAtMs), Frames(clip.PlayAtMs + clip.BeginTrimMs),
+                    Frames(clip.PlayAtMs + clip.SourceDurationMs + clip.EndTrimMs),
+                    Math.Max(1, Frames(clip.SourceDurationMs)), clip.Media, clip.Automation, clip.LowPassAutomation);
+                tracks.Add(new MixedClip(span, decibels, route, Playback));
+            }
         }
         var meter = cueRoute.Select(id => catalog.Nodes.GetValueOrDefault(id)).FirstOrDefault(node => node?.Tempo > 0);
-        return new Cue(catalog, segment, cueRoute, tracks.ToArray())
+        return new Cue(catalog, pages, segment, cueRoute, tracks.ToArray())
         {
             BeatFrames = meter != null ? 60d * sampleRate / meter.Tempo : 0,
             BeatsPerBar = Math.Max(1, meter?.BeatsPerBar ?? 1)
@@ -1014,7 +1060,7 @@ internal sealed partial class MusicProgramPlayback
         _ => x
     };
 
-    private sealed class Cue(AudioEventCatalog catalog, Segment segment, uint[] route, MixedClip[] clips)
+    private sealed class Cue(AudioEventCatalog catalog, ScorePages pages, Segment segment, uint[] route, MixedClip[] clips)
     {
         private readonly bool hasLowPass = clips.Any(clip => clip.LowPass is not null);
 
@@ -1065,6 +1111,85 @@ internal sealed partial class MusicProgramPlayback
         public long AbsoluteAt(long local) => Anchor + local - Entry;
         public long LocalAt(long frame) => frame - Anchor + Entry;
 
+        // Authored bars are measured from the segment entry, never the start
+        // of a file. Keep the rest of this bar and the next, bounded even for
+        // a slow meter. Unmetered material uses one second of its timeline.
+        internal long LookAhead(long clock, int rate)
+        {
+            double bar = BeatFrames * BeatsPerBar;
+            if (!double.IsFinite(bar) || bar < 1) return clock + rate;
+            long elapsed = LocalAt(clock) - Segment.Entry;
+            double boundary = Math.Round((Math.Floor(elapsed / bar) + 2) * bar);
+            return clock + (long)Math.Clamp(boundary - elapsed, rate, rate * 2d);
+        }
+
+        internal void Schedule(long clock, long start, long horizon, bool postExit = false)
+        {
+            long from = Math.Max(0, LocalAt(start));
+            long limit = postExit ? AbsoluteAt(Segment.Duration) : EndAt;
+            long until = Math.Min(horizon, limit);
+            if (start >= until) return;
+            foreach (var layer in clips)
+            {
+                var clip = layer.Clip;
+                long first = Math.Max(from, clip.Start);
+                // Bring a newly joining layer's first two pages in before
+                // the normal window reaches it, including non-zero trims.
+                long ahead = first > from && horizon - clock > 2 * ScorePages.Size
+                    ? Math.Min(limit, horizon + 2 * ScorePages.Size) : until;
+                long last = Math.Min(clip.End, LocalAt(Math.Min(ahead, layer.StopAt)));
+                if (last > first)
+                    pages.Request(clip.Media, clip.SourceAt(first), clip.Period, last - first, AbsoluteAt(first) - clock);
+            }
+        }
+
+        private bool joining;
+
+        // A live decision may arrive after the destination's pre-entry
+        // began. Keep the source running while that pickup primes. Bind
+        // every incoming layer at the current offset, without moving Anchor.
+        internal void JoinPreEntry(long clock) => joining = clock >= AbsoluteAt(0);
+
+        internal int AvailablePreEntry(long clock, int frames)
+        {
+            int ready = Available(clock, frames);
+            if (joining && ready == 0 && clock < Anchor) return frames;
+            joining = false;
+            return ready;
+        }
+
+        internal void DelayStart()
+        {
+            Anchor++;
+            EndAt++;
+        }
+
+        // Bind pages once per contiguous run. Stop at every layer onset,
+        // page boundary or loop so the mixer never waits for the producer.
+        internal int Available(long frame, int frames)
+        {
+            if (frame >= EndAt || frames == 0) return frames;
+            long local = LocalAt(frame);
+            if (local < 0) return (int)Math.Min(frames, -local);
+            frames = (int)Math.Min(frames, EndAt - frame);
+            foreach (var layer in clips)
+            {
+                var clip = layer.Clip;
+                layer.Page = null;
+                if (frame >= layer.StopAt || local >= clip.End) continue;
+                if (local < clip.Start)
+                {
+                    frames = (int)Math.Min(frames, clip.Start - local);
+                    continue;
+                }
+                long source = clip.SourceAt(local);
+                layer.Page = pages.Find(clip.Media, source);
+                if (layer.Page == null) return 0;
+                frames = (int)Math.Min(frames, Math.Min(clip.Period - source, ScorePages.Size - source % ScorePages.Size));
+            }
+            return frames;
+        }
+
         public bool ApplyPlaybackStop(AudioEventAction action, long clock, long duration, float startGain, out bool allStopping)
         {
             if (clips.Length == 0)
@@ -1093,7 +1218,7 @@ internal sealed partial class MusicProgramPlayback
         public void MixPreEntry(float[] destination, int index, long frame, int sampleRate, float volume, float startGain,
             AudioVolumeSnapshot volumes)
         {
-            if (frame < Anchor) Mix(destination, index, frame, sampleRate, volume, startGain, volumes);
+            if (!joining && frame < Anchor) Mix(destination, index, frame, sampleRate, volume, startGain, volumes);
         }
 
         public void Mix(float[] destination, int index, long frame, int sampleRate, float volume, float startGain,
@@ -1109,12 +1234,12 @@ internal sealed partial class MusicProgramPlayback
                 Clip clip = layer.Clip;
                 var lowPass = layer.LowPass;
                 if (local < clip.Start || local >= clip.End || (level <= 0 && lowPass is null)) continue;
-                long source = (local - clip.Origin) % clip.Period;
-                if (source < 0) source += clip.Period;
-                if (source >= clip.Pcm.FrameCount) continue;
+                int source = (int)(clip.SourceAt(local) % ScorePages.Size);
+                var page = layer.Page!;
+                if (source >= page.FrameCount) continue;
 
-                ReadOnlySpan<short> pcm = clip.Pcm.Samples;
-                int sample = (int)source * 2;
+                ReadOnlySpan<short> pcm = page.Samples;
+                int sample = source * 2;
                 float left = pcm[sample];
                 float right = pcm[sample + 1];
                 double time = 0;
@@ -1178,16 +1303,21 @@ internal sealed partial class MusicProgramPlayback
     }
 
     private sealed record Program(uint Root, uint[] Route, uint[] Lineage, double BaseDb, double Decibels,
-        MusicPlaylistItem? Playlist, Dictionary<uint, Segment> Segments, Dictionary<uint, Segment> Transitions,
-        Dictionary<uint, Segment> StingerSegments, IReadOnlyDictionary<string, Pcm16SoundBuffer> Buffers)
+        MusicPlaylistItem? Playlist)
     {
         public IEnumerator<uint>? Iterator { get; set; }
     }
 
-    private sealed record Track(uint Id, int Mode, double Decibels, Clip[][] Spans);
-    private sealed record Segment(uint Id, long Entry, long Exit, long Duration, double Decibels, Track[] Tracks, Marker[] Markers);
-    private sealed record Clip(long Origin, long Start, long End, long Period, Pcm16SoundBuffer Pcm,
-        MusicAutomationPoint[][] Automation, MusicLowPassPoint[][] LowPassAutomation);
+    private sealed record Segment(uint Id, long Entry, long Exit, long Duration, Marker[] Markers);
+    private sealed record Clip(long Origin, long Start, long End, long Period, string Media,
+        MusicAutomationPoint[][] Automation, MusicLowPassPoint[][] LowPassAutomation)
+    {
+        internal long SourceAt(long local)
+        {
+            long source = (local - Origin) % Period;
+            return source < 0 ? source + Period : source;
+        }
+    }
     private sealed record Change(long At, Program NewProgram, Cue? Cue, bool PreEntry, bool PostExit, Fader Out, Change? Following);
     private sealed record SwitchRequest(Program Program, Cue? Cue);
     private readonly record struct SyncPoint(long At, uint CueName = 0);
@@ -1206,6 +1336,7 @@ internal sealed partial class MusicProgramPlayback
         private double lowPassPercent;
         private AudioPlaybackRamp? stopRamp;
         public Clip Clip { get; } = clip;
+        public Pcm16SoundBuffer? Page;
         public MusicClipLowPass LowPass { get; } = new();
         public uint[] Route { get; } = route;
         public long StopAt { get; private set; } = long.MaxValue;

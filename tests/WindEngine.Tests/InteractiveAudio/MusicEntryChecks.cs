@@ -324,6 +324,7 @@ internal static class MusicEntryChecks
 
         internal float[] Read(int frames)
         {
+            foreach (var music in sources.OfType<MusicPlayback>()) MusicStreamingChecks.Wait(music);
             var pcm = new float[2 * frames];
             lock (musicLock)
             {

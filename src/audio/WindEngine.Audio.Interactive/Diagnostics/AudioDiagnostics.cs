@@ -14,12 +14,13 @@ public sealed partial class AudioEventPlayer : IAudioDiagnosticsProvider
     {
         BclCompat.ThrowIfDisposed(disposed, this);
         var positions = new List<MusicPosition>();
-        int voices = sounds.Count, prepared = 0;
+        int voices = sounds.Count, prepared = 0, buffers = stream?.AllocatedBytes ?? 0;
         foreach (var scope in AllObjects())
         {
             if (scope.Graph != null || scope.Music != null) prepared++;
             voices += scope.Graph?.VoiceCount ?? 0;
             scope.Music?.Capture(positions);
+            buffers += scope.Music?.BufferBytes ?? 0;
         }
         var buses = new Dictionary<string, long>();
         foreach (var item in events)
@@ -32,7 +33,7 @@ public sealed partial class AudioEventPlayer : IAudioDiagnosticsProvider
         return new(Statistics, voices, VoiceBudget.Reserved, VoiceBudget.Limit, prepared,
             catalog.Clips.Values.Distinct().Sum(c => c.Buffer.Samples.Length * (long)sizeof(short)),
             cache?.Bytes ?? 0, cache?.Budget ?? 0, catalog.Encoded.Values.Distinct().Sum(data => (long)data.Length),
-            stream?.AllocatedBytes ?? 0, StreamUnderruns, buses, positions);
+            buffers, StreamUnderruns, buses, positions);
     }
 
     IEnumerable<string> IAudioDiagnosticsProvider.DescribeAudio()

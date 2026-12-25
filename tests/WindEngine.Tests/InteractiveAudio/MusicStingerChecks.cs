@@ -169,6 +169,7 @@ internal static class MusicStingerChecks
 
         internal float[] Read(int milliseconds)
         {
+            MusicStreamingChecks.Wait(Music);
             int frames = milliseconds * FramesPerMillisecond;
             var mix = new float[frames * 2];
             Music.MixInto(mix, frames);

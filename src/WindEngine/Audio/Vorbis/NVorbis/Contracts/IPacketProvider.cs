@@ -4,8 +4,9 @@ namespace NVorbis.Contracts
     /// Encapsulates a method that calculates the number of granules decodable from the specified packet.
     /// </summary>
     /// <param name = "packet">The <see cref = "IPacket"/> to calculate.</param>
+    /// <param name = "overlap">Samples emitted beyond the granule of a long block before a short block.</param>
     /// <returns>The calculated number of granules.</returns>
-    internal delegate int GetPacketGranuleCount(IPacket packet);
+    internal delegate int GetPacketGranuleCount(IPacket packet, out int overlap);
     /// <summary>
     /// Describes an interface for a packet stream reader.
     /// </summary>

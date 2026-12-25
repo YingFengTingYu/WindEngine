@@ -361,7 +361,8 @@ internal static class AudioBankTests
         while (!preload.IsCompleted && timeout.Elapsed < TimeSpan.FromSeconds(5)) { loop.Pump(); Thread.Yield(); }
         Check(preload.IsCompleted, "Named music layer preload stalled.");
         preload.GetAwaiter().GetResult();
-        Check(p.CaptureDiagnostics().CachedPcmBytes > 0, "Named layer was not preloaded by asset ID.");
+        Check(p.CaptureDiagnostics().CachedPcmBytes is > 0 and <= ScoreDecoder.PageFrames * 4,
+            "Named layer preloading must cache at most one PCM page.");
         var intensity = new AudioParameterId(AudioEventPlayer.EventId("Intensity"));
         using var score = p.Post(new AudioEventId(AudioEventPlayer.EventId("Battle")));
         Level(.5);
@@ -433,6 +434,7 @@ internal static class AudioBankTests
         List<AudioNotification> log = [];
         player.Notification += log.Add;
         using var playing = player.Post("Start");
+        Check(SpinWait.SpinUntil(() => player.ScoresBuffered, 5000), "Score did not prime.");
         float[] pcm = new float[4500];
         foreach (var source in device.Sources) if (source.IsActive) source.MixInto(pcm, pcm.Length / 2);
         Check(log.Count == 0 && pcm.Any(s => s > .1f), "Callbacks dispatched inside mixer or no audible score.");
@@ -445,6 +447,52 @@ internal static class AudioBankTests
             "Music notifications were lost or rounded to an update boundary.");
         playing.Stop();
         Check(player.Statistics.MusicPrograms == 0, "Stopped music program still registered.");
+    }
+
+    internal static void WorkerScore()
+    {
+        var bank = Compile("""
+        {"events":{"Play":{"play":{"type":"musicSegment","durationMs":3000,"tracks":[{"media":"Stem"}]}}},
+         "loading":{"Stem":"onDemand"}}
+        """);
+        byte[] ogg = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio", "ogg-endian.ogg"));
+        var files = new TestCatalog("score", [new("Stem", "audio", "wind.binary", 1, ogg), bank], compress: false);
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        int owner = Environment.CurrentManagedThreadId;
+        bool gate = false;
+        Stream Open(string name)
+        {
+            if (gate)
+            {
+                Check(owner != Environment.CurrentManagedThreadId, "Storage blocked the application thread.");
+                entered.Set();
+                Check(release.Wait(5000), "Audio update or teardown waited on storage.");
+            }
+            return files.OpenRead(name);
+        }
+        using var resources = new ResourceManager();
+        resources.Register(new WindEngine.Resources.Loaders.BinaryResourceLoader());
+        var loader = new AudioBankLoader();
+        resources.Register(loader);
+        var storage = new WindEngine.Assets.Storage.LooseAssetStorage(Open) { WorkerSafe = true };
+        resources.Mount(new WindEngine.Assets.AssetPackage("score", "score.catalog", storage));
+        var device = new TestAudioDevice();
+        using var audio = new AudioService(device);
+        var reference = resources.Get<AudioBank>(new("score", "Bank"));
+        using var player = audio.LoadBank(reference);
+        gate = true;
+        using var playback = player.Post("Play");
+        Check(entered.Wait(5000), "Missing worker stream.");
+        audio.Update();
+        float[] pcm = new float[2048];
+        foreach (var source in device.Sources) source.MixInto(pcm, 1024);
+        Check(playback.Position == TimeSpan.Zero && playback.IsActive, "A cold bank advanced the music clock.");
+        player.StopAll();
+        player.Dispose();
+        Check(reference.CaptureResidency().LeaseCount == 0 && loader.CachedPcmBytes == 0, "A slow score pinned the bank.");
+        release.Set();
+        resources.Unmount("score");
     }
 
     internal static void Playback()

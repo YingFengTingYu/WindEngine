@@ -1,8 +1,10 @@
 using System.Text.Json;
+using WindEngine.Assets;
 using WindEngine.App;
 using WindEngine.Audio.Decoding;
 using WindEngine.Audio.Devices;
 using WindEngine.Audio.Playback;
+using WindEngine.IO;
 using WindEngine.Resources;
 using WindEngine.Resources.Loading;
 
@@ -33,6 +35,8 @@ public sealed class AudioBank
     internal Dictionary<string, ResourceRef<AudioStream>> Streams { get; } = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ResourceRef<SoundClip>> sounds = [];
     private readonly Dictionary<string, ResourceRef<BinaryResource>> score = [];
+    private readonly Dictionary<string, ScoreSource> sources = [];
+    internal bool HasOwnerScores { get; }
     internal AudioPcmCache Cache { get; }
     public int EventCount => Catalog.Events.Count;
     public int NodeCount => Catalog.Nodes.Count;
@@ -51,11 +55,23 @@ public sealed class AudioBank
             if (catalog.Deferred(pair.Value))
             {
                 var id = context.Resolve(pair.Value);
-                if (music.Contains(pair.Key)) score.Add(pair.Key, Resources.Get<BinaryResource>(id));
+                if (music.Contains(pair.Key))
+                {
+                    var binary = Resources.Get<BinaryResource>(id);
+                    score.Add(pair.Key, binary);
+                    var entry = binary.Entry;
+                    sources.Add(pair.Key, entry.Package is AssetPackage { WorkerSafe: true } assets
+                        ? new ScoreSource(assets.PrepareStream(entry.Descriptor)) : new ScoreSource(null, binary));
+                    if (sources[pair.Key].Owner != null) HasOwnerScores = true;
+                }
                 else sounds.Add(pair.Key, Resources.Get<SoundClip>(id));
             }
             else if (music.Contains(pair.Key))
-                catalog.Encoded.Add(pair.Key, context.Require<BinaryResource>(pair.Value).Bytes);
+            {
+                var bytes = context.Require<BinaryResource>(pair.Value).Bytes;
+                var entry = Resources.Get<BinaryResource>(context.Resolve(pair.Value)).Entry;
+                catalog.Encoded.Add(pair.Key, Snapshot(entry, bytes));
+            }
             else catalog.Clips.Add(pair.Key, context.Require<SoundClip>(pair.Value));
         }
         foreach (var pair in catalog.Tracks)
@@ -68,7 +84,16 @@ public sealed class AudioBank
         }
     }
 
-    internal Pcm16SoundBuffer? ReadDeferred(string media, AudioFormat? format = null)
+    internal ScoreSource? Score(string media) => sources.GetValueOrDefault(media);
+
+    internal static ReadOnlyMemory<byte> Snapshot(ResourceEntry entry, ReadOnlyMemory<byte> bytes)
+    {
+        var payload = (entry.SharedSource ?? entry).Payload;
+        return payload != null && payload.Bytes.Equals(bytes) ? payload.Snapshot() : bytes.ToArray();
+    }
+
+    // Only the sound graph consumes complete buffers, including shared score/sound media.
+    internal Pcm16SoundBuffer? ReadDeferred(string media)
     {
         if (sounds.TryGetValue(media, out var sound))
         {
@@ -77,12 +102,11 @@ public sealed class AudioBank
             return Cache.Add(this, sound.Entry, 0, lease.Value.Buffer);
         }
         if (!score.TryGetValue(media, out var binary)) return null;
-        int rate = format?.SampleRate ?? 0;
-        if (Cache.Find(this, binary.Entry, rate) is { } buffer) return buffer;
+        if (Cache.Find(this, binary.Entry, 0) is { } buffer) return buffer;
         using var bytes = binary.Load();
-        var pcm = PreparedAudioDecoder.Decode(bytes.Value.Bytes, format)
+        var pcm = PreparedAudioDecoder.Decode(bytes.Value.Bytes)
             ?? throw new InvalidDataException($"Invalid score clip '{media}'.");
-        return Cache.Add(this, binary.Entry, rate, pcm);
+        return Cache.Add(this, binary.Entry, 0, pcm);
     }
 
     internal async Task PrepareAsync(string media, AudioFormat format, ResourceLoadPriority priority, CancellationToken token)
@@ -99,10 +123,30 @@ public sealed class AudioBank
         }
         else if (score.TryGetValue(media, out var binary))
         {
-            if (Cache.Find(this, binary.Entry, format.SampleRate) != null) return;
-            using var lease = await binary.LoadAsync(priority, token);
-            token.ThrowIfCancellationRequested();
-            ReadDeferred(media, format);
+            var source = sources[media];
+            var entry = binary.Entry;
+            var page = Cache.Find(this, entry, format.SampleRate);
+            if (page == null)
+            {
+                Func<Stream>? open = source.Open;
+                if (open == null)
+                {
+                    using var lease = await binary.LoadAsync(priority, token);
+                    token.ThrowIfCancellationRequested();
+                    // An owner-only payload may be pooled. Detach before leaving the owner.
+                    var bytes = Snapshot(entry, lease.Value.Bytes);
+                    open = () => new ReadOnlyMemoryStream(bytes);
+                }
+                page = await Task.Run(() =>
+                {
+                    using var decoder = new ScoreDecoder(open(), format);
+                    token.ThrowIfCancellationRequested();
+                    return decoder.Read(0, new float[ScoreDecoder.PageFrames * 2]);
+                }, token);
+                token.ThrowIfCancellationRequested();
+                page = Cache.Add(this, entry, format.SampleRate, page);
+            }
+            source.Primed = new(page);
         }
     }
 

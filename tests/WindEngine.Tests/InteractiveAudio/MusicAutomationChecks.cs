@@ -92,6 +92,7 @@ internal static class MusicAutomationChecks
         Require(music.Start(1, [1], 0, new Dictionary<uint, uint>(), new Dictionary<uint, uint>()),
             "The LPF fixture segment must play.");
         var mix = new float[SampleRate * 2];
+        MusicStreamingChecks.Wait(music);
         music.MixInto(mix, SampleRate);
         return mix;
     }

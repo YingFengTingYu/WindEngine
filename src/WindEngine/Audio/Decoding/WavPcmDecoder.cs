@@ -152,7 +152,7 @@ namespace WindEngine.Audio.Decoding
             return output;
         }
 
-        private static Pcm16SoundBuffer DecodeMsAdpcm(ReadOnlySpan<byte> data, int dataOffset, int dataSize, int channels, int sampleRate, int blockAlign, int samplesPerBlock, uint factFrameCount, short[] coefficients1, short[] coefficients2, AudioFormat targetFormat)
+        internal static Pcm16SoundBuffer DecodeMsAdpcm(ReadOnlySpan<byte> data, int dataOffset, int dataSize, int channels, int sampleRate, int blockAlign, int samplesPerBlock, uint factFrameCount, short[] coefficients1, short[] coefficients2, AudioFormat targetFormat)
         {
             if (channels is not (1 or 2) || sampleRate <= 0 || blockAlign <= 0 || samplesPerBlock < 2 || coefficients1 == null || coefficients2 == null || coefficients1.Length == 0 || coefficients1.Length != coefficients2.Length)
             {
@@ -267,7 +267,7 @@ namespace WindEngine.Audio.Decoding
             source[frame * channels + channel] = (short)prediction;
         }
 
-        private static float ReadSample(ReadOnlySpan<byte> data, int offset, int format, int bitsPerSample)
+        internal static float ReadSample(ReadOnlySpan<byte> data, int offset, int format, int bitsPerSample)
         {
             if (format == 3 && bitsPerSample == 32)
             {

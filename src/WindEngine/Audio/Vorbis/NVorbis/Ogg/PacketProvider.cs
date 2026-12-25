@@ -96,7 +96,11 @@ namespace NVorbis.Ogg
                             throw new System.IO.InvalidDataException("Could not find end of continuation!");
                         }
 
-                        lastPagePacketLength = getPacketGranuleCount(lastPacket);
+                        lastPagePacketLength = getPacketGranuleCount(lastPacket, out var overlap);
+                        // A long block before a short one emits samples past its
+                        // page granule. Two consecutive pages may both do this,
+                        // so comparing adjacent granules cannot detect the offset.
+                        if (!isContinued) lastPageGranulePos += overlap;
                     }
                     else
                     {
@@ -141,7 +145,13 @@ namespace NVorbis.Ogg
                     throw new System.IO.InvalidDataException("Could not find end of continuation!");
                 }
 
-                endGP -= getPacketGranuleCount(packet);
+                var length = getPacketGranuleCount(packet, out var overlap);
+                if (i == packetCount - 1 && !(_reader.HasAllPages && pageIndex == _reader.PageCount - 1))
+                {
+                    endGP += overlap;
+                    gps[i] = endGP;
+                }
+                endGP -= length;
             }
 
             // if we're contnued, the the continued packet ends on our calcualted endGP
@@ -221,6 +231,10 @@ namespace NVorbis.Ogg
             var (lastPageGranulePos, lastPagePacketLength, firstRealPacket) = GetPreviousPageInfo(pageIndex, getPacketGranuleCount);
             // now get the info on the target page
             var (gps, endGP) = GetTargetPageInfo(pageIndex, firstRealPacket, lastPagePacketLength, getPacketGranuleCount);
+            // The first audio packet only seeds the overlap buffer. Counting it as
+            // output makes the first page appear to have a negative start.
+            if (pageIndex == _reader.FirstDataPageIndex && gps.Length > 0 && gps[0] == 0)
+                endGP = 0;
             // An EOS granule may trim the final packet. Anchor earlier packet boundaries
             // to the preceding page, or to the initial overlap packet for a one-page clip.
             if (_reader.HasAllPages && pageIndex == _reader.PageCount - 1 && gps.Length > 0)
@@ -238,6 +252,11 @@ namespace NVorbis.Ogg
                 }
             }
 
+            if (granulePos < endGP && endGP == lastPageGranulePos && lastPagePacketLength > 0)
+            {
+                granulePos = endGP - lastPagePacketLength;
+                return -1 - preRoll;
+            }
             // finally figure out which packet in our known info we need to use
             var packetIndex = FindPacket(pageIndex, gps, endGP, lastPageGranulePos, lastPagePacketLength, ref granulePos);
             // then apply the preRoll (but only if we're not seeking into the first packet, which is its own preRoll)

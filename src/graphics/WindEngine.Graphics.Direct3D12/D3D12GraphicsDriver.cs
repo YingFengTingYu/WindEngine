@@ -1578,7 +1578,9 @@ namespace WindEngine.Graphics.Direct3D12
                 ApplyBatchRootConstants(this.currentTexture != null ? 1f : 0f);
             }
 
-            ApplySrv((primary ?? GetWhitePixelImage().Texture).Srv);
+            D3D12Texture sampled = primary ?? GetWhitePixelImage().Texture;
+            ApplySrv(sampled.Srv);
+            RenderDevice.Recorder?.RecordDraw(lines ? 0 : indexCount / 3, sampled);
 
             if (lines)
             {

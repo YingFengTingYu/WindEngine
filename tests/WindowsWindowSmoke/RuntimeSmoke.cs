@@ -35,7 +35,7 @@ internal sealed class RuntimeSmoke : Application
             if (app.frames != 20 || sample.Pool.Hits < 20 || sample.Pool.Misses != 2 ||
                 sample.DrawCalls is null or 0 || sample.Triangles is null or 0)
                 throw new Exception($"Unexpected frame sample {sample}");
-            Console.WriteLine($"PASS {backend}: {sample.Pool.Hits} hits, {sample.Pool.Misses} misses, {sample.DrawCalls} draws, {sample.Triangles} triangles.");
+            Console.WriteLine($"PASS {backend} ({host.GraphicsBackendName}): {sample.Pool.Hits} hits, {sample.Pool.Misses} misses, {sample.DrawCalls} draws, {sample.Triangles} triangles.");
         }
         finally { data.Delete(true); }
     }

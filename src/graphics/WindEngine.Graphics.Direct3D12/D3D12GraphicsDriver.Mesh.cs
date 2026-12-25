@@ -214,6 +214,7 @@ public unsafe sealed partial class D3D12GraphicsDriver : IDynamicMeshDevice, ISk
         };
         commandList.SetGraphicsRoot32BitConstants(0, (uint)sizeof(MeshConstants) / 4, &constants, 0);
         commandList.DrawIndexedInstanced(geometry.IndexCount, (uint)Math.Max(1, instances.Length), 0, 0, 0);
+        RenderDevice.Recorder?.RecordDraw((long)geometry.IndexCount / 3 * Math.Max(1, instances.Length), source);
     }
 
     private CpuDescriptorHandle CurrentDepthView()

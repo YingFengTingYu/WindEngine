@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -576,6 +577,10 @@ internal static class Program
             Check(Environment.Version.Major == 2 && (args.Length == 0 || int.Parse(args[0]) == IntPtr.Size * 8), "Runtime");
             if (Array.IndexOf(args, "--auto") >= 0)
             {
+                var expected = IntPtr.Size == 4
+                    ? new[] { GraphicsBackend.Direct3D10, GraphicsBackend.Direct3D9, GraphicsBackend.OpenGL, GraphicsBackend.Direct3D8 }
+                    : new[] { GraphicsBackend.Direct3D10, GraphicsBackend.Direct3D9, GraphicsBackend.OpenGL };
+                Check(WindowsLegacyHost.AutoBackends().SequenceEqual(expected), "Windows.Legacy Auto fallback order");
                 TestWindow(GraphicsBackend.Auto);
                 return 0;
             }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
@@ -223,15 +224,22 @@ namespace WindEngine.Platforms.Windows.Legacy
             finally { FinishFrame(); }
         }
 
+        internal static IEnumerable<GraphicsBackend> AutoBackends()
+        {
+            yield return GraphicsBackend.Direct3D10;
+            yield return GraphicsBackend.Direct3D9;
+            yield return GraphicsBackend.OpenGL;
+            if (IntPtr.Size == 4) yield return GraphicsBackend.Direct3D8;
+        }
+
         private IGraphicsDriver CreateDriver()
         {
             if (backend != GraphicsBackend.Auto) return CreateDriver(backend);
 
             string failures = "";
             Exception lastError = null;
-            foreach (var candidate in new[] { GraphicsBackend.Direct3D10, GraphicsBackend.Direct3D9, GraphicsBackend.Direct3D8, GraphicsBackend.OpenGL })
+            foreach (var candidate in AutoBackends())
             {
-                if (candidate == GraphicsBackend.Direct3D8 && IntPtr.Size != 4) continue;
                 try { return CreateDriver(candidate); }
                 catch (Exception error) when (GraphicsBackendSelection.IsUnavailable(error))
                 {

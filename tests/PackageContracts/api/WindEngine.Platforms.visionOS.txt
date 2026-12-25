@@ -1,6 +1,6 @@
 # WindEngine.Platforms.visionOS
 
-# WindEngine.Platforms.visionOS.dll [lib/net11.0-visionos27.2]
+# WindEngine.Platforms.visionOS.dll [lib/net11.0-visionos27.3]
 WindEngine.Platforms.visionOS.Input.TextEditor :: protected virtual System.Void Dispose(System.Boolean disposing)
 WindEngine.Platforms.visionOS.Input.TextEditor :: virtual System.Boolean ShouldChangeText(UIKit.UITextView sender, Foundation.NSRange range, System.String replacement)
 WindEngine.Platforms.visionOS.Input.TextEditor :: virtual System.Boolean ShouldChangeText(UIKit.UITextView sender, Foundation.NSValue[] ranges, System.String replacement)

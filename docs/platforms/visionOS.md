@@ -4,24 +4,24 @@
 
 ## 环境
 
-使用 Apple 芯片 Mac、Xcode 27.2（含 visionOS SDK）、arm64 .NET SDK 11.0.100 和 Python 3.9 及以上版本。模拟器测试还需要 Apple Vision Pro 运行时。
+使用 Apple 芯片 Mac、Xcode 27.3（含 visionOS SDK 27.3，24N308）、arm64 .NET SDK 11.0.101 和 Python 3.9 及以上版本。模拟器测试还需要 Apple Vision Pro 运行时。
 
-本版使用 [NativeAOT_Apple 27.2.294 Preview 1](https://github.com/YingFengTingYu/NativeAOT_Apple/releases/tag/visionos-27.2.294-preview.1) 社区预览版。平台依赖该版的程序集注册、Audio Queue 和 Metal 绑定。[工具链清单](../../provenance/platform-toolchains.json) 记录了发布标签、两个仓库的提交、离线包及平台 DLL 的 SHA-256。
+本版使用 [NativeAOT_Apple 27.3.295 Preview 1](https://github.com/YingFengTingYu/NativeAOT_Apple/releases/tag/visionos-27.3.295-preview.1) 社区预览版。平台依赖该版的程序集注册、Audio Queue 和 Metal 绑定。[工具链清单](../../provenance/platform-toolchains.json) 记录了发布标签、两个仓库的提交、离线包及平台 DLL 的 SHA-256。
 
 在新目录下载并校验安装脚本。脚本会校验 ZIP 并创建独立 CLI。离线安装时把 Release 中的原始 ZIP 放在脚本旁边，跳过下载命令。新终端只需重新运行 `source`。
 
 ```sh
-curl -fL --retry 3 -O https://github.com/YingFengTingYu/NativeAOT_Apple/releases/download/visionos-27.2.294-preview.1/install-visionos.sh
-echo '752e9feb1baf410503ad20f23090449a7ee45798bac40521a6a02e1be925aeed  install-visionos.sh' | shasum -a 256 -c - &&
+curl -fL --retry 3 -O https://github.com/YingFengTingYu/NativeAOT_Apple/releases/download/visionos-27.3.295-preview.1/install-visionos.sh
+echo '39bd862a3126aca9981f4dcc2044a7ac0c17dd0cbab2c8437aca9ab9983fa3bf  install-visionos.sh' | shasum -a 256 -c - &&
   bash ./install-visionos.sh
-source "$HOME/.local/share/NativeAOT_Apple/visionos-27.2.294/activate.sh"
+source "$HOME/.local/share/NativeAOT_Apple/visionos-27.3.295/activate.sh"
 dotnet workload list
 dotnet new list visionos
 ```
 
 ## 模拟器
 
-从 WindEngine 仓库根目录运行。将 `VISION_SIM` 设置为已启动的模拟器 UDID。模拟器用 `dotnet build` 生成带临时签名的 `.app`。从 27.2.294 起，`dotnet publish` 只接受真机目标。
+从 WindEngine 仓库根目录运行。将 `VISION_SIM` 设置为已启动的模拟器 UDID。模拟器用 `dotnet build` 生成带临时签名的 `.app`。`dotnet publish` 只接受真机目标。
 
 ```sh
 xcrun simctl list devices booted

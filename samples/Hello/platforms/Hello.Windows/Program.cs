@@ -12,7 +12,7 @@ GraphicsBackend backend = args.Length > 0 ? Enum.Parse<GraphicsBackend>(args[0],
 int frames = args.Length > 1 ? int.Parse(args[1]) : 0;
 bool verticalSync = args.Length < 3 || bool.Parse(args[2]);
 int frameRate = args.Length < 4 ? 60 : int.Parse(args[3]);
-string storage = Path.Combine(WindowsHost.GetGameDataRoot("WindEngine"), "Hello");
+string storage = args.Length > 4 ? Path.GetFullPath(args[4]) : Path.Combine(WindowsHost.GetGameDataRoot("WindEngine"), "Hello");
 using WindowsHost host = new(new WindowOptions(WindEngine.Generated.AppInfo.Title, storage)
 {
     Backend = backend,

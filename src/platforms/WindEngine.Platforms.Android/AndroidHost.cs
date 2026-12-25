@@ -68,6 +68,8 @@ namespace WindEngine.Platforms.Android
         private bool initialized;
         private bool exitRequested;
         private long lastFrameTimeNanos;
+        private long nextDisplayCheck;
+        private float displayRate;
         private double lastFrameSeconds;
         private RenderDisplayOrientation interfaceOrientation = RenderDisplayOrientation.LandscapeLeft;
         internal AndroidHost(EngineActivity activity, Func<AppHostServices, Application> createApp, AndroidHostOptions options, AndroidGraphicsDrivers drivers, IRegistry registry, MusicDecoderRegistry musicDecoders, nint window, int width, int height)
@@ -149,6 +151,8 @@ namespace WindEngine.Platforms.Android
                         Audio = audio,
                         MusicDecoders = musicDecoders,
                         Loop = loop,
+                        Presentation = PresentationHost.System("Android Choreographer and the compositor control delivery. Surface frame rates are hints.",
+                            setRate: SetFrameRateHint, refresh: () => displayRate),
                         OpenMicrophoneAsync = activity.OpenMicrophoneAsync,
                         SystemLanguageProvider = GetSystemLanguage,
                         Speech = new(static () => AndroidAccessibilitySpeech.IsSupported, static _ => AndroidAccessibilitySpeech.GetVoicesAsync(), AndroidAccessibilitySpeech.CreateOutput),
@@ -168,6 +172,7 @@ namespace WindEngine.Platforms.Android
                     stopwatch.Start();
                 }
 
+                runtime.Presentation.SurfaceChanged();
                 ResetFrameTiming();
                 initialized = true;
                 AndroidLog.Info("WindEngine", $"Android native surface initialized with {graphicsBackend.Name}.");
@@ -190,22 +195,18 @@ namespace WindEngine.Platforms.Android
                 loop.VerifyAccess();
                 graphicsBackend.MakeCurrent();
                 loop.Pump();
-                if (initialized && !runtime.ExitRequested)
-                {
-                    UpdateAndDraw(frameTimeNanos);
-                }
+                bool drew = initialized && !runtime.ExitRequested && UpdateAndDraw(frameTimeNanos);
 
                 if (runtime.ExitRequested)
                 {
                     RequestExit();
                 }
 
-                if (exitRequested)
-                {
-                    return;
-                }
-
+                if (!drew || exitRequested) return;
+                long start = Stopwatch.GetTimestamp();
+                graphicsBackend.Flush();
                 graphicsBackend.SwapBuffers();
+                runtime.Presentation.Submitted(start);
             }
             catch (AndroidEglException ex)
             {
@@ -223,6 +224,7 @@ namespace WindEngine.Platforms.Android
                 if (ex.IsSurfaceInvalid)
                 {
                     AndroidLog.Error("WindEngine", $"The EGL window surface is invalid ({ex.Message}); " + "waiting for Android to provide a new surface.");
+                    runtime.Presentation.SurfaceChanged(true);
                     graphicsBackend.DestroySurface();
                     return;
                 }
@@ -254,6 +256,7 @@ namespace WindEngine.Platforms.Android
         public void OnSurfaceDestroyed()
         {
             Pause();
+            runtime?.Presentation.SurfaceChanged(true);
             DetachSurfaceResources();
         }
 
@@ -613,8 +616,32 @@ namespace WindEngine.Platforms.Android
             loop.Pump();
         }
 
-        private void UpdateAndDraw(long frameTimeNanos)
+        private void SetFrameRateHint(RenderRate rate)
         {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(30) || cursorView is not SurfaceView view) return;
+            // Zero clears the vote. Choreographer remains the only source of frame timestamps.
+            float target = rate.Kind == RenderRateKind.Capped
+                ? (float)Math.Max(runtime.Frames.FixedRate, rate.FramesPerSecond) : 0;
+            try
+            {
+                if (view.Holder?.Surface is { IsValid: true } surface)
+                    surface.SetFrameRate(target, (int)SurfaceFrameRateCompatibility.Default);
+            }
+            catch (Java.Lang.IllegalStateException) { /* Surface destruction raced this optional hint. */ }
+        }
+
+        private bool UpdateAndDraw(long frameTimeNanos)
+        {
+            if (stopwatch.ElapsedMilliseconds >= nextDisplayCheck)
+            {
+                nextDisplayCheck = stopwatch.ElapsedMilliseconds + 500;
+                float current = cursorView?.Display?.RefreshRate ?? 0;
+                if (current != displayRate)
+                {
+                    displayRate = current;
+                    runtime.Presentation.DisplayChanged();
+                }
+            }
             double totalSeconds = stopwatch.Elapsed.TotalSeconds;
             double elapsed = GetFrameElapsedSeconds(frameTimeNanos, totalSeconds);
             if (clientBoundsChanged)
@@ -623,7 +650,7 @@ namespace WindEngine.Platforms.Android
                 clientBoundsChanged = false;
             }
 
-            if (runtime.TickAfterPump(TimeSpan.FromSeconds(Math.Max(0, elapsed)))) graphicsBackend.Flush();
+            return runtime.TickAfterPump(TimeSpan.FromSeconds(Math.Max(0, elapsed)));
         }
 
         private double GetFrameElapsedSeconds(long frameTimeNanos, double totalSeconds)
@@ -646,7 +673,7 @@ namespace WindEngine.Platforms.Android
         private void ResetFrameTiming()
         {
             lastFrameSeconds = stopwatch.Elapsed.TotalSeconds;
-            lastFrameTimeNanos = 0;
+            lastFrameTimeNanos = nextDisplayCheck = 0;
         }
 
         private static Bitmap CreateCursorBitmap(ReadOnlyMemory<byte> pngBytes, int cursorWidth, int cursorHeight)

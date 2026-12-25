@@ -73,6 +73,7 @@ namespace WindEngine.Platforms.OpenHarmony
                     Audio = this.audio,
                     MusicDecoders = musicDecoders,
                     Loop = this.loop,
+                    Presentation = PresentationHost.System("OpenHarmony XComponent supplies frame callbacks."),
                     OpenMicrophoneAsync = options.OpenMicrophoneAsync ?? (static () => Task.FromResult<IMicrophoneCapture>(new HarmonyMicrophone())),
                     SystemLanguageProvider = options.SystemLanguageProvider,
                     Speech = options.Speech,
@@ -110,8 +111,10 @@ namespace WindEngine.Platforms.OpenHarmony
             double elapsed = this.previousTime > 0 ? Math.Max(0, seconds - this.previousTime) : 1.0 / 60;
             this.previousTime = seconds;
             if (!Application.Tick(TimeSpan.FromSeconds(elapsed))) return;
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
             this.backend.Flush();
             this.backend.SwapBuffers();
+            Application.Presentation.Submitted(start);
         }
 
         private (int Width, int Height, UI.Geometry.UiThickness Insets) windowSafeArea;
@@ -154,6 +157,7 @@ namespace WindEngine.Platforms.OpenHarmony
             AssertRenderThread();
             WindowHandle = window;
             this.backend.AttachWindowSurface(window);
+            Application.Presentation.SurfaceChanged();
             Resize(width, height);
             SetActive(true);
         }
@@ -162,6 +166,7 @@ namespace WindEngine.Platforms.OpenHarmony
         {
             AssertRenderThread();
             SetActive(false);
+            Application.Presentation.SurfaceChanged(true);
             this.backend.DestroySurface();
             WindowHandle = 0;
         }

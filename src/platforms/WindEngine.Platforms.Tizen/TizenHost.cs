@@ -256,6 +256,7 @@ public sealed class TizenHost : NUIApplication, IGraphicsDriverHost, IGraphicsBu
                 TextInput = text,
                 Audio = audio,
                 Loop = loop,
+                Presentation = PresentationHost.System("Tizen NUI owns the GLView callback and swap."),
                 Storage = storage,
                 Interaction = interaction.Create(loop.Lifetime),
                 Notifications = notifications?.Create(loop.Lifetime),
@@ -328,7 +329,9 @@ public sealed class TizenHost : NUIApplication, IGraphicsDriverHost, IGraphicsBu
                     var pixel = input.GetMouseState().Position;
                     cursor.Draw(app.Viewport.Transform.PixelsToLogical(pixel.X, pixel.Y));
                 }
+                long start = Stopwatch.GetTimestamp();
                 driver.Present();
+                app.Presentation.Submitted(start);
             }
             if (app.ExitRequested) RequestExit();
             return present ? 1 : 0; // NUI owns eglSwapBuffers.

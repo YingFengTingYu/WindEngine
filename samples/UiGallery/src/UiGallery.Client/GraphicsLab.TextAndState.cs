@@ -1,3 +1,4 @@
+using WindEngine.Animation;
 using WindEngine.Graphics.Drawing;
 using WindEngine.Fonts;
 using WindEngine.Text;
@@ -137,7 +138,7 @@ internal sealed partial record GraphicsLab
         })
     ]);
 
-    private static GraphicsLab Clipping() => new("graphics-clipping", "裁剪区域", "替换裁剪框、求交集或恢复覆盖整个目标。",
+    private static GraphicsLab Clipping() => new("graphics-clipping", "裁剪区域", "比较矩形裁剪和形状遮罩，沿曲线路径移动聚光灯。",
     [
         Example(nameof(DrawingContext.SetClipRect), "裁剪框水平位置", (g, frame) =>
         {
@@ -166,6 +167,28 @@ internal sealed partial record GraphicsLab
             if (frame.Amount >= .5f)
                 g.ClearClipRect();
             g.DrawImage(frame.Texture, 48, 67, 385, 68);
+        }),
+        Example(nameof(DrawingContext.PushMask), "聚光灯沿路径移动的距离", (g, frame) =>
+        {
+            var path = new Path2D().MoveTo(65, 146).CubicTo(145, -25, 335, 255, 415, 84);
+            var p = path.GetPointAtDistance(frame.Amount * path.Length);
+            var panel = frame.Centered(438, 202);
+            using (g.PushMask(Mask.RoundedRectangle(panel, 22)))
+            {
+                g.DrawImage(frame.Texture, panel, new Rect(0, 0, frame.Texture.Width, frame.Texture.Height));
+                g.DrawImage(frame.Sprite, frame.Centered(125, 158), frame.SpriteSource);
+                using (g.PushMask(Mask.Circle(0, 0, 61).Inverted(), p.X, p.Y))
+                {
+                    g.Color = new Color(5, 14, 29, 199);
+                    g.FillRect(panel);
+                }
+                g.Color = Gold;
+                for (int i = 0; i <= 24; i++)
+                {
+                    var dot = path.GetPointAtDistance(path.Length * i / 24);
+                    g.FillRect((int)dot.X - 1, (int)dot.Y - 1, 3, 3);
+                }
+            }
         })
     ]);
 }

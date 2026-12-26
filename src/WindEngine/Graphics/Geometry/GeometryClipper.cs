@@ -97,7 +97,7 @@ namespace WindEngine.Graphics.Geometry
             };
         }
 
-        private static TriVertex Interpolate(TriVertex a, TriVertex b, double t)
+        internal static TriVertex Interpolate(TriVertex a, TriVertex b, double t)
         {
             uint color = a.Color;
             if (a.Color != b.Color)

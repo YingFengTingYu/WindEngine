@@ -648,6 +648,9 @@ Console.WriteLine($"PASS: {passed} scenarios on {System.Runtime.InteropServices.
 void RunGraphics2D()
 {
     Run("Ordered clipped command geometry, state, UVs and matrices", GraphicsDrawingTests.Commands);
+    Run("Shape, path and inverse masks, nesting and scope lifetime", MaskTests.Geometry);
+    Run("Alpha masks, atlas snapshots, texture UVs and batch boundaries", MaskTests.Alpha);
+    Run("UI masks align child drawing with scaled hit tests", MaskTests.Ui);
     Run("Axis-aligned sprites match clipped quads and validate hidden textures", GraphicsDrawingTests.SpriteClipping);
     Run("Rectangle outlines cover each border pixel once within the fill bounds", GraphicsDrawingTests.RectangleOutlines);
     Run("CPU buffers, device locks, nested atlas uploads and invalidation", ImageTransferTests.Run);

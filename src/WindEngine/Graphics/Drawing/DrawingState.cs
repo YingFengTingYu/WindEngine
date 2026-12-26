@@ -25,12 +25,15 @@ namespace WindEngine.Graphics.Drawing
         private readonly List<Color> multipliers = [];
         private readonly List<Color> savedMultipliers = [];
         public DrawingParameters Current;
+        // Independent of PushState/PopState so a snapshot cannot resurrect a disposed clip.
+        internal MaskLayer? Mask;
         public Color EffectiveColor { get; private set; }
         public Color ImageColor => Current.ColorizeImages ? EffectiveColor :
             multipliers.Count == 0 ? Color.White : multipliers[^1];
 
         public void Reset(FRect bounds)
         {
+            Mask = null;
             Current = new DrawingParameters
             {
                 ScaleX = 1,
@@ -45,6 +48,7 @@ namespace WindEngine.Graphics.Drawing
 
         public void CopyFrom(DrawingState source)
         {
+            Mask = source.Mask;
             Current = source.Current;
             EffectiveColor = source.EffectiveColor;
             multipliers.Clear();

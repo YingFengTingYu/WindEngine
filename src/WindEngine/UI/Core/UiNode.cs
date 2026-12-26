@@ -140,6 +140,19 @@ namespace WindEngine.UI.Core
 
         public UiHitTestMode HitTestMode { get; set; } = UiHitTestMode.ChildrenOnly;
 
+        private Mask? clipMask;
+        /// <summary>Local-space clip for this node, its descendants and hit testing. Null disables masking.</summary>
+        public Mask? ClipMask
+        {
+            get => clipMask;
+            set
+            {
+                if (clipMask == value) return;
+                clipMask = value;
+                InvalidateVisual();
+            }
+        }
+
         public UiLayoutSpec Layout
         {
             get
@@ -443,6 +456,13 @@ namespace WindEngine.UI.Core
                 return null;
             }
 
+            if (clipMask != null)
+            {
+                UiTransform transform = GetAbsoluteTransform();
+                UiPoint local = transform.InversePoint(point);
+                if (transform.ScaleX == 0 || transform.ScaleY == 0 || clipMask.GetAlpha(local.X, local.Y) == 0) return null;
+            }
+
             if (HitTestMode is UiHitTestMode.ChildrenOnly or UiHitTestMode.SelfAndChildren or UiHitTestMode.Opaque)
             {
                 UiNode childHit = HitTestChildren(point);
@@ -467,6 +487,9 @@ namespace WindEngine.UI.Core
                 return;
             }
 
+            UiTransform transform = clipMask == null ? default : GetAbsoluteTransform();
+            using MaskScope scope = clipMask == null ? default :
+                g.PushMask(clipMask, transform.OffsetX, transform.OffsetY, transform.ScaleX, transform.ScaleY);
             state.BeginPaint();
             DrawSelf(g);
             DrawChildren(g);

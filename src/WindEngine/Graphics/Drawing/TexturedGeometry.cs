@@ -50,7 +50,7 @@ namespace WindEngine.Graphics.Drawing
                 return;
             }
 
-            g.Target.Bind().BltTriangles(texture, vertices, numTriangles, clipRect, color, drawMode, tx, ty, blend);
+            g.BindGeometry().BltTriangles(texture, vertices, numTriangles, clipRect, color, drawMode, tx, ty, blend);
         }
 
         public void DrawTexturedQuad(Image texture, Span<TriVertex> vertices, Color color, int drawMode, float tx, float ty, bool blend, FRect? clipRect)
@@ -61,7 +61,7 @@ namespace WindEngine.Graphics.Drawing
                 return;
             }
 
-            g.Target.Bind().BltTexturedQuad(texture, vertices, actualClipRect, color, drawMode, tx, ty, blend);
+            g.BindGeometry().BltTexturedQuad(texture, vertices, actualClipRect, color, drawMode, tx, ty, blend);
         }
 
         public void DrawTexturedQuad(Image texture, TriVertex[] vertices)

@@ -49,6 +49,28 @@ namespace WindEngine.Graphics.Drawing
         public void PushColorMult() => State.PushColor();
         public void PopColorMult() => State.PopColor();
 
+        private MaskRenderDevice? masked;
+
+        internal RenderDevice BindGeometry()
+        {
+            RenderDevice device = Target.Bind();
+            return State.Mask == null ? device : masked ??= new MaskRenderDevice(device, State);
+        }
+
+        /// <summary>Intersect subsequent 2D draws with a logical-space mask at the current translation.</summary>
+        public MaskScope PushMask(Mask mask, float x = 0, float y = 0, float scaleX = 1, float scaleY = 1)
+        {
+            BclCompat.ThrowIfDisposed(!Target.Active || Context.IsDisposed, this);
+            BclCompat.ThrowIfNull(mask);
+            x += TransX;
+            y += TransY;
+            if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(scaleX) || !float.IsFinite(scaleY) ||
+                scaleX < 0 || scaleY < 0) throw new ArgumentOutOfRangeException(nameof(mask));
+            if (State.Mask?.Depth >= 32) throw new InvalidOperationException("Maximum mask nesting depth is 32.");
+            State.Mask = new MaskLayer(mask, x, y, scaleX, scaleY, State.Mask);
+            return new MaskScope(this, State.Mask);
+        }
+
         public float TransX { get => State.Current.TransX; set => State.Current.TransX = value; }
         public float TransY { get => State.Current.TransY; set => State.Current.TransY = value; }
         public float ScaleX { get => State.Current.ScaleX; set => State.Current.ScaleX = value; }
@@ -153,10 +175,9 @@ namespace WindEngine.Graphics.Drawing
             if (vertexList == null || ClippingRectangle.IsEmpty() || EffectiveColorMult.Alpha == 0) return;
             int count = Math.Min(numVertices, vertexList.Length);
             if (count < 3) return;
-            Target.Bind();
-            PolygonTessellator.Tessellate(vertexList.AsSpan(0, count), convex, this, static (g, triangles) =>
-                g.RenderDevice.BltTriangles(null, triangles, triangles.Length, g.ClippingRectangle, g.EffectiveColorMult,
-                    (int)g.DrawMode, g.TransX, g.TransY, true));
+            PolygonTessellator.Tessellate(vertexList.AsSpan(0, count), convex, (device: BindGeometry(), g: this),
+                static (draw, triangles) => draw.device.BltTriangles(null, triangles, triangles.Length,
+                    draw.g.ClippingRectangle, draw.g.EffectiveColorMult, (int)draw.g.DrawMode, draw.g.TransX, draw.g.TransY, true));
         }
 
         /// <summary>Draw using an explicit matrix; coordinates do not inherit DrawingContext translation.</summary>

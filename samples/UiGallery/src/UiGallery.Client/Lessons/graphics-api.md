@@ -2,7 +2,7 @@
 
 | 命名空间 | 常用类型 |
 | --- | --- |
-| `WindEngine.Graphics.Drawing` | `DrawingContext`、`Color`、`DrawMode` |
+| `WindEngine.Graphics.Drawing` | `DrawingContext`、`Color`、`DrawMode`、`Mask` |
 | `WindEngine.Graphics.Imaging` | `Image`、`DeviceImage` |
 | `WindEngine.Graphics.Geometry` | `TriVertex`、`TriangleVertices` |
 | `WindEngine.Graphics.Rendering` | `GraphicsBackend`、`RenderContext`、`IStaticMeshDevice`、`ComputeDevice` |
@@ -22,6 +22,7 @@
 | `DrawString`、`DrawStringF`、`DrawStringMatrix`、两种 `DrawText`、`DrawTextFragment` | [文字、排版与测量](graphics-text)。可以传入排好的横排或竖排布局 |
 | `WriteString`、`DrawStringColor`、`WriteWordWrapped`、`DrawStringWordWrapped`、`GetWordWrappedHeight` | [文字、排版与测量](graphics-text)。根据重载读出行宽、最后一行宽度或行数，或限制字符数 |
 | `SetClipRect`、`ClipRect`、`ClearClipRect` | [裁剪区域](graphics-clipping)。支持矩形或分开的坐标 |
+| `PushMask` | [裁剪区域](graphics-clipping)。可嵌套形状、路径、反向和图片遮罩 |
 
 ## 颜色和状态
 

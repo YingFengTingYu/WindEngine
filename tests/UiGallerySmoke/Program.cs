@@ -27,7 +27,7 @@ Console.WriteLine($"{courses.Length} lessons, {courses.Count(item => item.Lesson
 if (!OperatingSystem.IsWindows()) return;
 
 Run(1280, 720, courses.Select(course => course.Id));
-Run(390, 844, ["start-2d", "graphics-images", "buttons", "viewport", "resource-delivery", "effects", "development"]);
+Run(390, 844, ["start-2d", "graphics-images", "graphics-clipping", "buttons", "viewport", "resource-delivery", "effects", "development"]);
 
 void Run(int width, int height, IEnumerable<string> lessons)
 {
@@ -89,7 +89,15 @@ void Run(int width, int height, IEnumerable<string> lessons)
                 {
                     picker.SelectedIndex = index;
                     Frame();
-                    Require(view.ExampleIndex == index && preview.Content.Children.Count == 1, $"Switch {id} {index}");
+                    Require(view.ExampleIndex == index && preview.Content.Children.Count == 1 && !preview.Error.Visible, $"Switch {id} {index}");
+                    if (lab.Examples[index].Snippet.Name == "PushMask")
+                    {
+                        var slider = preview.Content.EnumerateDepthFirst().OfType<UiSliderNode>().Single();
+                        slider.Value = 75;
+                        Frame();
+                        Require(!preview.Error.Visible, "Move the masked spotlight");
+                        Capture("graphics-clipping");
+                    }
                 }
             }
             void Click(string text)
@@ -183,6 +191,8 @@ void Run(int width, int height, IEnumerable<string> lessons)
     Press(KeyCode.F8);
     Press(KeyCode.F8);
     Require(app.Diagnostics.Page == DiagnosticsPage.Leases, "Cycle through delivery and leases");
+    Press(KeyCode.F8);
+    Require(app.Diagnostics.Page == DiagnosticsPage.Audio, "Cycle through audio before closing");
     Press(KeyCode.F8);
     Require(!app.Diagnostics.Enabled && app.Resources.DiagnosticsLevel == level, "Restore diagnostics level on close");
 

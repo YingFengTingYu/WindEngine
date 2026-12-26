@@ -11,7 +11,7 @@ namespace WindEngine.Graphics.Drawing
                 return;
             }
 
-            g.Target.Bind().BltMatrix(image, 0, 0, ref transform, clip, color, (int)drawMode, source, g.LinearBlend);
+            g.BindGeometry().BltMatrix(image, 0, 0, ref transform, clip, color, (int)drawMode, source, g.LinearBlend);
         }
 
         public void DrawImageTransformHelper(Image image, ref Transform2D transform, Rect srcRect, float x, float y, bool blend)
@@ -21,7 +21,7 @@ namespace WindEngine.Graphics.Drawing
                 return;
             }
 
-            g.Target.Bind().BltMatrix(image, x + g.TransX, y + g.TransY, ref transform, g.ClippingRectangle, g.State.ImageColor, (int)g.DrawMode, srcRect, blend);
+            g.BindGeometry().BltMatrix(image, x + g.TransX, y + g.TransY, ref transform, g.ClippingRectangle, g.State.ImageColor, (int)g.DrawMode, srcRect, blend);
         }
 
         public void DrawImage(Image image, int x, int y) =>
@@ -45,7 +45,7 @@ namespace WindEngine.Graphics.Drawing
 
         private void Stretch(Image image, FRect destination, Rect source, FRect clip, bool mirror)
         {
-            g.Target.Bind().BltStretched(image, destination, source, clip, g.State.ImageColor,
+            g.BindGeometry().BltStretched(image, destination, source, clip, g.State.ImageColor,
                 (int)g.DrawMode, g.FastStretch, mirror);
         }
 
@@ -59,7 +59,7 @@ namespace WindEngine.Graphics.Drawing
         public void DrawImageF(Image image, float x, float y, Rect srcRect)
         {
             if (g.ClippingRectangle.IsEmpty()) return;
-            g.Target.Bind().BltF(image, x + g.TransX, y + g.TransY, srcRect, g.ClippingRectangle,
+            g.BindGeometry().BltF(image, x + g.TransX, y + g.TransY, srcRect, g.ClippingRectangle,
                 g.State.ImageColor, (int)g.DrawMode);
         }
 
@@ -111,7 +111,7 @@ namespace WindEngine.Graphics.Drawing
             x += g.TransX;
             y += g.TransY;
             Rect source = srcRect;
-            g.Target.Bind().BltRotated(image, x, y, source, g.ClippingRectangle, g.State.ImageColor, (int)g.DrawMode, rot, rotCenterX, rotCenterY);
+            g.BindGeometry().BltRotated(image, x, y, source, g.ClippingRectangle, g.State.ImageColor, (int)g.DrawMode, rot, rotCenterX, rotCenterY);
         }
 
         public void DrawImageMatrix(Image image, ref Transform2D matrix, Rect srcRect, float x, float y) =>

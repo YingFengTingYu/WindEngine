@@ -103,13 +103,17 @@ namespace WindEngine.Graphics.Rendering
 
         protected virtual void OnBindTargets(RenderTargetBinding targets) { }
 
+        // Geometry adapters submit into the actual device's current attachments.
+        internal virtual RenderDevice SampleOwner => this;
+
         protected void ValidateSample(Image? image)
         {
             if (image == null) return;
             BclCompat.ThrowIfDisposed(image.IsDisposed, image);
-            if (image.GetRenderSource() is not DeviceImage source || !ReferenceEquals(source.GraphicsDriver.RenderDevice, this))
+            RenderDevice owner = SampleOwner;
+            if (image.GetRenderSource() is not DeviceImage source || !ReferenceEquals(source.GraphicsDriver.RenderDevice, owner))
                 throw new ArgumentException("Expected a texture from this device.", nameof(image));
-            if (source.HasLock || CurrentTargets.ContainsTarget(source))
+            if (source.HasLock || owner.CurrentTargets.ContainsTarget(source))
                 throw new InvalidOperationException("Cannot sample a locked texture or an active attachment.");
         }
 
@@ -537,7 +541,7 @@ namespace WindEngine.Graphics.Rendering
             }
         }
 
-        private void SubmitBatch(Image texture, Span<TriangleVertices> vertices, Color color, int drawMode, bool blend)
+        internal void SubmitBatch(Image texture, Span<TriangleVertices> vertices, Color color, int drawMode, bool blend)
         {
             SubmitTriangles(texture, vertices, vertices.Length, color, drawMode, 0, 0, blend);
         }

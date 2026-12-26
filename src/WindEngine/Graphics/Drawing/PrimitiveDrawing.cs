@@ -17,7 +17,7 @@ namespace WindEngine.Graphics.Drawing
 
             FRect bounds = new(x + g.TransX, y + g.TransY, width, height);
             FRect clipped = bounds.Intersection(g.ClippingRectangle);
-            g.Target.Bind().FillRect(clipped, color, (int)g.DrawMode);
+            g.BindGeometry().FillRect(clipped, color, (int)g.DrawMode);
         }
 
         public void FillRect(Rect rect)
@@ -153,7 +153,7 @@ namespace WindEngine.Graphics.Drawing
                 return;
             }
 
-            g.Target.Bind().DrawLine(startX, startY, endX, endY, g.EffectiveColorMult, (int)g.DrawMode, false);
+            g.BindGeometry().DrawLine(startX, startY, endX, endY, g.EffectiveColorMult, (int)g.DrawMode, false);
         }
 
         private static void Swap(ref double first, ref double second)

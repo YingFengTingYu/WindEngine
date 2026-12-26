@@ -27,4 +27,12 @@ finally { g.PopState(); }
 
 <!-- graphics: ClearClipRect -->
 
+## 沿曲线移动聚光灯
+
+选中 `PushMask`。金色点按路径长度等距排列。拖动滑块，圆形亮区沿三次 Bézier 曲线前进。外层圆角矩形限定整张卡片，内层反向圆形遮罩只允许在圆外画半透明深色。退出内层作用域后，路径标记又能画进亮区。
+
+<!-- graphics: PushMask -->
+
+`Path2D` 位于 `WindEngine.Animation`，`Mask` 位于 `WindEngine.Graphics.Drawing`。实际游戏中可缓存路径和遮罩，只在每帧传入新的偏移。把 `Mask.Path(path)` 用作遮罩时，路径会自动连回起点，形成封闭区域。
+
 [清除区域](graphics-shapes) · [DrawingContext API 索引](graphics-api)

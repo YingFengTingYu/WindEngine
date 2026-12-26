@@ -29,11 +29,19 @@ internal static class PolygonTessellator
             return;
         }
 
+        TessellateBands(polygon, static p => new FPoint(p.X, p.Y), state, emit);
+    }
+
+    internal static void TessellateBands<TPoint, T>(ReadOnlySpan<TPoint> polygon, Func<TPoint, FPoint> project,
+        T state, EmitTriangles<T> emit)
+    {
+        int count = polygon.Length;
+        if (count < 3) return;
         Edge[] rented = count > 64 ? ArrayPool<Edge>.Shared.Rent(count) : null;
         try
         {
             Span<Edge> edges = rented == null ? stackalloc Edge[count] : rented.AsSpan(0, count);
-            TessellateBands(polygon, edges, state, emit);
+            Sweep(polygon, project, edges, state, emit);
         }
         finally
         {
@@ -43,21 +51,22 @@ internal static class PolygonTessellator
 
     // Between consecutive vertices or intersections the edge order is fixed. Pair boundaries
     // by parity and split each trapezoid into two triangles, independent of framebuffer size.
-    private static void TessellateBands<T>(ReadOnlySpan<Point> points, Span<Edge> edges, T state,
+    private static void Sweep<TPoint, T>(ReadOnlySpan<TPoint> points, Func<TPoint, FPoint> project, Span<Edge> edges, T state,
         EmitTriangles<T> emit)
     {
-        double top = BclCompat.ReadAt(points,0).Y;
-        foreach (var p in BclCompat.ReadOnlyItems(points)) top = Math.Min(top, p.Y);
+        double top = project(BclCompat.ReadAt(points,0)).Y;
+        foreach (var p in BclCompat.ReadOnlyItems(points)) top = Math.Min(top, project(p).Y);
         Span<TriangleVertices> pair = stackalloc TriangleVertices[2];
         while (true)
         {
             double bottom = double.PositiveInfinity;
             int count = 0;
-            Point previous = BclCompat.ReadAt(points,^1);
-            foreach (Point point in BclCompat.ReadOnlyItems(points))
+            FPoint previous = project(BclCompat.ReadAt(points,^1));
+            foreach (TPoint input in BclCompat.ReadOnlyItems(points))
             {
+                FPoint point = project(input);
                 if (point.Y > top) bottom = Math.Min(bottom, point.Y);
-                Point a = previous, b = point;
+                FPoint a = previous, b = point;
                 previous = point;
                 if (a.Y > b.Y) (a, b) = (b, a);
                 if (top < a.Y || top >= b.Y) continue;

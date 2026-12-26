@@ -2370,6 +2370,7 @@ WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.Color 
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.Color get_EffectiveColorMult()
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.DrawMode get_DrawMode()
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.GraphicsScope Borrow()
+WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.MaskScope PushMask(WindEngine.Graphics.Drawing.Mask mask, optional System.Single x = 0, optional System.Single y = 0, optional System.Single scaleX = 1, optional System.Single scaleY = 1)
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Imaging.Image get_DestImage() [NullableContext:0100020000]
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Rendering.RenderContext get_Context()
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
@@ -2400,6 +2401,19 @@ WindEngine.Graphics.Drawing.GraphicsScope :: System.Void Dispose()
 WindEngine.Graphics.Drawing.GraphicsScope :: WindEngine.Graphics.Drawing.DrawingContext get_Graphics()
 WindEngine.Graphics.Drawing.GraphicsScope :: property WindEngine.Graphics.Drawing.DrawingContext Graphics
 WindEngine.Graphics.Drawing.GraphicsScope sealed struct : System.ValueType [IsByRefLike] [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000] [Obsolete:0100525479706573207769746820656D626564646564207265666572656E63657320617265206E6F7420737570706F7274656420696E20746869732076657273696F6E206F6620796F757220636F6D70696C65722E010000]
+WindEngine.Graphics.Drawing.Mask :: System.Byte GetAlpha(System.Single x, System.Single y)
+WindEngine.Graphics.Drawing.Mask :: WindEngine.Graphics.Drawing.Mask Inverted()
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Circle(System.Single x, System.Single y, System.Single radius)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Ellipse(WindEngine.FRect bounds)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Image(WindEngine.Graphics.Imaging.Image image, WindEngine.FRect bounds)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Path(WindEngine.Animation.Path2D path)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Rectangle(WindEngine.FRect bounds)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask RoundedRectangle(WindEngine.FRect bounds, System.Single radius)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask [Nullable:0100010000] Alpha(System.ReadOnlySpan`1<System.Byte> alpha, System.Int32 width, System.Int32 height, WindEngine.FRect bounds) [NullableContext:0100000000]
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask [Nullable:0100010000] Polygon(System.ReadOnlySpan`1<System.Numerics.Vector2> points) [NullableContext:0100000000]
+WindEngine.Graphics.Drawing.Mask sealed class : System.Object [Nullable:0100000000] [NullableContext:0100010000]
+WindEngine.Graphics.Drawing.MaskScope :: System.Void Dispose()
+WindEngine.Graphics.Drawing.MaskScope sealed struct : System.ValueType [IsByRefLike] [IsReadOnly] [Nullable:0100000000] [NullableContext:0100010000] [Obsolete:0100525479706573207769746820656D626564646564207265666572656E63657320617265206E6F7420737570706F7274656420696E20746869732076657273696F6E206F6620796F757220636F6D70696C65722E010000]
 WindEngine.Graphics.Drawing.SoftwareCursor :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderContext render)
 WindEngine.Graphics.Drawing.SoftwareCursor :: System.Void Draw(System.Numerics.Vector2 logicalPosition)
 WindEngine.Graphics.Drawing.SoftwareCursor :: System.Void Set(WindEngine.Input.CursorRequest request)
@@ -7125,6 +7139,7 @@ WindEngine.UI.Core.UiNode :: System.Void set_AccessibilityLiveUpdates(System.Boo
 WindEngine.UI.Core.UiNode :: System.Void set_AccessibleDescription(System.String value)
 WindEngine.UI.Core.UiNode :: System.Void set_AccessibleName(System.String value)
 WindEngine.UI.Core.UiNode :: System.Void set_Activated(System.Action`1<WindEngine.UI.Input.UiActionContext> value [Nullable:01000200000002010000])
+WindEngine.UI.Core.UiNode :: System.Void set_ClipMask(WindEngine.Graphics.Drawing.Mask value) [NullableContext:0100020000]
 WindEngine.UI.Core.UiNode :: System.Void set_CommandRequested(System.Func`3<WindEngine.UI.Input.UiActionContext,WindEngine.UI.Input.UiCommand,System.Boolean> value [Nullable:01000200000002010000])
 WindEngine.UI.Core.UiNode :: System.Void set_ContextMenu(WindEngine.UI.Overlays.UiContextMenu value) [NullableContext:0100020000]
 WindEngine.UI.Core.UiNode :: System.Void set_DebugName(System.String value)
@@ -7154,6 +7169,7 @@ WindEngine.UI.Core.UiNode :: System.Void set_ToolTip(WindEngine.UI.Overlays.UiTo
 WindEngine.UI.Core.UiNode :: System.Void set_Visible(System.Boolean value)
 WindEngine.UI.Core.UiNode :: System.Void set_ZIndex(System.Int32 value)
 WindEngine.UI.Core.UiNode :: T Add<T : WindEngine.UI.Core.UiNode [Nullable:0100000000]>(T child)
+WindEngine.UI.Core.UiNode :: WindEngine.Graphics.Drawing.Mask get_ClipMask() [NullableContext:0100020000]
 WindEngine.UI.Core.UiNode :: WindEngine.Rect LocalToScreenPixels(WindEngine.UI.Geometry.UiRect local)
 WindEngine.UI.Core.UiNode :: WindEngine.UI.Core.UiNode HitTest(WindEngine.UI.Geometry.UiPoint point) [NullableContext:0100020000]
 WindEngine.UI.Core.UiNode :: WindEngine.UI.Core.UiNode get_GamepadRightStickActionTarget() [NullableContext:0100020000]
@@ -7217,6 +7233,7 @@ WindEngine.UI.Core.UiNode :: property System.Single ScaleY
 WindEngine.UI.Core.UiNode :: property System.String AccessibleDescription
 WindEngine.UI.Core.UiNode :: property System.String AccessibleName
 WindEngine.UI.Core.UiNode :: property System.String DebugName
+WindEngine.UI.Core.UiNode :: property WindEngine.Graphics.Drawing.Mask ClipMask [Nullable:0100020000]
 WindEngine.UI.Core.UiNode :: property WindEngine.UI.Core.UiNode GamepadRightStickActionTarget [Nullable:0100020000]
 WindEngine.UI.Core.UiNode :: property WindEngine.UI.Core.UiNode Parent [Nullable:0100020000]
 WindEngine.UI.Core.UiNode :: property WindEngine.UI.Core.UiServices Services [Nullable:0100020000]

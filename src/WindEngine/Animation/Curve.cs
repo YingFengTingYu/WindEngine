@@ -168,10 +168,14 @@ namespace WindEngine.Animation
             foreach (JsonElement key in document.RootElement.EnumerateArray())
             {
                 CurveMode mode = CurveMode.Linear;
-                if (key.TryGetProperty("mode", out JsonElement kind) &&
-                    !Enum.TryParse(kind.GetString(), true, out mode))
+                if (key.TryGetProperty("mode", out JsonElement kind))
                 {
-                    throw new JsonException("Unknown curve mode.");
+                    // The phone runtime has the non-generic Enum.Parse overload only.
+                    try { mode = (CurveMode)Enum.Parse(typeof(CurveMode), kind.GetString()!, true); }
+                    catch (Exception error) when (error is ArgumentException or OverflowException)
+                    {
+                        throw new JsonException("Unknown curve mode.");
+                    }
                 }
                 keys.Add(new(key.GetProperty("time").GetSingle(), key.GetProperty("value").GetSingle(), mode,
                     key.TryGetProperty("in", out JsonElement input) ? input.GetSingle() : 0,

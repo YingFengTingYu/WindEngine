@@ -54,7 +54,7 @@ namespace WindEngine.Animation
             if (sweepRadians == 0 || offset == Vec2.Zero) return this;
             int count = (int)Math.Ceiling(Math.Abs(sweepRadians) / (MathF.PI / 4));
             float step = sweepRadians / count;
-            float handle = 4f / 3 * MathF.Tan(step / 4);
+            float handle = 4f / 3 * (float)Math.Tan(step / 4);
             Vec2 previous = offset;
             for (int i = 1; i <= count; i++)
             {

@@ -23,6 +23,14 @@ internal static class CurvePathTests
              {"time":3,"value":10,"mode":"hermite","out":2},{"time":5,"value":10,"in":-2}]
             """);
         Near(curve.Evaluate(0), 2);
+        if (Curve.FromJson("""[{"time":0,"value":1,"mode":"BeZiEr"}]""").Keys[0].Mode != CurveMode.Bezier)
+            throw new Exception("Curve modes must be case-insensitive.");
+        foreach (string mode in new[] { "unknown", "9999999999999999" })
+        {
+            try { Curve.FromJson($$"""[{"time":0,"value":1,"mode":"{{mode}}"}]"""); }
+            catch (System.Text.Json.JsonException) { continue; }
+            throw new Exception("Expected invalid curve mode to fail JSON parsing.");
+        }
         Near(curve.Evaluate(1), 4);
         Near(curve.Evaluate(2), 7);
         Near(curve.Derivative(2), 3);

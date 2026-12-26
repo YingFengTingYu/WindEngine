@@ -5108,6 +5108,53 @@ WindEngine.AccessibilityVoiceCatalog :: static System.Boolean MatchesLanguage(Sy
 WindEngine.AccessibilityVoiceCatalog :: static System.Collections.Generic.IList`1<WindEngine.AccessibilityVoice> ForLanguage(System.Collections.Generic.IEnumerable`1<WindEngine.AccessibilityVoice> voices, System.String language, optional System.String preferredVoiceId = "")
 WindEngine.AccessibilityVoiceCatalog :: static System.String ResolveVoiceId(System.Collections.Generic.IEnumerable`1<WindEngine.AccessibilityVoice> voices, System.String language, System.String preferredVoiceId)
 WindEngine.AccessibilityVoiceCatalog abstract sealed class : System.Object
+WindEngine.Animation.Curve :: System.Collections.Generic.IList`1<WindEngine.Animation.CurveKey> get_Keys()
+WindEngine.Animation.Curve :: System.Single Derivative(System.Single time, optional WindEngine.Animation.CurveWrap wrap = 0)
+WindEngine.Animation.Curve :: System.Single Evaluate(System.Single time, optional WindEngine.Animation.CurveWrap wrap = 0)
+WindEngine.Animation.Curve :: System.Single FindClosestTime(System.Single value)
+WindEngine.Animation.Curve :: System.Single get_End()
+WindEngine.Animation.Curve :: System.Single get_Start()
+WindEngine.Animation.Curve :: System.Void .ctor(WindEngine.Animation.CurveKey[] keys [ParamArray])
+WindEngine.Animation.Curve :: property System.Collections.Generic.IList`1<WindEngine.Animation.CurveKey> Keys
+WindEngine.Animation.Curve :: property System.Single End
+WindEngine.Animation.Curve :: property System.Single Start
+WindEngine.Animation.Curve :: static WindEngine.Animation.Curve FromJson(System.String json)
+WindEngine.Animation.Curve sealed class : System.Object
+WindEngine.Animation.CurveKey :: System.Single get_In()
+WindEngine.Animation.CurveKey :: System.Single get_Out()
+WindEngine.Animation.CurveKey :: System.Single get_Time()
+WindEngine.Animation.CurveKey :: System.Single get_Value()
+WindEngine.Animation.CurveKey :: System.Void .ctor(System.Single Time, System.Single Value, optional WindEngine.Animation.CurveMode Mode = 0, optional System.Single In = 0, optional System.Single Out = 0)
+WindEngine.Animation.CurveKey :: System.Void Deconstruct(out System.Single& Time, out System.Single& Value, out WindEngine.Animation.CurveMode& Mode, out System.Single& In, out System.Single& Out)
+WindEngine.Animation.CurveKey :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_In(System.Single value)
+WindEngine.Animation.CurveKey :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Mode(WindEngine.Animation.CurveMode value)
+WindEngine.Animation.CurveKey :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Out(System.Single value)
+WindEngine.Animation.CurveKey :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Time(System.Single value)
+WindEngine.Animation.CurveKey :: System.Void modreq(System.Runtime.CompilerServices.IsExternalInit) set_Value(System.Single value)
+WindEngine.Animation.CurveKey :: WindEngine.Animation.CurveMode get_Mode()
+WindEngine.Animation.CurveKey :: property System.Single In
+WindEngine.Animation.CurveKey :: property System.Single Out
+WindEngine.Animation.CurveKey :: property System.Single Time
+WindEngine.Animation.CurveKey :: property System.Single Value
+WindEngine.Animation.CurveKey :: property WindEngine.Animation.CurveMode Mode
+WindEngine.Animation.CurveKey :: static System.Boolean op_Equality(WindEngine.Animation.CurveKey left, WindEngine.Animation.CurveKey right)
+WindEngine.Animation.CurveKey :: static System.Boolean op_Inequality(WindEngine.Animation.CurveKey left, WindEngine.Animation.CurveKey right)
+WindEngine.Animation.CurveKey :: virtual System.Boolean Equals(System.Object obj)
+WindEngine.Animation.CurveKey :: virtual System.Int32 GetHashCode()
+WindEngine.Animation.CurveKey :: virtual System.String ToString()
+WindEngine.Animation.CurveKey :: virtual newslot final System.Boolean Equals(WindEngine.Animation.CurveKey other)
+WindEngine.Animation.CurveKey sealed struct : System.IEquatable`1<WindEngine.Animation.CurveKey>, System.ValueType
+WindEngine.Animation.CurveMode :: System.Int32 value__
+WindEngine.Animation.CurveMode :: static const WindEngine.Animation.CurveMode Bezier = 3
+WindEngine.Animation.CurveMode :: static const WindEngine.Animation.CurveMode Hermite = 2
+WindEngine.Animation.CurveMode :: static const WindEngine.Animation.CurveMode Linear = 0
+WindEngine.Animation.CurveMode :: static const WindEngine.Animation.CurveMode Step = 1
+WindEngine.Animation.CurveMode sealed enum : System.Enum
+WindEngine.Animation.CurveWrap :: System.Int32 value__
+WindEngine.Animation.CurveWrap :: static const WindEngine.Animation.CurveWrap Clamp = 0
+WindEngine.Animation.CurveWrap :: static const WindEngine.Animation.CurveWrap PingPong = 2
+WindEngine.Animation.CurveWrap :: static const WindEngine.Animation.CurveWrap Repeat = 1
+WindEngine.Animation.CurveWrap sealed enum : System.Enum
 WindEngine.Animation.Ease :: static System.Func`2<System.Single,System.Single> CubicBezier(System.Single x1, System.Single y1, System.Single x2, System.Single y2)
 WindEngine.Animation.Ease :: static System.Single Evaluate(System.Double start, System.Double end, System.Double now, System.Single from, System.Single to, optional System.Func`2<System.Single,System.Single> curve = null)
 WindEngine.Animation.Ease :: static System.Single InBack(System.Single t)
@@ -5127,9 +5174,63 @@ WindEngine.Animation.LoopType :: System.Int32 value__
 WindEngine.Animation.LoopType :: static const WindEngine.Animation.LoopType Restart = 0
 WindEngine.Animation.LoopType :: static const WindEngine.Animation.LoopType Yoyo = 1
 WindEngine.Animation.LoopType sealed enum : System.Enum
+WindEngine.Animation.Path2D :: System.Boolean get_IsClosed()
+WindEngine.Animation.Path2D :: System.Numerics.Vector2 GetNormalAtDistance(System.Single distance)
+WindEngine.Animation.Path2D :: System.Numerics.Vector2 GetPointAtDistance(System.Single distance)
+WindEngine.Animation.Path2D :: System.Numerics.Vector2 GetTangentAtDistance(System.Single distance)
+WindEngine.Animation.Path2D :: System.Numerics.Vector2[] Flatten()
+WindEngine.Animation.Path2D :: System.Single GetClosestDistance(System.Numerics.Vector2 point)
+WindEngine.Animation.Path2D :: System.Single GetCurvatureAtDistance(System.Single distance)
+WindEngine.Animation.Path2D :: System.Single get_Length()
+WindEngine.Animation.Path2D :: System.Single get_Tolerance()
+WindEngine.Animation.Path2D :: System.Void .ctor(optional System.Single tolerance = 0.1)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D ArcTo(System.Numerics.Vector2 center, System.Single sweepRadians)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D Close()
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D CubicTo(System.Numerics.Vector2 a, System.Numerics.Vector2 b, System.Numerics.Vector2 end)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D CubicTo(System.Single ax, System.Single ay, System.Single bx, System.Single by, System.Single x, System.Single y)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D LineTo(System.Numerics.Vector2 point)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D LineTo(System.Single x, System.Single y)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D MoveTo(System.Numerics.Vector2 point)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D MoveTo(System.Single x, System.Single y)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D QuadraticTo(System.Numerics.Vector2 control, System.Numerics.Vector2 end)
+WindEngine.Animation.Path2D :: WindEngine.Animation.Path2D QuadraticTo(System.Single cx, System.Single cy, System.Single x, System.Single y)
+WindEngine.Animation.Path2D :: property System.Boolean IsClosed
+WindEngine.Animation.Path2D :: property System.Single Length
+WindEngine.Animation.Path2D :: property System.Single Tolerance
+WindEngine.Animation.Path2D :: static WindEngine.Animation.Path2D BSpline(System.Collections.Generic.IEnumerable`1<System.Numerics.Vector2> points, optional System.Boolean closed = False, optional System.Single tolerance = 0.1)
+WindEngine.Animation.Path2D :: static WindEngine.Animation.Path2D CatmullRom(System.Collections.Generic.IEnumerable`1<System.Numerics.Vector2> points, optional System.Boolean closed = False, optional System.Single tolerance = 0.1)
+WindEngine.Animation.Path2D :: static WindEngine.Animation.Path2D FromJson(System.String json, optional System.Single tolerance = 0.1)
+WindEngine.Animation.Path2D sealed class : System.Object
+WindEngine.Animation.Path3D :: System.Boolean get_IsClosed()
+WindEngine.Animation.Path3D :: System.Numerics.Vector3 GetNormalAtDistance(System.Single distance)
+WindEngine.Animation.Path3D :: System.Numerics.Vector3 GetPointAtDistance(System.Single distance)
+WindEngine.Animation.Path3D :: System.Numerics.Vector3 GetTangentAtDistance(System.Single distance)
+WindEngine.Animation.Path3D :: System.Numerics.Vector3[] Flatten()
+WindEngine.Animation.Path3D :: System.Single GetClosestDistance(System.Numerics.Vector3 point)
+WindEngine.Animation.Path3D :: System.Single GetCurvatureAtDistance(System.Single distance)
+WindEngine.Animation.Path3D :: System.Single get_Length()
+WindEngine.Animation.Path3D :: System.Single get_Tolerance()
+WindEngine.Animation.Path3D :: System.Void .ctor(optional System.Single tolerance = 0.1)
+WindEngine.Animation.Path3D :: WindEngine.Animation.Path3D Close()
+WindEngine.Animation.Path3D :: WindEngine.Animation.Path3D CubicTo(System.Numerics.Vector3 a, System.Numerics.Vector3 b, System.Numerics.Vector3 end)
+WindEngine.Animation.Path3D :: WindEngine.Animation.Path3D LineTo(System.Numerics.Vector3 point)
+WindEngine.Animation.Path3D :: WindEngine.Animation.Path3D LineTo(System.Single x, System.Single y, System.Single z)
+WindEngine.Animation.Path3D :: WindEngine.Animation.Path3D MoveTo(System.Numerics.Vector3 point)
+WindEngine.Animation.Path3D :: WindEngine.Animation.Path3D MoveTo(System.Single x, System.Single y, System.Single z)
+WindEngine.Animation.Path3D :: WindEngine.Animation.Path3D QuadraticTo(System.Numerics.Vector3 control, System.Numerics.Vector3 end)
+WindEngine.Animation.Path3D :: property System.Boolean IsClosed
+WindEngine.Animation.Path3D :: property System.Single Length
+WindEngine.Animation.Path3D :: property System.Single Tolerance
+WindEngine.Animation.Path3D :: static WindEngine.Animation.Path3D BSpline(System.Collections.Generic.IList`1<System.Numerics.Vector3> points, optional System.Boolean closed = False, optional System.Single tolerance = 0.1)
+WindEngine.Animation.Path3D :: static WindEngine.Animation.Path3D CatmullRom(System.Collections.Generic.IList`1<System.Numerics.Vector3> points, optional System.Boolean closed = False, optional System.Single tolerance = 0.1)
+WindEngine.Animation.Path3D :: static WindEngine.Animation.Path3D FromJson(System.String json, optional System.Single tolerance = 0.1)
+WindEngine.Animation.Path3D sealed class : System.Object
 WindEngine.Animation.Tween :: System.Double get_Duration()
 WindEngine.Animation.Tween :: System.Void Sample(System.Double seconds)
 WindEngine.Animation.Tween :: property System.Double Duration
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween Follow(WindEngine.Animation.Curve curve, System.Action`1<System.Single> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null)
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween Follow(WindEngine.Animation.Path2D path, System.Action`1<System.Numerics.Vector2> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null)
+WindEngine.Animation.Tween :: static WindEngine.Animation.Tween Follow(WindEngine.Animation.Path3D path, System.Action`1<System.Numerics.Vector3> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null)
 WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(System.Numerics.Vector2 from, System.Numerics.Vector2 to, System.Action`1<System.Numerics.Vector2> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null)
 WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(System.Numerics.Vector3 from, System.Numerics.Vector3 to, System.Action`1<System.Numerics.Vector3> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null)
 WindEngine.Animation.Tween :: static WindEngine.Animation.Tween To(System.Numerics.Vector4 from, System.Numerics.Vector4 to, System.Action`1<System.Numerics.Vector4> set, System.Double duration, optional System.Func`2<System.Single,System.Single> ease = null)
@@ -7238,6 +7339,7 @@ WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.Color 
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.Color get_EffectiveColorMult()
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.DrawMode get_DrawMode()
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.GraphicsScope Borrow()
+WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Drawing.MaskScope PushMask(WindEngine.Graphics.Drawing.Mask mask, optional System.Single x = 0, optional System.Single y = 0, optional System.Single scaleX = 1, optional System.Single scaleY = 1)
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Imaging.Image get_DestImage()
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Rendering.RenderContext get_Context()
 WindEngine.Graphics.Drawing.DrawingContext :: WindEngine.Graphics.Rendering.RenderDevice get_RenderDevice()
@@ -7268,6 +7370,19 @@ WindEngine.Graphics.Drawing.GraphicsScope :: System.Void Dispose()
 WindEngine.Graphics.Drawing.GraphicsScope :: WindEngine.Graphics.Drawing.DrawingContext get_Graphics()
 WindEngine.Graphics.Drawing.GraphicsScope :: property WindEngine.Graphics.Drawing.DrawingContext Graphics
 WindEngine.Graphics.Drawing.GraphicsScope sealed struct : System.ValueType [Obsolete:0100525479706573207769746820656D626564646564207265666572656E63657320617265206E6F7420737570706F7274656420696E20746869732076657273696F6E206F6620796F757220636F6D70696C65722E010000]
+WindEngine.Graphics.Drawing.Mask :: System.Byte GetAlpha(System.Single x, System.Single y)
+WindEngine.Graphics.Drawing.Mask :: WindEngine.Graphics.Drawing.Mask Inverted()
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Alpha(System.ReadOnlySpan`1<System.Byte> alpha, System.Int32 width, System.Int32 height, WindEngine.FRect bounds)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Circle(System.Single x, System.Single y, System.Single radius)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Ellipse(WindEngine.FRect bounds)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Image(WindEngine.Graphics.Imaging.Image image, WindEngine.FRect bounds)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Path(WindEngine.Animation.Path2D path)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Polygon(System.ReadOnlySpan`1<System.Numerics.Vector2> points)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask Rectangle(WindEngine.FRect bounds)
+WindEngine.Graphics.Drawing.Mask :: static WindEngine.Graphics.Drawing.Mask RoundedRectangle(WindEngine.FRect bounds, System.Single radius)
+WindEngine.Graphics.Drawing.Mask sealed class : System.Object
+WindEngine.Graphics.Drawing.MaskScope :: System.Void Dispose()
+WindEngine.Graphics.Drawing.MaskScope sealed struct : System.ValueType [Obsolete:0100525479706573207769746820656D626564646564207265666572656E63657320617265206E6F7420737570706F7274656420696E20746869732076657273696F6E206F6620796F757220636F6D70696C65722E010000]
 WindEngine.Graphics.Drawing.SoftwareCursor :: System.Void .ctor(WindEngine.Graphics.Rendering.RenderContext render)
 WindEngine.Graphics.Drawing.SoftwareCursor :: System.Void Draw(System.Numerics.Vector2 logicalPosition)
 WindEngine.Graphics.Drawing.SoftwareCursor :: System.Void Set(WindEngine.Input.CursorRequest request)
@@ -12035,6 +12150,7 @@ WindEngine.UI.Core.UiNode :: System.Void set_AccessibilityLiveUpdates(System.Boo
 WindEngine.UI.Core.UiNode :: System.Void set_AccessibleDescription(System.String value)
 WindEngine.UI.Core.UiNode :: System.Void set_AccessibleName(System.String value)
 WindEngine.UI.Core.UiNode :: System.Void set_Activated(System.Action`1<WindEngine.UI.Input.UiActionContext> value)
+WindEngine.UI.Core.UiNode :: System.Void set_ClipMask(WindEngine.Graphics.Drawing.Mask value)
 WindEngine.UI.Core.UiNode :: System.Void set_CommandRequested(System.Func`3<WindEngine.UI.Input.UiActionContext,WindEngine.UI.Input.UiCommand,System.Boolean> value)
 WindEngine.UI.Core.UiNode :: System.Void set_ContextMenu(WindEngine.UI.Overlays.UiContextMenu value)
 WindEngine.UI.Core.UiNode :: System.Void set_DebugName(System.String value)
@@ -12064,6 +12180,7 @@ WindEngine.UI.Core.UiNode :: System.Void set_ToolTip(WindEngine.UI.Overlays.UiTo
 WindEngine.UI.Core.UiNode :: System.Void set_Visible(System.Boolean value)
 WindEngine.UI.Core.UiNode :: System.Void set_ZIndex(System.Int32 value)
 WindEngine.UI.Core.UiNode :: T Add<T : WindEngine.UI.Core.UiNode>(T child)
+WindEngine.UI.Core.UiNode :: WindEngine.Graphics.Drawing.Mask get_ClipMask()
 WindEngine.UI.Core.UiNode :: WindEngine.Rect LocalToScreenPixels(WindEngine.UI.Geometry.UiRect local)
 WindEngine.UI.Core.UiNode :: WindEngine.UI.Core.UiNode HitTest(WindEngine.UI.Geometry.UiPoint point)
 WindEngine.UI.Core.UiNode :: WindEngine.UI.Core.UiNode get_GamepadRightStickActionTarget()
@@ -12127,6 +12244,7 @@ WindEngine.UI.Core.UiNode :: property System.Single ScaleY
 WindEngine.UI.Core.UiNode :: property System.String AccessibleDescription
 WindEngine.UI.Core.UiNode :: property System.String AccessibleName
 WindEngine.UI.Core.UiNode :: property System.String DebugName
+WindEngine.UI.Core.UiNode :: property WindEngine.Graphics.Drawing.Mask ClipMask
 WindEngine.UI.Core.UiNode :: property WindEngine.UI.Core.UiNode GamepadRightStickActionTarget
 WindEngine.UI.Core.UiNode :: property WindEngine.UI.Core.UiNode Parent
 WindEngine.UI.Core.UiNode :: property WindEngine.UI.Core.UiServices Services

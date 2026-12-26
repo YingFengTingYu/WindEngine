@@ -91,6 +91,28 @@ public sealed class Tween
 
     public static TweenSequence Sequence() => new();
 
+    public static Tween Follow(Path2D path, Action<System.Numerics.Vector2> set, double duration, Func<float, float>? ease = null)
+    {
+        BclCompat.ThrowIfNull(path);
+        BclCompat.ThrowIfNull(set);
+        return new Tween(duration, t => set(path.GetPointAtDistance(t * path.Length)), ease);
+    }
+
+    public static Tween Follow(Path3D path, Action<System.Numerics.Vector3> set, double duration, Func<float, float>? ease = null)
+    {
+        BclCompat.ThrowIfNull(path);
+        BclCompat.ThrowIfNull(set);
+        return new Tween(duration, t => set(path.GetPointAtDistance(t * path.Length)), ease);
+    }
+
+    public static Tween Follow(Curve curve, Action<float> set, double duration, Func<float, float>? ease = null)
+    {
+        BclCompat.ThrowIfNull(curve);
+        BclCompat.ThrowIfNull(set);
+        return new Tween(duration, t => set(curve.Evaluate(t == 1 ? curve.End :
+            (float)(curve.Start + ((double)curve.End - curve.Start) * t))), ease);
+    }
+
     public static Tween To<T>(T from, T to, Action<T> set, double duration, Func<T, T, float, T> interpolate, Func<float, float>? ease = null)
     {
         BclCompat.ThrowIfNull(set);

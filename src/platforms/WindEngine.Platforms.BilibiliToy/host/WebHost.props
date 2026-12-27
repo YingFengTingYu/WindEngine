@@ -1,0 +1,14 @@
+<Project>
+    <!-- The project body has set its RID, but the SDK has not selected a browser runtime yet. -->
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(OutputType)' == 'Exe'">
+        <WindEngineWebHost Condition="'$(WindEngineWebHost)' == '' and '$(BsDebug)' == ''">true</WindEngineWebHost>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(WindEngineWebHost)' == 'true'">
+        <_WindBootsharp>$(NuGetPackageRoot)/bootsharp/0.9.0</_WindBootsharp>
+        <_WindWebModuleName>$(BootsharpName)</_WindWebModuleName>
+        <_WindWebLinkFlags>$(EmccFlags)</_WindWebLinkFlags>
+        <UsingBrowserRuntimeWorkload Condition="'$(Configuration)' != 'Debug'">false</UsingBrowserRuntimeWorkload>
+        <SelfContained Condition="'$(Configuration)' == 'Debug'">true</SelfContained>
+    </PropertyGroup>
+    <Import Project="$(_WindBootsharp)/build/Bootsharp.props" Condition="'$(WindEngineWebHost)' == 'true' and '$(BsDebug)' == '' and Exists('$(_WindBootsharp)/build/Bootsharp.props')" />
+</Project>

@@ -779,6 +779,11 @@
                 "WindEngine.Shaders.Build"
             ]
         },
+        "WindEngine.Platforms.BilibiliToy": {
+            "components": [
+                "Bootsharp"
+            ]
+        },
         "WindEngine.Platforms.Web": {
             "components": [
                 "Bootsharp"

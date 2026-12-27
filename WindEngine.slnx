@@ -22,6 +22,7 @@
     <Folder Name="/Platforms/">
         <Project Path="src/platforms/WindEngine.Platforms.Haiku/WindEngine.Platforms.Haiku.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Android/WindEngine.Platforms.Android.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.BilibiliToy/WindEngine.Platforms.BilibiliToy.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS/WindEngine.Platforms.iOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS.Legacy/WindEngine.Platforms.iOS.Legacy.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.FreeBSD/WindEngine.Platforms.FreeBSD.csproj" />

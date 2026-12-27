@@ -17,6 +17,7 @@ WindEngine	WindEngine.Hosts.Avalonia
 WindEngine	WindEngine.Hosts.SDL2
 WindEngine	WindEngine.Hosts.SDL3
 WindEngine	WindEngine.Platforms.Android
+WindEngine	WindEngine.Platforms.BilibiliToy
 WindEngine	WindEngine.Platforms.FreeBSD
 WindEngine	WindEngine.Platforms.Haiku
 WindEngine	WindEngine.Platforms.Linux

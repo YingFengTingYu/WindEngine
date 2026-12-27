@@ -4,7 +4,7 @@
 
 ## 两种检查范围
 
-**推送和拉取请求**会触发[桌面工作流](../.github/workflows/package-contracts.yml)（限所列文件路径）。它打包 Windows、SDL2、SDL3 和通用模块，启用 SDK 的跨框架兼容检查。要在本地重现，请使用空的输出目录，以免混入其他版本的包。
+**推送和拉取请求**会触发[桌面工作流](../.github/workflows/package-contracts.yml)（限所列文件路径）。它打包 Windows、Avalonia、SDL2、SDL3 和通用模块，启用 SDK 的跨框架兼容检查。要在本地重现，请使用空的输出目录，以免混入其他版本的包。
 
 ```powershell
 $feed = "artifacts/check-desktop"
@@ -12,7 +12,7 @@ $feed = "artifacts/check-desktop"
     $old = $env:EnablePackageValidation
     try {
         $env:EnablePackageValidation = 'true'
-        ./build/pack-local.ps1 -Platforms Windows -Hosts SDL2,SDL3 -OutputDirectory $feed
+        ./build/pack-local.ps1 -Platforms Windows -Hosts Avalonia,SDL2,SDL3 -OutputDirectory $feed
     } finally { $env:EnablePackageValidation = $old }
 }
 ./build/verify-release.ps1 -Desktop -Feed $feed
@@ -24,7 +24,7 @@ $feed = "artifacts/check-desktop"
 ./build/verify-release.ps1
 ```
 
-完整检查要求每个基线包都在场。桌面检查至少要求 [desktop.txt](../tests/PackageContracts/desktop.txt) 中的 35 个包。两种模式都会拒绝无基线的新包、不同版本混放、内部依赖缺失、仓库提交不一致及许可或说明文件异常。Spine 播放包单独核对运行时许可。
+完整检查要求每个基线包都在场。桌面检查要求包含 [desktop.txt](../tests/PackageContracts/desktop.txt) 列出的所有包。两种模式都会拒绝无基线的新包、不同版本混放、内部依赖缺失、仓库提交不一致及许可或说明文件异常。Spine 播放包单独核对运行时许可。
 
 每次运行在 `artifacts/release-checks` 下新建独立项目和 NuGet 缓存，避免同版本旧包掩盖问题。可以用 `-Work` 指定临时目录。排查结束后可删除该次运行输出的目录。
 
@@ -75,7 +75,7 @@ dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提�
 ./build/pack-tool-host.ps1 -ToolHost win-x64 -Feed artifacts/tool-hosts
 ```
 
-将该目录添加为额外的本地包源，用 `WindEngine.Build.win-x64` 替换项目中的 `WindEngine.Build` 并保留 `PrivateAssets="all"`。单独使用 CLI 时安装 `WindEngine.Pack.win-x64`，命令仍为 `windpack`。同一项目只选一种 Build 包。专用包使用独立的 ID 和目录，不参与 59 包通用发行集。桌面工作流检查六种文件清单，并在 Windows x64 安装工具、重建历史样本、编译指南示例。
+将该目录添加为额外的本地包源，用 `WindEngine.Build.win-x64` 替换项目中的 `WindEngine.Build` 并保留 `PrivateAssets="all"`。单独使用 CLI 时安装 `WindEngine.Pack.win-x64`，命令仍为 `windpack`。同一项目只选一种 Build 包。专用包使用独立的 ID 和目录，不参与通用发行集。桌面工作流检查六种文件清单，并在 Windows x64 安装工具、重建历史样本、编译指南示例。
 
 ## 本地复现完整验收（可选）
 
@@ -89,7 +89,7 @@ dev.102 移除了两个工具包各自携带的 `wind-assets`，核心包仍提�
 
 ## 用 GitHub Actions 构建并发布到 NuGet.org
 
-[发布工作流](../.github/workflows/nuget-release.yml)在 GitHub 托管的 Windows 运行器上检出当前 `main` 提交，分别构建通用包、Apple、Android、社区平台、Windows Phone 和 Linux 发布工具。CI 会下载并校验[特殊 SDK](../provenance/platform-toolchains.json)，WP7 镜像仅用于提取编译引用。无需在本机打包或预先创建 GitHub Release。
+[发布工作流](../.github/workflows/nuget-release.yml)在 GitHub 托管的 Windows 运行器上检出当前 `main` 提交，分别构建通用包（含 Web 和 [Bilibili Toy](platforms/BilibiliToy.md)）、Apple、Android、社区平台、Windows Phone 和 Linux 发布工具。CI 会下载并校验[特殊 SDK](../provenance/platform-toolchains.json)，WP7 镜像仅用于提取编译引用。无需在本机打包或预先创建 GitHub Release。
 
 首次配置时，在 NuGet.org 的 [Trusted Publishing](https://www.nuget.org/account/trustedpublishing) 创建 GitHub Actions 策略。仓库填写 `YingFengTingYu/WindEngine`，工作流文件名填写 `nuget-release.yml`，环境填写 `nuget.org`。授权范围只勾选推送新包和新版本，分两行填写 `WindEngine` 和 `WindEngine.*`。在同名 GitHub 环境中设置 `NUGET_USER`，值为创建策略的 NuGet 用户名。环境只允许 `main` 分支和 `v*.*.*` 标签部署。发布作业通过 OIDC 获取短期凭据。
 

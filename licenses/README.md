@@ -12,7 +12,7 @@
 | WindEngine.Platforms.Windows | 移植的 SDL 手柄代码和数据库 |
 | WindEngine.Hosts.SDL2 | SDL2 原生载荷 |
 | WindEngine.Graphics.SDLGPU | SDL3、ppy.SDL3-CS、SDL_shadercross 及其原生依赖。macOS 的 vkd3d 对应源码见 SDL3-CS.MacOS.Shadercross 包内的 `licenses/sources/` |
-| WindEngine.Platforms.BilibiliToy | 哔哩哔哩 Toy 宿主使用的 Bootsharp，平台 SDK 由官方页面在运行时提供 |
+| WindEngine.Platforms.BilibiliToy | [Bootsharp](components/Bootsharp/LICENSE.md) 和用于解压 WASM 的 [tiny-inflate](components/tiny-inflate/LICENSE)。Toy SDK 由容器提供或在运行时从官方地址加载 |
 | WindEngine.Platforms.Web | 浏览器宿主使用的 Bootsharp |
 | WindEngine.Platforms.Switch.Homebrew | libnx、Mesa、Nouveau |
 | WindEngine.Graphics.Deko3d | deko3d |

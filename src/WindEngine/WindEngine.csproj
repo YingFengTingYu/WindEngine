@@ -39,6 +39,7 @@
         <InternalsVisibleTo Include="WindEngine.Platforms.tvOS" />
         <InternalsVisibleTo Include="WindEngine.Platforms.visionOS" />
         <InternalsVisibleTo Include="WindEngine.Platforms.macOS" />
+        <InternalsVisibleTo Include="WindEngine.Platforms.BilibiliToy" />
         <InternalsVisibleTo Include="WindEngine.Platforms.Web" />
         <InternalsVisibleTo Include="WindEngine.Platforms.OpenHarmony" />
         <InternalsVisibleTo Include="WindEngine.Hosts.Avalonia" />

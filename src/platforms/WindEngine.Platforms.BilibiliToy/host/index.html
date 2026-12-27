@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>WindEngine · Bilibili Toy</title>
+    <style>
+        html, body, main, canvas { margin: 0; width: 100%; height: 100%; }
+        body { background: #131a2a; color: white; }
+        canvas { display: block; touch-action: none; }
+        #status { position: fixed; top: 0; left: 1em; }
+    </style>
+    <main><canvas tabindex="0" aria-label="Game canvas"></canvas></main>
+    <p id="status" role="status">正在加载…</p>
+    <script type="module">
+        const status = document.querySelector('#status');
+        try {
+            const { startBilibiliToy } = await import('./wind/wind-start.mjs');
+            await startBilibiliToy();
+            status.hidden = true;
+        } catch (error) {
+            status.textContent = String(error);
+            console.error(error);
+        }
+    </script>
+</html>

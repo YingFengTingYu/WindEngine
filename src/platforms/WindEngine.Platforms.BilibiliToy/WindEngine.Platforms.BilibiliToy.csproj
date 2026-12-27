@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <Description>Standalone Bilibili Toy host, JavaScript SDK integration and ZIP publishing for WindEngine.</Description>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>annotations</Nullable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);WindPackToyTool</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="$(WindEngineRoot)docs/platforms/BilibiliToy.md" Pack="true" PackagePath="README.md" />
+        <Compile Include="../TextRegistry.cs" Link="TextRegistry.cs" />
+        <ProjectReference Include="../../WindEngine/WindEngine.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.OpenGL/WindEngine.Graphics.OpenGL.csproj" />
+        <ProjectReference Include="../../graphics/WindEngine.Graphics.WebGPU/WindEngine.Graphics.WebGPU.csproj" />
+        <None Update="web/**/*" Pack="true" PackagePath="%(Identity)" />
+        <PackageReference Include="Bootsharp" Version="[0.9.0]" ExcludeAssets="build;buildTransitive;analyzers" PrivateAssets="none" />
+        <Compile Remove="host/**/*.cs" />
+        <None Include="host/**/*.cs" />
+        <None Update="host/**/*" Pack="true" PackagePath="%(Identity)" />
+        <None Update="buildTransitive/*" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Remove="pack/**/*.cs" />
+        <None Remove="pack/**/*" />
+        <ProjectReference Include="pack/WindEngine.Toy.Pack.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    </ItemGroup>
+    <Target Name="WindPackToyTool">
+        <MSBuild Projects="pack/WindEngine.Toy.Pack.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);TargetFramework=net10.0">
+            <Output TaskParameter="TargetOutputs" ItemName="_ToyTool" />
+        </MSBuild>
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="@(_ToyTool);@(_ToyTool->'%(RootDir)%(Directory)%(Filename).deps.json');@(_ToyTool->'%(RootDir)%(Directory)%(Filename).runtimeconfig.json')" PackagePath="tools/net10.0/" />
+        </ItemGroup>
+    </Target>
+</Project>

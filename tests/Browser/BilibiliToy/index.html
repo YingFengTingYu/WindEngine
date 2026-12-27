@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Toy platform smoke test</title>
+<style>html, body, canvas { margin: 0; width: 100%; height: 100%; } canvas { display: block }</style>
+<canvas></canvas>
+<script type="module">
+    // This fixture is local only. It never contacts a real host or submits a player's data.
+    let values;
+    globalThis.toy = {
+        isSupport: async name => typeof toy[name] === 'function',
+        getAuthorRelation: async () => ({status: 'ok', data: {isFollowing: true}}),
+        getAuthorProfile: async () => ({status: 'ok', data: {nickname: 'author'}}),
+        getUserProfile: async () => ({nickname: 'visitor'}),
+        setCloudStorage: async items => { values = items; },
+        getCloudStorage: async keys => ({[keys[0]]: values[keys[0]]}),
+        submitScore: async ({board, score}) => ({score: board === 2 ? score : 0}),
+        checkInputSafety: async ({text}) => ({status: 'ok', passed: text === 'hello'}),
+    };
+    try {
+        const { startBilibiliToy } = await import('./wind/wind-start.mjs');
+        let program;
+        await startBilibiliToy({ configure: ({bindings}) => { program = bindings.Program; } });
+        const poll = () => {
+            const result = program.getProbeResult();
+            if (result === 'pending') requestAnimationFrame(poll);
+            else document.body.dataset.result = result;
+        };
+        poll();
+    } catch (error) {
+        document.body.dataset.result = String(error);
+        console.error(error);
+    }
+</script>
+</html>

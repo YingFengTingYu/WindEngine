@@ -288,6 +288,10 @@
         <None Include="$(WindEngineRoot)licenses/components/ZstdSharp/LICENSE" Pack="true" PackagePath="licenses/ZstdSharp/" Link="licenses/ZstdSharp/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
         <None Include="$(WindEngineRoot)tools/WindEngine.Shaders.Compiler/Backends/Gxm/LICENSE.open-shacccg.txt" Pack="true" PackagePath="licenses/open-shacccg/" Link="licenses/open-shacccg/LICENSE.open-shacccg.txt" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.BilibiliToy'">
+        <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Pack="true" PackagePath="licenses/Bootsharp/" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/tiny-inflate/LICENSE" Pack="true" PackagePath="licenses/tiny-inflate/" Link="licenses/tiny-inflate/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+    </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Web'">
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Pack="true" PackagePath="licenses/Bootsharp/" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>

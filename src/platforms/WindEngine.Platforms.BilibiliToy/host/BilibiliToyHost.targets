@@ -1,0 +1,93 @@
+<Project>
+    <PropertyGroup>
+        <BootsharpName Condition="'$(_WindToyModuleName)' != ''">$(_WindToyModuleName)</BootsharpName>
+        <EmccMaximumHeapSize Condition="'$(EmccMaximumHeapSize)' == ''">4294967296</EmccMaximumHeapSize>
+        <!-- BootsharpJS runs the final wasm-opt -O3 pass. Keep the native link at the toolchain default. -->
+        <EmccFlags>$(_WindToyLinkFlags) -fwasm-exceptions</EmccFlags>
+        <WindEngineBilibiliToySiteDirectory Condition="'$(WindEngineBilibiliToySiteDirectory)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseOutputPath)', '$(Configuration)', 'site'))</WindEngineBilibiliToySiteDirectory>
+        <WindEngineBilibiliToyZip Condition="'$(WindEngineBilibiliToyZip)' == ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseOutputPath)', '$(Configuration)', '$(MSBuildProjectName).zip'))</WindEngineBilibiliToyZip>
+        <WindEngineBilibiliToyCreateZip Condition="'$(WindEngineBilibiliToyCreateZip)' == '' and '$(Configuration)' == 'Release'">true</WindEngineBilibiliToyCreateZip>
+        <WindEngineBilibiliToyAssetsDirectory>$(WindEngineBilibiliToySiteDirectory)/wind</WindEngineBilibiliToyAssetsDirectory>
+        <_WindToyIntermediate>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'wind-bilibili-toy', '$(Configuration)'))</_WindToyIntermediate>
+        <BootsharpPublishDirectory>$(_WindToyIntermediate)module</BootsharpPublishDirectory>
+        <BootsharpBinariesDirectory>$(BootsharpPublishDirectory)/wasm</BootsharpBinariesDirectory>
+        <BootsharpPackageDirectory>$(_WindToyIntermediate)</BootsharpPackageDirectory>
+        <WindEngineBilibiliToyDefaultIndex>$(MSBuildThisFileDirectory)index.html</WindEngineBilibiliToyDefaultIndex>
+        <WindEngineAppIconPlatform>web</WindEngineAppIconPlatform>
+        <WindEngineAppIconOutput>$(WindEngineBilibiliToySiteDirectory)</WindEngineAppIconOutput>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="$(MSBuildThisFileDirectory)BilibiliToyApplication.cs" Link="WindEngine/BilibiliToyApplication.cs" />
+        <Analyzer Include="$(NuGetPackageRoot)/bootsharp.common/0.9.0/analyzers/dotnet/cs/Bootsharp.Generate.dll" />
+    </ItemGroup>
+    <!-- Bootsharp disables the Mono workload for NativeAOT. Resolve the matching net10 native tools. -->
+    <ImportGroup Condition="'$(Configuration)' != 'Debug' and '$(EmscriptenSdkToolsPath)' == ''">
+        <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.Emscripten.Python.net10" Condition="!$([MSBuild]::IsOsPlatform('Linux'))" />
+        <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.Emscripten.Node.net10" />
+        <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.Emscripten.Sdk.net10" />
+        <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.Emscripten.Cache.net10" />
+    </ImportGroup>
+    <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+        <EMSDK></EMSDK>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+        <EmscriptenEnvVars Include="EM_CONFIG=$([MSBuild]::NormalizePath('$(EmscriptenUpstreamEmscriptenPath)', '.emscripten'))" />
+    </ItemGroup>
+    <Import Project="$(_WindBootsharp)/build/Bootsharp.targets" Condition="'$(BsRoot)' == '' and Exists('$(_WindBootsharp)/build/Bootsharp.targets')" />
+    <Target Name="WindEnginePublishBilibiliToySite" AfterTargets="BootsharpJS" DependsOnTargets="WindEngineCopyBilibiliToyBundles">
+        <Error Condition="'$(Configuration)' == 'Release' and (!$(BsLlvm) or $(BsDebug) or '$(BsBinaryenExitCode)' != '0')"
+               Text="Release Bilibili Toy publication requires Bootsharp NativeAOT-LLVM and a successful wasm-opt pass. Add the workload's Emscripten bin directory to PATH." />
+        <PropertyGroup>
+            <_WindToyIndex Condition="'$(WindEngineBilibiliToyIndex)' != ''">$(WindEngineBilibiliToyIndex)</_WindToyIndex>
+            <_WindToyIndex Condition="'$(_WindToyIndex)' == '' and Exists('$(MSBuildProjectDirectory)/index.html')">$(MSBuildProjectDirectory)/index.html</_WindToyIndex>
+            <_WindToyIndex Condition="'$(_WindToyIndex)' == ''">$(MSBuildThisFileDirectory)index.html</_WindToyIndex>
+        </PropertyGroup>
+        <ItemGroup>
+            <_WindToyRuntime Include="$(BootsharpPublishDirectory)/**/*" Exclude="$(BootsharpPublishDirectory)/**/*.d.ts;$(BootsharpPublishDirectory)/**/*.d.mts" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_WindToyRuntime)" DestinationFiles="@(_WindToyRuntime->'$(WindEngineBilibiliToySiteDirectory)/runtime/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="$(_WindToyIndex)" DestinationFiles="$(WindEngineBilibiliToySiteDirectory)/index.html" />
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)wind-start.mjs;$(MSBuildThisFileDirectory)wind-gravity.mjs" DestinationFolder="$(WindEngineBilibiliToyAssetsDirectory)" />
+        <ItemGroup>
+            <_WindToyHostLicense Include="$(MSBuildThisFileDirectory)../licenses/**/*" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_WindToyHostLicense)" DestinationFiles="@(_WindToyHostLicense->'$(WindEngineBilibiliToyAssetsDirectory)/licenses/%(RecursiveDir)%(Filename)%(Extension)')" />
+        <AssignTargetPath Files="@(WindEngineBilibiliToyFile)" RootFolder="$(MSBuildProjectDirectory)">
+            <Output TaskParameter="AssignedFiles" ItemName="_WindToyFile" />
+        </AssignTargetPath>
+        <Copy SourceFiles="@(_WindToyFile)" DestinationFiles="@(_WindToyFile->'$(WindEngineBilibiliToySiteDirectory)/%(TargetPath)')" SkipUnchangedFiles="true" />
+        <Message Importance="high" Text="WindEngine Bilibili Toy site: $(WindEngineBilibiliToySiteDirectory)" />
+    </Target>
+    <!-- Use only this publication's inputs. A reused site directory may also contain debug or unrelated files. -->
+    <Target Name="WindEngineCollectBilibiliToyFiles" AfterTargets="WindEnginePublishBilibiliToySite" Condition="'$(WindEngineBilibiliToyCreateZip)' == 'true'">
+        <ItemGroup>
+            <_WindToyPackage Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == 'WindEngine' or '%(ReferencePath.NuGetPackageId)' == 'WindEngine.Video.Managed'" />
+            <_WindToyLicense Include="$(NuGetPackageRoot)/$([System.String]::Copy('%(_WindToyPackage.NuGetPackageId)').ToLowerInvariant())/%(_WindToyPackage.NuGetPackageVersion)/licenses/**/*;$(NuGetPackageRoot)/$([System.String]::Copy('%(_WindToyPackage.NuGetPackageId)').ToLowerInvariant())/%(_WindToyPackage.NuGetPackageVersion)/LICENSE">
+                <ToyPackage>$([System.String]::Copy('%(_WindToyPackage.NuGetPackageId)').ToLowerInvariant())</ToyPackage>
+            </_WindToyLicense>
+        </ItemGroup>
+        <Copy SourceFiles="@(_WindToyLicense)" DestinationFiles="@(_WindToyLicense->'$(WindEngineBilibiliToyAssetsDirectory)/licenses/%(ToyPackage)/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+        <ItemGroup>
+            <WindEngineBilibiliToyPackageFile Include="index.html;wind/wind-start.mjs;wind/wind-gravity.mjs;wind/wind-assets/catalogs.list" />
+            <WindEngineBilibiliToyPackageFile Include="@(_WindToyHostLicense->'wind/licenses/%(RecursiveDir)%(Filename)%(Extension)')" />
+            <WindEngineBilibiliToyPackageFile Include="@(_WindToyAsset->'wind/%(RecursiveDir)%(Filename)%(Extension)');@(_WindToyRuntime->'runtime/%(RecursiveDir)%(Filename)%(Extension)')" />
+            <WindEngineBilibiliToyPackageFile Include="@(_WindToyNotice->'wind/%(TargetPath)');@(_WindAssetFile->'wind/%(TargetPath)');@(_WindToyFile->'%(TargetPath)')" />
+            <WindEngineBilibiliToyPackageFile Include="@(_WindToyLicense->'wind/licenses/%(ToyPackage)/%(RecursiveDir)%(Filename)%(Extension)')" />
+        </ItemGroup>
+    </Target>
+    <Target Name="WindEnginePackageBilibiliToy" AfterTargets="WindEngineCollectBilibiliToyFiles" Condition="'$(WindEngineBilibiliToyCreateZip)' == 'true'">
+        <PropertyGroup>
+            <_WindToyDotNet>$(DotNetHostPath)</_WindToyDotNet>
+            <_WindToyDotNet Condition="'$(_WindToyDotNet)' == ''">dotnet</_WindToyDotNet>
+            <_WindToyTool>$(MSBuildThisFileDirectory)../tools/net10.0/WindEngine.Toy.Pack.dll</_WindToyTool>
+            <_WindToyTool Condition="!Exists('$(_WindToyTool)')">$(MSBuildThisFileDirectory)../pack/bin/$(Configuration)/net10.0/WindEngine.Toy.Pack.dll</_WindToyTool>
+            <_WindToyFileList>$(_WindToyIntermediate)toy-files.txt</_WindToyFileList>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(_WindToyFileList)" Lines="@(WindEngineBilibiliToyPackageFile->DistinctWithCase())" Overwrite="true" />
+        <Exec EnvironmentVariables="WIND_TOY_ESBUILD=$(WindEngineBilibiliToyEsbuild)"
+              Command="&quot;$(_WindToyDotNet)&quot; &quot;$(_WindToyTool)&quot; &quot;$(WindEngineBilibiliToySiteDirectory)/.&quot; &quot;$(_WindToyFileList)&quot; &quot;$(WindEngineBilibiliToyZip)&quot;" />
+        <ItemGroup>
+            <FileWrites Include="$(WindEngineBilibiliToyZip);$(_WindToyFileList)" />
+        </ItemGroup>
+    </Target>
+</Project>

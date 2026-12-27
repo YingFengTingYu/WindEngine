@@ -16,7 +16,7 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 
 ## 开始使用
 
-当前预览版为 `0.1.0-preview.7`。从 NuGet.org 安装时，勾选“包括预发行版”，或在项目目录运行 `dotnet add package WindEngine --version 0.1.0-preview.7`。请让平台包与构建工具使用相同版本。预览期内公共接口仍可能调整。
+当前预览版为 `0.1.0-preview.8`。从 NuGet.org 安装时，勾选“包括预发行版”，或在项目目录运行 `dotnet add package WindEngine --version 0.1.0-preview.8`。请让平台包与构建工具使用相同版本。预览期内公共接口仍可能调整。
 
 已有项目请先参阅[从 dev.100 升级到 dev.101](docs/升级到dev.101.md)。从 dev.102 到 dev.104，平台宿主的可选参数已改为属性初始化，资源目录改用只读集合，并补全了常用接口的可空标注。升级时请同步更新依赖引擎的模块并重编译。按构建机选择工具包及完整发布步骤见 [NuGet 发布检查](docs/NuGet发布检查.md)。
 
@@ -27,6 +27,8 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 在项目教程里从零创建 2D 或 3D 游戏，查看平台发布步骤并操作引擎示例。 [在线教程](https://yingfengtingyu.github.io/WindEngine/) · [UiGallery 源码与运行方式](samples/UiGallery) · [Hello 示例](samples/Hello)
 
 用 Slang 计算着色器生成动态等高线，在同一帧显示 GPU 输出。[计算着色器示例](samples/ComputeShader)
+
+[发布到哔哩哔哩 Toy](docs/platforms/BilibiliToy.md) 时，入口项目引用 `WindEngine.Platforms.BilibiliToy`。平台包提供浏览器宿主和 Toy SDK 接口，Release 构建生成本地预览站点和上传用的 ZIP。
 
 使用 .NET 10 或兼容的更新版本 SDK。完整解决方案需要 .NET 11 SDK，以及 libnx、Vita、OpenOrbis 等相应的工作负载。仓库不通过 `global.json` 固定 SDK，Windows 可使用已安装的 .NET 11 SDK。构建双目标库时会同时生成两个版本的程序集。平台工作负载及原生工具链按目标安装，Web 构建也需要配齐 .NET 10 的 WASM 工具链。
 

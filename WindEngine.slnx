@@ -22,6 +22,7 @@
     <Folder Name="/Platforms/">
         <Project Path="src/platforms/WindEngine.Platforms.Haiku/WindEngine.Platforms.Haiku.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.Android/WindEngine.Platforms.Android.csproj" />
+        <Project Path="src/platforms/WindEngine.Platforms.BilibiliToy/WindEngine.Platforms.BilibiliToy.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS/WindEngine.Platforms.iOS.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.iOS.Legacy/WindEngine.Platforms.iOS.Legacy.csproj" />
         <Project Path="src/platforms/WindEngine.Platforms.FreeBSD/WindEngine.Platforms.FreeBSD.csproj" />
@@ -68,6 +69,7 @@
         <Project Path="src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
     </Folder>
     <Folder Name="/Tools/">
+        <Project Path="src/platforms/WindEngine.Platforms.BilibiliToy/pack/WindEngine.Toy.Pack.csproj" />
         <Project Path="tools/WindEngine.Build/WindEngine.Build.csproj" />
         <Project Path="tools/WindEngine.Audio.Interactive.Build/WindEngine.Audio.Interactive.Build.csproj" />
         <Project Path="tools/WindEngine.Particles.Cocos.Build/WindEngine.Particles.Cocos.Build.csproj" />

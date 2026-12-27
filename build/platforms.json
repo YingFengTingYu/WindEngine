@@ -137,6 +137,16 @@
             "buildHost": "bootsharp nativeaot llvm"
         },
         {
+            "id": "bilibilitoy",
+            "framework": "net10.0",
+            "backends": [
+                "WebGL",
+                "WebGPU"
+            ],
+            "artifact": "Toy ZIP",
+            "buildHost": "bootsharp nativeaot llvm"
+        },
+        {
             "id": "freebsd",
             "framework": "net10.0",
             "backends": [

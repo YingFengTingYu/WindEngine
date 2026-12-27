@@ -1,0 +1,15 @@
+<Project>
+    <!-- The project body has set its RID, but the SDK has not selected a browser runtime yet. -->
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(OutputType)' == 'Exe'">
+        <WindEngineBilibiliToyHost Condition="'$(WindEngineBilibiliToyHost)' == '' and '$(BsDebug)' == ''">true</WindEngineBilibiliToyHost>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(WindEngineBilibiliToyHost)' == 'true'">
+        <WindEngineAppPlatform Condition="'$(WindEngineAppPlatform)' == ''">bilibilitoy</WindEngineAppPlatform>
+        <_WindBootsharp>$(NuGetPackageRoot)/bootsharp/0.9.0</_WindBootsharp>
+        <_WindToyModuleName>$(BootsharpName)</_WindToyModuleName>
+        <_WindToyLinkFlags>$(EmccFlags)</_WindToyLinkFlags>
+        <UsingBrowserRuntimeWorkload Condition="'$(Configuration)' != 'Debug'">false</UsingBrowserRuntimeWorkload>
+        <SelfContained Condition="'$(Configuration)' == 'Debug'">true</SelfContained>
+    </PropertyGroup>
+    <Import Project="$(_WindBootsharp)/build/Bootsharp.props" Condition="'$(WindEngineBilibiliToyHost)' == 'true' and '$(BsDebug)' == '' and Exists('$(_WindBootsharp)/build/Bootsharp.props')" />
+</Project>

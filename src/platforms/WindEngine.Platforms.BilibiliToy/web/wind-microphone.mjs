@@ -1,9 +1,14 @@
-export function createMicrophone(memory) {
+import { toyClient } from './wind-toy.mjs';
+
+export function createMicrophone(memory, client = toyClient) {
+    function stop(source) {
+        client.stopMedia(source).catch(() => source.getTracks().forEach(track => track.stop()));
+    }
     let generation = 0, stream, context, node, ring, head = 0, count = 0;
     function close() {
         generation++;
         if (node) { node.port.onmessage = null; node.disconnect(); }
-        stream?.getTracks().forEach(track => track.stop());
+        if (stream) stop(stream);
         if (context && context.state !== 'closed') void context.close().catch(() => {});
         stream = context = node = ring = null;
         head = count = 0;
@@ -12,8 +17,8 @@ export function createMicrophone(memory) {
         close();
         const version = generation;
         try {
-            const obtained = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
-            if (generation !== version) { obtained.getTracks().forEach(track => track.stop()); return 0; }
+            const obtained = await client.requestMicrophone();
+            if (generation !== version) { stop(obtained); return 0; }
             stream = obtained;
             const audio = context = new AudioContext();
             await audio.audioWorklet.addModule(new URL('./wind-microphone-worklet.js', import.meta.url));
@@ -34,7 +39,7 @@ export function createMicrophone(memory) {
             return generation === version ? audio.sampleRate : 0;
         } catch (error) {
             if (generation === version) close();
-            return error?.name === 'NotAllowedError' ? -1 : 0;
+            return error?.name === 'NotAllowedError' || ['user_denied', 'permission_denied'].includes(error?.type) ? -1 : 0;
         }
     }
     function read(pointer, length) {

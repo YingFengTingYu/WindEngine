@@ -1,3 +1,7 @@
+import { toyBundles } from './wind-runtime-info.mjs';
+import { restoreBlocks, transferLength } from './wind-bundle-blocks.mjs';
+import { optionalStorage } from './wind-storage.mjs';
+
 // Both loaders use the same binary records to locate payloads and select derived textures.
 export function readCatalog(bytes) {
     const utf8 = new TextDecoder('utf-8', {fatal:true});
@@ -132,14 +136,42 @@ async function textureKey(resource, supports) {
     return {key:hex(new Uint8Array(await crypto.subtle.digest('SHA-256',data))), length:pixelBytes};
 }
 
+// Start the small catalog requests during WASM transfer, after the game has authorized the session.
+// The asset store consumes each response once, in list order, and owns validation and snapshot fallback.
+export function preloadCatalogs(listUrl, fetchFile) {
+    const pending = new Map();
+    function start(url) {
+        const request = Promise.resolve().then(() => fetchFile(url, {cache:'no-cache'})).catch(() => null);
+        pending.set(url.href, request);
+        return request;
+    }
+    const list = start(listUrl);
+    pending.set(listUrl.href, list.then(async response => {
+        if (!response?.ok) return response;
+        const names = readCatalogNames(new Uint8Array(await response.clone().arrayBuffer()));
+        for (const name of names) {
+            if (!/^[A-Za-z0-9._-]+\.catalog$/.test(name)) break;
+            const url = new URL(name, listUrl);
+            if (!pending.has(url.href)) start(url);
+        }
+        return response;
+    }).catch(() => list)); // Leave the original response for normal error handling.
+    return async (url, options) => {
+        const request = pending.get(url.href);
+        if (!request) return fetchFile(url, options);
+        pending.delete(url.href);
+        return await request ?? fetchFile(url, options);
+    };
+}
+
 // Synchronous WASM reads address immutable buffers pinned by startup or a scene lease.
-export async function openBrowserAssets(listUrl, fetchFile = fetch, cacheStorage = globalThis.caches, gameId = new URL(listUrl).pathname, retainTextures, supports = () => false) {
-    const cache = await cacheStorage?.open(gameId + '-content-v1').catch(() => null);
+export async function openBrowserAssets(listUrl, fetchFile = fetch, cacheStorage = optionalStorage(() => globalThis.caches), gameId = new URL(listUrl).pathname, retainTextures, supports = () => false) {
+    let cache = await optionalStorage(() => cacheStorage?.open(gameId + '-content-v1'))?.catch(() => null);
     const snapshot = new URL(listUrl);
     snapshot.searchParams.set('wind-catalog-snapshot', '1');
     // Hold a shared lock for this snapshot's whole lifetime, including downloads.
     // Sweeps can only run between sessions, so older tabs can still acquire lazily.
-    const locks = globalThis.navigator?.locks;
+    const locks = optionalStorage(() => globalThis.navigator?.locks);
     let releaseLock;
     if (cache && locks) {
         const name = gameId + '-content-versions';
@@ -151,12 +183,14 @@ export async function openBrowserAssets(listUrl, fetchFile = fetch, cacheStorage
             const hashes = new Set();
             for (const _ of readCatalogNames(chunks())) for (const b of readCatalog(chunks()).bundles) hashes.add(b.hash);
             for (const request of await cache.keys()) {
-                const match = /^\/\.wind-assets\/([a-f0-9]{64})\.bundle(?:\.part)?$/.exec(new URL(request.url).pathname);
+                const match = /^\/\.wind-assets\/([a-f0-9]{64})\.bundle(?:\.blocks)?(?:\.part)?$/.exec(new URL(request.url).pathname);
                 if (match && !hashes.has(match[1])) await cache.delete(request);
             }
         }).catch(() => {});
         const held = new Promise(resolve => {releaseLock = resolve;});
-        await new Promise((resolve,reject) => locks.request(name,{mode:'shared'}, () => {resolve(); return held;}).catch(reject));
+        // A restricted WebView may expose the API but deny lock acquisition.
+        await new Promise((resolve,reject) => locks.request(name,{mode:'shared'}, () => {resolve(); return held;}).catch(reject))
+            .catch(() => { cache = null; });
     }
     function attach(store) {
         const close = store.dispose;
@@ -213,10 +247,10 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
             hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))) === file.hash;
     }
     async function download(file, url, cacheKey, signal, repair) {
-        const part = new URL(cacheKey.href + '.part');
+        const part = new URL(cacheKey.href + (file.copies ? '.blocks.part' : '.part'));
         const saved = await cache?.match(part).catch(() => null);
         let prefix = saved ? new Uint8Array(await saved.arrayBuffer()) : null;
-        if (prefix?.length >= file.length) prefix = null;
+        if (prefix?.length >= file.transferLength) prefix = null;
         for (let attempt = 0;; attempt++) {
             signal.throwIfAborted();
             const start = prefix?.length ?? 0;
@@ -224,7 +258,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
             if (repair) options.cache = 'reload';
             const response = await fetchFile(url, options);
             if (start && (response.status === 416 || (response.status === 206 &&
-                response.headers.get('Content-Range') !== 'bytes ' + start + '-' + (file.length - 1) + '/' + file.length))) {
+                response.headers.get('Content-Range') !== 'bytes ' + start + '-' + (file.transferLength - 1) + '/' + file.transferLength))) {
                 await response.body?.cancel();
                 prefix = null;
                 continue;
@@ -247,7 +281,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
                 for (;;) {
                     const {value, done} = await reader.read();
                     if (done) break;
-                    if (value.length > file.length - length) {
+                    if (value.length > file.transferLength - length) {
                         await reader.cancel();
                         throw new Error('Oversized bundle ' + file.hash);
                     }
@@ -257,16 +291,17 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
                     state.network += value.length;
                     signal.throwIfAborted();
                 }
-                if (length !== file.length) throw new Error('Incomplete bundle ' + file.hash);
+                if (length !== file.transferLength) throw new Error('Incomplete bundle ' + file.hash);
             } catch (error) {
-                if (length > 0 && length < file.length && cache)
+                if (length > 0 && length < file.transferLength && cache)
                     await cache.put(part, new Response(new Blob(chunks))).catch(() => {});
                 throw error;
             } finally { reader.releaseLock(); }
-            const bytes = new Uint8Array(file.length);
+            const literals = new Uint8Array(file.transferLength);
             let offset = 0;
-            for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+            for (const chunk of chunks) { literals.set(chunk, offset); offset += chunk.length; }
             if (saved) await cache.delete(part).catch(() => {});
+            const bytes = file.copies ? restoreBlocks(literals, file.length, file.copies) : literals;
             if (await matchesBundle(bytes, file)) return bytes;
             if (!prefix) throw new Error('Bundle checksum failed: ' + file.hash);
             prefix = null;
@@ -277,7 +312,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
         else running++;
         try {
             signal.throwIfAborted();
-            const url = new URL(file.hash + '.bundle', listUrl);
+            const url = new URL(file.hash + (file.copies ? '.blocks.bin' : '.bundle'), listUrl);
             const cacheKey = new URL('/.wind-assets/' + file.hash + '.bundle', listUrl);
             const cached = await cache?.match(cacheKey).catch(() => null);
             if (cached) {
@@ -310,7 +345,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
         const ready = [], transfers = [];
         let totalBytes = 0;
         for (const file of physical) {
-            totalBytes += file.length;
+            totalBytes += file.transferLength;
             if (!file.users++) {
                 const controller = file.controller = new AbortController();
                 const transfer = file.transfer = {ready:0, network:0, complete:false};
@@ -326,7 +361,7 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
                     const bytes = await load(file, controller.signal);
                     controller.signal.throwIfAborted();
                     file.bytes = bytes;
-                })().then(() => { transfer.ready = file.length; transfer.complete = true; });
+                })().then(() => { transfer.ready = file.transferLength; transfer.complete = true; });
             }
             transfers.push(file.transfer);
             ready.push(file.ready);
@@ -382,8 +417,11 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
                 bundle.imports = new Set();
                 bundles.set(bundle.name, bundle);
                 const address = 'wind-assets/' + bundle.hash + '.bundle';
-                if (!files.has(address)) files.set(address, {hash:bundle.hash, length:bundle.length, users:0, resources:[]});
-                else if (files.get(address).length !== bundle.length) throw new Error('Conflicting bundle lengths');
+                if (!files.has(address)) {
+                    const copies = toyBundles[bundle.hash];
+                    files.set(address, {hash:bundle.hash, length:bundle.length, users:0, resources:[],
+                        copies, transferLength:transferLength(bundle.length, copies)});
+                } else if (files.get(address).length !== bundle.length) throw new Error('Conflicting bundle lengths');
             }
             catalogs.set(path, bundles);
             for (const record of catalog.resources) {
@@ -407,7 +445,12 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
         for (const [path, key] of startup) pins.push(retain(path, key));
         await Promise.all(pins.map(pin => pin.ready));
     } catch (error) { dispose(); throw error; }
-    return {retain, retainBundles, dispose, length(path) { return files.get(path).length; },
+    function retainCatalog(path) {
+        const catalog = catalogs.get(path);
+        if (!catalog) throw new Error('Unknown asset catalog ' + path);
+        return retainBundles(path, catalog.keys());
+    }
+    return {retain, retainBundles, retainCatalog, dispose, length(path) { return files.get(path).length; },
         read(path, offset, target) {
             const file = files.get(path);
             if (!file?.bytes) throw new Error('Asset has not been prepared: ' + path);

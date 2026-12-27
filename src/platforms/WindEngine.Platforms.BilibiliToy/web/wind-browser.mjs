@@ -1,3 +1,4 @@
+import { toyClient, fetchToyAsset } from './wind-toy.mjs';
 import { createNotifications } from './wind-notifications.mjs';
 import { createMicrophone } from './wind-microphone.mjs';
 import { createSpeechController } from './wind-speech.mjs';
@@ -6,7 +7,7 @@ import { browserBackend, initializeBrowserGraphics } from './wind-graphics.mjs';
 import { createWebGPU } from './wind-webgpu.mjs';
 import { createGamepadPoller } from './wind-gamepad.mjs';
 import { openGameStorage } from './wind-storage.mjs';
-import { openBrowserAssets } from './wind-assets.mjs';
+import { openBrowserAssets, preloadCatalogs } from './wind-assets.mjs';
 import { createBrowserInteraction } from './wind-interaction.mjs';
 import { createBrowserAccessibility } from './wind-accessibility.mjs';
 
@@ -14,6 +15,33 @@ import { createBrowserAccessibility } from './wind-accessibility.mjs';
 export function getDeviceMemoryMiB(navigator = globalThis.navigator) {
     const gib = navigator?.deviceMemory;
     return Number.isFinite(gib) && gib > 0 ? Math.floor(Math.min(gib, 1024) * 1024) : 0;
+}
+
+// Toy reports CSS pixels, including the capsule. Zero is authoritative when the container already
+// reserves space. The surface probe falls back to CSS env() until a complete SDK state arrives.
+export function bindSafeArea(element, subscribe, refresh) {
+    const edges = ['top', 'right', 'bottom', 'left'];
+    const names = edges.map(side => '--wind-safe-area-' + side);
+    const style = element.style;
+    const previous = names.map(name => [style.getPropertyValue(name), style.getPropertyPriority(name)]);
+    let closed = false;
+    const off = subscribe(area => {
+        if (closed || !edges.every(side => Number.isFinite(area?.[side]) && area[side] >= 0)) return;
+        edges.forEach((side, index) =>
+            style.setProperty(names[index], `${area[side]}px`));
+        refresh();
+    });
+    return () => {
+        if (closed) return;
+        closed = true;
+        names.forEach((name, i) => style.setProperty(name, ...previous[i]));
+        off?.();
+    };
+}
+
+const catalogList = new URL('./wind-assets/catalogs.list', import.meta.url);
+export function prepareToyAssets() {
+    return preloadCatalogs(catalogList, fetchToyAsset);
 }
 
 // The application supplies the canvas, WASM memory view and a game-specific settings namespace.
@@ -24,6 +52,7 @@ export async function createBrowserHost({
     backend = 'auto',
     settingsKey,
     fileSystem,
+    fetchAsset = fetchToyAsset,
     hitTestFocusedTextInput = (session, x, y) => session.hitTestFocusedTextInput?.(x, y) ?? false,
     updateTextInputOcclusion = (session, height) => session.updateTextInputOcclusion?.(height),
     updateSurfaceMetrics = (session, width, height, ...insets) => {
@@ -37,6 +66,7 @@ export async function createBrowserHost({
     let packages;
     const surface = createBrowserSurface(memory);
     const microphone = createMicrophone(memory);
+    let disconnectSafeArea;
     let gpu;
     const gamepads = createGamepadPoller(navigator, () => !document.hidden && document.hasFocus());
     const speech = createSpeechController({ synthesis: globalThis.speechSynthesis, Utterance: globalThis.SpeechSynthesisUtterance });
@@ -73,6 +103,8 @@ export async function createBrowserHost({
     }
     const callbacks = { invokeMethod, async invokeMethodAsync(...args) { return invokeMethod(...args); } };
     try {
+        disconnectSafeArea = bindSafeArea(document.documentElement, apply => toyClient.watchSafeArea(apply),
+            () => { if (session) surface.refreshLayout(true); });
         const graphics = await initializeBrowserGraphics(canvas, backend,
             backend === 'auto' ? storage.read('settings/graphics.backend') : null,
             () => createWebGPU(memory), (element, external) => surface.initialize(element, stage, callbacks, external));
@@ -86,8 +118,8 @@ export async function createBrowserHost({
             if (encoding.startsWith('bc') && levels.some((m,i) => (((m.w | m.h) << i) & 3) !== 0)) return false;
             return surface.supportsAssetTexture(encoding);
         };
-        packages = await openBrowserAssets(new URL('./wind-assets/catalogs.list', import.meta.url), fetch,
-            globalThis.caches, settingsKey, storage.retainTextures, supports);
+        packages = await openBrowserAssets(catalogList, fetchAsset,
+            undefined, settingsKey, storage.retainTextures, supports);
         const bridge = {
             supportsNotifications: notifications.supported,
             requestNotifications: notifications.request,
@@ -214,6 +246,7 @@ export async function createBrowserHost({
             allocateMultisampleTexture: (useGpu, id, width, height) => (useGpu ? gpu : surface).allocateMultisampleTexture(id, width, height),
             retainBundle: packages.retain,
             retainBundles: packages.retainBundles,
+            retainCatalog: packages.retainCatalog,
             attach(value, framesPerSecond = 60, useDisplayTiming = null) {
                 if (session || disposed) throw new Error('Browser host already used.');
                 session = value;
@@ -232,6 +265,7 @@ export async function createBrowserHost({
                 loopTimer = null;
                 surface.stopRuntimeLoop();
                 controller.abort();
+                disconnectSafeArea?.();
                 gamepads.reset();
                 try {
                     session?.dispose();
@@ -251,6 +285,7 @@ export async function createBrowserHost({
         };
     } catch (error) {
         microphone.close();
+        disconnectSafeArea?.();
         notifications.dispose();
         interaction.dispose();
         speech.dispose();

@@ -1,3 +1,28 @@
+import { toyClient } from './wind-toy.mjs';
+
+// Toy permits in-app navigation only. Unknown links never fall back to a new window.
+export function toyDestination(url) {
+    let uri;
+    try { uri = new URL(url); } catch { return null; }
+    const { protocol, hostname, pathname, port, username, password } = uri;
+    if (port || username || password || (protocol !== 'https:' && protocol !== 'http:')) return null;
+    const routes = [
+        ['www.bilibili.com', /^\/video\/(BV[0-9A-Za-z]+)\/?$/, 'video'],
+        ['www.bilibili.com', /^\/opus\/(\d+)\/?$/, 'opus'],
+        ['www.bilibili.com', /^\/audio\/au(\d+)\/?$/, 'audio'],
+        ['space.bilibili.com', /^\/(\d+)\/?$/, 'space'],
+        ['live.bilibili.com', /^\/(\d+)\/?$/, 'live'],
+        ['www.bilibili.com', /^\/read\/cv(\d+)\/?$/, 'article'],
+        ['t.bilibili.com', /^\/(\d+)\/?$/, 'dynamic'],
+        ['www.bilibili.com', /^\/bangumi\/play\/((?:ss|ep)\d+)\/?$/, 'pgc'],
+    ];
+    for (const [host, pattern, type] of routes) {
+        const match = hostname === host && pattern.exec(pathname);
+        if (match) return { type, id: match[1] };
+    }
+    return null;
+}
+
 export function createBrowserInteraction(complete, writeClipboard) {
     const dialogs = new Map();
     const noData = new Uint8Array(0);
@@ -23,11 +48,9 @@ export function createBrowserInteraction(complete, writeClipboard) {
         dialog.style.maxWidth = 'min(30rem, 90vw)';
         dialog.setAttribute('aria-label', kind === 'error' ? text : 'Game system dialog');
 
-        let cleanup = () => {};
         const finish = (status, result = '', bytes = noData) => {
             if (!dialogs.delete(dialog)) return;
             dialog.remove();
-            cleanup();
             complete(id, status, result, bytes);
         };
         close.addEventListener('click', () => finish(kind === 'error' ? 1 : 0));
@@ -51,22 +74,27 @@ export function createBrowserInteraction(complete, writeClipboard) {
             });
             dialog.append(input);
         } else if (kind === 'save' || kind === 'url') {
-            const link = document.createElement('a');
-            heading.textContent = kind === 'save' ? 'Save file' : 'Open link';
-            link.textContent = text;
-            if (kind === 'save') {
-                const blobUrl = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
-                link.href = blobUrl;
-                link.download = text;
-                cleanup = () => setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-            } else {
-                link.href = text;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
+            const target = kind === 'url' ? toyDestination(text) : null;
+            const type = /\.(png|jpg|jpeg|gif|webp)$/i.test(text) ? 'image' :
+                /\.(webm|mp4|mov)$/i.test(text) ? 'video' : null;
+            if (kind === 'url' ? !target : !type) {
+                complete(id, -1, 'Unsupported Toy destination or file type.', noData);
+                return;
             }
+            const link = document.createElement('button');
+            heading.textContent = kind === 'save' ? '保存到相册' : '站内跳转';
+            link.textContent = text;
             link.style.overflowWrap = 'anywhere';
-            // Wait for the anchor's default action to use the trusted click.
-            link.addEventListener('click', () => setTimeout(() => finish(1), 0));
+            link.type = 'button';
+            const blob = kind === 'save' ? new Blob([data]) : null;
+            link.addEventListener('click', async () => {
+                link.disabled = true;
+                try {
+                    if (target) await toyClient.navigate(target.type, target.id);
+                    else await toyClient.saveMediaToAlbum({ type, fileName: text, blob });
+                    finish(1);
+                } catch (error) { finish(-1, String(error)); }
+            });
             dialog.append(link);
         } else if (kind === 'error') {
             heading.textContent = text;

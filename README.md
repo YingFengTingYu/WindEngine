@@ -28,6 +28,8 @@ WindEngine 是跨平台游戏引擎，支持 2D 绘制、UI、音频，以及静
 
 用 Slang 计算着色器生成动态等高线，在同一帧显示 GPU 输出。[计算着色器示例](samples/ComputeShader)
 
+发布到哔哩哔哩 Toy 可使用独立的 [WindEngine.Platforms.BilibiliToy](docs/platforms/BilibiliToy.md)，由平台包接入 Toy SDK 并生成上传 ZIP。
+
 使用 .NET 10 或兼容的更新版本 SDK。完整解决方案需要 .NET 11 SDK，以及 libnx、Vita、OpenOrbis 等相应的工作负载。仓库不通过 `global.json` 固定 SDK，Windows 可使用已安装的 .NET 11 SDK。构建双目标库时会同时生成两个版本的程序集。平台工作负载及原生工具链按目标安装，Web 构建也需要配齐 .NET 10 的 WASM 工具链。
 
 ```powershell

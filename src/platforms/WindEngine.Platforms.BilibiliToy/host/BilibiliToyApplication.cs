@@ -7,7 +7,7 @@ using WindEngine;
 using WindEngine.Platforms.BilibiliToy;
 
 // Compiled into the entry assembly so Bootsharp can generate its browser exports.
-public static partial class BrowserApplication
+public static partial class BilibiliToyApplication
 {
     private static Func<AppHostServices, Application> createApp = null!;
     private static BrowserHostOptions options = new();
@@ -23,6 +23,8 @@ public static partial class BrowserApplication
         options = hostOptions ?? new BrowserHostOptions();
     }
 
+    /// <summary>Use after Run has registered the application, from the factory or a player action.</summary>
+    [Import] public static partial IToyBridge GetToyBridge();
     [Import] public static partial IBrowserBridge GetBridge();
     [Import] public static partial string GetSystemLanguage();
     [Import] public static partial int GetDeviceMemoryMiB();

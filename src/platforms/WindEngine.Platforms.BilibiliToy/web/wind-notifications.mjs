@@ -1,3 +1,5 @@
+import { optionalStorage } from './wind-storage.mjs';
+
 // Browsers can delay timers in background tabs. A service worker can display and reopen
 // a mobile notification, but it cannot keep a timer alive after the page closes.
 export function createNotifications(key, activate) {
@@ -5,7 +7,7 @@ export function createNotifications(key, activate) {
     const timers = new Set();
     let registration;
     let generation = 0;
-    const workers = globalThis.navigator?.serviceWorker;
+    const workers = optionalStorage(() => globalThis.navigator?.serviceWorker);
     const supported = () => Boolean(globalThis.isSecureContext && globalThis.Notification);
     function getWorker() {
         registration ??= workers.register(new URL('./wind-notification-worker.mjs', import.meta.url),

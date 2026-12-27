@@ -8,9 +8,9 @@ export function browserBackend(value = 'auto') {
 }
 
 export async function initializeBrowserGraphics(canvas, requested, saved, createGpu, initializeSurface) {
-    // BrowserRegistry stores strings with the TextRegistry "s:" tag.
+    // Prefer native ASTC on WebGL in mobile WebViews. BrowserRegistry uses the TextRegistry "s:" tag.
     const order = requested !== 'auto' ? [requested]
-        : saved?.toLowerCase() === 's:webgl' ? ['webgl', 'webgpu'] : ['webgpu', 'webgl'];
+        : saved?.toLowerCase() === 's:webgpu' ? ['webgpu', 'webgl'] : ['webgl', 'webgpu'];
     const failures = [];
     for (const backend of order) {
         const gpu = backend === 'webgpu' ? createGpu() : null;

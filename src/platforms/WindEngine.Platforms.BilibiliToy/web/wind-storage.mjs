@@ -1,49 +1,83 @@
 // User files are small. Keep a synchronous journal until each IndexedDB transaction commits,
 // including when the page closes immediately after the user saves a loadout.
-export async function openGameStorage(gameId, fs, databaseFactory = globalThis.indexedDB, journal = globalThis.localStorage) {
+// In sandboxed frames even reading a storage property can throw. Do not hide programming errors.
+export function optionalStorage(open) {
+    try { return open(); }
+    catch (error) {
+        if (error instanceof DOMException) return null;
+        throw error;
+    }
+}
+
+export async function openGameStorage(gameId, fs, databaseFactory = optionalStorage(() => globalThis.indexedDB),
+    journal = optionalStorage(() => globalThis.localStorage)) {
     if (!/^[a-z0-9][a-z0-9._-]*$/i.test(gameId)) throw new Error('Invalid storage game ID');
     const prefix = gameId + ':userdata:';
     const mirror = new Map();
     let db;
     if (databaseFactory) {
-        const opened = databaseFactory.open(gameId + '-storage-v1', 2);
-        opened.onupgradeneeded = event => {
-            if (event.oldVersion === 0) {
-                opened.result.createObjectStore('userdata');
-                opened.result.createObjectStore('cache');
-            }
-            const cache = opened.transaction.objectStore('cache');
-            // Older derived files had no physical bundle identity. Other cache folders and saves survive.
-            if (event.oldVersion === 1) cache.delete(IDBKeyRange.bound('textures/v1/', 'textures/v1/\uffff'));
-            cache.createIndex('textureSizeByTime', ['textureTime', 'size']);
-        };
-        db = await request(opened);
-        db.onversionchange = () => db.close();
-        await scan(db, 'userdata', (key, value) => mirror.set(key, value));
+        try {
+            const opened = databaseFactory.open(gameId + '-storage-v1', 2);
+            opened.onupgradeneeded = event => {
+                if (event.oldVersion === 0) {
+                    opened.result.createObjectStore('userdata');
+                    opened.result.createObjectStore('cache');
+                }
+                const cache = opened.transaction.objectStore('cache');
+                // Older derived files had no physical bundle identity. Other cache folders and saves survive.
+                if (event.oldVersion === 1) cache.delete(IDBKeyRange.bound('textures/v1/', 'textures/v1/\uffff'));
+                cache.createIndex('textureSizeByTime', ['textureTime', 'size']);
+            };
+            db = await request(opened);
+            db.onversionchange = () => db.close();
+            await scan(db, 'userdata', (key, value) => mirror.set(key, value));
+        } catch (error) {
+            db?.close();
+            if (!(error instanceof DOMException)) throw error;
+            db = null;
+        }
+    }
+    // Keep the synchronous mirror current even if a quota or policy changes mid-session.
+    function useJournal(action) {
+        if (!journal) return null;
+        try { return action(journal); }
+        catch (error) {
+            if (!(error instanceof DOMException)) throw error;
+            journal = null;
+            return null;
+        }
     }
     const latest = new Map();
     function persistSetting(key, value) {
-        journal.setItem(prefix + key, value);
+        useJournal(store => store.setItem(prefix + key, value));
         mirror.set(key, value);
         if (!db) return;
-        const tx = db.transaction('userdata', 'readwrite');
+        const tx = optionalStorage(() => {
+            const pending = db.transaction('userdata', 'readwrite');
+            pending.objectStore('userdata').put(value, key);
+            return pending;
+        });
+        if (!tx) return;
         latest.set(key, tx);
-        tx.objectStore('userdata').put(value, key);
         // Keep the journal on errors. A subsequent launch retries it.
         tx.oncomplete = () => {
             if (latest.get(key) !== tx) return;
             latest.delete(key);
-            if (journal.getItem(prefix + key) === value) journal.removeItem(prefix + key);
+            useJournal(store => {
+                if (store.getItem(prefix + key) === value) store.removeItem(prefix + key);
+            });
         };
     }
     const pending = [];
-    for (let i = 0; i < journal.length; i++) {
-        const key = journal.key(i);
-        if (key?.startsWith(prefix)) pending.push(key.slice(prefix.length));
-    }
-    for (const key of pending) persistSetting(key, journal.getItem(prefix + key));
+    useJournal(store => {
+        for (let i = 0; i < store.length; i++) {
+            const key = store.key(i);
+            if (key?.startsWith(prefix)) pending.push([key.slice(prefix.length), store.getItem(key)]);
+        }
+    });
+    for (const [key, value] of pending) if (value !== null) persistSetting(key, value);
     const onStorage = event => {
-        if (event.storageArea === journal && event.key?.startsWith(prefix) && event.newValue !== null)
+        if (journal && event.storageArea === journal && event.key?.startsWith(prefix) && event.newValue !== null)
             mirror.set(event.key.slice(prefix.length), event.newValue);
     };
     globalThis.addEventListener?.('storage', onStorage);
@@ -97,7 +131,7 @@ export async function openGameStorage(gameId, fs, databaseFactory = globalThis.i
             return restored.get(folder);
         },
         cacheDirectory: fs ? root : '',
-        read: key => journal.getItem(prefix + key) ?? mirror.get(key) ?? null,
+        read: key => useJournal(store => store.getItem(prefix + key)) ?? mirror.get(key) ?? null,
         write: persistSetting,
         close() {
             globalThis.removeEventListener?.('storage', onStorage);

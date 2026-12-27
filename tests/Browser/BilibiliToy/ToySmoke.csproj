@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+        <BootsharpName>toysmoke</BootsharpName>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="WindEngine.Platforms.BilibiliToy" Version="$(Version)" />
+        <PackageReference Include="WindEngine.Build" Version="$(Version)" PrivateAssets="all" />
+    </ItemGroup>
+</Project>

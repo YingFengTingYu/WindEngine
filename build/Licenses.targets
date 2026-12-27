@@ -290,6 +290,7 @@
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.BilibiliToy'">
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Pack="true" PackagePath="licenses/Bootsharp/" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
+        <None Include="$(WindEngineRoot)licenses/components/tiny-inflate/LICENSE" Pack="true" PackagePath="licenses/tiny-inflate/" Link="licenses/tiny-inflate/LICENSE" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />
     </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' == 'WindEngine.Platforms.Web'">
         <None Include="$(WindEngineRoot)licenses/components/Bootsharp/LICENSE.md" Pack="true" PackagePath="licenses/Bootsharp/" Link="licenses/Bootsharp/LICENSE.md" CopyToOutputDirectory="$(_WindOwnNoticeCopyMode)" />

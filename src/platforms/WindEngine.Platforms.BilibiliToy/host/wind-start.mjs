@@ -1,23 +1,35 @@
-import * as bindings from '../runtime/index.mjs';
-import { createBrowserHost } from './wind-browser.mjs';
-import { connectGravity } from './wind-gravity.mjs';
+import { toyRuntime } from './wind-runtime-info.mjs';
+import { loadToyWasm } from './wind-wasm.mjs';
 
-export async function startBrowserGame({ canvas, backend, configure } = {}) {
+export async function startBilibiliToy({ canvas, backend, configure, onDownload } = {}) {
     canvas ??= document.querySelector('canvas');
     if (!canvas) throw new Error('WindEngine requires a canvas.');
-    const runtime = await bindings.default.boot(new URL('../runtime/wasm', import.meta.url).href);
+    // Do not fetch the payload on import. A game can check access before calling startBilibiliToy.
+    const [wasm, bindings, { createBrowserHost, fetchAsset }, { toyClient }, { createToyBridge }, { connectGravity }] =
+        await Promise.all([
+            loadToyWasm(toyRuntime, onDownload),
+            import('../runtime/index.mjs'),
+            import('./wind-browser.mjs').then(({ createBrowserHost, prepareToyAssets }) =>
+                ({ createBrowserHost, fetchAsset: prepareToyAssets() })),
+            import('./wind-toy.mjs'),
+            import('./wind-toy-bridge.mjs'), import('./wind-gravity.mjs')
+        ]);
+    const runtime = await bindings.default.boot(wasm ? { wasm } : new URL('../runtime/wasm', import.meta.url).href);
     const memory = () => runtime.localHeapViewU8?.() || runtime.Module.HEAPU8;
-    const game = bindings.BrowserApplication;
+    const game = bindings.BilibiliToyApplication;
     backend ??= new URL(location.href).searchParams.get('backend') ?? game.getGraphicsBackend();
     const host = await createBrowserHost({
-        canvas, backend, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory,
+        canvas, backend, fetchAsset, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory,
         updateSurfaceMetrics: game.updateSurfaceMetrics,
         hitTestFocusedTextInput: game.hitTestFocusedTextInput,
         updateTextInputOcclusion: game.updateTextInputOcclusion,
     });
     let cleanup;
-    let disconnectGravity;
+    let disconnectGravity, unsubscribeClose, closed = false;
     function dispose() {
+        if (closed) return;
+        closed = true;
+        unsubscribeClose?.();
         window.removeEventListener('pagehide', dispose);
         try {
             disconnectGravity?.();
@@ -28,15 +40,18 @@ export async function startBrowserGame({ canvas, backend, configure } = {}) {
         }
     }
     try {
+        const toyBridge = createToyBridge(toyClient);
+        game.getToyBridge = () => toyBridge;
         game.getBridge = () => host.bridge;
         game.getSystemLanguage = host.getSystemLanguage;
         game.getDeviceMemoryMiB = host.getDeviceMemoryMiB;
         game.allocateMultisampleTexture = host.allocateMultisampleTexture;
-        cleanup = configure?.({ bindings, host, memory });
+        cleanup = configure?.({ bindings, host, memory, toy: toyClient });
         const session = game.create(host.backend, host.size.width, host.size.height);
         host.attach(session, 60, () => game.usesPresentationPolicy(session));
         if (game.isGravityEnabled()) disconnectGravity = connectGravity(host.canvas, session);
         window.addEventListener('pagehide', dispose, { once: true });
+        unsubscribeClose = toyClient.onPageClose(dispose);
         return dispose;
     } catch (error) {
         dispose();

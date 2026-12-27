@@ -629,6 +629,13 @@
                 "sha256": "bba311d07dba446289cfcccf025bff24e367ca3406a1a5d7ad140cd9849ba6ec",
                 "source": "Avalonia 12.2.2, MicroCom.Runtime 0.11.7, Tmds.DBus.Protocol 0.94.1 / NuGet notices and MIT license"
             }
+        ],
+        "tiny-inflate": [
+            {
+                "file": "licenses/components/tiny-inflate/LICENSE",
+                "sha256": "c0df7f551401f8f80197ff31bf69b8cd23727d127423403282514d242a3ab132",
+                "source": "https://registry.npmjs.org/tiny-inflate/-/tiny-inflate-1.0.3.tgz / package/LICENSE"
+            }
         ]
     },
     "packages": {
@@ -781,7 +788,8 @@
         },
         "WindEngine.Platforms.BilibiliToy": {
             "components": [
-                "Bootsharp"
+                "Bootsharp",
+                "tiny-inflate"
             ]
         },
         "WindEngine.Platforms.Web": {

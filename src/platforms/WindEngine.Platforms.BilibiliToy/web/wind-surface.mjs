@@ -1759,7 +1759,8 @@ export function createBrowserSurface(getWasmHeapU8) {
 
         safeAreaProbe = document.createElement('div');
         safeAreaProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;box-sizing:content-box;visibility:hidden;pointer-events:none;' +
-            'padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)';
+            'padding:' + ['top', 'right', 'bottom', 'left'].map(side =>
+                `var(--wind-safe-area-${side}, env(safe-area-inset-${side}, 0px))`).join(' ');
         (stage || document.body).appendChild(safeAreaProbe);
 
         if (window.ResizeObserver) {

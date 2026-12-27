@@ -69,6 +69,7 @@
         <Project Path="src/mod/WindEngine.Mod.Lua/WindEngine.Mod.Lua.csproj" />
     </Folder>
     <Folder Name="/Tools/">
+        <Project Path="src/platforms/WindEngine.Platforms.BilibiliToy/pack/WindEngine.Toy.Pack.csproj" />
         <Project Path="tools/WindEngine.Build/WindEngine.Build.csproj" />
         <Project Path="tools/WindEngine.Audio.Interactive.Build/WindEngine.Audio.Interactive.Build.csproj" />
         <Project Path="tools/WindEngine.Particles.Cocos.Build/WindEngine.Particles.Cocos.Build.csproj" />

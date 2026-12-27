@@ -1,5 +1,5 @@
 <Project>
     <PropertyGroup>
-        <BeforeMicrosoftNETSdkTargets>$(BeforeMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)../host/WebHost.props</BeforeMicrosoftNETSdkTargets>
+        <BeforeMicrosoftNETSdkTargets>$(BeforeMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)../host/BilibiliToyHost.props</BeforeMicrosoftNETSdkTargets>
     </PropertyGroup>
 </Project>

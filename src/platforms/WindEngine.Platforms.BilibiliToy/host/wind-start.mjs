@@ -1,7 +1,7 @@
 import { toyRuntime } from './wind-runtime-info.mjs';
 import { loadToyWasm } from './wind-wasm.mjs';
 
-export async function startBilibiliToy({ canvas, backend, configure, onDownload } = {}) {
+export async function startBilibiliToy({ canvas, backend, configure, onDownload, onStage } = {}) {
     canvas ??= document.querySelector('canvas');
     if (!canvas) throw new Error('WindEngine requires a canvas.');
     // Do not fetch the payload on import. A game can check access before calling startBilibiliToy.
@@ -14,12 +14,14 @@ export async function startBilibiliToy({ canvas, backend, configure, onDownload 
             import('./wind-toy.mjs'),
             import('./wind-toy-bridge.mjs'), import('./wind-gravity.mjs')
         ]);
+    onStage?.('runtime');
     const runtime = await bindings.default.boot(wasm ? { wasm } : new URL('../runtime/wasm', import.meta.url).href);
     const memory = () => runtime.localHeapViewU8?.() || runtime.Module.HEAPU8;
     const game = bindings.BilibiliToyApplication;
     backend ??= new URL(location.href).searchParams.get('backend') ?? game.getGraphicsBackend();
+    onStage?.('graphics');
     const host = await createBrowserHost({
-        canvas, backend, fetchAsset, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory,
+        canvas, backend, fetchAsset, onStage, settingsKey: game.getSettingsKey(), fileSystem: runtime.Module.FS, memory,
         updateSurfaceMetrics: game.updateSurfaceMetrics,
         hitTestFocusedTextInput: game.hitTestFocusedTextInput,
         updateTextInputOcclusion: game.updateTextInputOcclusion,
@@ -46,6 +48,7 @@ export async function startBilibiliToy({ canvas, backend, configure, onDownload 
         game.getSystemLanguage = host.getSystemLanguage;
         game.getDeviceMemoryMiB = host.getDeviceMemoryMiB;
         game.allocateMultisampleTexture = host.allocateMultisampleTexture;
+        onStage?.('scene');
         cleanup = configure?.({ bindings, host, memory, toy: toyClient });
         const session = game.create(host.backend, host.size.width, host.size.height);
         host.attach(session, 60, () => game.usesPresentationPolicy(session));

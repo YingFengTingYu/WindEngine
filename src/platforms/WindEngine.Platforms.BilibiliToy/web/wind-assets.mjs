@@ -1,3 +1,4 @@
+import { transientDownload } from './wind-transfer.mjs';
 import { toyBundles } from './wind-runtime-info.mjs';
 import { restoreBlocks, transferLength } from './wind-bundle-blocks.mjs';
 import { optionalStorage } from './wind-storage.mjs';
@@ -199,7 +200,13 @@ export async function openBrowserAssets(listUrl, fetchFile = fetch, cacheStorage
     }
     const metadata = [];
     const read = async url => {
-        const bytes = new Uint8Array(await (await fetchOk(fetchFile, url, {cache:'no-cache'})).arrayBuffer());
+        const readBytes = async policy => new Uint8Array(await (await fetchOk(fetchFile, url, {cache:policy})).arrayBuffer());
+        let bytes;
+        try { bytes = await readBytes('no-cache'); }
+        catch (error) {
+            if (!transientDownload(error)) throw error;
+            bytes = await readBytes('reload');
+        }
         if (cache) {
             const length = new Uint8Array(4);
             new DataView(length.buffer).setUint32(0, bytes.length, true);
@@ -320,7 +327,14 @@ async function openVersion(listUrl, fetchFile, cache, readMetadata, retainTextur
                 if (data && await matchesBundle(new Uint8Array(data), file)) return new Uint8Array(data);
                 await cache.delete(cacheKey).catch(() => false);
             }
-            const bytes = await download(file, url, cacheKey, signal, !!cached);
+            let bytes;
+            try {
+                bytes = await download(file, url, cacheKey, signal, !!cached);
+            } catch (error) {
+                if (signal.aborted || !transientDownload(error)) throw error;
+                // download() saved any partial body and can resume it on this second attempt.
+                bytes = await download(file, url, cacheKey, signal, true);
+            }
             if (cache) await cache.put(cacheKey, new Response(bytes)).catch(() => {});
             return bytes;
         } finally {

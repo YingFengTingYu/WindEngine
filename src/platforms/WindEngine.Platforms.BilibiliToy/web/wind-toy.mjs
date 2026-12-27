@@ -1,3 +1,5 @@
+import { fetchWithIdleTimeout } from './wind-transfer.mjs';
+
 // Official Toy SDK. The host selects the author and account from the current container.
 // No third-party scripts, game-specific account IDs or credentials are bundled.
 const sdkUrl = 'https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js';
@@ -58,10 +60,10 @@ export async function loadToy() {
 // Toy filters unknown file extensions. Keep WindEngine's logical paths and cache keys stable.
 export function fetchToyAsset(url, options) {
     // The unpackaged site uses the engine names. Only the publication step maps them.
-    if (!new URL(import.meta.url).pathname.endsWith('.js')) return fetch(url, options);
+    if (!new URL(import.meta.url).pathname.endsWith('.js')) return fetchWithIdleTimeout(url, options);
     const asset = new URL(url);
     asset.pathname = asset.pathname.replace(/\.(bundle|catalog|list)$/, '.bin');
-    return fetch(asset, options);
+    return fetchWithIdleTimeout(asset, options);
 }
 
 export class ToyClient {

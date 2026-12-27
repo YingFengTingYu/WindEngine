@@ -3,13 +3,14 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 
-def check(package, work):
+def check(package, work, esbuild):
     work = Path(work)
     tool = work / "tools/net10.0/WindEngine.Toy.Pack.dll"
     with ZipFile(package) as package_zip:
@@ -31,6 +32,10 @@ def check(package, work):
         "index.html": b'<script src="app.mjs?v=2"></script>',
         "app.mjs": b'import "./wind/wind-toy.mjs";',
         "wind/wind-runtime-info.mjs": b"export const toyRuntime = null;",
+        "runtime/index.mjs": b'export {test} from "./part.mjs";',
+        "runtime/part.mjs": b'export const test = "runtime-payload";',
+        "wind/wind-browser.mjs": b'export {test} from "./support.mjs";',
+        "wind/support.mjs": b'export const test = "browser-payload";',
         "wind/wind-toy.mjs": b'const sdk = "https://example.invalid/sdk.mjs";',
         "runtime/generated/resources.g.mjs": b'export const manifest = {wasm:"game.wasm"};',
         "runtime/wasm/game.wasm": binary,
@@ -46,9 +51,13 @@ def check(package, work):
         target.parent.mkdir(exist_ok=True, parents=True)
         target.write_bytes(content)
 
-    def run(entries, expect=None):
+    def run(entries, expect=None, bundle=False):
         files.write_text("\n".join(entries), encoding="utf-8")
-        result = subprocess.run(["dotnet", tool, site, files, output], text=True, capture_output=True)
+        env = dict(os.environ)
+        env.pop("WIND_TOY_ESBUILD", None)
+        if bundle:
+            env["WIND_TOY_ESBUILD"] = str(esbuild.resolve(strict=True))
+        result = subprocess.run(["dotnet", tool, site, files, output], text=True, capture_output=True, env=env)
         if expect is None:
             assert result.returncode == 0, result.stderr
         else:
@@ -84,6 +93,16 @@ def check(package, work):
     run(reversed(inputs))
     assert first == output.read_bytes()
 
+    if esbuild:
+        run([name for name in inputs if name != "runtime/part.mjs"], "outside the Toy publication inventory", bundle=True)
+        run(inputs, bundle=True)
+        with ZipFile(output) as archive:
+            assert "runtime/part.js" not in archive.namelist()
+            assert "wind/support.js" not in archive.namelist()
+            assert b"runtime-payload" in archive.read("runtime/index.js")
+            assert b"browser-payload" in archive.read("wind/wind-browser.js")
+        run(inputs)
+        assert first == output.read_bytes()
     run([*inputs, "../outside.js"], "relative Toy filename")
     run([*inputs, "debug.log"], "Unsupported Toy file")
     run([name for name in inputs if name != "index.html"], "Expected index.html")
@@ -104,5 +123,7 @@ def check(package, work):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
+    parser.add_argument("--esbuild", type=Path, help="Test the optional esbuild packaging path")
+    args = parser.parse_args()
     with TemporaryDirectory() as tmp:
-        check(parser.parse_args().package, tmp)
+        check(args.package, tmp, args.esbuild)

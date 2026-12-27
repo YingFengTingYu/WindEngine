@@ -39,6 +39,7 @@ BilibiliToyApplication.Run("org.example.mygame", host => new MyGame(host),
 | `WindEngineBilibiliToyIndex` | 自定义入口。优先使用项目中的 `index.html`，否则使用平台模板 |
 | `WindEngineBilibiliToyFile` | 额外的页面文件项，例如 `<WindEngineBilibiliToyFile Include="app.mjs;app.css" />` |
 | `WindEngineBilibiliToySiteDirectory` | 预览站点，默认 `bin/Release/site/` |
+| `WindEngineBilibiliToyEsbuild` | 可选原生 esbuild 可执行文件的绝对路径。仅在 ZIP 中将 Bootsharp 和浏览器宿主分别打成一个模块，未指定时保留原模块。工作线程和 SDK 入口仍独立发布 |
 | `WindEngineBilibiliToyCreateZip` | Release 默认开启，可设为 `false` 仅构建站点 |
 | `WindEngineBilibiliToyZip` | 默认 `bin/Release/项目名.zip` |
 | `WindEngineBilibiliToyPackageFile` | 实际进入 ZIP 的相对路径清单。若在 `BeforeTargets="WindEnginePackageBilibiliToy"` 中改名或替换资源，请同步更新清单和资源目录 |
@@ -75,5 +76,7 @@ const dispose = await startBilibiliToy({
 - 容器安全区按 CSS 像素写入 `--wind-safe-area-top` 等四个变量。零值有效，缺少容器数据时回退到 CSS `env()`。画布已留出的空间会从引擎内边距扣除。页面关闭和 `pagehide` 均释放宿主。
 - ZIP 只收集发布清单中的文件。模块及相对引用转换为 `.js`，资源以 `.bin` 传输。压缩前后均须小于 50,000,000 字节，入口最多 1 MiB，总数最多 2,000 个文件。检验失败会保留此前成功生成的 ZIP。
 - WASM 按内容寻址，以 gzip 存放并在本地校验和解压。先用浏览器原生解压，旧环境按需加载随包的 tiny-inflate。下载时并行读取资源目录。`onDownload` 只统计 ZIP 中压缩后的 WASM 传输量。
+- 启用 esbuild 时请使用平台入口 `wind-start.mjs` 与 `wind-toy.mjs`，避免直接导入宿主内部文件。构建机使用 esbuild 0.25.12 验证过。编译器只参与打包，玩家无需安装。
+- `startBilibiliToy` 的 `onStage` 回调区分 `runtime`、`graphics`、`assets` 和 `scene`。程序、目录和资源请求在连续 10 秒收不到数据时中止该次传输并允许重试。主动释放资源租约时直接取消。
 - 资源包内相同的长字节段只传一次。客户端恢复原始数据并校验内容哈希，支持部分下载续传。禁用浏览器存储时仍可在内存中运行。
 - `host.retainBundles(path, names)` 可按关卡准备资源。只有整个目录都需要时才调用 `host.retainCatalog(path)`。两者都返回带有 `ready`、`progress`、`release()` 的租约，重复引用共用同一下载。建议先取得实际关卡租约再释放预取租约，遵守用户的省流设置。

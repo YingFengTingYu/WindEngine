@@ -8,7 +8,7 @@ try
     WriteArchive(args);
     return 0;
 }
-catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException or RegexMatchTimeoutException)
+catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException or RegexMatchTimeoutException or System.ComponentModel.Win32Exception)
 {
     Console.Error.WriteLine($"Bilibili Toy packaging failed. {ex.Message}");
     return 1;
@@ -97,6 +97,9 @@ static void WriteArchive(string[] args)
             throw new InvalidDataException($"Duplicate Toy path after file conversion: {name}");
         inputs.Add(name, path);
     }
+    if (Environment.GetEnvironmentVariable("WIND_TOY_ESBUILD") is { Length: > 0 } esbuild)
+        ModuleBundler.Bundle(esbuild, root, inputs, compact);
+
     if (!inputs.ContainsKey(descriptor)) throw new InvalidDataException("Missing Toy runtime descriptor.");
     if (!inputs.ContainsKey("index.html") || wasm == null || runtimeInfo == null || inputs.Count > maxFiles)
         throw new InvalidDataException($"Expected index.html, one WASM module and at most {maxFiles} files.");

@@ -84,7 +84,8 @@
             <_WindToyFileList>$(_WindToyIntermediate)toy-files.txt</_WindToyFileList>
         </PropertyGroup>
         <WriteLinesToFile File="$(_WindToyFileList)" Lines="@(WindEngineBilibiliToyPackageFile->DistinctWithCase())" Overwrite="true" />
-        <Exec Command="&quot;$(_WindToyDotNet)&quot; &quot;$(_WindToyTool)&quot; &quot;$(WindEngineBilibiliToySiteDirectory)/.&quot; &quot;$(_WindToyFileList)&quot; &quot;$(WindEngineBilibiliToyZip)&quot;" />
+        <Exec EnvironmentVariables="WIND_TOY_ESBUILD=$(WindEngineBilibiliToyEsbuild)"
+              Command="&quot;$(_WindToyDotNet)&quot; &quot;$(_WindToyTool)&quot; &quot;$(WindEngineBilibiliToySiteDirectory)/.&quot; &quot;$(_WindToyFileList)&quot; &quot;$(WindEngineBilibiliToyZip)&quot;" />
         <ItemGroup>
             <FileWrites Include="$(WindEngineBilibiliToyZip);$(_WindToyFileList)" />
         </ItemGroup>

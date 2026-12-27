@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { preloadCatalogs } from '../../src/platforms/WindEngine.Platforms.BilibiliToy/web/wind-assets.mjs';
 import { restoreBlocks, transferLength } from '../../src/platforms/WindEngine.Platforms.BilibiliToy/web/wind-bundle-blocks.mjs';
+import { fetchWithIdleTimeout, transientDownload } from '../../src/platforms/WindEngine.Platforms.BilibiliToy/web/wind-transfer.mjs';
 import { loadToyWasm } from '../../src/platforms/WindEngine.Platforms.BilibiliToy/web/wind-wasm.mjs';
 
 const original = Buffer.from('WASM test data.'.repeat(3000));
@@ -118,4 +119,54 @@ test('failed speculation falls through to the normal asset fetch', async () => {
     });
     assert.equal(await (await prepared(list)).text(), 'retry');
     assert.equal(tries, 2);
+});
+
+test('a hung connection and a stalled body time out, but releasing a lease never retries', async t => {
+    replaceGlobal(t, 'fetch', async (url, {signal}) => {
+        const stop = reject => signal.addEventListener('abort', () => reject(signal.reason), {once:true});
+        if (url === 'headers') return new Promise((_, reject) => stop(reject));
+        return new Response(new ReadableStream({
+            start(stream) {
+                stream.enqueue(Uint8Array.of(7));
+                stop(reason => stream.error(reason));
+            }
+        }));
+    });
+    await assert.rejects(fetchWithIdleTimeout('headers', {}, 15), e => e.name === 'TimeoutError' && transientDownload(e));
+    const body = await fetchWithIdleTimeout('body', {}, 15);
+    await assert.rejects(body.arrayBuffer(), {name: 'TimeoutError'});
+    const controller = new AbortController();
+    const pending = fetchWithIdleTimeout('headers', {signal:controller.signal}, 3000);
+    controller.abort();
+    await assert.rejects(pending, e => e.name === 'AbortError' && !transientDownload(e));
+});
+
+test('a continuous download can exceed the idle timeout and preserve Range headers', async t => {
+    replaceGlobal(t, 'fetch', async (_, {signal}) => {
+        const body = new ReadableStream({
+            async pull(stream) {
+                await new Promise(resolve => setTimeout(resolve, 12));
+                signal.throwIfAborted();
+                stream.enqueue(Uint8Array.of(++sent));
+                if (sent === 9) stream.close();
+            }
+        });
+        return new Response(body, {status:206, headers:{'Content-Range':'bytes 10-18/19'}});
+    });
+    let sent = 0;
+    const response = await fetchWithIdleTimeout('resume', {}, 85);
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get('Content-Range'), 'bytes 10-18/19');
+    assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1,2,3,4,5,6,7,8,9]);
+});
+
+test('a broken runtime request retries once without reusing the failed HTTP response', async t => {
+    const modes = [];
+    replaceGlobal(t, 'fetch', async (_, options) => {
+        modes.push(options.cache);
+        if (modes.length === 1) throw new TypeError('network unavailable');
+        return new Response(payload);
+    });
+    assert.deepEqual(Buffer.from(await loadToyWasm(descriptor)), original);
+    assert.deepEqual(modes, ['force-cache', 'reload']);
 });

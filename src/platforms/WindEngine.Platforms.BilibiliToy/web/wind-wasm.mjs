@@ -1,3 +1,5 @@
+import { fetchWithIdleTimeout, transientDownload } from './wind-transfer.mjs';
+
 // Bootsharp accepts a preloaded ArrayBuffer. Keep it compressed over the wire and in CacheStorage.
 async function readBytes(response, length, progress) {
     if (!response.ok) throw new Error('Toy runtime download failed (' + response.status + ')');
@@ -79,8 +81,18 @@ export async function loadToyWasm(info, progress) {
     }
     // The URL is content-addressed. Only force a new download to repair a bad cache entry.
     for (let attempt = 0; attempt < 2; attempt++) {
-        const response = await fetch(url, { cache: saved || attempt ? 'reload' : 'force-cache' });
-        const bytes = await readBytes(response, info.bytes, progress);
+        let bytes;
+        try {
+            const response = await fetchWithIdleTimeout(url, { cache: saved || attempt ? 'reload' : 'force-cache' });
+            if (!attempt && (response.status >= 500 || response.status === 408)) {
+                await response.body?.cancel();
+                continue;
+            }
+            bytes = await readBytes(response, info.bytes, progress);
+        } catch (error) {
+            if (!attempt && transientDownload(error)) continue;
+            throw error;
+        }
         if (!await verify(bytes, info.hash)) continue;
         if (cache) void remember(cache, url, bytes).catch(() => {});
         return decompress(bytes, info.size);

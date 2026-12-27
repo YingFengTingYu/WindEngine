@@ -53,6 +53,7 @@ export async function createBrowserHost({
     settingsKey,
     fileSystem,
     fetchAsset = fetchToyAsset,
+    onStage,
     hitTestFocusedTextInput = (session, x, y) => session.hitTestFocusedTextInput?.(x, y) ?? false,
     updateTextInputOcclusion = (session, height) => session.updateTextInputOcclusion?.(height),
     updateSurfaceMetrics = (session, width, height, ...insets) => {
@@ -118,6 +119,7 @@ export async function createBrowserHost({
             if (encoding.startsWith('bc') && levels.some((m,i) => (((m.w | m.h) << i) & 3) !== 0)) return false;
             return surface.supportsAssetTexture(encoding);
         };
+        onStage?.('assets');
         packages = await openBrowserAssets(catalogList, fetchAsset,
             undefined, settingsKey, storage.retainTextures, supports);
         const bridge = {

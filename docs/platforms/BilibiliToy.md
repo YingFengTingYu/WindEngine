@@ -16,7 +16,7 @@
     <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
     <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
     <ImplicitUsings>enable</ImplicitUsings>
-    <WindEngineVersion>0.1.0-preview.8</WindEngineVersion>
+    <WindEngineVersion>0.1.0-preview.9</WindEngineVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WindEngine.Platforms.BilibiliToy" Version="$(WindEngineVersion)" />

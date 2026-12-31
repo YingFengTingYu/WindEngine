@@ -25,7 +25,8 @@ public sealed class TestRunner : Instrumentation
         Run("Repeated pastes, selection echoes and composing batches", AndroidImeTests.RepeatedPaste);
         Run("Reopen committed words in their original range", AndroidImeTests.ReopenCommittedWord);
         Run("Composing Enter waits for the IME commit", AndroidImeTests.ComposingEnterLetsImeFinishItsOwnWord);
-        Run("Rounded corners shrink the safe area without double-counting insets", AndroidSafeAreaTests.RoundedCorners);
+        Run("Rounded corners follow the physical short edges", AndroidSafeAreaTests.RoundedCorners);
+        Run("System insets and corner arcs use window coordinates", AndroidSafeAreaTests.WindowInsets);
         Run("IME coverage excludes stable bars and space already removed from the view", AndroidSafeAreaTests.KeyboardCoverage);
 
         report.AppendLine($"{passed} passed, {failed} failed.");

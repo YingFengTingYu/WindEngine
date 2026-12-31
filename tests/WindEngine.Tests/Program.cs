@@ -255,6 +255,9 @@ void RunUiLayout()
     Run("Shared constraints, reparenting and cycle rejection", UiLayoutTests.SharedConstraints);
     Run("Reentrant updates and changes during layout settle or fail deterministically", UiLayoutTests.DuringLayout);
     Run("Responsive content settles when parents assign a different slot", UiLayoutTests.AssignedSlots);
+    Run("Android rounded corners reserve only the physical short edges", AndroidSafeAreaTests.RoundedCorners);
+    Run("Android system insets and corner arcs use window coordinates", AndroidSafeAreaTests.WindowInsets);
+    Run("Android corner rotation updates scaled safe-area menus", UiSafeAreaTests.AndroidCornerRotation);
     Run("Safe-area menus settle at the inset size on load, insertion and resize", UiSafeAreaTests.ResponsiveMenu);
     Run("Nested safe areas account for scaled pivots, ignored edges and moving hosts", UiSafeAreaTests.NestedTransforms);
     Run("Safe-area constraints follow scrolling content", UiSafeAreaTests.ScrolledContent);

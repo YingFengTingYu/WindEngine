@@ -3,6 +3,7 @@ using WindEngine.Input;
 using global::Android.Content.PM;
 using global::Android.Content;
 using global::Android.Content.Res;
+using global::Android.Hardware.Display;
 using global::Android.OS;
 using global::Android.Runtime;
 using global::Android.Text;
@@ -20,7 +21,7 @@ using Math = System.Math;
 
 namespace WindEngine.Platforms.Android.Input
 {
-    internal sealed unsafe class EngineSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.IFrameCallback
+    internal sealed unsafe class EngineSurfaceView : SurfaceView, ISurfaceHolderCallback, Choreographer.IFrameCallback, DisplayManager.IDisplayListener
     {
         private readonly EngineActivity owner;
         private readonly Lock sync = new();
@@ -34,7 +35,9 @@ namespace WindEngine.Platforms.Android.Input
         private bool surfaceAvailable;
         private bool rendering;
         private UiThickness renderThreadSafeAreaInsets;
-        private UiThickness windowSafeAreaInsets;
+        private readonly int[] windowLocation = new int[2];
+        private DisplayManager? displayManager;
+        private SurfaceOrientation? insetRotation;
         private volatile int keyboardHeight;
         internal int KeyboardHeight => keyboardHeight;
         public EngineSurfaceView(EngineActivity context) : base(context)
@@ -112,16 +115,41 @@ namespace WindEngine.Platforms.Android.Input
         {
             base.OnAttachedToWindow();
             if (!OperatingSystem.IsAndroidVersionAtLeast(30)) ViewTreeObserver.GlobalLayout += UpdateKeyboardHeight;
+            if (OperatingSystem.IsAndroidVersionAtLeast(31))
+            {
+                displayManager = owner.GetSystemService(Context.DisplayService) as DisplayManager;
+                displayManager?.RegisterDisplayListener(this, Handler);
+            }
         }
 
         protected override void OnDetachedFromWindow()
         {
             if (!OperatingSystem.IsAndroidVersionAtLeast(30)) ViewTreeObserver.GlobalLayout -= UpdateKeyboardHeight;
+            displayManager?.UnregisterDisplayListener(this);
+            displayManager = null;
+            insetRotation = null;
             keyboardHeight = 0;
             base.OnDetachedFromWindow();
         }
 
+        public void OnDisplayAdded(int displayId) { }
+        public void OnDisplayRemoved(int displayId) { }
+
+        public void OnDisplayChanged(int displayId)
+        {
+            // A half-turn can skip both layout and configuration changes.
+            if (Display is { } display && display.DisplayId == displayId && display.Rotation != insetRotation)
+                RequestApplyInsets();
+        }
+
         public override WindowInsets OnApplyWindowInsets(WindowInsets insets)
+        {
+            keyboardHeight = AndroidNativeTextInputHandler.MeasureKeyboardHeight(this);
+            PublishSafeArea(insets);
+            return base.OnApplyWindowInsets(insets);
+        }
+
+        private static UiThickness ReadSystemInsets(WindowInsets insets)
         {
             UiThickness safeArea;
             if (OperatingSystem.IsAndroidVersionAtLeast(30))
@@ -132,50 +160,60 @@ namespace WindEngine.Platforms.Android.Input
             else
             {
 #pragma warning disable CA1422
-                // Exclude the IME. Its legacy system-window bottom inset can be taller than the stable bars.
-                int left = Math.Min(insets.SystemWindowInsetLeft, insets.StableInsetLeft);
-                int top = Math.Min(insets.SystemWindowInsetTop, insets.StableInsetTop);
-                int right = Math.Min(insets.SystemWindowInsetRight, insets.StableInsetRight);
-                int bottom = Math.Min(insets.SystemWindowInsetBottom, insets.StableInsetBottom);
+                safeArea = AndroidSafeArea.LegacyBars(
+                    new(insets.SystemWindowInsetLeft, insets.SystemWindowInsetTop, insets.SystemWindowInsetRight, insets.SystemWindowInsetBottom),
+                    new(insets.StableInsetLeft, insets.StableInsetTop, insets.StableInsetRight, insets.StableInsetBottom));
 #pragma warning restore CA1422
-                if (OperatingSystem.IsAndroidVersionAtLeast(28) && insets.DisplayCutout is { } cutout)
-                {
-                    left = Math.Max(left, cutout.SafeInsetLeft);
-                    top = Math.Max(top, cutout.SafeInsetTop);
-                    right = Math.Max(right, cutout.SafeInsetRight);
-                    bottom = Math.Max(bottom, cutout.SafeInsetBottom);
-                }
-                safeArea = new(left, top, right, bottom);
             }
 
-            windowSafeAreaInsets = safeArea;
-            keyboardHeight = AndroidNativeTextInputHandler.MeasureKeyboardHeight(this);
-            PublishSafeArea();
-            return base.OnApplyWindowInsets(insets);
+            if (OperatingSystem.IsAndroidVersionAtLeast(28) && insets.DisplayCutout is { } cutout)
+            {
+                safeArea = AndroidSafeArea.Union(safeArea,
+                    new(cutout.SafeInsetLeft, cutout.SafeInsetTop, cutout.SafeInsetRight, cutout.SafeInsetBottom));
+                if (OperatingSystem.IsAndroidVersionAtLeast(30) && cutout.WaterfallInsets is { } waterfall)
+                    safeArea = AndroidSafeArea.Union(safeArea, new(waterfall.Left, waterfall.Top, waterfall.Right, waterfall.Bottom));
+            }
+            return safeArea;
+        }
+
+        protected override void OnConfigurationChanged(Configuration newConfig)
+        {
+            base.OnConfigurationChanged(newConfig);
+            // A move between displays can leave the view size unchanged.
+            RequestApplyInsets();
         }
 
         protected override void OnLayout(bool changed, int left, int top, int right, int bottom)
         {
             base.OnLayout(changed, left, top, right, bottom);
-            if (changed) keyboardHeight = AndroidNativeTextInputHandler.MeasureKeyboardHeight(this);
+            if (!changed) return;
+            keyboardHeight = AndroidNativeTextInputHandler.MeasureKeyboardHeight(this);
             // The first inset dispatch can precede layout; refresh the window coordinates afterwards.
-            if (changed && OperatingSystem.IsAndroidVersionAtLeast(31))
-                PublishSafeArea();
+            PublishSafeArea();
         }
 
-        private void PublishSafeArea()
+        private void PublishSafeArea(WindowInsets? dispatched = null)
         {
-            UiThickness safeArea = windowSafeAreaInsets;
-            if (OperatingSystem.IsAndroidVersionAtLeast(31) && Width > 0 && Height > 0 &&
-                RootWindowInsets is { } rootInsets)
+            // Ancestors can consume part of the dispatched insets. Use one window
+            // coordinate space for both system obstructions and rounded corners.
+            var rootInsets = RootWindowInsets;
+            if ((rootInsets ?? dispatched) is not { } source) return;
+            UiThickness safeArea = ReadSystemInsets(source);
+            if (rootInsets != null && Width > 0 && Height > 0 && RootView is { Width: > 0, Height: > 0 } window)
             {
-                int[] location = new int[2];
-                GetLocationInWindow(location);
-                safeArea = AndroidSafeArea.IncludeRoundedCorners(safeArea, Width, Height,
-                    ReadCorner(rootInsets, RoundedCornerPosition.TopLeft, location),
-                    ReadCorner(rootInsets, RoundedCornerPosition.TopRight, location),
-                    ReadCorner(rootInsets, RoundedCornerPosition.BottomRight, location),
-                    ReadCorner(rootInsets, RoundedCornerPosition.BottomLeft, location));
+                GetLocationInWindow(windowLocation);
+                UiRect surface = new(windowLocation[0], windowLocation[1], Width, Height);
+                safeArea = AndroidSafeArea.ToSurface(safeArea, new(window.Width, window.Height), surface);
+                if (OperatingSystem.IsAndroidVersionAtLeast(31) && Display is { } display && display.GetMode() is { } mode)
+                {
+                    insetRotation = display.Rotation;
+                    safeArea = AndroidSafeArea.IncludeRoundedCorners(safeArea, surface,
+                        new(mode.PhysicalWidth, mode.PhysicalHeight), (int)insetRotation.Value,
+                        ReadCorner(rootInsets, RoundedCornerPosition.TopLeft),
+                        ReadCorner(rootInsets, RoundedCornerPosition.TopRight),
+                        ReadCorner(rootInsets, RoundedCornerPosition.BottomRight),
+                        ReadCorner(rootInsets, RoundedCornerPosition.BottomLeft));
+                }
             }
 
             PostToRenderThread(() =>
@@ -186,12 +224,12 @@ namespace WindEngine.Platforms.Android.Input
         }
 
         [System.Runtime.Versioning.SupportedOSPlatform("android31.0")]
-        private static AndroidSafeArea.Corner ReadCorner(WindowInsets insets, RoundedCornerPosition position, int[] location)
+        private static AndroidSafeArea.Corner ReadCorner(WindowInsets insets, RoundedCornerPosition position)
         {
             using RoundedCorner corner = insets.GetRoundedCorner((int)position);
             if (corner == null || corner.Radius <= 0) return default;
             using var center = corner.Center;
-            return new AndroidSafeArea.Corner(center.X - location[0], center.Y - location[1], corner.Radius);
+            return new AndroidSafeArea.Corner(center.X, center.Y, corner.Radius);
         }
 
         public void SurfaceChanged(ISurfaceHolder holder, AndroidFormat format, int width, int height)

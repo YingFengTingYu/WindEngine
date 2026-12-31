@@ -6,6 +6,8 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="../../src/platforms/WindEngine.Platforms.Android/AndroidFrameRate.cs" Link="AndroidFrameRate.cs" />
+        <Compile Include="../../src/platforms/WindEngine.Platforms.Android/Input/AndroidSafeArea.cs" Link="AndroidSafeArea.cs" />
+        <Compile Include="../WindEngine.Tests.Android/AndroidSafeAreaTests.cs" Link="AndroidSafeAreaTests.cs" />
         <Compile Include="../../src/platforms/TextRegistry.cs" Link="TextRegistry.cs" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Android/Audio/AndroidMusicPcmBus.cs" Link="AndroidMusicPcmBus.cs" />
         <Compile Include="../../src/platforms/WindEngine.Platforms.Uwp/UwpTextComposition.cs" Link="UwpTextComposition.cs" />

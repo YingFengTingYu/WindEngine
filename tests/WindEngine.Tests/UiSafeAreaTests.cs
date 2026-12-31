@@ -103,6 +103,38 @@ internal static class UiSafeAreaTests
         }
     }
 
+    internal static void AndroidCornerRotation()
+    {
+        using var app = new TestApp(new HeadlessGraphicsDriver(new TestHost()));
+        var safe = new UiSafeAreaNode();
+        var viewport = safe.Add(new DesignViewport());
+        var menu = viewport.Page.Add(new Menu());
+        using var handle = app.UI.AddRoot(new UiRoot(safe) { UpdateWithManager = true });
+
+        // The drawable is twice the logical size. Half-turns replace only the
+        // insets, without any surface resize or change to the logical viewport.
+        app.Resize(1080, 2400, 540, 1200, AndroidSafeAreaTests.PhoneInsets(0, 1080, 2400, 72, 60, 35, 48));
+        Verify(new(0, 36, 540, 1140));
+        app.SetSafeAreaInsets(AndroidSafeAreaTests.PhoneInsets(2, 1080, 2400, 35, 48, 72, 60));
+        Verify(new(0, 24, 540, 1140));
+        app.Resize(2400, 1080, 1200, 540, AndroidSafeAreaTests.PhoneInsets(1, 2400, 1080, 60, 35, 48, 72));
+        Verify(new(36, 0, 1140, 540));
+        app.SetSafeAreaInsets(AndroidSafeAreaTests.PhoneInsets(3, 2400, 1080, 48, 72, 60, 35));
+        Verify(new(24, 0, 1140, 540));
+        app.Resize(1080, 2400, 540, 1200, UiThickness.Zero);
+        Verify(new(0, 0, 540, 1200));
+
+        void Verify(UiRect expected)
+        {
+            app.UI.Update();
+            Check(app.SafeAreaBounds == expected && safe.ContentBounds == expected && viewport.Bounds == expected,
+                $"Expected {expected}, got {viewport.Bounds}");
+            float gap = Math.Max(0, expected.Height * 640 / expected.Width - 1136) / 5;
+            Check(Math.Abs(menu.Stack.Spacing - gap) < .001f && menu.Grid.RowSpacing == menu.Stack.Spacing &&
+                !safe.IsMeasureDirty && !safe.IsArrangeDirty, "Menu layout settles after rotating the display");
+        }
+    }
+
     internal static void NestedTransforms()
     {
         using var app = new TestApp(new HeadlessGraphicsDriver(new TestHost()));

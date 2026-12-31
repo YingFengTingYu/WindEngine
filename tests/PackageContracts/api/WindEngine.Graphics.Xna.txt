@@ -11139,6 +11139,7 @@ WindEngine.UI.Containers.UiSafeAreaNode :: property WindEngine.UI.Containers.UiS
 WindEngine.UI.Containers.UiSafeAreaNode :: property WindEngine.UI.Geometry.UiRect ContentBounds
 WindEngine.UI.Containers.UiSafeAreaNode :: protected virtual System.Boolean ContainsPoint(WindEngine.UI.Geometry.UiPoint point)
 WindEngine.UI.Containers.UiSafeAreaNode :: protected virtual System.Void ArrangeChildren()
+WindEngine.UI.Containers.UiSafeAreaNode :: protected virtual System.Void MeasureChildren(WindEngine.UI.Geometry.UiSize availableSize)
 WindEngine.UI.Containers.UiSafeAreaNode sealed class : WindEngine.UI.Core.UiNode
 WindEngine.UI.Containers.UiSplitViewNode :: System.Single get_FirstMinimumSize()
 WindEngine.UI.Containers.UiSplitViewNode :: System.Single get_Ratio()
@@ -13211,6 +13212,7 @@ WindEngine.UI.Overlays.UiPopupLayerNode :: System.Void Show(WindEngine.UI.Input.
 WindEngine.UI.Overlays.UiPopupLayerNode :: WindEngine.UI.Overlays.UiToolTipNode get_VisibleToolTip()
 WindEngine.UI.Overlays.UiPopupLayerNode :: property WindEngine.UI.Overlays.UiToolTipNode VisibleToolTip
 WindEngine.UI.Overlays.UiPopupLayerNode :: protected virtual System.Void ArrangeChildren()
+WindEngine.UI.Overlays.UiPopupLayerNode :: protected virtual System.Void MeasureChildren(WindEngine.UI.Geometry.UiSize availableSize)
 WindEngine.UI.Overlays.UiPopupLayerNode sealed class : WindEngine.UI.Overlays.UiModalLayerNode
 WindEngine.UI.Overlays.UiToastLayerNode :: System.Void .ctor()
 WindEngine.UI.Overlays.UiToastLayerNode :: System.Void Clear()
@@ -13221,6 +13223,7 @@ WindEngine.UI.Overlays.UiToastLayerNode :: property System.Boolean ClipChildren
 WindEngine.UI.Overlays.UiToastLayerNode :: property WindEngine.Fonts.Font Font
 WindEngine.UI.Overlays.UiToastLayerNode :: protected virtual System.Boolean get_ClipChildren()
 WindEngine.UI.Overlays.UiToastLayerNode :: protected virtual System.Void ArrangeChildren()
+WindEngine.UI.Overlays.UiToastLayerNode :: protected virtual System.Void MeasureChildren(WindEngine.UI.Geometry.UiSize availableSize)
 WindEngine.UI.Overlays.UiToastLayerNode :: virtual System.Void OnUnreachable()
 WindEngine.UI.Overlays.UiToastLayerNode sealed class : WindEngine.UI.Core.UiNode
 WindEngine.UI.Overlays.UiToolTipNode :: System.Void .ctor()

@@ -15,9 +15,14 @@ internal enum UiInvalidation : byte
 /// <summary>Last valid constraints and pending work. Consume a flag before calling user code.</summary>
 internal struct UiLayoutState()
 {
+    private enum Phase : byte { Idle, Measure, Arrange }
+
     private UiInvalidation pending = UiInvalidation.Measure;
-    private UiSize constraint;
-    private bool active;
+    private Phase active;
+    private bool retryWithBounds;
+    internal readonly bool Measuring => active == Phase.Measure;
+    internal readonly bool UseArrangedSize => Measuring && retryWithBounds;
+    internal UiSize Constraint { get; private set; }
     internal UiSize Desired { get; private set; }
     internal UiRect Bounds { get; private set; }
     internal readonly bool NeedsMeasure => (pending & UiInvalidation.Measurement) != 0;
@@ -29,35 +34,44 @@ internal struct UiLayoutState()
 
     internal bool BeginMeasure(UiSize available)
     {
-        if (active) throw new InvalidOperationException("Recursive layout of the same node.");
-        if (!NeedsMeasure && constraint == available) return false;
-        active = true;
+        if (active != Phase.Idle) throw new InvalidOperationException("Recursive layout of the same node.");
+        if (Constraint != available) retryWithBounds = false;
+        else if (!NeedsMeasure) return false;
+        active = Phase.Measure;
         pending = UiInvalidation.Arrange;
-        constraint = available;
+        Constraint = available;
         return true;
     }
 
     internal void EndMeasure(UiSize desired)
     {
         Desired = desired;
-        active = false;
+        active = Phase.Idle;
     }
 
     internal bool BeginArrange(UiRect bounds)
     {
-        if (active) throw new InvalidOperationException("Recursive layout of the same node.");
+        if (active != Phase.Idle) throw new InvalidOperationException("Recursive layout of the same node.");
         if (!NeedsArrange && Bounds == bounds) return false;
-        active = true;
+        active = Phase.Arrange;
         pending = (pending & ~UiInvalidation.Arrangement) | UiInvalidation.Visual;
         Bounds = bounds;
         return true;
     }
 
-    internal void EndArrange() => active = false;
+    internal void EndArrange()
+    {
+        // A child measured in its final slot can invalidate measurement again.
+        // On a retry with the same input, that slot is a better constraint than
+        // the original estimate. Keep all pending work until it is consumed.
+        retryWithBounds = NeedsMeasure;
+        active = Phase.Idle;
+    }
 
     internal void Abort()
     {
-        active = false;
+        active = Phase.Idle;
+        retryWithBounds = false;
         pending = UiInvalidation.Measure;
     }
 }

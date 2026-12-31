@@ -88,6 +88,7 @@ namespace WindEngine.UI.Controls
 
         protected override void MeasureChildren(UiSize availableSize)
         {
+            availableSize = ChildMeasureSize(availableSize);
             UiSize inner = new(ContentWidth(availableSize.Width), availableSize.Height);
             measuredContentWidth = inner.Width;
             message.Measure(inner);

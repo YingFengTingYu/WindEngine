@@ -85,6 +85,13 @@ public sealed class UiPopupLayerNode : UiModalLayerNode
         ArrangeChildren();
     }
 
+    protected override void MeasureChildren(UiSize availableSize)
+    {
+        // Only the anchored popup and tooltip need to wait for final placement.
+        foreach (var child in Tree)
+            if (child != tip && (anchor == null || child != TopModal)) child.Measure(availableSize);
+    }
+
     protected override void ArrangeChildren()
     {
         if (tip != null)

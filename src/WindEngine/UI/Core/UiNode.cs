@@ -186,6 +186,27 @@ namespace WindEngine.UI.Core
         public bool IsArrangeDirty => state.NeedsArrange;
         public bool IsVisualDirty => state.NeedsPaint;
 
+        // Only containers which remeasure during arrangement opt into the assigned
+        // size. Intrinsic measurement and the parent's constraint cache stay intact.
+        internal UiSize ChildMeasureSize(UiSize proposed) =>
+            state.UseArrangedSize ? new(Bounds.Width, Bounds.Height) : proposed;
+
+        internal virtual UiPoint ChildMeasureOrigin => UiPoint.Zero;
+
+        // Project ordinary anchored slots only when a descendant needs screen-relative
+        // constraints. A custom parent can place a child differently during arrangement.
+        internal UiTransform GetMeasureTransform()
+        {
+            if (!state.Measuring || state.UseArrangedSize) return GetAbsoluteTransform();
+            UiSize size = state.Constraint;
+            if (!float.IsFinite(size.Width) || !float.IsFinite(size.Height)) return GetAbsoluteTransform();
+            UiPoint origin = Parent?.ChildMeasureOrigin ?? UiPoint.Zero;
+            UiRect area = new(origin.X, origin.Y, size.Width, size.Height);
+            UiRect slot = Parent == null ? area : Layout.Arrange(area, size);
+            UiTransform parent = Parent?.GetMeasureTransform() ?? UiTransform.Identity;
+            return parent.Translate(ParentOffset).Append(slot, ScaleX, ScaleY, ScalePivot);
+        }
+
         public float ScaleX
         {
             get => this.scaleX;
@@ -386,6 +407,7 @@ namespace WindEngine.UI.Core
                 if (keyboardOffsetY == value) return;
                 keyboardOffsetY = value;
                 ResetGeometry();
+                if (Services?.SafeAreaConstraint != null) Tree.LayoutContext.OffsetChanged(this);
                 InvalidateVisual();
             }
         }
@@ -408,6 +430,7 @@ namespace WindEngine.UI.Core
                 if (childrenRenderOffset == value) return;
                 childrenRenderOffset = value;
                 foreach (var child in Tree) child.ResetGeometry();
+                if (Services?.SafeAreaConstraint != null) Tree.LayoutContext.OffsetChanged(this);
                 InvalidateVisual();
             }
         }

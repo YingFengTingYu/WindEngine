@@ -254,6 +254,10 @@ void RunUiLayout()
     Run("Stable stacking agrees with device rendering and hit testing", UiBasicControlTests.PaintOrder);
     Run("Shared constraints, reparenting and cycle rejection", UiLayoutTests.SharedConstraints);
     Run("Reentrant updates and changes during layout settle or fail deterministically", UiLayoutTests.DuringLayout);
+    Run("Responsive content settles when parents assign a different slot", UiLayoutTests.AssignedSlots);
+    Run("Safe-area menus settle at the inset size on load, insertion and resize", UiSafeAreaTests.ResponsiveMenu);
+    Run("Nested safe areas account for scaled pivots, ignored edges and moving hosts", UiSafeAreaTests.NestedTransforms);
+    Run("Safe-area constraints follow scrolling content", UiSafeAreaTests.ScrolledContent);
     Run("Font versions, visibility and content invalidate only dependent paths", UiLayoutTests.FontDependencies);
     Run("Scaled pivots, nested clipping and host geometry agree", UiLayoutTests.Geometry);
     Run("Virtual rows track slot constraints across resize and reentrant binding", UiLayoutTests.VirtualRows);

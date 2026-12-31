@@ -20,6 +20,7 @@ namespace WindEngine.UI.Containers
     public sealed class UiSafeAreaNode : UiNode
     {
         private UiSafeAreaEdges ignoredEdges;
+        private UiPoint contentOrigin;
 
         public UiSafeAreaNode()
         {
@@ -34,36 +35,44 @@ namespace WindEngine.UI.Containers
             {
                 if (ignoredEdges == value) return;
                 ignoredEdges = value;
-                InvalidateArrange();
+                InvalidateMeasure();
             }
         }
 
         /// <summary>The safe content rectangle in this node's local coordinates, after layout.</summary>
         public UiRect ContentBounds { get; private set; }
 
+        internal override UiPoint ChildMeasureOrigin => contentOrigin;
+
+        private UiRect ResolveContent(UiSize size)
+        {
+            UiRect available = new(0, 0, size.Width, size.Height);
+            if (Services?.SafeAreaConstraint is not UiRect safeArea) return available;
+            UiTransform transform = GetMeasureTransform();
+            if (transform.ScaleX == 0 || transform.ScaleY == 0) return UiRect.Empty;
+            UiPoint origin = WidgetOrigin;
+            UiRect localSafeArea = transform.InverseRect(safeArea.Offset(-origin.X, -origin.Y));
+            return UiServices.ConstrainToSafeArea(available, localSafeArea, IgnoredEdges);
+        }
+
+        protected override void MeasureChildren(UiSize availableSize)
+        {
+            UiRect content = ResolveContent(ChildMeasureSize(availableSize));
+            contentOrigin = new(content.X, content.Y);
+            base.MeasureChildren(new(content.Width, content.Height));
+        }
+
         protected override void ArrangeChildren()
         {
-            UiRect available = new(0f, 0f, Bounds.Width, Bounds.Height);
-            UiRect previous = ContentBounds;
-            ContentBounds = available;
-            if (Services?.SafeAreaConstraint is UiRect safeArea)
+            if (Services?.SafeAreaConstraint != null) Tree.LayoutContext.TrackPosition(this);
+            ContentBounds = ResolveContent(new(Bounds.Width, Bounds.Height));
+            contentOrigin = new(ContentBounds.X, ContentBounds.Y);
+            UiSize size = new(ContentBounds.Width, ContentBounds.Height);
+            foreach (UiNode child in Tree)
             {
-                UiPoint origin = WidgetOrigin;
-                UiTransform transform = GetAbsoluteTransform();
-                if (transform.ScaleX == 0 || transform.ScaleY == 0)
-                    ContentBounds = UiRect.Empty;
-                else
-                {
-                    UiRect localSafeArea = transform.InverseRect(safeArea.Offset(-origin.X, -origin.Y));
-                    ContentBounds = UiServices.ConstrainToSafeArea(available, localSafeArea, IgnoredEdges);
-                }
-            }
-
-            foreach (UiNode child in Children)
-            {
-                if (ContentBounds.Width != available.Width || ContentBounds.Height != available.Height ||
-                    ContentBounds.Width != previous.Width || ContentBounds.Height != previous.Height)
-                    child.Measure(new UiSize(ContentBounds.Width, ContentBounds.Height));
+                // Identical constraints hit the child's measure cache. The final transform
+                // is authoritative even when the parent only moved or changed scale.
+                child.Measure(size);
                 child.Arrange(child.Layout.Arrange(ContentBounds, child.DesiredSize));
             }
         }

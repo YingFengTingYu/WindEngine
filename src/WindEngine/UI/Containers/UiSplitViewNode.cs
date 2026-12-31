@@ -66,7 +66,8 @@ namespace WindEngine.UI.Containers
         public float FirstMinimumSize { get => firstMinimumSize; set => SetMinimum(ref firstMinimumSize, value); }
         public float SecondMinimumSize { get => secondMinimumSize; set => SetMinimum(ref secondMinimumSize, value); }
 
-        protected override void MeasureChildren(UiSize availableSize) => LayoutPanes(availableSize, arrange: false);
+        protected override void MeasureChildren(UiSize availableSize) =>
+            LayoutPanes(ChildMeasureSize(availableSize), arrange: false);
 
         protected override void ArrangeChildren() => LayoutPanes(new UiSize(Bounds.Width, Bounds.Height), arrange: true);
 

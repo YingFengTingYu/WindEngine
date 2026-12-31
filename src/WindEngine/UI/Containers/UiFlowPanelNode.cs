@@ -25,7 +25,7 @@ public abstract class UiFlowPanelNode : UiPanelNode
     protected override void MeasureChildren(UiSize availableSize)
     {
         slots.Clear();
-        measuredWidth = availableSize.Width;
+        measuredWidth = ChildMeasureSize(availableSize).Width;
         measuredHeight = availableSize.Height;
         float width = Math.Max(0, measuredWidth - Padding.Horizontal);
         int columns = GetColumns(width);

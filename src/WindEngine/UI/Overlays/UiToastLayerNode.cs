@@ -64,16 +64,21 @@ namespace WindEngine.UI.Overlays
             }
         }
 
-        protected override void ArrangeChildren()
+        protected override void MeasureChildren(UiSize availableSize) =>
+            LayoutNotices(ChildMeasureSize(availableSize), arrange: false);
+
+        protected override void ArrangeChildren() => LayoutNotices(new(Bounds.Width, Bounds.Height), arrange: true);
+
+        private void LayoutNotices(UiSize size, bool arrange)
         {
-            float width = Math.Clamp(Bounds.Width - Spacing * 2, 0, MaximumToastWidth);
-            float bottom = Math.Max(0, Bounds.Height - Spacing);
+            float width = Math.Clamp(size.Width - Spacing * 2, 0, MaximumToastWidth);
+            float bottom = Math.Max(0, size.Height - Spacing);
             for (int i = notices.Count - 1; i >= 0; i--)
             {
                 UiInfoBarNode node = notices[i].Node;
                 node.Measure(new UiSize(width, bottom));
                 bottom -= node.DesiredSize.Height;
-                node.Arrange(new UiRect(Math.Max(0, Bounds.Width - Spacing - width), bottom, width, node.DesiredSize.Height));
+                if (arrange) node.Arrange(new UiRect(Math.Max(0, size.Width - Spacing - width), bottom, width, node.DesiredSize.Height));
                 bottom -= Spacing;
             }
         }

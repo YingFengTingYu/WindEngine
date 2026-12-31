@@ -8,11 +8,79 @@ using WindEngine.UI.Core;
 using WindEngine.UI.Geometry;
 using WindEngine.UI.Input;
 using WindEngine.UI.Layout;
+using WindEngine.UI.Overlays;
 using WindEngine.UI.Scrolling;
 using WindEngine.Fonts;
 
 internal static class UiLayoutTests
 {
+    private sealed class ResponsiveContent : UiNode
+    {
+        private readonly UiStackPanelNode stack;
+
+        internal ResponsiveContent()
+        {
+            Layout = UiLayoutSpec.Fill();
+            stack = Add(new UiStackPanelNode { Layout = UiLayoutSpec.Fill() });
+        }
+
+        protected override void MeasureChildren(UiSize availableSize)
+        {
+            stack.Spacing = availableSize.Width / 10;
+            base.MeasureChildren(availableSize);
+        }
+    }
+
+    internal static void AssignedSlots()
+    {
+        // The stack stretches each panel beyond its measured maximum width.
+        foreach (var panel in new UiNode[] { new UiSafeAreaNode(), new UiGridPanelNode { Columns = 1 }, new UiSplitViewNode(), new UiInfoBarNode() })
+        {
+            var stack = new UiStackPanelNode
+            {
+                Layout = UiLayoutSpec.Fill(), Orientation = UiOrientation.Vertical,
+                HorizontalContentAlignment = UiHorizontalAlignment.Stretch
+            };
+            panel.Layout.MaxWidth = 120;
+            stack.Add(panel);
+            UiNode host = panel;
+            if (panel is UiSplitViewNode split) host = split.FirstPane;
+            if (panel is UiInfoBarNode bar)
+            {
+                host = bar.ActionButton;
+                host.Visible = true;
+                host.Layout = UiLayoutSpec.Fill();
+            }
+            var content = host.Add(new ResponsiveContent());
+            var panelRoot = new UiRoot(stack);
+            foreach (int width in new[] { 240, 200, 100 })
+            {
+                panelRoot.UpdateViewport(width, 180);
+                Check(content.DesiredSize.Width == content.Bounds.Width && content.Bounds.Width > 0 &&
+                    !stack.IsMeasureDirty && !stack.IsArrangeDirty, $"Actual width of {panel.GetType().Name} at {width}");
+            }
+        }
+
+        var page = new UiNode { Layout = UiLayoutSpec.Fill() };
+        var anchor = page.Add(new UiNode { Layout = UiLayoutSpec.Size(20, 20) });
+        var layer = page.Add(new UiPopupLayerNode());
+        var root = new UiRoot(page);
+        root.UpdateViewport(240, 180);
+        var popup = new ResponsiveContent();
+        layer.Show(root.InputRouter, anchor, popup, new(120, 80));
+        root.Update();
+        Check(popup.DesiredSize == new UiSize(120, 80), "Popup uses its placed size");
+
+        var toasts = page.Add(new UiToastLayerNode());
+        toasts.Show("Status");
+        var button = ((UiInfoBarNode)toasts.Children[0]).ActionButton;
+        button.Visible = true;
+        button.Layout = UiLayoutSpec.Fill();
+        var action = button.Add(new ResponsiveContent());
+        root.Update();
+        Check(action.DesiredSize.Width == action.Bounds.Width, "Toast action uses the notice width");
+    }
+
     internal static void PanelChanges()
     {
         var failures = new List<string>();
@@ -120,6 +188,26 @@ internal static class UiLayoutTests
         child.Measuring = null;
         root.Update();
         Check(!stack.IsMeasureDirty, "A failed pass is recoverable");
+
+        var safe = new UiSafeAreaNode();
+        var looping = safe.Add(new CallbackNode { Layout = UiLayoutSpec.Fill() });
+        var safeRoot = new UiRoot(safe);
+        int attempts = 0;
+        looping.Arranging = () =>
+        {
+            attempts++;
+            looping.Layout.Height = looping.Layout.Height == 10 ? 20 : 10;
+        };
+        failed = false;
+        try { safeRoot.UpdateViewport(120, 40); }
+        catch (InvalidOperationException e) when (e.Message.StartsWith("UI layout did not converge", StringComparison.Ordinal))
+        {
+            failed = true;
+        }
+        Check(failed && attempts == 16 && safe.IsMeasureDirty, "A genuine arrange/measure cycle still reaches the guard");
+        looping.Arranging = null;
+        safeRoot.Update();
+        Check(!safe.IsMeasureDirty && !safe.IsArrangeDirty, "Correcting the cycle lets the pending work finish");
 
         var notice = new UiInfoBarNode { Text = "A long message" };
         var noticeRoot = new UiRoot(notice);

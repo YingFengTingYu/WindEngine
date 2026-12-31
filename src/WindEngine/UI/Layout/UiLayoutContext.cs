@@ -21,6 +21,7 @@ internal sealed class UiLayoutContext
     private DictionaryLineBreaks breaks;
     private string culture;
     private UiRect? safeArea;
+    private HashSet<UiNode> positionDependent;
 
     internal UiLayoutContext() => collect = Collect;
 
@@ -94,8 +95,20 @@ internal sealed class UiLayoutContext
 
     internal void Forget(UiNode node)
     {
+        positionDependent?.Remove(node);
         if (dependencies.Remove(node, out var fonts))
             foreach (var font in fonts) Remove(node, font);
+    }
+
+    internal void TrackPosition(UiNode node) => (positionDependent ??= new(BclCompat.ReferenceComparer)).Add(node);
+
+    // Scrolling and keyboard offsets normally only affect rendering. Revisit the
+    // paths whose layout also depends on their position in the window.
+    internal void OffsetChanged(UiNode subtree)
+    {
+        if (positionDependent == null) return;
+        foreach (var node in positionDependent)
+            if (subtree.ContainsNode(node)) node.InvalidateArrange();
     }
 
     private void Remove(UiNode node, Font font)
